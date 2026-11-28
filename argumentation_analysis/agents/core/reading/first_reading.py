@@ -1355,6 +1355,51 @@ piece's start, square brackets only, single line, capped: strip nothing
 else, so the #3623 form definition stays the one vocabulary."""
 
 
+#: #3741 — the shortest bracketed span the frame will name as an editorial
+#: annotation. Below it the brackets are notation (``[sic]``, ``[1]``, an
+#: interval), not a note ABOUT the text.
+EDITORIAL_SPAN_MIN_CHARS = 20
+
+
+def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, int]]:
+    """#3741 — the bracketed span that CONTAINS ``[start, end)``, or ``None``.
+
+    An editor's or translator's note is a bracketed span describing the
+    text around it (``[He clasps his hands together]``, ``[the passage is a
+    paraphrase; no reliable transcript exists]``). A unit lying entirely
+    inside one is not a participant's utterance, and the nearest speaker
+    tag belongs to the APPARATUS: measured on panel cycle 22, where the
+    #3557 tag rule fires and returns a translator's label for an editor's
+    note — the one bracketed unit of the ten documents that carries a
+    finding is attributed to the editorial voice.
+
+    Square brackets only, innermost span wins, a span shorter than
+    ``EDITORIAL_SPAN_MIN_CHARS`` is notation and is never named. A pure
+    text scan: no model, no segmentation library, no corpus vocabulary.
+    """
+    if not isinstance(start, int) or not isinstance(end, int):
+        return None
+    if start < 0 or end < start or end > len(raw):
+        return None
+    spans: List[Tuple[int, int]] = []
+    stack: List[int] = []
+    for position, char in enumerate(raw):
+        if char == "[":
+            stack.append(position)
+        elif char == "]" and stack:
+            spans.append((stack.pop(), position + 1))
+    containing = [
+        span
+        for span in spans
+        if span[0] <= start
+        and span[1] >= end
+        and span[1] - span[0] >= EDITORIAL_SPAN_MIN_CHARS
+    ]
+    if not containing:
+        return None
+    return min(containing, key=lambda span: span[1] - span[0])
+
+
 def _tag_reading_piece(piece: str) -> str:
     """The piece with any LEADING bracketed directions removed (#3559).
 
@@ -1478,6 +1523,11 @@ def document_frame_for_unit(
       is widened by a fixed number of characters — the tags ride as their
       own short parts, and a document no tag rule fires on keeps the
       pre-#3557 parts byte for byte.
+    * ``editorial_annotation`` — #3741: the unit sits entirely inside a
+      bracketed note of the document (``editorial_span_for``). Then the
+      note is named and NO speaker tag rides: the nearest tag belongs to
+      the apparatus, and an attributive finding built on it is false of
+      the document (measured, cycle 22).
 
     Offsets come from the caller (provenance) — never from a search of the
     unit text in the document: a paraphrase would cite the wrong passage,
@@ -1522,6 +1572,26 @@ def document_frame_for_unit(
     quote = str(source_quote or "").strip()
     if quote:
         parts["source_quote"] = quote
+    # #3741 — a unit lying entirely inside a bracketed editorial note is the
+    # apparatus's voice, not a participant's: name the span and hand over NO
+    # speaker tag (the nearest tag belongs to the note's own frame).
+    # "Entirely" must be read on the LONGEST span the caller gives us, never
+    # on ``unit_end``: that one is bounded by ``source_quote``, and a unit
+    # whose quote is short would be named inside a note its text overruns
+    # (measured: a 520-character unit named inside a 354-character note).
+    editorial_end = offset + max(
+        len(str(unit_text or "")), len(str(source_quote or ""))
+    )
+    editorial = editorial_span_for(raw, offset, min(editorial_end, len(raw)))
+    if editorial is not None:
+        parts["editorial_annotation"] = (
+            "the unit sits inside a bracketed editorial annotation of the "
+            f"document ({editorial[1] - editorial[0]} characters, from index "
+            f"{editorial[0]}): an editor's or translator's note, not a "
+            "participant's utterance — do not attribute it to a speaker of "
+            "the debate"
+        )
+        return parts
     # #3557 — the turn's speaker tags ride as their own parts; no tag
     # rule fires ⇒ the parts stay byte for byte.
     parts.update(_turn_speaker_tags(raw, breaks, starts, idx))
