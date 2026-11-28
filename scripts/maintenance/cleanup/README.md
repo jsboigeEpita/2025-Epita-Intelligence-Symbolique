@@ -12,7 +12,7 @@ Script de nettoyage complet du projet qui effectue les opérations suivantes :
 - Création du répertoire `data` s'il n'existe pas
 - Mise à jour du fichier `.gitignore`
 - Suppression des rapports obsolètes
-- Vérification que les fichiers sensibles ne sont pas suivis par Git (même instrument que `cleanup_repository.py` : défectueuse, #3738)
+- Vérification que les fichiers sensibles ne sont pas suivis par Git — la décision vient de l'index (`git ls-files --error-unmatch`, #3738) ; un fichier suivi en est retiré, sans être supprimé du disque
 
 **Utilisation :**
 ```bash
@@ -61,9 +61,9 @@ Script de nettoyage du dépôt Git qui effectue les opérations suivantes :
 - Suppression des dossiers vides qui ne devraient pas être versionnés
 - Retrait du suivi Git des fichiers temporaires Python (bytecode), sans les supprimer du disque
 - Retrait du suivi Git des `.jar` que les règles d'exclusion du dépôt ignorent déjà (#3735) ; les autres restent suivis et sont nommés
-- Vérification que les fichiers sensibles comme `.env` sont bien ignorés par Git — défectueuse : un `.env` suivi et non modifié est annoncé « correctement ignoré » (#3738)
+- Vérification que le `.env` n'est pas suivi par Git — la décision vient de l'index (`git ls-files --error-unmatch`), de la racine comme d'ailleurs (#3738) ; le script avertit, il ne retire rien du suivi
 
-Git y est lancé en liste d'arguments, depuis la racine du dépôt : la portée d'un pattern ne dépend ni du shell ni du répertoire d'appel (#3735).
+Git y est lancé en liste d'arguments, depuis la racine du dépôt : la portée d'un pattern ne dépend ni du shell ni du répertoire d'appel (#3735, #3738).
 
 **Utilisation :**
 ```bash
@@ -75,7 +75,7 @@ python scripts/maintenance/cleanup/cleanup_repository.py
 
 ## Bonnes pratiques
 
-1. **Le retrait du suivi de `cleanup_repository.py` se lance de n'importe quel répertoire** (#3735) : git y est lancé en liste d'arguments, depuis la racine du dépôt. La vérification des fichiers sensibles des deux scripts est défectueuse, de la racine comme d'ailleurs (#3738).
+1. **Le retrait du suivi et la vérification des fichiers sensibles se lancent de n'importe quel répertoire** (#3735, #3738) : git y est lancé en liste d'arguments, depuis la racine du dépôt. `cleanup_project.py` retire du suivi un fichier sensible qui s'y trouverait — `--dry-run` montre ce qui serait retiré ; `cleanup_repository.py` avertit seulement.
 2. **Toujours exécuter en mode simulation d'abord** avec l'option `--dry-run` pour les scripts qui la supportent.
 3. **Vérifier les fichiers concernés** avant de procéder à des suppressions.
 4. **Conserver les archives** générées par `cleanup_obsolete_files.py` pour pouvoir restaurer les fichiers si nécessaire.
