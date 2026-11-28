@@ -107,21 +107,25 @@ class StateManagerPlugin:
             )
             return f"FUNC_ERROR: Erreur ajout argument: {e}"
 
+    # ``arguments`` is one of the names Semantic Kernel answers with its own
+    # ``KernelArguments`` object instead of the value the caller sent: the list
+    # is ``descriptions`` (#3744).
     @kernel_function(
         description="Ajoute une liste d'arguments identifiés à l'état.",
         name="add_identified_arguments",
     )
-    def add_identified_arguments(self, arguments: List[str]) -> str:
+    def add_identified_arguments(self, descriptions: List[str]) -> str:
         """Interface Kernel Function pour ajouter une liste d'arguments via l'état."""
         self._logger.info(
-            f"Appel add_identified_arguments (state id: {id(self._state)}) avec {len(arguments)} arguments..."
+            f"Appel add_identified_arguments (state id: {id(self._state)}) "
+            f"avec {len(descriptions)} arguments..."
         )
         try:
-            self._state.add_identified_arguments(arguments)
+            self._state.add_identified_arguments(descriptions)
             self._logger.info(
-                f" -> {len(arguments)} arguments ajoutés avec succès via l'état."
+                f" -> {len(descriptions)} arguments ajoutés avec succès via l'état."
             )
-            return f"OK: {len(arguments)} arguments ajoutés."
+            return f"OK: {len(descriptions)} arguments ajoutés."
         except Exception as e:
             self._logger.error(
                 f"Erreur lors de l'ajout de la liste d'arguments: {e}", exc_info=True
