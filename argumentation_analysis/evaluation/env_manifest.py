@@ -232,7 +232,11 @@ def _probe_overrides() -> Dict[str, Any]:
         # resolve: BOTH carry the refusal, named, because the abort stamp
         # (#2282) is the one surface guaranteed to be read in this state,
         # and a bare value there would read as applied.
-        for var in ("LLM_REASONING_EFFORT", "LLM_ANTHROPIC_THINKING"):
+        for var in (
+            "LLM_REASONING_EFFORT",
+            "LLM_ANTHROPIC_THINKING",
+            "LLM_ANTHROPIC_THINKING_BUDGET",
+        ):
             if var in overrides:
                 overrides[var] = {
                     "value": overrides[var],
@@ -263,6 +267,13 @@ def _probe_overrides() -> Dict[str, Any]:
                 "call (#3096 item 5)"
             ),
         }
+    if resolution_error is None and "LLM_ANTHROPIC_THINKING_BUDGET" in overrides:
+        thinking = (os.environ.get("LLM_ANTHROPIC_THINKING") or "").strip().lower()
+        if not on_anthropic or thinking != "enabled":
+            overrides["LLM_ANTHROPIC_THINKING_BUDGET"] = {
+                "value": overrides["LLM_ANTHROPIC_THINKING_BUDGET"],
+                "verdict": "not applied: requires an Anthropic route and enabled thinking",
+            }
     return {"pinned_overrides": overrides}
 
 
@@ -359,9 +370,7 @@ def render_environment_stamp(env: Dict[str, Any]) -> str:
         "llm probes: configured=[{providers}]{self_hosted}".format(
             providers=", ".join(providers) if providers else "none",
             self_hosted=(
-                " probe: self_hosted endpoint={}".format(
-                    llm["self_hosted_endpoint"]
-                )
+                " probe: self_hosted endpoint={}".format(llm["self_hosted_endpoint"])
                 if llm.get("self_hosted_endpoint")
                 else ""
             ),

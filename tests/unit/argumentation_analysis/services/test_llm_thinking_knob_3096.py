@@ -111,6 +111,7 @@ def _off(monkeypatch):
     monkeypatch.setenv("LLM_CACHE_MODE", OFF)
     monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
     monkeypatch.delenv("LLM_ANTHROPIC_THINKING", raising=False)
+    monkeypatch.delenv("LLM_ANTHROPIC_THINKING_BUDGET", raising=False)
     from argumentation_analysis.services import llm_cache
 
     llm_cache._raw_cache = None
@@ -151,6 +152,24 @@ class TestTheThinkingKnobRidesBothFunnels:
             _run_raw(client)
         )
         assert client.captured["extra_body"]["thinking"] == {"type": "between_tools"}
+
+    @pytest.mark.parametrize("mode,budget", [("disabled", None), ("enabled", "1024")])
+    def test_haiku_payload_on_both_paths(self, _off, monkeypatch, mode, budget):
+        import asyncio
+
+        monkeypatch.setenv("LLM_ANTHROPIC_THINKING", mode)
+        expected = {"type": mode}
+        if budget:
+            monkeypatch.setenv("LLM_ANTHROPIC_THINKING_BUDGET", budget)
+            expected["budget_tokens"] = int(budget)
+        inner = _CaptureSKInner(model="claude-haiku-5-5")
+        _run_sk(inner, _sk_settings())
+        assert inner.captured[0].extra_body["thinking"] == expected
+        client = _CaptureRawClient()
+        asyncio.get_event_loop_policy().new_event_loop().run_until_complete(
+            _run_raw(client, model="claude-haiku-5-5")
+        )
+        assert client.captured["extra_body"]["thinking"] == expected
 
     def test_unset_knob_injects_nothing(self, _off):
         """Control: no knob, no injection — the request is exactly what the

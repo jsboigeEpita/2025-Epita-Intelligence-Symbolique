@@ -582,8 +582,8 @@ def anthropic_thinking_override(
     endpoint default. When the knob is set but the call is NOT on the
     Anthropic route, it is not applied and that is SAID once: silently
     skipping a set control is the very defect this knob exists to repair.
-    With no model id to read, the explicit operator intent wins (the knob
-    is never quietly dropped for lack of a signature)."""
+    A missing or unmeasured model fails explicitly rather than assuming that
+    a measurement on another model applies."""
     global _thinking_unannounced, _thinking_misrouted
     raw = (os.environ.get(_ANTHROPIC_THINKING_ENV) or "").strip().lower()
     if not raw:
@@ -615,9 +615,13 @@ def anthropic_thinking_override(
         logger.info("#3096 item 5: Anthropic thinking set explicitly: %s", raw)
     payload: Dict[str, Any] = {"type": raw}
     budget = (os.environ.get("LLM_ANTHROPIC_THINKING_BUDGET") or "").strip()
+    if raw == "enabled" and not budget:
+        raise ValueError("LLM_ANTHROPIC_THINKING=enabled requires a measured budget")
     if budget:
         if raw != "enabled" or not budget.isdecimal() or int(budget) <= 0:
-            raise ValueError("LLM_ANTHROPIC_THINKING_BUDGET requires enabled and a positive integer")
+            raise ValueError(
+                "LLM_ANTHROPIC_THINKING_BUDGET requires enabled and a positive integer"
+            )
         payload["budget_tokens"] = int(budget)
     return payload
 
