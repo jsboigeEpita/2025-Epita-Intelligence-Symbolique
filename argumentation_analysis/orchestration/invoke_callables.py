@@ -714,7 +714,9 @@ def _expose_finish_reason(call: Any, result: Any, settings: Any) -> None:
 _FIRST_READING_MAX_TOKENS = _env_number("FIRST_READING_MAX_TOKENS", 13824, int)
 
 
-async def _guarded_chat_completion(client: Any, **kwargs: Any) -> Any:
+async def _guarded_chat_completion(
+    client: Any, *, cache_refresh: bool = False, **kwargs: Any
+) -> Any:
     """Single funnel for every LLM chat-completion call (#708 runaway guard).
 
     Increments the active per-run budget (if any) and raises
@@ -752,10 +754,12 @@ async def _guarded_chat_completion(client: Any, **kwargs: Any) -> Any:
 
     if _LLM_CALL_TIMEOUT_S > 0:
         return await asyncio.wait_for(
-            cached_raw_chat_completion(client, **kwargs),
+            cached_raw_chat_completion(client, cache_refresh=cache_refresh, **kwargs),
             timeout=_LLM_CALL_TIMEOUT_S,
         )
-    return await cached_raw_chat_completion(client, **kwargs)
+    return await cached_raw_chat_completion(
+        client, cache_refresh=cache_refresh, **kwargs
+    )
 
 
 # --- Invoke callables for registered components ---
@@ -10977,6 +10981,7 @@ async def _extraction_call_one_window(
     that fails never takes the others down (#2850 lot 8: the merge counts
     what succeeded).
     """
+    refresh_rejected = False
     for attempt in range(1, _EXTRACTION_MAX_ATTEMPTS + 1):
         try:
             llm_kwargs: Dict[str, Any] = dict(det_params)
@@ -10998,6 +11003,7 @@ async def _extraction_call_one_window(
                     llm_kwargs["max_tokens"] = _EXTRACTION_MAX_TOKENS
             response = await _guarded_chat_completion(
                 client,
+                cache_refresh=refresh_rejected,
                 model=model_id,
                 messages=[
                     {"role": "system", "content": system_content},
@@ -11021,6 +11027,7 @@ async def _extraction_call_one_window(
             #   - braces present but unparseable → "unparseable-json"
             #   (truncation M1 when max_tokens is still too low, or a
             #   malformed structure)
+            refresh_rejected = True
             has_braces = "{" in raw and "}" in raw
             flags["last_reason"] = (
                 f"llm_{'unparseable-json' if has_braces else 'no-json-object'}"
