@@ -120,14 +120,17 @@ class ExtractionPhaseState(_SharedStateBase):
         except Exception as e:
             return f"FUNC_ERROR: {e}"
 
+    # ``arguments`` is one of the names Semantic Kernel answers with its own
+    # ``KernelArguments`` object instead of the value the caller sent: the list
+    # is ``descriptions`` (#3744).
     @kernel_function(
         description="Ajoute une liste d'arguments identifiés à l'état.",
         name="add_identified_arguments",
     )
-    def add_identified_arguments(self, arguments: List[str]) -> str:
+    def add_identified_arguments(self, descriptions: List[str]) -> str:
         try:
-            self._state.add_identified_arguments(arguments)
-            return f"OK: {len(arguments)} arguments ajoutés."
+            self._state.add_identified_arguments(descriptions)
+            return f"OK: {len(descriptions)} arguments ajoutés."
         except Exception as e:
             return f"FUNC_ERROR: {e}"
 
