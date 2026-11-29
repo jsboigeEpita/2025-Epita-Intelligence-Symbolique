@@ -1365,8 +1365,8 @@ def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, in
     """#3741 — the bracketed span that CONTAINS ``[start, end)``, or ``None``.
 
     An editor's or translator's note is a bracketed span describing the
-    text around it (``[He clasps his hands together]``, ``[the passage is a
-    paraphrase; no reliable transcript exists]``). A unit lying entirely
+    text around it (``[the speaker looks aside as he answers]``, ``[the
+    source of this part is uncertain]``). A unit lying entirely
     inside one is not a participant's utterance, and the nearest speaker
     tag belongs to the APPARATUS: measured on panel cycle 22, where the
     #3557 tag rule fires and returns a translator's label for an editor's

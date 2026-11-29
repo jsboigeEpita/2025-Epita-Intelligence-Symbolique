@@ -45,18 +45,19 @@ from semantic_kernel.contents import FunctionCallContent
 
 # --- fixtures: a bracketed editorial note between two marked turns -----------
 
-TRANSLATOR = "LE TRADUCTEUR:"
+#: The apparatus's own voice — the speaker tag the #3557 rule reads. It is
+#: synthetic: no corpus word, no source name.
+APPARATUS = "APPAREIL:"
 DOC_EDITORIAL = (
-    "[Le locuteur joint les mains et se tourne vers les députés.] "
-    "LE TRADUCTEUR: Son excellence vient d'évoquer les combats de sa "
-    "jeunesse et de ses deux compagnons fidèles. "
-    "[Le passage qui suit est une paraphrase du discours original, et "
-    "aucune transcription fiable de l'adresse n'existe: les reconstitutions "
-    "publiées divergent entre elles sur ce point.] "
-    "LE TRADUCTEUR: La suite du propos reprend la même accusation contre "
-    "l'adversaire désigné."
+    "[L'orateur se tourne vers la salle avant de répondre.] "
+    f"{APPARATUS} Le propos reprend une objection déjà posée et en précise "
+    "la portée. "
+    "[Le passage qui suit a été reconstitué: aucune version complète n'a "
+    "pu être retrouvée pour ce passage.] "
+    f"{APPARATUS} La suite du propos revient sur la même objection, avec "
+    "d'autres mots."
 )
-UNIT_EDITORIAL = "Le passage qui suit est une paraphrase du discours original"
+UNIT_EDITORIAL = "Le passage qui suit a été reconstitué"
 
 #: An ordinary turn, tag inside the sentence window (the #3557 shape).
 DOC_DIALOGUE = (
