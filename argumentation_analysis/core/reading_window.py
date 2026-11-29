@@ -118,6 +118,21 @@ PER_ARGUMENT_CEILING = 45
 #: never drops, so a short document's pass is byte-identical to today's.
 PER_ARGUMENT_FLOOR = 10
 
+#: #3537 (R1224, item 21a) — the PL and FOL unit budget has the same shape as
+#: ``per_argument_unit_budget``: two units per capacity-chunk, floored at
+#: today's flat 10, ceilinged here. It carries its OWN name and its own
+#: ceiling so a change to the fallacy descent's ceiling cannot move the logic
+#: lenses silently. The ceiling's cost is measured on the ten recorded c22
+#: states (#3537 pull request): 4 of 10 documents draw more than 10 units,
+#: +61 units on the panel, +19 Pass-2 batches per lens, doc_C alone +11.
+LOGIC_UNIT_CEILING = 45
+
+#: The floor of the PL/FOL unit budget: today's flat 10. ``2*ceil(L/CAP)``
+#: reaches it at five chunks, i.e. at or under 30,080 characters on the
+#: default capacity — there the draw, the prompts and the records are those
+#: of the flat ten, byte for byte.
+LOGIC_UNIT_FLOOR = 10
+
 #: #3432 ask 6(a) — the first reading's pillar budget has the same shape as
 #: ``per_argument_unit_budget``. Three is the old flat bound, so a short
 #: document keeps its prompt and state byte-identical. A long document may
@@ -367,6 +382,26 @@ def per_argument_unit_budget(
     The units the budget buys are still chosen by position and salience
     (``select_for_budget`` + the first reading's priority spans) — this
     function only says HOW MANY, never WHICH.
+    """
+    k = 2 * (-(-length // capacity))
+    return max(floor, min(ceiling, k))
+
+
+def logic_unit_budget(
+    length: int,
+    capacity: int = WHOLE_TEXT_CALL_CAPACITY,
+    ceiling: int = LOGIC_UNIT_CEILING,
+    floor: int = LOGIC_UNIT_FLOOR,
+) -> int:
+    """#3537 (R1224, item 21a) — k(L): the PL and FOL unit budget.
+
+    Two units per capacity-chunk, floored at today's flat 10 (a document at
+    or under five chunks draws the same units, byte for byte), ceilinged at
+    :data:`LOGIC_UNIT_CEILING` (declared; its measured cost is in the #3537
+    pull request). The units the budget buys are still chosen by position —
+    ``select_for_budget``'s stratified pick — this function only says HOW
+    MANY, never WHICH, and it does not steer by the first reading (#3511's
+    seam stays where it was).
     """
     k = 2 * (-(-length // capacity))
     return max(floor, min(ceiling, k))

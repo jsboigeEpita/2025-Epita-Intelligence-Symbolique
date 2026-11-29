@@ -236,16 +236,25 @@ class TestFOLTemplateCounter:
 
 
 class TestArgsLimit:
-    """Pass-2 target budget: 10, now stratified over the merged population.
+    """Pass-2 target budget: k(L), stratified over the merged population.
 
     #2850 slice A replaced the head window (``args[:10]``) with
     ``select_for_budget(units, 10)`` over the merged population — same
     budget (anti-pendulum), tail units selected too. This guard pins the
     new shape so the head-cap cannot quietly return.
+
+    #3537 (R1224, item 21a): the budget is now the length-aware
+    ``logic_unit_budget(length)`` — 10 at the floor, more on a long
+    document. The pin moves with it, and it moves with it in BOTH
+    directions: the flat literal ``10`` may not come back either (that
+    would undo the budget), and the head-cap still may not (that was the
+    defect #2850 repaired). What this guard protects — the stratified
+    selector over the merged population, never a window on the head — is
+    unchanged.
     """
 
     def test_pl_pass2_args_limit(self):
-        """PL pass2: budget 10 via the stratified selector, head-cap gone."""
+        """PL pass2: budget k(L) via the stratified selector, head-cap gone."""
         import inspect
         import re
 
@@ -257,13 +266,14 @@ class TestArgsLimit:
         # pushed it over, one line at PL depth, one-arg-per-line at FOL
         # depth) — the pin must survive any re-wrapping, not the layout.
         compact = re.sub(r"\s+", "", source)
-        assert "select_for_budget(_pl_units,10," in compact
+        assert "select_for_budget(_pl_units,logic_unit_budget(" in compact
+        assert "select_for_budget(_pl_units,10," not in compact
         assert "merged_population_units" in source
         assert "args[:10]" not in source
         assert "args[:6]" not in source
 
     def test_fol_pass2_args_limit(self):
-        """FOL pass2: budget 10 via the stratified selector, head-cap gone."""
+        """FOL pass2: budget k(L) via the stratified selector, head-cap gone."""
         import inspect
         import re
 
@@ -271,7 +281,8 @@ class TestArgsLimit:
 
         source = inspect.getsource(mod._invoke_fol_reasoning)
         compact = re.sub(r"\s+", "", source)
-        assert "select_for_budget(_fol_units,10," in compact
+        assert "select_for_budget(_fol_units,logic_unit_budget(" in compact
+        assert "select_for_budget(_fol_units,10," not in compact
         assert "merged_population_units" in source
         assert "args[:10]" not in source
         assert "args[:6]" not in source

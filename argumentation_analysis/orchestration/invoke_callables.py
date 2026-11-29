@@ -40,6 +40,7 @@ from argumentation_analysis.core.reading_window import (
     WindowSelection,
     chunked_reading_offsets,
     gather_k_calls,
+    logic_unit_budget,
     one_call_extraction_capacity,
     per_argument_unit_budget,
     reading_state_from_context,
@@ -11512,8 +11513,16 @@ async def _invoke_propositional_logic(
     _pl_units = _pl_merged or [
         SelectableUnit(unit_id=f"arg_{i + 1}", text=str(a)) for i, a in enumerate(args)
     ]
+    # #3537 (R1224, item 21a) — the budget follows the document's length, as
+    # the per-argument pass's does: the flat 10 was a March count, and a long
+    # document's tail was rationed away by it. Floored at 10, so a document
+    # at or under five capacity-chunks draws the same units as before, byte
+    # for byte. The stratified pick still decides WHICH units; nothing here
+    # steers by the first reading (#3511's seam is untouched).
     _pl_selection = select_for_budget(
-        _pl_units, 10, text_length=state_text_length(state_obj)
+        _pl_units,
+        logic_unit_budget(state_text_length(state_obj) or len(input_text)),
+        text_length=state_text_length(state_obj),
     )
     _pl_targets = [u.text for u in _pl_selection.selected]
 
@@ -11764,10 +11773,12 @@ async def _invoke_propositional_logic(
                             {"propositions": shared_atoms}, indent=2
                         )
                         _pl_batch_size = 3
-                        # #2850 slice A — the target budget (10, unchanged)
-                        # selects STRATIFIED units from the merged population
+                        # #2850 slice A — the target budget selects
+                        # STRATIFIED units from the merged population
                         # (computed once above, #3030: every arm reads it) —
                         # the tail of a long document gets its formulas too.
+                        # #3537 (item 21a): the budget is k(L) since the
+                        # selection above, no longer the flat 10.
                         if state_obj is not None and hasattr(
                             state_obj, "record_analysis_coverage"
                         ):
@@ -12604,8 +12615,13 @@ async def _invoke_fol_reasoning(
     _fol_units = _fol_merged or [
         SelectableUnit(unit_id=f"arg_{i + 1}", text=str(a)) for i, a in enumerate(args)
     ]
+    # #3537 (R1224, item 21a) — same k(L) budget as the PL selection above,
+    # on the document's own length (``input_text`` may carry the retrieval's
+    # stratified head here; ``_doc_text_fol`` is the document).
     _fol_selection = select_for_budget(
-        _fol_units, 10, text_length=state_text_length(state_obj)
+        _fol_units,
+        logic_unit_budget(state_text_length(state_obj) or len(_doc_text_fol)),
+        text_length=state_text_length(state_obj),
     )
     _fol_targets = [u.text for u in _fol_selection.selected]
 
@@ -12891,9 +12907,11 @@ async def _invoke_fol_reasoning(
                             sig_json = json.dumps(sig_data, indent=2)
                             _fol_batch_size = 3
                             # #2850 slice A — same gesture as the PL pass: the
-                            # budget (10, unchanged) selects stratified units
-                            # from the merged population (computed once above,
-                            # #3030: every arm reads it).
+                            # budget selects stratified units from the merged
+                            # population (computed once above, #3030: every
+                            # arm reads it). #3537 (item 21a): that budget is
+                            # k(L) since the selection above, no longer the
+                            # flat 10.
                             if state_obj is not None and hasattr(
                                 state_obj, "record_analysis_coverage"
                             ):
