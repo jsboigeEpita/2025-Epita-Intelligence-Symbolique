@@ -78,6 +78,40 @@ MOVE_AUTHOR_DEFINITIONS_FR = {
 }
 
 
+def move_author_value_definitions_fr() -> str:
+    """The values' sentences of the clause, for an ask whose door holds no label.
+
+    #3754 — the fact extractor produces a UNIT's author
+    (``argument_provenance``), and the unit's door (``add_argument``) holds no
+    ``move_author_label``: the clause's label rule is not its text. The
+    extractor reads THIS — the same four sentences, from the same table, and
+    nothing else.
+    """
+    # The loop variable is named ``definition``, not ``text``: these are the
+    # constant sentences of MOVE_AUTHOR_DEFINITIONS_FR, and the #2908 census
+    # guard is right to treat a bare ``text`` interpolation as document text
+    # unless it can see otherwise. A misleading name is the defect — the guard
+    # gets the name, not a triage row.
+    parts = [
+        f"'{value}' si {definition}"
+        for value, definition in MOVE_AUTHOR_DEFINITIONS_FR.items()
+    ]
+    return "move_author dit À QUI est le geste : " + " ; ".join(parts) + "."
+
+
+def move_author_label_rule_fr() -> str:
+    """The label's sentences of the clause, for a description of the label alone.
+
+    #3754 — a ``Field`` description of ``move_author_label`` reads THIS: the
+    whole clause would go on to define the other field inside it.
+    """
+    return (
+        "move_author_label nomme le tiers quand il est nommé — sans label, "
+        "aucun tiers ne doit être nommé. Omettre les deux si le texte ne "
+        "permet pas de le dire."
+    )
+
+
 def move_author_definitions_fr() -> str:
     """The ONE clause that defines the field, for every surface that asks.
 
@@ -92,22 +126,13 @@ def move_author_definitions_fr() -> str:
     extractor stated ``speaker``. The walk's four asks now read THIS clause,
     so a producer has one text to read, and a census guard forbids the copy
     from coming back.
+
+    #3754 — the clause is the two sentence-sets joined by one space: the
+    values' (:func:`move_author_value_definitions_fr`) and the label's
+    (:func:`move_author_label_rule_fr`). An ask, or a description, that
+    carries only one of the two fields reads its own set from here too.
     """
-    # The loop variable is named ``definition``, not ``text``: these are the
-    # constant sentences of MOVE_AUTHOR_DEFINITIONS_FR, and the #2908 census
-    # guard is right to treat a bare ``text`` interpolation as document text
-    # unless it can see otherwise. A misleading name is the defect — the guard
-    # gets the name, not a triage row.
-    parts = [
-        f"'{value}' si {definition}"
-        for value, definition in MOVE_AUTHOR_DEFINITIONS_FR.items()
-    ]
-    return (
-        "move_author dit À QUI est le geste : " + " ; ".join(parts) + ". "
-        "move_author_label nomme le tiers quand il est nommé — sans label, "
-        "aucun tiers ne doit être nommé. Omettre les deux si le texte ne "
-        "permet pas de le dire."
-    )
+    return move_author_value_definitions_fr() + " " + move_author_label_rule_fr()
 
 
 def move_author_guidance_fr() -> str:
@@ -162,7 +187,11 @@ def is_speaker_move(entry: Any) -> bool:
 
 
 def is_reported_move(entry: Any) -> bool:
-    """True when the text reports/denounces another party's move."""
+    """True when the record's stated author is ``reported``.
+
+    The predicate reads the field and nothing else: what ``reported`` covers
+    is ``MOVE_AUTHOR_DEFINITIONS_FR``'s to say (#3754), not this docstring's.
+    """
     return move_author_of(entry) == MOVE_AUTHOR_REPORTED
 
 
