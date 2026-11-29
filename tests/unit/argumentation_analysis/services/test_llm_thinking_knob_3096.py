@@ -48,7 +48,7 @@ from argumentation_analysis.services.llm_cache import OFF, CachedChatCompletion
 class _CaptureSKInner(ChatCompletionClientBase):
     """SK inner capturing the settings object each call carried."""
 
-    def __init__(self, model: str = "claude-haiku-5-5") -> None:
+    def __init__(self, model: str = "claude-sonnet-5-5") -> None:
         super().__init__(service_id="cap", ai_model_id=model)
         self._captured = []
 
@@ -100,7 +100,7 @@ def _run_sk(inner, settings) -> None:
     )
 
 
-async def _run_raw(client, model: str = "claude-haiku-5-5") -> None:
+async def _run_raw(client, model: str = "claude-sonnet-5-5") -> None:
     from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
 
     await cached_raw_chat_completion(client, model=model, messages=[])
@@ -111,6 +111,7 @@ def _off(monkeypatch):
     monkeypatch.setenv("LLM_CACHE_MODE", OFF)
     monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
     monkeypatch.delenv("LLM_ANTHROPIC_THINKING", raising=False)
+    monkeypatch.delenv("LLM_ANTHROPIC_THINKING_BUDGET", raising=False)
     from argumentation_analysis.services import llm_cache
 
     llm_cache._raw_cache = None
@@ -151,6 +152,24 @@ class TestTheThinkingKnobRidesBothFunnels:
             _run_raw(client)
         )
         assert client.captured["extra_body"]["thinking"] == {"type": "between_tools"}
+
+    @pytest.mark.parametrize("mode,budget", [("disabled", None), ("enabled", "1024")])
+    def test_haiku_payload_on_both_paths(self, _off, monkeypatch, mode, budget):
+        import asyncio
+
+        monkeypatch.setenv("LLM_ANTHROPIC_THINKING", mode)
+        expected = {"type": mode}
+        if budget:
+            monkeypatch.setenv("LLM_ANTHROPIC_THINKING_BUDGET", budget)
+            expected["budget_tokens"] = int(budget)
+        inner = _CaptureSKInner(model="claude-haiku-5-5")
+        _run_sk(inner, _sk_settings())
+        assert inner.captured[0].extra_body["thinking"] == expected
+        client = _CaptureRawClient()
+        asyncio.get_event_loop_policy().new_event_loop().run_until_complete(
+            _run_raw(client, model="claude-haiku-5-5")
+        )
+        assert client.captured["extra_body"]["thinking"] == expected
 
     def test_unset_knob_injects_nothing(self, _off):
         """Control: no knob, no injection — the request is exactly what the
@@ -200,7 +219,7 @@ class TestTheThinkingKnobRidesBothFunnels:
         loud BEFORE a pass spends a call discovering it — and the error must
         say that, not a generic unknown-value message."""
         monkeypatch.setenv("LLM_ANTHROPIC_THINKING", "disabled")
-        with pytest.raises(ValueError, match="REFUSES|between_tools"):
+        with pytest.raises(ValueError, match="claude-sonnet-5-5"):
             from argumentation_analysis.services.llm_cache import (
                 cached_raw_chat_completion_sync,
             )
@@ -209,7 +228,7 @@ class TestTheThinkingKnobRidesBothFunnels:
                 chat=SimpleNamespace(completions=SimpleNamespace(create=MagicMock()))
             )
             cached_raw_chat_completion_sync(
-                client, model="claude-haiku-5-5", messages=[]
+                client, model="claude-sonnet-5-5", messages=[]
             )
 
     def test_the_knob_is_not_applied_off_the_anthropic_route(self, _off, monkeypatch):
