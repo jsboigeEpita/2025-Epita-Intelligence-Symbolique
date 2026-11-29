@@ -18,6 +18,10 @@ Le retrait du suivi (#3735) lance git en liste d'arguments, depuis la racine : l
 portée d'un pattern ne dépend ni du shell ni du répertoire de l'appelant. Pour les
 `.jar`, ne sont retirés que les fichiers suivis que les règles d'exclusion du dépôt
 ignorent déjà ; les autres restent suivis, et sont nommés.
+
+La vérification du `.env` (#3738) demande à git son index —
+`git ls-files --error-unmatch` — et non une diff : un fichier suivi mais non modifié
+n'apparaît dans aucune diff, et l'ancien contrôle le lisait comme « ignoré ».
 """
 
 import argumentation_analysis.core.environment
@@ -60,17 +64,6 @@ def _skip_in_dry_run(action: str, path: Path, dry_run: bool) -> bool:
         print(f"[dry-run] {action}: {path}")
         return True
     return False
-
-
-def run_git_command(command):
-    """Exécute une commande git et retourne le résultat."""
-    try:
-        result = subprocess.run(
-            command, shell=True, check=True, capture_output=True, text=True
-        )
-        return True, result.stdout
-    except subprocess.CalledProcessError as e:
-        return False, f"Erreur: {e.stderr}"
 
 
 def _git(*args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess[bytes]:
@@ -120,6 +113,25 @@ def _ignored_by_the_rules(paths: list[str]) -> set[str]:
             f"{_text(result.stderr)}"
         )
     return {path for path in result.stdout.decode("utf-8").split("\0") if path}
+
+
+def _is_tracked(relative_path: str) -> bool:
+    """Git suit-il ce chemin ? La réponse vient de l'index, pas d'une diff (#3738).
+
+    `git status --porcelain` répond à une autre question : ce qui a changé dans
+    l'index ou l'arbre de travail. Un fichier suivi mais non modifié n'y imprime
+    rien, et l'ancien contrôle lisait ce silence comme « ignoré » — il était donc
+    aveugle au cas le plus courant. `ls-files --error-unmatch` rend 0 quand le
+    chemin est dans l'index, 1 quand il n'y est pas.
+    """
+    result = _git("ls-files", "--error-unmatch", "--", relative_path)
+    if result.returncode == 0:
+        return True
+    if result.returncode == 1:
+        return False
+    raise RuntimeError(
+        f"git ls-files a échoué (code {result.returncode}) : {_text(result.stderr)}"
+    )
 
 
 def remove_files_from_git_tracking(
@@ -318,21 +330,23 @@ TEXT_CONFIG_PASSPHRASE="votre-phrase-secrète"
     if env_path.exists():
         print("Fichier .env trouvé.")
 
-        # Vérification que .env est bien ignoré par Git en utilisant git status
-        rel_path = os.path.relpath(env_path, PROJECT_ROOT)
-        check_command = f'git status --porcelain "{rel_path}"'
-        check_success, check_output = run_git_command(check_command)
-
-        if check_success:
-            if check_output.strip() and not check_output.strip().startswith("??"):
+        # Vérification que .env n'est pas suivi par Git (#3738) : la décision vient de
+        # l'index, lue par git depuis la racine, en liste d'arguments.
+        rel_path = env_path.relative_to(PROJECT_ROOT).as_posix()
+        try:
+            tracked = _is_tracked(rel_path)
+        except RuntimeError as exc:
+            print(
+                f"Impossible de vérifier si le fichier .env est suivi par Git : {exc}"
+            )
+        else:
+            if tracked:
                 print("ATTENTION: Le fichier .env est suivi par Git!")
                 print(
                     "Vérifiez que la règle '.env' est bien présente dans votre fichier .gitignore."
                 )
             else:
-                print("Le fichier .env est correctement ignoré par Git.")
-        else:
-            print("Impossible de vérifier si le fichier .env est ignoré par Git.")
+                print("Le fichier .env n'est pas suivi par Git.")
     else:
         print(f"Fichier .env non trouvé à {env_path}")
 
@@ -343,11 +357,11 @@ TEXT_CONFIG_PASSPHRASE="votre-phrase-secrète"
     print(
         "\nNOTE: Le fichier .env contenant des informations sensibles est toujours présent."
     )
+    print("Pour une sécurité optimale, vérifiez qu'il n'est pas suivi par Git :")
+    print("  git ls-files --error-unmatch -- argumentation_analysis/.env")
     print(
-        "Pour une sécurité optimale, assurez-vous qu'il est correctement ignoré par Git."
-    )
-    print(
-        "Vérifiez avec 'git status' que le fichier .env n'apparaît pas dans les fichiers à commiter."
+        "Un fichier suivi reste suivi même quand une règle d'exclusion le nomme ; "
+        "git rm --cached -- <chemin> le retire du suivi sans le supprimer."
     )
     print("\nPour finaliser le nettoyage, n'oubliez pas de commiter les changements:")
     print('git commit -m "Nettoyage des fichiers sensibles et temporaires du dépôt"')

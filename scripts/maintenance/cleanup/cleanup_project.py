@@ -17,10 +17,14 @@ suit pas — et non celui du dépôt.
 
 `--dry-run` affiche ce qui serait supprimé ou ajouté sans rien écrire ni supprimer.
 `--gitignore PATH` vise un autre `.gitignore` (relatif à la racine du dépôt, ou absolu).
+
+La vérification des fichiers sensibles (#3738) demande à git son index —
+`git ls-files --error-unmatch` — et non une diff : un fichier suivi mais non modifié
+n'apparaît dans aucune diff, et l'ancien contrôle le lisait comme « ignoré ». Le
+retrait du suivi passe de même par une liste d'arguments, depuis la racine.
 """
 
 import argparse
-import os
 import sys
 import shutil
 import subprocess
@@ -67,50 +71,70 @@ def _skip_in_dry_run(action: str, path: Path, dry_run: bool) -> bool:
     return False
 
 
-def run_git_command(command):
-    """Exécute une commande git et retourne le résultat."""
-    try:
-        result = subprocess.run(
-            command, shell=True, check=True, capture_output=True, text=True
-        )
-        return True, result.stdout
-    except subprocess.CalledProcessError as e:
-        return False, f"Erreur: {e.stderr}"
+def _git(*args: str) -> subprocess.CompletedProcess[bytes]:
+    """Git, en liste d'arguments, depuis la racine du dépôt — jamais via un shell (#3738).
+
+    Même forme que l'aide de `cleanup_repository.py` (#3735) : ce sont deux scripts
+    autonomes, aucun n'importe l'autre. La portée d'un chemin ne dépend ainsi ni du
+    shell ni du répertoire de l'appelant. Les sorties restent des octets ; les
+    chemins et les messages sont décodés en UTF-8 là où on les lit.
+    """
+    return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True)
 
 
-def remove_files_from_git_tracking(pattern, is_dir=False, dry_run=False):
-    """Supprime les fichiers correspondant au pattern du suivi Git sans les supprimer du système."""
-    # Commande de base
-    base_cmd = "git rm --cached"
-    if is_dir:
-        base_cmd += " -r"
+def _text(data: bytes) -> str:
+    return data.decode("utf-8", errors="replace").strip()
 
+
+def _is_tracked(relative_path: str) -> bool:
+    """Git suit-il ce chemin ? La réponse vient de l'index, pas d'une diff (#3738).
+
+    `git status --porcelain` répond à une autre question : ce qui a changé dans
+    l'index ou l'arbre de travail. Un fichier suivi mais non modifié n'y imprime
+    rien, et l'ancien contrôle lisait ce silence comme « ignoré » — il était donc
+    aveugle au cas le plus courant. `ls-files --error-unmatch` rend 0 quand le
+    chemin est dans l'index, 1 quand il n'y est pas.
+    """
+    result = _git("ls-files", "--error-unmatch", "--", relative_path)
+    if result.returncode == 0:
+        return True
+    if result.returncode == 1:
+        return False
+    raise RuntimeError(
+        f"git ls-files a échoué (code {result.returncode}) : {_text(result.stderr)}"
+    )
+
+
+def remove_files_from_git_tracking(path, is_dir=False, dry_run=False):
+    """Retire `path` du suivi Git sans le supprimer du disque (#3738).
+
+    Git est lancé en liste d'arguments, depuis la racine du dépôt : la portée ne
+    dépend ni du shell ni du répertoire de l'appelant. L'ancienne forme — une
+    chaîne confiée à un shell, sans répertoire — ne trouvait rien depuis un
+    sous-répertoire, et tenait cet échec pour une absence de fichier.
+    """
     if dry_run:
-        print(f"[dry-run] {base_cmd} {pattern}")
+        print(f"[dry-run] serait retiré du suivi : {path}")
         return True
 
-    # Exécute la commande (ignorera les erreurs si aucun fichier ne correspond)
-    command = f"{base_cmd} {pattern}"
-    try:
-        result = subprocess.run(command, shell=True, capture_output=True, text=True)
-        if result.returncode == 0:
-            print(f"Fichiers correspondant à '{pattern}' supprimés du suivi Git.")
-            return True
-        else:
-            # Si la commande échoue parce qu'aucun fichier ne correspond, ce n'est pas une erreur
-            if "did not match any files" in result.stderr:
-                print(
-                    f"Aucun fichier correspondant à '{pattern}' n'a été trouvé dans le suivi Git."
-                )
-                return True
-            else:
-                print(
-                    f"Échec de la suppression des fichiers '{pattern}' du suivi Git: {result.stderr}"
-                )
-                return False
-    except Exception as e:
-        print(f"Erreur lors de l'exécution de la commande: {e}")
-        return False
+    args = ["rm", "--cached"]
+    if is_dir:
+        args.append("-r")
+    result = _git(*args, "--", path)
+    if result.returncode == 0:
+        print(f"Retiré du suivi : {path}")
+        return True
+    if b"did not match any files" in result.stderr:
+        # Aucun fichier ne correspond : ce n'est pas une erreur.
+        print(
+            f"Aucun fichier correspondant à '{path}' n'a été trouvé dans le suivi Git."
+        )
+        return True
+    print(
+        f"Échec de la suppression du fichier '{path}' du suivi Git : "
+        f"{_text(result.stderr)}"
+    )
+    return False
 
 
 def delete_temp_files(dry_run=False):
@@ -378,7 +402,7 @@ def delete_obsolete_reports(dry_run=False):
 
 
 def check_sensitive_files(dry_run=False):
-    """Vérifie que les fichiers sensibles ne sont pas suivis par Git."""
+    """Vérifie que les fichiers sensibles ne sont pas suivis par Git (#3738)."""
     print("\n=== Vérification des fichiers sensibles ===")
 
     # Liste des patterns de fichiers sensibles
@@ -388,25 +412,21 @@ def check_sensitive_files(dry_run=False):
     for pattern in sensitive_patterns:
         pattern_path = ARGUMENTIATION_ANALYSIS_DIR / pattern
         if pattern_path.exists():
-            rel_path = os.path.relpath(pattern_path, PROJECT_ROOT)
-            check_command = f'git status --porcelain "{rel_path}"'
-            check_success, check_output = run_git_command(check_command)
-
-            if check_success:
-                if check_output.strip() and not check_output.strip().startswith("??"):
-                    print(
-                        f"ATTENTION: Le fichier sensible {rel_path} est suivi par Git!"
-                    )
-                    print(f"Suppression du fichier {rel_path} du suivi Git...")
-                    remove_files_from_git_tracking(rel_path, dry_run=dry_run)
-                else:
-                    print(
-                        f"Le fichier sensible {rel_path} est correctement ignoré par Git."
-                    )
-            else:
+            rel_path = pattern_path.relative_to(PROJECT_ROOT).as_posix()
+            try:
+                tracked = _is_tracked(rel_path)
+            except RuntimeError as exc:
                 print(
-                    f"Impossible de vérifier si le fichier {rel_path} est ignoré par Git."
+                    f"Impossible de vérifier si le fichier {rel_path} est suivi "
+                    f"par Git : {exc}"
                 )
+                continue
+            if tracked:
+                print(f"ATTENTION: Le fichier sensible {rel_path} est suivi par Git!")
+                print(f"Suppression du fichier {rel_path} du suivi Git...")
+                remove_files_from_git_tracking(rel_path, dry_run=dry_run)
+            else:
+                print(f"Le fichier sensible {rel_path} n'est pas suivi par Git.")
 
 
 def main(argv=None):
