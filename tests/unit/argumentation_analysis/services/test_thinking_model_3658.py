@@ -24,6 +24,26 @@ def test_haiku_rejects_sonnet_only_value(monkeypatch):
         anthropic_thinking_override("claude-haiku-5-5")
 
 
+def test_the_refusal_names_the_measured_accepted_values(monkeypatch):
+    """#3658 item 57 — the refusal says what was MEASURED accepted.
+
+    « accepted: disabled, enabled » read as the endpoint's whole accepted
+    set. On Haiku the probe measured the other modes at 400; on Sonnet the
+    entry rests on two modes tried. « measured accepted: … » says exactly
+    what was established, on both models — and promises nothing about the
+    hidden share (on Haiku, ``enabled`` with a budget is measured accepted
+    and the budget is not honoured: R1224, one draw per arm).
+    """
+    monkeypatch.setenv("LLM_ANTHROPIC_THINKING", "between_tools")
+
+    with pytest.raises(ValueError) as excinfo:
+        anthropic_thinking_override("claude-haiku-5-5")
+
+    message = str(excinfo.value)
+    assert "measured accepted: disabled, enabled" in message
+    assert "; accepted:" not in message
+
+
 def test_unmeasured_model_names_probe(monkeypatch):
     monkeypatch.setenv("LLM_ANTHROPIC_THINKING", "disabled")
     with pytest.raises(ValueError, match="scripts/.*thinking"):

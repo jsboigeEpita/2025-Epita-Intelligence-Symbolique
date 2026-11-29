@@ -202,6 +202,182 @@ def test_df_filter_keeps_rare_tokens(tmp_path):
     assert result.hits[0].labels["src0:name0"] == 1
 
 
+# --- the length-aware floor of the dataset channel (#3751) -------------------
+# The lengths are the point: invented words of exactly five, seven, eight and
+# nine letters in one invented name (the #2187 rule keeps four characters and
+# more). No real word, no real source.
+LENGTH_DEFS = [{"source_name": "Voxum Tarquin Vortanea Kaprinose"}]
+SHORT = "voxum"  # 5 letters
+SEVEN = "tarquin"  # 7 letters
+EIGHT = "vortanea"  # 8 letters
+NINE = "kaprinose"  # 9 letters
+WHOLE = "Voxum Tarquin Vortanea Kaprinose"
+
+
+def carried(tmp_path, word: str, files: int, tag: str):
+    """``files`` tracked-tree files that each carry ``word`` — its df."""
+    folder = tmp_path / tag
+    folder.mkdir()
+    return [
+        write(folder, f"b{i}.md", f"an ordinary line about {word}\n")
+        for i in range(files)
+    ]
+
+
+def test_the_floor_of_a_dataset_word_follows_its_length():
+    """The shorter the word, the sooner the tree's count says it is repo
+    vocabulary: with the base floor at ten, four files for a word under six
+    letters, six for six or seven letters, ten from eight on. The whole name
+    keeps the flat floor — a title is a far stronger signal than one of its
+    words."""
+    tokens = {t.opaque: t for t in mod.derive_dataset_tokens(LENGTH_DEFS)}
+    assert {o: mod.df_floor(t) for o, t in tokens.items()} == {
+        "src0:name0": 10,  # the whole name: the flat floor
+        "src0:name0:w0": 4,  # five letters
+        "src0:name0:w1": 6,  # seven letters
+        "src0:name0:w2": 10,  # eight letters
+        "src0:name0:w3": 10,  # nine letters
+    }
+
+
+def test_the_floor_never_drops_under_one_and_scales_with_the_base():
+    """A base floor of zero keeps its meaning (every token generic), one
+    keeps a floor of at least one — so a word the tree never carries stays
+    live under any base — and the base scales the shorter words' floors."""
+    tokens = {t.opaque: t for t in mod.derive_dataset_tokens(LENGTH_DEFS)}
+    short = tokens["src0:name0:w0"]
+    assert [mod.df_floor(short, base) for base in (0, 1, 2, 5, 10, 20)] == [
+        0,
+        1,
+        1,
+        2,
+        4,
+        8,
+    ]
+    assert [mod.df_floor(tokens["src0:name0:w1"], base) for base in (10, 20)] == [6, 12]
+
+
+def test_a_short_dataset_word_is_generic_before_ten_files(tmp_path):
+    """The class #3751 names: a short word already carried by four tracked
+    files is repo vocabulary. It is not searched, so the file that carries it
+    is no longer reported on every scan."""
+    result = probe(
+        tmp_path,
+        target_body="this line names the voxum and nothing else\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, SHORT, 4, "four"),
+    )
+    assert result.hits == []
+    assert "src0:name0:w0" in result.generic_ids
+    assert "src0:name0:w0" not in result.live_ids
+
+
+def test_a_short_dataset_word_stays_live_below_its_floor(tmp_path):
+    """Recall: one file below its floor, the short word is still searched."""
+    result = probe(
+        tmp_path,
+        target_body="this line names the voxum and nothing else\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, SHORT, 3, "three"),
+    )
+    assert "src0:name0:w0" in result.live_ids
+    assert result.hits[0].labels == {"src0:name0:w0": 1}
+
+
+def test_a_seven_letter_word_is_generic_at_six_files(tmp_path):
+    """The middle band: six files make a seven-letter word repo vocabulary."""
+    at_six = probe(
+        tmp_path,
+        target_body="the tarquin answers\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, SEVEN, 6, "six"),
+    )
+    assert at_six.hits == []
+    assert "src0:name0:w1" in at_six.generic_ids
+
+    at_five = probe(
+        tmp_path,
+        target_body="the tarquin answers\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, SEVEN, 5, "five"),
+    )
+    assert at_five.hits[0].labels == {"src0:name0:w1": 1}
+
+
+def test_a_long_dataset_word_and_a_whole_name_keep_the_flat_floor(tmp_path):
+    """Eight letters or more, and the whole name: ten files, as today."""
+    eight = probe(
+        tmp_path,
+        target_body="the vortanea stands here\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, EIGHT, 9, "eight"),
+    )
+    assert eight.hits[0].labels == {"src0:name0:w2": 1}
+
+    nine = probe(
+        tmp_path,
+        target_body="the kaprinose stands here\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, NINE, 9, "nine"),
+    )
+    assert nine.hits[0].labels == {"src0:name0:w3": 1}
+
+    whole = probe(
+        tmp_path,
+        target_body="a line naming the Voxum Tarquin Vortanea Kaprinose\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, WHOLE, 9, "whole"),
+    )
+    # The same nine files carry the four words too. The long ones are still
+    # live at nine (they need ten), the short ones are already generic.
+    assert whole.hits[0].labels == {
+        "src0:name0": 1,
+        "src0:name0:w2": 1,  # eight letters: nine files is not ten
+        "src0:name0:w3": 1,  # nine letters: nine files is not ten
+    }
+
+
+def test_a_word_the_tree_never_carries_stays_live(tmp_path):
+    """A word no tracked file carries is a first leak's shape: it stays live
+    under any floor."""
+    result = probe(
+        tmp_path,
+        target_body="this line names the voxum and nothing else\n",
+        definitions=LENGTH_DEFS,
+        baseline=carried(tmp_path, SHORT, 0, "none"),
+    )
+    assert "src0:name0:w0" in result.live_ids
+    assert result.hits[0].labels == {"src0:name0:w0": 1}
+
+
+def test_the_state_channel_keeps_the_flat_floor(tmp_path):
+    """Scope: only the dataset channel's WORDS are length-aware. The word of
+    a recorded player name, six letters here, stays live until ten files, as
+    before. It is the token a leaked length rule would catch first: on the
+    dataset channel a six-letter word is generic at six files."""
+    result = probe(
+        tmp_path,
+        target_body="the replay names Pluvix\n",
+        states=[{"strategic_read": {"players": [{"name": "Pluvix Ande"}]}}],
+        baseline=carried(tmp_path, "Pluvix", 6, "six"),
+    )
+    assert "state0:player0:w0" in result.live_ids
+    assert result.hits[0].labels == {"state0:player0:w0": 1}
+
+
+def test_a_whole_name_keeps_the_flat_floor_even_as_one_short_word(tmp_path):
+    """The rule reads the token's role, not its shape: a one-word title of
+    five letters is the whole name, not a word of it — ten files, as today."""
+    result = probe(
+        tmp_path,
+        target_body="this line names the voxum and nothing else\n",
+        definitions=[{"source_name": "Voxum"}],
+        baseline=carried(tmp_path, SHORT, 4, "four"),
+    )
+    assert result.live_ids == ["src0:name0"]
+    assert result.hits[0].labels == {"src0:name0": 1}
+
+
 # --- the raw-text window channel -------------------------------------------
 def test_window_channel_counts_one_quote_whatever_its_length(tmp_path):
     result = probe(

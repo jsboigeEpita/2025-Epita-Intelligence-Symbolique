@@ -514,6 +514,11 @@ def test_the_gate_reports_presence_and_never_a_pin_value() -> None:
 
 
 def test_a_pin_the_record_does_not_carry_is_a_note() -> None:
+    """The record does not carry the pin, the arm does: the note says what
+    the acts run under, not « today's default » (item 57, R1224 — c22
+    recorded neither thinking pin, so both arms of the paired probe pass
+    this gate, and one of them is not the default)."""
+
     verdict = live.gate(
         _recorded_environment({}), INVENTED_MODEL, seat(pins={"LLM_SEED": 1})
     )
@@ -521,7 +526,69 @@ def test_a_pin_the_record_does_not_carry_is_a_note() -> None:
     assert verdict.ok is True
     row = verdict.notes["pins"]["LLM_SEED"]
     assert row["recorded"] is False
+    assert row["note"] == (
+        "not recorded: this arm sets LLM_SEED — the acts run under it, "
+        "not today's default"
+    )
+
+
+def test_a_pin_nobody_sets_runs_under_todays_default() -> None:
+    """Nobody sets it and the record does not carry it: « today's default »
+    is then the truth, and the note says it."""
+
+    verdict = live.gate(_recorded_environment({}), INVENTED_MODEL, seat(pins={}))
+
+    assert verdict.ok is True
+    row = verdict.notes["pins"]["LLM_SEED"]
+    assert row["recorded"] is False
     assert row["note"] == "not recorded: the acts run under today's default"
+
+
+def test_the_two_arms_of_the_paired_probe_do_not_answer_each_other() -> None:
+    """#3658 item 57 — the witness for the budget's entry in ``ACTING_PINS``.
+
+    The budget line was added to ``ACTING_PINS`` without a witness: removing
+    it left every test green (my review of #3729, comment 6101556866). This
+    test is the witness: it names both thinking pins, and it shows two seats
+    refused by name — the class the gate exists to prevent (two arms of the
+    paired probe answering each other).
+
+    Red as soon as the budget leaves ``ACTING_PINS``: the comparison then
+    never happens, and the seat that sets the same mode WITHOUT the budget
+    is accepted — the first verdict below is what reddens. The behaviour is
+    asserted FIRST — the gate's verdict, then the refusal named — and the
+    two membership lines are the secondary pin.
+    """
+
+    recorded = _recorded_environment(
+        {
+            "LLM_ANTHROPIC_THINKING": "enabled",
+            "LLM_ANTHROPIC_THINKING_BUDGET": "1024",
+        }
+    )
+    same_arm = seat(
+        pins={
+            "LLM_ANTHROPIC_THINKING": "enabled",
+            "LLM_ANTHROPIC_THINKING_BUDGET": "1024",
+        }
+    )
+    # Same mode, no budget: another setting (R1224 — the paired probe's two
+    # arms differ by the budget), and the mode alone does not tell them apart.
+    same_mode_no_budget = seat(pins={"LLM_ANTHROPIC_THINKING": "enabled"})
+    other_arm = seat(pins={"LLM_ANTHROPIC_THINKING": "disabled"})
+
+    assert live.gate(recorded, INVENTED_MODEL, same_arm).ok is True
+    unbudgeted = live.gate(recorded, INVENTED_MODEL, same_mode_no_budget)
+    assert unbudgeted.ok is False, "the recorded budget was not compared"
+    assert (
+        "LLM_ANTHROPIC_THINKING_BUDGET is unset on this seat" in unbudgeted.refusals[0]
+    )
+    other = live.gate(recorded, INVENTED_MODEL, other_arm)
+    assert other.ok is False, "a seat set for another arm replayed this record"
+    assert "LLM_ANTHROPIC_THINKING is set to another value" in other.refusals[0]
+    assert "LLM_ANTHROPIC_THINKING_BUDGET is unset on this seat" in other.refusals[1]
+    assert "LLM_ANTHROPIC_THINKING" in live.ACTING_PINS
+    assert "LLM_ANTHROPIC_THINKING_BUDGET" in live.ACTING_PINS
 
 
 def test_a_panel_recorded_under_two_environments_is_refused() -> None:

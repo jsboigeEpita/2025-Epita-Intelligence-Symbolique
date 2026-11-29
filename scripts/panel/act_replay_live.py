@@ -571,7 +571,20 @@ def gate(
                 "like the analysis they read"
             )
         elif not recorded:
-            row["note"] = "not recorded: the acts run under today's default"
+            # The record does not carry this pin, so the comparison is
+            # impossible — a note, not a refusal. The note must say what
+            # the acts actually run under: « today's default » is true
+            # only of a pin nobody sets. When this arm sets it, the acts
+            # run under THAT setting (item 57, R1224: c22 recorded
+            # neither thinking pin, so both arms of the paired probe pass
+            # the gate — and one of them is not the default).
+            if ours:
+                row["note"] = (
+                    f"not recorded: this arm sets {name} — the acts run under "
+                    "it, not today's default"
+                )
+            else:
+                row["note"] = "not recorded: the acts run under today's default"
     notes["pins"] = compared
     notes["model"] = {
         "recorded": recorded_model is not None,
