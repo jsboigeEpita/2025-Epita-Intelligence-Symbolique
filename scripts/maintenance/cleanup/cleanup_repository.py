@@ -243,9 +243,14 @@ def main(argv=None):
 
     print("\n=== Nettoyage des fichiers du suivi Git ===")
 
-    # Suppression des fichiers __pycache__ du suivi Git
+    # Suppression des fichiers __pycache__ du suivi Git. Depuis #3735, git lit le
+    # motif lui-même : un pathspec doit atteindre un chemin entier, et
+    # `*/__pycache__` ne nomme qu'un dossier à un niveau — jamais un fichier
+    # dedans. Il n'atteignait rien (#3737). La forme glob atteint le contenu
+    # d'un dossier __pycache__ à toute profondeur, racine comprise, et rien
+    # hors de lui.
     print("\nSuppression des dossiers __pycache__ du suivi Git...")
-    remove_files_from_git_tracking("*/__pycache__", dry_run=dry_run)
+    remove_files_from_git_tracking(":(glob)**/__pycache__/**", dry_run=dry_run)
 
     # Suppression des fichiers .pyc du suivi Git
     print("\nSuppression des fichiers .pyc du suivi Git...")
