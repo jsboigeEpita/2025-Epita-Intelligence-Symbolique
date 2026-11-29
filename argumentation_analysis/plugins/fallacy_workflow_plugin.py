@@ -183,7 +183,14 @@ def _document_frame_parts(frame: Any) -> Dict[str, str]:
     if not isinstance(frame, dict):
         return {}
     parts: Dict[str, str] = {}
-    for key in ("before", "after", "source_quote", "speaker", "next_speaker"):
+    for key in (
+        "before",
+        "after",
+        "source_quote",
+        "speaker",
+        "next_speaker",
+        "editorial_annotation",
+    ):
         text = str(frame.get(key) or "").strip()
         if text:
             parts[key] = text
@@ -197,6 +204,8 @@ def _document_frame_block(parts: Dict[str, str]) -> str:
     byte for byte.
     """
     lines = []
+    if parts.get("editorial_annotation"):
+        lines.append(f"- {parts['editorial_annotation']}")
     if parts.get("before"):
         lines.append(f"- before the unit: « {parts['before']} »")
     if parts.get("after"):
@@ -244,6 +253,40 @@ _SPEAKER_ATTRIBUTION_INSTRUCTION = (
 )
 
 
+#: #3741 — the premise case of the frame, appended ONLY when the frame
+#: carries a ``before`` part. Measured: the walk is not context-blind (the
+#: ``before`` line rides on 279 to 286 of ~290 resolved findings per cycle),
+#: and on the documented row it carried the premise itself while the finding
+#: said the cited passage gave none. The defect was the SCOPE of that claim.
+_PREMISE_IN_FRAME_INSTRUCTION = (
+    "PREMISE IN THE FRAME — the frame carries, verbatim, the text BEFORE "
+    "this unit. A unit is a passage cut out of a document, not a document. "
+    "Before confirming a node that says the claim comes with no premise, no "
+    "support, no reason or no evidence (a missing-premise family), read the "
+    "before part: when it supplies the premise the claim needs, the finding "
+    "is false of the document, because the premise is in scope. Then answer "
+    "that the node does not match, or confirm a node that is true of what "
+    "the passage and its frame actually say. The absence you may report is "
+    "the absence in the passage you were given, never an absence in the "
+    "document.\n"
+)
+
+#: #3741 — the editorial case, appended ONLY when the unit sits inside a
+#: bracketed note of the document. Measured (cycle 22): the nearest speaker
+#: tag is the apparatus's, so an attribution built on it is false.
+_EDITORIAL_ANNOTATION_INSTRUCTION = (
+    "EDITORIAL ANNOTATION — this unit sits inside a bracketed note of the "
+    "document, in the editor's or translator's voice: a description of the "
+    "text, not a participant's utterance, and no speaker tag of the debate "
+    "governs it. A move DESCRIBED there is not a move MADE in the argument: "
+    "do not confirm a node whose claim is that a participant said, thought "
+    "or did what the note describes, and do not attribute the note to any "
+    "speaker of the debate. A fallacy the note commits in its OWN voice (a "
+    "misleading description of the text, a false claim about it) stays "
+    "judgeable — judge it as a note, and name it as one.\n"
+)
+
+
 def _frame_instruction(parts: Optional[Dict[str, str]] = None) -> str:
     """#3428 — judge the claim as the document states it, not as a bare
     assertion. Injected only when a frame rides, and it names no family:
@@ -255,6 +298,11 @@ def _frame_instruction(parts: Optional[Dict[str, str]] = None) -> str:
     #3557 — the attribution case rides the same channel, appended only
     when the frame carries a speaker tag (``parts``): with no tag, the
     instruction is the pre-#3557 string byte for byte.
+
+    #3741 — two more cases ride the same channel, each on the part that
+    motivates it: the premise case on a ``before`` part, the editorial case
+    on an ``editorial_annotation`` part. A frame carrying neither keeps the
+    pre-#3741 instruction byte for byte.
     """
     base = (
         "AS-STATED JUDGMENT — judge the claim AS THE DOCUMENT STATES IT, "
@@ -273,9 +321,14 @@ def _frame_instruction(parts: Optional[Dict[str, str]] = None) -> str:
         "modality; a frame that settles nothing changes nothing.\n"
     )
     parts = parts or {}
+    text = base
+    if parts.get("before"):
+        text += _PREMISE_IN_FRAME_INSTRUCTION
+    if parts.get("editorial_annotation"):
+        text += _EDITORIAL_ANNOTATION_INSTRUCTION
     if parts.get("speaker") or parts.get("next_speaker"):
-        return base + _SPEAKER_ATTRIBUTION_INSTRUCTION
-    return base
+        text += _SPEAKER_ATTRIBUTION_INSTRUCTION
+    return text
 
 
 def _pool_widenet_answers(
