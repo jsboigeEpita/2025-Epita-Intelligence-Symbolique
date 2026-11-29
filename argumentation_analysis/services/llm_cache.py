@@ -512,6 +512,15 @@ def _apply_effort_to_raw_kwargs(
 _ANTHROPIC_THINKING_ENV = "LLM_ANTHROPIC_THINKING"
 # Measured on the OpenAI-compatible endpoint, not transferable across models:
 # Sonnet: #3096 comment 6527232924; Haiku: #3658 comment 7230855064.
+#
+# What an entry here says: the endpoint MEASUREDLY ACCEPTS that value on
+# that model (it answers, it does not refuse with a 400). Acceptance is
+# the endpoint's answer — it is NOT a promise about the hidden share: on
+# Haiku, ``enabled`` with a budget is measured accepted and the budget is
+# NOT honoured (R1224, one draw per arm: Act II spent the whole cap
+# before its first word, exactly like the default). The dictionary
+# therefore names what the endpoint accepts, and promises nothing beyond
+# that (item 57, R1224).
 _ANTHROPIC_THINKING_TYPES = {
     "claude-sonnet-5-5": ("between_tools",),
     "claude-haiku-5-5": ("disabled", "enabled"),
@@ -608,7 +617,7 @@ def anthropic_thinking_override(
     if raw not in accepted:
         raise ValueError(
             f"{_ANTHROPIC_THINKING_ENV}={raw!r} is not measured accepted for "
-            f"{model_id}; accepted: {', '.join(accepted)}."
+            f"{model_id}; measured accepted: {', '.join(accepted)}."
         )
     if _thinking_unannounced:
         _thinking_unannounced = False
