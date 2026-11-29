@@ -27,7 +27,9 @@ Privacy HARD — the output publishes nothing:
 * the generic-word filter is MEASURED, not listed: a token whose document
   frequency over the tracked text files reaches ``--df-threshold`` is repo
   vocabulary, not a document label, and is reported as filtered. A curated
-  stoplist would have to name the very words rule 7 protects.
+  stoplist would have to name the very words rule 7 protects. A short word
+  of the dataset channel reaches its floor earlier, the shorter it is
+  (#3751) — still a measurement over the tree, never a list.
 
 Usage::
 
@@ -64,6 +66,19 @@ DEFAULT_MIN_WORD_LEN = 6
 #: (``df`` = document frequency), not a document label. The threshold is a
 #: measurement over the tracked tree, never a list of words.
 DEFAULT_DF_THRESHOLD = 10
+
+#: The BASE floor above, and the share a SHORTER word of the dataset channel
+#: reaches of it (#3751): that channel keeps every capitalised run of four
+#: characters or more, so a five-letter word of a source title is ordinary
+#: vocabulary long before it reaches ten files — and the scan reported the
+#: file that carried it, on every scan. Read from the longest length down;
+#: the last row has no minimum length and catches the rest.
+DATASET_WORD_FLOOR_SHARE: tuple[tuple[int, int, int], ...] = (
+    # (shortest length of the band, numerator, denominator)
+    (8, 1, 1),  # eight letters or more: the base floor
+    (6, 3, 5),  # six or seven letters: three fifths of it
+    (0, 2, 5),  # five letters or fewer: two fifths of it
+)
 
 #: Normalised characters of the documents' own text that count as a verbatim
 #: quote (repo-local precedent: the #3613 free-replay scan).
@@ -120,6 +135,31 @@ class Token:
     def opaque(self) -> str:
         base = f"{self.source}:{self.kind}{self.site}"
         return base if self.word < 0 else f"{base}:w{self.word}"
+
+
+def df_floor(token: Token, base: int = DEFAULT_DF_THRESHOLD) -> int:
+    """The document-frequency floor of ONE token.
+
+    ``base`` for a whole name, for every token of the state channel, and for
+    a dataset word of eight letters or more. A shorter WORD of the dataset
+    channel reaches a share of it (#3751): the shorter the word, the likelier
+    it is ordinary vocabulary, and the sooner the tree's count says so.
+
+    The rule reads the token's role, not its shape: a one-word title is the
+    whole name (``word < 0``), and keeps the flat floor like any other.
+
+    The floor never falls under one — a word the tree never carries stays
+    live, and a first leak of it is still reported. A base of zero keeps its
+    meaning: every token is generic.
+    """
+    if token.kind != "name" or token.word < 0:
+        return base
+    numerator, denominator = 1, 1
+    for min_length, num, den in DATASET_WORD_FLOOR_SHARE:
+        if len(token.text) >= min_length:
+            numerator, denominator = num, den
+            break
+    return min(base, max(1, base * numerator // denominator))
 
 
 def _name_tokens(
@@ -392,7 +432,9 @@ def run_probe(
 
     Pure with respect to the census: the caller hands over already-decrypted
     definitions / already-loaded states, so a test feeds synthetic ones and
-    the mechanism stays identical on both sides.
+    the mechanism stays identical on both sides. ``df_threshold`` is the base
+    floor; each token has its own (:func:`df_floor`) — a short dataset word
+    is repo vocabulary sooner than a long one.
     """
     result = ProbeResult()
     tokens: list[Token] = []
@@ -413,8 +455,14 @@ def run_probe(
 
     if use_df_filter and tokens:
         df = document_frequencies({t.text for t in tokens}, baseline)
-        live = [t for t in tokens if df.get(t.text, 0) < df_threshold]
-        generic = [t for t in tokens if df.get(t.text, 0) >= df_threshold]
+        live: list[Token] = []
+        generic: list[Token] = []
+        for token in tokens:  # each token against ITS floor
+            floor = df_floor(token, df_threshold)
+            if df.get(token.text, 0) >= floor:
+                generic.append(token)
+            else:
+                live.append(token)
     else:
         live, generic = tokens, []
     result.live_ids = [t.opaque for t in live]
@@ -512,7 +560,7 @@ def _print_result(result: ProbeResult, root: Path) -> None:
     if result.generic_ids:
         print(
             f"[probe] generic-word filter: {len(result.generic_ids)} token(s) at or above "
-            f"the document-frequency threshold -> not searched"
+            f"their document-frequency floor -> not searched"
         )
     print(
         f"[probe] live tokens: {len(result.live_ids)} "
@@ -562,7 +610,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         "--df-threshold",
         type=int,
         default=DEFAULT_DF_THRESHOLD,
-        help="a token in >= N tracked text files is generic (default: %(default)s)",
+        help="the base floor: a token in >= N tracked text files is generic; a "
+        "shorter word of the dataset channel is generic earlier, at a share "
+        "of N (default: %(default)s)",
     )
     parser.add_argument(
         "--min-word-len",
