@@ -43,6 +43,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -355,6 +356,43 @@ def _run(
     )
 
 
+def _empty_arm(tmp_path: Path, leak: bool = False) -> Path:
+    """An arm whose package is an empty ``__init__.py``: every child is absent.
+
+    With ``leak``, the package is given the checkout's own directory in its
+    path: from then on the standard importer itself answers, for a child the
+    arm lacks, with the checkout's file.
+    """
+    tree = tmp_path / "tree"
+    (tree / probe.PACKAGE).mkdir(parents=True)
+    init = tree / probe.PACKAGE / "__init__.py"
+    if leak:
+        init.write_text(
+            f"__path__.append({str(REPO_ROOT / probe.PACKAGE)!r})\n", encoding="utf-8"
+        )
+    else:
+        init.write_text("", encoding="utf-8")
+    return tree
+
+
+def _seat_offers_the_checkout() -> bool:
+    """True when this seat answers the package outside the checkout itself.
+
+    An editable install does; CI holds none. Measured, never presumed: the
+    child is asked from a directory that holds no such package.
+    """
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    proc = subprocess.run(
+        [sys.executable, "-c", f"import {probe.PACKAGE}"],
+        capture_output=True,
+        text=True,
+        env=env,
+        cwd=tempfile.gettempdir(),
+    )
+    return proc.returncode == 0
+
+
 class TestNothingIsPaidOrReplayedInSilence:
     def test_the_child_environment_names_the_model_and_drops_the_path(self) -> None:
         saved = dict(os.environ)
@@ -464,12 +502,16 @@ class TestNothingIsPaidOrReplayedInSilence:
     ) -> None:
         # A seat with an editable install holds a finder that answers, for a
         # direct child of the package, the checkout's own file when the arm
-        # has none. Measured on this seat: an empty package in the arm and
-        # ``orchestration`` came from the working tree, without a word.
+        # has none — measured on the worker's seat: an empty package in the
+        # arm and ``orchestration`` came from the working tree, without a
+        # word. CI holds no such install, and there the same empty arm fails
+        # at its import (the next test). Borrowed from the seat, the read made
+        # this witness pass on one seat and fail on the other (the gate's run
+        # on this PR's first head). It is built here instead: the arm's
+        # package is given the checkout's directory in its path, and the
+        # standard importer answers with the checkout's file — on every seat.
         result = tmp_path / "result.json"
-        tree = tmp_path / "tree"
-        (tree / probe.PACKAGE).mkdir(parents=True)
-        (tree / probe.PACKAGE / "__init__.py").write_text("", encoding="utf-8")
+        tree = _empty_arm(tmp_path, leak=True)
         states = tmp_path / "states"
         states.mkdir()
         (states / f"state_full_{DOC_ID}.json").write_text(
@@ -499,6 +541,36 @@ class TestNothingIsPaidOrReplayedInSilence:
         checkout = str(REPO_ROOT / probe.PACKAGE)
         assert all(s.split(" <- ", 1)[1].startswith(checkout) for s in strays)
         assert all(str(tree) not in s for s in strays)
+
+    def test_an_arm_lacking_a_module_fails_loud_where_nothing_offers_the_checkout(
+        self, tmp_path: Path
+    ) -> None:
+        # The other seat: nothing answers for the package outside the arm. The
+        # empty arm then fails at its import — exit 5, the missing module
+        # named, no refusal: the guard has nothing to census, and nothing was
+        # read from the checkout. On a seat that holds an install of the
+        # checkout the leak exists, and its refusal is the previous test's.
+        if _seat_offers_the_checkout():
+            pytest.skip("this seat holds an install of the checkout")
+        result = tmp_path / "result.json"
+        proc = _run(
+            probe.ARM_COMMAND,
+            "--mode",
+            "plan",
+            "--arm",
+            "a",
+            "--tree",
+            str(_empty_arm(tmp_path)),
+            "--states-dir",
+            str(tmp_path),
+            "--result",
+            str(result),
+        )
+        payload = json.loads(result.read_text(encoding="utf-8"))
+        assert proc.returncode == probe.EXIT_ARM_FAILED, payload
+        assert payload["refused"] is None
+        assert payload["error"].startswith("ModuleNotFoundError"), payload
+        assert payload["error"].endswith(f"'{probe.PACKAGE}.orchestration'"), payload
 
     def test_an_arm_failure_names_its_error(
         self, tmp_path: Path, recorded: Path, head_tree: Path, out_dir: Path
