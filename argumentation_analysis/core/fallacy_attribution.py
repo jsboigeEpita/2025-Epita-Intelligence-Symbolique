@@ -78,14 +78,20 @@ MOVE_AUTHOR_DEFINITIONS_FR = {
 }
 
 
-def move_author_guidance_fr() -> str:
-    """The ``move_author`` sentence of both tool descriptions, from one table.
+def move_author_definitions_fr() -> str:
+    """The ONE clause that defines the field, for every surface that asks.
 
-    #3429 — the two Kernel functions described the field in two hand-written
-    sentences, and neither discriminated an ascription-to-attack from reported
-    speech. Building the sentence here means the definition cannot drift from
-    ``MOVE_AUTHOR_DEFINITIONS_FR``, and a producer reading either tool reads
-    the same rule.
+    #3747 — #3429 built the sentence for the two Kernel tool descriptions
+    whose omission the panel had measured (``move_author_guidance_fr``), and
+    every other asker kept a hand-written copy. The per-unit fallacy walk —
+    the producer that writes most of the records — kept the very wording
+    #3429 retired (« the text reports or denounces another party's move »),
+    and its one-shot offered « "opponent" » as the label example, the
+    ascription-to-attack #3429 assigns to the speaker. The recorded states
+    measured the cost: fallacy records stored ``reported`` over a unit the
+    extractor stated ``speaker``. The walk's four asks now read THIS clause,
+    so a producer has one text to read, and a census guard forbids the copy
+    from coming back.
     """
     # The loop variable is named ``definition``, not ``text``: these are the
     # constant sentences of MOVE_AUTHOR_DEFINITIONS_FR, and the #2908 census
@@ -97,11 +103,35 @@ def move_author_guidance_fr() -> str:
         for value, definition in MOVE_AUTHOR_DEFINITIONS_FR.items()
     ]
     return (
-        "Ajoute un sophisme identifié à l'état. move_author dit À QUI est le "
-        "geste : " + " ; ".join(parts) + ". move_author_label nomme le tiers "
-        "quand il est nommé — sans label, aucun tiers ne doit être nommé. "
-        "Omettre les deux si le texte ne permet pas de le dire."
+        "move_author dit À QUI est le geste : " + " ; ".join(parts) + ". "
+        "move_author_label nomme le tiers quand il est nommé — sans label, "
+        "aucun tiers ne doit être nommé. Omettre les deux si le texte ne "
+        "permet pas de le dire."
     )
+
+
+def move_author_guidance_fr() -> str:
+    """The ``move_author`` sentence of both tool descriptions, from one table.
+
+    #3429 — the two Kernel functions described the field in two hand-written
+    sentences, and neither discriminated an ascription-to-attack from reported
+    speech. Building the sentence here means the definition cannot drift from
+    ``MOVE_AUTHOR_DEFINITIONS_FR``, and a producer reading either tool reads
+    the same rule. #3747 — the body IS ``move_author_definitions_fr()`` behind
+    its opening words, so the tools and the walk cannot read two sentences.
+    """
+    return "Ajoute un sophisme identifié à l'état. " + move_author_definitions_fr()
+
+
+def move_author_values() -> str:
+    """The closed vocabulary as the pipe-joined menu a call shape spells.
+
+    #3747 — before this, four call shapes spelled ``'speaker|reported'`` by
+    hand, so a caller reading them was told the vocabulary has two values
+    after #3390 made it four. Derived from ``MOVE_AUTHORS``, the tuple every
+    writer gates on, never from a literal.
+    """
+    return "|".join(MOVE_AUTHORS)
 
 
 def _field(entry: Any, name: str) -> Any:

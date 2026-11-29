@@ -42,6 +42,8 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3390
     MOVE_AUTHORS,
     REGISTER_TEST_PROPORTIONATE,
     is_document_guarded_family,  # #3416
+    move_author_definitions_fr,  # #3747
+    move_author_values,  # #3747
     normalize_document_statement,  # #3416
     register_test_of,
 )
@@ -1622,14 +1624,14 @@ class FallacyWorkflowPlugin:
                     "Choose ONE action:\n"
                     f"- confirm_fallacy(node_pk='{current_pk}', matches=true, "
                     "justification='...', confidence=0.0-1.0, "
-                    "move_author='speaker|reported', move_author_label='...', "
+                    f"move_author='{move_author_values()}', "
+                    "move_author_label='...', "
                     "register_test='proportionate|disproportionate') "
                     "if this leaf GENUINELY names the fallacy the text exhibits. "
-                    "move_author is 'speaker' when the text's own speaker "
-                    "commits the move, 'reported' when the text reports or "
-                    "denounces another party's move (move_author_label then names "
-                    "that party as the text names it); omit both when the text "
-                    "does not let you tell.\n"
+                    # #3747 — the field's definition is the table's clause
+                    # (#3429), never a hand copy: the copy here still called
+                    # an ascription made to attack a relay of a third party.
+                    f"{move_author_definitions_fr()}\n"
                     # #3391 — the register family's own negative answer, as a
                     # call shape: no fallacy, and the test recorded.
                     f"- confirm_fallacy(node_pk='{current_pk}', matches=false, "
@@ -1892,15 +1894,13 @@ class FallacyWorkflowPlugin:
                 "- Call confirm_fallacy(node_pk='<any_listed_pk>') to explore a node — "
                 "you may jump several levels deep by picking a grandchild/great-grandchild PK directly\n"
                 f"- Call confirm_fallacy(node_pk='{current_pk}', matches=true, "
-                "justification='...', move_author='speaker|reported', "
-                "move_author_label='...', "
+                "justification='...', "
+                f"move_author='{move_author_values()}', move_author_label='...', "
                 "register_test='proportionate|disproportionate') when this level "
                 "GENUINELY names the fallacy the text exhibits, and you want to "
                 "stop here. "
-                "move_author is 'speaker' when the text's own speaker commits "
-                "the move, 'reported' when the text reports or denounces "
-                "another party's move (move_author_label then names that "
-                "party); omit both when the text does not let you tell.\n"
+                # #3747 — the same clause as the leaf shape: one definition.
+                f"{move_author_definitions_fr()}\n"
                 # #3391 — the register family's negative answer, as a shape.
                 "- Call confirm_fallacy(matches=false, "
                 "register_test='proportionate', justification='...') when the "
@@ -2984,11 +2984,11 @@ class FallacyWorkflowPlugin:
             # the opponent's mouth). The detector already reached that verdict
             # in its explanation; this asks it as a field, because free text has
             # no readers.
-            'Also say WHOSE move it is: "move_author" is "speaker" when the '
-            'text\'s own speaker commits the fallacy, or "reported" when the '
-            "text reports/denounces a move made by another party — then "
-            '"move_author_label" names that party as the text names it '
-            '(e.g. "opponent"). Omit both when the text does not let you tell.\n'
+            # #3747 — the definition is the table's clause (#3429). The copy
+            # here still called an ascription made to attack a relay of a
+            # third party, and offered that party's name as the label: the
+            # recorded states hold the records it wrote.
+            f"{move_author_definitions_fr()}\n"
             # #3391 — the register test and the self-correction reading,
             # stated for the fallback path too: the same document must not
             # get a different contract because the descent timed out.
@@ -3007,7 +3007,8 @@ class FallacyWorkflowPlugin:
             f"{caveat}{frame_instruction}"
             "Respond with ONLY a JSON object: "
             '{"fallacy_name": "...", "taxonomy_pk": "...", "explanation": "...", '
-            '"confidence": 0.0-1.0, "move_author": "speaker|reported", '
+            '"confidence": 0.0-1.0, '
+            f'"move_author": "{move_author_values()}", '
             '"move_author_label": "...", '
             '"register_test": "proportionate|disproportionate"'
             f"{document_json_key}}}\n\n"
