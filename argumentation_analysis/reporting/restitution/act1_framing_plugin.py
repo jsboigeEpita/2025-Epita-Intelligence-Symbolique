@@ -64,6 +64,7 @@ from .speaker_record import (
     build_speaker_record,
     format_speaker_line,
 )
+from .writer_claim_contract import WRITER_CLAIM_RULE
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
@@ -1699,6 +1700,11 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  parle, OÙ et dans quel CONTEXTE avant toute analyse. Ne reporte pas\n"
         "  l'identification aux actes suivants.\n"
         f"{SPEAKER_NAMING_RULE}\n"
+        # #3572 2e — la stance d'une partie et une égalité se lisent dans les
+        # champs du bloc, jamais dans la lecture du rédacteur : la glose de
+        # stance de c20 doc_C (6/6, centrale) et l'égalité de c12 venaient de
+        # la prose seule. Une seule constante, portée par les trois actes.
+        f"{WRITER_CLAIM_RULE}"
         "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
         "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
         "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
