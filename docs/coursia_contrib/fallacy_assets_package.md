@@ -17,17 +17,20 @@
 > Le retrait est posté sur l'EPIC :
 > [commentaire 7265803778](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-7265803778).
 > L'actif 2 (l'entonnoir) n'est pas concerné.
+> La section « Commentaire de proposition » garde le texte **posté le 30/08**, tel
+> quel : il précède ce retrait, offre encore l'actif 1, et ne doit pas être recollé.
 
 ---
 
 ## Résumé exécutif
 
-Deux actifs répondent à la question « qu'est-ce qu'on peut greffer » sur
-`jsboige/CoursIA#10355` sans rien réinventer.
+Deux actifs répondaient le 30/08 à la question « qu'est-ce qu'on peut greffer » sur
+`jsboige/CoursIA#10355` sans rien réinventer. L'actif 1 est retiré depuis le 30/11
+(état en tête de document) ; seul l'actif 2 est encore proposé.
 
 | Actif | Forme | Volume | Statut runtime |
 |---|---|---:|---|
-| **1 — corpus FR 13-classes + adapter** | parquet + module 4-tier | 5406 lignes (2680 uniques) | Tier 3 (symbolique) **OK** ; Tier 1 (LLM remote) **OK** ; Tier 1.5 (self-hosted LLM) **opt-in** ; Tier 2 (NLI) / Tier 2.5 (CamemBERT) **dépréciés** |
+| **1 — corpus FR 13-classes + adapter** — *retiré le 30/11* | parquet + module 4-tier | 5406 lignes (2680 uniques) | Tier 3 (symbolique) **OK** ; Tier 1 (LLM remote) **OK** ; Tier 1.5 (self-hosted LLM) **opt-in** ; Tier 2 (NLI) / Tier 2.5 (CamemBERT) **dépréciés** |
 | **2 — entonnoir master/slave + trace** | plugin SK + navigateur | 1633 + 144 + 177 LOC | **OK** — pas de LLM au chargement, dépend du kernel injecté |
 
 Le tier CamemBERT **n'a jamais existé en production** chez nous (déprécié
@@ -275,9 +278,13 @@ réelle. **Les deux ne sont pas dans cette PR** par économie) :
 
 ---
 
-## Commentaire de proposition (à poster sur `jsboige/CoursIA#10355`)
+## Commentaire de proposition (posté le 2026-08-30 — historique, à ne pas recoller)
 
-Texte prêt à coller, signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
+Texte **posté** sur `jsboige/CoursIA#10355` le 30/08
+([commentaire 5466604640](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-5466604640)),
+signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`. Il est gardé comme la
+trace de ce qui a été proposé : son actif 1 est **retiré depuis le 30/11** (état
+en tête de document), et ce texte ne se recolle pas.
 
 > **Proposition — deux actifs greffables sur #10355 (Phase 2 / Phase 4).**
 >
