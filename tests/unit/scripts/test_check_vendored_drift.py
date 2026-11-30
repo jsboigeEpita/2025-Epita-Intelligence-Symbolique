@@ -28,15 +28,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.coursia.check_vendored_drift import (
     VENDOR_RELS,
     diff_size,
     find_vendor_dir,
     is_commit,
     locate_body,
+    main,
     parse_ledger,
     partial_note,
     sha1_lf,
+    sh,
 )
 
 UPSTREAM = b"""#!/usr/bin/env python
@@ -244,3 +248,90 @@ def test_the_current_name_wins_when_both_exist(tmp_path: Path) -> None:
 
 def test_no_vendored_directory_returns_none(tmp_path: Path) -> None:
     assert find_vendor_dir(tmp_path) is None
+
+
+# ---------------------------------------------------------------------------
+# main() itself: the four decisions above are only reachable through it, and a
+# mutation control on the first version of these tests showed that cutting the
+# wiring left every test above green — including removing the renamed-directory
+# lookup, which is the defect the branch exists to repair (#3760).
+# ---------------------------------------------------------------------------
+
+
+def _vendored_root(tmp_path: Path, index: int) -> Path:
+    """A CoursIA-shaped root holding only the ``index`` series directory."""
+    root = tmp_path / "coursia"
+    (root / VENDOR_RELS[index]).mkdir(parents=True)
+    return root
+
+
+def test_main_names_the_two_paths_it_tried(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "empty"
+    root.mkdir()
+    assert main(["--coursia-root", str(root)]) == 2
+    err = capsys.readouterr().err
+    assert "tried:" in err
+    for rel in VENDOR_RELS:
+        assert str(root / rel) in err
+
+
+def test_main_reaches_the_ledger_through_the_former_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Both "no vendored directory" and "not a single ledger row" exit 2, so the
+    # message is what tells them apart: the former directory must carry main()
+    # past find_vendor_dir and on to the ledger.
+    root = _vendored_root(tmp_path, 1)
+    assert main(["--coursia-root", str(root)]) == 2
+    err = capsys.readouterr().err
+    assert "tabled no rows" in err
+    assert "not found; tried" not in err
+
+
+def test_main_states_a_pin_that_names_no_commit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The table's last column used to read "~-1 lines differ" for a ledger pin
+    # absent from our history — a number where there is no measurement.
+    root = _vendored_root(tmp_path, 0)
+    vendored = root / VENDOR_RELS[0]
+    (vendored / "NOTICE-EPITA").write_text(
+        "| `_x.py` (12 lines) | `argumentation_analysis/core/endpoint_compat.py` "
+        "| 0000000 |\n",
+        encoding="utf-8",
+    )
+    (vendored / "_x.py").write_bytes(b"# a body that matches nothing upstream\n")
+
+    assert main(["--coursia-root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "not found upstream: distance not measurable" in out
+    assert "-1 lines differ" not in out
+
+
+def test_main_counts_commits_only_for_a_pin_that_exists(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The one shape the "not found" wording cannot separate: a pin that *is* a
+    # commit and a pin that was never asked about print the same note when no
+    # blob matches. The commits column does separate them — a real pin yields a
+    # count, a pin the code never resolved yields "?".
+    head = sh("git", "rev-parse", "--short=8", "HEAD").strip()
+    assert len(head) == 8, f"no commit sha to pin on: {head!r}"
+
+    root = _vendored_root(tmp_path, 0)
+    vendored = root / VENDOR_RELS[0]
+    (vendored / "NOTICE-EPITA").write_text(
+        f"| `_x.py` (12 lines) | `argumentation_analysis/core/endpoint_compat.py` "
+        f"| {head} |\n",
+        encoding="utf-8",
+    )
+    (vendored / "_x.py").write_bytes(b"# a body that matches nothing upstream\n")
+
+    assert main(["--coursia-root", str(root)]) == 0
+    out = capsys.readouterr().out
+    rows = [ln.split() for ln in out.splitlines() if ln.startswith("_x.py")]
+    assert len(rows) == 1, out
+    assert rows[0][1] == "partial"
+    assert rows[0][2] == "0", f"the commits column must be read, not '?': {rows[0]}"
