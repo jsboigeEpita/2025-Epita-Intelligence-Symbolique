@@ -373,11 +373,12 @@ def _capped(text: str) -> str:
 #: #3224 — a node token NAMES a category only when it is distinctive within
 #: the taxonomy: at most this many of the vendored node names carry it.
 #: Measured over the 1 408 ``text_fr`` names (word extraction ``[A-Za-zÀ-ÿ]{4,}``
-#: lowercased): 1 535 of 1 573 tokens (97,6 %) sit at df ≤ 5 — the taxonomy's
-#: own vocabulary is a long tail — then 29 tokens live between 6 and 11 and
-#: seven spikes stand alone above (question 13, erreur 21, argument 44,
-#: sophisme 76, effet 86, appel 125, preuve 18). The bar keeps the carriers
-#: the true positive rode (causalité 5, généralisation 5, dilemme 1,
+#: lowercased): 1 536 of 1 575 tokens (97,5 %) sit at df ≤ 5 — the taxonomy's
+#: own vocabulary is a long tail — then 31 tokens live between 6 and 11 and
+#: eight spikes stand alone above (question 13, preuve 18, erreur 21,
+#: argument 46, biais 58, sophisme 79, effet 86, appel 123; re-measured on
+#: the #3764 resync). The bar keeps the carriers
+#: the true positive rode (causalité 5, généralisation 4, dilemme 1,
 #: cigogne 1, douteuse 2) and drops every word one ordinary sentence away
 #: from a false flag: the R1110b render flagged « aucun … identifié » on the
 #: node « Sophisme psychogénétique » through « sophisme » alone — a class

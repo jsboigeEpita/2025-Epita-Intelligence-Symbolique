@@ -106,10 +106,14 @@ class TestAncestorInheritance:
         assert 117 not in plugin._family_mapping_cache
 
     def test_coverage_is_measured_and_published(self, plugin):
-        # Mesuré : 52 patterns + 12 hérités de 1314 = 64/1408 (méthode publiée
-        # dans la PR). L'égalité attrape les deux régressions : l'héritage
-        # retiré (52) et l'héritage sans restriction de preuve (560).
-        assert len(plugin._family_mapping_cache) == 64, len(
+        # Mesuré : 51 patterns + 12 hérités de 1314 = 63/1408 (méthode publiée
+        # dans la PR). 64 sur le snapshot d'amont d'avant #3764 : la racine 1.1
+        # y portait « Généralisation hâtive », seul nom faisant mouche pour
+        # generalization_causality ; amont l'a renommée « Argument bâclé » et le
+        # nœud est porté non classifié. L'égalité attrape les deux régressions :
+        # l'héritage retiré (51) et l'héritage sans restriction de preuve
+        # (560, mesuré sur l'ancien snapshot, non remesuré).
+        assert len(plugin._family_mapping_cache) == 63, len(
             plugin._family_mapping_cache
         )
 

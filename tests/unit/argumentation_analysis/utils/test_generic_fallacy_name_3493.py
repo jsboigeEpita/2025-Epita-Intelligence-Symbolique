@@ -109,7 +109,7 @@ def test_a_leaf_without_guillemets_is_byte_identical():
     # Measured on the vendored file before the fix; the value must not move.
     assert (
         fallacy_taxonomy_label("Pente glissante", "Tricherie", "6.1.2.1", quoted=True)
-        == "« Pente glissante » (Tricherie > Présentation trompeuse des faits)"
+        == "« Pente glissante » (Tricherie > Arranger les faits)"  # #3764 rename
     )
     assert (
         fallacy_taxonomy_label("Sophisme métonymique", "Influence", None)
