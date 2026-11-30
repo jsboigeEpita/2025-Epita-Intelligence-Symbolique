@@ -1,29 +1,38 @@
 {
-  "_comment": "Snapshot de provenance des deux taxonomies Argumentum vendorées. Source publique unique, vérifiable par un tiers (ArgumentumGames/Argumentum @ c86b71ff2782b822a3d4fc07992dc6661d145ab3 / master). Toute reproduction locale doit matcher upstream_content_sha1_no_bom (contenu LF-normalisé sans BOM) ou upstream_blob_sha1 (BOM upstream ré-appliqué). Le contenu local est stocké sans BOM UTF-8 pour cohérence avec le reste du dépôt — le BOM upstream est strippé à l'ingest (voir tests/unit/scripts/test_argumentum_taxonomy_integrity.py).",
+  "_comment": "Snapshot de provenance des deux taxonomies Argumentum vendorées. Source publique unique, vérifiable par un tiers (ArgumentumGames/Argumentum @ 32886e808b93c314cd8a24f05f86780f74b489cb / master). Toute reproduction locale doit matcher upstream_content_sha1_no_bom (octets amont sans le BOM, fins de ligne comprises) ou upstream_blob_sha1 (BOM upstream ré-appliqué). Le contenu local est stocké sans BOM UTF-8 pour cohérence avec le reste du dépôt — le BOM upstream est strippé à l'ingest, rien d'autre ne bouge (voir tests/unit/scripts/test_argumentum_taxonomy_integrity.py).",
+  "licence": {
+    "spdx": "CC-BY-SA-4.0",
+    "name": "Creative Commons Attribution - ShareAlike 4.0 International",
+    "stated_in": "LICENSE-CONTENT.md, à la racine du dépôt amont (§1, énumération nommée : les deux CSV de taxonomie sont listés ligne à ligne)",
+    "covers": "les deux CSV vendorés ici, et leurs sous-ensembles dérivés (taxonomy_full.csv, taxonomy_medium.csv, taxonomy_small.csv), qui sont des adaptations",
+    "attribution": "« Argumentum », projet ArgumentumGames — https://github.com/ArgumentumGames/Argumentum — sous licence CC BY-SA 4.0.",
+    "local_modifications": "aucune sur le contenu : copie fidèle à l'octet près, BOM retiré. Les correctifs locaux vivent dans argumentation_analysis/utils/taxonomy_local_overrides.py et s'appliquent au chargement, jamais dans le CSV.",
+    "code_license_upstream": "LGPL-3.0 (fichier LICENSE amont) — ne couvre pas les CSV"
+  },
   "fallacies": {
     "upstream_repo": "ArgumentumGames/Argumentum",
-    "upstream_commit": "c86b71ff2782b822a3d4fc07992dc6661d145ab3",
+    "upstream_commit": "32886e808b93c314cd8a24f05f86780f74b489cb",
     "upstream_branch": "master",
     "upstream_path": "Cards/Fallacies/Argumentum Fallacies - Taxonomy.csv",
-    "upstream_blob_sha1": "c55449885e85d6829e8593df0e2983b120d3a2fe",
-    "upstream_content_sha1_no_bom": "5456ea549fe81b3e71721c052ca5bce9453ffe1e",
+    "upstream_blob_sha1": "408d62b5242493b39a473025e9231e1ec9e0f078",
+    "upstream_content_sha1_no_bom": "2b86b21b83f90527bdcee6ac63cea1d4b1a4b307",
     "rows": 1409,
     "rows_excluding_header": 1408,
-    "columns": 104,
-    "bytes": 4139983,
+    "columns": 106,
+    "bytes": 4191150,
     "local_path": "argumentation_analysis/data/argumentum_fallacies_taxonomy.csv"
   },
   "virtues": {
     "upstream_repo": "ArgumentumGames/Argumentum",
-    "upstream_commit": "c86b71ff2782b822a3d4fc07992dc6661d145ab3",
+    "upstream_commit": "32886e808b93c314cd8a24f05f86780f74b489cb",
     "upstream_branch": "master",
     "upstream_path": "Cards/Fallacies/Argumentum Virtues - Taxonomy.csv",
-    "upstream_blob_sha1": "f918c9f1f3390073b1385260c684cc3dd52a7f85",
-    "upstream_content_sha1_no_bom": "b5edbe743af8290d8fea37fb280d4f804c236c4a",
+    "upstream_blob_sha1": "9f8dba6fec6df4ab3c7b7297a6a0de5c886d8030",
+    "upstream_content_sha1_no_bom": "6659064d7f2b37fa80f3e323892743b36e6e06b8",
     "rows": 224,
     "rows_excluding_header": 223,
     "columns": 82,
-    "bytes": 921638,
+    "bytes": 932251,
     "local_path": "argumentation_analysis/data/argumentum_virtues_taxonomy.csv"
   },
   "required_columns_fallacies": [
@@ -43,6 +52,15 @@
       "delta_fallacies": "+2 columns (AIF_attackType, AIF_attackedNode) vs pre-R894 local",
       "delta_virtues": "+16 columns (crossLink_*, AIF_*, print_and_play) vs pre-R894 local",
       "lines_added": "fallacies 1408 nodes (unchanged), virtues 223 nodes (unchanged)"
+    },
+    {
+      "date": "2026-11-30",
+      "action": "re-pull from upstream 32886e80 — the commit CoursIA's Argumentum submodule points at",
+      "tracked_issue": "#3764",
+      "delta_fallacies": "+2 columns (AIF_imitatedScheme, AIF_criticalQuestion): 104 -> 106; same tree (1408 PK, path/depth/Famille unchanged on every row); text_fr changed on 32 rows, desc_fr on 9, example_fr on 18, nom_vulgarisé on 2",
+      "delta_virtues": "same shape (223 nodes, 82 columns); 1718 cells changed, mostly AIF_attackType and AIF_attackedNode (152 rows each), AIF_criticalQuestion (102) and the link_* columns",
+      "lines_added": "fallacies 1408 nodes (unchanged), virtues 223 nodes (unchanged)",
+      "overrides_retired": "upstream absorbed the #2036 tranche-1 notes (PK 41 empty, PK 992 a plain name) and renamed PK 320/328 to the very terms our display aliases carried, PK 1311 to « Grand mensonge »"
     }
   ]
 }

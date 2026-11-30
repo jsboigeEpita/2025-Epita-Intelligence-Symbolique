@@ -44,6 +44,28 @@ suivi, downstream gitignoré par défaut, IDs opaques sur les surfaces indexées
 - **Aval** : la détection de sophismes (adapter français, agents informels, API),
   l'évaluation (benchmarks, expériences), l'analyseur contextuel (learning data).
 
+## Licence des taxonomies Argumentum — CC BY-SA 4.0
+
+Les deux CSV vendorés (`argumentum_fallacies_taxonomy.csv` et
+`argumentum_virtues_taxonomy.csv`) sont du **contenu sous licence CC BY-SA 4.0**
+(Creative Commons Attribution - Partage dans les Mêmes Conditions 4.0 International).
+Ils sont nommés ligne à ligne au §1 du `LICENSE-CONTENT.md` du dépôt amont
+([ArgumentumGames/Argumentum](https://github.com/ArgumentumGames/Argumentum)) ; le
+code amont reste sous LGPL-3.0 et cette licence ne le couvre pas.
+
+- **Portée ici** : les deux CSV, et leurs sous-ensembles dérivés (`taxonomy_full.csv`,
+  `taxonomy_medium.csv`, `taxonomy_small.csv`), qui sont des adaptations — ils
+  restent donc sous la même licence.
+- **Attribution** : « Argumentum », projet ArgumentumGames —
+  <https://github.com/ArgumentumGames/Argumentum> — sous licence CC BY-SA 4.0.
+- **Modifications locales** : aucune sur le contenu des deux CSV. La copie est fidèle à
+  l'octet près, BOM retiré ; le commit amont est dans
+  [`argumentum_taxonomy_provenance.json`](argumentum_taxonomy_provenance.json), champ
+  `licence` compris. Les correctifs locaux vivent dans
+  `argumentation_analysis/utils/taxonomy_local_overrides.py` et s'appliquent au
+  chargement, jamais dans le CSV.
+- **Texte juridique** : <https://creativecommons.org/licenses/by-sa/4.0/legalcode.fr>.
+
 ## Statut d'intégration
 
 **vivant** — chaque fichier hors `datasets/legacy_fixtures/` a un lecteur mesuré
