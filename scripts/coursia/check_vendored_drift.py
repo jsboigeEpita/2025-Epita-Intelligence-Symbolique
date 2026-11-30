@@ -193,6 +193,27 @@ def diff_size(a: bytes, b: bytes) -> int:
     )
 
 
+def is_commit(rev: str) -> bool:
+    """Whether ``rev`` names a commit of this repository."""
+    return bool(sh("git", "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}"))
+
+
+def partial_note(pin: str, pin_blob: bytes | None, body: bytes, pin_found: bool) -> str:
+    """The last column of a ``partial`` row: how far the copy sits from its pin.
+
+    A distance is only stated when the pinned blob exists. A ledger pin that
+    names no commit upstream (a typo, or a commit that never reached ``main``)
+    used to print ``~-1 lines differ``, which reads as a measurement. It is
+    the absence of one, so the row says which of the two lookups failed.
+    """
+    if pin_blob is not None:
+        delta = diff_size(pin_blob, body)
+        return f"~{delta} lines differ from pin {pin[:8]} (curated subset)"
+    if not pin_found:
+        return f"pin {pin[:8]} not found upstream: distance not measurable"
+    return f"path absent at pin {pin[:8]}: distance not measurable"
+
+
 def self_check(vendor_dir: Path) -> int:
     """Prove the instrument works before trusting any of its negatives.
 
@@ -292,15 +313,20 @@ def main(argv: list[str] | None = None) -> int:
             rows.append((name, "unmapped", "-", f"upstream path absent: {up_path}"))
             continue
 
-        n_commits = len(
-            [
-                ln
-                for ln in sh(
-                    "git", "rev-list", f"{pin}..{args.rev}", "--", up_path
-                ).splitlines()
-                if ln.strip()
-            ]
-        )
+        # A pin that names no commit makes ``rev-list pin..rev`` fail, and an
+        # empty output would read as "0 commits since the pin".
+        pin_found = is_commit(pin)
+        n_commits: int | str = "?"
+        if pin_found:
+            n_commits = len(
+                [
+                    ln
+                    for ln in sh(
+                        "git", "rev-list", f"{pin}..{args.rev}", "--", up_path
+                    ).splitlines()
+                    if ln.strip()
+                ]
+            )
 
         with vend_path.open("rb") as fh:
             vend_lines = fh.readlines()
@@ -337,13 +363,12 @@ def main(argv: list[str] | None = None) -> int:
             counts["partial"] += 1
             # Not a guess: quantify how far the copy is from the pin it claims.
             body = b"".join(vend_lines)
-            delta = diff_size(pin_blob, body) if pin_blob is not None else -1
             rows.append(
                 (
                     name,
                     "partial",
                     str(n_commits),
-                    f"~{delta} lines differ from pin {pin[:8]} (curated subset)",
+                    partial_note(pin, pin_blob, body, pin_found),
                 )
             )
 

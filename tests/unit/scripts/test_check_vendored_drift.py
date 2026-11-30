@@ -32,8 +32,10 @@ from scripts.coursia.check_vendored_drift import (
     VENDOR_RELS,
     diff_size,
     find_vendor_dir,
+    is_commit,
     locate_body,
     parse_ledger,
+    partial_note,
     sha1_lf,
 )
 
@@ -176,6 +178,33 @@ def test_parse_ledger_reads_table_rows_and_ignores_prose(tmp_path: Path) -> None
 
 def test_parse_ledger_returns_empty_for_a_missing_notice(tmp_path: Path) -> None:
     assert parse_ledger(tmp_path / "does-not-exist") == {}
+
+
+def test_a_partial_row_with_its_pin_states_the_distance() -> None:
+    up_lines = _lines(UPSTREAM)
+    note = partial_note("ecfd9b9c00", UPSTREAM, b"".join(up_lines[:5]), True)
+    assert (
+        note == f"~{len(up_lines) - 5} lines differ from pin ecfd9b9c (curated subset)"
+    )
+
+
+def test_a_pin_that_names_no_commit_states_no_distance() -> None:
+    # The shape met on the CoursIA ledger: a pin absent from our history used
+    # to print "~-1 lines differ", a number where there is no measurement.
+    note = partial_note("98344620", None, UPSTREAM, False)
+    assert "-1" not in note
+    assert note == "pin 98344620 not found upstream: distance not measurable"
+
+
+def test_a_path_absent_at_a_real_pin_is_told_apart() -> None:
+    note = partial_note("a8025f60", None, UPSTREAM, True)
+    assert note == "path absent at pin a8025f60: distance not measurable"
+
+
+def test_is_commit_tells_a_real_commit_from_an_invented_one() -> None:
+    # Positive control first: without it, a False below would prove nothing.
+    assert is_commit("HEAD") is True
+    assert is_commit("0" * 40) is False
 
 
 def test_diff_size_counts_both_directions() -> None:
