@@ -183,3 +183,44 @@ async def test_refresh_network_failure_preserves_previous_recording(
         assert calls == 2
     finally:
         reset_raw_cache()
+
+
+@pytest.mark.asyncio
+async def test_refresh_write_failure_keeps_old_recording(tmp_path, monkeypatch, caplog):
+    import argumentation_analysis.services.llm_cache as cache_module
+
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_CACHE_MODE", "record")
+    reset_raw_cache()
+    calls = 0
+
+    async def create(**kwargs):
+        nonlocal calls
+        calls += 1
+        return response("old" if calls == 1 else "new")
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    request = {"model": "m", "messages": [{"role": "user", "content": "text"}]}
+    try:
+        await cache_module.cached_raw_chat_completion(client, **request)
+        real_cache = cache_module.get_raw_cache()
+
+        def fail_set(key, value):
+            raise OSError("synthetic write failure")
+
+        proxy = SimpleNamespace(get=real_cache.get, set=fail_set)
+        with monkeypatch.context() as patch:
+            patch.setattr(cache_module, "get_raw_cache", lambda: proxy)
+            fresh = await cache_module.cached_raw_chat_completion(
+                client, cache_refresh=True, **request
+            )
+        assert fresh.choices[0].message.content == "new"
+        assert "passed through unrecorded" in caplog.text
+        monkeypatch.setenv("LLM_CACHE_MODE", "replay")
+        replay = await cache_module.cached_raw_chat_completion(client, **request)
+        assert replay.choices[0].message.content == "old"
+        assert calls == 2
+    finally:
+        reset_raw_cache()
