@@ -1,5 +1,6 @@
 """A rejected extraction recording must not turn retries into cache hits."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -103,5 +104,82 @@ async def test_replay_ignores_refresh_after_rejected_response(tmp_path, monkeypa
         )
         assert len(calls) == 1
         assert "attempt=3" in flags["last_reason"]
+    finally:
+        reset_raw_cache()
+
+
+@pytest.mark.asyncio
+async def test_concurrent_refreshes_last_completion_wins(tmp_path, monkeypatch):
+    from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
+
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_CACHE_MODE", "record")
+    reset_raw_cache()
+    started = asyncio.Event()
+    release = asyncio.Event()
+    calls = 0
+
+    async def create(**kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            started.set()
+            await release.wait()
+            return response("first-started-last-finished")
+        return response("second-started-first-finished")
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    request = {"model": "m", "messages": [{"role": "user", "content": "text"}]}
+    try:
+        slow = asyncio.create_task(
+            cached_raw_chat_completion(client, cache_refresh=True, **request)
+        )
+        await started.wait()
+        fast = await cached_raw_chat_completion(client, cache_refresh=True, **request)
+        release.set()
+        first = await slow
+        monkeypatch.setenv("LLM_CACHE_MODE", "replay")
+        replay = await cached_raw_chat_completion(client, **request)
+        assert calls == 2
+        assert fast.choices[0].message.content == "second-started-first-finished"
+        assert first.choices[0].message.content == "first-started-last-finished"
+        assert replay.choices[0].message.content == "first-started-last-finished"
+    finally:
+        reset_raw_cache()
+
+
+@pytest.mark.asyncio
+async def test_refresh_network_failure_preserves_previous_recording(
+    tmp_path, monkeypatch
+):
+    from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
+
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_CACHE_MODE", "record")
+    reset_raw_cache()
+    calls = 0
+
+    async def create(**kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return response("old")
+        raise RuntimeError("synthetic network failure")
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    request = {"model": "m", "messages": [{"role": "user", "content": "text"}]}
+    try:
+        await cached_raw_chat_completion(client, **request)
+        with pytest.raises(RuntimeError, match="synthetic network failure"):
+            await cached_raw_chat_completion(client, cache_refresh=True, **request)
+        monkeypatch.setenv("LLM_CACHE_MODE", "replay")
+        assert (await cached_raw_chat_completion(client, **request)).choices[
+            0
+        ].message.content == "old"
+        assert calls == 2
     finally:
         reset_raw_cache()
