@@ -3,7 +3,8 @@
 
 CoursIA does not consume this repository through its notebooks: it vendors a
 fork of our core into
-``MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib/``. Their
+``MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/argumentation_lib/`` (named
+``Argument_Analysis/`` before November 2026). Their
 ledger ``NOTICE-EPITA`` pins an upstream commit per file and claims the copies
 are "byte-for-byte identical" at that commit. Nothing on either side ever
 re-checked that claim, which is why their pin sat seven weeks behind without
@@ -71,7 +72,15 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_COURSIA = Path(os.environ.get("COURSIA_ROOT", "D:/CoursIA"))
-VENDOR_REL = Path("MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib")
+# CoursIA renamed the series directory in November 2026 (``Argument_Analysis`` ->
+# ``ArgumentAnalysis``). With only the old path, the instrument exited 2 on
+# every current tree, which reads as "no vendored surface" rather than as a
+# stale path. Both are tried, the current name first, so older snapshots stay
+# measurable.
+VENDOR_RELS = (
+    Path("MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/argumentation_lib"),
+    Path("MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib"),
+)
 DEFAULT_PIN = "a8025f60"
 
 # The ledger tables the mapping as `| `_file.py` (N lines) | upstream/path.py | commit |`.
@@ -86,6 +95,15 @@ HEADER_SHA1 = re.compile(r"SHA1[\s:=]+([0-9a-f]{40})", re.I)
 # tree, not guessed: the widest header seen is 43 lines, deepest start is 4.
 MAX_SLICE_START = 8
 MAX_SLICE_LEN = 80
+
+
+def find_vendor_dir(coursia_root: Path) -> Path | None:
+    """The vendored directory under ``coursia_root``, whichever series name it uses."""
+    for rel in VENDOR_RELS:
+        candidate = coursia_root / rel
+        if candidate.is_dir():
+            return candidate
+    return None
 
 
 def sh(*args: str, cwd: Path | None = None) -> str:
@@ -227,10 +245,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = p.parse_args(argv)
 
-    vendor_dir = args.coursia_root / VENDOR_REL
-    if not vendor_dir.is_dir():
+    vendor_dir = find_vendor_dir(args.coursia_root)
+    if vendor_dir is None:
+        tried = "\n".join(f"  {args.coursia_root / rel}" for rel in VENDOR_RELS)
         print(
-            f"CoursIA vendored dir not found: {vendor_dir}\n"
+            f"CoursIA vendored dir not found; tried:\n{tried}\n"
             "Pass --coursia-root or set COURSIA_ROOT.",
             file=sys.stderr,
         )

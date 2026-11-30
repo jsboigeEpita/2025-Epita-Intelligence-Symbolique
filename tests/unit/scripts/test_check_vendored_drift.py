@@ -29,7 +29,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from scripts.coursia.check_vendored_drift import (
+    VENDOR_RELS,
     diff_size,
+    find_vendor_dir,
     locate_body,
     parse_ledger,
     sha1_lf,
@@ -183,3 +185,33 @@ def test_diff_size_counts_both_directions() -> None:
     shorter = b"".join(up_lines[:5])
     assert diff_size(UPSTREAM, shorter) == len(up_lines) - 5
     assert diff_size(UPSTREAM, UPSTREAM) == 0
+
+
+def test_the_renamed_series_directory_is_found(tmp_path: Path) -> None:
+    # CoursIA renamed `Argument_Analysis/` to `ArgumentAnalysis/` in November
+    # 2026; a checker that knows only the old name exits "not found" on every
+    # current tree.
+    current = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/argumentation_lib"
+    )
+    current.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == current
+
+
+def test_the_former_series_directory_is_still_found(tmp_path: Path) -> None:
+    former = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib"
+    )
+    former.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == former
+
+
+def test_the_current_name_wins_when_both_exist(tmp_path: Path) -> None:
+    for rel in VENDOR_RELS:
+        (tmp_path / rel).mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == tmp_path / VENDOR_RELS[0]
+    assert "ArgumentAnalysis" in VENDOR_RELS[0].parts
+
+
+def test_no_vendored_directory_returns_none(tmp_path: Path) -> None:
+    assert find_vendor_dir(tmp_path) is None
