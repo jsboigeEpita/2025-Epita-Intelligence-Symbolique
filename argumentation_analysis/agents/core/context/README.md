@@ -28,7 +28,7 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 - Le **bribery** n'est pas implémenté : il exige un budget que le profil ne porte pas, et en inventer un serait la fabrication que l'issue interdit ;
 - `_normalise_ballot` : un classement partiel est complété **déterministement** (options nommées d'abord, le reste dans l'ordre déclaré).
 
-**`__init__.py`** (70 l.) — `MODEL_KNOWLEDGE_BASIS`, `MODEL_KNOWLEDGE_LABEL_FR`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant).
+**`__init__.py`** (70 l.) — `MODEL_KNOWLEDGE_BASIS`, `MODEL_KNOWLEDGE_LABEL_FR`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant) ; `ABSENCE_CLAIM_RULE` (#3748) — la règle de négation de #3461 en **un** texte : le prompt de l'historien et celui de l'Acte I lisent cette constante, et l'Acte I la rend octet pour octet comme il la rendait en ligne (ses sauts de ligne font partie du texte).
 
 ## Consommateurs (le paquet n'existe que par eux)
 

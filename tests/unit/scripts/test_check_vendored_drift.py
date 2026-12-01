@@ -29,9 +29,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from scripts.coursia.check_vendored_drift import (
+    VENDOR_RELS,
     diff_size,
+    find_vendor_dir,
+    is_commit,
     locate_body,
     parse_ledger,
+    partial_note,
     sha1_lf,
 )
 
@@ -176,6 +180,33 @@ def test_parse_ledger_returns_empty_for_a_missing_notice(tmp_path: Path) -> None
     assert parse_ledger(tmp_path / "does-not-exist") == {}
 
 
+def test_a_partial_row_with_its_pin_states_the_distance() -> None:
+    up_lines = _lines(UPSTREAM)
+    note = partial_note("ecfd9b9c00", UPSTREAM, b"".join(up_lines[:5]), True)
+    assert (
+        note == f"~{len(up_lines) - 5} lines differ from pin ecfd9b9c (curated subset)"
+    )
+
+
+def test_a_pin_that_names_no_commit_states_no_distance() -> None:
+    # The shape met on the CoursIA ledger: a pin absent from our history used
+    # to print "~-1 lines differ", a number where there is no measurement.
+    note = partial_note("98344620", None, UPSTREAM, False)
+    assert "-1" not in note
+    assert note == "pin 98344620 not found upstream: distance not measurable"
+
+
+def test_a_path_absent_at_a_real_pin_is_told_apart() -> None:
+    note = partial_note("a8025f60", None, UPSTREAM, True)
+    assert note == "path absent at pin a8025f60: distance not measurable"
+
+
+def test_is_commit_tells_a_real_commit_from_an_invented_one() -> None:
+    # Positive control first: without it, a False below would prove nothing.
+    assert is_commit("HEAD") is True
+    assert is_commit("0" * 40) is False
+
+
 def test_diff_size_counts_both_directions() -> None:
     # Used only to quantify how far a `partial` copy sits from its pin, so it
     # must not read a pure deletion as zero.
@@ -183,3 +214,33 @@ def test_diff_size_counts_both_directions() -> None:
     shorter = b"".join(up_lines[:5])
     assert diff_size(UPSTREAM, shorter) == len(up_lines) - 5
     assert diff_size(UPSTREAM, UPSTREAM) == 0
+
+
+def test_the_renamed_series_directory_is_found(tmp_path: Path) -> None:
+    # CoursIA renamed `Argument_Analysis/` to `ArgumentAnalysis/` in November
+    # 2026; a checker that knows only the old name exits "not found" on every
+    # current tree.
+    current = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/argumentation_lib"
+    )
+    current.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == current
+
+
+def test_the_former_series_directory_is_still_found(tmp_path: Path) -> None:
+    former = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib"
+    )
+    former.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == former
+
+
+def test_the_current_name_wins_when_both_exist(tmp_path: Path) -> None:
+    for rel in VENDOR_RELS:
+        (tmp_path / rel).mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == tmp_path / VENDOR_RELS[0]
+    assert "ArgumentAnalysis" in VENDOR_RELS[0].parts
+
+
+def test_no_vendored_directory_returns_none(tmp_path: Path) -> None:
+    assert find_vendor_dir(tmp_path) is None
