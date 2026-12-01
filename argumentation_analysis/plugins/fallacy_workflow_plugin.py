@@ -3182,7 +3182,16 @@ class FallacyWorkflowPlugin:
                             "One-shot identification (taxonomy name extracted "
                             "from response)"
                         ),
-                        confidence=0.35,
+                        # #3767 — unmeasured, as everywhere since #3029. No
+                        # JSON object was parsed, so the model stated no
+                        # number: the 0.35 written here was a constant of ours
+                        # (#655) and read as a strength on the reader's side.
+                        # The detection is kept; the note is CoursIA's port's.
+                        confidence=None,
+                        confidence_note=(
+                            "confidence absente : nom de taxonomie extrait du texte "
+                            "brut, aucune mesure"
+                        ),
                         navigation_trace=[],
                     ),
                 }
