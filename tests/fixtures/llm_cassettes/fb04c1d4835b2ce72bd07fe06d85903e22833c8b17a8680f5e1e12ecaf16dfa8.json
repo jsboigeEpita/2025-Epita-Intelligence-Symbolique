@@ -1,0 +1,36 @@
+{
+  "key": "fb04c1d4835b2ce72bd07fe06d85903e22833c8b17a8680f5e1e12ecaf16dfa8",
+  "value": {
+    "id": "msg_011ChbLU6S5eD1pEsAQPFqHS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réfutation ne conteste pas que le climat a toujours changé (affirmation vraie) mais lui oppose la vitesse du changement actuel, un argument qui ne touche pas à la question de savoir si le climat a changé par le passé et qui suppose une conclusion (causes naturelles exclues) que la position attribuée n'énonce pas.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143193,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 729,
+      "prompt_tokens": 569,
+      "total_tokens": 1298,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

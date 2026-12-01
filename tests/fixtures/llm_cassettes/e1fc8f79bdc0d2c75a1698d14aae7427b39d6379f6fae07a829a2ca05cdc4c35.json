@@ -1,0 +1,21 @@
+{
+  "key": "e1fc8f79bdc0d2c75a1698d14aae7427b39d6379f6fae07a829a2ca05cdc4c35",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "{\n  \"query_ideas\": [\n    \"alice_succeeds\",\n    \"alice_studies\"\n  ]\n}",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChbLDyr4bwmybZRWKzVZj",
+        "created": 1796142998,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 808,
+          "prompt_tokens_details": null,
+          "completion_tokens": 39,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

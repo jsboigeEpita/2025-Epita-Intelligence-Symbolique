@@ -1,0 +1,36 @@
+{
+  "key": "62926864e3fb9e504c80dda2502fbe470a81cf44f777456e6c73d6bd219f6455",
+  "value": {
+    "id": "msg_011ChbKN11rvJHsM4vcQgmd1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le Premier ministre soutient que la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite (argument d'autorité).\\n2. Cet argument ignore les différences structurelles entre les systèmes de retraite européens, ce qui affaiblit sa conclusion.\\n3. L'affirmation selon laquelle le système s'effondrera dans cinq ans sans action immédiate est un appel à la peur.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142322,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 505,
+      "prompt_tokens": 470,
+      "total_tokens": 975,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

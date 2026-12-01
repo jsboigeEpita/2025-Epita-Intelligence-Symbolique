@@ -1,0 +1,36 @@
+{
+  "key": "cca6966d2807502b2710413b978acd9e6f29016e70a27082aa445502bad5321b",
+  "value": {
+    "id": "msg_011ChbLMSRRkfFJiEe85rqJE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « La peine de mort sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse. » → conclusion « La peine de mort est une sanction nécessaire dans certains cas extrêmes. ». Verdict de structure : saut_logique. La prémisse établit un effet dissuasif, mais ne démontre pas la nécessité de la peine de mort, car elle n'exclut pas des alternatives dissuasives comme l'emprisonnement à perpétuité. La conclusion ne découle donc pas des prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143101,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 491,
+      "prompt_tokens": 430,
+      "total_tokens": 921,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

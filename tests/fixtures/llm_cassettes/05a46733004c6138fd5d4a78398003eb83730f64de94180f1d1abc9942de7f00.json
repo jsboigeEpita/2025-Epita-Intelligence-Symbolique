@@ -1,0 +1,36 @@
+{
+  "key": "05a46733004c6138fd5d4a78398003eb83730f64de94180f1d1abc9942de7f00",
+  "value": {
+    "id": "msg_011ChbLUUHF4WoVXpm5ibskE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"La position adverse identifiée est que la crise climatique est minimisée par certains, cette position reposant sur des données sélectives. Le verdict d'engagement est non_sequitur : la réponse ne répond pas à cette position et n'en retient pas la thèse. Aucune réfutation constructive n'est donc démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143196,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 253,
+      "prompt_tokens": 399,
+      "total_tokens": 652,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

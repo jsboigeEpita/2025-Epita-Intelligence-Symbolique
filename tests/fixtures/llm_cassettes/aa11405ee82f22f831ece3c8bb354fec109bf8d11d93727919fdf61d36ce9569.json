@@ -1,0 +1,36 @@
+{
+  "key": "aa11405ee82f22f831ece3c8bb354fec109bf8d11d93727919fdf61d36ce9569",
+  "value": {
+    "id": "msg_011ChbLVyFoB5xUCbKeXg1UP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) la vitesse du changement climatique actuel est sans précédent ; (2) les sceptiques omettent cette vitesse, ce qui constitue une critique de leur position ; (3) la température globale a augmenté de 1,1 degré depuis l'ère préindustrielle. Le point 2 se rapporte au point 1 mais introduit une idée nouvelle (une critique des sceptiques), et le point 3 apporte une donnée de magnitude sans reprendre la notion de vitesse. Aucune reprise en substance, donc aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143217,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 368,
+      "prompt_tokens": 435,
+      "total_tokens": 803,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

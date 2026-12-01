@@ -1,0 +1,36 @@
+{
+  "key": "19a54b17715c3e32d0fdf0f6ab39412b6fc4776ab675e9eadd05269ae5b76265",
+  "value": {
+    "id": "msg_011ChbKo2QuXL3WXVVkdGdgN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) élargir le fonds de livres jeunesse (Option A) ; (2) justification de l'Option A : le fonds actuel vieillit ; (3) justification de l'Option A : les jeunes lecteurs sont les plus nombreux ; (4) créer un espace numérique avec des ordinateurs (texte tronqué). Redondances localisées : aucune. Les points 2 et 3 justifient la même recommandation par deux raisons différentes (obsolescence du fonds, taille du public cible), sans reprise en substance. Le point 4 porte sur une recommandation distincte. Le verdict d'étape 2 (redondance_sémantique) n'est pas étayé par les points listés ; il pourrait provenir d'une partie du texte non fournie, dont le point 4 tronqué.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142663,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 803,
+      "prompt_tokens": 449,
+      "total_tokens": 1252,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

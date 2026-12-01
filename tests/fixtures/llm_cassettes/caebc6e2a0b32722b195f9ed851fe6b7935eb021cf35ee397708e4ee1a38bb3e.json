@@ -1,0 +1,36 @@
+{
+  "key": "caebc6e2a0b32722b195f9ed851fe6b7935eb021cf35ee397708e4ee1a38bb3e",
+  "value": {
+    "id": "msg_011ChbLMeZv4XWKxixn3Vz3x",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le système judiciaire peut se tromper, ce qui implique le risque de condamner à mort un innocent. Verdict d'engagement : engagement_réel, la réfutation s'engage sur cette thèse adverse et ne se contente pas de l'évoquer.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143104,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 319,
+      "prompt_tokens": 406,
+      "total_tokens": 725,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

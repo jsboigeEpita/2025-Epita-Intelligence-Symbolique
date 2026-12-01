@@ -1,14 +1,14 @@
 {
   "key": "a809a79301376026e65db3c81688ace5f8f80e89b023b5c1ce38ad303d0256df",
   "value": {
-    "id": "msg_011ChNffWCoPxPbrWcZ7a439",
+    "id": "msg_011ChbKa72cAPPv5XeJBS5Gz",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"Claims(president, economicPolicy, undeniableSuccess)\", \"Policy(economicPolicy)\", \"Politician(president)\", \"Property(undeniableSuccess)\"], \"predicates\": {\"Claims\": [\"Person\", \"Policy\", \"Property\"], \"Policy\": [\"Policy\"], \"Politician\": [\"Person\"], \"Property\": [\"Property\"]}, \"sorts\": {\"Person\": [\"president\"], \"Policy\": [\"economicPolicy\"], \"Property\": [\"undeniableSuccess\"]}, \"constants\": {\"president\": \"the president (the speaker's political leader, the claimant)\", \"economicPolicy\": \"the economic policy under discussion\", \"undeniableSuccess\": \"the property of being an undeniable success\"}, \"confidence\": 0.7}",
+          "content": "{\"formulas\": [\"Asserts(president, economicPolicySuccess)\", \"Undeniable(economicPolicySuccess)\"], \"predicates\": {\"Asserts\": [\"Person\", \"Proposition\"], \"Undeniable\": [\"Proposition\"]}, \"sorts\": {\"Person\": [\"president\"], \"Proposition\": [\"economicPolicySuccess\"]}, \"constants\": {\"president\": \"le president (the president, as speaker)\", \"economicPolicySuccess\": \"the proposition that the economic policy is a success\"}, \"confidence\": 0.6}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1795565035,
+    "created": 1796142488,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 966,
+      "completion_tokens": 833,
       "prompt_tokens": 470,
-      "total_tokens": 1436,
+      "total_tokens": 1303,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

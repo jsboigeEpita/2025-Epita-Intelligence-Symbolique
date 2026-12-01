@@ -1,0 +1,36 @@
+{
+  "key": "499d91974be06a8f7219446210ab931077aa40baac53addd217c771962192b42",
+  "value": {
+    "id": "msg_011ChbKNMEHZE9ZrbdLAVvxX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"personne n'a proposé de supprimer les retraites, il s'agit seulement de les réformer différemment ; l'idée de suppression serait un homme de paille\", \"main_thesis\": \"Les projections de déficit du ministre des finances (2,3 % du PIB d'ici 2030) reposent sur des hypothèses de croissance optimistes, et l'appel à « pensez à vos enfants » détourne le débat des questions techniques de financement des retraites.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142328,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 764,
+      "prompt_tokens": 599,
+      "total_tokens": 1363,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

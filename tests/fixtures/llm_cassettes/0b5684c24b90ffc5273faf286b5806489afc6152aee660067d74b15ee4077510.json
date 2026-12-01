@@ -1,0 +1,36 @@
+{
+  "key": "0b5684c24b90ffc5273faf286b5806489afc6152aee660067d74b15ee4077510",
+  "value": {
+    "id": "msg_011ChbLLrXjPQVeNTbiZwdop",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le pronom « Elle » renvoie implicitement à la peine capitale, que le contexte sur l'erreur judiciaire et les criminels irrécupérables permet d'inférer sans ambiguïté sérieuse, même si le référent n'est pas nommé explicitement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143094,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 579,
+      "prompt_tokens": 621,
+      "total_tokens": 1200,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "fc9bb04d0844b19a04d9e3fd31943d7bd85d56f1a194fab83bd28c52ee43bf9d",
+  "value": {
+    "id": "msg_011ChbLMEgEbCHahjXLmSV1D",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : la peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse, et elle est nécessaire dans certains cas extrêmes. Digressions identifiées : aucune. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143098,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 262,
+      "prompt_tokens": 407,
+      "total_tokens": 669,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

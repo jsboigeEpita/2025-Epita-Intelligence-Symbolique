@@ -1,0 +1,36 @@
+{
+  "key": "05b7724b106689dbaaf980d9ea2f6c688318c95e51d15d9428228aa1c91ef036",
+  "value": {
+    "id": "msg_011ChbKkBGsHQKAqErWxgauS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"arguments\": [{\"text\": \"Option A : élargir le fonds de livres jeunesse, car le fonds actuel vieillit et les jeunes lecteurs sont les plus nombreux.\", \"source_quote\": \"Option A : elargir le fonds de livres jeunesse, car le fonds actuel vieillit et les plus jeunes lecteurs sont les plus nombreux.\", \"move_author\": \"speaker\"}, {\"text\": \"Option B : créer un espace numérique avec ordinateurs en libre accès, pour réduire la fracture numérique du quartier.\", \"source_quote\": \"Option B : creer un espace numerique avec des ordinateurs en libre acces, pour reduire la fracture numerique du quartier.\", \"move_author\": \"speaker\"}, {\"text\": \"Option C : répartir la somme à moitié entre le fonds livre et l'espace numérique, pour servir les deux publics sans en favoriser un.\", \"source_quote\": \"Option C : repartir la somme, moitie fonds livre, moitie espace numerique, afin de servir les deux publics sans en favoriser un.\", \"move_author\": \"speaker\"}], \"claims\": [{\"text\": \"La bibliothèque de quartier bénéficie d'une subvention exceptionnelle de 3000 euros.\", \"source_quote\": \"La bibliotheque de quartier beneficie d'une subvention exceptionnelle de 3000 euros.\"}, {\"text\": \"Trois usages sont en concurrence pour cette subvention.\", \"source_quote\": \"Trois usages sont en concurrence.\"}, {\"text\": \"Le fonds actuel de la bibliothèque vieillit.\", \"source_quote\": \"car le fonds actuel vieillit\"}, {\"text\": \"Les jeunes lecteurs sont les plus nombreux parmi les usagers.\", \"source_quote\": \"les plus jeunes lecteurs sont les plus nombreux\"}, {\"text\": \"Le quartier souffre d'une fracture numérique.\", \"source_quote\": \"pour reduire la fracture numerique du quartier\"}], \"summary\": \"Texte délibératif et neutre, sans ton polémique : il présente trois options de répartition d'une subvention de 3000 euros (fonds jeunesse, espace numérique, partage égal). Chaque option est associée à une justification brève (vieillissement du fonds, nombre de jeunes lecteurs, fracture numérique). L'option C se présente comme un compromis qui sert les deux publics. Le texte ne cite aucun adversaire ni ne tranche entre les options, et ne contient pas de question.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142626,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1452,
+      "prompt_tokens": 1228,
+      "total_tokens": 2680,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

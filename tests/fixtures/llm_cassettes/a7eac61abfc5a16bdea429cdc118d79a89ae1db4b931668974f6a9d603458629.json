@@ -1,0 +1,36 @@
+{
+  "key": "a7eac61abfc5a16bdea429cdc118d79a89ae1db4b931668974f6a9d603458629",
+  "value": {
+    "id": "msg_011ChbLNrfxZJDcJq5RLLjHC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : les coûts des appels et procédures sont souvent supérieurs à ceux de l'emprisonnement à vie, donc la peine de mort n'est pas économiquement avantageuse. Digression localisée : l'irréversibilité de la peine de mort, qui rend toute erreur fatale. L'argumentation reste centrée sur l'aspect économique.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143120,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 331,
+      "prompt_tokens": 447,
+      "total_tokens": 778,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

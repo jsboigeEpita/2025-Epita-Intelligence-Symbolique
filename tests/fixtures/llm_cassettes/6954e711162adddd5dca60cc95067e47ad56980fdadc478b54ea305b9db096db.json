@@ -1,0 +1,36 @@
+{
+  "key": "6954e711162adddd5dca60cc95067e47ad56980fdadc478b54ea305b9db096db",
+  "value": {
+    "id": "msg_011ChbKQtx5YMtQ6Wz4szfkz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Le recours à l'argument « pensez à vos enfants » constitue un appel à l'émotion. » ; conclusion « Cet appel à l'émotion détourne le débat des questions techniques de financement. ». Verdict de structure : saut_logique. La conclusion ne découle pas de la prémisse : le fait qu'un argument soit un appel à l'émotion ne démontre pas à lui seul qu'il détourne le débat des questions de financement, sans prémisse intermédiaire reliant les deux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142361,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 447,
+      "prompt_tokens": 425,
+      "total_tokens": 872,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

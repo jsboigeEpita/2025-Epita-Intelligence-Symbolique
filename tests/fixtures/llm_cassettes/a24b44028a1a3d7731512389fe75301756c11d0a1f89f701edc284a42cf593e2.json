@@ -1,0 +1,36 @@
+{
+  "key": "a24b44028a1a3d7731512389fe75301756c11d0a1f89f701edc284a42cf593e2",
+  "value": {
+    "id": "msg_011ChbLG9ZGqEg9ikdMCxTwj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio ; ceux qui affirment que les vaccins sont dangereux ignorent les décennies de recherche clinique.\", \"conclusion\": \"Les vaccins sont indispensables pour la santé publique.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143029,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 431,
+      "prompt_tokens": 482,
+      "total_tokens": 913,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

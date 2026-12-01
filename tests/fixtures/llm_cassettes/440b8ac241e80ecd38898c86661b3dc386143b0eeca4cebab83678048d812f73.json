@@ -1,0 +1,36 @@
+{
+  "key": "440b8ac241e80ecd38898c86661b3dc386143b0eeca4cebab83678048d812f73",
+  "value": {
+    "id": "msg_011ChbKwqPsdLNqsL2mXj5mv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Option C : répartir le budget de 2000 euros en un format hybride, avec 1000 euros pour un tournoi réduit et 1000 euros pour le matériel pédagogique.\\n2. Cette répartition de l'Option C équilibre visibilité et pédagogie.\\n3. Option B : investir la totalité des 2000 euros dans le matériel pédagogique (échiquiers neufs, horloges, supports de cours).\\n4. Justification de l'Option B : les échiquiers actuels sont usés, ce qui rend leur remplacement nécessaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142781,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 534,
+      "prompt_tokens": 467,
+      "total_tokens": 1001,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

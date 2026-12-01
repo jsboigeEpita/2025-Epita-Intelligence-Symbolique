@@ -1,0 +1,36 @@
+{
+  "key": "a4597c2f5465f2ea7e760a33f60ac36dfba5775a6d92a30f4e1e66f83f5cecd9",
+  "value": {
+    "id": "msg_011ChbLFLtsUts1crCT1HEgE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Les opposants à la vaccination ignorent des décennies de recherche clinique et sont mal informés ; leur position est donc infondée.\", \"digressions\": \"La phrase « L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement. » introduit une accusation distincte (dissimulation des effets secondaires) sans l'appuyer sur la recherche clinique, qui est l'axe de la thèse. Les autres propositions (efficacité contre la variole et la polio, répétition de la critique des opposants) servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143020,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 684,
+      "prompt_tokens": 475,
+      "total_tokens": 1159,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

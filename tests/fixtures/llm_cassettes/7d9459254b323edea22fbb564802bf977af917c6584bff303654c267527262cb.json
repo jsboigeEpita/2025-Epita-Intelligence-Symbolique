@@ -1,0 +1,36 @@
+{
+  "key": "7d9459254b323edea22fbb564802bf977af917c6584bff303654c267527262cb",
+  "value": {
+    "id": "msg_011ChbKgCo3J3f26JdQvWxqi",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (matériel pédagogique et échiquiers neufs pour 2000 euros) apparaît deux fois dans l'argument complet, d'abord sous forme de citation, puis à nouveau dans le corps du texte, avec une reformulation minimale (« consacrer » / « investir »). Le second passage n'apporte aucun contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142570,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 634,
+      "prompt_tokens": 700,
+      "total_tokens": 1334,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

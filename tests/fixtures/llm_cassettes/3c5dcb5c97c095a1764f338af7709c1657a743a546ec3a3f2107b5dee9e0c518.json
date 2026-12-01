@@ -1,0 +1,36 @@
+{
+  "key": "3c5dcb5c97c095a1764f338af7709c1657a743a546ec3a3f2107b5dee9e0c518",
+  "value": {
+    "id": "msg_011ChbLN5NRbR8upYCkTkeyV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation s'attaque directement à la prémisse de la position adverse (le risque d'erreur judiciaire) en affirmant qu'il est réduit par l'ADN, bien qu'elle ne réponde pas à l'argument de l'irréversibilité de l'exécution.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 418,
+      "prompt_tokens": 601,
+      "total_tokens": 1019,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

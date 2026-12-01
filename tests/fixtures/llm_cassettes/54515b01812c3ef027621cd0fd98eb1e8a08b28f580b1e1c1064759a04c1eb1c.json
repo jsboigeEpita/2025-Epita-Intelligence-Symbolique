@@ -1,0 +1,36 @@
+{
+  "key": "54515b01812c3ef027621cd0fd98eb1e8a08b28f580b1e1c1064759a04c1eb1c",
+  "value": {
+    "id": "msg_011ChbKMgvBgTiK9VxSJNyuj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le gouvernement soutient que la réforme est nécessaire et urgente, car sans action immédiate le système s'effondrera dans cinq ans, et travailler plus longtemps relève de l'ordre des choses. Verdict d'engagement (étape 2) : engagement_réel, soit une prise en charge effective de cette thèse adverse et non une simple mention. Critères du score 1.0 réunis : position adverse identifiée et engagement réel sur celle-ci.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142318,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 485,
+      "prompt_tokens": 447,
+      "total_tokens": 932,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "3e03863adb4a0d23f5878f000ade0abb62b8d301146395a08297ac3790c6abc0",
+  "value": {
+    "id": "msg_011ChbKx2coTCrBghR8dkoj9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Points 1 et 2 : le point 2 reformule la finalité déjà énoncée dans le point 1 (« afin d'équilibrer visibilité et pédagogie »). L'argument répète aussi la description de l'Option C (tournoi réduit 1000 euros, matériel pédagogique 1000 euros, équilibre visibilité/pédagogie) à deux endroits.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142784,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 533,
+      "prompt_tokens": 744,
+      "total_tokens": 1277,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

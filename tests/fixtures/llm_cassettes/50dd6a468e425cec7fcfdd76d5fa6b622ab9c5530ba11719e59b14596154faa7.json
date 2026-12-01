@@ -1,0 +1,36 @@
+{
+  "key": "50dd6a468e425cec7fcfdd76d5fa6b622ab9c5530ba11719e59b14596154faa7",
+  "value": {
+    "id": "msg_011ChbLGQq3K16rx463qzNas",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse porte sur ceux qui affirment que les vaccins sont dangereux, tandis que la conclusion porte sur l'affirmation générale que les produits pharmaceutiques cachent leurs effets secondaires ; ignorer la recherche clinique sur les vaccins ne démontre donc pas que cette affirmation distincte est sans fondement, et la phrase sur l'immunité collective ne soutient pas la conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143034,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 763,
+      "prompt_tokens": 724,
+      "total_tokens": 1487,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

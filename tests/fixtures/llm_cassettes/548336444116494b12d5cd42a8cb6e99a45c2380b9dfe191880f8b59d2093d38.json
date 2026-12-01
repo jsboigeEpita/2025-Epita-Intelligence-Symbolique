@@ -1,0 +1,36 @@
+{
+  "key": "548336444116494b12d5cd42a8cb6e99a45c2380b9dfe191880f8b59d2093d38",
+  "value": {
+    "id": "msg_011ChbLVFDCdB5X2E4R4LUr5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points visibles distincts : (1) les tenants de la minimisation s'appuient sur des données sélectives ; (2) les modèles prédictifs convergent sur l'impact anthropique ; (3) la transition énergétique est nécessaire. Le point 4 est tronqué et ne peut pas être évalué. Le verdict de l'étape 2 signale une redondance sémantique, non localisée dans les éléments fournis. Les trois points visibles ne se répètent pas en substance, donc la redondance éventuelle se situe probablement dans la partie manquante. Score 0.5 faute de pouvoir localiser les reprises complètes.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143209,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 705,
+      "prompt_tokens": 441,
+      "total_tokens": 1146,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

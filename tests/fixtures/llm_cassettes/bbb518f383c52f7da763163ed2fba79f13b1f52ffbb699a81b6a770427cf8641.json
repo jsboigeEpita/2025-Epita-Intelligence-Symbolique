@@ -1,0 +1,36 @@
+{
+  "key": "bbb518f383c52f7da763163ed2fba79f13b1f52ffbb699a81b6a770427cf8641",
+  "value": {
+    "id": "msg_011ChbKn1T5rygLRFGbcwVkq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse = servir les deux publics (fonds livre et espace numérique) sans en favoriser un, ce qui implique de ne pas privilégier l'un des deux publics ; conclusion = répartir la somme à moitié entre le fonds livre et l'espace numérique (Option C). Verdict de structure : progression_logique. La conclusion découle de la prémisse de non-favoritism par une répartition égale, qui en est l'opérationnalisation directe.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142649,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 605,
+      "prompt_tokens": 451,
+      "total_tokens": 1056,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

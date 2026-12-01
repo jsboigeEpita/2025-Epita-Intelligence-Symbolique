@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Humain(X) => Mortel(X))\",\n        \"Humain(socrate)\"\n    ],\n    \"predicates\": {\n        \"Humain\": \"est humain\",\n        \"Mortel\": \"est mortel\"\n    },\n    \"variables\": {\n        \"X\": \"individu\"\n    },\n    \"reasoning\": \"La première phrase, « Todos los humanos sont mortales » (espagnol et français mélangés), est une affirmation universelle : pour tout individu X, si X est humain, alors X est mortel. Elle est donc traduite par forall X: (Humain(X) => Mortel(X)). La seconde phrase, « Sócrates es un humano », est un fait concernant une constante nommée Socrate. Elle devient Humain(socrate). Le nom propre est écrit sans accent, conformément à la convention ASCII de TweetyProject, et le prédicat Humain est choisi à partir de « humano » (au lieu de Homme) pour rester fidèle au texte.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Humain(X) => Mortel(X))\",\n        \"Humain(socrate)\"\n    ],\n    \"predicates\": {\n        \"Humain\": \"est un humain (humano / humain)\",\n        \"Mortel\": \"est mortel (mortal / mortel)\"\n    },\n    \"variables\": {\n        \"X\": \"individu quelconque\"\n    },\n    \"reasoning\": \"La première phrase, « Todos los humanos sont mortales » (mélange d'espagnol et de français, dont le sens est « Tous les humains sont mortels »), est une généralisation universelle : pour tout individu X, si X est un humain alors X est mortel, d'où forall X: (Humain(X) => Mortel(X)). La seconde phrase, « Sócrates es un humano », désigne une constante particulière, socrate, à laquelle s'applique le prédicat Humain, d'où Humain(socrate). Le nom propre Sócrates est traduit par la constante minuscule socrate, conformément à la convention TweetyProject. Le prédicat Humain est choisi à la place de Homme de l'exemple, puisque le texte parle d'humains et non d'hommes au sens de mâles.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgB5dmsVLiUCsVpm5Jr",
-        "created": 1795565435,
+        "id": "msg_011ChbKuRb6JrTBELFar15F4",
+        "created": 1796142749,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 724,
+          "completion_tokens": 662,
           "completion_tokens_details": null
         }
       }

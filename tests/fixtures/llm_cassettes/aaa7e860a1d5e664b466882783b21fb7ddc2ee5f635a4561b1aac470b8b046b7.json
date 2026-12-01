@@ -1,0 +1,36 @@
+{
+  "key": "aaa7e860a1d5e664b466882783b21fb7ddc2ee5f635a4561b1aac470b8b046b7",
+  "value": {
+    "id": "msg_011ChbKQgftYqGV3hs4FKvmP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) l'opposition nie que quelqu'un ait proposé de supprimer les retraites et qualifie cette idée d'homme de paille ; (2) le ministre des finances annonce un déficit de 2,3 % du PIB. Aucune reprise en substance entre les deux, donc aucune redondance localisée. Le verdict 'redondance_sémantique' n'est pas étayé par les points listés, et le point 2 est tronqué.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142359,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 484,
+      "prompt_tokens": 439,
+      "total_tokens": 923,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

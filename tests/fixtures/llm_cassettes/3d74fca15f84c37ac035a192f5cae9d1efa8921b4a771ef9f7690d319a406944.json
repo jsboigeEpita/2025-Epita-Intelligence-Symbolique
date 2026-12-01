@@ -1,0 +1,21 @@
+{
+  "key": "3d74fca15f84c37ac035a192f5cae9d1efa8921b4a771ef9f7690d319a406944",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"fallacy_name\": \"Ipse dixit\", \"taxonomy_pk\": \"93\", \"explanation\": \"Le texte rapporte l'affirmation du président que la politique économique est un succès « incontestable », sans aucun fait, chiffre ni source. La seule garantie avancée est l'autorité de celui qui parle, ce qui correspond à un ipse dixit.\", \"confidence\": 0.6, \"move_author\": \"reported\", \"move_author_label\": \"le président\", \"register_test\": \"proportionate\"}\n```",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChbKZoxSTfHHKFfFm9WCK",
+        "created": 1796142484,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29670,
+          "prompt_tokens_details": null,
+          "completion_tokens": 705,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

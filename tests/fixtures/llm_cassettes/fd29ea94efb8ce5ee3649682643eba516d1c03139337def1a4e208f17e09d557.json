@@ -1,0 +1,36 @@
+{
+  "key": "fd29ea94efb8ce5ee3649682643eba516d1c03139337def1a4e208f17e09d557",
+  "value": {
+    "id": "msg_011ChbLFSbvBMVxbuV4jH2fr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Les vaccins sont indispensables à la santé publique.\", \"digressions\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143019,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 228,
+      "prompt_tokens": 374,
+      "total_tokens": 602,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

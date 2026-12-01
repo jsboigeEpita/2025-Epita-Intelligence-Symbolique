@@ -1,0 +1,36 @@
+{
+  "key": "222fff3ea44c23a412fbe1f7b0effd8f93a83393cee31726c8432f1dd7858dd0",
+  "value": {
+    "id": "msg_011ChbKLCoyW3skSipgvzSUj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le contexte explique les deux termes : « sophisme naturaliste » est illustré par l'idée que travailler plus longtemps serait « dans l'ordre des choses », et « homme de paille » par la réponse de l'opposition selon laquelle personne n'a proposé de supprimer les retraites, ce qui permet d'inférer qu'il s'agit d'une caricature de la position adverse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142297,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 371,
+      "prompt_tokens": 706,
+      "total_tokens": 1077,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

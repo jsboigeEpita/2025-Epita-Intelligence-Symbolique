@@ -1,0 +1,36 @@
+{
+  "key": "a1fcc24ef593d65017720e5de9707c52a90e710fd9fc2059d572c11b65a6ee77",
+  "value": {
+    "id": "msg_011ChbLUZBRMCA4WgQKiPhmJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle ; la vitesse du changement climatique actuel est sans précédent, ce que les sceptiques omettent ; les modèles prédictifs sont unanimes sur l'impact des activités humaines.\", \"conclusion\": \"Le changement climatique actuel n'est pas une simple variation naturelle comparable aux changements passés, mais un phénomène rapide dû aux activités humaines, ce qui réfute l'argument sceptique selon lequel le climat a toujours changé.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143199,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 670,
+      "prompt_tokens": 480,
+      "total_tokens": 1150,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

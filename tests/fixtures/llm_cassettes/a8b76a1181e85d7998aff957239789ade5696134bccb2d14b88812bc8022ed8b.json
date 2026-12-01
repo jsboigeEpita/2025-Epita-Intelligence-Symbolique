@@ -1,0 +1,36 @@
+{
+  "key": "a8b76a1181e85d7998aff957239789ade5696134bccb2d14b88812bc8022ed8b",
+  "value": {
+    "id": "msg_011ChbLHPYRtSXHSEpf2cNsu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio (appui par des preuves empiriques).\\n2. Les opposants à la vaccination ignorent des décennies de recherche clinique, et leur thèse est donc présentée comme mal informée (critique des opposants).\\n3. L'idée que les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement (rejet de cette affirmation spécifique).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143047,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 621,
+      "prompt_tokens": 443,
+      "total_tokens": 1064,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

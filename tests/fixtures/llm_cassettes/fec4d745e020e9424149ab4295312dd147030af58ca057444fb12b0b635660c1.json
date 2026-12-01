@@ -1,0 +1,36 @@
+{
+  "key": "fec4d745e020e9424149ab4295312dd147030af58ca057444fb12b0b635660c1",
+  "value": {
+    "id": "msg_011ChbKdYGjpG9nDsXw5EqxD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Puisque les experts sont unanimes, la proposition en question est vraie. » Digressions : aucune identifiée. Le verdict de l'étape 2 indique que toutes les propositions servent la thèse, qui reste centrée sur l'unanimité des experts comme justification de la vérité de la proposition.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142533,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 409,
+      "prompt_tokens": 373,
+      "total_tokens": 782,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

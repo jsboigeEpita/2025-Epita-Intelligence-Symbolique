@@ -1,0 +1,36 @@
+{
+  "key": "6bb689ba10bd8a804f1562ccebb554df9778c3574d8c3b6d1fe3bfc0448ec015",
+  "value": {
+    "id": "msg_011ChbKMqLwj6qkqdJkQuLnT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"La projection de déficit du ministre des finances repose sur des hypothèses de croissance optimistes de 1.8% par an.\", \"conclusion\": \"Les chiffres de la projection (déficit de 2.3% du PIB d'ici 2030) sont fragilisés.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142320,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 429,
+      "prompt_tokens": 591,
+      "total_tokens": 1020,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "b122a3c0ee59dcb91410335e399ef2012f794df8d6261711b6acbfc1dd119db4",
+  "value": {
+    "id": "msg_011ChbLLnsxfMxnWgRYJ22Ed",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le pronom « Elle » renvoie très probablement à la peine de mort, sujet implicite du débat (erreurs judiciaires, ADN, criminels irrécupérables), que le lecteur peut inférer même si l'antécédent n'est pas explicitement nommé dans l'extrait.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143093,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 557,
+      "prompt_tokens": 604,
+      "total_tokens": 1161,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

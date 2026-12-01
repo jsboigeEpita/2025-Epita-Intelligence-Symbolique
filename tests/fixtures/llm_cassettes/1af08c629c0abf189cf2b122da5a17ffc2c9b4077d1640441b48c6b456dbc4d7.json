@@ -1,0 +1,36 @@
+{
+  "key": "1af08c629c0abf189cf2b122da5a17ffc2c9b4077d1640441b48c6b456dbc4d7",
+  "value": {
+    "id": "msg_011ChbLNth1QZEJ2ZMiR4sxt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) effet dissuasif de la peine de mort contre les crimes les plus graves, comme le meurtre de masse ; ce point est répété dans le texte mais compté une seule fois ; (2) la peine de mort est une sanction nécessaire dans certains cas extrêmes ; (3) une objection, dont la formulation est tronquée dans l'entrée. Redondance : le verdict d'étape 2 signale une redondance sémantique, localisée sur l'affirmation dissuasive du point 1, qui revient sous différentes formulations. Les points 1 et 2 se recoupent partiellement, mais les reprises semblent clarifier ou faire progresser l'argumentation plutôt que de marteler la même idée. Limite : l'entrée est tronquée à l'étape 1, donc l'évaluation de la troisième idée et de la couverture complète est partielle.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143123,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 797,
+      "prompt_tokens": 439,
+      "total_tokens": 1236,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

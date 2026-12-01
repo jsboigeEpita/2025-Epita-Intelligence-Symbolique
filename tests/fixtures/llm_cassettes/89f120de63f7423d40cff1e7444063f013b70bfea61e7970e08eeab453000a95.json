@@ -1,0 +1,36 @@
+{
+  "key": "89f120de63f7423d40cff1e7444063f013b70bfea61e7970e08eeab453000a95",
+  "value": {
+    "id": "msg_011ChbLMrHNNggGn9uRwE9Wv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Thèse : la peine de mort est justifiée et doit être maintenue, car elle dissuade les crimes les plus graves et certains criminels représentent un danger permanent (formulation tronquée dans l'entrée). Digressions identifiées : aucune. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143107,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 325,
+      "prompt_tokens": 398,
+      "total_tokens": 723,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

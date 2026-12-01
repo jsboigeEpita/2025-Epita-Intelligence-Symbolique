@@ -1,0 +1,36 @@
+{
+  "key": "b3c5b329c7481f1c58c4d166614674d7164c031902ca1f032efa4359bf1547e6",
+  "value": {
+    "id": "msg_011ChbLGvUFAg9Jo1ozuqvzc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'idée que les laboratoires pharmaceutiques dissimulent les effets secondaires est une théorie du complot sans fondement (formulée deux fois, reformulation d'un même point).\\n2. Ceux qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique.\\n3. Des taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés, grâce à l'immunité collective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143040,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 456,
+      "total_tokens": 910,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

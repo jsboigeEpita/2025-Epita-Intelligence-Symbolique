@@ -1,0 +1,36 @@
+{
+  "key": "09a2df4e765899738949d2f439764f1c42eebec777a1e1514b03a37d5e550e77",
+  "value": {
+    "id": "msg_011ChbLV1ibb1uCL4Sj8KKxn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (« Ceux qui minimisent la crise climatique s'appuient souvent sur des données sélectives… ») est repris mot pour mot dans le corps de l'argument, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143205,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 675,
+      "prompt_tokens": 692,
+      "total_tokens": 1367,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

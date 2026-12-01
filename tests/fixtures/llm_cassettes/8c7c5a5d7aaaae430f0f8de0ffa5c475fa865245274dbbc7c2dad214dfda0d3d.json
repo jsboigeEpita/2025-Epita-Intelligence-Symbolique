@@ -1,0 +1,36 @@
+{
+  "key": "8c7c5a5d7aaaae430f0f8de0ffa5c475fa865245274dbbc7c2dad214dfda0d3d",
+  "value": {
+    "id": "msg_011ChbKgSPMMBh3LSXYBVNhg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) organiser un tournoi inter-villes avec buffet et prix (2000 €) pour accroître la visibilité du club ; (2) consacrer les 2000 € à du matériel pédagogique et des échiquiers neufs. Ces deux options ne se recouvrent pas en substance. Le point 3 est tronqué (« adopter u… ») et ne peut pas être évalué. Le verdict de redondance sémantique ne peut donc pas être localisé dans le texte fourni : des reprises existent probablement dans la partie manquante, sans qu'on puisse confirmer leur nature ni leur ampleur.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142574,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 764,
+      "prompt_tokens": 448,
+      "total_tokens": 1212,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

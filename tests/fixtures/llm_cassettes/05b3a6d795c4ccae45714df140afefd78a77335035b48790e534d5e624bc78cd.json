@@ -1,0 +1,36 @@
+{
+  "key": "05b3a6d795c4ccae45714df140afefd78a77335035b48790e534d5e624bc78cd",
+  "value": {
+    "id": "msg_011ChbKNr9LzVc1G668K9F5e",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Seuls deux points sont visibles, et le texte est tronqué au point 2. Point 1 : le déficit projeté de 2,3 % du PIB en 2030 repose sur une hypothèse de croissance optimiste (1,8 % par an), ce qui fragilise les chiffres. Point 2 : sophisme naturaliste (présenter le fait de travailler comme une norme). Ces deux points sont distincts entre eux, sans reprise en substance visible. Le verdict étape 2 indique une redondance sémantique, mais elle ne peut pas être localisée dans la portion fournie : elle se situe vraisemblablement dans la suite non visible. Score 0.5 retenu car le verdict signale des reprises, sans pouvoir établir qu'elles sont nombreuses ni qu'elles martèlent une même idée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142335,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 699,
+      "prompt_tokens": 448,
+      "total_tokens": 1147,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "cf14b219e621cbf5c5e9ba581f007320a97d8548d17c8c4e2a29266bd8f81c86",
+  "value": {
+    "id": "msg_011ChbKLdT3i1zJmDRYywUfY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'argument de la menace imminente du gouvernement (si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans) est invalide, car c'est un argument d'autorité qui ignore les différences structurelles entre les systèmes et un appel à la peur.\", \"digressions\": \"La phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses » ». Elle porte sur un autre argument (le fait de travailler plus longtemps présenté comme naturel), non sur l'argument de la menace imminente qui fait l'objet de la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142305,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 691,
+      "prompt_tokens": 498,
+      "total_tokens": 1189,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

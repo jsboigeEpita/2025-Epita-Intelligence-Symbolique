@@ -1,0 +1,36 @@
+{
+  "key": "cb9a882e35def13be70d2d98118b6856afed89af105a223789335afb4e2b9759",
+  "value": {
+    "id": "msg_011ChbLPUbSq5iu1TBVQUEso",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Le coût des appels et des procédures est souvent supérieur à celui de l'emprisonnement à vie (argument économique, répété deux fois dans le texte, donc compté comme un seul point).\\n2. La peine de mort est irréversible, ce qui rend toute erreur judiciaire fatale.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143129,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 467,
+      "prompt_tokens": 386,
+      "total_tokens": 853,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
