@@ -1,0 +1,36 @@
+{
+  "key": "73689788752821844a7766bc317e87e538d2736a90adf6306fafcdacc74e02a9",
+  "value": {
+    "id": "msg_011ChbVG6ZVfAaM9xjzgVsgj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'idée que l'industrie pharmaceutique cache les effets secondaires des produits est une théorie du complot sans fondement. Digression localisée : la proposition sur l'immunité collective (protection des personnes non vaccinables par des taux de vaccination élevés) porte sur un autre sujet que la dissimulation des effets secondaires. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 292,
+      "prompt_tokens": 468,
+      "total_tokens": 760,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

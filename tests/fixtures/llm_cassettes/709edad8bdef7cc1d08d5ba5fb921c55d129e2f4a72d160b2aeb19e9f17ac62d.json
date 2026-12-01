@@ -1,0 +1,36 @@
+{
+  "key": "709edad8bdef7cc1d08d5ba5fb921c55d129e2f4a72d160b2aeb19e9f17ac62d",
+  "value": {
+    "id": "msg_011ChbUmcENT47CjhiBc3QNK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"« les deux publics » renvoie explicitement aux deux options présentes dans la même phrase (fonds livre et espace numérique), et « la somme » désigne le budget à répartir, sans que le sens de l'argument dépende de son montant.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 536,
+      "prompt_tokens": 622,
+      "total_tokens": 1158,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

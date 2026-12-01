@@ -1,0 +1,36 @@
+{
+  "key": "a449cd80814ac000c05849afe586b3e4cc752b9a155d82be14f378f0a8bfbed6",
+  "value": {
+    "id": "msg_011ChbUfy4qxV5kdpdBQ7HFT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : la phrase « Trois options divergentes s'affrontent » annonce trois options, mais seules deux sont présentées (Option A et Option B). Le lecteur ne peut pas identifier la troisième option. Le texte contient aussi une répétition de l'Option A, ce qui brouille la lecture sans constituer en soi un obstacle de clarté.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149648,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 488,
+      "prompt_tokens": 516,
+      "total_tokens": 1004,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

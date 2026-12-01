@@ -1,0 +1,36 @@
+{
+  "key": "1858859ab16567b89d5c288ef507946b4a18f850fbbd721390fc9f35934a8dda",
+  "value": {
+    "id": "msg_011ChbUNbJfv4ofM7xQKrxoX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Le gouvernement présente le travail plus long comme « dans l'ordre des choses », ce qui relève d'un appel naturaliste ; cet appel à ce qui serait naturel ne prouve pas la justification d'une politique.\", \"conclusion\": \"L'argument du gouvernement en faveur du travail plus long est un sophisme naturaliste et ne fonde pas sa position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149413,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 732,
+      "prompt_tokens": 568,
+      "total_tokens": 1300,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

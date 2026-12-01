@@ -1,0 +1,36 @@
+{
+  "key": "92abf173553bcc5fe28f188d2243825db3261d6b655f686de6b7d41066029e7d",
+  "value": {
+    "id": "msg_011ChbVXv5u1jzYyMUuZmZgR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1) Le changement climatique est une réalité scientifique incontestable, point de départ de l'ensemble de la position défendue (affirmation énoncée deux fois, sous forme de reformulation). 2) Les mesures de température globale montrent une hausse de 1,1 degré depuis l'ère préindustrielle (donnée empirique avancée pour appuyer le point 1).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150326,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 532,
+      "prompt_tokens": 362,
+      "total_tokens": 894,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

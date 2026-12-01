@@ -1,0 +1,36 @@
+{
+  "key": "2b79691fe5b85956438d4ba517d26557a09d3b5500ea4a6d7b132dda82a2f57d",
+  "value": {
+    "id": "msg_011ChbUQRjmGHA2Hwuu5hHFH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation conteste directement la pertinence de l'appel « pensez à vos enfants » en le qualifiant d'appel à l'émotion qui détourne du financement, ce qui touche la thèse adverse réelle, même si la remarque sur l'« homme de paille » porte sur un autre point.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149437,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 673,
+      "prompt_tokens": 579,
+      "total_tokens": 1252,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

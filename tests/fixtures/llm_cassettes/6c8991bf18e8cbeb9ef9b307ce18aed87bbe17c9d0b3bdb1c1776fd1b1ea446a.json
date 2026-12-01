@@ -1,0 +1,36 @@
+{
+  "key": "6c8991bf18e8cbeb9ef9b307ce18aed87bbe17c9d0b3bdb1c1776fd1b1ea446a",
+  "value": {
+    "id": "msg_011ChbULt5vhMdfxbjMeUMu5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : les expressions « argument naturaliste » et « sophisme naturaliste » sont employées sans explication. « Naturaliste » peut renvoyer à une doctrine philosophique ou à un type d'argument fondé sur la nature, et le texte ne précise pas lequel. « Appel à la peur » est également un terme spécialisé, mais il reste compréhensible sans définition.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149389,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 671,
+      "prompt_tokens": 586,
+      "total_tokens": 1257,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

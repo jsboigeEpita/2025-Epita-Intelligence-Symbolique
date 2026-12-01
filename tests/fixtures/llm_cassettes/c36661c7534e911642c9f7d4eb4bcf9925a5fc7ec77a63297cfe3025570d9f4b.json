@@ -1,0 +1,36 @@
+{
+  "key": "c36661c7534e911642c9f7d4eb4bcf9925a5fc7ec77a63297cfe3025570d9f4b",
+  "value": {
+    "id": "msg_011ChbUw7ifHKnz9GhrysLb4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse unique n'est défendue : le texte présente des options concurrentes (A : tournoi inter-villes ; B : matériel pédagogique) sans en privilégier une et sans contredire explicitement une position adverse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149853,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 480,
+      "prompt_tokens": 563,
+      "total_tokens": 1043,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

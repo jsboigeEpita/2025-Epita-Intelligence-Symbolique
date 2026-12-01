@@ -1,0 +1,36 @@
+{
+  "key": "94aa3f898ebd3737f13dbdfe06344a4fb207b6038f5cffbe47ad9ab1ce8ef2cc",
+  "value": {
+    "id": "msg_011ChbURFgZMtLcWmYu3N4NH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"personne n'a proposé de supprimer les retraites, seulement de les réformer différemment\", \"conclusion\": \"l'attribution d'une telle position (supprimer les retraites) au camp adverse est un homme de paille et doit être dénoncée\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149449,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 674,
+      "prompt_tokens": 591,
+      "total_tokens": 1265,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

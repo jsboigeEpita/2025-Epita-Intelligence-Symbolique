@@ -1,0 +1,36 @@
+{
+  "key": "2a6a5409a2b97233142a0beeb5b16954095b1135f86b2db7c982346d6ad5c13d",
+  "value": {
+    "id": "msg_011ChbVXbe96dRijTk6ND3JC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend directement le point central de la position adverse (la transition n'est ni nécessaire ni avantageuse économiquement) en affirmant le contraire, même si elle ne l'étaye pas et y ajoute une attaque non démontrée contre les « données sélectives ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150322,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 626,
+      "prompt_tokens": 552,
+      "total_tokens": 1178,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

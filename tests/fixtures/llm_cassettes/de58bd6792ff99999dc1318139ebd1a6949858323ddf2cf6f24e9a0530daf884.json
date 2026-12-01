@@ -1,0 +1,36 @@
+{
+  "key": "de58bd6792ff99999dc1318139ebd1a6949858323ddf2cf6f24e9a0530daf884",
+  "value": {
+    "id": "msg_011ChbUeG2kPbeEPRmzWngvr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « La proposition en question est vraie, car les experts sont unanimes. » Aucune digression identifiée ; toutes les propositions de l'argument servent la thèse (verdict de pertinence : toutes_pertinentes). Ce score porte sur la pertinence uniquement, non sur la validité de l'appel à l'unanimité des experts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149624,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 342,
+      "prompt_tokens": 370,
+      "total_tokens": 712,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

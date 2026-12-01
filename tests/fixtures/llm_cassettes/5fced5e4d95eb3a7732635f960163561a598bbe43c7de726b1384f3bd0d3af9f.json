@@ -1,0 +1,36 @@
+{
+  "key": "5fced5e4d95eb3a7732635f960163561a598bbe43c7de726b1384f3bd0d3af9f",
+  "value": {
+    "id": "msg_011ChbUP56GEFCcCEBV64cvW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La projection de déficit, fondée sur une croissance optimiste, ne établit pas à elle seule que allonger la durée de travail est la solution (d'autres leviers sont possibles), et la prémisse sur le « dans l'ordre des choses » relève d'un argument naturaliste qui ne justifie pas la conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149418,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 358,
+      "prompt_tokens": 791,
+      "total_tokens": 1149,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

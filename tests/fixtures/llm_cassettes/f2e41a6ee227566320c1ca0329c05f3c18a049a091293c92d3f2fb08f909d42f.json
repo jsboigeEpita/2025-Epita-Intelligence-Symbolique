@@ -1,0 +1,36 @@
+{
+  "key": "f2e41a6ee227566320c1ca0329c05f3c18a049a091293c92d3f2fb08f909d42f",
+  "value": {
+    "id": "msg_011ChbULt6RQg6Wytgxrj2bT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » n'est pas expliqué, alors qu'il s'agit d'un terme spécialisé de la théorie de l'argumentation. Les termes « argument d'autorité » et « appel à la peur » relèvent aussi du jargon logique, sans définition accessible dans le texte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149389,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 601,
+      "prompt_tokens": 555,
+      "total_tokens": 1156,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "0b7fb24d7ac8bce9c2b9537c4063363c1754d7dbddd9d23fea5a1b7f1696d76c",
+  "value": {
+    "id": "msg_011ChbVPjs1VnPHUac5mNR5T",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort ne devrait pas être appliquée et doit être abolie. Digression localisée : la phrase « De plus, certains criminels sont irrécupérables et représentent un danger permanent pour la société. » défend en fait la peine de mort, sans être réfutée. Le reste de l'argument reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150215,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 434,
+      "prompt_tokens": 449,
+      "total_tokens": 883,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

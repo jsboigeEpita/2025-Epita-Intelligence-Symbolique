@@ -1,0 +1,36 @@
+{
+  "key": "480fee568bc8e2275772cf7c4de0064466f317679d8f6a7c0d2766a52a7842cb",
+  "value": {
+    "id": "msg_011ChbUmU5VPNwmhDWCe43oA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Obstacle localisé : une anaphore non résolvable. « Trois usages sont en concurrence » renvoie à trois éléments, mais seuls deux (option A et option B) sont présentés, de sorte que l'antécédent du troisième usage est absent et ne peut être restauré par le contexte. Verdict d'opacité : opaque_réel. Le sens reste partiellement reconstructible, car les deux options présentes sont accessibles et le cadre de concurrence peut être compris, mais l'obstacle opaque empêche d'accéder au propos complet sur le troisième usage. Score 0.2 : obstacle opaque identifié, sens partiellement reconstructible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149722,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 576,
+      "prompt_tokens": 423,
+      "total_tokens": 999,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

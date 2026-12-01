@@ -1,0 +1,36 @@
+{
+  "key": "e4179781d5429429ce94a89a02345bc545253ae44df530ed0f55d84dbec241ca",
+  "value": {
+    "id": "msg_011ChbVWnduEBwM8RUeLb2yn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : « selon le texte » renvoie à un texte absent de l'argument, dont l'antécédent n'est ni donné ni identifiable. La balise « [quote: ...] » est une annotation étrangère au contenu argumentatif. « ce que les sceptiques omettraient » : le référent de « ce que » (la vitesse du changement, ou l'omission elle-même) reste flou dans la première phrase.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150311,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 752,
+      "prompt_tokens": 514,
+      "total_tokens": 1266,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

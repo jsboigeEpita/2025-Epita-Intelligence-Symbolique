@@ -1,0 +1,36 @@
+{
+  "key": "5a51e22427f9aa7227a92ff1b140c19bbd91b625e749d4be43e6a16fa24d43ea",
+  "value": {
+    "id": "msg_011ChbUNcWqt5MsQ8rbRaV7L",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Le déficit atteindra 2,3 % du PIB d'ici 2030 (projection fondée sur une croissance optimiste de 1,8 % par an) ; travailler plus longtemps est « dans l'ordre des choses »\", \"conclusion\": \"Il faut réformer les retraites en faisant travailler plus longtemps (conclusion implicite du gouvernement)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149416,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1236,
+      "prompt_tokens": 567,
+      "total_tokens": 1803,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

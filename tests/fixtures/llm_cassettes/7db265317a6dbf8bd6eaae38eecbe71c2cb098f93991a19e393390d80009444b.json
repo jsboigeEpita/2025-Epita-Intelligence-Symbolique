@@ -1,0 +1,36 @@
+{
+  "key": "7db265317a6dbf8bd6eaae38eecbe71c2cb098f93991a19e393390d80009444b",
+  "value": {
+    "id": "msg_011ChbVXH2wQVkY4vyKExwKX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Obstacles localisés : (1) anaphore « selon le texte » dont l'antécédent est absent de l'argument, ni donné ni identifiable ; (2) balise « [quote: ...] », annotation étrangère au conte. Verdict d'opacité transmis : résolvable_contexte. Incohérence signalée : ce verdict contredit la description de l'obstacle (antécédent ni donné ni identifiable), qui indiquerait une opacité non résolvable (score 0.0). Le score 0.2 retient l'obstacle opaque identifié, avec un sens partiellement reconstructible à partir du conte, sans que le contexte lève l'anaphore. Un score de 0.5 ne serait justifié que si le verdict résolvable_contexte était confirmé par l'identification de l'antécédent.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150318,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 902,
+      "prompt_tokens": 426,
+      "total_tokens": 1328,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

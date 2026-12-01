@@ -1,0 +1,36 @@
+{
+  "key": "a9c55ef301c815a58e47e81469d54493f94f97fe4de0ed44541b44d99753c114",
+  "value": {
+    "id": "msg_011ChbUgzPz7PCJcfwnf7Yhv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts visibles : (1) affecter les 2000 euros à un tournoi inter-villes avec buffet et prix, pour la visibilité du club ; (2) les affecter à du matériel pédagogique et des échiquiers neufs. Les deux options portent sur des usages différents (promotion événementielle vs investissement matériel) et ne se recouvrent pas en substance. Le point 3 (Option C) est tronqué (« Option C : a ») et ne peut être évalué. Aucune redondance n'est démontrée dans le contenu fourni. Le verdict « redondance_sémantique » n'est donc pas étayé par les points visibles et ne peut être vérifié sans le texte complet du point 3.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149664,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 710,
+      "prompt_tokens": 450,
+      "total_tokens": 1160,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

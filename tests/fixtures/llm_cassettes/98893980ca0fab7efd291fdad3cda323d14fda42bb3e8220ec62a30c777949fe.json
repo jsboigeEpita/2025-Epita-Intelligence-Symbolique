@@ -1,0 +1,36 @@
+{
+  "key": "98893980ca0fab7efd291fdad3cda323d14fda42bb3e8220ec62a30c777949fe",
+  "value": {
+    "id": "msg_011ChbUwqjWLpptZHJf7ezbE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les échiquiers actuels sont usés.\", \"conclusion\": \"Investir les 2000 euros en matériel pédagogique (échiquiers neufs, horloges et supports de cours).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149863,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 520,
+      "prompt_tokens": 547,
+      "total_tokens": 1067,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

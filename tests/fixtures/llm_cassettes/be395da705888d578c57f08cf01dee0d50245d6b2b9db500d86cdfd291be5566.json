@@ -1,0 +1,36 @@
+{
+  "key": "be395da705888d578c57f08cf01dee0d50245d6b2b9db500d86cdfd291be5566",
+  "value": {
+    "id": "msg_011ChbUwJihukZqapHC8RxeB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Option A : le tournoi inter-villes avec buffet et prix (2000 euros) augmentera la visibilité du club et recrutera de nouveaux membres. Option B : les échiquiers actuels sont usés.\", \"conclusion\": \"Deux propositions concurrentes sont justifiées chacune par une raison propre (visibilité et recrutement pour A, remplacement du matériel usé pour B), sans qu'aucune choix ne soit explicitement conclu.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149863,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1076,
+      "prompt_tokens": 552,
+      "total_tokens": 1628,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

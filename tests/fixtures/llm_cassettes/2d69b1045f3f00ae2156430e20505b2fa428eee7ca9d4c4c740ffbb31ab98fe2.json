@@ -1,0 +1,36 @@
+{
+  "key": "2d69b1045f3f00ae2156430e20505b2fa428eee7ca9d4c4c740ffbb31ab98fe2",
+  "value": {
+    "id": "msg_011ChbUNQUJa8tfS9bnHGTLV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que tous les pays européens aient déjà réformé leurs retraites est une constatation descriptive qui ne établit pas à elle seule la nécessité normative de la réforme pour le pays concerné, faute de prémisse reliant ce constat aux conditions structurelles locales et à la nécessité de suivre cet exemple.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149408,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 305,
+      "prompt_tokens": 630,
+      "total_tokens": 935,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

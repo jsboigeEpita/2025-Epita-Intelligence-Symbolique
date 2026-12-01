@@ -1,0 +1,36 @@
+{
+  "key": "9bcefbf3f27ea3e0712079dae550237776b1797039e9dff175596481549b1699",
+  "value": {
+    "id": "msg_011ChbVYFXwMJqaorateHzwL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le chiffre de +1,1 °C et l'unanimité des modèles sur l'impact humain ne suffisent pas à établir que la vitesse du changement est sans précédent, car cela exigerait une comparaison avec les taux de variation historiques (paléoclimat) absente des prémisses.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150329,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 381,
+      "prompt_tokens": 736,
+      "total_tokens": 1117,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

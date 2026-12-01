@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test2)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque (ici un test)\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test alors X est important, d'où forall X: (Test(X) => Important(X)). Le titre « Test mémoire numéro 2 » désigne un test particulier, qu'on représente par la constante test2 et à laquelle on applique le prédicat Test, d'où Test(test2). On peut en déduire Important(test2) par modus ponens, mais cette conclusion n'est pas écrite dans les formules fournies. La constante test2 est un choix de notation : le texte ne donne pas d'autre identifiant.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(memoire2)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une quantification universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). La première partie du texte, « Test mémoire numéro 2 », désigne un test particulier, qui est traduit par la constante memoire2 (en minuscules, sans accents, conformément à la syntaxe TweetyProject) et par le fait Test(memoire2). Le prédicat Important n'est pas appliqué directement à memoire2 dans le texte : cette conclusion se déduit de la formule universelle, mais elle n'est pas affirmée explicitement.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbKsMXhhh1Gvn8uErBW1",
-        "created": 1796142721,
+        "id": "msg_011ChbUt4PedZHbuHJCKUTpo",
+        "created": 1796149812,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 700,
+          "completion_tokens": 748,
           "completion_tokens_details": null
         }
       }

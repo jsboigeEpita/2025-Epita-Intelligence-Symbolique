@@ -1,0 +1,36 @@
+{
+  "key": "0bc72230223dfc167b65c1c225136b10bc9ee2910806c0b8b0f508a7455d14af",
+  "value": {
+    "id": "msg_011ChbUxwHQeVTfh9eo1oA9i",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) le tournoi inter-villes augmente la visibilité du club (Option A) ; (2) le tournoi permet de recruter de nouveaux membres (Option A) ; (3) investir les 2000 euros en matériel pédagogique (Option B, texte tronqué). Redondance localisée : les points 1 et 2 relèvent du même bénéfice général de l'Option A, la visibilité étant le moyen plausible du recrutement, mais chacun énonce un résultat distinct. Le verdict sémantique signalé à l'étape 2 suggère un chevauchement partiel entre ces deux premiers points, sans martèlement de la même idée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149878,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 583,
+      "prompt_tokens": 445,
+      "total_tokens": 1028,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

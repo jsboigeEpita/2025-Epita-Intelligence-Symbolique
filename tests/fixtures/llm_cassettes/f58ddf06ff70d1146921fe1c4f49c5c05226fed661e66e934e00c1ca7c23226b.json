@@ -1,0 +1,36 @@
+{
+  "key": "f58ddf06ff70d1146921fe1c4f49c5c05226fed661e66e934e00c1ca7c23226b",
+  "value": {
+    "id": "msg_011ChbVPkFpfqzoTKBghkpiW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le système judiciaire peut se tromper et condamner un innocent.\", \"main_thesis\": \"La peine de mort est justifiée et doit être maintenue, car elle dissuade les crimes les plus graves comme le meurtre de masse et protège la société contre les criminels irrécupérables.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150214,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 350,
+      "prompt_tokens": 490,
+      "total_tokens": 840,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

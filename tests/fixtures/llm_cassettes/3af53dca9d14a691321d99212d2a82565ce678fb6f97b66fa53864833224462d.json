@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n[\n  {\"fallacy_name\": \"Appel à l'autorité (argumentum ad verecundiam)\", \"root_category\": \"Influence\", \"confidence\": 0.85, \"quote\": \"Les experts sont unanimes, c'est donc vrai.\"},\n  {\"fallacy_name\": \"Non sequitur (la conclusion ne découle pas des prémisses)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.7, \"quote\": \"Les experts sont unanimes, c'est donc vrai.\"},\n  {\"fallacy_name\": \"Appel au consensus (argumentum ad populum, version experts)\", \"root_category\": \"Influence\", \"confidence\": 0.4, \"quote\": \"Les experts sont unanimes, c'est donc vrai.\"},\n  {\"fallacy_name\": \"Exclusion des non-experts (fermeture du débat par le statut de l'interlocuteur)\", \"root_category\": \"Obstruction\", \"confidence\": 0.6, \"quote\": \"Argument 2 : Si vous n'etes pas expert, votre avis ne compte pas.\"},\n  {\"fallacy_name\": \"Équivoque sur le terme « expert »\", \"root_category\": \"Abus de langage\", \"confidence\": 0.2, \"quote\": \"Argument 2 : Si vous n'etes pas expert, votre avis ne compte pas.\"}\n]\n```",
+      "content": "[\n{\"fallacy_name\": \"Appel à l'autorité (argumentum ad verecundiam)\", \"root_category\": \"Influence\", \"confidence\": 0.85, \"quote\": \"Argument 1 : Les experts sont unanimes, c'est donc vrai.\"},\n{\"fallacy_name\": \"Appel au consensus (argumentum ad populum)\", \"root_category\": \"Influence\", \"confidence\": 0.6, \"quote\": \"Les experts sont unanimes, c'est donc vrai. Argument 2 : Si vous n'etes pas expert\"},\n{\"fallacy_name\": \"Non sequitur\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.55, \"quote\": \"Argument 1 : Les experts sont unanimes, c'est donc vrai.\"},\n{\"fallacy_name\": \"Exclusion des non-experts (gatekeeping)\", \"root_category\": \"Influence\", \"confidence\": 0.7, \"quote\": \"Si vous n'etes pas expert, votre avis ne compte pas.\"},\n{\"fallacy_name\": \"Ad hominem\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.4, \"quote\": \"Argument 2 : Si vous n'etes pas expert, votre avis ne compte pas.\"},\n{\"fallacy_name\": \"Ambiguïté du terme « expert »\", \"root_category\": \"Abus de langage\", \"confidence\": 0.3, \"quote\": \"Si vous n'etes pas expert, votre avis ne compte pas.\"},\n{\"fallacy_name\": \"Raisonnement circulaire (pétition de principe)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.2, \"quote\": \"Argument 1 : Les experts sont unanimes, c'est donc vrai.\"}\n]",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbKbC5jPxquH7MoxqZS9",
-        "created": 1796142505,
+        "id": "msg_011ChbUayM4nWggTHqoq2BWt",
+        "created": 1796149588,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 450,
           "prompt_tokens_details": null,
-          "completion_tokens": 1543,
+          "completion_tokens": 2514,
           "completion_tokens_details": null
         }
       }

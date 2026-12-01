@@ -1,0 +1,36 @@
+{
+  "key": "e92cbb8bf6634444090fb624ae0cae4de35f90f590328eb5aaeefae94642a262",
+  "value": {
+    "id": "msg_011ChbUkzBT9wYByvN9WDwFB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : « Trois usages sont en concurrence » renvoie à trois éléments, mais seuls deux (option A et option B) sont présentés. L'antécédent du troisième usage est absent, ce qui rend la référence incompréhensible pour le lecteur.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149717,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 783,
+      "prompt_tokens": 559,
+      "total_tokens": 1342,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

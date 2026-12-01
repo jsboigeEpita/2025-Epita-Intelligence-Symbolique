@@ -1,0 +1,36 @@
+{
+  "key": "61927e409789e61a7c94dbb7bd96f4cef9b3569b74f4a2a8daafbf432ea241ca",
+  "value": {
+    "id": "msg_011ChbVQGJqb6H3DauGp8Daz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Les avancées en ADN réduisent considérablement le risque d'erreur judiciaire ; la peine de mort sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse ; certains criminels sont irrécupérables et représentent un danger permanent pour la société.\", \"conclusion\": \"La peine de mort est justifiée (elle doit être maintenue). Conclusion implicite, déduite de la réponse à l'objection de l'erreur judiciaire.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150222,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 651,
+      "prompt_tokens": 489,
+      "total_tokens": 1140,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

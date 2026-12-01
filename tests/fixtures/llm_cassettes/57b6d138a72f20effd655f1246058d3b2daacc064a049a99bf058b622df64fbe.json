@@ -1,0 +1,36 @@
+{
+  "key": "57b6d138a72f20effd655f1246058d3b2daacc064a049a99bf058b622df64fbe",
+  "value": {
+    "id": "msg_011ChbUMTX6GU4HD2UG6qXZp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'argument d'urgence du gouvernement (si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans) est invalide : c'est un argument d'autorité qui ignore les différences structurelles entre les systèmes et un appel à la peur.\", \"digressions\": \"La dernière phrase, « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est \\\"dans l'ordre des choses\\\" », introduit un autre argument (le sophisme naturaliste, à propos de l'âge de travail) qui ne porte pas sur l'argument d'urgence et ne sert pas directement la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149397,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 643,
+      "prompt_tokens": 496,
+      "total_tokens": 1139,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

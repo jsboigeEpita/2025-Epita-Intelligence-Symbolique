@@ -1,0 +1,36 @@
+{
+  "key": "8d3453162184f935a5c9f1d1945b4800897ad3003b4464ab9898d1530fc411ce",
+  "value": {
+    "id": "msg_011ChbVJD7gthjKes4QdHeBb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : les laboratoires pharmaceutiques dissimulent délibérément les effets secondaires des vaccins ou médicaments. Verdict d'engagement : non_sequitur. L'argument produit en réponse ne s'engage pas sur cette thèse et ne la réfute pas, ce qui correspond à la catégorie 0.0 (non-sequitur).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150138,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 220,
+      "prompt_tokens": 428,
+      "total_tokens": 648,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

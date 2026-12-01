@@ -1,14 +1,14 @@
 {
   "key": "47f6b57f1c4626adc73be180713e365a1f43d135169fb91199b1d598f5bfae8d",
   "value": {
-    "id": "msg_011ChbLNX8xph2UNHU2g11wV",
+    "id": "msg_011ChbVQtkq9MRJLs4xPsprA",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"distinct_points\": \"1. La peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse (point répété dans le texte, compté une seule fois). 2. La peine de mort est une sanction nécessaire dans certains cas extrêmes. 3. Objection rapportée des opposants : le système judiciaire peut se tromper. 4. Les avancées en ADN réduisent considérablement le risque d'erreur judiciaire (réponse à l'objection).\"}",
+          "content": "{\"distinct_points\": \"1. La peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse.\\n2. La peine de mort est une sanction nécessaire dans certains cas extrêmes.\\n3. Le risque d'erreur judiciaire (objection des opposants) est considérablement réduit par les avancées en ADN.\"}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796143117,
+    "created": 1796150231,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 601,
+      "completion_tokens": 695,
       "prompt_tokens": 415,
-      "total_tokens": 1016,
+      "total_tokens": 1110,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

@@ -1,0 +1,36 @@
+{
+  "key": "4b54e3a45c8c81f8bf7987b8b559ba91a742d04119520972811012521d5f1c4a",
+  "value": {
+    "id": "msg_011ChbUMru1jxDwKmp6bFs6t",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : l'argument d'urgence du gouvernement (si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans) est invalide, car c'est un argument d'autorité. Digression localisée : la dernière phrase, qui rapporte la réplique des syndicats accusant le gouvernement d'un sophisme naturaliste (« dans l'ordre des choses »), introduit un argument distinct. Le reste de l'argumentation reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149402,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 404,
+      "prompt_tokens": 485,
+      "total_tokens": 889,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

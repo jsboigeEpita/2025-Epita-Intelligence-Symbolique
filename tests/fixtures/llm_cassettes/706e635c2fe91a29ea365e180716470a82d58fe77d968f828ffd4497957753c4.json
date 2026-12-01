@@ -1,0 +1,36 @@
+{
+  "key": "706e635c2fe91a29ea365e180716470a82d58fe77d968f828ffd4497957753c4",
+  "value": {
+    "id": "msg_011ChbVYKSpjrpb7P2XPnta2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Si la transition énergétique est à la fois nécessaire et économiquement avantageuse à long terme, cela fournit une raison qui justifie de la mener, même si la conclusion reste proche de la prémisse et ne tient pas compte d'éventuels coûts à court terme.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150330,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 372,
+      "prompt_tokens": 613,
+      "total_tokens": 985,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

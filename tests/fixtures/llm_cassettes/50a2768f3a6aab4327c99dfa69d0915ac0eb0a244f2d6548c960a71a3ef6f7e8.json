@@ -1,0 +1,36 @@
+{
+  "key": "50a2768f3a6aab4327c99dfa69d0915ac0eb0a244f2d6548c960a71a3ef6f7e8",
+  "value": {
+    "id": "msg_011ChbVY4syteG1rtb1574kb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\", \"conclusion\": \"Les activités humaines jouent un rôle dans le changement climatique (les modèles prédictifs convergent sur ce point).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150328,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 590,
+      "prompt_tokens": 498,
+      "total_tokens": 1088,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

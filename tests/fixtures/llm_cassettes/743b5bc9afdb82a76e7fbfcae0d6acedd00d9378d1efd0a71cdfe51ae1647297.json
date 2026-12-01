@@ -1,0 +1,36 @@
+{
+  "key": "743b5bc9afdb82a76e7fbfcae0d6acedd00d9378d1efd0a71cdfe51ae1647297",
+  "value": {
+    "id": "msg_011ChbVXSLYHQkboLho7yrd7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La hausse mesurée de 1,1 °C est une preuve empirique directe d'un changement climatique, donc la prémisse soutient la conclusion, bien que le qualificatif « incontestable » soit plus fort que ce que une seule série de mesures établit.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150319,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 585,
+      "prompt_tokens": 611,
+      "total_tokens": 1196,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

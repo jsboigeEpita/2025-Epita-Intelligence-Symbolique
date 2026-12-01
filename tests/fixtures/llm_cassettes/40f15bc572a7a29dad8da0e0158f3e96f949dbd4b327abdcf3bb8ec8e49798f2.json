@@ -1,0 +1,36 @@
+{
+  "key": "40f15bc572a7a29dad8da0e0158f3e96f949dbd4b327abdcf3bb8ec8e49798f2",
+  "value": {
+    "id": "msg_011ChbUfKbqvAr65JkJp235U",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le consensus des experts établit la vérité de leurs affirmations ; (2) l'avis d'un non-expert n'a pas de valeur, seul celui des experts en a. Le premier porte sur le statut de vérité du consensus, le second sur le poids accordé aux non-experts. Aucune reprise en substance n'est relevée, donc aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149639,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 465,
+      "prompt_tokens": 429,
+      "total_tokens": 894,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

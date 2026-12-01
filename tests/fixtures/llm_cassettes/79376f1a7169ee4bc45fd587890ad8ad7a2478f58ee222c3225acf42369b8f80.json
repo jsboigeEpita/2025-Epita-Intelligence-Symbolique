@@ -1,0 +1,36 @@
+{
+  "key": "79376f1a7169ee4bc45fd587890ad8ad7a2478f58ee222c3225acf42369b8f80",
+  "value": {
+    "id": "msg_011ChbVQ2m1cvZCGdBsj4brS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"L'argument reprend fidèlement la possibilité d'erreur judiciaire et tente de la réduire par les avancées de l'ADN, ce qui constitue une réponse directe, bien que partielle, à la position adverse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150218,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 458,
+      "prompt_tokens": 581,
+      "total_tokens": 1039,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

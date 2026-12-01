@@ -1,0 +1,36 @@
+{
+  "key": "665d0fbb24b4c2e2fe54e3a78c0af7b9ba61e85aa1e73c3feadd07899be4d060",
+  "value": {
+    "id": "msg_011ChbVX5tyRxgFbqcG2K71G",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le référent de « selon le texte » est fourni par la balise de citation et repris dans le corps de l'argument (« les sceptiques omettent la vitesse sans précédent du changement actuel »), donc le sens reste accessible malgré l'annotation étrangère.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150314,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 400,
+      "prompt_tokens": 621,
+      "total_tokens": 1021,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

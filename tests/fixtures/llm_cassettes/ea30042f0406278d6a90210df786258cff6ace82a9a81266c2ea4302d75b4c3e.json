@@ -1,0 +1,36 @@
+{
+  "key": "ea30042f0406278d6a90210df786258cff6ace82a9a81266c2ea4302d75b4c3e",
+  "value": {
+    "id": "msg_011ChbVR1QvQuRf2RSTaKAPM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Concession : la peine de mort est irréversible, si bien que toute erreur judiciaire devient fatale (formulée deux fois, comptée comme un seul point).\\n2. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\\n3. Le coût des appels et des procédures est souvent supérieur à celui de l'emprisonnement à vie.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150231,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 360,
+      "prompt_tokens": 415,
+      "total_tokens": 775,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

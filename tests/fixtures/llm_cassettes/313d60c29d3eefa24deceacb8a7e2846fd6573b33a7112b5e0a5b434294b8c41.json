@@ -1,0 +1,36 @@
+{
+  "key": "313d60c29d3eefa24deceacb8a7e2846fd6573b33a7112b5e0a5b434294b8c41",
+  "value": {
+    "id": "msg_011ChbUNs5Sr4bNHuf3zbXzg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Établir qu'un argument précis du gouvernement relève du sophisme naturaliste n'implique pas que sa position manque de tout fondement, car d'autres justifications pourraient exister, et les prémisses sont de plus tronquées.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149416,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 536,
+      "prompt_tokens": 787,
+      "total_tokens": 1323,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -6,8 +6,8 @@
       "content": "```json\n{\n  \"formulas\": [\n    \"is_raining => street_is_wet\",\n    \"is_raining\"\n  ]\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbLDdwz2qL2aeyH4uCqX",
-        "created": 1796142994,
+        "id": "msg_011ChbVE6zjR1uosH84otJcB",
+        "created": 1796150081,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 626,

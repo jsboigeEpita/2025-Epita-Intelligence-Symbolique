@@ -1,0 +1,36 @@
+{
+  "key": "638ea4cb32c09b9e6b3db896421a9a42ef6794805e3a27b86124f3d2ebbe22fc",
+  "value": {
+    "id": "msg_011ChbVK2P3tBmFRJY8d5cxo",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective. » → conclusion implicite (non formulée dans le texte) : la vaccination à large échelle est bénéfique pour la collectivité et doit être encouragée. Verdict de structure : progression_logique. La prémisse (protection des non-vaccinés via l'immunité collective) fonde une inférence réelle vers le bénéfice collectif de la vaccination à large échelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150150,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 546,
+      "prompt_tokens": 459,
+      "total_tokens": 1005,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

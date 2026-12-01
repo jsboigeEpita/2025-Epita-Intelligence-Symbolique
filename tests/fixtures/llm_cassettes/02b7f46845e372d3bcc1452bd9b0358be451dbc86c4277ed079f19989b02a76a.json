@@ -1,0 +1,36 @@
+{
+  "key": "02b7f46845e372d3bcc1452bd9b0358be451dbc86c4277ed079f19989b02a76a",
+  "value": {
+    "id": "msg_011ChbVQqh2ZjYMi17xeueaD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. La peine (de mort) sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse.\\n2. Objection des opposants : le système judiciaire peut se tromper et condamner un innocent.\\n3. Réfutation de cette objection : les avancées en ADN réduisent considérablement ce risque d'erreur.\\n4. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150231,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 719,
+      "prompt_tokens": 406,
+      "total_tokens": 1125,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

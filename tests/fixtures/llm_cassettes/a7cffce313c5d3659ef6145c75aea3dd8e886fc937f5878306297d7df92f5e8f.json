@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\"forall X: (Homme(X) => Mortel(X))\", \"Homme(socrate)\"],\n    \"predicates\": {\"Homme\": \"est un homme\", \"Mortel\": \"est mortel\"},\n    \"variables\": {\"X\": \"individu quelconque\"},\n    \"reasoning\": \"« Tous les hommes sont mortels » se traduit par une quantification universelle : pour tout individu X, si X est un homme, alors X est mortel, d'où forall X: (Homme(X) => Mortel(X)). « Socrate est un homme » est un fait sur une constante nommée socrate, d'où Homme(socrate). La constante socrate désigne un individu précis, tandis que X est une variable liée par le quantificateur universel.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\"forall X: (Homme(X) => Mortel(X))\", \"Homme(socrate)\"],\n    \"predicates\": {\"Homme\": \"est un homme\", \"Mortel\": \"est mortel\"},\n    \"variables\": {\"X\": \"individu\"},\n    \"reasoning\": \"La phrase « Tous les hommes sont mortels » est une généralisation universelle : pour tout individu X, si X est un homme, alors X est mortel, d'où forall X: (Homme(X) => Mortel(X)). La phrase « Socrate est un homme » est un fait particulier concernant la constante socrate, d'où Homme(socrate). Les prédicats Homme et Mortel sont à majuscule initiale, la variable X est en majuscules et la constante socrate est en minuscules, conformément à la syntaxe TweetyProject.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbKr8SNu1JAJShKibiw5",
-        "created": 1796142703,
+        "id": "msg_011ChbUs1eBCVNV2zsaM2x9C",
+        "created": 1796149797,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 458,
           "prompt_tokens_details": null,
-          "completion_tokens": 404,
+          "completion_tokens": 391,
           "completion_tokens_details": null
         }
       }

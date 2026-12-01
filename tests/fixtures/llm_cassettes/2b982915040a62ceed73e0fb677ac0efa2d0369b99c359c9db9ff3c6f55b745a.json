@@ -1,0 +1,36 @@
+{
+  "key": "2b982915040a62ceed73e0fb677ac0efa2d0369b99c359c9db9ff3c6f55b745a",
+  "value": {
+    "id": "msg_011ChbUnWPvEm1xVPjoJMPjb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La conclusion découle raisonnablement des prémisses (fonds vieillissant et lectorat jeune le plus nombreux justifient d'élargir le fonds jeunesse et de cibler ce public), à condition d'admettre implicitement que le plus grand lectorat doit être prioritaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149737,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 575,
+      "prompt_tokens": 720,
+      "total_tokens": 1295,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

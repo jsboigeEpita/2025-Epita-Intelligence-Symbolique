@@ -1,0 +1,36 @@
+{
+  "key": "1008a38a81c214f0cb99af883c202bc61dc6a681a89124dd5eeb2620c3c1cc7f",
+  "value": {
+    "id": "msg_011ChbVKQ5nBm9ar2mrtApXg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées grâce à l'immunité collective » (point 1) est reprise quasi textuellement dans la dernière phrase de l'argument complet, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150155,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 437,
+      "prompt_tokens": 696,
+      "total_tokens": 1133,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

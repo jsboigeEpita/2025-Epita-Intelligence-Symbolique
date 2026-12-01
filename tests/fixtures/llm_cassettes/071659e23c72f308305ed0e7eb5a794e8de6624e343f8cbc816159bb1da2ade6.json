@@ -1,0 +1,36 @@
+{
+  "key": "071659e23c72f308305ed0e7eb5a794e8de6624e343f8cbc816159bb1da2ade6",
+  "value": {
+    "id": "msg_011ChbUnGVkzi7B7RSFwU9kH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Il faut élargir le fonds de livres jeunesse (option A), car le fonds actuel vieillit et les jeunes lecteurs sont les plus nombreux, ce qui justifie de cibler ce public.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149732,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 275,
+      "prompt_tokens": 552,
+      "total_tokens": 827,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

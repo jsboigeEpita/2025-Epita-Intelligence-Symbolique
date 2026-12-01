@@ -1,0 +1,36 @@
+{
+  "key": "10f132b44646fb00076b25d2b9d8b226e9a189a5598e5827d53748fae91e14f1",
+  "value": {
+    "id": "msg_011ChbUQ4SbMc6uHnWqFhJrk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) le gouvernement présente travailler plus longtemps comme relevant de l'ordre naturel, donc comme une évidence qui ne requiert pas de justification ; (2) l'affirmation d'un effondrement imminent du système si l'on n'agit pas maintenant. Ces deux points portent sur des idées différentes (naturalité/absence de justification vs urgence catastrophique). Le verdict d'étape 2 signale une redondance sémantique, mais les redondances précises ne sont pas localisées dans l'extrait fourni, qui est tronqué après le point 2. Score 0.5 : reprises présentes, sans preuve visible qu'elles soient massives ou qu'elles n'apportent rien.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149434,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 823,
+      "prompt_tokens": 442,
+      "total_tokens": 1265,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

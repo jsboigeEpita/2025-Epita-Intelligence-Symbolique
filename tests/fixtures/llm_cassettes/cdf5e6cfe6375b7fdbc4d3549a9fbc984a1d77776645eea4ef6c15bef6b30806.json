@@ -1,0 +1,36 @@
+{
+  "key": "cdf5e6cfe6375b7fdbc4d3549a9fbc984a1d77776645eea4ef6c15bef6b30806",
+  "value": {
+    "id": "msg_011ChbUntQzLWYWGDvid2frp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Servir les deux publics (lecteurs du fonds livre et usagers de l'espace numérique) sans en favoriser un ; répartir la somme à parts égales entre les deux postes permet d'atteindre ce but.\", \"conclusion\": \"Il faut répartir la somme, moitié fonds livre et moitié espace numérique (option C).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149741,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 399,
+      "prompt_tokens": 493,
+      "total_tokens": 892,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

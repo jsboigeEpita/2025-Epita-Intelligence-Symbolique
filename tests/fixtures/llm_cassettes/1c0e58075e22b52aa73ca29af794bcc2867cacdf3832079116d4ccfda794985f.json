@@ -1,0 +1,36 @@
+{
+  "key": "1c0e58075e22b52aa73ca29af794bcc2867cacdf3832079116d4ccfda794985f",
+  "value": {
+    "id": "msg_011ChbUM6gT8e1UTkvg8NpbH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le sens de « sophisme naturaliste » s'infère de l'exemple donné (présenter travailler plus longtemps comme « dans l'ordre des choses »), l'« appel à la peur » est explicité par la phrase qui le qualifie, et « argument d'autorité » est suffisamment clair dans son usage local, donc aucun de ces termes n'est réellement opaque.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149392,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 537,
+      "prompt_tokens": 665,
+      "total_tokens": 1202,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

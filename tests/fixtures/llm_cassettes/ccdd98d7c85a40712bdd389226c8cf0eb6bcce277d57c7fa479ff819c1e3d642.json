@@ -1,0 +1,36 @@
+{
+  "key": "ccdd98d7c85a40712bdd389226c8cf0eb6bcce277d57c7fa479ff819c1e3d642",
+  "value": {
+    "id": "msg_011ChbVNrU6xUjwyRaVc2Zky",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : le pronom « Elle » (« Elle sert de dissuasion contre les crimes les plus graves… ») n'a aucun antécédent dans le texte. Le sujet dont il est question, implicitement la peine de mort, n'est jamais nommé, et « Elle » pourrait renvoyer à la réponse, à l'objection ou à l'ADN.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150202,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 475,
+      "prompt_tokens": 507,
+      "total_tokens": 982,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

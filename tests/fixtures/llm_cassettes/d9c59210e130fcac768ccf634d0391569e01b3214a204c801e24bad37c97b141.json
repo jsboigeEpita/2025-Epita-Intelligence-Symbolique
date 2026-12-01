@@ -1,0 +1,36 @@
+{
+  "key": "d9c59210e130fcac768ccf634d0391569e01b3214a204c801e24bad37c97b141",
+  "value": {
+    "id": "msg_011ChbUMG1HYUwfnLGiCYEmm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : jargon technique non défini. Les expressions « argument naturaliste » et « sophisme naturaliste » sont employées sans explication, et « naturaliste » peut renvoyer à une doctrine philosophique ou à un autre sens. Verdict d'opacité : résolvable par le contexte. L'obstacle est réel mais levable à partir du texte environnant, et le sens global reste accessible, ce qui correspond à une clarté partielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149393,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 379,
+      "prompt_tokens": 420,
+      "total_tokens": 799,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

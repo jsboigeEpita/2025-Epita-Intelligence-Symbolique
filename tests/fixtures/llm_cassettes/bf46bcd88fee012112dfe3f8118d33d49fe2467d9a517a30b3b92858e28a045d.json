@@ -1,0 +1,36 @@
+{
+  "key": "bf46bcd88fee012112dfe3f8118d33d49fe2467d9a517a30b3b92858e28a045d",
+  "value": {
+    "id": "msg_011ChbVGP7eWZ1v5fLaLfpTA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cite textuellement la position adverse (dissimulation des effets secondaires par l'industrie pharmaceutique) et la rejette directement, même si elle le fait par étiquetage (« théorie du complot ») et appel générique à la recherche clinique sans traiter de cas de dissimulation précis, la phrase sur l'immunité collective étant hors-sujet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150115,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 525,
+      "prompt_tokens": 620,
+      "total_tokens": 1145,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

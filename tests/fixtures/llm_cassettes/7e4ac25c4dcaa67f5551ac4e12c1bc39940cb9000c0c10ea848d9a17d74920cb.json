@@ -1,0 +1,36 @@
+{
+  "key": "7e4ac25c4dcaa67f5551ac4e12c1bc39940cb9000c0c10ea848d9a17d74920cb",
+  "value": {
+    "id": "msg_011ChbVNzq9HKTaPRYqqceaT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Bien que la peine de mort ne soit jamais nommée, le contexte (condamnation d'un innocent, dissuasion contre les crimes les plus graves, criminels irrécupérables) permet d'inférer sans ambiguïté que « Elle » désigne la peine capitale, donc le sens reste accessible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150204,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 506,
+      "prompt_tokens": 610,
+      "total_tokens": 1116,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

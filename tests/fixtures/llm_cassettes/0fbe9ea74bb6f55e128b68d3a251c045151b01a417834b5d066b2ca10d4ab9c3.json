@@ -1,0 +1,36 @@
+{
+  "key": "0fbe9ea74bb6f55e128b68d3a251c045151b01a417834b5d066b2ca10d4ab9c3",
+  "value": {
+    "id": "msg_011ChbUP48yKFDDjvxhLfqhn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse = le gouvernement présente le travail plus long comme « dans l'ordre des choses », ce qui relève d'un appel naturaliste, et cet appel à ce qui serait naturel (reconstruction tronquée) ; conclusion = l'argument du gouvernement en faveur du travail plus long est un sophisme naturaliste et ne fonde pas sa position. Verdict de structure : saut_logique. La conclusion ne découle pas démontrablement des prémisses, d'où un score de 0.0.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149418,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 528,
+      "prompt_tokens": 468,
+      "total_tokens": 996,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

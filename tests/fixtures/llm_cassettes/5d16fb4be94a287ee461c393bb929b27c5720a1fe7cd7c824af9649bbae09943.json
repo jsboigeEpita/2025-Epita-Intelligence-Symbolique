@@ -1,0 +1,36 @@
+{
+  "key": "5d16fb4be94a287ee461c393bb929b27c5720a1fe7cd7c824af9649bbae09943",
+  "value": {
+    "id": "msg_011ChbUgA1QfZK561nmRDihb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": true, \"clarity_verdict\": \"opaque_réel\", \"reasoning\": \"L'annonce « Trois options » ne renvoie qu'à deux options présentes (A et B), et aucun élément du texte environnant ne permet d'identifier ou d'inférer la troisième, donc le référent manquant est irrésolvable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149650,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 436,
+      "prompt_tokens": 619,
+      "total_tokens": 1055,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

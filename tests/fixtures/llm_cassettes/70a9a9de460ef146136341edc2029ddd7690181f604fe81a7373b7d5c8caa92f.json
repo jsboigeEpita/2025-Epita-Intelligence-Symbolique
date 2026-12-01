@@ -1,0 +1,36 @@
+{
+  "key": "70a9a9de460ef146136341edc2029ddd7690181f604fe81a7373b7d5c8caa92f",
+  "value": {
+    "id": "msg_011ChbVXKqs3HBTrzYTVaV4S",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La crise climatique est minimisée, et la transition énergétique n'est ni nécessaire ni économiquement avantageuse à long terme\", \"main_thesis\": \"La transition énergétique est nécessaire et économiquement avantageuse à long terme, ce qui justifie de la mener\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150318,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 661,
+      "prompt_tokens": 467,
+      "total_tokens": 1128,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

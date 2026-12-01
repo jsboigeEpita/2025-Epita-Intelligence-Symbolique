@@ -1,0 +1,36 @@
+{
+  "key": "113dc36f2bb1ceec79eb5f821f5416351f376161513b753eb4b0e7a2737be140",
+  "value": {
+    "id": "msg_011ChbVPf2ZbQYp3HgQ7jDHH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la peine capitale est justifiée, car certains criminels sont irrécupérables et constituent un danger permanent pour la société. Digression localisée : la concession « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale », qui ne sert pas la thèse et l'affaiblit. Note : le verdict d'étape 2 (« toutes_pertinentes ») est incohérent avec cette digression identifiée en étape 1. Le score retient la digression mineure et le recentrage de l'ensemble sur la thèse, d'où 0.5 et non 1.0.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150214,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 670,
+      "prompt_tokens": 430,
+      "total_tokens": 1100,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

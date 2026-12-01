@@ -1,0 +1,36 @@
+{
+  "key": "714639efa3db34a1f26b7f6ee9df78ca01be445e030abcba6a311a4d36b920e7",
+  "value": {
+    "id": "msg_011ChbUwE8ct5JRXHXqYhHMG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les propositions sur l'option A (tournoi inter-villes avec buffet et prix, visibilité et recrutement) et sur l'option C (format hybride 1000 euros tournoi / 1000 euros matériel) ne défendent pas la thèse en faveur de l'option B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149855,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 469,
+      "prompt_tokens": 792,
+      "total_tokens": 1261,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

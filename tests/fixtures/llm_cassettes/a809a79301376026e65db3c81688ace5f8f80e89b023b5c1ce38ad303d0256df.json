@@ -1,14 +1,14 @@
 {
   "key": "a809a79301376026e65db3c81688ace5f8f80e89b023b5c1ce38ad303d0256df",
   "value": {
-    "id": "msg_011ChbKa72cAPPv5XeJBS5Gz",
+    "id": "msg_011ChbUZqjtMGNRq8v5MjuhX",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"Asserts(president, economicPolicySuccess)\", \"Undeniable(economicPolicySuccess)\"], \"predicates\": {\"Asserts\": [\"Person\", \"Proposition\"], \"Undeniable\": [\"Proposition\"]}, \"sorts\": {\"Person\": [\"president\"], \"Proposition\": [\"economicPolicySuccess\"]}, \"constants\": {\"president\": \"le president (the president, as speaker)\", \"economicPolicySuccess\": \"the proposition that the economic policy is a success\"}, \"confidence\": 0.6}",
+          "content": "{\"formulas\": [\"AssertsIndisputableSuccess(president, economicPolicy)\"], \"predicates\": {\"AssertsIndisputableSuccess\": [\"Person\", \"Policy\"]}, \"sorts\": {\"Person\": [\"president\"], \"Policy\": [\"economicPolicy\"]}, \"constants\": {\"president\": \"le president (the president, a head of state)\", \"economicPolicy\": \"la politique economique (the economic policy under discussion)\"}, \"confidence\": 0.7}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796142488,
+    "created": 1796149566,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 833,
+      "completion_tokens": 738,
       "prompt_tokens": 470,
-      "total_tokens": 1303,
+      "total_tokens": 1208,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

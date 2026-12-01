@@ -1,0 +1,36 @@
+{
+  "key": "13375a69719a33609083331a52ed45c8d0e1ceb3d4cd2db2728cab415e7e2a73",
+  "value": {
+    "id": "msg_011ChbVZJqQKApJzWC9KzFoA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) position attribuée aux sceptiques (le climat a toujours changé, donc le changement actuel ne serait pas exceptionnel), reprise pour être contestée ; (2) mesures de température globale montrant une hausse de 1,1 °C depuis l'ère préindustrielle. Aucune reprise en substance entre les deux points : l'un porte sur une thèse adverse, l'autre sur une donnée empirique. Le verdict 'redondance_sémantique' n'est pas étayé par les points listés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150346,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 618,
+      "prompt_tokens": 439,
+      "total_tokens": 1057,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

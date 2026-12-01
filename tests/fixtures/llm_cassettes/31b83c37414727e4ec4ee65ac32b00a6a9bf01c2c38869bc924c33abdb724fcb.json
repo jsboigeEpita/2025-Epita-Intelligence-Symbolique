@@ -1,14 +1,14 @@
 {
   "key": "31b83c37414727e4ec4ee65ac32b00a6a9bf01c2c38869bc924c33abdb724fcb",
   "value": {
-    "id": "msg_011ChbKcVnsmSf7Q2Dt1M4Yx",
+    "id": "msg_011ChbUdFHpzyNAX8zBStDG7",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"vous\", \"experts\"],\n    \"Thing\": [\"unanimite\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"Unanimous\": [\"Person\"],\n    \"True\": [\"Thing\"],\n    \"OpinionCounts\": [\"Person\"]\n  },\n  \"constants\": {\n    \"vous\": \"the addressee, 'you', the person being spoken to in Argument 2\",\n    \"experts\": \"the group of experts whose unanimous agreement is cited in Argument 1\",\n    \"unanimite\": \"the claim or state of affairs that the experts are unanimous, which Argument 1 concludes is true\"\n  }\n}\n```",
+          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"vous\"],\n    \"Group\": [\"experts\"],\n    \"Claim\": [\"claim_true\", \"your_opinion_counts\"],\n    \"Argument\": [\"argument1\", \"argument2\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"Member\": [\"Person\", \"Group\"],\n    \"Unanimous\": [\"Group\"],\n    \"IsTrue\": [\"Claim\"],\n    \"Concludes\": [\"Argument\", \"Claim\"],\n    \"Counts\": [\"Claim\"],\n    \"Holds\": [\"Person\", \"Claim\"]\n  },\n  \"constants\": {\n    \"vous\": \"the addressee, 'you', who may or may not be an expert\",\n    \"experts\": \"the group of experts whose agreement is discussed in Argument 1\",\n    \"claim_true\": \"the proposition that the experts' view is true\",\n    \"your_opinion_counts\": \"the proposition that the addressee's opinion counts\",\n    \"argument1\": \"Argument 1: the experts are unanimous, so the claim is true\",\n    \"argument2\": \"Argument 2: if you are not an expert, your opinion does not count\"\n  }\n}\n```",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796142521,
+    "created": 1796149613,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 848,
+      "completion_tokens": 998,
       "prompt_tokens": 316,
-      "total_tokens": 1164,
+      "total_tokens": 1314,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

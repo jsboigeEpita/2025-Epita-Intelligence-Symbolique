@@ -1,0 +1,36 @@
+{
+  "key": "264706450c8a200e21a4e988114a325ae664de02906771420b15a871baad7033",
+  "value": {
+    "id": "msg_011ChbVPz9FyambTKnxDe4ug",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La peine de mort est nécessaire pour neutraliser les criminels irrécupérables, qui représentent un danger permanent pour la société.\", \"main_thesis\": \"La peine de mort doit être rejetée, car son caractère irréversible rend toute erreur judiciaire fatale, et son coût dépasse celui de l'emprisonnement à vie.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150219,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 757,
+      "prompt_tokens": 499,
+      "total_tokens": 1256,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

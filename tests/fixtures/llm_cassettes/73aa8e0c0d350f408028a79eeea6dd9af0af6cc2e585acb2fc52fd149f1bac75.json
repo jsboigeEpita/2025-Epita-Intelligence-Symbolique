@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\"forall X: (Test(X) => Important(X))\", \"Test(test6)\"],\n    \"predicates\": {\"Test\": \"est un test\", \"Important\": \"est important\", \"TestMemoire\": \"est un test mémoire\"},\n    \"variables\": {\"X\": \"un objet quelconque\"},\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). La première phrase, « Test mémoire numéro 6 », désigne un individu particulier, un test précis, qu'on note par la constante test6 ; on en déduit Test(test6). Le prédicat TestMemoire n'est pas utilisé dans les formules, car l'information « mémoire » et « numéro 6 » ne sert pas au raisonnement et l'identifiant test6 suffit à désigner l'individu. Par modus ponens, on peut ensuite conclure Important(test6).\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test6)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test alors X est important. Le segment « Test mémoire numéro 6 » désigne un test particulier, nommé ici par la constante test6 ; on en déduit Test(test6). Le texte ne dit pas explicitement que test6 est important, donc cette propriété n'est pas ajoutée comme prémisse, mais elle découle de la formule universelle. Les accents ont été retirés des noms de prédicats pour la compatibilité avec TweetyProject.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbKtNkuQcSgyAHYTrkko",
-        "created": 1796142735,
+        "id": "msg_011ChbUu2L9s7EpgUf1LaaG2",
+        "created": 1796149826,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 696,
+          "completion_tokens": 780,
           "completion_tokens_details": null
         }
       }

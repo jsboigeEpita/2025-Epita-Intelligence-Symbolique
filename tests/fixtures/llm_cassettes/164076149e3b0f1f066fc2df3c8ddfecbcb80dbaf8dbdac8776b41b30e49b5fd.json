@@ -1,0 +1,36 @@
+{
+  "key": "164076149e3b0f1f066fc2df3c8ddfecbcb80dbaf8dbdac8776b41b30e49b5fd",
+  "value": {
+    "id": "msg_011ChbUmdossz6vHqiJCdJrP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Il faut choisir l'option B : créer un espace numérique en libre accès, afin de réduire la fracture numérique du quartier.\", \"digressions\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149725,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 634,
+      "prompt_tokens": 495,
+      "total_tokens": 1129,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

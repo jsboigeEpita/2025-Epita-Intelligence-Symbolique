@@ -1,0 +1,36 @@
+{
+  "key": "f976f5beae698f1767eb059c648195e9a943d8272557e7d800866481a6300542",
+  "value": {
+    "id": "msg_011ChbVPMbom9A5QjSkLTwiK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine de mort doit être maintenue : elle est justifiée, notamment pour les crimes les plus graves.\", \"digressions\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150209,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 603,
+      "prompt_tokens": 438,
+      "total_tokens": 1041,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

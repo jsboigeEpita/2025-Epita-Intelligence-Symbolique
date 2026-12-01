@@ -1,0 +1,36 @@
+{
+  "key": "012f472d4c70af1c2a07b67c6175befc48ea661ff73730db1983ca736c6c78cf",
+  "value": {
+    "id": "msg_011ChbVGWBZ5HYUo759dxp39",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"La vaccination a éradiqué la variole et réduit considérablement la polio (selon les études scientifiques) ; ceux qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique ; l'idée que les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement.\", \"conclusion\": \"La thèse selon laquelle les vaccins sont dangereux est infondée et doit être rejetée (conclusion implicite du texte).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150116,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 572,
+      "prompt_tokens": 474,
+      "total_tokens": 1046,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

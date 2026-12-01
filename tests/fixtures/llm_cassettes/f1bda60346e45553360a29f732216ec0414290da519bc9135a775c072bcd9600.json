@@ -1,0 +1,36 @@
+{
+  "key": "f1bda60346e45553360a29f732216ec0414290da519bc9135a775c072bcd9600",
+  "value": {
+    "id": "msg_011ChbUQ21kaN3oXw3SWRDeJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'opposition n'a jamais proposé de supprimer les retraites, seulement de les réformer autrement, et attribuer cette position au camp adverse relève de la déformation. Digression localisée (1) : la présentation par le ministre des finances d'une projection de déficit à 2,3 % du PIB d'ici 2030, fondée sur une hypothèse de croissance optimiste de 1,8 % par an. Cette digression est isolée et ne remet pas en cause l'orientation générale de l'argument, qui reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149433,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 450,
+      "prompt_tokens": 478,
+      "total_tokens": 928,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

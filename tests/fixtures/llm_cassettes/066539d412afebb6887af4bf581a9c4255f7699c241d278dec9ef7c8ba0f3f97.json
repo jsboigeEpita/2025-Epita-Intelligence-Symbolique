@@ -1,0 +1,36 @@
+{
+  "key": "066539d412afebb6887af4bf581a9c4255f7699c241d278dec9ef7c8ba0f3f97",
+  "value": {
+    "id": "msg_011ChbVHc2ZKQYz4pmCRcRqJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Les points extraits sont distincts : (1) la vaccination a éradiqué la variole et réduit fortement la polio, selon les études scientifiques, c'est un argument d'efficacité ; (2) les personnes qui jugent les vaccins dangereux ignorent des décennies de recherche clinique, c'est un argument sur la position des contradicteurs, qui touche au même sujet sans reprendre le constat d'efficacité ; (3) l'idée que les produits pharmaceutiques... (texte tronqué, contenu non évaluable). Aucune reprise en substance n'est relevée entre les points disponibles, conformément au verdict « points_distincts ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150131,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 577,
+      "prompt_tokens": 432,
+      "total_tokens": 1009,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

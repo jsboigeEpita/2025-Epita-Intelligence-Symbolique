@@ -1,0 +1,36 @@
+{
+  "key": "f36a95f9244f726d5588a6486bb360fc570032c9ba58774dc8109c0221e7bf63",
+  "value": {
+    "id": "msg_011ChbUgMNHRjTUx3anF8wZM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.2, \"exhibit\": \"Obstacle localisé : l'anaphore « Trois options divergentes s'affrontent » annonce trois options, mais seules deux sont présentées (Option A et Option B). Le lecteur ne peut pas identifier la troisième option, et le référent de l'anaphore reste donc non résolu. Verdict d'opacité : opaque_réel, obstacle non résolvable par le contexte. Le sens reste partiellement reconstructible à partir des deux options présentées, d'où un score de clarté faible (0.2) et non nul.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149653,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 535,
+      "prompt_tokens": 420,
+      "total_tokens": 955,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

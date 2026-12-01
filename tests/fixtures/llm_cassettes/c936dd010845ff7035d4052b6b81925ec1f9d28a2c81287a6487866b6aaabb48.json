@@ -1,0 +1,36 @@
+{
+  "key": "c936dd010845ff7035d4052b6b81925ec1f9d28a2c81287a6487866b6aaabb48",
+  "value": {
+    "id": "msg_011ChbVHKwgJbm2sFU7DJ8PA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse 1 : « Ceux qui affirment que les vaccins sont dangereux ignorent les décennies de recherche clinique » ; prémisse 2 (tronquée) : « l'argument selon lequel les produits pharmaceutiques… ». Conclusion (tronquée) : « Les thèses selon lesquelles les vaccins sont dangereux et l'industrie pharmaceutique cache les effets secondaires sont i… ». Verdict de structure : énumération_sans_lien. Les prémisses sont juxtaposées sans inférence reliant la recherche clinique à la conclusion, et la conclusion n'est pas démontrée à partir d'elles : points non reliés, donc absence de structure logique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150127,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 440,
+      "prompt_tokens": 475,
+      "total_tokens": 915,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

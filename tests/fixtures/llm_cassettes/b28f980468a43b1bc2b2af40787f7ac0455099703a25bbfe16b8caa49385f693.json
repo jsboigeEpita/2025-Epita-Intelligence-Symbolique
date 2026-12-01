@@ -1,0 +1,36 @@
+{
+  "key": "b28f980468a43b1bc2b2af40787f7ac0455099703a25bbfe16b8caa49385f693",
+  "value": {
+    "id": "msg_011ChbUMAGWTQZXq3BHtX2M8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le déficit atteindra 2.3 % du PIB d'ici 2030 (projection présentée par le ministre des finances).\", \"digressions\": \"Les phrases sur le sophisme naturaliste attribué au gouvernement (« travailler plus longtemps est dans l'ordre des choses ») et sur l'accusation d'homme de paille contre l'opposition (« personne n'a proposé de supprimer les retraites ») portent sur la réforme des retraites et non sur la projection de déficit. La mention des hypothèses de croissance optimistes (1.8 % par an) ne constitue pas une digression, car elle met en cause la fiabilité de la projection.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149393,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 746,
+      "prompt_tokens": 526,
+      "total_tokens": 1272,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
