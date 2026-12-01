@@ -7,6 +7,17 @@
 **Base** : main `09bb548c` (post-#1941).
 **Anti-pendules** : voir section finale.
 
+> **État au 2026-11-30 — l'actif 1 n'est plus proposé comme corpus hors distribution.**
+> Le corpus 13 classes est la traduction française de **LOGIC** (Jin et al. 2022).
+> Mesuré au commit LOGIC épinglé par CoursIA : la colonne `config` vaut `edu` sur
+> 1 849 lignes, comme `edu_train.csv`, et les 13 libellés sont ses 13 étiquettes.
+> Une traduction hérite de la licence de sa source, que CoursIA tient pour non
+> établie (`data/academic/LOGIC/NOTICE-LOGIC`). L'actif ne remplit donc pas la
+> condition « droits établis » du palier FT suivant (CoursIA #25419, point 5).
+> Le retrait est posté sur l'EPIC :
+> [commentaire 7265803778](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-7265803778).
+> L'actif 2 (l'entonnoir) n'est pas concerné.
+
 ---
 
 ## Résumé exécutif
@@ -354,9 +365,10 @@ Texte prêt à coller, signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
       complet demanderait un kernel esclave LLM.
 - [x] Section « limites » explicite, avec les trois points d'autorité
       circulaire / CamemBERT inexistant / privacy.
-- [ ] Commentaire à poster sur CoursIA #10355 — texte prêt à coller
-      ci-dessus, signature `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
-      **Zéro commit dans `D:\CoursIA`.**
+- [x] Commentaire posté sur CoursIA #10355 le 2026-08-30 :
+      [commentaire 5466604640](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-5466604640).
+      **Zéro commit dans `D:\CoursIA`.** (Case cochée le 2026-11-30 : restée vide,
+      elle a fait lire « jamais postée » à une lane CoursIA le 14/11.)
 - [x] Pas de mention « baseline CamemBERT qui tourne » ; le tier est
       explicitement marqué déprécié et absent.
 
