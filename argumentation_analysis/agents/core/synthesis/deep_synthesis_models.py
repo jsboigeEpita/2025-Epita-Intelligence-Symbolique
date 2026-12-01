@@ -62,9 +62,10 @@ class FallacyDiagnosis:
     # the channels blind — the only key they share (_fallacy_family) is
     # family-granular and heuristic, not a type-level match.
     unanchored_claim: bool = False
-    # #3180 — whose move the diagnosis is. ``speaker`` (default, the legacy
-    # attribution) or ``reported``: the text reports/denounces a move made by
-    # another party named in ``move_author_label``. A reported diagnosis is
+    # #3180 — whose move the diagnosis is. ``speaker`` is the default (the
+    # legacy attribution); what each value covers is the table's to say
+    # (``fallacy_attribution.MOVE_AUTHOR_DEFINITIONS_FR``, #3754), not this
+    # comment's. A diagnosis whose stated author is not the speaker is
     # surfaced, but never counted as one of the speaker's moves.
     move_author: str = "speaker"
     move_author_label: str = ""

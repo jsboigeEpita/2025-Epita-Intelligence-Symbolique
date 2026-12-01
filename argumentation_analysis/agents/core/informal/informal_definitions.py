@@ -50,6 +50,10 @@ from semantic_kernel.functions.kernel_parameter_metadata import KernelParameterM
 
 # Import de l'utilitaire de lazy loading pour la taxonomie
 from argumentation_analysis.core.utils.file_loaders import load_csv_file
+from argumentation_analysis.core.fallacy_attribution import (  # #3754
+    move_author_label_rule_fr,
+    move_author_value_definitions_fr,
+)
 from argumentation_analysis.utils.taxonomy_loader import get_taxonomy_path
 from argumentation_analysis.utils.taxonomy_tree import taxonomy_parent_paths
 from argumentation_analysis.utils.taxonomy_local_overrides import purge_dataframe
@@ -84,19 +88,23 @@ class IdentifiedFallacy(BaseModel):
     )
     # #3180 — dont le sophisme est le fait. Champ vide = non dit : les lecteurs
     # gardent alors l'attribution au locuteur et n'inventent aucun tiers.
+    # #3754 — la description LIT la table (#3429/#3390) : elle portait la
+    # lecture que #3429 a retirée et l'exemple d'étiquette qu'il assigne au
+    # locuteur. Jumeau français des deux descriptions de
+    # ``plugins/identification_models``, lu par le même census (#3754).
     move_author: str = Field(
         default="",
         description=(
-            "« speaker » si le locuteur du texte analysé commet le sophisme ; "
-            "« reported » si le texte rapporte ou dénonce un sophisme commis "
-            "par un tiers ; vide si la réponse ne le dit pas."
+            "Dont le sophisme est le fait (MOVE_AUTHOR_DEFINITIONS_FR, "
+            "l'unique définition) : "
+            + move_author_value_definitions_fr()
+            + " Vide si la réponse ne le dit pas."
         ),
     )
     move_author_label: str = Field(
         default="",
         description=(
-            "L'étiquette opaque du tiers quand move_author vaut « reported » "
-            "(par exemple « opponent », « Speaker_B ») ; vide sinon."
+            move_author_label_rule_fr() + " Vide si la réponse ne le dit pas."
         ),
     )
 

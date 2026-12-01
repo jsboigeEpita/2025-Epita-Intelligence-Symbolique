@@ -50,6 +50,10 @@ from argumentation_analysis.core.reading_window import (
     stratified_window_offsets,
 )
 from argumentation_analysis.plugins.identification_models import confidence_outranks
+from argumentation_analysis.core.fallacy_attribution import (  # #3754
+    move_author_value_definitions_fr,
+    move_author_values,
+)
 
 # File-local window meanings (#2915): fallback excerpts used only by
 # this module's phase runners — no other module shares them.
@@ -10846,17 +10850,21 @@ _OPPOSING_POSITIONS_INSTRUCTION = (
 # says *which* positions to extract; it never says to mark them, so the
 # restitution acts could not tell the speaker's units from the positions the
 # text reports/rebuts (the Act III writer inverted a defeat of an opponent
-# position into a weakness of the speaker). Closed vocabulary, the same two
-# words #3180 already uses for fallacies; omitting the key is the honest
+# position into a weakness of the speaker). Omitting the key is the honest
 # answer when the text does not let us tell (#1019 — never a default).
+# #3754 — the vocabulary and its definition are the table's (#3390, #3429:
+# ``MOVE_AUTHOR_DEFINITIONS_FR``), read here as #3747 made the fallacy walk
+# read them. This ask used to spell two values and to define them in its own
+# English words — a hand copy, and a two-value one after #3390 made the
+# vocabulary four. It reads the VALUES' sentences only: the unit's door
+# (``add_argument``) holds no ``move_author_label``, so the clause's label
+# rule would name a key nothing stores. Offering four values to a unit is a
+# behaviour change; how many units carry ``character`` or ``audience`` is the
+# record run's to measure.
 _MOVE_AUTHOR_INSTRUCTION = (
     " For each extracted item, state WHOSE position it carries with "
-    "'move_author': 'speaker' when the item states the analysed text's own "
-    "position - including a view it ascribes to another party only in order "
-    "to attack it (#3429: an ascription is a move, not a relay); 'reported' "
-    "when the item is a position actually held by another party that the "
-    "text relays, cites or answers. Omit the key when the text does not let "
-    "you tell."
+    f"'move_author': {move_author_value_definitions_fr()} "
+    "Omit the key when the text does not let you tell."
 )
 
 # #3491 — a question keeps its FORCE, never its bare content. Measured on
@@ -10950,7 +10958,7 @@ def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -
         + lang_clause
         + " Respond with ONLY a JSON object:\n"
         '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
-        '"move_author": "speaker|reported"}], '
+        f'"move_author": "{move_author_values()}"}}], '
         '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
         '"summary": "brief analysis summary"}'
     )
