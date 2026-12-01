@@ -1,0 +1,36 @@
+{
+  "key": "0caf7628a67fef90594b076c1e0d903d99357e9715367790aadfcc7c131fa56c",
+  "value": {
+    "id": "msg_011ChbKKwWE5kRVDR69fnyUB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » (terme spécialisé de logique/argumentation, sans explication accessible), répété plusieurs fois. « Appel à la peur » est également un terme spécialisé, moins marqué.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142296,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 741,
+      "prompt_tokens": 617,
+      "total_tokens": 1358,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

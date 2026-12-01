@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "[\n  {\"fallacy_name\": \"Appel à l'autorité\", \"root_category\": \"Influence\", \"confidence\": 0.5, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Pétition de principe (affirmation sans preuve)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.35, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé (qualificatif émotif « incontestable »)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.3, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]",
+      "content": "[\n  {\"fallacy_name\": \"Appel à l'autorité\", \"root_category\": \"Influence\", \"confidence\": 0.35, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Pétition de principe (affirmation sans preuve)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.3, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé (vocabulaire évaluatif présenté comme un fait)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.25, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNfeiMWM23c6TA8L8Hm4",
-        "created": 1795565025,
+        "id": "msg_011ChbKZBWi6piFixzR2ENkX",
+        "created": 1796142477,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 413,
           "prompt_tokens_details": null,
-          "completion_tokens": 1112,
+          "completion_tokens": 1199,
           "completion_tokens_details": null
         }
       }

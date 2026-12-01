@@ -1,0 +1,36 @@
+{
+  "key": "7b36b3c0b657f94605dfd4797fd2d1a7c6326b08f8d5f60afd81d3b4d842bf1c",
+  "value": {
+    "id": "msg_011ChbKNAXcWmyg1V4GmL6ct",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'idée de supprimer les retraites est un homme de paille, personne n'ayant proposé de les supprimer mais seulement de les réformer autrement. Digression localisée (1) : un passage sur une projection du ministre des finances (déficit de 2,3 % du PIB d'ici 2030 reposant sur des hypothèses de croissance optimistes), sans lien direct avec la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142325,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 386,
+      "prompt_tokens": 474,
+      "total_tokens": 860,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

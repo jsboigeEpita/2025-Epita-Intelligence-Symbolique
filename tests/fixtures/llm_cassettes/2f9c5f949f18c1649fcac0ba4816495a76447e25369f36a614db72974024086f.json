@@ -1,0 +1,36 @@
+{
+  "key": "2f9c5f949f18c1649fcac0ba4816495a76447e25369f36a614db72974024086f",
+  "value": {
+    "id": "msg_011ChbLGm7BkbAq5pURcoYe2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses établissent l'efficacité des vaccins (variole, polio) et reprochent aux opposants d'ignorer la recherche, mais l'efficacité ne démontre pas l'absence de dangers, si bien que la conclusion sur le caractère « dépourvu de fondement » de la thèse ne découle pas directement de ces prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143038,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 528,
+      "prompt_tokens": 723,
+      "total_tokens": 1251,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

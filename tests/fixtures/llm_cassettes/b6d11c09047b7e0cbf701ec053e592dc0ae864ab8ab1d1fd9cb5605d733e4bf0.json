@@ -1,0 +1,36 @@
+{
+  "key": "b6d11c09047b7e0cbf701ec053e592dc0ae864ab8ab1d1fd9cb5605d733e4bf0",
+  "value": {
+    "id": "msg_011ChbKN8oBwNrjLX4fKkNFS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse = « La projection de déficit du ministre des finances repose sur des hypothèses de croissance optimistes de 1.8% par an. » ; conclusion = « Les chiffres de la projection (déficit de 2.3% du PIB d'ici 2030) sont fragilisés. » Verdict de structure : progression_logique. Structure démontrée : prémisse→conclusion avec inférence réelle, le caractère optimiste des hypothèses de croissance fragilisant la projection chiffrée qui en dépend.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142324,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 521,
+      "prompt_tokens": 446,
+      "total_tokens": 967,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

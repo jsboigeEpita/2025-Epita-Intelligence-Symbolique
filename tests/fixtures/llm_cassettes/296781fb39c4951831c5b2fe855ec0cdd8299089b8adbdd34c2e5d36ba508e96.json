@@ -1,0 +1,36 @@
+{
+  "key": "296781fb39c4951831c5b2fe855ec0cdd8299089b8adbdd34c2e5d36ba508e96",
+  "value": {
+    "id": "msg_011ChbLM5iVCSDeGLeXswKeR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore du pronom « Elle » dans « Elle sert de dissuasion contre les crimes les plus graves... », sans antécédent explicite dans la phrase. La phrase précédente porte sur le risque d'erreur judiciaire, ce qui offre un antécédent implicite probable (la peine ou la sanction). La description initiale qualifie l'anaphore de non résolvable, mais le verdict d'opacité est résolvable_contexte : l'obstacle se résout par le contexte immédiat et le sens global reste accessible. Score 0.5 (clarté partielle).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143098,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 602,
+      "prompt_tokens": 431,
+      "total_tokens": 1033,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

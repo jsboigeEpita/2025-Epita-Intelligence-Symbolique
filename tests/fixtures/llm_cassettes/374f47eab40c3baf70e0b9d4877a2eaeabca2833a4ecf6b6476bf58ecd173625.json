@@ -1,0 +1,36 @@
+{
+  "key": "374f47eab40c3baf70e0b9d4877a2eaeabca2833a4ecf6b6476bf58ecd173625",
+  "value": {
+    "id": "msg_011ChbKP5yo2WPsGPxDFmTy7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement affirme que si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans (argument de la menace imminente).\\n2. L'argument du gouvernement est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes.\\n3. L'affirmation selon laquelle le système s'effondrera dans cinq ans sans action immédiate est un appel à la peur.\\n4. Le gouvernement utilise un sophisme naturaliste en présentant le fait de travailler plus longtemps comme « dans l'ordre des choses » (point avancé par les syndicats).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142339,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 583,
+      "prompt_tokens": 466,
+      "total_tokens": 1049,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

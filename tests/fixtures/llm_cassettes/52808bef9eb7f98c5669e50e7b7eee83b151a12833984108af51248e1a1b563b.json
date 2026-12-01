@@ -1,0 +1,36 @@
+{
+  "key": "52808bef9eb7f98c5669e50e7b7eee83b151a12833984108af51248e1a1b563b",
+  "value": {
+    "id": "msg_011ChbLMq9fNP8FwHBh8QtKH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (« La peine de mort est une sanction nécessaire dans certains cas extrêmes ») apparaît deux fois dans l'argument, d'abord en citation, puis reformulé à l'identique. Le point 2 apporte un apport nouveau (effet dissuasif) et n'est pas redondant avec le point 1.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143109,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 918,
+      "prompt_tokens": 589,
+      "total_tokens": 1507,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

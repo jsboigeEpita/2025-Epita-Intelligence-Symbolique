@@ -1,0 +1,36 @@
+{
+  "key": "48b47f31091a616535e29965d014fc29ca391de6aa666f11f1c3d5fb6ca9460a",
+  "value": {
+    "id": "msg_011ChbKLmbwMhfcncsMPMYeK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142307,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 690,
+      "prompt_tokens": 760,
+      "total_tokens": 1450,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

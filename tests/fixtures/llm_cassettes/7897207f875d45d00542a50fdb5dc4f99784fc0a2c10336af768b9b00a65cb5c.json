@@ -1,0 +1,36 @@
+{
+  "key": "7897207f875d45d00542a50fdb5dc4f99784fc0a2c10336af768b9b00a65cb5c",
+  "value": {
+    "id": "msg_011ChbKvbLkVA3ddZ1nbuNCE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse n'est explicitement défendue : le texte présente trois options divergentes pour l'usage des 2000 euros (tournoi inter-villes, matériel pédagogique, et une troisième non détaillée) sans prendre parti.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142764,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 365,
+      "prompt_tokens": 558,
+      "total_tokens": 923,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

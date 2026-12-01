@@ -1,0 +1,36 @@
+{
+  "key": "b9c429663d79c89681c073cd9c0a37bf99153fad11fc1dc13269c410ab695b58",
+  "value": {
+    "id": "msg_011ChbKMg286FdZ5jMRWL6aR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement soutient que travailler plus longtemps est « dans l'ordre des choses » et que le système s'effondrera dans cinq ans si l'on n'agit pas maintenant (position attribuée au gouvernement, telle que rapportée par les syndicats).\", \"main_thesis\": \"Les arguments du gouvernement en faveur de l'allongement de la durée de travail sont fallacieux (sophisme naturaliste, appel à la peur) et reposent sur une projection de déficit fondée sur des hypothèses de croissance optimistes, ils ne justifient donc pas la réforme.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142319,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 774,
+      "prompt_tokens": 610,
+      "total_tokens": 1384,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

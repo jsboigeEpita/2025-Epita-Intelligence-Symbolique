@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La dénomination « Déclaration sur la création d'emplois » renvoie directement à la phrase « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre ». Le marqueur de début, « Nous avons créé plus d'emplois », ouvre cette déclaration. Le marqueur de fin, « en quatre. », ferme la phrase à son point final, ce qui garantit un extrait complet et cohérent. La première phrase, « Le chômage a atteint son niveau le plus bas en 50 ans. », porte sur le niveau de chômage et non sur la création d'emplois en tant que déclaration. Je l'ai donc exclue. Si la dénomination devait couvrir le contexte économique général, on pourrait inclure cette phrase en prenant « Le chômage a atteint » comme marqueur de début. Les deux marqueurs sont des sous-chaînes exactes du texte source. template_start est laissé à null car aucun cadrage supplémentaire n'est nécessaire.\"\n}\n```",
+      "content": "```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La dénomination « Déclaration sur la création d'emplois » renvoie à une affirmation précise sur la création d'emplois. Dans le texte source, c'est la deuxième phrase qui porte ce contenu : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » Le marqueur de début « Nous avons créé plus d'emplois » ancre l'extrait sur l'affirmation elle-même, et le marqueur de fin « en quatre. » en referme la phrase complète. Les deux chaînes existent exactement dans le texte source. La première phrase, sur le chômage au plus bas depuis 50 ans, traite d'un sujet voisin mais distinct (le niveau du chômage, et non la création d'emplois), je l'ai donc exclue pour garder l'extrait centré sur la dénomination. La troisième phrase, « C'est un progrès économique réel », est une appréciation du locuteur qui prolonge l'affirmation sans en être une déclaration sur la création d'emplois en soi. Elle peut être incluse si l'on souhaite un extrait plus large incluant le jugement de valeur, auquel cas le marqueur de fin deviendrait « progrès économique réel. ». Le champ template_start n'est pas nécessaire ici, puisque le marqueur de début est déjà unique et non ambigu.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgMsSrMpyY1PT4nZTQv",
-        "created": 1795565581,
+        "id": "msg_011ChbL6psd7j8boTnpRNa1q",
+        "created": 1796142905,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 389,
           "prompt_tokens_details": null,
-          "completion_tokens": 733,
+          "completion_tokens": 879,
           "completion_tokens_details": null
         }
       }

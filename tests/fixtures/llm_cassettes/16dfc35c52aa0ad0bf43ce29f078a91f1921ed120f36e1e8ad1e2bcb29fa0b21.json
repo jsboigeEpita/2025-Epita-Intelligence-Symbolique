@@ -1,0 +1,36 @@
+{
+  "key": "16dfc35c52aa0ad0bf43ce29f078a91f1921ed120f36e1e8ad1e2bcb29fa0b21",
+  "value": {
+    "id": "msg_011ChbKQChtG3aqVCC6tPNUG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'opposition affirme que personne n'a proposé de supprimer les retraites, seulement de les réformer différemment, et que l'idée de suppression est un homme de paille.\\n2. Le ministre des finances annonce que le déficit atteindra 2,3 % du PIB d'ici 2030.\\n3. Cette projection repose sur des hypothèses de croissance optimistes de 1,8 % par an.\\n4. Le recours à l'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142353,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 701,
+      "prompt_tokens": 515,
+      "total_tokens": 1216,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

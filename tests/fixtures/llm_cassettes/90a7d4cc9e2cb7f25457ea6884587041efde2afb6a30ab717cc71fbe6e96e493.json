@@ -1,0 +1,36 @@
+{
+  "key": "90a7d4cc9e2cb7f25457ea6884587041efde2afb6a30ab717cc71fbe6e96e493",
+  "value": {
+    "id": "msg_011ChbLVJUAjZdmTpNwhQqT9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La thèse « les sceptiques affirment que le climat a toujours changé » apparaît deux fois : dans la ligne « Position attribuée aux sceptiques » en en-tête et dans le corps de l'argument (« Les sceptiques affirment que le climat a toujours changé, mais ils omettent... »). Les points 1 (hausse de 1,1 degré) et 3 (modèles prédictifs unanimes) apportent chacun un contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143210,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 703,
+      "prompt_tokens": 690,
+      "total_tokens": 1393,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "ea3debae31de93f506fc10441591476292d4a6de98da571e66c5ec5210087eac",
+  "value": {
+    "id": "msg_011ChbKKweQVWrKhMzeGqZPB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » est un terme spécialisé de l'argumentation, employé sans explication accessible. Anaphore peu claire : dans « C'est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes », le pronom « C'est » peut renvoyer à la position du gouvernement ou à l'argument de la menace imminente, et « les systèmes » n'est pas précisé.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142296,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 791,
+      "prompt_tokens": 557,
+      "total_tokens": 1348,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

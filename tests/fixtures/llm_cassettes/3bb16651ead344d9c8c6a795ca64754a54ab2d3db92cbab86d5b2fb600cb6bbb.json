@@ -1,0 +1,36 @@
+{
+  "key": "3bb16651ead344d9c8c6a795ca64754a54ab2d3db92cbab86d5b2fb600cb6bbb",
+  "value": {
+    "id": "msg_011ChbKMj9PF4KD5EMwov99K",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible explicitement la menace de effondrement à cinq ans (argument d'autorité, appel à la peur) et l'expression « dans l'ordre des choses » (sophisme naturaliste), sans déformer la position réelle du gouvernement, même si la critique reste en partie qualificative plutôt que démonstrative.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142319,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 465,
+      "prompt_tokens": 652,
+      "total_tokens": 1117,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

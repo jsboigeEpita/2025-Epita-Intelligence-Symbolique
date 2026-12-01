@@ -1,0 +1,36 @@
+{
+  "key": "45bb8d3c1fa7282aea6a932264dce31cb261bdca91c61ea11e31639d2694c2d7",
+  "value": {
+    "id": "msg_011ChbKmWkfqyAhMrFVd7VWo",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (« créer un espace numérique avec ordinateurs en libre accès, pour réduire la fracture numérique du quartier ») apparaît deux fois dans l'argument, mot pour mot. Les autres points (A : élargir le fonds jeunesse ; C : répartir la somme entre les deux) apportent un contenu distinct.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142642,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 671,
+      "prompt_tokens": 740,
+      "total_tokens": 1411,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

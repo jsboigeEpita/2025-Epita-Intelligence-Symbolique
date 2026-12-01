@@ -1,0 +1,36 @@
+{
+  "key": "3f46c978e08a5406e9b1e69396eccd2e469b3de6dcc8dd8c393123660fa30292",
+  "value": {
+    "id": "msg_011ChbLNa3qdYN9RMJF4eyAr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les raisons (réponse à l'objection d'erreur judiciaire, effet dissuasif, criminels irrécupérables) soutiennent bien la conclusion, mais la prémisse 2 est tronquée et la conclusion normative « devrait être maintenue » ne découle pas sans prémisse manquante, notamment sur l'efficacité dissuasive réelle et sur l'absence d'alternative comme la détention à perpétuité.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143119,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 721,
+      "prompt_tokens": 708,
+      "total_tokens": 1429,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

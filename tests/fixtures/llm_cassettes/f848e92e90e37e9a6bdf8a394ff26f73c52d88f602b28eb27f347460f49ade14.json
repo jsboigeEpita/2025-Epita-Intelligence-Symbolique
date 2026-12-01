@@ -6,13 +6,13 @@
       "content": "```json\n{\n  \"propositions\": [\n    \"alice_studies\",\n    \"alice_succeeds\"\n  ]\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgUCSXFWhtGwEAyiBCX",
-        "created": 1795565664,
+        "id": "msg_011ChbLDnBLP6taemwjfLun6",
+        "created": 1796142997,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 368,
           "prompt_tokens_details": null,
-          "completion_tokens": 42,
+          "completion_tokens": 279,
           "completion_tokens_details": null
         }
       }

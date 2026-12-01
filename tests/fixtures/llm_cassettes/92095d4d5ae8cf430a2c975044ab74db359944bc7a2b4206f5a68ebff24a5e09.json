@@ -1,0 +1,36 @@
+{
+  "key": "92095d4d5ae8cf430a2c975044ab74db359944bc7a2b4206f5a68ebff24a5e09",
+  "value": {
+    "id": "msg_011ChbKLRXhSesn5tFR4HTmT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La réforme des retraites est nécessaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142302,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 667,
+      "prompt_tokens": 492,
+      "total_tokens": 1159,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

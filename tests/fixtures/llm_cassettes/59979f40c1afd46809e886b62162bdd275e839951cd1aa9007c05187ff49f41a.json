@@ -1,0 +1,36 @@
+{
+  "key": "59979f40c1afd46809e886b62162bdd275e839951cd1aa9007c05187ff49f41a",
+  "value": {
+    "id": "msg_011ChbLUw7n1PJJsCaDAKaGd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La transition énergétique est nécessaire et économiquement avantageuse à long terme (thèse, répétée deux fois dans l'argument mais formulée de la même manière).\\n2. Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143203,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 344,
+      "prompt_tokens": 379,
+      "total_tokens": 723,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

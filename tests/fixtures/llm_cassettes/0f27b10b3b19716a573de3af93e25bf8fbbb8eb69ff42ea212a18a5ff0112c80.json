@@ -1,0 +1,36 @@
+{
+  "key": "0f27b10b3b19716a573de3af93e25bf8fbbb8eb69ff42ea212a18a5ff0112c80",
+  "value": {
+    "id": "msg_011ChbLNPCEJn5DSZWrPvR2C",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"1) Le risque d'erreur judiciaire est réduit de façon importante par les progrès de l'analyse ADN. 2) La peine (implicitement la peine capitale) sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse. 3) Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\", \"conclusion\": \"La peine capitale (implicite, non nommée explicitement dans le texte) est justifiée et devrait être maintenue.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143114,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 481,
+      "prompt_tokens": 491,
+      "total_tokens": 972,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

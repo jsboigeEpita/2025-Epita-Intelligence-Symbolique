@@ -1,0 +1,36 @@
+{
+  "key": "275c850c45428b330c12baaa76f3d834936a251f52d695e8ab6825201c5734f1",
+  "value": {
+    "id": "msg_011ChbLU8yNk9UVf5vFft3vS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"L'argument nie directement la thèse adverse (la transition serait ni nécessaire ni économiquement avantageuse) en affirmant le contraire, sans la déformer, bien que cette affirmation reste non étayée et que l'accusation de « données sélectives » ne vise pas le fond de la position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143194,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 766,
+      "prompt_tokens": 577,
+      "total_tokens": 1343,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

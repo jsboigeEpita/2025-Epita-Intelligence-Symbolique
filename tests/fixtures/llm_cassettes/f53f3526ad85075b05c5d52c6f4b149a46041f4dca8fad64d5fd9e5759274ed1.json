@@ -1,0 +1,36 @@
+{
+  "key": "f53f3526ad85075b05c5d52c6f4b149a46041f4dca8fad64d5fd9e5759274ed1",
+  "value": {
+    "id": "msg_011ChbLFP8KEGdZCJhXX2st6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'idée que les laboratoires pharmaceutiques dissimulent les effets secondaires est une théorie du complot sans fondement.\", \"digressions\": \"La phrase « Les taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective. » porte sur l'efficacité de la vaccination et non sur la dissimulation des effets secondaires. Elle ne sert pas la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143019,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 529,
+      "prompt_tokens": 488,
+      "total_tokens": 1017,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

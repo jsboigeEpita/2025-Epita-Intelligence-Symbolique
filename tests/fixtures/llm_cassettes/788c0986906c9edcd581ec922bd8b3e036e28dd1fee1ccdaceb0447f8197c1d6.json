@@ -1,0 +1,36 @@
+{
+  "key": "788c0986906c9edcd581ec922bd8b3e036e28dd1fee1ccdaceb0447f8197c1d6",
+  "value": {
+    "id": "msg_011ChbKN1VPVqvCJDgQLBMWq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse selon laquelle la projection repose sur une croissance optimiste de 1,8 % par an fournit une raison pertinente de douter des chiffres de déficit de 2,3 % du PIB en 2030, ce qui constitue une inférence plausible, quoique non démonstrative.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142322,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 314,
+      "prompt_tokens": 788,
+      "total_tokens": 1102,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

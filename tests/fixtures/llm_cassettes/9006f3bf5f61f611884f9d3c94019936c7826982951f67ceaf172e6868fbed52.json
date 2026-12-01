@@ -1,0 +1,36 @@
+{
+  "key": "9006f3bf5f61f611884f9d3c94019936c7826982951f67ceaf172e6868fbed52",
+  "value": {
+    "id": "msg_011ChbLUVZstdTZctnJkFanX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1) Le changement climatique est une réalité scientifique incontestable (thèse centrale, répétée deux fois dans l'argument, donc un seul point). 2) Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle (argument avancé à l'appui de la thèse).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143197,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 387,
+      "prompt_tokens": 349,
+      "total_tokens": 736,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

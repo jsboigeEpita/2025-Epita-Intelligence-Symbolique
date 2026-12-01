@@ -1,0 +1,36 @@
+{
+  "key": "5056e790ddd2d18711cbbf611fe2518a8e65f04c46d33a60af13054eb714517f",
+  "value": {
+    "id": "msg_011ChbKg3XSG5VpNRAZ4An5N",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'option C (format hybride : 1000 euros pour un tournoi réduit et 1000 euros pour le matériel) est reprise à l'identique deux fois dans l'argument, sans apport nouveau à la seconde occurrence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142568,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 676,
+      "prompt_tokens": 647,
+      "total_tokens": 1323,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

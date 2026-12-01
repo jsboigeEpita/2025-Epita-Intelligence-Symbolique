@@ -1,0 +1,36 @@
+{
+  "key": "562f3d7b31edeb48570b12932a630bacb74e0ed042a487aedf2b699600d2b928",
+  "value": {
+    "id": "msg_011ChbLMG3qds3BNvy1CUvBk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : la peine de mort doit être rejetée au profit de l'emprisonnement à vie. Aucune digression identifiée ; toutes les propositions servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143098,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 227,
+      "prompt_tokens": 377,
+      "total_tokens": 604,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -478,11 +478,12 @@ def _localized_fallacy_count(state: Any) -> int:
     ``fallacies_total`` definition used by the act plugins.
 
     #3180 — a fallacy the detector placed in REPORTED speech (``move_author:
-    reported``: a move by another party that the text reports or denounces) is
-    not this discourse's fallacy either. Denouncing a tu quoque is not
-    committing one, and counting it here disqualified virtue-titling for the
-    most virtuous move a text can make. Records with no ``move_author`` keep
-    the speaker attribution: the absent field is not a third state.
+    reported``) is not this discourse's fallacy either; what ``reported``
+    covers is the table's to say (``MOVE_AUTHOR_DEFINITIONS_FR``, #3754), not
+    this docstring's. Denouncing a tu quoque is not committing one, and
+    counting it here disqualified virtue-titling for the most virtuous move a
+    text can make. Records with no ``move_author`` keep the speaker
+    attribution: the absent field is not a third state.
     """
     fallacies = getattr(state, "identified_fallacies", {}) or {}
     if not isinstance(fallacies, dict):

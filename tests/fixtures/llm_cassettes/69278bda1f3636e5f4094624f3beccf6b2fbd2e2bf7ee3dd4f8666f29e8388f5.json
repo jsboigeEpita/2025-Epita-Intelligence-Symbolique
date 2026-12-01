@@ -1,0 +1,36 @@
+{
+  "key": "69278bda1f3636e5f4094624f3beccf6b2fbd2e2bf7ee3dd4f8666f29e8388f5",
+  "value": {
+    "id": "msg_011ChbLGXd4a2qFRgfUYdsy5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « Les vaccins sont dangereux ; les produits pharmaceutiques cachent les effets secondaires ». Verdict d'engagement : non_sequitur. La réfutation présentée ne s'engage pas réellement sur cette thèse : elle ne répond pas à la conclusion adverse, ce qui correspond à un non-sequitur et donc à l'absence de réfutation constructive.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143034,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 221,
+      "prompt_tokens": 405,
+      "total_tokens": 626,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "f418d9c3b02a957b392dec0a26b52c90ecbc1123ecdacf472669b47a1c2c25d7",
+  "value": {
+    "id": "msg_011ChbKP5FtUtRzKU3zRByvx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (la formule de l'effondrement à cinq ans est un appel à la peur visant l'urgence) est répété dans l'argument complet : la première phrase (« C'est un appel à la peur classique qui vise à susciter l'urgence… ») et la troisième (« De plus, affirmer que… est un appel à la peur classique ») affirment la même chose avec des mots différents. Les points 1 et 2 (appel à la peur vs argument d'autorité) restent distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142338,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 629,
+      "prompt_tokens": 776,
+      "total_tokens": 1405,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

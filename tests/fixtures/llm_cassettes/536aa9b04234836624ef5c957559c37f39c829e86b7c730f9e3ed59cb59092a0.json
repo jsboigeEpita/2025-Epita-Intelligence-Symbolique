@@ -1,0 +1,36 @@
+{
+  "key": "536aa9b04234836624ef5c957559c37f39c829e86b7c730f9e3ed59cb59092a0",
+  "value": {
+    "id": "msg_011ChbKRLTVX66wZKbBEvEGA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (appel à l'émotion « pensez à vos enfants » qui détourne le débat des questions techniques de financement) est énoncé deux fois dans l'argument : en tête, comme critique de l'auteur, puis dans la phrase finale commençant par « Enfin ». Cette seconde occurrence n'apporte aucun contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142369,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 714,
+      "prompt_tokens": 687,
+      "total_tokens": 1401,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

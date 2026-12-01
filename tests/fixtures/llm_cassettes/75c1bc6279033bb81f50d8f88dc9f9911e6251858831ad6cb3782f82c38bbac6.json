@@ -1,0 +1,36 @@
+{
+  "key": "75c1bc6279033bb81f50d8f88dc9f9911e6251858831ad6cb3782f82c38bbac6",
+  "value": {
+    "id": "msg_011ChbKMdpA2XVmabfijufMx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'idée de supprimer les retraites est un homme de paille : personne n'a proposé de les supprimer, seulement de les réformer différemment.\", \"digressions\": \"1) « Par ailleurs, le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an. » (question du financement et des prévisions budgétaires, qui ne sert pas la thèse sur le prétendu homme de paille). 2) « Enfin, le recours à l'argument « pensez à vos enfants » constitue un appel à l'émotion qui détourne le débat des questions techniques de financement. » (commentaire sur le style rhétorique d'un autre acteur, hors du propos de la thèse).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142319,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 825,
+      "prompt_tokens": 547,
+      "total_tokens": 1372,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

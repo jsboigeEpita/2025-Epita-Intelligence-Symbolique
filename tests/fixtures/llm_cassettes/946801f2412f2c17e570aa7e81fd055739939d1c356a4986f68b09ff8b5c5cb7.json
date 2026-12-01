@@ -1,0 +1,36 @@
+{
+  "key": "946801f2412f2c17e570aa7e81fd055739939d1c356a4986f68b09ff8b5c5cb7",
+  "value": {
+    "id": "msg_011ChbKY3hdE7pBs6d2KSwYv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"« Le soleil brille » et « Il fait beau » expriment la même idée (un temps ensoleillé), formulée deux fois.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142458,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 400,
+      "prompt_tokens": 472,
+      "total_tokens": 872,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

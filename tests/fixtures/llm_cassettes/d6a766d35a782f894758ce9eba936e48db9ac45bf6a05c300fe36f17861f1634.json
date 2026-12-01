@@ -1,0 +1,36 @@
+{
+  "key": "d6a766d35a782f894758ce9eba936e48db9ac45bf6a05c300fe36f17861f1634",
+  "value": {
+    "id": "msg_011ChbKfYoXmBAj6hCZap9e8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": true, \"clarity_verdict\": \"opaque_réel\", \"reasoning\": \"Le décompte « Trois options » renvoie à une troisième option qui n'apparaît nulle part dans le texte, de sorte que le référent de l'anaphore ne peut être retrouvé ni par le contexte environnant ni par inférence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142561,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 650,
+      "prompt_tokens": 619,
+      "total_tokens": 1269,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

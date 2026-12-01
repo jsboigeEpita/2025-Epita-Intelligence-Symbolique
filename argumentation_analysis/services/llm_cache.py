@@ -1275,7 +1275,9 @@ def reset_raw_cache() -> None:
     _raw_cache_dir = None
 
 
-async def cached_raw_chat_completion(client: Any, **kwargs: Any) -> Any:
+async def cached_raw_chat_completion(
+    client: Any, *, cache_refresh: bool = False, **kwargs: Any
+) -> Any:
     """Cache-aware wrapper for ``client.chat.completions.create(**kwargs)``.
 
     Mirrors ``CachedChatCompletion`` but for the direct (non-SK) path. In replay
@@ -1283,6 +1285,11 @@ async def cached_raw_chat_completion(client: Any, **kwargs: Any) -> Any:
     BO-3 #1473 anti-theatre); in record mode a miss calls the API and caches the
     response; in off mode it passes through. The cache key is computed from the
     deterministic kwargs only (see ``compute_raw_cache_key``).
+
+    ``cache_refresh`` is the caller's assertion that the reply recorded under
+    this request's key was rejected (#3755): under ``record`` the hit is
+    skipped, the request is drawn again and the key is overwritten. It is
+    meaningless under ``replay``, which stays deterministic and ignores it.
     """
     mode = get_cache_mode()
     kwargs = _apply_effort_to_raw_kwargs(
@@ -1319,8 +1326,8 @@ async def cached_raw_chat_completion(client: Any, **kwargs: Any) -> Any:
         _cache_stats.hit += 1
         logger.debug("Raw cache HIT (replay): %s...", key[:16])
         return _deserialize_chat_completion(cached)
-    # RECORD mode
-    cached = cache.get(key)
+    # Refresh replaces a rejected recording under the same request key.
+    cached = None if cache_refresh else cache.get(key)
     if cached is not None:
         _cache_stats.hit += 1
         logger.debug("Raw cache HIT (record): %s...", key[:16])

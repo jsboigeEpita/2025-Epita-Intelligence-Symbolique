@@ -1,0 +1,36 @@
+{
+  "key": "e0d0f7a30ae7c24734693b60612f7969bb4f2344becfdfe4817b8b019325e82a",
+  "value": {
+    "id": "msg_011ChbKgJVLgo2zx3KQFzxvJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) Option B, investir la totalité des 2000 euros dans du matériel pédagogique et des échiquiers neufs ; (2) Option C, format hybride répartissant 1000 euros entre un tournoi réduit et 1000 euros de matériel. Redondances localisées : l'achat de matériel pédagogique apparaît dans les deux options, mais comme composante partagée servant à la comparaison, sans reformulation de la même idée. Le verdict d'étape 2 « redondance_sémantique » n'est que partiellement étayé : le seul recouvrement est ce composant commun, et les deux points apportent chacun une proposition différente.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142573,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 812,
+      "prompt_tokens": 435,
+      "total_tokens": 1247,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

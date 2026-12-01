@@ -1,0 +1,36 @@
+{
+  "key": "91e87e7eb8f1d45ee0a7ee8aff73444edd96d588e624615e587442247f9f5def",
+  "value": {
+    "id": "msg_011ChbKPKsiJpfarBbi7jTYd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts relevés : (1) la formule « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » relève de l'appel à la peur, qui cherche à susciter l'urgence plutôt qu'à démontrer la nécessité de la réforme ; (2) la même formule est présentée comme un argument d'autorité, mais le texte est tronqué après « qui n », donc cette idée ne peut pas être évaluée entièrement. Redondance localisée : les deux points portent sur la même formule et visent tous deux à disqualifier son usage argumentatif, ce qui correspond au verdict de redondance sémantique. Il s'agit cependant d'une reprise partielle, car chaque point ajoute une qualification différente (émotionnelle, puis d'autorité). Score intermédiaire, faute de pouvoir vérifier les points suivants.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142341,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 727,
+      "prompt_tokens": 446,
+      "total_tokens": 1173,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

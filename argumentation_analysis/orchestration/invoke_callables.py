@@ -50,6 +50,10 @@ from argumentation_analysis.core.reading_window import (
     stratified_window_offsets,
 )
 from argumentation_analysis.plugins.identification_models import confidence_outranks
+from argumentation_analysis.core.fallacy_attribution import (  # #3754
+    move_author_value_definitions_fr,
+    move_author_values,
+)
 
 # File-local window meanings (#2915): fallback excerpts used only by
 # this module's phase runners — no other module shares them.
@@ -714,7 +718,9 @@ def _expose_finish_reason(call: Any, result: Any, settings: Any) -> None:
 _FIRST_READING_MAX_TOKENS = _env_number("FIRST_READING_MAX_TOKENS", 13824, int)
 
 
-async def _guarded_chat_completion(client: Any, **kwargs: Any) -> Any:
+async def _guarded_chat_completion(
+    client: Any, *, cache_refresh: bool = False, **kwargs: Any
+) -> Any:
     """Single funnel for every LLM chat-completion call (#708 runaway guard).
 
     Increments the active per-run budget (if any) and raises
@@ -752,10 +758,12 @@ async def _guarded_chat_completion(client: Any, **kwargs: Any) -> Any:
 
     if _LLM_CALL_TIMEOUT_S > 0:
         return await asyncio.wait_for(
-            cached_raw_chat_completion(client, **kwargs),
+            cached_raw_chat_completion(client, cache_refresh=cache_refresh, **kwargs),
             timeout=_LLM_CALL_TIMEOUT_S,
         )
-    return await cached_raw_chat_completion(client, **kwargs)
+    return await cached_raw_chat_completion(
+        client, cache_refresh=cache_refresh, **kwargs
+    )
 
 
 # --- Invoke callables for registered components ---
@@ -10846,17 +10854,21 @@ _OPPOSING_POSITIONS_INSTRUCTION = (
 # says *which* positions to extract; it never says to mark them, so the
 # restitution acts could not tell the speaker's units from the positions the
 # text reports/rebuts (the Act III writer inverted a defeat of an opponent
-# position into a weakness of the speaker). Closed vocabulary, the same two
-# words #3180 already uses for fallacies; omitting the key is the honest
+# position into a weakness of the speaker). Omitting the key is the honest
 # answer when the text does not let us tell (#1019 — never a default).
+# #3754 — the vocabulary and its definition are the table's (#3390, #3429:
+# ``MOVE_AUTHOR_DEFINITIONS_FR``), read here as #3747 made the fallacy walk
+# read them. This ask used to spell two values and to define them in its own
+# English words — a hand copy, and a two-value one after #3390 made the
+# vocabulary four. It reads the VALUES' sentences only: the unit's door
+# (``add_argument``) holds no ``move_author_label``, so the clause's label
+# rule would name a key nothing stores. Offering four values to a unit is a
+# behaviour change; how many units carry ``character`` or ``audience`` is the
+# record run's to measure.
 _MOVE_AUTHOR_INSTRUCTION = (
     " For each extracted item, state WHOSE position it carries with "
-    "'move_author': 'speaker' when the item states the analysed text's own "
-    "position - including a view it ascribes to another party only in order "
-    "to attack it (#3429: an ascription is a move, not a relay); 'reported' "
-    "when the item is a position actually held by another party that the "
-    "text relays, cites or answers. Omit the key when the text does not let "
-    "you tell."
+    f"'move_author': {move_author_value_definitions_fr()} "
+    "Omit the key when the text does not let you tell."
 )
 
 # #3491 — a question keeps its FORCE, never its bare content. Measured on
@@ -10950,7 +10962,7 @@ def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -
         + lang_clause
         + " Respond with ONLY a JSON object:\n"
         '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
-        '"move_author": "speaker|reported"}], '
+        f'"move_author": "{move_author_values()}"}}], '
         '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
         '"summary": "brief analysis summary"}'
     )
@@ -10977,6 +10989,11 @@ async def _extraction_call_one_window(
     that fails never takes the others down (#2850 lot 8: the merge counts
     what succeeded).
     """
+    # #3755: a rejected recording is re-drawn only for the request that drew
+    # it. The flag rides the request, never the loop: a config rejection
+    # changes the request, and the cassette under the new key was not the
+    # one that failed to parse.
+    rejected_request: Optional[Dict[str, Any]] = None
     for attempt in range(1, _EXTRACTION_MAX_ATTEMPTS + 1):
         try:
             llm_kwargs: Dict[str, Any] = dict(det_params)
@@ -10996,8 +11013,9 @@ async def _extraction_call_one_window(
                     llm_kwargs["max_completion_tokens"] = _EXTRACTION_MAX_TOKENS
                 else:
                     llm_kwargs["max_tokens"] = _EXTRACTION_MAX_TOKENS
-            response = await _guarded_chat_completion(
-                client,
+            # ``dict(...)`` keeps the call's own contract: a parameter that
+            # collides with ``model`` / ``messages`` is still an error.
+            request: Dict[str, Any] = dict(
                 model=model_id,
                 messages=[
                     {"role": "system", "content": system_content},
@@ -11007,6 +11025,11 @@ async def _extraction_call_one_window(
                     },
                 ],
                 **llm_kwargs,
+            )
+            response = await _guarded_chat_completion(
+                client,
+                cache_refresh=rejected_request == request,
+                **request,
             )
             raw = response.choices[0].message.content or ""
             data = _parse_json_from_llm(raw)
@@ -11021,6 +11044,7 @@ async def _extraction_call_one_window(
             #   - braces present but unparseable → "unparseable-json"
             #   (truncation M1 when max_tokens is still too low, or a
             #   malformed structure)
+            rejected_request = request
             has_braces = "{" in raw and "}" in raw
             flags["last_reason"] = (
                 f"llm_{'unparseable-json' if has_braces else 'no-json-object'}"

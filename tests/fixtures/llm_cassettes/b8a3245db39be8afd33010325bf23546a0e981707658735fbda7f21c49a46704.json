@@ -1,0 +1,36 @@
+{
+  "key": "b8a3245db39be8afd33010325bf23546a0e981707658735fbda7f21c49a46704",
+  "value": {
+    "id": "msg_011ChbKgu4E5st5uLo3xD9vE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) Option A, tournoi inter-villes avec buffet et prix pour accroître la visibilité du club ; (2) Option B, matériel pédagogique et échiquiers neufs. (3) Cadrage tronqué : l'argument annonce trois options, mais seule une troisième option n'est pas présentée dans l'extrait. Les points 1 et 2 ne se recouvrent pas en substance. Le verdict étape 2 (redondance_sémantique) ne peut pas être vérifié sur les seuls points listés : une éventuelle redondance se situerait dans la partie non fournie de l'argument. Score incertain, 0.5 retenu faute de passages répétés identifiables.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142580,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 725,
+      "prompt_tokens": 449,
+      "total_tokens": 1174,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

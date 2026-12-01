@@ -28,11 +28,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from scripts.coursia.check_vendored_drift import (
+    VENDOR_RELS,
     diff_size,
+    find_vendor_dir,
+    is_commit,
     locate_body,
+    main,
     parse_ledger,
+    partial_note,
     sha1_lf,
+    sh,
 )
 
 UPSTREAM = b"""#!/usr/bin/env python
@@ -176,6 +184,33 @@ def test_parse_ledger_returns_empty_for_a_missing_notice(tmp_path: Path) -> None
     assert parse_ledger(tmp_path / "does-not-exist") == {}
 
 
+def test_a_partial_row_with_its_pin_states_the_distance() -> None:
+    up_lines = _lines(UPSTREAM)
+    note = partial_note("ecfd9b9c00", UPSTREAM, b"".join(up_lines[:5]), True)
+    assert (
+        note == f"~{len(up_lines) - 5} lines differ from pin ecfd9b9c (curated subset)"
+    )
+
+
+def test_a_pin_that_names_no_commit_states_no_distance() -> None:
+    # The shape met on the CoursIA ledger: a pin absent from our history used
+    # to print "~-1 lines differ", a number where there is no measurement.
+    note = partial_note("98344620", None, UPSTREAM, False)
+    assert "-1" not in note
+    assert note == "pin 98344620 not found upstream: distance not measurable"
+
+
+def test_a_path_absent_at_a_real_pin_is_told_apart() -> None:
+    note = partial_note("a8025f60", None, UPSTREAM, True)
+    assert note == "path absent at pin a8025f60: distance not measurable"
+
+
+def test_is_commit_tells_a_real_commit_from_an_invented_one() -> None:
+    # Positive control first: without it, a False below would prove nothing.
+    assert is_commit("HEAD") is True
+    assert is_commit("0" * 40) is False
+
+
 def test_diff_size_counts_both_directions() -> None:
     # Used only to quantify how far a `partial` copy sits from its pin, so it
     # must not read a pure deletion as zero.
@@ -183,3 +218,120 @@ def test_diff_size_counts_both_directions() -> None:
     shorter = b"".join(up_lines[:5])
     assert diff_size(UPSTREAM, shorter) == len(up_lines) - 5
     assert diff_size(UPSTREAM, UPSTREAM) == 0
+
+
+def test_the_renamed_series_directory_is_found(tmp_path: Path) -> None:
+    # CoursIA renamed `Argument_Analysis/` to `ArgumentAnalysis/` in November
+    # 2026; a checker that knows only the old name exits "not found" on every
+    # current tree.
+    current = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/ArgumentAnalysis/argumentation_lib"
+    )
+    current.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == current
+
+
+def test_the_former_series_directory_is_still_found(tmp_path: Path) -> None:
+    former = (
+        tmp_path / "MyIA.AI.Notebooks/SymbolicAI/Argument_Analysis/argumentation_lib"
+    )
+    former.mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == former
+
+
+def test_the_current_name_wins_when_both_exist(tmp_path: Path) -> None:
+    for rel in VENDOR_RELS:
+        (tmp_path / rel).mkdir(parents=True)
+    assert find_vendor_dir(tmp_path) == tmp_path / VENDOR_RELS[0]
+    assert "ArgumentAnalysis" in VENDOR_RELS[0].parts
+
+
+def test_no_vendored_directory_returns_none(tmp_path: Path) -> None:
+    assert find_vendor_dir(tmp_path) is None
+
+
+# ---------------------------------------------------------------------------
+# main() itself: the four decisions above are only reachable through it, and a
+# mutation control on the first version of these tests showed that cutting the
+# wiring left every test above green — including removing the renamed-directory
+# lookup, which is the defect the branch exists to repair (#3760).
+# ---------------------------------------------------------------------------
+
+
+def _vendored_root(tmp_path: Path, index: int) -> Path:
+    """A CoursIA-shaped root holding only the ``index`` series directory."""
+    root = tmp_path / "coursia"
+    (root / VENDOR_RELS[index]).mkdir(parents=True)
+    return root
+
+
+def test_main_names_the_two_paths_it_tried(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = tmp_path / "empty"
+    root.mkdir()
+    assert main(["--coursia-root", str(root)]) == 2
+    err = capsys.readouterr().err
+    assert "tried:" in err
+    for rel in VENDOR_RELS:
+        assert str(root / rel) in err
+
+
+def test_main_reaches_the_ledger_through_the_former_directory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Both "no vendored directory" and "not a single ledger row" exit 2, so the
+    # message is what tells them apart: the former directory must carry main()
+    # past find_vendor_dir and on to the ledger.
+    root = _vendored_root(tmp_path, 1)
+    assert main(["--coursia-root", str(root)]) == 2
+    err = capsys.readouterr().err
+    assert "tabled no rows" in err
+    assert "not found; tried" not in err
+
+
+def test_main_states_a_pin_that_names_no_commit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The table's last column used to read "~-1 lines differ" for a ledger pin
+    # absent from our history — a number where there is no measurement.
+    root = _vendored_root(tmp_path, 0)
+    vendored = root / VENDOR_RELS[0]
+    (vendored / "NOTICE-EPITA").write_text(
+        "| `_x.py` (12 lines) | `argumentation_analysis/core/endpoint_compat.py` "
+        "| 0000000 |\n",
+        encoding="utf-8",
+    )
+    (vendored / "_x.py").write_bytes(b"# a body that matches nothing upstream\n")
+
+    assert main(["--coursia-root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "not found upstream: distance not measurable" in out
+    assert "-1 lines differ" not in out
+
+
+def test_main_counts_commits_only_for_a_pin_that_exists(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The one shape the "not found" wording cannot separate: a pin that *is* a
+    # commit and a pin that was never asked about print the same note when no
+    # blob matches. The commits column does separate them — a real pin yields a
+    # count, a pin the code never resolved yields "?".
+    head = sh("git", "rev-parse", "--short=8", "HEAD").strip()
+    assert len(head) == 8, f"no commit sha to pin on: {head!r}"
+
+    root = _vendored_root(tmp_path, 0)
+    vendored = root / VENDOR_RELS[0]
+    (vendored / "NOTICE-EPITA").write_text(
+        f"| `_x.py` (12 lines) | `argumentation_analysis/core/endpoint_compat.py` "
+        f"| {head} |\n",
+        encoding="utf-8",
+    )
+    (vendored / "_x.py").write_bytes(b"# a body that matches nothing upstream\n")
+
+    assert main(["--coursia-root", str(root)]) == 0
+    out = capsys.readouterr().out
+    rows = [ln.split() for ln in out.splitlines() if ln.startswith("_x.py")]
+    assert len(rows) == 1, out
+    assert rows[0][1] == "partial"
+    assert rows[0][2] == "0", f"the commits column must be read, not '?': {rows[0]}"

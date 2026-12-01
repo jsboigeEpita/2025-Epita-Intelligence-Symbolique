@@ -1,0 +1,36 @@
+{
+  "key": "1abbf250cc4205fb13a84fe3a22385a1c3d0c1a046411ce24ab40928c62f9ea7",
+  "value": {
+    "id": "msg_011ChbKg57g8pMsFevnHc4Ep",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Option A : organiser un tournoi inter-villes avec buffet et prix pour 2000 euros, afin d'augmenter la visibilité du club.\\n2. Option B : consacrer la totalité des 2000 euros à du matériel pédagogique et des échiquiers neufs.\\n3. Option C : adopter un format hybride, avec 1000 euros pour un tournoi réduit et 1000 euros pour du matériel.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142567,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 375,
+      "prompt_tokens": 421,
+      "total_tokens": 796,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "420f27d192db927c3753ad1644b4835e996ceab13bd027dfa96b6e6b99c7ba2e",
+  "value": {
+    "id": "msg_011ChbLTrsWsG2gb8cobeFpG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Le changement climatique actuel est d'origine humaine et sa vitesse est sans précédent, contrairement à la position sceptique selon laquelle le climat… » (formulation tronquée dans l'entrée). Digressions identifiées : aucune. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143188,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 317,
+      "prompt_tokens": 400,
+      "total_tokens": 717,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

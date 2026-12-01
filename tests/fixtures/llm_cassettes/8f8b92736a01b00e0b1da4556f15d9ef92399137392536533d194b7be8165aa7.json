@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "## Analyse du texte source\n\n- **Nature du texte** : le document est constitué quasi exclusivement de texte de remplissage (« Lorem ipsum… », « Sed non risus… », « Suspendisse lectus tortor… ») répété de nombreuses fois.\n- **Contenu pertinent** : une seule phrase en français traite du sujet : « La déclaration cruciale sur l'économie verte est enfouie ici. ». Elle est collée sans espace au passage suivant (« enfouie ici.Lorem ipsum… »), ce qui impose de choisir des bornes précises.\n- **Unicité** : la formulation « La déclaration cruciale » n'apparaît qu'une fois, ce qui en fait un marqueur de début fiable. « enfouie ici. » apparaît également une seule fois.\n\n## Proposition\n\n```json\n{\n  \"start_marker\": \"La déclaration cruciale\",\n  \"end_marker\": \"enfouie ici.\",\n  \"template_start\": null,\n  \"explanation\": \"Le texte source ne contient aucun véritable contenu sur l'économie verte, hormis la phrase « La déclaration cruciale sur l'économie verte est enfouie ici. ». Le marqueur de début « La déclaration cruciale » est unique dans le document et correspond au début de cette phrase. Le marqueur de fin « enfouie ici. » est également unique et marque la fin de la phrase, sans inclure le texte de remplissage qui la suit immédiatement (« Lorem ipsum… »), car celui-ci n'a aucun rapport avec la dénomination « Le point sur l'économie verte ». Le champ template_start est laissé à null, car aucun élément de structure (titre, en-tête) ne précède la phrase dans le texte source. Remarque : l'extrait obtenu est très court ; si la dénomination doit correspondre à un passage plus étendu, il faudrait disposer d'un texte source réel, car le texte fourni est un gabarit de remplissage.\"\n}\n```",
+      "content": "**Analyse du texte source**\n\n- Le texte est composé presque entièrement de répétitions du passage « Lorem ipsum dolor sit amet… ultricies sed, dolor. ». Ce bloc revient des dizaines de fois et ne porte aucune information utile.\n- Une seule phrase a un contenu en rapport avec la dénomination : « La déclaration cruciale sur l'économie verte est enfouie ici. ». Elle est située au milieu de la répétition.\n- Cette phrase est collée au bloc suivant, sans espace (« enfouie ici.Lorem ipsum »). Il faut en tenir compte pour éviter une borne de fin qui déborderait sur le Lorem.\n- Les marqueurs « Lorem ipsum… » ou « dolor. » ne sont pas utilisables : ils apparaissent un très grand nombre de fois et ne permettent pas de localiser un extrait unique.\n- Les expressions « La déclaration cruciale » et « enfouie ici. » apparaissent chacune une seule fois dans le texte. Ce sont donc de bons marqueurs.\n\n**Proposition**\n\n```json\n{\n  \"start_marker\": \"La déclaration cruciale sur l'économie verte\",\n  \"end_marker\": \"enfouie ici.\",\n  \"template_start\": null,\n  \"explanation\": \"L'extrait pertinent pour « Le point sur l'économie verte » est la seule phrase du texte à traiter ce sujet : « La déclaration cruciale sur l'économie verte est enfouie ici. ». Le marqueur de début « La déclaration cruciale sur l'économie verte » est unique dans le texte et marque le début de la phrase. Le marqueur de fin « enfouie ici. » est également unique et délimite la fin de la phrase, sans déborder sur le Lorem ipsum qui suit immédiatement (absence d'espace dans la source). Les blocs de Lorem ipsum, qui se répètent à l'identique, ont été écartés car ils ne sont pas discriminants et ne correspondent pas à la dénomination. Aucun template de début n'est nécessaire, car les marqueurs choisis sont suffisamment précis et uniques.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgN7jaXgYV19k2Bmgwg",
-        "created": 1795565588,
+        "id": "msg_011ChbL77vYXWRGGbXb96Yj3",
+        "created": 1796142911,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 15537,
           "prompt_tokens_details": null,
-          "completion_tokens": 1476,
+          "completion_tokens": 1323,
           "completion_tokens_details": null
         }
       }

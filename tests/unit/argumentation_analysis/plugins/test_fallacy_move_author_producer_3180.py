@@ -219,7 +219,15 @@ class TestTheNavigationConfirmationCarriesTheAuthor:
 
 
 class TestTheDescentPromptsAskForTheAuthor:
-    """The model needs a channel; the prompt names the pair and the omission."""
+    """The model needs a channel; the prompt names the field and the omission.
+
+    #3747 re-pinned both assertions. The property this class exists for holds:
+    the channel is still asked, as an argument of the call shape, and the
+    omission is still said. What changed is the text around it — the menu is
+    the closed vocabulary (#3390) and the definition is the table's clause
+    (#3429), where the retired sentence said neither. The clause's own
+    witness is ``test_attribution_walk_definition_3747.py``.
+    """
 
     @pytest.mark.asyncio
     async def test_the_leaf_prompt_asks_the_pair(self):
@@ -227,8 +235,8 @@ class TestTheDescentPromptsAskForTheAuthor:
             _confirm_call("41111", move_author="speaker"), start_pk="41111"
         )
         prompt = service.prompts[0]
-        assert "move_author='speaker|reported'" in prompt
-        assert "omit both when the text does not let you tell" in prompt
+        assert "move_author='speaker|reported|character|audience'" in prompt
+        assert "Omettre les deux si le texte ne permet pas de le dire." in prompt
 
     @pytest.mark.asyncio
     async def test_the_navigation_prompt_asks_the_pair(self):
@@ -236,8 +244,8 @@ class TestTheDescentPromptsAskForTheAuthor:
             _confirm_call("4111", move_author="speaker"), start_pk="4"
         )
         prompt = service.prompts[0]
-        assert "move_author='speaker|reported'" in prompt
-        assert "omit both when the text does not let you tell" in prompt
+        assert "move_author='speaker|reported|character|audience'" in prompt
+        assert "Omettre les deux si le texte ne permet pas de le dire." in prompt
 
 
 class TestTheRegistrationToolsCarryTheAuthor:

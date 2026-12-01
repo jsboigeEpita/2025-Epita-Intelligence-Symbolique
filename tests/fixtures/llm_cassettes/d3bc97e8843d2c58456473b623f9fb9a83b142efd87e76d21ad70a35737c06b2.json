@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\"all_men_mortal\", \"socrates_wise\"],\n  \"modal_formulas\": [\"[](all_men_mortal)\", \"<>(socrates_wise)\"]\n}\n```\n\nLa logique modale propositionnelle ne représente pas les quantificateurs. « Tous les hommes sont mortels » est donc traduit par une proposition atomique unique, `all_men_mortal`.",
+      "content": "```json\n{\n  \"propositions\": [\"men_are_mortal\", \"socrates_is_wise\"],\n  \"modal_formulas\": [\"[](men_are_mortal)\", \"<>(socrates_is_wise)\"]\n}\n```\n\nRemarque : la logique modale propositionnelle ne gère pas les quantificateurs. « Tous les hommes sont mortels » est donc traduit par la proposition atomique `men_are_mortal`, sans exprimer la quantification universelle.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgTPeS3ah7zabNhqL7M",
-        "created": 1795565655,
+        "id": "msg_011ChbLCnNxuVS7jz7kZUx1j",
+        "created": 1796142985,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 534,
           "prompt_tokens_details": null,
-          "completion_tokens": 383,
+          "completion_tokens": 394,
           "completion_tokens_details": null
         }
       }

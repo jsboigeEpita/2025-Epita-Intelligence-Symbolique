@@ -1,0 +1,36 @@
+{
+  "key": "ec8fd6b8f881347ba0053e107ba83ab0f8f0c8852c8e5f46878a31ac0f73591e",
+  "value": {
+    "id": "msg_011ChbLVb2Zwjw1HTVG4qS2v",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.2, \"exhibit\": \"Points distincts identifiés : (1) hausse mesurée de la température globale d'environ 1,1 °C depuis l'ère préindustrielle ; (2) réfutation de l'affirmation sceptique selon laquelle le climat a toujours changé, en soulignant la vitesse sans précédent du changement actuel. Le verdict de redondance sémantique indique que plusieurs points se répètent en substance, mais le texte fourni est tronqué et les redondances précises ne peuvent pas être localisées. Score retenu : 0.2, avec une couverture effective jugée faible.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143212,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 543,
+      "prompt_tokens": 438,
+      "total_tokens": 981,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

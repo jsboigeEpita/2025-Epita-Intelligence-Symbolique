@@ -1,0 +1,36 @@
+{
+  "key": "60239704ba811597217408dbab9f7abb8e44f8fecea47e61c2a2e099a775a016",
+  "value": {
+    "id": "msg_011ChbKcopbPEfWz2g6xuiVF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\n  \"formulas\": [\n    \"Unanimous(experts) => True(unanimite)\",\n    \"!Expert(vous) => !OpinionCounts(vous)\"\n  ]\n}\n```\n\nText 1 is rendered as an implication from the experts' unanimity to the truth of the claim, since \"donc\" marks the conclusion. Text 2 uses the constant `vous` directly, because the addressee is a specific individual rather than a bound variable.",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142524,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 792,
+      "prompt_tokens": 492,
+      "total_tokens": 1284,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

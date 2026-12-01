@@ -1,0 +1,36 @@
+{
+  "key": "1ea0d814160a08c487815e37933c13a1317da5c3a5414f41d809b2a310292e74",
+  "value": {
+    "id": "msg_011ChbLMTzBYve99y9sKfTZL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend directement le risque d'erreur judiciaire et tente de le minimiser via les tests ADN, sans déformer la position adverse, même si elle ne l'annule pas complètement (l'ADN ne couvre pas tous les cas).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143102,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 430,
+      "prompt_tokens": 575,
+      "total_tokens": 1005,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

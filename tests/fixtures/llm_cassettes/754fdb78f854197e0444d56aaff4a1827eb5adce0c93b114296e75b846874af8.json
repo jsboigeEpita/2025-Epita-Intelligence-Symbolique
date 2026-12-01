@@ -1,0 +1,36 @@
+{
+  "key": "754fdb78f854197e0444d56aaff4a1827eb5adce0c93b114296e75b846874af8",
+  "value": {
+    "id": "msg_011ChbLGdQpb7Vx4cEwDiGcL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (des taux de vaccination élevés protègent aussi les personnes non vaccinables grâce à l'immunité collective) apparaît deux fois dans l'argument complet : en ouverture, puis en phrase finale, où il est repris presque mot pour mot sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143036,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 456,
+      "prompt_tokens": 693,
+      "total_tokens": 1149,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

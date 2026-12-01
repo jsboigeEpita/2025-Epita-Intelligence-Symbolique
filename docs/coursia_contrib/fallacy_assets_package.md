@@ -7,16 +7,30 @@
 **Base** : main `09bb548c` (post-#1941).
 **Anti-pendules** : voir section finale.
 
+> **État au 2026-11-30 — l'actif 1 n'est plus proposé comme corpus hors distribution.**
+> Le corpus 13 classes est la traduction française de **LOGIC** (Jin et al. 2022).
+> Mesuré au commit LOGIC épinglé par CoursIA : la colonne `config` vaut `edu` sur
+> 1 849 lignes, comme `edu_train.csv`, et les 13 libellés sont ses 13 étiquettes.
+> Une traduction hérite de la licence de sa source, que CoursIA tient pour non
+> établie (`data/academic/LOGIC/NOTICE-LOGIC`). L'actif ne remplit donc pas la
+> condition « droits établis » du palier FT suivant (CoursIA #25419, point 5).
+> Le retrait est posté sur l'EPIC :
+> [commentaire 7265803778](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-7265803778).
+> L'actif 2 (l'entonnoir) n'est pas concerné.
+> La section « Commentaire de proposition » garde le texte **posté le 30/08**, tel
+> quel : il précède ce retrait, offre encore l'actif 1, et ne doit pas être recollé.
+
 ---
 
 ## Résumé exécutif
 
-Deux actifs répondent à la question « qu'est-ce qu'on peut greffer » sur
-`jsboige/CoursIA#10355` sans rien réinventer.
+Deux actifs répondaient le 30/08 à la question « qu'est-ce qu'on peut greffer » sur
+`jsboige/CoursIA#10355` sans rien réinventer. L'actif 1 est retiré depuis le 30/11
+(état en tête de document) ; seul l'actif 2 est encore proposé.
 
 | Actif | Forme | Volume | Statut runtime |
 |---|---|---:|---|
-| **1 — corpus FR 13-classes + adapter** | parquet + module 4-tier | 5406 lignes (2680 uniques) | Tier 3 (symbolique) **OK** ; Tier 1 (LLM remote) **OK** ; Tier 1.5 (self-hosted LLM) **opt-in** ; Tier 2 (NLI) / Tier 2.5 (CamemBERT) **dépréciés** |
+| **1 — corpus FR 13-classes + adapter** — *retiré le 30/11* | parquet + module 4-tier | 5406 lignes (2680 uniques) | Tier 3 (symbolique) **OK** ; Tier 1 (LLM remote) **OK** ; Tier 1.5 (self-hosted LLM) **opt-in** ; Tier 2 (NLI) / Tier 2.5 (CamemBERT) **dépréciés** |
 | **2 — entonnoir master/slave + trace** | plugin SK + navigateur | 1633 + 144 + 177 LOC | **OK** — pas de LLM au chargement, dépend du kernel injecté |
 
 Le tier CamemBERT **n'a jamais existé en production** chez nous (déprécié
@@ -264,9 +278,13 @@ réelle. **Les deux ne sont pas dans cette PR** par économie) :
 
 ---
 
-## Commentaire de proposition (à poster sur `jsboige/CoursIA#10355`)
+## Commentaire de proposition (posté le 2026-08-30 — historique, à ne pas recoller)
 
-Texte prêt à coller, signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
+Texte **posté** sur `jsboige/CoursIA#10355` le 30/08
+([commentaire 5466604640](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-5466604640)),
+signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`. Il est gardé comme la
+trace de ce qui a été proposé : son actif 1 est **retiré depuis le 30/11** (état
+en tête de document), et ce texte ne se recolle pas.
 
 > **Proposition — deux actifs greffables sur #10355 (Phase 2 / Phase 4).**
 >
@@ -354,9 +372,10 @@ Texte prêt à coller, signé `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
       complet demanderait un kernel esclave LLM.
 - [x] Section « limites » explicite, avec les trois points d'autorité
       circulaire / CamemBERT inexistant / privacy.
-- [ ] Commentaire à poster sur CoursIA #10355 — texte prêt à coller
-      ci-dessus, signature `myia-po-2023:2025-Epita-Intelligence-Symbolique`.
-      **Zéro commit dans `D:\CoursIA`.**
+- [x] Commentaire posté sur CoursIA #10355 le 2026-08-30 :
+      [commentaire 5466604640](https://github.com/jsboige/CoursIA/issues/10355#issuecomment-5466604640).
+      **Zéro commit dans `D:\CoursIA`.** (Case cochée le 2026-11-30 : restée vide,
+      elle a fait lire « jamais postée » à une lane CoursIA le 14/11.)
 - [x] Pas de mention « baseline CamemBERT qui tourne » ; le tier est
       explicitement marqué déprécié et absent.
 

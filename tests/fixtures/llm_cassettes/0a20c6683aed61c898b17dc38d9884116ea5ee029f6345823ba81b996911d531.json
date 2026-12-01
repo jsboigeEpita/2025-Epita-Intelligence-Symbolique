@@ -1,0 +1,36 @@
+{
+  "key": "0a20c6683aed61c898b17dc38d9884116ea5ee029f6345823ba81b996911d531",
+  "value": {
+    "id": "msg_011ChbKNViGvUgwwtNQe6ezq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Structure démontrée : deux points visibles et distincts. Point 1 : le Premier ministre affirme que la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite (argument d'autorité). Point 2 : cet argument ignore les différences structurelles entre les systèmes de retraite européens (idée nouvelle, critique de la comparaison). Aucune reprise en substance n'est repérable entre les deux points. Limite : le point 2 est tronqué dans l'entrée et la suite de l'argument n'est pas disponible, donc l'évaluation ne porte que sur les points visibles. Le verdict de l'étape 2 (points_distincts) est cohérent avec ce constat.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142329,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 549,
+      "prompt_tokens": 431,
+      "total_tokens": 980,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

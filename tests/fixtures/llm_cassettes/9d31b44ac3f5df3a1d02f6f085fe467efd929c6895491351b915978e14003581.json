@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test4)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). Le fragment « Test mémoire numéro 4 » désigne un individu particulier, qu'on nomme test4 et qu'on déclare comme test, d'où Test(test4). Cette seconde formule est une interprétation du titre : si le texte ne doit pas être lu comme une affirmation sur un individu, elle peut être retirée. Les accents ont été omis dans les noms de prédicats pour respecter la syntaxe ASCII de TweetyProject.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test4)\",\n        \"Memoire(test4)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\",\n        \"Memoire\": \"est un test de mémoire\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque (ici un test)\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle : pour tout X, si X est un test alors X est important, d'où forall X: (Test(X) => Important(X)). La phrase « Test mémoire numéro 4 » désigne un individu particulier, nommé ici test4 (constante en minuscules), qui est un test (Test(test4)) et qui porte sur la mémoire (Memoire(test4)). Le numéro 4 est encodé dans le nom de la constante et n'introduit pas de prédicat supplémentaire. Il n'est pas explicitement affirmé que test4 est important : cette conclusion n'est qu'une conséquence possible de la formule universelle et n'est donc pas ajoutée.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNg9KqVDdREVeZ3dRdpF",
-        "created": 1795565411,
+        "id": "msg_011ChbKssmPfqcXiZpkutyzb",
+        "created": 1796142729,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 665,
+          "completion_tokens": 907,
           "completion_tokens_details": null
         }
       }

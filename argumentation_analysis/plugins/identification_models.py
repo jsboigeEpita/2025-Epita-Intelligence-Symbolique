@@ -4,6 +4,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
 
+from argumentation_analysis.core.fallacy_attribution import (  # #3754
+    move_author_label_rule_fr,
+    move_author_value_definitions_fr,
+)
+
 
 def fallacy_measured_fields(
     fallacy: Dict[str, Any],
@@ -148,20 +153,23 @@ class IdentifiedFallacy(BaseModel):
     # detector can tell the difference — it wrote it in its justification —
     # but free text has no readers. Empty = not stated: readers keep the
     # speaker attribution then, and never invent a reported party.
+    # #3754 — the description READS the table (#3429/#3390): it had kept the
+    # reading #3429 retired and the label example #3429 assigns to the
+    # speaker. These descriptions are not model-read (measured: no schema
+    # export and no ``model_fields`` read in this package), so their reader is
+    # the developer looking at the model.
     move_author: str = Field(
         default="",
         description=(
-            "'speaker' when the analyzed text's own speaker commits the move; "
-            "'reported' when the text reports or denounces a move made by "
-            "another party; empty when the reply did not say"
+            "Whose move the fallacy is (MOVE_AUTHOR_DEFINITIONS_FR, the one "
+            "definition): "
+            + move_author_value_definitions_fr()
+            + " Empty = the reply did not say."
         ),
     )
     move_author_label: str = Field(
         default="",
-        description=(
-            "The reported party's opaque label when move_author is 'reported' "
-            "(e.g. 'opponent', 'Speaker_B'); empty otherwise"
-        ),
+        description=(move_author_label_rule_fr() + " Empty = the reply did not say."),
     )
     # #3391 — the proportionality test the emotion / loyalty / flag family
     # carries. 'disproportionate' = the appeal drives past what the text

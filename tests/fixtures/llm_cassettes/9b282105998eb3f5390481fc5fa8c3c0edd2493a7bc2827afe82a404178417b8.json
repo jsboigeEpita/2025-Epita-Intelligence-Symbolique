@@ -1,0 +1,28 @@
+{
+  "key": "9b282105998eb3f5390481fc5fa8c3c0edd2493a7bc2827afe82a404178417b8",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "function_calls": [
+        {
+          "id": "toolu_01WG1c6ASQpCNkDjtsWpR5hW",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"759\", \"matches\": true, \"justification\": \"Argument 1 tire une conclusion de v\\u00e9rit\\u00e9 (\\u00ab c'est donc vrai \\u00bb) du seul fait que les experts sont unanimes, sans examiner de preuves sur le fond. L'argument 2 \\u00e9carte l'avis des non-experts sans justification. Le raisonnement conclut trop vite sur la base d'une autorit\\u00e9 sans preuves suffisantes.\", \"confidence\": \"medium\", \"move_author\": \"speaker\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChbKbqosgsiD3zSGbV9Xc",
+        "created": 1796142511,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 4692,
+          "prompt_tokens_details": null,
+          "completion_tokens": 854,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

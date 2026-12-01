@@ -17,6 +17,7 @@ from semantic_kernel.functions.kernel_function_decorator import kernel_function
 from argumentation_analysis.agents.utils.taxonomy_navigator import TaxonomyNavigator
 from argumentation_analysis.core.fallacy_attribution import MOVE_AUTHORS  # #3390
 from argumentation_analysis.core.fallacy_attribution import (  # #3391
+    move_author_definitions_fr,  # #3747
     normalize_register_test as _register_test_of,
     normalize_document_statement as _document_statement_of,  # #3416
 )
@@ -165,11 +166,13 @@ class ExplorationPlugin:
             "branch is then abandoned, not confirmed",
         ] = True,
         justification: Annotated[str, "Why this verdict holds for the text"] = "",
+        # #3747 — the table's clause (#3429), never a hand copy: the copy here
+        # still described the ascription-to-attack as reported speech.
         move_author: Annotated[
             str,
-            "#3180 — 'speaker' when the analyzed text's own speaker commits "
-            "the move; 'reported' when the text reports or denounces another "
-            "party's move. Empty or unknown ⇒ not stated",
+            "#3180 — whose move it is. "
+            + move_author_definitions_fr()
+            + " Empty or unknown ⇒ not stated",
         ] = "",
         move_author_label: Annotated[
             str,
