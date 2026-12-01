@@ -1,0 +1,36 @@
+{
+  "key": "826de3881b369cbf43d537a7901a4ff1aa2db9ca419c4f6f32ea49da22e05d9a",
+  "value": {
+    "id": "msg_011ChbKNmJPGc5cC8gGLusnZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans. » → conclusion implicite du gouvernement « Il faut agir maintenant. » Verdict de structure : saut_logique. La conclusion ne découle pas directement de la prémisse conditionnelle : il manque une prémisse reliant l'effondrement à un dommage à éviter (ex. « l'effondrement est à éviter »). Aucune inférence solide n'est démontrée, d'où le score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142334,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 627,
+      "prompt_tokens": 422,
+      "total_tokens": 1049,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

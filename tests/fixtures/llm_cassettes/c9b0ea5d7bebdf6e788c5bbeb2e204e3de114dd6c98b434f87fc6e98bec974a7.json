@@ -1,0 +1,36 @@
+{
+  "key": "c9b0ea5d7bebdf6e788c5bbeb2e204e3de114dd6c98b434f87fc6e98bec974a7",
+  "value": {
+    "id": "msg_011ChbKLBAFjXXfGuQKinUMq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le terme « sophisme naturaliste » est expliqué implicitement par la phrase qui suit : le gouvernement présente le recul de l'âge de la retraite comme « dans l'ordre des choses », ce qui permet d'inférer qu'il s'agit de justifier une mesure en la présentant comme naturelle, donc légitime.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142297,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 372,
+      "prompt_tokens": 682,
+      "total_tokens": 1054,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

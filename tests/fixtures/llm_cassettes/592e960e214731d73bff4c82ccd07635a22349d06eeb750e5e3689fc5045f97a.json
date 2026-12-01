@@ -1,0 +1,36 @@
+{
+  "key": "592e960e214731d73bff4c82ccd07635a22349d06eeb750e5e3689fc5045f97a",
+  "value": {
+    "id": "msg_011ChbKejCb1LPn2erMm6RhY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) l'unanimité des experts est présentée comme établissant la vérité de la thèse (inférence depuis le consensus d'experts) ; (2) l'avis d'une personne non experte est jugé sans poids, la valeur d'une opinion étant liée au statut d'expert. Le point 2 ne reprend pas le point 1 : l'un porte sur la vérité de la thèse, l'autre sur la légitimité des opinions. Les deux s'appuient sur l'autorité experte, mais aucune reprise en substance n'est relevée. Redondance localisée : aucune.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142550,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 501,
+      "prompt_tokens": 428,
+      "total_tokens": 929,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

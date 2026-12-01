@@ -1,0 +1,36 @@
+{
+  "key": "146ad57fc2b5944e97e39f454d3f9eca02e86d88f5fe6468ed7670a5cf3dd53b",
+  "value": {
+    "id": "msg_011ChbKmeW19SQyz1eSH2EzQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : choisir l'option A (élargir le fonds de livres jeunesse), car le fonds actuel vieillit et les jeunes lecteurs sont les plus nombreux. Digression localisée : présentation de l'option B (espace numérique avec ordinateurs en libre accès pour réduire la fracture numérique), qui ne soutient pas la thèse. L'argumentation reste centrée sur l'option A.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142643,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 401,
+      "prompt_tokens": 450,
+      "total_tokens": 851,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

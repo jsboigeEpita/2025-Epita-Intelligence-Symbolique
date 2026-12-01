@@ -1,0 +1,36 @@
+{
+  "key": "7de4b071069e2abb37f7a832d3ae773599415123f677a08d6a532f9f14a83b19",
+  "value": {
+    "id": "msg_011ChbKNr1etC7EKDA17oqZn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La formule « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur, qui vise à susciter l'urgence plutôt qu'à démontrer la nécessité de la réforme.\\n2. Cette formule constitue un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes.\\n3. Le gouvernement utilise un sophisme naturaliste en présentant le fait de travailler plus longtemps comme « dans l'ordre des choses » (point avancé par les syndicats).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142334,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 583,
+      "prompt_tokens": 499,
+      "total_tokens": 1082,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

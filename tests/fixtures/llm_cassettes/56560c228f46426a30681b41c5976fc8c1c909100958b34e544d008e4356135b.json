@@ -1,0 +1,36 @@
+{
+  "key": "56560c228f46426a30681b41c5976fc8c1c909100958b34e544d008e4356135b",
+  "value": {
+    "id": "msg_011ChbLHERkPB194HpDEEcUs",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) affirmation que les vaccins sont indispensables à la santé publique ; (2) appui factuel historique (éradication de la variole, forte réduction de la polio) ; (3) réponse aux affirmations sur la dangerosité des vaccins (texte tronqué, contenu non entièrement vérifiable). Redondances localisées : aucune reprise en substance identifiée. Le point 2 sert de preuve au point 1 sans le répéter. Le point 3 apporte un contenu différent des deux premiers.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143045,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 650,
+      "prompt_tokens": 433,
+      "total_tokens": 1083,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "96042d672824749d750ecf3029eab80b9afaaac82ab988f34cafac801f3abc41",
+  "value": {
+    "id": "msg_011ChbKNyrhYywc7kEogTj4r",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (le gouvernement présente le fait de travailler plus longtemps comme « dans l'ordre des choses », sophisme naturaliste) est formulé deux fois dans l'argument, sous deux tournures différentes, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142338,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 516,
+      "prompt_tokens": 799,
+      "total_tokens": 1315,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

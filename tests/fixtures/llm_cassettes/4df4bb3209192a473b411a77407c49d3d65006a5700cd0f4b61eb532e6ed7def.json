@@ -1,0 +1,36 @@
+{
+  "key": "4df4bb3209192a473b411a77407c49d3d65006a5700cd0f4b61eb532e6ed7def",
+  "value": {
+    "id": "msg_011ChbLTrXg3bq28ZeoaBQU2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : les personnes qui minimisent la crise climatique s'appuient souvent sur des données sélectives. Digression localisée : une seule phrase affirme que la transition énergétique est économiquement avantageuse à long terme, sans lien direct avec la thèse. Le reste de l'argument reste centré sur la thèse, d'où une pertinence partielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143188,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 315,
+      "prompt_tokens": 454,
+      "total_tokens": 769,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

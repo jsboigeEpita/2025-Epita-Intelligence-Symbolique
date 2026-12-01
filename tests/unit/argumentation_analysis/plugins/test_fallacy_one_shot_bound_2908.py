@@ -28,6 +28,10 @@ import unittest.mock as um
 
 from semantic_kernel.contents import AuthorRole
 
+from argumentation_analysis.core.fallacy_attribution import (  # #3747
+    move_author_definitions_fr,
+    move_author_values,
+)
 from argumentation_analysis.core.reading_window import (
     WHOLE_TEXT_CALL_CAPACITY,
     WIDE_NET_WINDOW,
@@ -146,11 +150,11 @@ def test_texts_at_or_under_the_bound_produce_a_byte_identical_prompt():
             # reported party); the JSON contract gained the two fields. The
             # re-pin keeps the property this test exists for: the template is
             # a single constant, byte-identical between runs.
-            'Also say WHOSE move it is: "move_author" is "speaker" when the '
-            'text\'s own speaker commits the fallacy, or "reported" when the '
-            "text reports/denounces a move made by another party — then "
-            '"move_author_label" names that party as the text names it '
-            '(e.g. "opponent"). Omit both when the text does not let you tell.\n'
+            # #3747 — re-pinned again on the same property: the definition is
+            # the table's clause (#3429) and the menu is the closed vocabulary
+            # (#3390), both read from ``fallacy_attribution`` instead of a
+            # hand copy. Not a frozen vintage of the template.
+            f"{move_author_definitions_fr()}\n"
             # #3391 — the template also carries the register test and the
             # self-correction reading, and the JSON contract gained
             # "register_test". Same re-pin as #3180 above: the property is the
@@ -171,7 +175,8 @@ def test_texts_at_or_under_the_bound_produce_a_byte_identical_prompt():
             # prompt byte for byte; only the per-argument call offers it.
             "Respond with ONLY a JSON object: "
             '{"fallacy_name": "...", "taxonomy_pk": "...", "explanation": "...", '
-            '"confidence": 0.0-1.0, "move_author": "speaker|reported", '
+            '"confidence": 0.0-1.0, '
+            f'"move_author": "{move_author_values()}", '
             '"move_author_label": "...", '
             '"register_test": "proportionate|disproportionate"}\n\n'
             f"--- TAXONOMY ---\n{plugin._build_compact_taxonomy(max_depth=6)}\n--- END ---"

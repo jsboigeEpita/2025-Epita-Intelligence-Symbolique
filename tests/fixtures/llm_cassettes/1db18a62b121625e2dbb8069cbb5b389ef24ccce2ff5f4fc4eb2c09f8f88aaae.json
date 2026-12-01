@@ -1,0 +1,36 @@
+{
+  "key": "1db18a62b121625e2dbb8069cbb5b389ef24ccce2ff5f4fc4eb2c09f8f88aaae",
+  "value": {
+    "id": "msg_011ChbLUPeSTSq3X4egnZ3k7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « Le climat a toujours changé » (attribuée aux sceptiques). Verdict d'engagement : non_sequitur. La réponse ne réfute pas réellement cette position : son raisonnement ne découle pas logiquement de l'objection, donc aucune réfutation constructive n'est démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143195,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 206,
+      "prompt_tokens": 394,
+      "total_tokens": 600,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

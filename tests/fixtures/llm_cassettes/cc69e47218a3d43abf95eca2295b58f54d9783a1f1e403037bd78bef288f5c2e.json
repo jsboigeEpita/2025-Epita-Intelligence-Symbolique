@@ -1,0 +1,36 @@
+{
+  "key": "cc69e47218a3d43abf95eca2295b58f54d9783a1f1e403037bd78bef288f5c2e",
+  "value": {
+    "id": "msg_011ChbLPQLTopffN28yRVKQq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"reformulation_utile\", \"located_redundancy\": \"L'objection selon laquelle le système judiciaire peut se tromper et condamner des innocents apparaît deux fois, quasiment mot pour mot (« Les opposants argumentent que le systeme judiciaire peut se tromper »). La seconde occurrence n'apporte aucun contenu nouveau, mais elle sert de point d'appui à la réfutation qui suit (avancées de l'ADN).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143132,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 961,
+      "prompt_tokens": 669,
+      "total_tokens": 1630,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

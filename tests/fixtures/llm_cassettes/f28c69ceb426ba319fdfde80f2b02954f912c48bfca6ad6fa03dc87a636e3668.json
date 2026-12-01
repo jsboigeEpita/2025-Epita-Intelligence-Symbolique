@@ -1,0 +1,36 @@
+{
+  "key": "f28c69ceb426ba319fdfde80f2b02954f912c48bfca6ad6fa03dc87a636e3668",
+  "value": {
+    "id": "msg_011ChbKMvDQ6RtGsDR49YjvE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le gouvernement soutient que, sans action immédiate, le système s'effondrera dans cinq ans, et que travailler plus longtemps relève de l'ordre des choses. Verdict d'engagement : réel, la thèse adverse est effectivement adressée et non seulement évoquée. Structure : position adverse identifiée + engagement réel, ce qui correspond à une réfutation constructive pleinement démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142321,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 412,
+      "prompt_tokens": 432,
+      "total_tokens": 844,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

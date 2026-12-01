@@ -1,0 +1,36 @@
+{
+  "key": "8200ebeb28f459f1d298f3481497d134b9adb42ee05131928d02d5a96e7d8c79",
+  "value": {
+    "id": "msg_011ChbKRbiWcbeoMRVKymezG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) l'appel à l'émotion (« pensez à vos enfants ») détourne le débat des questions techniques de financement ; (2) l'homme de paille, qui prête à l'adversaire la suppression des retraites alors qu'il ne proposait que de les réformer autrement. Aucune reprise en substance : le premier porte sur un procédé de diversion émotionnelle, le second sur la caricature de la position adverse. Le verdict « redondance_sémantique » fourni à l'étape 2 n'est pas étayé par les points listés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142372,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 618,
+      "prompt_tokens": 430,
+      "total_tokens": 1048,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

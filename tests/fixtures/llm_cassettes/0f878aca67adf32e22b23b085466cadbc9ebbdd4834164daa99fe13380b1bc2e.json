@@ -1,0 +1,36 @@
+{
+  "key": "0f878aca67adf32e22b23b085466cadbc9ebbdd4834164daa99fe13380b1bc2e",
+  "value": {
+    "id": "msg_011ChbLFxCetU6ZnrohXQNCR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement les deux volets de la position adverse (la dissimulation des effets secondaires par les laboratoires et la dangerosité des vaccins), même si elle les rejette par simple affirmation et appel à l'autorité des recherches plutôt que par une argumentation détaillée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143026,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 342,
+      "prompt_tokens": 624,
+      "total_tokens": 966,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "35f2c97ddd4e969fd2afe24914961506c192fd8ca67c1588238dae211bc53cd1",
+  "value": {
+    "id": "msg_011ChbKxCcpmauazXnGTmCh4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Trois points distincts sont identifiés. Le point 1 décrit l'Option C : répartition du budget de 2000 euros entre un tournoi réduit (1000 euros) et du matériel pédagogique (1000 euros) dans un format hybride. Le point 2 reprend cette même option et lui attribue un effet d'équilibre entre visibilité et pédagogie, ce qui ajoute une évaluation sans nouvelle information factuelle. Redondance localisée : chevauchement en substance entre les points 1 et 2, qui clarifie le lien entre la répartition et son effet attendu. Le point 3, qui porte sur l'Option B, est distinct mais tronqué, donc son apport ne peut pas être pleinement évalué.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142787,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 671,
+      "prompt_tokens": 446,
+      "total_tokens": 1117,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

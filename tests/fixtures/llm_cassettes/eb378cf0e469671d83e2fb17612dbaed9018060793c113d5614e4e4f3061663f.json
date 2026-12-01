@@ -1,0 +1,36 @@
+{
+  "key": "eb378cf0e469671d83e2fb17612dbaed9018060793c113d5614e4e4f3061663f",
+  "value": {
+    "id": "msg_011ChbLNz3DoHEPcHiurZMrU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La peine de mort doit être abandonnée au profit de l'emprisonnement à vie, pour des raisons économiques et parce qu'elle est irréversible.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143123,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 577,
+      "prompt_tokens": 470,
+      "total_tokens": 1047,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

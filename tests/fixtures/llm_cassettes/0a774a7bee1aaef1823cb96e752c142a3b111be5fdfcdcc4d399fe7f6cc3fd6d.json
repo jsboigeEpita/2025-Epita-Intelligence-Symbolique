@@ -1,0 +1,36 @@
+{
+  "key": "0a774a7bee1aaef1823cb96e752c142a3b111be5fdfcdcc4d399fe7f6cc3fd6d",
+  "value": {
+    "id": "msg_011ChbKKwbvw8W7wifjyzfnr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » (terme de logique argumentative utilisé sans explication) et « homme de paille » (expression spécialisée de l'analyse argumentative, employée sans définition).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142295,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 763,
+      "prompt_tokens": 609,
+      "total_tokens": 1372,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

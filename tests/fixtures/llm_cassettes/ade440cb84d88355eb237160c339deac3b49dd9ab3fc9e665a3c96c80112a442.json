@@ -1,0 +1,36 @@
+{
+  "key": "ade440cb84d88355eb237160c339deac3b49dd9ab3fc9e665a3c96c80112a442",
+  "value": {
+    "id": "msg_011ChbKLvErDahAPbHpfA1Vm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Tous les pays européens ont déjà fait la réforme des retraites (argument d'autorité) » ; conclusion « La réforme des retraites est nécessaire ». Verdict de structure : saut_logique. Le fait que d'autres pays aient réformé ne démontre pas que la réforme soit nécessaire ici. La conclusion ne découle pas de la prémisse, qui repose sur un argument d'autorité sans inférence valide.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142307,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 307,
+      "prompt_tokens": 412,
+      "total_tokens": 719,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

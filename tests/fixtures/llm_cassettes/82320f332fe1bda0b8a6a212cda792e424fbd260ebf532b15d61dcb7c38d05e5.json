@@ -1,0 +1,36 @@
+{
+  "key": "82320f332fe1bda0b8a6a212cda792e424fbd260ebf532b15d61dcb7c38d05e5",
+  "value": {
+    "id": "msg_011ChbKkbbrdZWBBDrZSKkPy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : « Trois usages sont en concurrence » annonce trois référents, mais seules deux options sont présentées (A et B). Le lecteur ne peut pas identifier le troisième usage ni savoir à quoi « trois » renvoie. Le texte contient aussi la même option A répétée deux fois, avec un fragment de citation tronqué, ce qui brouille encore le repérage des référents.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142631,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 828,
+      "prompt_tokens": 536,
+      "total_tokens": 1364,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

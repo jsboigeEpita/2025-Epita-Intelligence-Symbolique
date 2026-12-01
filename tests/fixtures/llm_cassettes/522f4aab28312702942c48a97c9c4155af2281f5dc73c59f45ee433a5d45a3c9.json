@@ -1,0 +1,36 @@
+{
+  "key": "522f4aab28312702942c48a97c9c4155af2281f5dc73c59f45ee433a5d45a3c9",
+  "value": {
+    "id": "msg_011ChbKLLzqxC7wEsJQzqWhZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacles localisés : le terme « sophisme naturaliste », jargon spécialisé de logique/argumentation sans explication accessible, répété plusieurs fois ; le terme « appel à la peur », également technique (la description de cet obstacle est tronquée dans les données fournies). Verdict d'opacité : résolvable_contexte. Les obstacles sont résolvables par le contexte et le sens global reste accessible, d'où une clarté partielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142299,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 389,
+      "prompt_tokens": 419,
+      "total_tokens": 808,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

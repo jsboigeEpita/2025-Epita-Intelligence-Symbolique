@@ -1,0 +1,36 @@
+{
+  "key": "486d824e04f3a2b6de52a323ad7311bdd5a31cabf9339bf5a65bdcf1512b30cb",
+  "value": {
+    "id": "msg_011ChbKNcs8ozrVK23Nih9fy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"pas_de_refutation\", \"reasoning\": \"L'argument ne conteste jamais la thèse que personne n'a proposé de supprimer les retraites : il la répète, puis critique des hypothèses de croissance et un appel émotionnel, qui n'ont aucun lien avec la question de savoir si une suppression a été proposée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142334,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1032,
+      "prompt_tokens": 691,
+      "total_tokens": 1723,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

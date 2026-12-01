@@ -1,0 +1,36 @@
+{
+  "key": "fedb85bf82420f9033cfe6c6f70626413e95bdfa1cfa8c6bffaefe5cd8229909",
+  "value": {
+    "id": "msg_011ChbLTxdnWVYxX4GNKZGdM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La hausse mesurée de 1,1 °C constitue un indice empirique qui soutient la réalité du changement climatique, même si le terme « incontestable » est plus fort que ce que cette seule donnée établit.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143191,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 670,
+      "prompt_tokens": 598,
+      "total_tokens": 1268,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "632c46d853a9d743e9c98c38591fbeeeeb4052f35687704df0513a768036893a",
+  "value": {
+    "id": "msg_011ChbKMGo7gmSKgLZHpGULP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement soutient que la réforme est nécessaire et urgente : si rien n'est fait maintenant, le système s'effondrera dans cinq ans, et travailler plus longtemps relève de l'ordre des choses.\", \"main_thesis\": \"L'argument du gouvernement sur l'effondrement du système à cinq ans est un appel à la peur et un argument d'autorité qui ne démontre pas la nécessité de la réforme, sans tenir compte des différences structurelles entre les systèmes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142313,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 628,
+      "prompt_tokens": 583,
+      "total_tokens": 1211,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

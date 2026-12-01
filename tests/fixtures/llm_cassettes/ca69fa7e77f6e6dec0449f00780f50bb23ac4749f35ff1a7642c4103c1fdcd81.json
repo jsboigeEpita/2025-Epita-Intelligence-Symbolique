@@ -1,0 +1,36 @@
+{
+  "key": "ca69fa7e77f6e6dec0449f00780f50bb23ac4749f35ff1a7642c4103c1fdcd81",
+  "value": {
+    "id": "msg_011ChbKPMiqRupi3TtDsypQG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Si personne n'a proposé de supprimer les retraites, alors attribuer cette idée à un adversaire constitue bien un homme de paille, l'inférence tient même si elle repose sur la véracité factuelle de la prémisse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142346,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 627,
+      "prompt_tokens": 760,
+      "total_tokens": 1387,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

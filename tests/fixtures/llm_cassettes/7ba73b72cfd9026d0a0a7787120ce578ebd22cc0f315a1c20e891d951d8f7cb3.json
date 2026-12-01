@@ -1,0 +1,36 @@
+{
+  "key": "7ba73b72cfd9026d0a0a7787120ce578ebd22cc0f315a1c20e891d951d8f7cb3",
+  "value": {
+    "id": "msg_011ChbLNN61Cb4YLmqoWt3Cc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. La peine de mort est irréversible, ce qui rend toute erreur judiciaire fatale (concession de l'auteur, répétée dans l'argument).\\n2. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\\n3. Le coût des appels et des procédures est souvent supérieur à celui de l'emprisonnement à vie.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143113,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 306,
+      "prompt_tokens": 422,
+      "total_tokens": 728,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

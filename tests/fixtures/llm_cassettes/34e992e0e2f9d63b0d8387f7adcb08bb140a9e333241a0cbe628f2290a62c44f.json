@@ -1,0 +1,36 @@
+{
+  "key": "34e992e0e2f9d63b0d8387f7adcb08bb140a9e333241a0cbe628f2290a62c44f",
+  "value": {
+    "id": "msg_011ChbLN31HhGWVZpHTGEed9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que certains criminels soient irrécupérables et dangereux ne justifie pas à lui seul la peine de mort plutôt qu'une détention perpétuelle, et la réduction du risque d'erreur par l'ADN ne comble pas ce manque, d'autant que le texte admet ensuite que l'irréversibilité rend toute erreur fatale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 544,
+      "prompt_tokens": 682,
+      "total_tokens": 1226,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

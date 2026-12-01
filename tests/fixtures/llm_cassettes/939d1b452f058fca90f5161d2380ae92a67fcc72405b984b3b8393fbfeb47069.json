@@ -1,0 +1,36 @@
+{
+  "key": "939d1b452f058fca90f5161d2380ae92a67fcc72405b984b3b8393fbfeb47069",
+  "value": {
+    "id": "msg_011ChbKg7wqPozt6G4Zuogxg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse explicitement défendue : le texte présente des options concurrentes pour l'usage de 2000 euros, dont l'Option A (tournoi inter-villes pour accroître la visibilité du club).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142569,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 537,
+      "prompt_tokens": 511,
+      "total_tokens": 1048,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

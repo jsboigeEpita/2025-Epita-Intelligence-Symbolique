@@ -1,0 +1,36 @@
+{
+  "key": "87574f86e8bf9b41ff52402b28432f3b90439e5c0e3a87f70359b7d6f6993863",
+  "value": {
+    "id": "msg_011ChbKvoUzmDnjnYHF2DZRi",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le club doit investir les 2000 euros dans du matériel pédagogique (échiquiers neufs, horloges, supports de cours), les échiquiers actuels étant usés. Digressions localisées : présentation de l'Option A (tournoi inter-villes avec buffet et prix, visant la visibilité et le recrutement) et de l'Option C (format hybride à 1000 euros pour un tournoi réduit et 1000 euros pour le matériel). Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142767,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 398,
+      "prompt_tokens": 486,
+      "total_tokens": 884,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

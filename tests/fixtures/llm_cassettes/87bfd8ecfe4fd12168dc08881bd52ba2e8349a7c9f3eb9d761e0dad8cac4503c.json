@@ -1,0 +1,36 @@
+{
+  "key": "87bfd8ecfe4fd12168dc08881bd52ba2e8349a7c9f3eb9d761e0dad8cac4503c",
+  "value": {
+    "id": "msg_011ChbLUVEHNha7EYFDAjCUg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"1) Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle. 2) Le climat a toujours changé (position des sceptiques), mais cette position omet la vitesse sans précédent du changement actuel. 3) Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\", \"conclusion\": \"Le changement climatique actuel, par sa vitesse sans précédent et son ampleur, est dû aux activités humaines, et la position sceptique selon laquelle le climat a toujours changé ne suffit pas à le réfuter.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143197,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 444,
+      "prompt_tokens": 494,
+      "total_tokens": 938,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

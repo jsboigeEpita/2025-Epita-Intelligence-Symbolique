@@ -1,0 +1,36 @@
+{
+  "key": "92011fd4cf1fddf6280ed132aeebdf0a2c6b7a72653ed18a4055e1c7a62c0308",
+  "value": {
+    "id": "msg_011ChbLHv3yMLtVeJBQWybTv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) les études scientifiques montrent que la vaccination a éradiqué la variole et réduit fortement la polio, appuyé par des preuves empiriques ; (2) les opposants ignorent des décennies de recherche clinique, et leur thèse est do[...] (texte tronqué). Redondance localisée : les deux points mobilisent le même thème de la recherche scientifique/clinique comme fondement, le point 2 reprenant en substance l'appui de la recherche du point 1 sous l'angle de sa négation. Ces reprises restent toutefois utiles, car elles font progresser l'argument en opposant les preuves à la position adverse. Évaluation limitée par la troncature de l'entrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143055,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 630,
+      "prompt_tokens": 432,
+      "total_tokens": 1062,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

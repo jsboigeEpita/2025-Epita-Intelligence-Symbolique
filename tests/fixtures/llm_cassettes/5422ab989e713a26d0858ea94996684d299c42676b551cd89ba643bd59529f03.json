@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Hypothèse :**\n\n*Si le financement des écoles publiques est augmenté sans mécanismes de responsabilisation (évaluation des résultats, indicateurs de performance, contrôle de l'usage des fonds), alors les résultats scolaires ne s'amélioreront pas de façon significative.*\n\n**Variables :**\n- **Variable indépendante :** le niveau d'augmentation du financement, combinée ou non à des mécanismes de responsabilisation.\n- **Variable dépendante :** les résultats scolaires (taux de réussite, évaluations standardisées, taux d'abandon).\n\n**Hypothèse alternative (à tester) :** *L'augmentation du financement sans responsabilisation peut améliorer les résultats, mais moins efficacement qu'une augmentation accompagnée d'un suivi des résultats.*\n\nCette formulation reste neutre : elle ne reprend pas le jugement exprimé dans l'indice (« une mauvaise idée »), mais pose une relation vérifiable entre financement, responsabilisation et performance. Si vous voulez, je peux aussi la reformuler comme hypothèse sur le raisonnement du sénateur lui-même.",
+      "content": "**Hypothèse :** Le sénateur veut augmenter les subventions aux écoles publiques, mais l'auteur du texte juge cette proposition mauvaise parce qu'elle ne prévoit aucun contrôle de l'usage des fonds. Il estime que tout financement public devrait être lié à des exigences de résultats et de responsabilité.\n\n**Version testable :** Si les subventions à l'éducation sont assorties de mécanismes d'évaluation et de reddition de comptes, alors les résultats scolaires s'améliorent davantage que lorsque les fonds sont versés sans conditions.\n\nSi vous me donnez la situation complète ou la question exacte, je peux affiner l'hypothèse.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChNgJferRzWaDFrDbaYvw",
-        "created": 1795565538,
+        "id": "msg_011ChbL3HEmppyG7HPt8f4P4",
+        "created": 1796142856,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 77,
           "prompt_tokens_details": null,
-          "completion_tokens": 673,
+          "completion_tokens": 622,
           "completion_tokens_details": null
         }
       }

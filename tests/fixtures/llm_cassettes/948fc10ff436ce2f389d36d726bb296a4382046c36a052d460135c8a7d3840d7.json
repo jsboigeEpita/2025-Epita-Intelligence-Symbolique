@@ -1,0 +1,36 @@
+{
+  "key": "948fc10ff436ce2f389d36d726bb296a4382046c36a052d460135c8a7d3840d7",
+  "value": {
+    "id": "msg_011ChbKM2Wdugg8iErjUZVzw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la formule selon laquelle le système s'effondrera dans cinq ans sans réforme immédiate est un appel à la peur visant à susciter l'urgence plutôt qu'à informer (formulation tronquée dans l'entrée). Digression localisée (1) : la critique « C'est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes » est distincte et ne porte pas sur le caractère émotionnel de la formule. Elle constitue une digression mineure, l'ensemble de l'argumentation restant centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142310,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 480,
+      "total_tokens": 934,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

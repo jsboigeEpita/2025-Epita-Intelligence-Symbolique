@@ -1,0 +1,36 @@
+{
+  "key": "db3a5748a927cdee9a029054531cafe353abdc1b32c930a836064abd5ec1e3ed",
+  "value": {
+    "id": "msg_011ChbLP31aK84tLjV7KYtQc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés (texte tronqué, analyse partielle) : (1) prémisse : certains criminels sont irrécupérables et constituent un danger permanent pour la société ; (2) conclusion : ce danger justifie la peine capitale ; (3) réfutation de l'objection d'erreur judiciaire via les avancées de l'ADN. Redondance localisée : le point 2 reprend en substance la notion de danger permanent du point 1, mais il l'exploite comme justification, ce qui fait progresser l'argument. Le verdict sémantique signalé porte probablement sur des reprises non visibles dans la partie tronquée, donc le score reste modéré.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796143124,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 677,
+      "prompt_tokens": 438,
+      "total_tokens": 1115,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

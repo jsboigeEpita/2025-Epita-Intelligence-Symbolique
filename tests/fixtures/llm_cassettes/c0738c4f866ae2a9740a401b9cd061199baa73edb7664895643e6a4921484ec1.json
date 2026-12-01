@@ -1,0 +1,36 @@
+{
+  "key": "c0738c4f866ae2a9740a401b9cd061199baa73edb7664895643e6a4921484ec1",
+  "value": {
+    "id": "msg_011ChbKnkPzc7YMknx3piYUA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « Option A : élargir le fonds de livres jeunesse, car le fonds actuel vieillit et les jeunes lecteurs sont les plus nombreux » apparaît deux fois dans l'argument (citation initiale, puis corps du texte) avec le même contenu. Les points 2 et 3 ne se répètent pas entre eux : ce sont deux justifications distinctes de l'option A.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796142659,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 778,
+      "prompt_tokens": 725,
+      "total_tokens": 1503,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

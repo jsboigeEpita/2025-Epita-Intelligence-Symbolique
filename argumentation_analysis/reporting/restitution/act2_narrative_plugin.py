@@ -315,12 +315,11 @@ class FallacyEvidence:
     type: str
     justification: str
     target_arg_id: str
-    # #3180 — WHOSE move the fallacy is. ``speaker`` (the value an older
-    # record implies, and the default) or ``reported``: the text reports or
-    # denounces a move made by another party, named in
-    # ``move_author_label``. A reported one is not one of the speaker's
-    # dérapages — it belongs in the report's own line, never in a movement
-    # built from the speaker's moves.
+    # #3180 — WHOSE move the fallacy is. ``speaker`` is the default (the
+    # value an older record implies); what each value covers is the table's
+    # to say (``MOVE_AUTHOR_DEFINITIONS_FR``, #3754), not this comment's. A
+    # reported one is not one of the speaker's dérapages — it belongs in the
+    # report's own line, never in a movement built from the speaker's moves.
     move_author: str = "speaker"
     move_author_label: str = ""
     # #3224 — the detection's dotted address in the taxonomy, when the record
