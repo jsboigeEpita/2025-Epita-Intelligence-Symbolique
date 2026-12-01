@@ -501,6 +501,22 @@ jobs:
         #     cassettes are re-recorded on main b9e321ef (record job
         #     35792294382, 22/22 passed, 276 exported, 0 refused) with the
         #     delegation test IN the recorder's argv, so it replays here.
+        # REFERENCE RE-MEASURED 2026-12-01 (#3766). The counters are now the
+        # whole session's: what a child interpreter counted used to stay in
+        # it. Seat myia-po-2023, the run line below as it stands, against
+        # the committed cassettes of each head. On main 30541c2de + #3766
+        # (612 cassettes, record 46712129371): 52 passed, 2 skipped, 1
+        # xfailed; live=0, hit=1852, miss_record=0, miss_replay=0, of which
+        # 2 child processes: hit=26. CI on the same main without #3766 read
+        # hit=1826 (band run 46732403265). On the main before it,
+        # 746839a8f, + #3766 (549 cassettes, record 46688757388): 52 passed,
+        # 2 skipped, 1 xfailed; hit=1551, miss_replay=0, of which 2 child
+        # processes: hit=26; CI read hit=1525 (band run 46709666922). On the
+        # head of #3765 as it stood, 58b9a113a, + #3766: 2 failed, 50
+        # passed, hit=1748, miss_replay=5, 4 of them in 2 child processes;
+        # CI on that head read hit=1743, miss_replay=1 (band run
+        # 46515907359).
+        # The figures below counted the pytest process alone.
         # Validated on THIS workflow's argv AS IT STOOD THEN (13 --deselect
         # flags; the call carries 15 since #3291 removed the inert #3039 one),
         # on the runner, against the committed cassettes of record 36475269283:
