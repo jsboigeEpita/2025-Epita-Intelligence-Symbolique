@@ -43,6 +43,28 @@ def test_replay_miss_is_a_violation() -> None:
     assert "miss_replay=21" in viol[0]
 
 
+def test_a_violation_names_the_share_raised_in_a_child_process() -> None:
+    """#3766: the counters are the whole session's, children included."""
+    stats = _ok() | {"miss_replay": 3, "children": {"miss_replay": 2, "live": 0}}
+    (viol,) = replay_gate_check.check(stats)
+    assert "miss_replay=3 (2 in a child process)" in viol
+
+    (viol,) = replay_gate_check.check(_ok() | {"live": 2, "children": {"live": 2}})
+    assert "live=2 (2 in a child process)" in viol
+
+    # Nothing raised in a child: the message is the former one.
+    assert replay_gate_check.check(_ok() | {"children": {}}) == []
+    (viol,) = replay_gate_check.check(
+        _ok() | {"miss_replay": 1, "children": {"miss_replay": 0}}
+    )
+    assert viol.startswith("miss_replay=1: ")
+
+
+def test_unreadable_child_event_cannot_pass_gate() -> None:
+    stats = _ok() | {"children": {"malformed_lines": 1}}
+    assert any("incomplete" in v for v in replay_gate_check.check(stats))
+
+
 def test_all_counters_violate_together() -> None:
     stats = _ok() | {"live": 3, "hit": 0, "miss_replay": 5}
     assert len(replay_gate_check.check(stats)) == 3

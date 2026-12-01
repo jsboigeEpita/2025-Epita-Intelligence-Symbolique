@@ -105,8 +105,74 @@ class CacheStats:
         with self._lock:
             return list(self.miss_keys)
 
+    def count(self, counter: str, key: Optional[str] = None) -> None:
+        """Account one outcome of either layer (#3766).
+
+        Every move of these counters goes through here, so that the outcome
+        is also reported to the replay band when this process is a child of
+        the band's pytest session (``_child_event_file``). ``key`` is the
+        16-hex prefix of a replay miss: the counter says how many cassettes
+        are missing, the prefixes say which.
+        """
+        if key is not None:
+            self.miss_keys.append(key)
+        setattr(self, counter, getattr(self, counter) + 1)
+        event_file = _child_event_file()
+        if event_file is not None:
+            event = [counter] if key is None else [counter, key]
+            with self._lock:  # threads of one child never tear a line
+                _append_event(event_file, event)
+
 
 _cache_stats = CacheStats()
+
+
+# ──── Band events for child processes (#3766) ────
+#
+# The replay band reads these counters in ONE process: the pytest session that
+# loads ``scripts.cassettes.replay_stats_plugin``. A test that runs the real
+# CLI in a child interpreter counts its outcomes in that child, and nothing
+# read them back — on the head of #3765 the band said ``miss_replay=1`` while
+# two more misses had been raised in CLI children. Under the band, a process
+# that is not the session appends each outcome to its own event file as it is
+# counted, so a child that is killed or crashes keeps what it already
+# reported. The session itself writes no event: the plugin reads its counters.
+
+CHILD_EVENTS_DIR_ENV = "REPLAY_CHILD_EVENTS_DIR"
+SESSION_PID_ENV = "REPLAY_SESSION_PID"
+_event_file_unwritable: Optional[str] = None
+
+
+def _child_event_file() -> Optional[str]:
+    """This process's band event file, or ``None`` when it is not a band child."""
+    directory = os.environ.get(CHILD_EVENTS_DIR_ENV)
+    if not directory:
+        return None
+    try:
+        session_pid = int(os.environ.get(SESSION_PID_ENV, ""))
+    except ValueError:
+        return None
+    if os.getpid() == session_pid:
+        return None
+    return os.path.join(directory, f"{os.getpid()}.jsonl")
+
+
+def _append_event(path: str, event: List[str]) -> None:
+    global _event_file_unwritable
+    try:
+        with open(path, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(event) + "\n")
+    except OSError as exc:
+        # The observer never changes the caller's outcome. Said once per
+        # process: an outcome the band cannot read is a blind spot.
+        if _event_file_unwritable is None:
+            _event_file_unwritable = path
+            logger.warning(
+                "LLM cache: band event not written to %s (%s) — the replay "
+                "band will not count what this process reported",
+                path,
+                exc,
+            )
 
 
 def get_cache_stats() -> Dict[str, int]:
@@ -1008,7 +1074,7 @@ class CachedChatCompletion(ChatCompletionClientBase):
     ) -> List[ChatMessageContent]:
         """Intercept LLM calls with caching logic."""
         if self._mode == OFF or self._cache is None:
-            _cache_stats.live += 1
+            _cache_stats.count("live")
             _apply_effort_to_settings(
                 settings, reasoning_effort_override(self._call_model(settings))
             )
@@ -1042,30 +1108,29 @@ class CachedChatCompletion(ChatCompletionClientBase):
         if self._mode == REPLAY:
             cached = self._cache.get(key)
             if cached is None:
-                _cache_stats.miss_replay += 1
-                _cache_stats.miss_keys.append(key[:16])
+                _cache_stats.count("miss_replay", key[:16])
                 raise LLMCacheMiss(
                     f"Cache miss in replay mode for key {key[:16]}... "
                     f"model={self._call_model(settings)!r} — "
                     f"Record fixtures first with LLM_CACHE_MODE=record"
                 )
-            _cache_stats.hit += 1
+            _cache_stats.count("hit")
             logger.debug("Cache HIT (replay): %s...", key[:16])
             return _deserialize_response(cached)
 
         # RECORD mode: check cache, fall back to API
         cached = self._cache.get(key)
         if cached is not None:
-            _cache_stats.hit += 1
+            _cache_stats.count("hit")
             logger.debug("Cache HIT (record): %s...", key[:16])
             return _deserialize_response(cached)
 
         logger.debug("Cache MISS (record): %s..., calling API", key[:16])
-        _cache_stats.miss_record += 1
+        _cache_stats.count("miss_record")
         response = await self._inner.get_chat_message_contents(
             chat_history=chat_history, settings=settings, **kwargs
         )
-        _cache_stats.live += 1
+        _cache_stats.count("live")
         _account_sk_usage(
             response, self._call_model(settings)
         )  # #2849 — live round-trip (record miss)
@@ -1302,13 +1367,13 @@ async def cached_raw_chat_completion(
     # before the key so it is part of the request's identity (R1227).
     kwargs = _apply_enable_thinking_to_raw_kwargs(kwargs, enable_thinking_override())
     if mode == OFF:
-        _cache_stats.live += 1
+        _cache_stats.count("live")
         response = await client.chat.completions.create(**kwargs)
         _account_raw_usage(response, kwargs.get("model"))  # #2849 — live round-trip
         return response
     cache = get_raw_cache()
     if cache is None:  # diskcache unavailable
-        _cache_stats.live += 1
+        _cache_stats.count("live")
         response = await client.chat.completions.create(**kwargs)
         _account_raw_usage(response, kwargs.get("model"))  # #2849 — live round-trip
         return response
@@ -1316,26 +1381,25 @@ async def cached_raw_chat_completion(
     if mode == REPLAY:
         cached = cache.get(key)
         if cached is None:
-            _cache_stats.miss_replay += 1
-            _cache_stats.miss_keys.append(key[:16])
+            _cache_stats.count("miss_replay", key[:16])
             raise LLMCacheMiss(
                 f"Raw cache miss in replay mode for key {key[:16]}... "
                 f"model={kwargs.get('model')!r} — "
                 f"Record fixtures first with LLM_CACHE_MODE=record"
             )
-        _cache_stats.hit += 1
+        _cache_stats.count("hit")
         logger.debug("Raw cache HIT (replay): %s...", key[:16])
         return _deserialize_chat_completion(cached)
     # Refresh replaces a rejected recording under the same request key.
     cached = None if cache_refresh else cache.get(key)
     if cached is not None:
-        _cache_stats.hit += 1
+        _cache_stats.count("hit")
         logger.debug("Raw cache HIT (record): %s...", key[:16])
         return _deserialize_chat_completion(cached)
     logger.debug("Raw cache MISS (record): %s..., calling API", key[:16])
-    _cache_stats.miss_record += 1
+    _cache_stats.count("miss_record")
     response = await client.chat.completions.create(**kwargs)
-    _cache_stats.live += 1
+    _cache_stats.count("live")
     _account_raw_usage(
         response, kwargs.get("model")
     )  # #2849 — live round-trip (record miss)
@@ -1376,13 +1440,13 @@ def cached_raw_chat_completion_sync(client: Any, **kwargs: Any) -> Any:
     )
     kwargs = _apply_enable_thinking_to_raw_kwargs(kwargs, enable_thinking_override())
     if mode == OFF:
-        _cache_stats.live += 1
+        _cache_stats.count("live")
         response = client.chat.completions.create(**kwargs)
         _account_raw_usage(response, kwargs.get("model"))  # #2849 — live round-trip
         return response
     cache = get_raw_cache()
     if cache is None:  # diskcache unavailable
-        _cache_stats.live += 1
+        _cache_stats.count("live")
         response = client.chat.completions.create(**kwargs)
         _account_raw_usage(response, kwargs.get("model"))  # #2849 — live round-trip
         return response
@@ -1390,26 +1454,25 @@ def cached_raw_chat_completion_sync(client: Any, **kwargs: Any) -> Any:
     if mode == REPLAY:
         cached = cache.get(key)
         if cached is None:
-            _cache_stats.miss_replay += 1
-            _cache_stats.miss_keys.append(key[:16])
+            _cache_stats.count("miss_replay", key[:16])
             raise LLMCacheMiss(
                 f"Raw cache miss (sync) in replay mode for key {key[:16]}... "
                 f"model={kwargs.get('model')!r} — "
                 f"Record fixtures first with LLM_CACHE_MODE=record"
             )
-        _cache_stats.hit += 1
+        _cache_stats.count("hit")
         logger.debug("Raw cache HIT (sync replay): %s...", key[:16])
         return _deserialize_chat_completion(cached)
     # RECORD mode
     cached = cache.get(key)
     if cached is not None:
-        _cache_stats.hit += 1
+        _cache_stats.count("hit")
         logger.debug("Raw cache HIT (sync record): %s...", key[:16])
         return _deserialize_chat_completion(cached)
     logger.debug("Raw cache MISS (sync record): %s..., calling API", key[:16])
-    _cache_stats.miss_record += 1
+    _cache_stats.count("miss_record")
     response = client.chat.completions.create(**kwargs)
-    _cache_stats.live += 1
+    _cache_stats.count("live")
     _account_raw_usage(
         response, kwargs.get("model")
     )  # #2849 — live round-trip (record miss)

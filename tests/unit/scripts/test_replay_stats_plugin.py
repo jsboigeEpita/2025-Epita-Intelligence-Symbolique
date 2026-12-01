@@ -43,6 +43,10 @@ def test_mid_session_reset_keeps_session_totals(
     monkeypatch.setenv("REPLAY_GATE", "1")
     out = tmp_path / "stats.json"
     monkeypatch.setenv("REPLAY_STATS_OUT", str(out))
+    # #3766 — the session's child-event directory stays under tmp_path.
+    monkeypatch.setenv(
+        replay_stats_plugin._CHILD_EVENTS_ROOT_ENV, str(tmp_path / "events")
+    )
 
     import argumentation_analysis.services.llm_cache as llm_cache
 
