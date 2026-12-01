@@ -1,0 +1,36 @@
+{
+  "key": "d008813cce19fa1000bec1ac712f565d6769a20f0d8315d4ac09ae56611f7547",
+  "value": {
+    "id": "msg_011ChbUPiJPNaHfuUXyGFFrg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"reformulation_utile\", \"located_redundancy\": \"Le point 1 (projection d'un déficit de 2,3 % du PIB d'ici 2030) est répété en substance dans la phrase « Par ailleurs, le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030 ». Cette seconde mention apporte cependant un élément nouveau : la critique des hypothèses de croissance optimistes de 1,8 % par an.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149429,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 913,
+      "prompt_tokens": 770,
+      "total_tokens": 1683,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

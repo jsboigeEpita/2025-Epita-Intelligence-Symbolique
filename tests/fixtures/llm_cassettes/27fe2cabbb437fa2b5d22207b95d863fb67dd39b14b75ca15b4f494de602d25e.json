@@ -1,0 +1,36 @@
+{
+  "key": "27fe2cabbb437fa2b5d22207b95d863fb67dd39b14b75ca15b4f494de602d25e",
+  "value": {
+    "id": "msg_011ChbUN1XfpDonWqNMiFSpu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise directement la justification réellement avancée par le Premier ministre (l'argument de comparaison internationale, cité textuellement) en lui opposant un défaut précis, l'absence de prise en compte des différences structurelles, sans déformer la position adverse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149404,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 443,
+      "prompt_tokens": 578,
+      "total_tokens": 1021,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

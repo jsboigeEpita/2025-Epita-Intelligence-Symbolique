@@ -1,0 +1,36 @@
+{
+  "key": "c54918254c30ab641c61fecab70a59cba952dc1d17221addf8db22f857917229",
+  "value": {
+    "id": "msg_011ChbVGkqbupVwEPKayzCcf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « les produits pharmaceutiques cachent les effets secondaires de leurs produits ». Verdict d'engagement : homme_de_paille. La réfutation ne s'attaque pas à la thèse adverse telle qu'elle est formulée, mais à une version déformée ou simplifiée de celle-ci, ce qui ne constitue pas une réfutation constructive.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150118,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 256,
+      "prompt_tokens": 398,
+      "total_tokens": 654,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "c2eced8d457dff11991c8437fe15b5e2c75dc8e04ce0a1ca7d73e9148b0a6b05",
+  "value": {
+    "id": "msg_011ChbUmpGB4XR1T6bSa58JA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Obstacles localisés : (1) « la somme » renvoie à un montant jamais indiqué dans le texte ; (2) « les deux publics » renvoie à des publics jamais nommés (lecteurs du fonds livre et usa[ge]…). Ces anaphores sont identifiées comme opaques à l'étape 1, et le texte ne fournit pas leurs référents. Le verdict d'étape 2 (« résolvable_contexte ») est en contradiction avec cette description : une résolution par contexte supposerait que les référents figurent ailleurs dans le texte, ce qui n'est pas le cas. Le sens reste donc partiellement reconstructible par inférence (par exemple à partir de « fonds livre »), mais non établi. Score retenu : 0.2 (obstacle opaque identifié, sens partiellement reconstructible). Le score 0.5 correspondant au verdict d'étape 2 ne tient pas au vu des obstacles décrits.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 985,
+      "prompt_tokens": 430,
+      "total_tokens": 1415,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

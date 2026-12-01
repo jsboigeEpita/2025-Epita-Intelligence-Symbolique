@@ -1,0 +1,36 @@
+{
+  "key": "7fb42abf71d2d47120b8e860aff97a5d37757d82f3c2b5eaf35077dee502f56c",
+  "value": {
+    "id": "msg_011ChbURC9DtoQZNDWgBxSBR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que l'argument soit un appel à l'émotion ne suffit pas à établir qu'il détourne le débat des questions techniques de financement : ce lien repose sur une généralisation implicite non explicitée et non démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149447,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 447,
+      "prompt_tokens": 645,
+      "total_tokens": 1092,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "65d16f9177c32d80d8bc8d704fceaf7f654eed6fb11fe309ca26b7204824bffc",
+  "value": {
+    "id": "msg_011ChbUMMDZojEaZ89yDdwCb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"De plus, affirmer que « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur classique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149395,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 430,
+      "prompt_tokens": 708,
+      "total_tokens": 1138,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

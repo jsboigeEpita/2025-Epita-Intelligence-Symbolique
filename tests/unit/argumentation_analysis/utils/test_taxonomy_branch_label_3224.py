@@ -38,13 +38,13 @@ class TestTheChainNamesTheCategory:
         chain = taxonomy_chain("5.1")
         assert chain is not None
         assert len(chain) == 2
-        assert chain[-1] == "Définition biaisée"
+        assert chain[-1] == "Définition inexacte"  # renamed upstream (#3764)
 
     def test_a_deep_path_is_capped_at_root_branch_leaf(self):
         chain = taxonomy_chain("6.1.1.1.1.2")
         assert chain == [
             "Tricherie",
-            "Présentation trompeuse des faits",
+            "Arranger les faits",
             "Exagération",
         ]
 
@@ -136,18 +136,19 @@ class TestTheDistinctivenessBarIsTheTaxonomysOwn:
     """#3224 rework — a node token names a category only when it is rare
     among the taxonomy's own node names. The bar is a document frequency
     over the file, not an enumerated stoplist: measured over the 1 408
-    ``text_fr`` names, 1 535 of 1 573 tokens sit at df ≤ 5 and seven spikes
-    stand alone above (appel 125, effet 86, sophisme 76, biais 58,
-    argument 44, erreur 21, question 13) — structural vocabulary, not
-    category names."""
+    ``text_fr`` names, 1 536 of 1 575 tokens sit at df ≤ 5 and eight spikes
+    stand alone above (appel 123, effet 86, sophisme 79, biais 58,
+    argument 46, erreur 21, preuve 18, question 13) — structural vocabulary,
+    not category names. Figures re-measured on the #3764 resync (upstream
+    32886e80)."""
 
     def test_the_true_positives_carrier_stays_at_or_below_the_bar(self):
-        for token, df in (("causalité", 5), ("généralisation", 5), ("dilemme", 1)):
+        for token, df in (("causalité", 5), ("généralisation", 4), ("dilemme", 1)):
             assert taxonomy_token_df(token) == df
             assert df <= DISTINCTIVE_NODE_DF_MAX
 
     def test_the_class_word_is_above_the_bar(self):
-        assert taxonomy_token_df("sophisme") == 76
+        assert taxonomy_token_df("sophisme") == 79
         assert taxonomy_token_df("sophisme") > DISTINCTIVE_NODE_DF_MAX
         for token in ("appel", "effet", "biais", "argument", "erreur", "question"):
             assert taxonomy_token_df(token) > DISTINCTIVE_NODE_DF_MAX

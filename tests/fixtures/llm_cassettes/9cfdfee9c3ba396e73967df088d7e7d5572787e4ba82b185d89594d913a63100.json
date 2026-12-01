@@ -1,0 +1,36 @@
+{
+  "key": "9cfdfee9c3ba396e73967df088d7e7d5572787e4ba82b185d89594d913a63100",
+  "value": {
+    "id": "msg_011ChbVGnUaweUzsitiVxHjK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses établissent l'efficacité des vaccins (éradication de la variole, réduction de la polio), mais l'efficacité n'implique pas l'absence de dangers, et le fait que les opposants ignorent la recherche ne prouve pas que leur thèse est fausse, si bien que la conclusion sur l'innocuité ne découle pas directement des prémisses.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150120,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 604,
+      "prompt_tokens": 722,
+      "total_tokens": 1326,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "bc292e28585df7ce8371bd81b10d464f6842edd0f48537d0c0fad8510b5d0bbf",
+  "value": {
+    "id": "msg_011ChbVQUkx916fK4ABzHuUw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Réduire le risque d'erreur judiciaire ne l'élimine pas, et l'effet dissuasif allégué n'est pas démontré, donc aucune de ces prémisses n'établit à elle seule que la peine de mort est justifiée sans une prémisse supplémentaire sur l'acceptabilité du risque résiduel et sur l'efficacité comparée de la dissuasion.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150225,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 582,
+      "prompt_tokens": 708,
+      "total_tokens": 1290,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

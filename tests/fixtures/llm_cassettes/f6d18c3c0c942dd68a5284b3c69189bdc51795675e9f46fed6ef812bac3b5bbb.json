@@ -1,0 +1,36 @@
+{
+  "key": "f6d18c3c0c942dd68a5284b3c69189bdc51795675e9f46fed6ef812bac3b5bbb",
+  "value": {
+    "id": "msg_011ChbUP7655fePGs36emzc9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse = « Travailler plus longtemps relève de l'ordre naturel des choses (« dans l'ordre des choses »). » ; conclusion = « Travailler plus longtemps est une évidence qui ne nécessite pas de justification. » Verdict de structure : saut_logique. Le passage de la prémisse (appartenir à l'ordre naturel) à la conclusion (être une évidence dispensée de justification) n'est pas inféré : la conclusion ne découle pas de la prémisse, ce qui correspond au score 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149418,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 458,
+      "prompt_tokens": 432,
+      "total_tokens": 890,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

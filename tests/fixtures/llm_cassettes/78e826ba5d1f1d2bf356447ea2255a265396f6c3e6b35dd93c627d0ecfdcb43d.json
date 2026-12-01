@@ -1,0 +1,36 @@
+{
+  "key": "78e826ba5d1f1d2bf356447ea2255a265396f6c3e6b35dd93c627d0ecfdcb43d",
+  "value": {
+    "id": "msg_011ChbUPRNuKXN8QxpwB78op",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement affirme que travailler plus longtemps relève de l'ordre naturel des choses, donc d'une évidence qui ne nécessite pas de justification.\\n2. L'affirmation selon laquelle « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur.\\n3. Les syndicats accusent le gouvernement d'utiliser un sophisme naturaliste en présentant le report de l'âge de départ comme « dans l'ordre des choses ».\\n4. La projection d'un déficit à 2,3 % du PIB en 2030 repose sur des hypothèses de croissance optimistes de 1,8 % par an.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149425,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 883,
+      "prompt_tokens": 513,
+      "total_tokens": 1396,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

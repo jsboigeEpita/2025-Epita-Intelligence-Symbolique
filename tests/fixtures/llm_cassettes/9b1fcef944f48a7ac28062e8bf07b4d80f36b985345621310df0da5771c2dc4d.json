@@ -1,0 +1,36 @@
+{
+  "key": "9b1fcef944f48a7ac28062e8bf07b4d80f36b985345621310df0da5771c2dc4d",
+  "value": {
+    "id": "msg_011ChbVXx7SKrGxGDmBFnUDB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : la crise climatique serait minimisée, l'impact des activités humaines étant surestimé ou négligeable, et cette position reposerait sur des données sélectives. Verdict d'engagement : engagement_réel, la réfutation s'attaque directement à cette thèse adverse et non à une caricature de celle-ci.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150326,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 369,
+      "prompt_tokens": 438,
+      "total_tokens": 807,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

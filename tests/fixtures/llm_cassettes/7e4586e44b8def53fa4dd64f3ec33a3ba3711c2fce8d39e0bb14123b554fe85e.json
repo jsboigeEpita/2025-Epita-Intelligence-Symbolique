@@ -1,0 +1,36 @@
+{
+  "key": "7e4586e44b8def53fa4dd64f3ec33a3ba3711c2fce8d39e0bb14123b554fe85e",
+  "value": {
+    "id": "msg_011ChbVGSV3uLhnam35ckaDL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : les vaccins sont dangereux (thèse de ceux qui affirment que les vaccins sont dangereux). Verdict d'engagement : non_sequitur. La réfutation proposée ne répond pas à la thèse adverse : sa conclusion ne découle pas de ses prémisses, et elle ne constitue donc ni un engagement réel avec la position adverse ni une réfutation constructive.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150114,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 247,
+      "prompt_tokens": 406,
+      "total_tokens": 653,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

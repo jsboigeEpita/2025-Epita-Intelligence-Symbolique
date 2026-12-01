@@ -1,0 +1,36 @@
+{
+  "key": "1f6d3edc1b838542a9fcb4af5347f851e020759ef6eee568b2310a78f1ab913a",
+  "value": {
+    "id": "msg_011ChbVP2g2n26NNdXeHCAzC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le pronom « Elle » n'a pas d'antécédent explicite, mais le contexte (l'objection de l'erreur judiciaire, la dissuasion contre les crimes les plus graves, les criminels « irrécupérables ») permet d'inférer sans ambiguïté que le sujet est la peine de mort.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150204,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 406,
+      "prompt_tokens": 616,
+      "total_tokens": 1022,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "d5ac44c66a2211c0b93b4102c551de7f9879aa0c55c5870c9ce901ee6432e6c5",
+  "value": {
+    "id": "msg_011ChbVYN7Ko6Wp2kG4gt2aJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Étape 1 : le point 1 énonce que le changement climatique est une réalité scientifique incontestable, base de toute la position défendue. Le point 2 indique que les mesures de température globale montrent une hausse de 1 (texte tronqué). Redondances localisées : le point 1 est énoncé deux fois sous forme de reformulation, sans apport nouveau, ce qui correspond au verdict de redondance sémantique. Les points distincts restent peu nombreux et la reprise n'éclaircit pas l'argument. Le texte fourni est incomplet, donc l'évaluation ne porte pas sur l'ensemble de l'argumentation.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150332,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 679,
+      "prompt_tokens": 428,
+      "total_tokens": 1107,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

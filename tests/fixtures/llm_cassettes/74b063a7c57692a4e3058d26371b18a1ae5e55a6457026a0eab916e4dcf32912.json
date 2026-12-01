@@ -1,0 +1,36 @@
+{
+  "key": "74b063a7c57692a4e3058d26371b18a1ae5e55a6457026a0eab916e4dcf32912",
+  "value": {
+    "id": "msg_011ChbVGACGEAsziyXNoZanB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Les prémisses citent deux effets concrets et documentés de la vaccination (éradication de la variole, forte réduction de la polio), ce qui soutient de façon inductive et plausible la conclusion sur l'importance des vaccins pour la santé publique, même si le passage de « efficaces » à « indispensables » reste une généralisation un peu forte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150111,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 432,
+      "prompt_tokens": 588,
+      "total_tokens": 1020,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "b20d0b3e2f82af93f6420837c66d6fb8a43f88db2242a651202bc9302c07a89f",
+  "value": {
+    "id": "msg_011ChbVQx41vq6bL88iNb5ht",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Cependant, il faut reconnaitre que la peine de mort est irreversible, ce qui rend toute erreur fatale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150230,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 478,
+      "prompt_tokens": 618,
+      "total_tokens": 1096,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "e74c596543f99b8d943b204702bf009bf91adea501b3b13d5a9babf6377a0bac",
+  "value": {
+    "id": "msg_011ChbVYKbWWTfz2dQ3K5WQV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La conclusion reprend quasiment la prémisse (l'unanimité sur l'« impact » implique un « rôle » des activités humaines), donc l'inférence tient formellement, mais elle est redondante et repose sur un argument d'autorité défaisable plutôt que sur une preuve indépendante.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150333,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 896,
+      "prompt_tokens": 684,
+      "total_tokens": 1580,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "key": "1368e2341ce1f440a8a0285912df65ccdeaa1ca087324bc6ae5f08c2153d53dd",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "{\"fallacy_name\": \"Preuve par assertion\", \"taxonomy_pk\": \"1297\", \"explanation\": \"Le président qualifie la politique économique de « succès incontestable » sans appuyer ce jugement sur aucune donnée ni argument. L'affirmation tient lieu de preuve et ferme la discussion en présentant le point comme indiscutable. Le texte rapporte cette position comme celle du président.\", \"confidence\": 0.55, \"move_author\": \"reported\", \"move_author_label\": \"le président\", \"register_test\": \"proportionate\"}",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChbUZbvCAyhvAqrzk65hA",
+        "created": 1796149562,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29651,
+          "prompt_tokens_details": null,
+          "completion_tokens": 651,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

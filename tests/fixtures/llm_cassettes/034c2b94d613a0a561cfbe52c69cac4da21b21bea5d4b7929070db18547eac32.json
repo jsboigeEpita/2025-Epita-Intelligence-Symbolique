@@ -1,0 +1,36 @@
+{
+  "key": "034c2b94d613a0a561cfbe52c69cac4da21b21bea5d4b7929070db18547eac32",
+  "value": {
+    "id": "msg_011ChbVPojw715Qr2xq6DSra",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée (étape 1) : le système judiciaire peut se tromper, ce qui implique un risque d'exécuter un innocent. Verdict d'engagement (étape 2) : engagement_réel. Structure démontrée : la thèse adverse est identifiée et la réfutation s'engage réellement sur elle, selon le verdict de l'étape 2. Le texte de la réfutation elle-même n'était pas fourni ; le score repose uniquement sur ces deux étapes.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150215,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 493,
+      "prompt_tokens": 405,
+      "total_tokens": 898,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

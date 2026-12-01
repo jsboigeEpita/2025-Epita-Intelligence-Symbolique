@@ -1,0 +1,36 @@
+{
+  "key": "3099fa1613c5b796c440e754891a55f383ff03586299ddbad0df727feaa8135b",
+  "value": {
+    "id": "msg_011ChbVPD3N9CL2xCuUWAC8G",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La peine de mort est une sanction nécessaire dans certains cas extrêmes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150207,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 208,
+      "prompt_tokens": 443,
+      "total_tokens": 651,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "23a80b33539cdfb681adb6fe4a12718294ac91a280ce2913f73bff665f7e9628",
+  "value": {
+    "id": "msg_011ChbUMB3PnGLPqtPBJ1MS8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le « sophisme naturaliste » est expliqué par le contexte, puisque les syndicats l'attribuent au gouvernement qui présente un choix social (travailler plus longtemps) comme un fait naturel, et « le système » renvoie implicitement au système de retraites, dont il est question tout au long de l'argument.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149392,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 715,
+      "total_tokens": 1169,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

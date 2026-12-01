@@ -1,0 +1,36 @@
+{
+  "key": "462a9994d2f0717cfd0b2890af4739f72aa49ba6e5c7eb14c961d419708e0e10",
+  "value": {
+    "id": "msg_011ChbVPpAEH5mDzEERz3Hhb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le système judiciaire peut se tromper et condamner des innocents, ce qui rend inacceptable l'application de la peine de mort (risque d'erreur judiciaire irréversible).\", \"main_thesis\": \"La peine de mort est justifiée pour les crimes les plus graves, comme le meurtre de masse, car elle a un effet dissuasif et protège la société de criminels irrécupérables, et le risque d'erreur judiciaire est considérablement réduit par les progrès de l'ADN.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150215,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 600,
+      "prompt_tokens": 500,
+      "total_tokens": 1100,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test5)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque du domaine\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une proposition universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). La phrase « Test mémoire numéro 5 » désigne un test particulier, nommé ici par la constante test5, et on affirme qu'il est un test, d'où Test(test5). On obtient ainsi Test(test5) et, par instanciation de la formule universelle, Important(test5).\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\"forall X: (Test(X) => Important(X))\", \"Test(test5)\"],\n    \"predicates\": {\"Test\": \"est un test\", \"Important\": \"est important\"},\n    \"variables\": {\"X\": \"thing\"},\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test alors X est important, d'où forall X: (Test(X) => Important(X)). Le titre « Test mémoire numéro 5 » désigne un test particulier, qu'on représente par la constante test5 et qu'on affirme être un test : Test(test5). Cette seconde formule est une interprétation du titre : si le titre n'est pas considéré comme une affirmation, on peut se limiter à la première formule.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbKtAPkp23zyHWDBLTvk",
-        "created": 1796142732,
+        "id": "msg_011ChbUtm3eBBLqJBpt7QfF7",
+        "created": 1796149822,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 588,
+          "completion_tokens": 686,
           "completion_tokens_details": null
         }
       }

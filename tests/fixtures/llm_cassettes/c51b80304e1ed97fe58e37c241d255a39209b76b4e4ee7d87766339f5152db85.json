@@ -1,0 +1,36 @@
+{
+  "key": "c51b80304e1ed97fe58e37c241d255a39209b76b4e4ee7d87766339f5152db85",
+  "value": {
+    "id": "msg_011ChbVZvaxt12PmNhZA3sBA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) la vitesse du changement climatique actuel est sans précédent, réponse à l'objection selon laquelle le climat a toujours changé ; (2) les mesures de température globale montrent une hausse de 1,1 °C depuis l'ère préindustrielle, texte tronqué dans l'entrée. Le point 1 et le point 2 portent sur des aspects différents (vitesse du changement vs. amplitude mesurée), donc aucune redondance n'est démontrable entre eux. Le verdict fourni indique une « redondance_sémantique », mais le point 2 est incomplet et les reprises éventuelles ne sont pas localisables. Score intermédiaire : quelques reprises possibles, à vérifier sur le texte complet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150354,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 697,
+      "prompt_tokens": 435,
+      "total_tokens": 1132,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

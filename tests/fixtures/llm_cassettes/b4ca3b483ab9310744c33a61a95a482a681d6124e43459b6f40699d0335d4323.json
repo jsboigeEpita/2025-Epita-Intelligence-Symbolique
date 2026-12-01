@@ -1,0 +1,36 @@
+{
+  "key": "b4ca3b483ab9310744c33a61a95a482a681d6124e43459b6f40699d0335d4323",
+  "value": {
+    "id": "msg_011ChbVXNEyyfehwU51tW49u",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la position des minimisateurs de la crise climatique est discréditée, car ils s'appuient sur des données sélectives. Digression localisée : la phrase affirmant que la transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme n'éclaire pas le discrédit des minimisateurs et introduit un autre argument. Le reste de l'argumentation reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150317,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 305,
+      "prompt_tokens": 466,
+      "total_tokens": 771,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

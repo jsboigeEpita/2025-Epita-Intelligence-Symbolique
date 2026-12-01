@@ -1,0 +1,36 @@
+{
+  "key": "6fa8b60ecd4ae012663ffcf291db8deefe57f7d8bcfd3d75c494159f0d13b9d8",
+  "value": {
+    "id": "msg_011ChbUNRLed1wAyk3FHcvLC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que tous les pays européens ont déjà réalisé la réforme n'implique pas logiquement qu'elle soit nécessaire ici : il manque une prémisse sur la comparabilité des situations, ce qui rend la conclusion non déductible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149408,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 285,
+      "prompt_tokens": 676,
+      "total_tokens": 961,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "30791a4a38706044eeee1c79548a9853e5481303e5093026dfd329e248bd2f44",
+  "value": {
+    "id": "msg_011ChbUxawYUGWPXzRKZzmWa",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'argument reprend deux fois la même description de l'option B (matériel pédagogique, échiquiers usés) et de l'option A (tournoi, buffet, prix, 2000 euros), la seconde occurrence étant identique à la première. Les points 1 (visibilité) et 2 (recrutement) apportent chacun un effet distinct et ne sont pas redondants.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149875,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 930,
+      "prompt_tokens": 799,
+      "total_tokens": 1729,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

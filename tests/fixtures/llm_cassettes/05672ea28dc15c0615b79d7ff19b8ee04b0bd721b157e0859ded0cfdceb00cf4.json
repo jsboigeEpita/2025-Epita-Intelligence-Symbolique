@@ -1,0 +1,36 @@
+{
+  "key": "05672ea28dc15c0615b79d7ff19b8ee04b0bd721b157e0859ded0cfdceb00cf4",
+  "value": {
+    "id": "msg_011ChbVGgwCvSQq3SrH1sA2L",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Les preuves d'efficacité contre la variole et la polio soutiennent raisonnablement la conclusion sur l'importance des vaccins pour la santé publique, même si le mot « indispensables » généralise au-delà de ces deux cas.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150119,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 592,
+      "prompt_tokens": 665,
+      "total_tokens": 1257,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "b69ae1f488ded288bd1ca223b14fcdf3d6dbf6c1711adab5816a9fc9bea4103a",
+  "value": {
+    "id": "msg_011ChbVHegJphMZ9rxF27XX5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Structure : 2 points identifiés (texte tronqué). Point 1 : critique de la thèse de la dangerosité des vaccins, qui ignore les décennies de recherche clinique. Point 2 : les études scientifiques montrent l'éradication de la variole et la réduction notable d'autres maladies. Redondance localisée : les deux points reposent sur le même appui (la recherche scientifique/clinique) et se recoupent en substance. Le point 2 ajoute toutefois une preuve concrète (éradication de la variole), ce qui fait progresser l'argument du rejet de la thèse vers une démonstration d'efficacité. Verdict de l'étape 2 : redondance sémantique, mais limitée à un seul recouvrement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150133,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 697,
+      "prompt_tokens": 437,
+      "total_tokens": 1134,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

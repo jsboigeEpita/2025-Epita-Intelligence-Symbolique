@@ -1,0 +1,36 @@
+{
+  "key": "691d5f4b5afd4a3c4f8888b778722fa4cbc6f21c3a50f1d87a63f12bfc4dafad",
+  "value": {
+    "id": "msg_011ChbVHAWu2yo2Bmypihjia",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les études scientifiques établissent l'efficacité des vaccins (la vaccination a éradiqué la variole et réduit considérablement la polio ; les deux phrases correspondantes forment un seul point).\\n2. Les vaccins sont indispensables pour la santé publique.\\n3. Les personnes qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150125,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 405,
+      "total_tokens": 899,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

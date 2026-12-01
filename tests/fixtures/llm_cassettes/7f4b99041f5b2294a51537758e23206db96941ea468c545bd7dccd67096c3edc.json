@@ -1,0 +1,36 @@
+{
+  "key": "7f4b99041f5b2294a51537758e23206db96941ea468c545bd7dccd67096c3edc",
+  "value": {
+    "id": "msg_011ChbVYVGw4TGbFgpRZoFY9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « La transition énergétique est nécessaire et avantageuse économiquement à long terme » → conclusion « La transition énergétique justifie de la mener ». Verdict de structure : progression_logique. La conclusion découle des prémisses par une inférence directe : si la transition est nécessaire et économiquement avantageuse à long terme, elle est justifiée. La structure prémisse→conclusion est donc pleine.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150332,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 392,
+      "prompt_tokens": 406,
+      "total_tokens": 798,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

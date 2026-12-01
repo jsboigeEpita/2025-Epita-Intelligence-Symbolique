@@ -1,0 +1,36 @@
+{
+  "key": "8ac5bae6784b00b5fcae172450fe661acfb2858fbfbae327ee9cdd03737cb70d",
+  "value": {
+    "id": "msg_011ChbUxA7Z7YPCp685o7Di2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Option A : le tournoi inter-villes avec buffet et prix (2000 euros) augmentera la visibilité du club et recrutera de nouveaux membres. Option B : les … » ; conclusion = « Deux propositions concurrentes sont justifiées chacune par une raison propre (visibilité et recrutement pour A, remplace… » (texte tronqué). Verdict de structure : énumération_sans_lien. Les deux propositions sont juxtaposées sans inférence reliant prémisses et conclusion ni connecteur logique entre elles : il s'agit d'une énumération de points non reliés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149867,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 501,
+      "prompt_tokens": 471,
+      "total_tokens": 972,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

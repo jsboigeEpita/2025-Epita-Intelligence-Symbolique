@@ -1,0 +1,36 @@
+{
+  "key": "52ba4d4b557cab0520c97b057ca9760bf460934cdb2e61d76987371db0fcd435",
+  "value": {
+    "id": "msg_011ChbUPzDbjmbAPhqfUDkcy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement de la réforme. Digression localisée : la phrase « L'opposition dénonce un homme de paille : personne n'a proposé de supprimer les retraites, seulement de les réformer différemment. » porte sur la caricature de la position adverse, une question distincte de la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149430,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 337,
+      "prompt_tokens": 462,
+      "total_tokens": 799,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

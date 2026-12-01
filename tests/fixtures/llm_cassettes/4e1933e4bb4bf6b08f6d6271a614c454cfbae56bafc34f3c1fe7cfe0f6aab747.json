@@ -1,0 +1,36 @@
+{
+  "key": "4e1933e4bb4bf6b08f6d6271a614c454cfbae56bafc34f3c1fe7cfe0f6aab747",
+  "value": {
+    "id": "msg_011ChbUMKSuQdtd6RaDgvKCJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : jargon technique non défini. Le terme « sophisme naturaliste », spécialisé en théorie de l'argumentation, n'est pas expliqué, et les termes « argument d'autorité » et « appel à la » (liste d'obstacles tronquée) relèvent du même registre. Verdict d'opacité : résolvable_contexte. L'obstacle est résolvable par le contexte et le sens reste globalement accessible, d'où une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149394,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 396,
+      "prompt_tokens": 429,
+      "total_tokens": 825,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

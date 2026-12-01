@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Hypothèse :** Le sénateur veut augmenter les subventions aux écoles publiques, mais l'auteur du texte juge cette proposition mauvaise parce qu'elle ne prévoit aucun contrôle de l'usage des fonds. Il estime que tout financement public devrait être lié à des exigences de résultats et de responsabilité.\n\n**Version testable :** Si les subventions à l'éducation sont assorties de mécanismes d'évaluation et de reddition de comptes, alors les résultats scolaires s'améliorent davantage que lorsque les fonds sont versés sans conditions.\n\nSi vous me donnez la situation complète ou la question exacte, je peux affiner l'hypothèse.",
+      "content": "**Hypothèse principale :**\n« Si le financement des écoles publiques est augmenté sans mécanismes de reddition de comptes (objectifs de résultats, évaluation et contrôle de l'utilisation des fonds), alors l'augmentation des dépenses n'entraînera pas d'amélioration proportionnelle des résultats scolaires. »\n\n**Variables :**\n- **Variable indépendante :** le niveau de financement et la présence ou l'absence de conditions de responsabilisation.\n- **Variable dépendante :** les résultats scolaires (taux de réussite, évaluations standardisées, taux d'abandon).\n\n**Hypothèse alternative (à tester en parallèle) :**\n« Si le financement est accompagné de mécanismes de responsabilisation, alors les fonds supplémentaires amélioreront davantage les résultats scolaires que dans le cas d'un financement sans conditions. »\n\n**Remarque :** l'indice contient un jugement de valeur (« une idée terrible »). Une bonne hypothèse doit rester neutre et vérifiable, c'est pourquoi elle se concentre sur un lien mesurable entre financement, responsabilisation et résultats, plutôt que sur l'opinion du sénateur.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbL3HEmppyG7HPt8f4P4",
-        "created": 1796142856,
+        "id": "msg_011ChbV4ETQgpNywJjYY4H1p",
+        "created": 1796149951,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 77,
           "prompt_tokens_details": null,
-          "completion_tokens": 622,
+          "completion_tokens": 800,
           "completion_tokens_details": null
         }
       }

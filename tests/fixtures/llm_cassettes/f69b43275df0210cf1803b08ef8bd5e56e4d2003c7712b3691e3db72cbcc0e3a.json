@@ -1,0 +1,36 @@
+{
+  "key": "f69b43275df0210cf1803b08ef8bd5e56e4d2003c7712b3691e3db72cbcc0e3a",
+  "value": {
+    "id": "msg_011ChbUPqtnbmtJU2whUT7SF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149429,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 489,
+      "prompt_tokens": 777,
+      "total_tokens": 1266,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

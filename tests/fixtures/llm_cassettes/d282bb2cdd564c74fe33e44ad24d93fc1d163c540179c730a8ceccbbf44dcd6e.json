@@ -1,0 +1,36 @@
+{
+  "key": "d282bb2cdd564c74fe33e44ad24d93fc1d163c540179c730a8ceccbbf44dcd6e",
+  "value": {
+    "id": "msg_011ChbVR8yr5K7iYpWn2Lwag",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « la peine de mort est irréversible, ce qui rend toute erreur fatale » apparaît deux fois, dans la concession initiale et dans la phrase introduite par « Cependant, il faut reconnaître que… ». Le contenu est identique, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150235,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 667,
+      "prompt_tokens": 679,
+      "total_tokens": 1346,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

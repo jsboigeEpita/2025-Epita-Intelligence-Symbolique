@@ -1,0 +1,36 @@
+{
+  "key": "43866ff224a13f0f693a9d01a00adba9d0e038bfa29f60f41a234bacdcc3be56",
+  "value": {
+    "id": "msg_011ChbUPa71kTWU2KAhJ2QJS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'opposition n'a jamais proposé de supprimer les retraites, seulement de les réformer autrement; attribuer cette position au camp adverse est une déformation (homme de paille).\", \"digressions\": \"1) « le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an » : sujet différent (prévisions budgétaires), sans lien avec la thèse sur la déformation de la position de l'opposition. 2) « le recours à l'argument « pensez à vos enfants » constitue un appel à l'émotion qui détourne le débat des questions techniques de financement » : critique d'un autre argument, hors du sujet de la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149426,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 736,
+      "prompt_tokens": 550,
+      "total_tokens": 1286,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

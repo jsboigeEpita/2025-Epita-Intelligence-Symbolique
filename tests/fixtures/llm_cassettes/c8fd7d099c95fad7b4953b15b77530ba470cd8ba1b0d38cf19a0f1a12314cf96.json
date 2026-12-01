@@ -1,0 +1,36 @@
+{
+  "key": "c8fd7d099c95fad7b4953b15b77530ba470cd8ba1b0d38cf19a0f1a12314cf96",
+  "value": {
+    "id": "msg_011ChbVG286egiTotdvFSDQM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Les vaccins ne sont pas dangereux : affirmer le contraire revient à ignorer les décennies de recherche clinique. » Aucune digression identifiée. Toutes les propositions servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150108,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 193,
+      "prompt_tokens": 392,
+      "total_tokens": 585,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

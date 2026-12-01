@@ -1,0 +1,36 @@
+{
+  "key": "967c8f42f9469be197a9127c2aa5bbe3d9867d3242b94636dc753ad6722ec9e2",
+  "value": {
+    "id": "msg_011ChbVGuqb7HGnvUCBA4Lwh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses = « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio ; les personnes qui affirment que les v… » (prémisse tronquée) ; conclusion = « Les vaccins sont indispensables pour la santé publique. » Verdict de structure : progression_logique. Une inférence est présente : des preuves d'efficacité (éradication de la variole, réduction de la polio) mènent à une conclusion sur l'importance des vaccins pour la santé publique. Elle reste imparfaite : « indispensables » dépasse ce que démontrent les exemples cités, et la prémisse finale est incomplète.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150121,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 508,
+      "prompt_tokens": 436,
+      "total_tokens": 944,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "18e8d7dc70b5802c8237c8da194eac98e125c8451ab8547acc73deff80143308",
+  "value": {
+    "id": "msg_011ChbVR8FSccWLmGGYLmWrp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le coût des appels et procédures est souvent supérieur à celui de l'emprisonnement à vie. Digression localisée (une seule proposition) : « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » Cette proposition introduit un argument distinct (irréversibilité et risque d'erreur judiciaire) qui ne soutient pas directement la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150232,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 402,
+      "prompt_tokens": 458,
+      "total_tokens": 860,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

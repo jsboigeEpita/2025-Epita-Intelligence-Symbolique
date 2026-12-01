@@ -1,14 +1,14 @@
 {
   "key": "9389e352184bd34d9a72bbd599bb7d1e6ec81de7b71d4c875dfbb340d7e5eece",
   "value": {
-    "id": "msg_011ChbKX3f7bSFMEsCjpWQ3g",
+    "id": "msg_011ChbUWjGNpJKs763HhjSWa",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"Shines(soleil)\"], \"predicates\": {\"Shines\": [\"Thing\"]}, \"sorts\": {\"Thing\": [\"soleil\"]}, \"constants\": {\"soleil\": \"the sun (le soleil, French)\"}, \"confidence\": 0.85}",
+          "content": "{\"formulas\": [\"Shines(sun)\"], \"predicates\": {\"Shines\": [\"Thing\"]}, \"sorts\": {\"Thing\": [\"sun\"]}, \"constants\": {\"sun\": \"le soleil (the sun)\"}, \"confidence\": 0.9}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796142443,
+    "created": 1796149521,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 95,
+      "completion_tokens": 90,
       "prompt_tokens": 456,
-      "total_tokens": 551,
+      "total_tokens": 546,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

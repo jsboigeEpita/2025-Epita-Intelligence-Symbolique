@@ -1,0 +1,36 @@
+{
+  "key": "a3304cf5663c02ebee732f589849f043316a97d8d88c61df52e0eb8b8a9b464b",
+  "value": {
+    "id": "msg_011ChbVHvDSbdUfyCjJuRFpP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) la thèse selon laquelle l'industrie pharmaceutique cache les effets secondaires est présentée comme une théorie du complot sans fondement ; (2) les affirmations sur la dangerosité des vaccins ignorent des décennies de recherche clinique ; (3) des taux de vaccination élevés protègent (texte tronqué). Redondance localisée : les points 1 et 2 reprennent en substance la même idée, à savoir que les inquiétudes de sécurité vaccinale sont infondées, en s'appuyant sur le rejet de la recherche clinique. Le verdict sémantique confirme ce chevauchement. Le point 3 apporte une idée nouvelle. La reprise est limitée et ne détruit pas la progression de l'argument, mais l'argument visible ne couvre pas entièrement le texte, la suite n'étant pas disponible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150137,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 764,
+      "prompt_tokens": 441,
+      "total_tokens": 1205,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

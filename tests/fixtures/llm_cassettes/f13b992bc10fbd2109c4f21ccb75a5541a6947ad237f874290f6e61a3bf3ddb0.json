@@ -1,0 +1,36 @@
+{
+  "key": "f13b992bc10fbd2109c4f21ccb75a5541a6947ad237f874290f6e61a3bf3ddb0",
+  "value": {
+    "id": "msg_011ChbVX24Hb17g8nVeVniez",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"La position de ceux qui minimisent la crise climatique est discréditée, car ils utilisent des données sélectives pour l'appuyer.\", \"digressions\": \"La phrase « La transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme. » ne sert pas la thèse sur le discrédit des minimisateurs : elle introduit un autre sujet (politique énergétique et économie). La citation initiale répète la première phrase de l'argument et n'ajoute aucune proposition nouvelle.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150313,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 527,
+      "prompt_tokens": 462,
+      "total_tokens": 989,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

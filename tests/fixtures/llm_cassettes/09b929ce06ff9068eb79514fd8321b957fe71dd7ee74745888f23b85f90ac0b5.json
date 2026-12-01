@@ -1,0 +1,36 @@
+{
+  "key": "09b929ce06ff9068eb79514fd8321b957fe71dd7ee74745888f23b85f90ac0b5",
+  "value": {
+    "id": "msg_011ChbVQmhgGMfsxy3J2aAky",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le coût des appels et procédures est souvent supérieur à celui de l'emprisonnement à vie.\", \"digressions\": \"« Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » Cette proposition introduit un argument distinct (l'irréversibilité et le risque d'erreur judiciaire), qui ne sert pas la thèse économique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150228,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 557,
+      "prompt_tokens": 411,
+      "total_tokens": 968,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

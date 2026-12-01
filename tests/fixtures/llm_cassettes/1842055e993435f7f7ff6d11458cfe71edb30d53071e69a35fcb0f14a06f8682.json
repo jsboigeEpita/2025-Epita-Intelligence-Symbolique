@@ -1,0 +1,36 @@
+{
+  "key": "1842055e993435f7f7ff6d11458cfe71edb30d53071e69a35fcb0f14a06f8682",
+  "value": {
+    "id": "msg_011ChbUS4cpaChxBY5HdJ2Sb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Deux points visibles et distincts : (1) les défenseurs de la réforme invoquent l'argument « pensez à vos enfants » ; (2) l'opposition dénonce un homme de paille, puisque personne n'a proposé de supprimer les retraites, seulement de les réformer autrement. Ces deux points portent sur des idées différentes (appel émotionnel en faveur de la réforme versus critique de la caricature adverse), sans reprise en substance. Le point 3 est tronqué (« L'argume… ») et n'est pas évaluable ; le score repose sur les points 1 et 2 et sur le verdict « points_distincts » fourni.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149459,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 610,
+      "prompt_tokens": 438,
+      "total_tokens": 1048,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

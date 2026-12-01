@@ -1,0 +1,36 @@
+{
+  "key": "d5b2aae09f6fb2f51f91862600d2e7af0598e45fb03eeb5dcf777a8ff8e5ffce",
+  "value": {
+    "id": "msg_011ChbUP2qq8Ug7Bi7supQYQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse conditionnelle « si l'on n'agit pas, le système s'effondrera » n'implique « il faut agir » que si l'on ajoute une prémisse non énoncée, à savoir que l'effondrement est à éviter, ce qui constitue un saut logique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149418,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 472,
+      "prompt_tokens": 714,
+      "total_tokens": 1186,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

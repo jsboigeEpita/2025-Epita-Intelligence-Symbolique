@@ -1,0 +1,28 @@
+{
+  "key": "4c6c02f8f877f5692cddeb54f6702721b1f08d72993bceacf647fea2ed3919e0",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "function_calls": [
+        {
+          "id": "toolu_01C5PhT1UiQYE63jDyTJRTse",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"1386\", \"matches\": true, \"justification\": \"Argument 2 dismisses the opinion of anyone who is not an expert (\\\"votre avis ne compte pas\\\"), rejecting what a person says because they have not distinguished themselves in the relevant domain. This matches the node's definition. Argument 1 (experts agree, so it is true) is an appeal to authority, but the text's clearest discrediting move is the dismissal of non-experts, which fits this node best.\", \"move_author\": \"speaker\", \"register_test\": \"\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChbUcaLXaTQqD1bkUDmke",
+        "created": 1796149603,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 4446,
+          "prompt_tokens_details": null,
+          "completion_tokens": 696,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

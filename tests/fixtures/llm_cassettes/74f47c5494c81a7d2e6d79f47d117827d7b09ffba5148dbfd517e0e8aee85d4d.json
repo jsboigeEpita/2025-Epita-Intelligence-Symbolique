@@ -1,0 +1,36 @@
+{
+  "key": "74f47c5494c81a7d2e6d79f47d117827d7b09ffba5148dbfd517e0e8aee85d4d",
+  "value": {
+    "id": "msg_011ChbVGCUBuykbya8u2EFmQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Les vaccins sont dangereux (position de ceux qui affirment que les vaccins sont dangereux)\", \"main_thesis\": \"Les vaccins sont indispensables pour la santé publique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 220,
+      "prompt_tokens": 489,
+      "total_tokens": 709,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

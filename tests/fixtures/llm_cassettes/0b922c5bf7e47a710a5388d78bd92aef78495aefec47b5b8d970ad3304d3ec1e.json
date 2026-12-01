@@ -1,0 +1,36 @@
+{
+  "key": "0b922c5bf7e47a710a5388d78bd92aef78495aefec47b5b8d970ad3304d3ec1e",
+  "value": {
+    "id": "msg_011ChbUNCpZyMQpfaYhiwBam",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « la réforme des retraites est nécessaire » (thèse du Premier ministre). L'auteur conteste la justification de cette thèse en s'appuyant sur la comparaison internationale. Verdict d'engagement : engagement réel avec la thèse adverse, qui est directement adressée et non caricaturée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149405,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 229,
+      "prompt_tokens": 422,
+      "total_tokens": 651,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

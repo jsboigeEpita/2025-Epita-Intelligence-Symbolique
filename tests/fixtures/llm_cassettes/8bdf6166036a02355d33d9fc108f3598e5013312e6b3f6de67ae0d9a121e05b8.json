@@ -1,0 +1,36 @@
+{
+  "key": "8bdf6166036a02355d33d9fc108f3598e5013312e6b3f6de67ae0d9a121e05b8",
+  "value": {
+    "id": "msg_011ChbUPLavrqQbqKqvkxSr9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement utilise un argument naturaliste en présentant le travail plus long comme « dans l'ordre des choses » (sophisme naturaliste).\\n2. L'affirmation que « le système s'effondrera dans cinq ans » si l'on n'agit pas maintenant est un appel à la peur.\\n3. La projection du ministre des finances (déficit de 2,3 % du PIB d'ici 2030) repose sur des hypothèses de croissance optimistes de 1,8 % par an, donc elle est contestable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149422,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 519,
+      "prompt_tokens": 495,
+      "total_tokens": 1014,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

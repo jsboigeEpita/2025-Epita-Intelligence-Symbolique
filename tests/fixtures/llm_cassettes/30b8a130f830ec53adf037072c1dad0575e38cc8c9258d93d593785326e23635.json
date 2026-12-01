@@ -1,0 +1,36 @@
+{
+  "key": "30b8a130f830ec53adf037072c1dad0575e38cc8c9258d93d593785326e23635",
+  "value": {
+    "id": "msg_011ChbVHNtnfrsWq1y2h7uvZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (les études scientifiques établissent l'efficacité des vaccins contre la variole et la polio) apparaît deux fois en substance : dans la ligne d'introduction « Argument empirique : les études scientifiques établissent l'efficacité des vaccins contre la variole et la polio » et dans la phrase de corps « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio ». Le point 2 (indispensabilité des vaccins) apporte une progression réelle.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150129,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 807,
+      "prompt_tokens": 670,
+      "total_tokens": 1477,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

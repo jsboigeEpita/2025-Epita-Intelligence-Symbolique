@@ -1,0 +1,36 @@
+{
+  "key": "94de4aff0a9f2879700872454d69b8cdcd0ae33ba565c9aee23ff3c3a29c0a61",
+  "value": {
+    "id": "msg_011ChbUmt2tmWnAyYFeF9BzX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"« Trois usages sont en concurrence. » (annonce d'un troisième usage jamais décrit)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 637,
+      "prompt_tokens": 736,
+      "total_tokens": 1373,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

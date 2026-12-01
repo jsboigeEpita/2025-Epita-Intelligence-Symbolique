@@ -1,0 +1,36 @@
+{
+  "key": "be12fdf91b78330dc8e2890d4d385f76cbdb3c7897f5f61dc441497031481e1e",
+  "value": {
+    "id": "msg_011ChbUoW75nkqFGbdRLMRRz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) revendication principale, élargir le fonds de livres jeunesse (option A) ; (2) constat que le fonds actuel vieillit, qui motive l'élargissement ; (3) justification du ciblage, les jeunes lecteurs étant les plus nombreux. Chaque point apporte une idée nouvelle sans reprise en substance, aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 348,
+      "prompt_tokens": 441,
+      "total_tokens": 789,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

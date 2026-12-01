@@ -1,0 +1,36 @@
+{
+  "key": "f17bcfacd37a01fcab1270c1c85100262ca6209ff322737d967af671954e04ec",
+  "value": {
+    "id": "msg_011ChbUM2kZz5xshwYQP4BKD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"la réforme des retraites est nécessaire\", \"digressions\": \"« C'est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes. » (commentaire critique ajouté au texte, qui ne fait pas partie de l'argument du Premier ministre et ne soutient pas la thèse)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149391,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 663,
+      "prompt_tokens": 434,
+      "total_tokens": 1097,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

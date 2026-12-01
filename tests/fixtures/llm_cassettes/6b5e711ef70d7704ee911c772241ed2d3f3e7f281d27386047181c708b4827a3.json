@@ -1,0 +1,36 @@
+{
+  "key": "6b5e711ef70d7704ee911c772241ed2d3f3e7f281d27386047181c708b4827a3",
+  "value": {
+    "id": "msg_011ChbUo3kpao4kYgbUbMYwX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Élargir le fonds de livres jeunesse (revendication principale, option A). 2. Le fonds actuel vieillit (constat qui motive l'élargissement). 3. Les jeunes lecteurs sont les plus nombreux, ce qui justifie de cibler ce public (justification du choix du public visé).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149744,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 576,
+      "prompt_tokens": 468,
+      "total_tokens": 1044,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

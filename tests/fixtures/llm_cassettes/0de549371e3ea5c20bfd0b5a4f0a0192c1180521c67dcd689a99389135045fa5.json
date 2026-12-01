@@ -1,0 +1,36 @@
+{
+  "key": "0de549371e3ea5c20bfd0b5a4f0a0192c1180521c67dcd689a99389135045fa5",
+  "value": {
+    "id": "msg_011ChbVJHiGJN38MKPtMyr7e",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective.\", \"conclusion\": \"Implicite, non formulée dans le texte : la vaccination à large échelle est bénéfique pour la collectivité et doit être encouragée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150144,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1196,
+      "prompt_tokens": 496,
+      "total_tokens": 1692,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

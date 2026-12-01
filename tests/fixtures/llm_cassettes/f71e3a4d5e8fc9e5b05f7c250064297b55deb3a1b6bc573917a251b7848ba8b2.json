@@ -1,0 +1,36 @@
+{
+  "key": "f71e3a4d5e8fc9e5b05f7c250064297b55deb3a1b6bc573917a251b7848ba8b2",
+  "value": {
+    "id": "msg_011ChbUMTaoPpXxVZGb9KK37",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Travailler plus longtemps relève de l'ordre naturel des choses, donc d'une évidence qui ne nécessite pas de justification.\", \"digressions\": \"1) « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur classique : ce passage porte sur un argument d'urgence, distinct de l'argument de naturalité. 2) « le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an. » : ce passage concerne les prévisions budgétaires et ne soutient ni n'attaque la thèse de la naturalité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149397,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 726,
+      "prompt_tokens": 545,
+      "total_tokens": 1271,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

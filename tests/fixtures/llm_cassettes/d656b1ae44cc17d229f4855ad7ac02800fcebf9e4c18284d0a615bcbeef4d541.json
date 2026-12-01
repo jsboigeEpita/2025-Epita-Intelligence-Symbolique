@@ -1,0 +1,36 @@
+{
+  "key": "d656b1ae44cc17d229f4855ad7ac02800fcebf9e4c18284d0a615bcbeef4d541",
+  "value": {
+    "id": "msg_011ChbVWvNEjoH5yU1dP59ke",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Les activités humaines jouent un rôle déterminant dans le changement climatique actuel, comme le confirme la convergence des modèles prédictifs.\", \"digressions\": \"La phrase « Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position. » est une digression : elle critique la méthode des contradicteurs sans apporter d'élément sur l'impact des activités humaines ni sur la convergence des modèles. La phrase sur les sceptiques (« le climat a toujours changé… vitesse sans précédent ») est un contre-argument lié à la thèse et n'est pas une digression.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150312,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 530,
+      "prompt_tokens": 457,
+      "total_tokens": 987,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

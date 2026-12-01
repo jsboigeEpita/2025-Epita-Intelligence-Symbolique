@@ -1,0 +1,36 @@
+{
+  "key": "1e5c19bb68dc558e08de15b14e9e5f510d391624be7461ff8703d92c42524b33",
+  "value": {
+    "id": "msg_011ChbUo3oncHEAaUCVaCJvw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La répartition à parts égales est un moyen plausible de servir les deux publics sans en favoriser un, donc la conclusion découle des prémisses, même si ce n'est pas la seule allocation possible.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149743,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 351,
+      "prompt_tokens": 699,
+      "total_tokens": 1050,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

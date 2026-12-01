@@ -1,0 +1,36 @@
+{
+  "key": "b33f4390b4843563f0ce836bad25e688309bc486da2506a507944e4fcefa06f5",
+  "value": {
+    "id": "msg_011ChbVYQ1g8KYcSF44yFp2t",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : les sceptiques affirment que le climat a toujours changé, donc que le changement climatique actuel ne serait pas exceptionnel. Verdict d'engagement : engagement_réel, la thèse adverse est réellement adressée et non seulement mentionnée ou caricaturée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150331,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 321,
+      "prompt_tokens": 415,
+      "total_tokens": 736,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

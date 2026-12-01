@@ -1,0 +1,36 @@
+{
+  "key": "20f9cf7557bb28bd2fb5655ca2de04ee2b6c4781d9a144474ac4306e5e721359",
+  "value": {
+    "id": "msg_011ChbVYgPux7b8aAua8tBGg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Les modèles prédictifs sont unanimes sur l'impact des activités humaines. » → conclusion « Les activités humaines jouent un rôle dans le changement climatique (les modèles prédictifs convergent sur ce point). ». Verdict de structure : progression_logique. La conclusion découle directement de la prémisse, avec une inférence réelle : l'unanimité des modèles sur l'impact humain implique que ces activités jouent un rôle dans le changement climatique.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150335,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 460,
+      "prompt_tokens": 435,
+      "total_tokens": 895,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

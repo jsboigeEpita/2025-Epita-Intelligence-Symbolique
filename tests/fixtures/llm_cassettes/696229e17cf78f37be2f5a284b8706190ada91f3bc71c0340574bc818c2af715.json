@@ -1,0 +1,36 @@
+{
+  "key": "696229e17cf78f37be2f5a284b8706190ada91f3bc71c0340574bc818c2af715",
+  "value": {
+    "id": "msg_011ChbUN2npyHPv1NSEEajhF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement soutient que travailler plus longtemps est « dans l'ordre des choses » et que, sans action immédiate, le système s'effondrera dans cinq ans.\", \"main_thesis\": \"La justification gouvernementale du report de l'âge de la retraite (travailler plus longtemps) repose sur des arguments fallacieux (sophisme naturaliste, appel à la peur) et sur des projections budgétaires optimistes, elle n'est donc pas fondée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149404,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 550,
+      "prompt_tokens": 579,
+      "total_tokens": 1129,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

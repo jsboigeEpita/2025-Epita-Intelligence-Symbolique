@@ -1,0 +1,36 @@
+{
+  "key": "5ba46a70b624d02c00a4ed193b14e7e82ba413d5e87a05395629624b093172aa",
+  "value": {
+    "id": "msg_011ChbVNy1GPrXGk1G5ENABF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"La peine de mort ne devrait pas être appliquée (elle est à abolir).\", \"digressions\": \"La phrase « De plus, certains criminels sont irrécupérables et représentent un danger permanent pour la société. » ne sert pas la thèse : elle défend plutôt la peine de mort, et n'est pas réfutée ni reliée à la conclusion. La phrase répétée sur l'irréversibilité et l'erreur fatale est redondante avec la concession initiale.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150207,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1062,
+      "prompt_tokens": 447,
+      "total_tokens": 1509,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

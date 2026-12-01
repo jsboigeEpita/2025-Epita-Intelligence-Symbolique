@@ -1,0 +1,36 @@
+{
+  "key": "7a266e3a8f055d8e87e2152ff507fed2a29feea28ce93b30ea10543b104d68a7",
+  "value": {
+    "id": "msg_011ChbVQPYuchLtFzvXp5iaG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Elle sert de dissuasion contre les crimes les plus graves comme le meurtre de masse ; les avancées en ADN réduisent considérablement le risque d'erreur » ; conclusion = « La peine de mort est une sanction nécessaire dans certains cas extrêmes. » Verdict de structure : saut_logique. Les prémisses portent sur un effet dissuasif et sur la fiabilité de l'ADN, mais ne établissent pas que la peine de mort soit nécessaire : aucune prémisse n'exclut les alternatives (par exemple l'emprisonnement à vie) ni ne démontre que seule la peine capitale atteint l'objectif visé. La conclusion ne découle donc pas des prémisses, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150226,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 613,
+      "prompt_tokens": 451,
+      "total_tokens": 1064,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

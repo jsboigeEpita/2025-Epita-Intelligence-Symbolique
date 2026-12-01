@@ -1,7 +1,8 @@
 """Guards for the Argumentum taxonomy snapshot integrity (#1956).
 
 The two Argumentum taxonomies (fallacies + virtues) are vendored from a public
-upstream repository (ArgumentumGames/Argumentum @ c86b71ff). A drift here means
+upstream repository (ArgumentumGames/Argumentum, at the commit the snapshot
+pins). A drift here means
 downstream readers see a different taxonomy than upstream, with no automatic
 detection. The snapshot JSON records the row/column counts and the content
 hashes (with and without BOM) at the pinned upstream commit; these tests
@@ -18,6 +19,9 @@ The test exercises only the *local* CSVs (always present in the repo) and the
 snapshot JSON; it never re-fetches upstream. A drift in upstream therefore
 turns into a test failure when the next re-pull happens — which is the right
 direction: the operator sees "expected vs got", not a silent new release.
+
+Both CSVs are content under CC BY-SA 4.0 (upstream ``LICENSE-CONTENT.md``);
+the snapshot and the data README must keep saying so (#3764).
 
 Mutation contract (proved elsewhere): removing the first column from either
 local CSV must turn the test red. The local sha is computed over the raw bytes
@@ -54,17 +58,17 @@ def _sha1_bytes(path: Path) -> str:
 
 
 def test_fallacies_match_snapshot() -> None:
-    """Local fallacies CSV matches the snapshot at c86b71ff."""
+    """Local fallacies CSV matches the snapshot at the pinned upstream commit."""
     snap = _load_snapshot()
     expected = snap["fallacies"]
     csv_path = DATA / Path(expected["local_path"]).name
     rows, cols, header = _rows_and_columns(csv_path)
-    assert rows == expected["rows"], (
-        f"fallacies rows drifted: snapshot={expected['rows']} local={rows}"
-    )
-    assert cols == expected["columns"], (
-        f"fallacies columns drifted: snapshot={expected['columns']} local={cols}"
-    )
+    assert (
+        rows == expected["rows"]
+    ), f"fallacies rows drifted: snapshot={expected['rows']} local={rows}"
+    assert (
+        cols == expected["columns"]
+    ), f"fallacies columns drifted: snapshot={expected['columns']} local={cols}"
     assert _sha1_bytes(csv_path) == expected["upstream_content_sha1_no_bom"], (
         f"fallacies content sha drifted: snapshot={expected['upstream_content_sha1_no_bom']} "
         f"local={_sha1_bytes(csv_path)}"
@@ -72,17 +76,17 @@ def test_fallacies_match_snapshot() -> None:
 
 
 def test_virtues_match_snapshot() -> None:
-    """Local virtues CSV matches the snapshot at c86b71ff."""
+    """Local virtues CSV matches the snapshot at the pinned upstream commit."""
     snap = _load_snapshot()
     expected = snap["virtues"]
     csv_path = DATA / Path(expected["local_path"]).name
     rows, cols, header = _rows_and_columns(csv_path)
-    assert rows == expected["rows"], (
-        f"virtues rows drifted: snapshot={expected['rows']} local={rows}"
-    )
-    assert cols == expected["columns"], (
-        f"virtues columns drifted: snapshot={expected['columns']} local={cols}"
-    )
+    assert (
+        rows == expected["rows"]
+    ), f"virtues rows drifted: snapshot={expected['rows']} local={rows}"
+    assert (
+        cols == expected["columns"]
+    ), f"virtues columns drifted: snapshot={expected['columns']} local={cols}"
     assert _sha1_bytes(csv_path) == expected["upstream_content_sha1_no_bom"], (
         f"virtues content sha drifted: snapshot={expected['upstream_content_sha1_no_bom']} "
         f"local={_sha1_bytes(csv_path)}"
@@ -123,12 +127,15 @@ def test_no_utf8_bom_in_local_csvs() -> None:
     of the repo. If a future re-pull forgets to strip, the local content_sha1
     test above will already fail; this test gives a more pointed diagnostic.
     """
-    for csv_name in ("argumentum_fallacies_taxonomy.csv", "argumentum_virtues_taxonomy.csv"):
+    for csv_name in (
+        "argumentum_fallacies_taxonomy.csv",
+        "argumentum_virtues_taxonomy.csv",
+    ):
         path = DATA / csv_name
         first_bytes = path.read_bytes()[:3]
-        assert first_bytes != b"\xef\xbb\xbf", (
-            f"{csv_name} has a UTF-8 BOM at start of file; the ingest must strip it"
-        )
+        assert (
+            first_bytes != b"\xef\xbb\xbf"
+        ), f"{csv_name} has a UTF-8 BOM at start of file; the ingest must strip it"
 
 
 def test_snapshot_references_valid_upstream() -> None:
@@ -166,3 +173,18 @@ def test_virtues_upstream_blob_sha_consistent() -> None:
         f"virtues upstream_blob_sha1 mismatch: snapshot says {expected['upstream_blob_sha1']}, "
         f"recomputing local+BOM gives {sha}. Either snapshot or ingest is wrong."
     )
+
+
+def test_snapshot_states_the_licence() -> None:
+    """#3764 — the two CSVs are CC BY-SA 4.0 content (upstream LICENSE-CONTENT.md,
+    which names both files). A snapshot that drops the licence would vend the
+    taxonomy without its one obligation."""
+    snap = _load_snapshot()
+    licence = snap.get("licence")
+    assert isinstance(licence, dict), "snapshot has no 'licence' field"
+    assert licence.get("spdx") == "CC-BY-SA-4.0", licence.get("spdx")
+    assert "LICENSE-CONTENT.md" in licence.get("stated_in", "")
+    for key in ("attribution", "covers", "local_modifications"):
+        assert str(licence.get(key, "")).strip(), f"licence.{key} is empty"
+    readme = (DATA / "README.md").read_text(encoding="utf-8")
+    assert "CC BY-SA 4.0" in readme and "LICENSE-CONTENT.md" in readme

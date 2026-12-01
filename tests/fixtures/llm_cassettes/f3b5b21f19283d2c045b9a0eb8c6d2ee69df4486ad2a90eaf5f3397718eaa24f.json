@@ -1,0 +1,36 @@
+{
+  "key": "f3b5b21f19283d2c045b9a0eb8c6d2ee69df4486ad2a90eaf5f3397718eaa24f",
+  "value": {
+    "id": "msg_011ChbUxxJvY2sfeBFW3jUfU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) l'option B, investir 2000 € dans du matériel pédagogique (échiquiers neufs, horloges, supports de cours) ; (2) la justification de B, à savoir que les échiquiers actuels sont usés ; (3) l'option C, un format hybride partageant le budget à hauteur de 1000 €. Aucune redondance localisée : (2) justifie (1) sans reformuler la même idée, et (3) introduit une alternative différente. Le verdict fourni « redondance_sémantique » n'est pas étayé par les points listés. Le point 3 est tronqué (« 1000 eur »), ce qui limite l'évaluation de sa contribution, mais il n'y a pas de reprise en substance.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149879,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 706,
+      "prompt_tokens": 441,
+      "total_tokens": 1147,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

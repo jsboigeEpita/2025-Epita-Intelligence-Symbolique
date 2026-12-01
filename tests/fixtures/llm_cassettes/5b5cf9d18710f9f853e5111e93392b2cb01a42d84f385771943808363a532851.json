@@ -1,0 +1,36 @@
+{
+  "key": "5b5cf9d18710f9f853e5111e93392b2cb01a42d84f385771943808363a532851",
+  "value": {
+    "id": "msg_011ChbUWwSNM3PwpZnkUn9di",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"formulas\": [\"FineWeather(currentWeather)\"], \"predicates\": {\"FineWeather\": [\"Weather\"]}, \"sorts\": {\"Weather\": [\"currentWeather\"]}, \"constants\": {\"currentWeather\": \"the present weather situation, of which 'Il fait beau' (it is fine weather) is asserted\"}, \"confidence\": 0.7}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149525,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 614,
+      "prompt_tokens": 655,
+      "total_tokens": 1269,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

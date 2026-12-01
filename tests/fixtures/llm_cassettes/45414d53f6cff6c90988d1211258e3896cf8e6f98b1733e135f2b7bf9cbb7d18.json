@@ -1,0 +1,36 @@
+{
+  "key": "45414d53f6cff6c90988d1211258e3896cf8e6f98b1733e135f2b7bf9cbb7d18",
+  "value": {
+    "id": "msg_011ChbVXCeGxVqRHbEjP1t5d",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"La transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150315,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 361,
+      "prompt_tokens": 677,
+      "total_tokens": 1038,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

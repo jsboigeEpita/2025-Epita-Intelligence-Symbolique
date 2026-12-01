@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La dénomination « Déclaration sur la création d'emplois » renvoie à une affirmation précise sur la création d'emplois. Dans le texte source, c'est la deuxième phrase qui porte ce contenu : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » Le marqueur de début « Nous avons créé plus d'emplois » ancre l'extrait sur l'affirmation elle-même, et le marqueur de fin « en quatre. » en referme la phrase complète. Les deux chaînes existent exactement dans le texte source. La première phrase, sur le chômage au plus bas depuis 50 ans, traite d'un sujet voisin mais distinct (le niveau du chômage, et non la création d'emplois), je l'ai donc exclue pour garder l'extrait centré sur la dénomination. La troisième phrase, « C'est un progrès économique réel », est une appréciation du locuteur qui prolonge l'affirmation sans en être une déclaration sur la création d'emplois en soi. Elle peut être incluse si l'on souhaite un extrait plus large incluant le jugement de valeur, auquel cas le marqueur de fin deviendrait « progrès économique réel. ». Le champ template_start n'est pas nécessaire ici, puisque le marqueur de début est déjà unique et non ambigu.\"\n}\n```",
+      "content": "**Analyse du texte source**\n\nLe texte compte trois phrases :\n1. « Le chômage a atteint son niveau le plus bas en 50 ans. » porte sur le niveau de chômage, c'est-à-dire un indicateur de l'emploi, mais pas sur la création d'emplois elle-même.\n2. « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » traite directement de la création d'emplois et d'une comparaison chiffrée.\n3. « C'est un progrès économique réel. » est une appréciation générale qui conclut le propos.\n\nLa dénomination « Déclaration sur la création d'emplois » correspond donc à la deuxième phrase. Elle constitue le cœur de l'extrait.\n\n```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"L'extrait pertinent est la phrase « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. », qui est la seule à traiter directement de la création d'emplois. Le marqueur de début « Nous avons créé plus d'emplois » ouvre cette affirmation sur le sujet. Le marqueur de fin « en quatre. » referme la phrase en incluant le point final, ce qui évite de capturer la phrase suivante « C'est un progrès économique réel. ». La première phrase sur le chômage est exclue, car elle décrit un niveau de chômage et non la création d'emplois. Le template_start est laissé à null, car le début de la phrase cible est un marqueur suffisamment précis et unique dans le texte.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbL6psd7j8boTnpRNa1q",
-        "created": 1796142905,
+        "id": "msg_011ChbV7dgjqBCtsYcGnbbTH",
+        "created": 1796149997,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 389,
           "prompt_tokens_details": null,
-          "completion_tokens": 879,
+          "completion_tokens": 968,
           "completion_tokens_details": null
         }
       }

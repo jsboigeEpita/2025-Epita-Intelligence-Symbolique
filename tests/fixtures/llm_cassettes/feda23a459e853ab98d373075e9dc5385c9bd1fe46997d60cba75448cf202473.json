@@ -1,0 +1,36 @@
+{
+  "key": "feda23a459e853ab98d373075e9dc5385c9bd1fe46997d60cba75448cf202473",
+  "value": {
+    "id": "msg_011ChbUNTuBbDdyqEgZK6pSx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement la thèse du gouvernement selon laquelle travailler plus longtemps relève de l'ordre naturel et n'a donc pas besoin de justification, en la qualifiant de sophisme naturaliste, sans déformer cette position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149409,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 354,
+      "prompt_tokens": 691,
+      "total_tokens": 1045,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

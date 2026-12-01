@@ -1,0 +1,36 @@
+{
+  "key": "58a0352c6f8d392a77a9f5b952dcf13a9b3b38918e1b6f9798f3de0e95de95b7",
+  "value": {
+    "id": "msg_011ChbUMtcSddqYMZEJgkBVF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise directement l'argument de comparaison (« tous les pays européens l'ont fait ») en contestant sa pertinence faute de prise en compte des différences structurelles, ce qui constitue un lien logique réel avec la position adverse, même si la mention de l'appel à la peur porte sur une affirmation qui ne figure pas dans la position identifiée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149402,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 378,
+      "prompt_tokens": 616,
+      "total_tokens": 994,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

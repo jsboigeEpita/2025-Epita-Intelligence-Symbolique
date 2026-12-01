@@ -1,0 +1,36 @@
+{
+  "key": "1ba8e23835958f5d75ba38dc3dd50bce17d17639c7fbcd58acccce3f70e53688",
+  "value": {
+    "id": "msg_011ChbUSMreboBbatVgtARmH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (« personne n'a proposé de supprimer les retraites, seulement de les réformer autrement » et dénonciation de l'homme de paille) est répété à l'identique en substance dans l'argument, une première fois dans la réponse initiale de l'opposition et une seconde fois après la projection du ministre des finances.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149463,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 482,
+      "prompt_tokens": 777,
+      "total_tokens": 1259,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

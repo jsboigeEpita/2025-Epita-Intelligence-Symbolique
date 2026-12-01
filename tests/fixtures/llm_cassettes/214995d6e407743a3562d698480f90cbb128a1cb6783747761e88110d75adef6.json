@@ -1,0 +1,36 @@
+{
+  "key": "214995d6e407743a3562d698480f90cbb128a1cb6783747761e88110d75adef6",
+  "value": {
+    "id": "msg_011ChbVGEzzJxAKXA2uSGtmV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement. Digression localisée : la phrase sur l'immunité collective et les taux de vaccination élevés ne sert pas à établir que cet argument est infondé. Le reste de l'argumentation reste centré sur la thèse, d'où une pertinence partielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150112,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 352,
+      "prompt_tokens": 480,
+      "total_tokens": 832,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

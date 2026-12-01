@@ -1,0 +1,36 @@
+{
+  "key": "596c6b942a326af7e7236b8feecb69a45b8bc59e56517a14da5ebb7fdd5adbc4",
+  "value": {
+    "id": "msg_011ChbUgjQbFF9AknijTzTLm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse n'est explicitement défendue : le texte présente trois options divergentes (dont l'option A, un tournoi inter-villes pour 2000 euros afin d'accroître la visibilité du club, et l'option B, un investissement de 2000 euros en matériel pédagogique et échiquiers neufs) sans trancher entre elles.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149658,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 445,
+      "prompt_tokens": 509,
+      "total_tokens": 954,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

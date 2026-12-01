@@ -1,0 +1,36 @@
+{
+  "key": "011af3e071803b6fcc60e973426183c983d6786c92790d78a8fe8901217f3570",
+  "value": {
+    "id": "msg_011ChbVGXGXyrPasGHjcWdVV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"homme_de_paille\", \"reasoning\": \"La réfutation déplace la cible de « les laboratoires cachent les effets secondaires » vers « les vaccins sont dangereux », puis oppose des essais cliniques et l'immunité collective, qui ne répondent pas à l'allégation de dissimulation.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150117,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 522,
+      "prompt_tokens": 587,
+      "total_tokens": 1109,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

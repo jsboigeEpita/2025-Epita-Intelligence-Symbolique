@@ -1,0 +1,36 @@
+{
+  "key": "ec671ad9a2fd64d3288a514002e1a46988ae1d9102d197f42a9b43f8fc79a77a",
+  "value": {
+    "id": "msg_011ChbVRfarMocfvDcXfLhkY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) la peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse ; (2) objection des opposants : le système judiciaire peut condamner un innocent ; (3) réfutation de cette objection par les avancées de l'ADN. Le point 3 répond au point 2 sans reprendre le point 1 ni répéter l'objection, donc aucune reprise en substance n'est détectée. Le verdict de l'étape 2 (« redondance_sémantique ») n'est pas étayé par les points listés et paraît incohérent avec eux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150240,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 538,
+      "prompt_tokens": 438,
+      "total_tokens": 976,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

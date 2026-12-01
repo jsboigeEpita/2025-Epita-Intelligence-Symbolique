@@ -1,0 +1,36 @@
+{
+  "key": "cb082fa9fb1514f6cd33face519206342e940de25c9946e5c42414000b5bfcaf",
+  "value": {
+    "id": "msg_011ChbUx5Csanov72iQaZfSM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : la prémisse « Les échiquiers actuels sont usés » est censée conduire à la conclusion « Il faut investir les 2000 euros dans du matériel pédagogique (échiquiers neufs, horloges, supports de cours) : option B ». Verdict : saut_logique. La prémisse portant sur l'usure des échiquiers ne justifie ni l'investissement de 2000 euros, ni l'extension aux horloges et supports de cours, ni le choix de l'option B. La conclusion ne découle pas des prémisses, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796149866,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 428,
+      "total_tokens": 922,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

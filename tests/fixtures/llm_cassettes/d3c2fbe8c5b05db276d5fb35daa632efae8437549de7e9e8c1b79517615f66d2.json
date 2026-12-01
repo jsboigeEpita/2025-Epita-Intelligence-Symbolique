@@ -1,0 +1,36 @@
+{
+  "key": "d3c2fbe8c5b05db276d5fb35daa632efae8437549de7e9e8c1b79517615f66d2",
+  "value": {
+    "id": "msg_011ChbVG3UhshXypSJTJJggM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"les vaccins sont dangereux\", \"main_thesis\": \"La vaccination est efficace (elle a éradiqué la variole et réduit considérablement la polio), et les affirmations selon lesquelles les vaccins sont dangereux ou que les firmes pharmaceutiques cachent leurs effets secondaires sont infondées.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150109,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 235,
+      "prompt_tokens": 485,
+      "total_tokens": 720,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

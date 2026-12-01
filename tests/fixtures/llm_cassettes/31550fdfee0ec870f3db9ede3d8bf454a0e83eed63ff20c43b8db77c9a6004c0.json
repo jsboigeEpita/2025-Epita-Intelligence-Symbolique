@@ -1,0 +1,36 @@
+{
+  "key": "31550fdfee0ec870f3db9ede3d8bf454a0e83eed63ff20c43b8db77c9a6004c0",
+  "value": {
+    "id": "msg_011ChbVY9zJvvMxs13TDYfyX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend exactement l'inférence de la position adverse (« le climat a toujours changé, donc le changement actuel n'est pas exceptionnel ») et oppose un critère pertinent, la vitesse du changement, sans déformer ce que les sceptiques affirment.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796150329,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 429,
+      "prompt_tokens": 592,
+      "total_tokens": 1021,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
