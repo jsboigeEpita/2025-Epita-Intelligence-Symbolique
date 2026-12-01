@@ -44,6 +44,26 @@ MODEL_KNOWLEDGE_LABEL_FR = "savoir du modèle"
 #: parsing prose.
 TEXT_BASIS = "text"
 
+#: #3748 — #3461's negation rule, in ONE text. The rule forbids a writer to
+#: say what the TEXT LACKS (« le texte ne dit pas X »): a provenance says WHERE
+#: a claim comes from, never what the document omits. The rule lived inline in
+#: Act I's prompt, so the producers upstream of it were never told — on the
+#: panel cycle c22a the historian wrote the absence claim and Act I relayed it
+#: (the trace, 0 LLM calls, is in #3748's issue). The rule now travels: the
+#: historian's prompt and Act I's read THIS constant, and Act I renders it
+#: byte for byte as it rendered it inline — the bullet's own line breaks are
+#: part of the text (#3461's witness scans Act I's prompt for the one-line
+#: negation, and this bullet breaks that line).
+ABSENCE_CLAIM_RULE = (
+    "- N'ÉCRIS JAMAIS « le texte ne dit pas X », « le texte ne l'énonce\n"
+    "  pas » ni aucune variante de cette négation, SAUF pour une citation\n"
+    "  étiquetée non ancrée : là SEULEMENT un contrôle a réellement tourné\n"
+    "  (la citation proposée n'a pas été retrouvée telle quelle — jamais\n"
+    "  « le texte ne porte pas ce passage », #3556). Une position « savoir\n"
+    "  du modèle » se présente comme une lecture non vérifiée contre le\n"
+    "  texte — jamais comme une absence dans le texte."
+)
+
 
 def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BASIS):
     """Stamp ``basis`` on every item produced by a persona.
@@ -67,6 +87,7 @@ def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BA
 
 
 __all__ = [
+    "ABSENCE_CLAIM_RULE",
     "MODEL_KNOWLEDGE_BASIS",
     "MODEL_KNOWLEDGE_LABEL_FR",
     "TEXT_BASIS",

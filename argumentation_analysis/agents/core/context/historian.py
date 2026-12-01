@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from argumentation_analysis.agents.core.context import (
+    ABSENCE_CLAIM_RULE,
     MODEL_KNOWLEDGE_BASIS,
     stamp_basis,
 )
@@ -147,13 +148,20 @@ _PERSON_RELATION_CUES = (
     re.compile(r"\bsiège\s+$", re.IGNORECASE),
 )
 
-HISTORIAN_PROMPT = """You are a historian. Situate the document below before anyone
+#: #3748 — the template, with the rule left as a hole. The rule's TEXT lives in
+#: one constant (:data:`ABSENCE_CLAIM_RULE`), read by this prompt AND by Act
+#: I's, so the producer and the writer are told the same thing; the hole is
+#: filled at import time. ``str.format`` is NOT used for the filling: the
+#: template carries the JSON example's doubled braces, and a format pass would
+#: unescape them.
+_HISTORIAN_TEMPLATE = """You are a historian. Situate the document below before anyone
 analyses its reasoning: what period, what place, which actors, and what was at
 stake THEN (not what the document argues).
 
 Hard rules:
 - You are stating what you know, as a historian. This is MODEL KNOWLEDGE, not
   the document's content; the report will label it as such.
+{absence_rule}
 - Never quote the document. Say what you know, and, for each item, name the
   element of the document it explains (its "supports" field) in your own words.
 - State a confidence between 0 and 1 per item. A date you infer from style is
@@ -181,6 +189,9 @@ history):
 {dates_section}Document excerpt:
 {excerpt}
 """
+
+#: The historian's prompt, with #3461's rule among the hard rules (#3748).
+HISTORIAN_PROMPT = _HISTORIAN_TEMPLATE.replace("{absence_rule}", ABSENCE_CLAIM_RULE)
 
 
 @dataclass
