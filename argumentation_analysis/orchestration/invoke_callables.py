@@ -10981,7 +10981,11 @@ async def _extraction_call_one_window(
     that fails never takes the others down (#2850 lot 8: the merge counts
     what succeeded).
     """
-    refresh_rejected = False
+    # #3755: a rejected recording is re-drawn only for the request that drew
+    # it. The flag rides the request, never the loop: a config rejection
+    # changes the request, and the cassette under the new key was not the
+    # one that failed to parse.
+    rejected_request: Optional[Dict[str, Any]] = None
     for attempt in range(1, _EXTRACTION_MAX_ATTEMPTS + 1):
         try:
             llm_kwargs: Dict[str, Any] = dict(det_params)
@@ -11001,9 +11005,9 @@ async def _extraction_call_one_window(
                     llm_kwargs["max_completion_tokens"] = _EXTRACTION_MAX_TOKENS
                 else:
                     llm_kwargs["max_tokens"] = _EXTRACTION_MAX_TOKENS
-            response = await _guarded_chat_completion(
-                client,
-                cache_refresh=refresh_rejected,
+            # ``dict(...)`` keeps the call's own contract: a parameter that
+            # collides with ``model`` / ``messages`` is still an error.
+            request: Dict[str, Any] = dict(
                 model=model_id,
                 messages=[
                     {"role": "system", "content": system_content},
@@ -11013,6 +11017,11 @@ async def _extraction_call_one_window(
                     },
                 ],
                 **llm_kwargs,
+            )
+            response = await _guarded_chat_completion(
+                client,
+                cache_refresh=rejected_request == request,
+                **request,
             )
             raw = response.choices[0].message.content or ""
             data = _parse_json_from_llm(raw)
@@ -11027,7 +11036,7 @@ async def _extraction_call_one_window(
             #   - braces present but unparseable → "unparseable-json"
             #   (truncation M1 when max_tokens is still too low, or a
             #   malformed structure)
-            refresh_rejected = True
+            rejected_request = request
             has_braces = "{" in raw and "}" in raw
             flags["last_reason"] = (
                 f"llm_{'unparseable-json' if has_braces else 'no-json-object'}"

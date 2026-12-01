@@ -1285,6 +1285,11 @@ async def cached_raw_chat_completion(
     BO-3 #1473 anti-theatre); in record mode a miss calls the API and caches the
     response; in off mode it passes through. The cache key is computed from the
     deterministic kwargs only (see ``compute_raw_cache_key``).
+
+    ``cache_refresh`` is the caller's assertion that the reply recorded under
+    this request's key was rejected (#3755): under ``record`` the hit is
+    skipped, the request is drawn again and the key is overwritten. It is
+    meaningless under ``replay``, which stays deterministic and ignores it.
     """
     mode = get_cache_mode()
     kwargs = _apply_effort_to_raw_kwargs(

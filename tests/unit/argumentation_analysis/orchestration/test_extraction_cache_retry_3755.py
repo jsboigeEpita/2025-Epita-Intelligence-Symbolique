@@ -224,3 +224,59 @@ async def test_refresh_write_failure_keeps_old_recording(tmp_path, monkeypatch, 
         assert calls == 2
     finally:
         reset_raw_cache()
+
+
+@pytest.mark.asyncio
+async def test_refresh_does_not_follow_a_changed_request(tmp_path, monkeypatch):
+    """A refresh is about one request, not about the loop.
+
+    Attempt 1 draws an unparseable reply under request A. Attempt 2 resends A
+    and the endpoint rejects a parameter of A, so the loop drops it. Attempt 3
+    is a different request, B, whose own cassette was never rejected: it must
+    be served from the cache, not re-drawn and overwritten (#3755).
+    """
+    from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
+
+    monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_CACHE_MODE", "record")
+    reset_raw_cache()
+    request_b = {
+        "model": "m",
+        "messages": [
+            {"role": "system", "content": "system"},
+            {"role": "user", "content": "text"},
+        ],
+    }
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        if "response_format" not in kwargs:
+            # The first live reply for B is the committed cassette; a later
+            # one is a re-draw that must never happen.
+            return response(
+                '{"arguments": ["cassette"]}'
+                if sum("response_format" not in c for c in calls) == 1
+                else '{"arguments": ["re-drawn"]}'
+            )
+        if len(calls) == 2:
+            return response("not json")
+        raise RuntimeError("response_format is not supported by this endpoint")
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    try:
+        await cached_raw_chat_completion(client, **request_b)
+        flags = {"use_json_mode": True, "use_max_tokens": False, "last_reason": ""}
+        data = await _extraction_call_one_window(
+            client, "m", {}, "system", {"type": "json_object"}, "text", flags
+        )
+        assert data == {"arguments": ["cassette"]}
+        assert len(calls) == 3
+        assert flags["use_json_mode"] is False
+        monkeypatch.setenv("LLM_CACHE_MODE", "replay")
+        replay = await cached_raw_chat_completion(client, **request_b)
+        assert replay.choices[0].message.content == '{"arguments": ["cassette"]}'
+    finally:
+        reset_raw_cache()
