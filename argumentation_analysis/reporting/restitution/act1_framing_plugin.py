@@ -49,7 +49,10 @@ import yaml
 # the producer writes when its quote failed the citation rule. Imported as
 # constants, never compared against literals, so a rename cannot leave a
 # consumer silently accepting an unlabelled stance.
-from argumentation_analysis.agents.core.context import TEXT_BASIS
+from argumentation_analysis.agents.core.context import (
+    ABSENCE_CLAIM_RULE,
+    TEXT_BASIS,
+)
 from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNANCHORED,
     ANCHOR_UNRELATED,
@@ -1719,14 +1722,10 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  Aucune position n'est attribuée au texte sans sa citation.\n"
         # #3461 — la négation non contrôlée : le panel 3b n'a retenu qu'un
         # seul item sévère, et c'est celui-ci. Une provenance dit D'OÙ vient
-        # une affirmation, jamais ce qui manque au texte.
-        "- N'ÉCRIS JAMAIS « le texte ne dit pas X », « le texte ne l'énonce\n"
-        "  pas » ni aucune variante de cette négation, SAUF pour une citation\n"
-        "  étiquetée non ancrée : là SEULEMENT un contrôle a réellement tourné\n"
-        "  (la citation proposée n'a pas été retrouvée telle quelle — jamais\n"
-        "  « le texte ne porte pas ce passage », #3556). Une position « savoir\n"
-        "  du modèle » se présente comme une lecture non vérifiée contre le\n"
-        "  texte — jamais comme une absence dans le texte.\n"
+        # une affirmation, jamais ce qui manque au texte. #3748 — le texte de
+        # la règle est parti dans UNE constante, que l'historien lit aussi :
+        # le rédacteur n'est plus le seul à qui on le dit.
+        f"{ABSENCE_CLAIM_RULE}\n"
         "- TERMINE l'Acte I en posant LA QUESTION INTERPRÉTATIVE de ce\n"
         "  document : la question centrale que l'analyse (Acte II) instruit et\n"
         "  que la conclusion (Acte III) devra trancher sur CE discours. Dérive-\n"
