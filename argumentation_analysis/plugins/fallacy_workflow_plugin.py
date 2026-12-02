@@ -69,6 +69,11 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
 from argumentation_analysis.orchestration.invoke_callables import _with_phase_max_tokens
 from argumentation_analysis.utils.taxonomy_local_overrides import purge_rows
+from argumentation_analysis.utils.taxonomy_name_lookup import (
+    index_taxonomy_nodes,
+    lookup_taxonomy_name,
+    node_is_named,
+)
 from argumentation_analysis.plugins.identification_models import (
     IdentifiedFallacy,
     FallacyAnalysisResult,
@@ -646,6 +651,12 @@ class FallacyWorkflowPlugin:
                 load_error = f"read error: {e}"
 
         self.taxonomy_navigator = TaxonomyNavigator(taxonomy_data=data)
+        # #3773 (b) — the one-shot writers record the family of the node the
+        # reply's label names, read here from the taxonomy THIS run loaded, by
+        # the restitution reader's own rule (first row carrying the name
+        # wins). A state written now carries that family, so the grouping of
+        # its replay no longer depends on the CSV vendored at replay time.
+        self._nodes_by_name = index_taxonomy_nodes(data)
         self.exploration_plugin = ExplorationPlugin(
             self.taxonomy_navigator, language=self.language
         )
@@ -2731,6 +2742,34 @@ class FallacyWorkflowPlugin:
         except Exception as e:
             self.logger.warning(f"Failed to persist trace: {e}")
 
+    def _node_named_by(
+        self, label: str, claimed_pk: str = ""
+    ) -> Optional[Dict[str, Any]]:
+        """The taxonomy node ``label`` names, or ``None`` (#3773 (b)).
+
+        The node the reply itself named settles a name two rows carry. Every
+        other reply — no PK, or a PK naming another node — gets the reader's
+        answer: the first row whose name relates to the label. A label that
+        names no node names none; nothing is invented for it (#1019).
+        """
+        claimed_pk = str(claimed_pk or "").strip()
+        claimed = self.taxonomy_navigator.get_node(claimed_pk) if claimed_pk else None
+        if claimed is not None and node_is_named(claimed, label):
+            return claimed
+        return lookup_taxonomy_name(label, self._nodes_by_name)
+
+    def _with_taxonomy_node(self, fallacy: IdentifiedFallacy) -> IdentifiedFallacy:
+        """Carry on ``fallacy`` the node its label names (#3773 (b))."""
+        node = self._node_named_by(fallacy.fallacy_type, fallacy.taxonomy_pk)
+        if node is None:
+            return fallacy
+        return fallacy.model_copy(
+            update={
+                "taxonomy_pk": str(node.get("PK", "")).strip(),
+                "family": str(node.get("Famille", "")).strip(),
+            }
+        )
+
     def _match_taxonomy_name(self, text: str) -> str:
         """Try to find a taxonomy fallacy name within free-form LLM text (#655 Track KK).
 
@@ -2907,7 +2946,13 @@ class FallacyWorkflowPlugin:
                 },
             )
 
-        fallacies = [out["fallacy"] for out in outcomes if out.get("fallacy")]
+        # #3773 (b) — every detection of the run, whichever chunk or
+        # construction produced it, leaves with the node its label names.
+        fallacies = [
+            self._with_taxonomy_node(out["fallacy"])
+            for out in outcomes
+            if out.get("fallacy")
+        ]
         if fallacies:
             return FallacyAnalysisResult(
                 fallacies=fallacies, exploration_method="one_shot"
