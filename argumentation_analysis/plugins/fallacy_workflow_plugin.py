@@ -75,6 +75,7 @@ from argumentation_analysis.plugins.identification_models import (
     confidence_outranks,
     confidence_sort_key,
     fallacy_measured_fields,
+    read_confidence,  # #3776
 )
 
 logger = logging.getLogger(__name__)
@@ -104,11 +105,15 @@ def _confidence_note(reply: Dict[str, Any]) -> str:
 
     Empty when the reply carries a usable number; otherwise the rejected
     input is named, never replaced by a number.
+
+    #3776 — the reading is ``read_confidence``, the one the descent goes
+    through; only this path's wording lives here.
     """
-    if fallacy_measured_fields(reply)[0] is not None:
-        return ""
     raw = reply.get("confidence")
-    if raw is None:
+    _, reason = read_confidence(raw)
+    if not reason:
+        return ""
+    if reason == "omise":
         return "confidence absente de la reponse du modele"
     return f"confidence illisible dans la reponse du modele : {raw!r}"
 

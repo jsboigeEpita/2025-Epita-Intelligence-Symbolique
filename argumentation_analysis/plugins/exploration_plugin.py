@@ -9,7 +9,6 @@ Recovered from commit d2fdd930 and enhanced with structured output.
 
 import json
 import logging
-import math
 from typing import Annotated, Optional, Tuple
 
 from semantic_kernel.functions.kernel_function_decorator import kernel_function
@@ -21,12 +20,15 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3391
     normalize_register_test as _register_test_of,
     normalize_document_statement as _document_statement_of,  # #3416
 )
+from argumentation_analysis.plugins.identification_models import (  # #3776
+    read_confidence,
+)
 
 logger = logging.getLogger(__name__)
 
-#: Scores des niveaux lexicaux historiques — acceptés, mais le contrat que le
-#: prompt feuille énonce est un nombre (#2746).
-_CONFIDENCE_LEVELS = {"high": 0.9, "medium": 0.7, "low": 0.4}
+#: La note de la descente pour l'argument absent — l'une des deux formes que
+#: ``confidence_note_reason`` lit (#3054).
+_ABSENT_NOTE = "confidence absente (argument omis par le modèle)"
 
 
 def _confidence_score(raw: object) -> Tuple[Optional[float], str]:
@@ -45,26 +47,12 @@ def _confidence_score(raw: object) -> Tuple[Optional[float], str]:
     un nombre ordinaire et y battait un 0.6 mesuré. La note voyage maintenant
     avec la détection ; voir ``IdentifiedFallacy.confidence_note``.
     """
-    if isinstance(raw, str) and not raw.strip():
-        return None, "confidence absente (argument omis par le modèle)"
-    if isinstance(raw, bool) or raw is None:
+    value, reason = read_confidence(raw, omitted="")
+    if reason == "omise":
+        return None, _ABSENT_NOTE
+    if reason:
         return None, f"unreadable confidence {raw!r}, not measured"
-    if isinstance(raw, (int, float)):
-        value = float(raw)
-    elif isinstance(raw, str):
-        text = raw.strip()
-        level = _CONFIDENCE_LEVELS.get(text.lower())
-        if level is not None:
-            return level, ""
-        try:
-            value = float(text.replace(",", "."))
-        except ValueError:
-            return None, f"unreadable confidence {raw!r}, not measured"
-    else:
-        return None, f"unreadable confidence {raw!r}, not measured"
-    if math.isnan(value) or math.isinf(value):
-        return None, f"unreadable confidence {raw!r}, not measured"
-    return min(max(value, 0.0), 1.0), ""
+    return value, ""
 
 
 class ExplorationPlugin:
