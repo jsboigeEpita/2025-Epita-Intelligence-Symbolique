@@ -254,7 +254,7 @@ not carry.
 
 ### 7c. Unified harness + pipeline-selectable capability — harness ✅, capability RETIRED
 
-- `compare_all_axes` (`invoke_callables.py:14906`) — router + uniform aggregator over the 3 axes, zero re-implementation. ✅ #1438. After the capability's retirement it has 0 production callers; it stays as the harness owning the #2491 defect witnesses and the post-v1 ATT-3 run (§7d) — owner record #2929.
+- `compare_all_axes` (`invoke_callables.py`, `async def compare_all_axes`) — router + uniform aggregator over the 3 axes, zero re-implementation. ✅ #1438. After the capability's retirement it has 0 production callers; it stays as the harness owning the #2491 defect witnesses and the post-v1 ATT-3 run (§7d) — owner record #2929.
 - ~~`_invoke_multi_axis_compare` → capability `multi_axis_compare`, registered `multi_axis_compare_service`~~ — **RETIRED #1604** (Cleanup Gate, R1062 step 4): zero production demanders (no phase, no capability table, no router entry, not in the MCP advertised tools) and no downstream reader of the comparison differential — the retirement stands on demand alone. The retirement also left `llm_neural_detect_async` with 0 production callers: kept deliberately, parked with a named consumer (the Dung stage's second provenance) — owner record #2928.
 
 ### 7d. ⏳ STILL OPEN — real-corpus multi-axis run (ATT-3)
