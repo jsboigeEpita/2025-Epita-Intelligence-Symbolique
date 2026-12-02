@@ -248,6 +248,11 @@ _HORS_TAXONOMIE = "hors taxonomie"
 _TAXONOMY_NAME_TO_FAMILY: Optional[Dict[str, str]] = None
 
 
+def _family_lookup_key(name: str) -> str:
+    """Treat straight and typographic apostrophes alike in taxonomy names."""
+    return name.strip().lower().replace("’", "'")
+
+
 def _load_name_to_family() -> Dict[str, str]:
     """Lazy-load a name→family map from the taxonomy CSV (lightweight, no JVM).
 
@@ -270,7 +275,7 @@ def _load_name_to_family() -> Dict[str, str]:
                     if not famille:
                         continue
                     for key in ("nom_vulgarisé", "text_fr"):
-                        name = (row.get(key) or "").strip().lower()
+                        name = _family_lookup_key(row.get(key) or "")
                         if name and name not in mapping:
                             mapping[name] = famille
     except Exception as exc:  # noqa: BLE001 — non-fatal, honest-absent fallback
@@ -290,7 +295,7 @@ def _reconcile_family(fdata: Dict[str, Any]) -> str:
     fam = str(fdata.get("family", "") or "").strip()
     if fam and fam.lower() != "inconnu":
         return fam
-    name = str(fdata.get("type", "") or "").strip().lower()
+    name = _family_lookup_key(str(fdata.get("type", "") or ""))
     if name:
         mapping = _load_name_to_family()
         # exact then substring: ``type`` may be « ad hominem circonstanciel »
