@@ -95,6 +95,24 @@ def _move_author_pair(payload: Dict[str, object]) -> Tuple[str, str]:
     return author, str(payload.get("move_author_label") or "").strip()
 
 
+def _confidence_note(reply: Dict[str, Any]) -> str:
+    """Name why a reply's confidence is None (#3771).
+
+    CoursIA's rule, note for note (``_confidence_note`` in its port of this
+    plugin, at ``0954560316``): the two projects keep one reason vocabulary,
+    so the appendix's reason classes read the same notes on both sides.
+
+    Empty when the reply carries a usable number; otherwise the rejected
+    input is named, never replaced by a number.
+    """
+    if fallacy_measured_fields(reply)[0] is not None:
+        return ""
+    raw = reply.get("confidence")
+    if raw is None:
+        return "confidence absente de la reponse du modele"
+    return f"confidence illisible dans la reponse du modele : {raw!r}"
+
+
 # The wide-net window is WIDE_NET_WINDOW, imported from the shared #1737
 # module — #2915 moved it there: five off-pipeline readers (#2914) meant
 # the same bound, and a copy of a constant drifts (#2913's lesson,
@@ -3157,6 +3175,8 @@ class FallacyWorkflowPlugin:
                                 taxonomy_pk=parsed.get("taxonomy_pk", ""),
                                 explanation=parsed.get("explanation", ""),
                                 confidence=confidence,
+                                # #3771 — why it is None, in CoursIA's wording.
+                                confidence_note=_confidence_note(parsed),
                                 navigation_trace=[],
                                 move_author=move_author,
                                 move_author_label=move_author_label,
