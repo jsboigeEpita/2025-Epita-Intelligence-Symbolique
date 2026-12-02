@@ -64,7 +64,6 @@ argumentation_analysis/data/datasets/legacy_fixtures/synthetic_logical_propositi
 argumentation_analysis/data/datasets/legacy_fixtures/synthetic_logical_propositions_20250609_231142.json
 argumentation_analysis/data/learning_data.json
 argumentation_analysis/data/taxonomy_full.csv
-argumentation_analysis/data/taxonomy_full.json
 argumentation_analysis/data/taxonomy_medium.csv
 argumentation_analysis/data/taxonomy_small.csv
 argumentation_analysis/orchestration/conversational_orchestrator.py
