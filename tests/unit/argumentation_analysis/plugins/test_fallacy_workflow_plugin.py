@@ -483,10 +483,12 @@ class TestOneShotMode:
         result = await plugin._run_one_shot("You are wrong")
         parsed = json.loads(result)
         assert "Ad Hominem" in parsed["fallacies"][0]["fallacy_type"]
-        # Prod _run_one_shot returns confidence=0.35 when the JSON parse fails
-        # and the fallback path matches a taxonomy name. The prior 0.3 assertion
-        # was a stale value; update to match the prod contract.
-        assert parsed["fallacies"][0]["confidence"] == 0.35
+        # #3767 — the JSON parse failed and the fallback matched a taxonomy
+        # name in the raw text: the model stated no number, so the detection
+        # is unmeasured. This assertion pinned 0.35 (moved there from 0.3 "to
+        # match the prod contract"), which was the invented constant itself.
+        assert parsed["fallacies"][0]["confidence"] is None
+        assert parsed["fallacies"][0]["confidence_note"]
 
     async def test_one_shot_on_llm_error(self, plugin, mock_llm_service):
         mock_llm_service.get_chat_message_content.side_effect = RuntimeError(
