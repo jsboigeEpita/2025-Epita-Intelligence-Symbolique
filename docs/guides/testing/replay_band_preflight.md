@@ -115,8 +115,25 @@ is CI's row on the same commit.
 
 ## Reading the counters
 
+Since #3766 the four counters are the whole session's. A band test that runs the real CLI in a
+child interpreter counts in that child; the plugin reads what each child wrote and adds it to the
+figures the gate reads. Three lines of the output say so:
+
+- `[replay-stats] of which N child process(es): …` — the children's share of the four counters.
+- `miss_replay key=<prefix> (child process)` — a key the pytest process never saw. Without the
+  suffix, the session raised it. The JSON keeps the same split in its `children` block
+  (`reporting`, `malformed_lines`, `miss_keys` and the four counters).
+- `N unreadable child event line(s): replay counters are incomplete` — a child's file holds a line
+  the plugin cannot read. The gate fails: a count it cannot complete is not a count.
+
+Each session creates one directory for these files under `.cache/replay_child_events/` (gitignored)
+and does not delete it. A child that cannot write its file says so once in its own log, as a
+warning; the band does not see it, and what that child counted is lost to the figures. The band
+does not run under xdist, and that configuration is not tested.
+
 - `hit` should match the CI job's count for the same branch. A large gap means the route is
-  wrong (see above), not that the cassettes are stale.
+  wrong (see above), not that the cassettes are stale. On a head that does not carry #3766 the
+  job counts the pytest process alone.
 - `miss_replay: 0` — nothing drifted.
 - **One or two keys** — a prompt changed. The PR that changes a prompt is the one that
   invalidates a cassette; the re-record (`record-llm-cassettes.yml`, manual, paid) rides the
@@ -127,3 +144,18 @@ is CI's row on the same commit.
   (`ANTHROPIC_BASE_URL`, above — its family is the raw-path calls, whose settings carry
   `response_format`). It is not the branch; the CI job is the instrument that decides. A family
   that survives the recipe above names a gap this page does not carry yet.
+
+Measured with the workflow's replay argv on myia-po-2023:
+
+| Head and committed cassette record | pytest | Counters with #3766 | CI without #3766 |
+| --- | --- | --- | --- |
+| `main` `30541c2de`, record `46712129371` (612 cassettes) | 52 passed, 2 skipped, 1 xfailed | `live=0 hit=1852 miss_record=0 miss_replay=0`; two children contributed 26 hits | `hit=1826 miss_replay=0`, run `46732403265` |
+| `main` `746839a8f`, the one before #3765 was merged; record `46688757388` (549 cassettes) | 52 passed, 2 skipped, 1 xfailed | `live=0 hit=1551 miss_record=0 miss_replay=0`; two children contributed 26 hits | `hit=1525`, run `46709666922` |
+| #3765 at `58b9a113a`, the head the issue names, before its re-record; record `45513278355` (587 cassettes) | 2 failed, 50 passed, 2 skipped, 1 xfailed | `live=0 hit=1748 miss_replay=5`; four misses in two children | `hit=1743 miss_replay=1`, run `46515907359`; the same two tests failed |
+
+On the two `main` heads the children raised no miss: they carried 26 hits the figure did
+not. The `58b9a113a` row is the defect #3766 names. Its five miss prefixes were
+`67402dab…` in pytest and `908f259e…`, `84e3e7cd…`, `cb5dfac3…`, `8f8099f5…` in children.
+None of those five names a cassette among the 612 of `30541c2de`. That row says only that
+the requests exercised on this head were served; it does not establish that the old keys
+were recorded again as they were.

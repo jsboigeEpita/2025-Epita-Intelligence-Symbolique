@@ -14,6 +14,10 @@ anti-vacuité contract of a replay run:
   now traverse (``except LLMCacheMiss: raise``) and redden the tests, this
   gate stays the second, counting line of defence.
 
+The counters are the whole session's (#3766): outcomes counted in child
+processes are part of them, and a violation names the share that was raised
+in a child.
+
 Usage::
 
     python -m scripts.cassettes.replay_gate_check <stats.json>
@@ -29,13 +33,27 @@ from typing import Any, Dict, List
 _REQUIRED_COUNTERS = ("live", "hit", "miss_record", "miss_replay")
 
 
+def _in_child(stats: Dict[str, Any], counter: str) -> str:
+    """Suffix naming the share of ``counter`` that came from a child process."""
+    children = stats.get("children")
+    count = int(children.get(counter, 0) or 0) if isinstance(children, dict) else 0
+    return f" ({count} in a child process)" if count else ""
+
+
 def check(stats: Dict[str, Any]) -> List[str]:
     """Return the list of violations (empty == the lane replayed honestly)."""
     violations: List[str] = []
+    children = stats.get("children")
+    if isinstance(children, dict) and children.get("malformed_lines", 0):
+        violations.append(
+            f"{children['malformed_lines']} unreadable child event line(s): "
+            "replay counters are incomplete"
+        )
     if stats.get("live", 0) != 0:
         violations.append(
-            f"live={stats['live']}: outbound API call(s) during replay — "
-            "anti-#1019 (a cache miss fell through to the provider)"
+            f"live={stats['live']}{_in_child(stats, 'live')}: outbound API "
+            "call(s) during replay — anti-#1019 (a cache miss fell through "
+            "to the provider)"
         )
     if stats.get("hit", 0) < 1:
         violations.append(
@@ -44,7 +62,8 @@ def check(stats: Dict[str, Any]) -> List[str]:
         )
     if stats.get("miss_replay", 0) != 0:
         violations.append(
-            f"miss_replay={stats['miss_replay']}: replay cache miss(es) — "
+            f"miss_replay={stats['miss_replay']}{_in_child(stats, 'miss_replay')}"
+            ": replay cache miss(es) — "
             "a cassette is missing or its key drifted (degenerate "
             "substitution, or record/replay key asymmetry); the run "
             "degraded silently, not replayed"
