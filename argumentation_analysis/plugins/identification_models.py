@@ -40,12 +40,16 @@ def fallacy_measured_fields(
 def confidence_note_reason(note: str) -> str:
     """Classify a ``confidence_note`` into its reason class (#3054).
 
-    ``_confidence_score`` (#3034) produces exactly two note shapes — the
-    omitted argument (``"confidence absente ..."``) and the unreadable input
-    (``"unreadable confidence ..."``). The appendix counts unmeasured
-    detections by these classes; an empty note (a producer that emits none,
-    e.g. the neural one-shot) is counted as such, never guessed — the class is
-    a name for the note, not an inference beyond it (#1019).
+    ``_confidence_score`` (#3034) produces two note shapes — the omitted
+    argument (``"confidence absente ..."``) and the unreadable input
+    (``"unreadable confidence ..."``). The parsed one-shot path (#3771) writes
+    the same two reasons in CoursIA's wording, one vocabulary for the two
+    projects: ``"confidence absente de la reponse du modele"`` and
+    ``"confidence illisible dans la reponse du modele : ..."``. The appendix
+    counts unmeasured detections by these classes; an empty note (a producer
+    that emits none, e.g. the neural one-shot) is counted as such, never
+    guessed — the class is a name for the note, not an inference beyond it
+    (#1019).
     """
     text = (note or "").strip().lower()
     if not text:
@@ -53,6 +57,8 @@ def confidence_note_reason(note: str) -> str:
     if text.startswith("confidence absente"):
         return "omise"
     if text.startswith("unreadable confidence"):
+        return "illisible"
+    if text.startswith("confidence illisible"):
         return "illisible"
     return "autre"
 
