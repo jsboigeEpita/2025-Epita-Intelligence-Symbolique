@@ -137,15 +137,10 @@ docs/archives/reports_legacy_317/validation_point3_demo_epita.md
 docs/archives/reports_legacy_317/validation_point4_rhetorical_analysis.md
 docs/archives/reports_legacy_317/validation_point5_final_comprehensive_20250609_2144.md
 docs/coursia_contrib/ai_shield.ipynb
-docs/coursia_contrib/ai_shield_examples.json
 docs/coursia_contrib/belief_revision.ipynb
-docs/coursia_contrib/belief_revision_examples.json
 docs/coursia_contrib/communication_channels.ipynb
-docs/coursia_contrib/communication_channels_examples.json
 docs/coursia_contrib/dev_tools.ipynb
-docs/coursia_contrib/dev_tools_examples.json
 docs/coursia_contrib/privacy_mining.ipynb
-docs/coursia_contrib/privacy_mining_examples.json
 docs/coursia_contrib/restitution_evidential_roles.ipynb
 docs/coursia_contrib/richness_journey_synthetic_example.ipynb
 docs/guides/GUIDE_UTILISATION_REELLE_JTMS_EPITA.md
