@@ -169,7 +169,6 @@ docs/reports/D-CI-05_rapport_strategie_secrets_ci.md
 docs/reports/D-CI-06_Phase6_1d_checkpoint.md
 docs/reports/D-CI-06_rapport_correction_finale.md
 docs/reports/M-MCP-01_rapport_configuration_extension_mcps.md
-docs/reports/discourse_patterns.md
 docs/reports/discourse_patterns/asymmetry_chart.svg
 docs/reports/discourse_patterns/heatmap_fallacies.svg
 docs/reports/discourse_patterns/spectrum_radar_unknown.svg
@@ -262,9 +261,6 @@ scripts/panel/read_counterfactual_render_3547.py
 scripts/repairs/apply_patches.py
 scripts/repairs/backup_functional_changes.py
 scripts/repairs/fix_bom_errors.py
-scripts/reports/cleanup_migration_duplicates.py
-scripts/reports/migration_duplicates_analysis.md
-scripts/reports/migration_duplicates_data.json
 scripts/run_experiments.py
 scripts/setup/activate_project_env.ps1
 scripts/sherlock_watson/run_cluedo_oracle_enhanced.py
