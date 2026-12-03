@@ -21,7 +21,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `invoke_callables.py:5374` — `modal_solver = context.get("modal_solver", "tweety")` |
+| **Consumer** | `_invoke_modal_logic` (`invoke_callables.py`, `async def _invoke_modal_logic`) — the consumer as quoted when this table was written: `modal_solver = context.get("modal_solver", "tweety")`; on `main` the file reads the solver from the settings, not from the context |
 | **Config enum** | `config.py:13` — `ModalSolverChoice(TWEETY, SPASS)` |
 | **Secondary consumer** | `modal_handler.py:52` — `if settings.modal_solver == ModalSolverChoice.SPASS` |
 | **CLI** | ❌ No `--modal-solver` flag in `run_orchestration.py` |
@@ -34,7 +34,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `invoke_callables.py:~3200` — `_invoke_sat` reads `context.get("solver", "cadical195")` |
+| **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
 | **Config enum** | `config.py:20` — `PLSolverChoice(TWEETY, PYSAT)` |
 | **CLI** | ❌ No `--pl-solver` flag |
 | **API** | ❌ No `pl_solver` field |
@@ -45,7 +45,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `invoke_callables.py:3192` — `_invoke_sat` reads `context.get("solver", "cadical195")` |
+| **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
 | **Config** | `config.py:59` — `pysat_solver: str = "cadical195"` with 6 options |
 | **CLI** | ❌ No `--sat-solver` flag |
 | **API** | ❌ No selector |
@@ -56,7 +56,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `invoke_callables.py:3591` — `_invoke_asp_reasoning` (JVM + Python clingo) |
+| **Consumer** | `_invoke_asp_reasoning` (`invoke_callables.py`, `async def _invoke_asp_reasoning`) (JVM + Python clingo) |
 | **Registry** | `registry_setup.py:786` — capability `asp_reasoning` |
 | **CLI** | ❌ No `--asp-solver` flag |
 | **API** | ❌ No selector |
@@ -120,10 +120,10 @@ only phases.
 
 | Selector | Pipeline Consumer | Conversational Consumer | Verdict |
 |----------|-------------------|------------------------|---------|
-| `fallacy_tier` | `invoke_callables.py:3732` | ✅ Same consumer via harness | Active |
-| `shield_preset` | `invoke_callables.py:6393` `_invoke_ai_shield()` | ❌ ai_shield never invoked | **N/A** — shield is pipeline-phase |
-| `vote_method` | `invoke_callables.py:1394` `_invoke_governance()` | ❌ governance via LLM tool-call | **N/A** — GovernanceAgent uses tool JSON args |
-| `consensus_threshold` | `invoke_callables.py:1545` `_invoke_governance()` | ❌ same as vote_method | **N/A** — same reason |
+| `fallacy_tier` | `_invoke_hierarchical_fallacy` (`invoke_callables.py`, `async def _invoke_hierarchical_fallacy`) | ✅ Same consumer via harness | Active |
+| `shield_preset` | `_invoke_ai_shield` (`invoke_callables.py`, `async def _invoke_ai_shield`); on `main` it reads `shield_config.preset`, and `shield_preset` does not appear in the file | ❌ ai_shield never invoked | **N/A** — shield is pipeline-phase |
+| `vote_method` | `_invoke_governance` (`invoke_callables.py`, `async def _invoke_governance`); on `main` `vote_method` does not appear in the file | ❌ governance via LLM tool-call | **N/A** — GovernanceAgent uses tool JSON args |
+| `consensus_threshold` | `_invoke_governance` (`invoke_callables.py`, `async def _invoke_governance`) | ❌ same as vote_method | **N/A** — same reason |
 
 **Root cause:** `_run_parent_harness_fallback` only calls `_invoke_hierarchical_fallacy` and
 `_invoke_hierarchical_fallacy_per_argument`. These functions only read `fallacy_tier`.
@@ -144,7 +144,7 @@ a static selector.
 | Phase timeout | `workflow_dsl.py:66` per-phase timeout_seconds | ❌ | ❌ | MEDIUM |
 | Loop max iterations | `workflow_dsl.py:53` loop_config | ❌ | ❌ | LOW |
 | Parallelism limit | `workflow_dsl.py:458` asyncio.gather | ❌ | ❌ | MEDIUM |
-| LLM budget ceiling | `invoke_callables.py:334` llm_budget_scope() | ❌ | ❌ | LOW |
+| LLM budget ceiling | `llm_budget_scope` (`invoke_callables.py`, `def llm_budget_scope`) | ❌ | ❌ | LOW |
 | Checkpoint resume | `unified_pipeline.py:64` resume_from | ❌ | ❌ | LOW |
 | Narrative synthesis mode | `invoke_callables.py` `_invoke_narrative_synthesis` | ❌ | ❌ | LOW |
 
@@ -155,7 +155,7 @@ a static selector.
 | Aspect | Detail |
 |--------|--------|
 | **Original gap** | `_invoke_dung_extensions` hardcoded AFHandler — no backend selection |
-| **Resolution** | Multi-backend **comparison** (not selection): `dung_mode=compare` routes to `_compare_dung_backends` (`invoke_callables.py:6847`), running Tweety + student (`abs_arg_dung`) and surfacing per-semantics agreement/disagreement verbatim (never reconciled). Livré #1432/#1434/#1436. |
+| **Resolution** | Multi-backend **comparison** (not selection): `dung_mode=compare` routes to `_compare_dung_backends` (`invoke_callables.py`, `async def _compare_dung_backends`), running Tweety + student (`abs_arg_dung`) and surfacing per-semantics agreement/disagreement verbatim (never reconciled). Livré #1432/#1434/#1436. |
 | **Note** | The pivot from "select one provider" → "compare all providers" supersedes the original `--dung-provider` selector framing. Disagreement between backends is a **result**, not masked (#1019). |
 
 ---
@@ -171,11 +171,11 @@ a static selector.
 
 | Formalism | Capability | Handler | Status |
 |-----------|-----------|---------|--------|
-| Bipolar AF | `bipolar_argumentation` | `_invoke_bipolar` (`invoke_callables.py:3064`) | ✅ #1422 |
-| ABA | `aba_reasoning` | `_invoke_aba` (`invoke_callables.py:3111`) | ✅ #1422 |
-| ASPIC+ | `aspic_plus_reasoning` | `_invoke_aspic` (`invoke_callables.py:3217`) | ✅ #1427 |
-| SetAF | `setaf_reasoning` | `_invoke_setaf` (`invoke_callables.py:3620`) | ✅ #1428 |
-| Weighted AF | `weighted_argumentation` | `_invoke_weighted` (`invoke_callables.py:3670`) | ✅ #1431 |
+| Bipolar AF | `bipolar_argumentation` | `_invoke_bipolar` (`invoke_callables.py`, `async def _invoke_bipolar`) | ✅ #1422 |
+| ABA | `aba_reasoning` | `_invoke_aba` (`invoke_callables.py`, `async def _invoke_aba`) | ✅ #1422 |
+| ASPIC+ | `aspic_plus_reasoning` | `_invoke_aspic` (`invoke_callables.py`, `async def _invoke_aspic`) | ✅ #1427 |
+| SetAF | `setaf_reasoning` | `_invoke_setaf` (`invoke_callables.py`, `async def _invoke_setaf`) | ✅ #1428 |
+| Weighted AF | `weighted_argumentation` | `_invoke_weighted` (`invoke_callables.py`, `async def _invoke_weighted`) | ✅ #1431 |
 
 > **Honest nuance (#1442, verified firsthand 2026-07-12)**: 5/5 translators are
 > coded AND genuine-extraction-capable. Probe scratchpad confirms SetAF extracts
@@ -249,7 +249,7 @@ not carry.
 | Axis | Comparator | Backends | Status |
 |------|-----------|----------|--------|
 | FOL | `compare_fol_backends` (`fol_handler.py:963`) | EProver/Prover9/Mace4 | ✅ (pre-existing) |
-| Dung | `_compare_dung_backends` (`invoke_callables.py:6847`) | Tweety/student | ✅ #1432-#1436 |
+| Dung | `_compare_dung_backends` (`invoke_callables.py`, `async def _compare_dung_backends`) | Tweety/student | ✅ #1432-#1436 |
 | Sophism | `compare_sophism_backends` (`neuro_symbolic_arbitrator.py:526`) | neural/neuro-symbolic | ✅ #1433/#1435 |
 
 ### 7c. Unified harness + pipeline-selectable capability — harness ✅, capability RETIRED
@@ -290,11 +290,11 @@ no user demand yet. Narrative synthesis mode is already accessible via workflow 
 | Selector | CLI Flag | API Field | Consumer |
 |----------|----------|-----------|----------|
 | Orchestration mode | `--mode` | `orchestration_mode` | `proposal_endpoints.py:229` dispatch |
-| Fallacy tier | `--fallacy-tier` | `fallacy_tier` | `invoke_callables.py:3732` |
-| Shield preset | `--shield-preset` | `shield_preset` | `invoke_callables.py:6393` |
-| Vote method | `--vote-method` | `vote_method` | `invoke_callables.py:1394` |
-| Consensus threshold | `--consensus-threshold` | `consensus_threshold` | `invoke_callables.py:1545` |
-| FOL solver | `--fol-solver` | ❌ | `invoke_callables.py:6023` |
+| Fallacy tier | `--fallacy-tier` | `fallacy_tier` | `_invoke_hierarchical_fallacy` (`invoke_callables.py`, `async def _invoke_hierarchical_fallacy`) |
+| Shield preset | `--shield-preset` | `shield_preset` | `_invoke_ai_shield` (`invoke_callables.py`, `async def _invoke_ai_shield`); on `main` it reads `shield_config.preset` |
+| Vote method | `--vote-method` | `vote_method` | `_invoke_governance` (`invoke_callables.py`, `async def _invoke_governance`); on `main` `vote_method` does not appear in the file |
+| Consensus threshold | `--consensus-threshold` | `consensus_threshold` | `_invoke_governance` (`invoke_callables.py`, `async def _invoke_governance`) |
+| FOL solver | `--fol-solver` | ❌ | `_invoke_fol_reasoning` (`invoke_callables.py`, `async def _invoke_fol_reasoning`) |
 | Counter strategy | `--counter-strategy` | ❌ | `invoke_callables.py` `_invoke_counter_argument` |
 | Formal extension | `--formal-extension` | ❌ | `workflows.py` `filter_formal_extensions()` |
-| Dung provider | ❌ (superseded) | ❌ (superseded) | ✅ CLOSED §6 — multi-backend **comparison** via `dung_mode=compare` (`invoke_callables.py:6478`), not single-provider selection |
+| Dung provider | ❌ (superseded) | ❌ (superseded) | ✅ CLOSED §6 — multi-backend **comparison** via `dung_mode=compare` (`_invoke_dung_extensions`, `invoke_callables.py`, `async def _invoke_dung_extensions`), not single-provider selection |
