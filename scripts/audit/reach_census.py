@@ -14,7 +14,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable
+from typing import Any, Callable, Union
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
@@ -86,7 +86,7 @@ def _quality_rendered(evidence: Any, prompt: str) -> bool:
 # One proof for every project: a string the project's OWN state field fed into
 # the Act III evidence is rendered in the Act III prompt. Each predicate is
 # checked against the pipeline's real render, never a typed prompt.
-PROJECTORS: dict = {
+PROJECTORS: dict[str, Callable[[Any, str], bool]] = {
     "1.4.1-JTMS": _finding_rendered("belief_maintenance"),
     "1_2_7_argumentation_dialogique": _debate_rendered,
     "2.1.6_multiagent_governance_prototype": _governance_rendered,
@@ -132,7 +132,7 @@ PROJECTS = {
 ACTS = ("act1_framing", "act2_narrative", "act3_conclusion", "narrative_synthesis")
 
 
-def _load_json(path: Path, label: str):
+def _load_json(path: Path, label: str) -> Any:
     """Read one recorded input. The label names it by rank, never by file
     name: a state file's name is a document identifier, and this script's
     diagnostics end up on GitHub-indexed surfaces."""
@@ -145,7 +145,7 @@ def _load_json(path: Path, label: str):
         raise SystemExit(2)
 
 
-def _recorded_rank(path: Path) -> tuple:
+def _recorded_rank(path: Path) -> tuple[int, Union[int, str]]:
     """Read in the RECORDED order, not the lexical one: past nine states a
     lexical sort reads state_full_10 before state_full_2, and the rank a
     diagnostic prints would name the wrong input."""
@@ -176,7 +176,7 @@ def main() -> int:
         sys.stderr.write("error: cycle file is not a JSON object\n")
         raise SystemExit(2)
     print("# reach census — how far each student contribution reaches the render")
-    reached: dict = {project: 0 for project in PROJECTORS}
+    reached: dict[str, int] = {project: 0 for project in PROJECTORS}
     for state in states:
         evidence = build_act3_evidence(SimpleNamespace(**state))
         prompt = build_act3_prompt(evidence)
@@ -205,10 +205,10 @@ def main() -> int:
         )
         # Markdown tables split on pipes even inside inline code.
         display_pattern = pattern.replace("|", r"\|")
-        projector = PROJECTORS.get(project)
+        prompt_projector = PROJECTORS.get(project)
         prompt_count = (
             f"{reached[project]} of {len(states)}"
-            if projector is not None
+            if prompt_projector is not None
             else NO_PROJECTOR
         )
         print(
