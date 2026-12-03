@@ -160,13 +160,4 @@ tests/mocks/jpype_mock.py
 tests/mocks/numpy_mock.py
 tests/orchestration/test_analysis_runner.py
 tests/performance/test_benchmark_plugins.py
-tests/unit/argumentation_analysis/agents/core/context/test_historian_dating_3479.py
-tests/unit/argumentation_analysis/agents/core/debate/test_debate.py
-tests/unit/argumentation_analysis/agents/core/debate/test_protocols.py
-tests/unit/argumentation_analysis/agents/core/test_orchestration_service.py
-tests/unit/argumentation_analysis/evaluation/test_opaque_id.py
-tests/unit/argumentation_analysis/orchestration/test_workflow_robustness.py
-tests/unit/argumentation_analysis/reporting/restitution/test_reader_words_3394_cycle2.py
-tests/unit/argumentation_analysis/services/test_benchmark_service.py
-tests/unit/argumentation_analysis/test_ai_shield_2095.py
 tests/unit/core/test_contracts.py
