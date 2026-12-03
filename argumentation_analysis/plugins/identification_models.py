@@ -1,5 +1,6 @@
 """Pydantic models for structured fallacy identification output."""
 
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 from pydantic import BaseModel, Field
@@ -8,6 +9,78 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_label_rule_fr,
     move_author_value_definitions_fr,
 )
+
+#: Scores of the lexical levels a model may name instead of a number. The
+#: contract the leaf prompt states is a number (#2746); a level is read
+#: anyway, here and nowhere else.
+CONFIDENCE_LEVELS = {"high": 0.9, "medium": 0.7, "low": 0.4}
+
+
+def _states_no_confidence(raw: object, omitted: object) -> bool:
+    """Whether ``raw`` is what the caller's wire carries when the model stated
+    no confidence at all (``omitted``, see ``read_confidence``).
+
+    A JSON reply without the key reads ``None``. A tool call without the
+    argument reads ``""``, the signature's default, blank spaces included. On
+    the descent an explicit ``null`` is something the model stated, and on a
+    reply so is an empty string: neither is an omission.
+    """
+    if omitted is None:
+        return raw is None
+    return isinstance(raw, str) and not raw.strip()
+
+
+def read_confidence(
+    raw: object, *, omitted: object = None
+) -> Tuple[Optional[float], str]:
+    """The one reading of a confidence the model stated (#3776).
+
+    Returns ``(value, reason)`` and never raises: a detection must not be
+    lost on the shape of its confidence.
+
+    - ``value`` is a finite number in ``[0, 1]``, or ``None``. A finite number
+      outside the range is clamped to the nearer bound, as the descent has
+      read it since #3034. A numeric string (``"0.8"``, ``"0,8"``) and a
+      level of ``CONFIDENCE_LEVELS`` are numbers. ``None`` for everything
+      that gives no number: a word, a boolean (``True`` is not 1.0, #3015),
+      ``NaN`` and the infinities.
+    - ``reason`` is ``""`` for a faithful read, ``"omise"`` when ``raw`` is
+      ``omitted``, and ``"illisible"`` for any other input that gives no
+      number. The two names are the appendix's reason classes
+      (``confidence_note_reason``); each path words its own note from them.
+
+    The descent (``exploration_plugin._confidence_score``), the parsed
+    one-shot reply and every state writer go through this function: one rule
+    per value, so two paths cannot disagree again.
+
+    ``omitted`` is the value the caller's wire carries when the model stated
+    no confidence: ``None`` for a JSON reply (the default), ``""`` for the
+    descent's tool call.
+    """
+    if _states_no_confidence(raw, omitted):
+        return None, "omise"
+    value: Optional[float]
+    if isinstance(raw, bool):
+        value = None
+    elif isinstance(raw, (int, float)):
+        try:
+            value = float(raw)
+        except OverflowError:  # an integer too large for a float
+            value = None
+    elif isinstance(raw, str):
+        text = raw.strip()
+        level = CONFIDENCE_LEVELS.get(text.lower())
+        if level is not None:
+            return level, ""
+        try:
+            value = float(text.replace(",", "."))
+        except ValueError:
+            value = None
+    else:
+        value = None
+    if value is None or math.isnan(value) or math.isinf(value):
+        return None, "illisible"
+    return min(max(value, 0.0), 1.0), ""
 
 
 def fallacy_measured_fields(
@@ -22,18 +95,18 @@ def fallacy_measured_fields(
     all call this helper — no second copy of the extraction, so the lanes
     cannot disagree on which detections are filterable downstream.
 
-    - a numeric confidence stores ``float(raw)``; anything else (absent,
-      string, bool) stores ``None`` — an unmeasured confidence is not 0.0
-      (#1019), and a boolean flag is not a measurement (#3015: ``True`` is
-      not 1.0);
+    - the confidence is read by ``read_confidence`` (#3776): a finite number
+      in ``[0, 1]``, clamped when the stated number lies outside, and a
+      number stated as a string or as a level is read too. Anything else
+      stores ``None`` — an unmeasured confidence is not 0.0 (#1019), a
+      boolean flag is not a measurement (#3015: ``True`` is not 1.0), and a
+      ``NaN`` or an infinity is not a number. This helper names no reason:
+      the note is the producer's (``exploration_plugin._confidence_score``,
+      ``fallacy_workflow_plugin._confidence_note``);
     - the quote returns ``None`` when absent or empty (``add_fallacy`` drops
-      an empty one, shared_state.py:384), so one rule covers both lanes.
+      an empty one), so one rule covers both lanes.
     """
-    raw_confidence = fallacy.get("confidence")
-    if isinstance(raw_confidence, bool) or not isinstance(raw_confidence, (int, float)):
-        confidence = None
-    else:
-        confidence = float(raw_confidence)
+    confidence, _reason = read_confidence(fallacy.get("confidence"))
     return confidence, fallacy.get("problematic_quote") or None
 
 
