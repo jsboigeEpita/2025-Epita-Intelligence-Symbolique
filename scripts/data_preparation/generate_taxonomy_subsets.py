@@ -67,6 +67,11 @@ def get_direct_children(df: pd.DataFrame, parent_path: str) -> pd.DataFrame:
 def generate_taxonomy_subsets(base_path: str, output_dir: str):
     """
     Génère et sauvegarde trois sous-ensembles de la taxonomie des sophismes.
+
+    #3809 : ``lineterminator="\\n"`` explicite sur les trois écritures. Le défaut
+    de pandas est ``os.linesep``, donc les octets de fichiers SUIVIS changeaient
+    avec le siège qui lançait le script (CR sur Windows, LF ailleurs) ; la valeur
+    lue est la même, seuls les octets bougeaient.
     """
     full_taxonomy_path = os.path.join(base_path, "argumentum_fallacies_taxonomy.csv")
 
@@ -78,14 +83,14 @@ def generate_taxonomy_subsets(base_path: str, output_dir: str):
 
     # --- Génération de taxonomy_full.csv ---
     full_output_path = os.path.join(output_dir, "taxonomy_full.csv")
-    full_df.to_csv(full_output_path, index=True)
+    full_df.to_csv(full_output_path, index=True, lineterminator="\n")
     print(f"Taxonomie complète sauvegardée dans : {full_output_path}")
 
     # --- Génération de taxonomy_small.csv ---
     # Contient les nœuds de profondeur 0 ou 1
     small_df = full_df[full_df["depth"].isin([0, 1])]
     small_output_path = os.path.join(output_dir, "taxonomy_small.csv")
-    small_df.to_csv(small_output_path, index=True)
+    small_df.to_csv(small_output_path, index=True, lineterminator="\n")
     print(f"Taxonomie 'small' sauvegardée dans : {small_output_path}")
 
     # --- Génération de taxonomy_medium.csv ---
@@ -97,7 +102,7 @@ def generate_taxonomy_subsets(base_path: str, output_dir: str):
 
     medium_df = full_df.loc[list(medium_pks)].sort_index()
     medium_output_path = os.path.join(output_dir, "taxonomy_medium.csv")
-    medium_df.to_csv(medium_output_path, index=True)
+    medium_df.to_csv(medium_output_path, index=True, lineterminator="\n")
     print(f"Taxonomie 'medium' sauvegardée dans : {medium_output_path}")
 
 
