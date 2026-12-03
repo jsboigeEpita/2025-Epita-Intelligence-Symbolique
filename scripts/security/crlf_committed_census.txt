@@ -2,21 +2,8 @@
 # on `main` `0e07e8359` (#3727 item 50c). The census only shrinks: a file
 # normalised to LF must leave this list in the same commit, or the guard
 # reddens on a stale entry. One path per line, sorted, '#' starts a comment.
-2.3.3-generation-contre-argument/counter_agent/agent/orchestration/fallacy_workflow_orchestrator.py
-2.3.3-generation-contre-argument/counter_agent/agent/plugins/aggregation_tool.py
-2.3.3-generation-contre-argument/counter_agent/agent/plugins/exploration_tool.py
-2.3.3-generation-contre-argument/counter_agent/agent/plugins/hypothesis_validation_tool.py
-2.3.3-generation-contre-argument/counter_agent/agent/utils/hybrid_decorator.py
-2.3.3-generation-contre-argument/counter_agent/logic/taxonomy.py
-2.3.3-generation-contre-argument/data/taxonomy_medium.csv
-2.3.3-generation-contre-argument/data/taxonomy_safe.csv
-2.3.3-generation-contre-argument/data/taxonomy_small.csv
 argumentation_analysis/data/argumentum_fallacies_taxonomy.csv
 argumentation_analysis/data/argumentum_virtues_taxonomy.csv
-argumentation_analysis/plugins/fallacy_workflow_plugin.py
-config/config.yaml
-conftest.py
-docs/archives/planning/refactoring_orchestration/plan_execution_refactoring_orchestration.md
 docs/coursia_contrib/ai_shield.ipynb
 docs/coursia_contrib/belief_revision.ipynb
 docs/coursia_contrib/communication_channels.ipynb
