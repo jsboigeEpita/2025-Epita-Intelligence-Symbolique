@@ -20,6 +20,15 @@ from argumentation_analysis.orchestration.state_writers import (
 from argumentation_analysis.orchestration.unified_pipeline import setup_registry
 
 ACTS = ("act1_framing", "act2_narrative", "act3_conclusion")
+#: #3815 — the restitution objective now asks for what the acts read, before
+#: them. The plan is the four producers then the three acts, in that order.
+PRODUCERS = (
+    "first_reading",
+    "stakes_extraction",
+    "historical_context",
+    "strategic_read",
+)
+PLANNED = PRODUCERS + ACTS
 
 
 def _manager(objectives):
@@ -37,7 +46,7 @@ def _manager(objectives):
 
 def _recording_registry(calls):
     registry = CapabilityRegistry()
-    for capability in ACTS + ("deep_synthesis",):
+    for capability in PLANNED + ("deep_synthesis",):
 
         async def invoke(*args, _capability=capability, **kwargs):
             calls.append(_capability)
@@ -61,7 +70,7 @@ def test_restitution_objective_builds_native_ordered_act_phases():
     registry = setup_registry()
     workflow = objectives_to_workflow([dict(RESTITUTION_OBJECTIVE)], registry)
     phases = workflow.phases
-    assert [phase.capability for phase in phases] == list(ACTS)
+    assert [phase.capability for phase in phases] == list(PLANNED)
     assert phases[1].depends_on == [phases[0].name]
     assert phases[2].depends_on == [phases[1].name]
     assert not workflow.metadata["unresolved_capabilities"]
@@ -80,8 +89,8 @@ async def test_bridge_plans_its_own_acts_without_any_harness_append():
         _manager([dict(RESTITUTION_OBJECTIVE)]),
     ).analyze("synthetic text")
 
-    assert calls == list(ACTS)
-    assert result["summary"]["completed"] == 3
+    assert calls == list(PLANNED)
+    assert result["summary"]["completed"] == 7
     assert result["unresolved_capabilities"] == {}
 
 
@@ -106,8 +115,8 @@ async def test_bridge_persists_ordered_acts_through_real_state_writers():
     result = await HierarchicalOrchestrator(
         _recording_registry(calls), _manager([dict(RESTITUTION_OBJECTIVE)])
     ).analyze("Texte synthétique.", state=state, state_writers=CAPABILITY_STATE_WRITERS)
-    assert result["summary"]["completed"] == 3
-    assert calls == list(ACTS)
+    assert result["summary"]["completed"] == 7
+    assert calls == list(PLANNED)
     acts = build_restitution_acts(state)
     assert [acts.act1_framing, acts.act2_narrative, acts.act3_conclusion] == list(ACTS)
 
@@ -132,8 +141,8 @@ async def test_acts_are_added_only_when_the_caller_asks():
     with_acts = await HierarchicalOrchestrator(
         _recording_registry(calls), _manager(list(objectives))
     ).analyze("synthetic text", include_restitution=True)
-    assert calls == ["deep_synthesis", *ACTS]
-    assert with_acts["summary"]["completed"] == 4
+    assert calls == ["deep_synthesis", *PLANNED]
+    assert with_acts["summary"]["completed"] == 8
 
 
 async def test_explicit_restitution_objective_is_not_added_twice():
@@ -141,8 +150,8 @@ async def test_explicit_restitution_objective_is_not_added_twice():
     result = await HierarchicalOrchestrator(
         _recording_registry(calls), _manager([dict(RESTITUTION_OBJECTIVE)])
     ).analyze("synthetic text", include_restitution=True)
-    assert calls == list(ACTS)
-    assert result["summary"]["completed"] == 3
+    assert calls == list(PLANNED)
+    assert result["summary"]["completed"] == 7
 
 
 async def test_injected_objective_avoids_existing_identifier():
@@ -158,7 +167,7 @@ async def test_injected_objective_avoids_existing_identifier():
     ids = [obj["id"] for obj in result["objectives"]]
     assert len(set(ids)) == 2
     assert len(captured) == 2
-    assert calls == ["deep_synthesis", *ACTS]
+    assert calls == ["deep_synthesis", *PLANNED]
 
 
 async def test_evaluation_assigns_only_phases_of_each_objective():
@@ -170,7 +179,7 @@ async def test_evaluation_assigns_only_phases_of_each_objective():
         "synthetic text", include_restitution=True
     )
     assert list(captured["act1"]["phases"]) == ["phase_act1_deep_synthesis"]
-    assert len(captured["restitution"]["phases"]) == 3
+    assert len(captured["restitution"]["phases"]) == 7
 
 
 def test_opt_in_flag_adds_the_objective_after_the_strategic_ones():
@@ -180,7 +189,7 @@ def test_opt_in_flag_adds_the_objective_after_the_strategic_ones():
     workflow = objectives_to_workflow(
         [*objectives, dict(RESTITUTION_OBJECTIVE)], setup_registry()
     )
-    assert _phase_capabilities(workflow) == ["deep_synthesis", *ACTS]
+    assert _phase_capabilities(workflow) == ["deep_synthesis", *PLANNED]
 
 
 async def test_generic_delegation_does_not_dispatch_a_restitution_act():
