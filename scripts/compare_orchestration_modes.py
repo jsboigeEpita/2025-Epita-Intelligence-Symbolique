@@ -2693,6 +2693,23 @@ def _json_safe(value: Any) -> Any:
     return str(value)
 
 
+def _panel_outcome_status(result: ModeResult) -> str:
+    """The arm's outcome in the judge's vocabulary (#3817).
+
+    ``result.success`` says the workflow RETURNED, not that a phase ran. The
+    21c preflight returned with ``0 completed, 1 failed, 7 skipped`` and was
+    written ``ok``: the judge then read an arm with three empty acts and one
+    recorded phase error as healthy. A run that completed ZERO phases of a
+    planned DAG is the death record (``failed``), which ``arm_health``
+    already reads; a partially completed DAG keeps the status it had.
+    """
+    if not result.success:
+        return "partial"
+    if result.phases_total > 0 and result.phases_completed == 0:
+        return "failed"
+    return "ok"
+
+
 def write_panel_mode_artifacts(
     result: ModeResult,
     mode_out_dir: Path,
@@ -2720,7 +2737,7 @@ def write_panel_mode_artifacts(
         "workflow": workflow,
         "wall_clock_s": result.duration_seconds,
         "outcome": {
-            "status": "ok" if result.success else "partial",
+            "status": _panel_outcome_status(result),
             "reason": result.error,
         },
         "state": _json_safe(sanitize_state(state)),
