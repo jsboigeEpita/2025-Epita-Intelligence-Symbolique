@@ -156,12 +156,6 @@ tests/conftest.py
 tests/e2e/python/test_api_dung_integration.py
 tests/e2e/python/test_fallacy_detector.py
 tests/integration/argumentation_analysis/api/test_main_api.py
-tests/integration/triage/test_agent_family.py
-tests/integration/triage/test_cases.json
-tests/integration/triage/test_fallacy_agent_workflow.py
-tests/integration/triage/test_informal_agent_tool_choice.py
-tests/integration/triage/test_run_demo_epita.py
-tests/integration/triage/test_workflow_execution.py
 tests/mocks/jpype_mock.py
 tests/mocks/numpy_mock.py
 tests/orchestration/test_analysis_runner.py
