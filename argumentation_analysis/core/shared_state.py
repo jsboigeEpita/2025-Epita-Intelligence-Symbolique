@@ -1012,6 +1012,7 @@ class RhetoricalAnalysisState:
         move_author: Optional[str] = None,
         move_author_label: Optional[str] = None,
         register_test: str = "",
+        unreadable_fields: Optional[Dict[str, str]] = None,
     ) -> str:
         """Ajoute un sophisme identifié et retourne son ID.
 
@@ -1084,6 +1085,18 @@ class RhetoricalAnalysisState:
         _register_test = normalize_register_test(register_test)
         if _register_test:
             entry["register_test"] = _register_test
+        # #3789 — la note d'un champ de réponse que le modèle a énoncé dans un
+        # type que le contrat ne demande pas (``{"explanation": "objet"}``) :
+        # le champ se vide, la note nomme le type REÇU et voyage avec la
+        # détection, pour qu'un lecteur ne prenne pas le vide pour une
+        # omission (#3029, sur les autres champs). Stockée telle que
+        # l'écrivain la donne — des noms, jamais la valeur énoncée (sortie du
+        # modèle, #1019) ; ici rien n'est converti en texte par force. Vide =
+        # lecture fidèle, et la clé n'existe alors pas. Les lecteurs passent
+        # par ``unreadable_reply_fields`` (plugins.identification_models),
+        # la porte qui ne retient que des noms.
+        if isinstance(unreadable_fields, dict) and unreadable_fields:
+            entry["unreadable_fields"] = dict(unreadable_fields)
         log_target_info = ""
         if target_arg_id:
             if target_arg_id not in self.identified_arguments:

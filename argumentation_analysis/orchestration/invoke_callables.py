@@ -9096,6 +9096,61 @@ def _unanswered(run: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _merge_label_refusals(into: Dict[str, int], run: Dict[str, Any]) -> int:
+    """Add one run's one-shot label refusals to ``into`` (#3789).
+
+    The plugin counts, on its answer, the one-shot replies whose label was
+    not text (``unreadable_label_refusals``: type received → how many).
+    Returns how many refusals this run contributed, so a caller can tell a
+    walk that concluded nothing from one that concluded. A malformed entry
+    (not a mapping, a key or a count of another type, a boolean, a
+    non-positive count) contributes nothing: it is not a measurement
+    (#1019).
+    """
+    raw = run.get("unreadable_label_refusals")
+    if not isinstance(raw, dict):
+        return 0
+    added = 0
+    for received, count in raw.items():
+        if (
+            isinstance(received, str)
+            and received
+            and isinstance(count, int)
+            and not isinstance(count, bool)
+            and count > 0
+        ):
+            into[received] = into.get(received, 0) + count
+            added += count
+    return added
+
+
+def _name_label_refusals(
+    status: Dict[str, Any], refusals: Dict[str, int], phase: str
+) -> None:
+    """Name label refusals in a phase's status (#3789).
+
+    The status is the canonical ``degraded``/``last_error`` pair both lanes
+    read. A refusal is named for what it is — a reply that stated no text
+    label, so nothing was filed and no verdict was recorded — never folded
+    into ``failed_runs``/``failed_walks`` (those mean "got no answer"; this
+    reply came) nor read as "no fallacy found" (the model stated none
+    either way). The count is by type received; the value is model output
+    and is never copied. A no-op when there is no refusal.
+    """
+    if not refusals:
+        return
+    total = sum(refusals.values())
+    by_type = ", ".join(f"{t} : {n}" for t, n in sorted(refusals.items()))
+    note = (
+        f"{phase}: {total} one-shot repl{'y' if total == 1 else 'ies'} refused "
+        f"a non-text fallacy label ({by_type}) — nothing filed, no verdict recorded"
+    )
+    status["unreadable_label_refusals"] = dict(refusals)
+    status["degraded"] = True
+    status["last_error"] = "; ".join(e for e in [status.get("last_error"), note] if e)
+    logger.warning("Fallacy phase degraded (#3789): %s", note)
+
+
 async def _invoke_hierarchical_fallacy(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -9208,6 +9263,10 @@ async def _invoke_hierarchical_fallacy(
         # #2540: read the plugin's failure channel here, once. From here on the
         # failure travels as ``degraded``/``last_error``, or the call raises.
         widenet_failure = _unanswered(result)
+        # #3789 — a reply whose label was not text filed nothing; the plugin
+        # counts it on the answer, and this phase's status names it below.
+        _label_refusals: Dict[str, int] = {}
+        _merge_label_refusals(_label_refusals, result)
         result.pop("error", None)
         result["extraction_method"] = result.get("exploration_method", "unknown")
         if _strat_ids:
@@ -9270,7 +9329,12 @@ async def _invoke_hierarchical_fallacy(
                 result["extraction_method"] = "widenet+perarg_union"
                 perarg_answered = True
                 # #2540: some per-argument runs got no answer.
-                if per_arg_result.get("failed_runs"):
+                # #3789: the per-argument pass names its own label refusals in
+                # its own ``last_error``; when that is all it has to report
+                # (no failed run), the line still has to reach this status.
+                if per_arg_result.get("failed_runs") or per_arg_result.get(
+                    "unreadable_label_refusals"
+                ):
                     perarg_failure = per_arg_result.get("last_error")
             logger.info(
                 "Fallacy recall lift: widenet=%d, perarg=%d, merged=%d",
@@ -9305,6 +9369,10 @@ async def _invoke_hierarchical_fallacy(
             result["last_error"] = "; ".join(
                 [e for e in [result.get("last_error"), *_run_failures] if e]
             )
+        # #3789 — this pass's own label refusals, named beside the "got no
+        # answer" ones. The per-argument pass's line travelled in
+        # ``perarg_failure`` above, so only the document count is named here.
+        _name_label_refusals(result, _label_refusals, "document fallacy pass")
 
         # FB-35 (#1121): translate the descent budget-exceeded marker (from the
         # wide-net run and/or the per-argument enrichment) into the canonical
@@ -10216,6 +10284,8 @@ async def _invoke_fallacy_winner_reading(
     failures: List[str] = []
     examined_now: List[str] = []
     all_fallacies: List[Dict[str, Any]] = []
+    # #3789 — the walks whose reply stated no text label, by type received.
+    label_refusals: Dict[str, int] = {}
     for w, result in zip(walkable, walks):
         if isinstance(result, BaseException):
             failures.append(f"{w}: {type(result).__name__}: {result}")
@@ -10224,7 +10294,20 @@ async def _invoke_fallacy_winner_reading(
         if why:
             failures.append(f"{w}: {why}")
             continue
-        examined_now.append(w)
+        if _merge_label_refusals(label_refusals, result):
+            # #3789 — the walk answered, and its reply stated no text label:
+            # nothing was filed and nothing was concluded. Not ``failures``
+            # (those mean "got no answer"; this reply came), and not
+            # ``examined_now`` either: every id there concludes "examined, no
+            # finding" in the coverage record (#3326, #3558), and ``0`` is a
+            # judgment the render prints as "examinée, aucun procédé retenu".
+            # The unit stays without a verdict, and the status names why.
+            logger.warning(
+                "Winner walk %s: the one-shot reply stated no text label (#3789)",
+                w,
+            )
+        else:
+            examined_now.append(w)
         for f in result.get("fallacies", []):
             if isinstance(f, dict):
                 f["source_arg_id"] = w
@@ -10241,7 +10324,9 @@ async def _invoke_fallacy_winner_reading(
             f"{len(failures)}/{len(walkable)} winner walk(s) got no answer: "
             f"{failures[0]}"
         )
-    if examined_now or failures or untracked:
+    # #3789 — named for what it is, not counted as a walk without an answer.
+    _name_label_refusals(output, label_refusals, "winner fallacy reading")
+    if examined_now or failures or untracked or label_refusals:
         logger.info(
             "Winner-targeted fallacy reading: %d walked (%d findings), "
             "%d already examined, %d failed, %d untracked, %d capped",
@@ -10381,6 +10466,11 @@ async def _invoke_hierarchical_fallacy_per_argument(
         any_descent_budget_exceeded = False
         # #2540: a run that got no answer is counted, not read as "none found".
         run_failures: List[str] = []
+        # #3789 — the walks whose reply stated no text label, by type
+        # received, and the units they read: counted, named in the status
+        # below, and left out of the per-unit conclusions.
+        label_refusals: Dict[str, int] = {}
+        refused_units: Set[str] = set()
         for result in per_arg_results:
             if isinstance(result, Exception):
                 logger.warning("Per-argument analysis error: %s", result)
@@ -10391,6 +10481,8 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 if _why:
                     run_failures.append(_why)
                     continue
+                if _merge_label_refusals(label_refusals, result):
+                    refused_units.add(str(result.get("source_arg_id") or ""))
                 if result.get("descent_budget_exceeded"):
                     any_descent_budget_exceeded = True
                 fallacies = result.get("fallacies", [])
@@ -10450,7 +10542,12 @@ async def _invoke_hierarchical_fallacy_per_argument(
         for result in per_arg_results:
             if isinstance(result, dict) and not _unanswered(result):
                 arg_id = str(result.get("source_arg_id") or "")
-                if arg_id:
+                # #3789 — a walk whose reply stated no text label answered,
+                # but concluded nothing: ``0`` here is a recorded judgment
+                # ("examined, clean", #3558) that the model did not make. The
+                # unit stays out of the key — "sans verdict enregistré" — and
+                # the phase status names the refusal.
+                if arg_id and arg_id not in refused_units:
                     per_unit_outcomes[arg_id] = 0
         for f in deduped:
             if not isinstance(f, dict):
@@ -10487,6 +10584,12 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 f"{len(run_failures)}/{len(per_arg_results)} per-argument fallacy "
                 f"runs got no answer: {run_failures[0]}"
             )
+        # #3789 — the refusals this pass saw, named in its own status: the
+        # pipeline merges this line into the document pass's, and the
+        # conversational lane reads it here.
+        _name_label_refusals(
+            per_arg_output, label_refusals, "per-argument fallacy pass"
+        )
         # #3105 — the reading this pass actually did, on its own site.
         _record_per_argument_reading(context, arguments)
         # #3558 — and what it concluded on each unit, beside the units the

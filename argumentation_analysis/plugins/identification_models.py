@@ -3,7 +3,7 @@
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_serializer
 
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_label_rule_fr,
@@ -81,6 +81,74 @@ def read_confidence(
     if value is None or math.isnan(value) or math.isinf(value):
         return None, "illisible"
     return min(max(value, 0.0), 1.0), ""
+
+
+def reply_type_name(raw: object) -> str:
+    """The name of the type a reply value carried, for a note (#3789).
+
+    French, like the reason classes of ``confidence_note_reason``, so the
+    appendix counts one vocabulary. A boolean is named before an integer is
+    tested: ``True`` is an ``int`` in Python and never a number here (#3015).
+    The name describes the shape received. The value itself is model output
+    and is never copied into a note (#1019).
+    """
+    if raw is None:
+        return "null"
+    if isinstance(raw, bool):
+        return "booléen"
+    if isinstance(raw, int):
+        return "entier"
+    if isinstance(raw, float):
+        return "nombre"
+    if isinstance(raw, dict):
+        return "objet"
+    if isinstance(raw, (list, tuple)):
+        return "liste"
+    return type(raw).__name__
+
+
+def read_reply_text(raw: object, *, integer_is_text: bool = False) -> Tuple[str, str]:
+    """The one reading of a reply field whose contract is text (#3789).
+
+    Returns ``(text, received)`` and never raises: a detection must not be
+    lost on the type of one field (#3776's rule, value by value).
+
+    - a string is faithful: ``(raw, "")``;
+    - an integer — never a boolean — becomes its decimal string when
+      ``integer_is_text`` says the field admits one (``taxonomy_pk``: ``9``
+      reads ``"9"``, which is faithful), and is refused otherwise;
+    - every other value, an explicit ``null`` included, reads
+      ``("", <the name of its type>)``: the field empties and ``received``
+      says why, so a reader does not mistake an emptied field for an omission.
+
+    The caller decides what a refused value means for its field — the
+    explanation empties, the label files nothing. The reading is shared so
+    two fields cannot word the same refusal differently, and no path calls
+    ``str()`` on a value that is not text: that would invent prose (#1019).
+    """
+    if isinstance(raw, str):
+        return raw, ""
+    if integer_is_text and isinstance(raw, int) and not isinstance(raw, bool):
+        return str(raw), ""
+    return "", reply_type_name(raw)
+
+
+def unreadable_reply_fields(raw: object) -> Dict[str, str]:
+    """The ``unreadable_fields`` note a detection carries, or ``{}`` (#3789).
+
+    Field name → type received, both text, and nothing else. Any other shape
+    found under that key is an absence, never a note: a note is a name for
+    what was received, and one that quoted a value would put model output on
+    a reader's surface (#1019). The state writer and the appendix both read
+    through this — one rule, so the two cannot count differently.
+    """
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        field: received
+        for field, received in raw.items()
+        if isinstance(field, str) and field and isinstance(received, str) and received
+    }
 
 
 def fallacy_measured_fields(
@@ -267,6 +335,42 @@ class IdentifiedFallacy(BaseModel):
             "fallacy); empty when not in the register family or not tested"
         ),
     )
+    # #3789 — the reply fields the model stated in a type the contract does
+    # not ask for, each mapped to the type received
+    # (``{"explanation": "objet"}``). #3776's rule, value by value: a
+    # detection is not lost on the type of one field — the field degrades
+    # and the note travels, so no reader takes an emptied explanation for an
+    # omission (the #3029 rule, on the other fields). The VALUE is never
+    # copied: it is model output, and a ``str()`` of an object would invent
+    # prose (#1019). Left out of the dump when empty (the serializer below),
+    # so a reply that was all text serialises exactly as it did before.
+    unreadable_fields: Dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Reply fields the model stated in a type the contract does not "
+            "ask for, by field name, each mapped to the type received "
+            "(e.g. {'explanation': 'objet'}); left out of the dump when every "
+            "field was text (#3789)"
+        ),
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_empty_unreadable_fields(self, handler: Any) -> Any:
+        """Leave ``unreadable_fields`` out of the dump when it is empty (#3789).
+
+        A reply that was all text has nothing to say there, and a key reading
+        ``{}`` on every detection would be noise. ``Field(exclude_if=...)``
+        says this in one argument, but the machine env ``projet-is`` of this
+        seat carries pydantic 2.11.7, whose ``Field`` silently ignores that
+        argument (measured 03/12: the import passes and an empty value is
+        dumped anyway) — the lock's 2.13.5 omits it. Two envs, two dumps of
+        one model. The wrap serializer is the same contract on every
+        pydantic v2.
+        """
+        data = handler(self)
+        if isinstance(data, dict) and not data.get("unreadable_fields"):
+            data.pop("unreadable_fields", None)
+        return data
 
 
 class FallacyAnalysisResult(BaseModel):

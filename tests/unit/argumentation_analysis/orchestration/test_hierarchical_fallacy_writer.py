@@ -61,6 +61,10 @@ class _FakeState:
         move_author_label=None,
         # #3391 — the register test a family detection applied, when it did.
         register_test="",
+        # #3789 — the reply fields that were not text, by field and type
+        # received; the real door stores them only when the dict is non-empty,
+        # so an all-text reply stores nothing (shared_state.add_fallacy).
+        unreadable_fields=None,
     ) -> str:
         self._counter += 1
         fid = f"fallacy_{self._counter}"
@@ -84,6 +88,9 @@ class _FakeState:
         # #3391 — stored only in the closed vocabulary, like the real door.
         if register_test in ("proportionate", "disproportionate"):
             entry["register_test"] = str(register_test)
+        # #3789 — like the real door: stored only when the dict is non-empty.
+        if isinstance(unreadable_fields, dict) and unreadable_fields:
+            entry["unreadable_fields"] = dict(unreadable_fields)
         if target_arg_id:
             entry["target_argument_id"] = target_arg_id
         self.identified_fallacies[fid] = entry
