@@ -266,6 +266,13 @@ class UsageStats:
       calls whose row was never reconciled with a provider bill (#3102).
       The price still counts; the line says which models it rests on an
       unpublished check for, so a computed total is not read as a billed one.
+    - ``models`` — ``{model_id: call count}`` for EVERY recorded call,
+      priced or not (#3816): the blind judge's family guard reads the model
+      its arm ran on from here, and before this a priced run left no model
+      id in the signature at all (only ``unpriced_calls`` named one).
+      Whether the response reported usage is orthogonal — a streamed call
+      still resolved to a model. A call whose caller named no model lands
+      under ``(model inconnu)``, the placeholder the price path already uses.
     """
 
     __slots__ = (
@@ -275,6 +282,7 @@ class UsageStats:
         "_computed_usd",
         "_unpriced",
         "_unverified",
+        "_models",
     )
 
     def __init__(self) -> None:
@@ -284,6 +292,7 @@ class UsageStats:
         self._computed_usd: Optional[float] = None
         self._unpriced: Dict[str, int] = {}
         self._unverified: Dict[str, int] = {}
+        self._models: Dict[str, int] = {}
 
     def record(
         self,
@@ -335,6 +344,12 @@ class UsageStats:
                 bucket["length_stops"] += 1
             if cost is not None:
                 self._cost_usd = (self._cost_usd or 0.0) + cost
+            # #3816 — the id the call resolved to, for every call. The
+            # price path below drops it for a priced model, and the blind
+            # judge needs it: "the judge is another family" is a claim about
+            # the arm that wrote the text it grades.
+            model_key = str(model or "").strip() or "(model inconnu)"
+            self._models[model_key] = self._models.get(model_key, 0) + 1
             # #3095 — the run's own price. A call whose usage was not reported
             # has unknown tokens (already named by calls_without_usage); it is
             # not "unpriced on a model". Every other call either prices from
@@ -344,16 +359,16 @@ class UsageStats:
                     str(model or ""), prompt_tokens, completion_tokens
                 )
                 if priced is None:
-                    key = str(model or "").strip() or "(model inconnu)"
-                    self._unpriced[key] = self._unpriced.get(key, 0) + 1
+                    self._unpriced[model_key] = self._unpriced.get(model_key, 0) + 1
                 else:
                     self._computed_usd = (self._computed_usd or 0.0) + priced
                     # #3102: the price stands, but the line must be able to
                     # say which models it rests on a row no bill confirmed.
                     row = resolve_price_row(str(model or ""), prompt_tokens)
                     if row is not None and not row.verified_against_bill:
-                        key = str(model or "").strip() or "(model inconnu)"
-                        self._unverified[key] = self._unverified.get(key, 0) + 1
+                        self._unverified[model_key] = (
+                            self._unverified.get(model_key, 0) + 1
+                        )
 
     def as_dict(self) -> Dict[str, Any]:
         with self._lock:
@@ -362,6 +377,7 @@ class UsageStats:
             out["computed_cost_usd"] = self._computed_usd
             out["unpriced_calls"] = dict(self._unpriced)
             out["unverified_price_calls"] = dict(self._unverified)
+            out["models"] = dict(self._models)
             return out
 
     def reset(self) -> None:
@@ -371,6 +387,7 @@ class UsageStats:
             self._computed_usd = None
             self._unpriced.clear()
             self._unverified.clear()
+            self._models.clear()
 
 
 _usage_stats = UsageStats()

@@ -761,6 +761,91 @@ def resolve_run_pricing(signatures_dir: Path, zeroshot_dir: Path) -> Tuple[str, 
     return _r(signatures, zeroshots)
 
 
+def arm_model_reading(
+    signatures_dir: Path, panel: Optional[Sequence[str]] = None
+) -> Dict[str, Any]:
+    """What each panel signature records about the model its arm ran on (#3816).
+
+    Three readings, kept apart (a zero is a measure only when the instrument
+    can render non-zero):
+
+    - ``models`` — ``{model_id: [doc ids]}`` read from
+      ``llm_usage["models"]``: the accounting window's per-model tally,
+      written by every current run (``UsageStats.as_dict``);
+    - ``unrecorded`` — documents whose usage records live calls (a phase
+      bucket carrying ``calls`` > 0) but names no model: a signature written
+      before #3816 carries none for a priced call, so the arm's own model
+      cannot be shown to differ from the judge's;
+    - ``silent`` — documents with no recorded live call: there is no arm
+      model to compare, and the guard says so instead of inventing one.
+    """
+    reading: Dict[str, Any] = {"models": {}, "unrecorded": [], "silent": []}
+    if panel is None:
+        paths = sorted(signatures_dir.glob("signature_*.json"))
+        doc_ids = [path.stem.removeprefix("signature_") for path in paths]
+    else:
+        doc_ids = list(panel)
+        paths = [signatures_dir / f"signature_{doc_id}.json" for doc_id in doc_ids]
+    for doc_id, path in zip(doc_ids, paths):
+        if not path.exists():
+            continue
+        usage = load_json(path).get("llm_usage") or {}
+        recorded = usage.get("models") if isinstance(usage, dict) else None
+        named = (
+            sorted(
+                str(model)
+                for model, count in recorded.items()
+                if isinstance(count, int) and count > 0
+            )
+            if isinstance(recorded, dict)
+            else []
+        )
+        for model in named:
+            reading["models"].setdefault(model, []).append(doc_id)
+        if named:
+            continue
+        live_calls = (
+            sum(
+                int(bucket.get("calls") or 0)
+                for bucket in usage.values()
+                if isinstance(bucket, dict) and "calls" in bucket
+            )
+            if isinstance(usage, dict)
+            else 0
+        )
+        (reading["unrecorded"] if live_calls else reading["silent"]).append(doc_id)
+    return reading
+
+
+def zeroshot_provenance_models(
+    zeroshot_dir: Path, panel: Sequence[str]
+) -> Dict[str, str]:
+    """The model each panel document's zero-shot record names (#3816).
+
+    Same field ``resolve_run_pricing`` reads — one place, #3138 — for the
+    caller that must decide BEFORE an engine runs and therefore has no
+    signature to order by. A record whose provenance names no model raises:
+    the family of the arm it represents cannot be guessed, and a judge that
+    cannot be shown to differ is not a blind judgement.
+    """
+    models: Dict[str, str] = {}
+    for doc_id in panel:
+        path = zeroshot_dir / f"{doc_id}.json"
+        if not path.exists():
+            continue
+        provenance = load_json(path).get("provenance") or {}
+        model = provenance.get("model") if isinstance(provenance, dict) else None
+        if not model:
+            raise ValueError(
+                f"the zero-shot record of {doc_id} carries no provenance "
+                "model — the zero-shot's family cannot be guessed, and a "
+                "judge that cannot be shown to differ is not a blind "
+                "judgement (#3138, #3816)"
+            )
+        models[doc_id] = str(model)
+    return models
+
+
 def arm_costs(
     signature: Dict[str, Any],
     zeroshot: Dict[str, Any],
@@ -2427,9 +2512,30 @@ async def run(
     pipeline_model, run_head = resolve_run_pricing(
         args.signatures_dir, args.zeroshot_dir
     )
+    # #3816 — the guard also reads the model the ARM ran on, not only the
+    # zero-shot it is compared with: an arm of the judge's family passes the
+    # zero-shot comparison whenever the zero-shot is a third family, and the
+    # judge would then mark a text its own family wrote.
+    reading = arm_model_reading(args.signatures_dir, panel)
+    if reading["unrecorded"]:
+        raise ValueError(
+            f"{len(reading['unrecorded'])} signature(s) record live calls but "
+            f"name no model ({', '.join(reading['unrecorded'])}): the arm's "
+            "own model cannot be shown to differ from the judge's — a "
+            "signature written before #3816 carries none for a priced run, "
+            "so re-run the comparator with a version that records it"
+        )
     judge_family, pipeline_family = assert_judge_differs(
-        args.judge_model, pipeline_model
+        args.judge_model, pipeline_model, arm_models=sorted(reading["models"])
     )
+    if reading["silent"]:
+        print(
+            f"arm model: no live call recorded in "
+            f"{len(reading['silent'])} signature(s) "
+            f"({', '.join(reading['silent'])}) — no arm model to compare "
+            "with the judge",
+            flush=True,
+        )
 
     # The source document, decrypted in memory for the whole panel — the
     # judge rules on what the DOCUMENT contradicts, so it reads the document.
