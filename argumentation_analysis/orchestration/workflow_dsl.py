@@ -537,15 +537,29 @@ class WorkflowExecutor:
                         # (#1913) produce the same skip — the reason must name
                         # which, or the two senses are indistinguishable in
                         # every log built on this line.
+                        # #3814: a dependency that was itself SKIPPED is
+                        # terminal too, and it is not FAILED. Partitioning on
+                        # `status != FAILED` put it among the successes, so its
+                        # descendants reported that phase as having "classified
+                        # the document" — a failed extraction read as a
+                        # non-argumentative one, two levels down. The #1909
+                        # wording now belongs to a terminal COMPLETED
+                        # dependency alone; everything else names the blocked
+                        # chain, which is all the executor knows.
                         failed_deps = sorted(
                             name
                             for name in terminal_dependencies
                             if results[name].status == PhaseStatus.FAILED
                         )
-                        succeeded_deps = sorted(
+                        skipped_deps = sorted(
                             name
                             for name in terminal_dependencies
-                            if results[name].status != PhaseStatus.FAILED
+                            if results[name].status == PhaseStatus.SKIPPED
+                        )
+                        completed_deps = sorted(
+                            name
+                            for name in terminal_dependencies
+                            if results[name].status == PhaseStatus.COMPLETED
                         )
                         # #2095: a shield `blocked` verdict is a THIRD sense on
                         # this line. It is a terminal COMPLETED dependency like
@@ -554,7 +568,7 @@ class WorkflowExecutor:
                         # a log that names the wrong reason.
                         shield_blocked_deps = sorted(
                             name
-                            for name in succeeded_deps
+                            for name in completed_deps
                             if self._terminal_verdict(results[name].output)
                         )
                         if shield_blocked_deps:
@@ -564,10 +578,10 @@ class WorkflowExecutor:
                                 + " refused the input (#2095); descendants must "
                                 "not consume it."
                             )
-                        elif succeeded_deps and not failed_deps:
+                        elif completed_deps and not failed_deps and not skipped_deps:
                             reason = (
                                 "Skipped: non-argumentative input — "
-                                + ", ".join(succeeded_deps)
+                                + ", ".join(completed_deps)
                                 + " classified the document (#1909); no "
                                 "argument-dependent analysis follows."
                             )
