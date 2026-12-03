@@ -241,8 +241,8 @@ _ASPIC_MEMBERS_SHOWN = 4
 _ASPIC_ATTACK_SCOPES = ("undercut", "rebut", "undermine", "unresolved")
 _ASPIC_SCOPE_GLOSS: Dict[str, str] = {
     "undercut": (
-        "l'inférence elle-même est contestée à la racice (règle attaquée "
-        "nommément) — l'apport singulier d'ASPIC+, sans équivalent dans la stack"
+        "l'inférence elle-même est contestée à la racine — l'apport singulier "
+        "d'ASPIC+, sans équivalent dans la stack"
     ),
     "rebut": "la conclusion d'un autre enchaînement est contredite",
     "undermine": "la prémisse d'un autre enchaînement est attaquée",
