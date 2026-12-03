@@ -81,11 +81,6 @@ argumentation_analysis/utils.py
 argumentation_analysis/utils/path_operations.py
 config/config.yaml
 conftest.py
-docs/architecture/INTEGRATION_TESTING_DESIGN.md
-docs/architecture/_archive/fallacy_analysis_consolidation_plan.md
-docs/architecture/agent_stop_condition_design.md
-docs/architecture/ci_secrets_strategy.md
-docs/architecture/plugin_loader_test_plan.md
 docs/archives/investigations/2025-08-28_analyse_proxy_frontend.md
 docs/archives/investigations/2025-08-30_rapport_debougage_suite_e2e.md
 docs/archives/planning/refactoring_orchestration/plan_execution_refactoring_orchestration.md
