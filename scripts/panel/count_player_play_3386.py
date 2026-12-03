@@ -22,7 +22,9 @@ recorded population that never occurred (the declared winner holds 1 to 6
 first places on 143 of 143 documents). A document whose declared winner holds
 0 is inside the envelope the pipeline does produce, so the trigger can fire
 without waiting for the planted 9 x 7 profile. The count is a number, never a
-framing name.
+framing name. A document whose aggregate declares no winner prints ``n/a``
+(not a dash): ``None`` is the absence of the signal, and the summary counts
+those documents apart from the ones declaring a winner.
 
 Privacy: stdout carries counts and the opaque state ids ONLY. The players'
 names and the framings they rank are corpus-derived French; none of them
@@ -123,7 +125,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             f"outcome_changed={bool(sensitivity['outcome_changed'])} "
             f"stance_dependent={bool(sensitivity['stance_dependent'])} "
             f"uniform_winner_present={sensitivity['uniform_winner'] is not None} "
-            f"declared_winner_firsts={'-' if firsts is None else firsts} "
+            f"declared_winner_firsts={'n/a' if firsts is None else firsts} "
             f"ballots_moved={sum(sensitivity['ballots_moved'])}"
         )
 

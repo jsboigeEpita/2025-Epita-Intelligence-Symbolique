@@ -1264,21 +1264,57 @@ def main(argv: Optional[List[str]] = None) -> int:
             render_fiche(
                 f, load_json(d["state_path"]), d["zeroshot"], run_head, model, command
             ),
-            encoding="utf-8", newline="\n",
+            encoding="utf-8",
+            newline="\n",
         )
 
     # 01_tableau_corpus — every number read from an artifact above.
-    args_counts = [d["facts"]["args"] for d in docs]
-    med = median(args_counts)
+    # #3695 (R1219 note) — an engine's record carries none of the pipeline's
+    # collections: its length, arguments, fallacies and formal verdicts are
+    # UNMEASURED, not zero. The fiche already names them as not shown; the
+    # tables read the same absence instead of printing the pipeline's zeros
+    # as if the engine had extracted nothing. The pipeline statistics are
+    # computed over the pipeline's records alone — a record with no
+    # extraction must not move the median it does not belong to.
+    engine_by_doc = {
+        d["facts"]["opaque_id"]: provenance_mode(
+            {"provenance": d["facts"]["provenance"]}
+        )
+        for d in docs
+    }
+    pipeline_docs = [d for d in docs if engine_by_doc[d["facts"]["opaque_id"]] is None]
+    engine_count = len(docs) - len(pipeline_docs)
+    med = median([d["facts"]["args"] for d in pipeline_docs])
     # The flood is data-driven, not a hand list: measured on this corpus the
     # normal rich run tops at 134 arguments for a median of 23, while the
     # flood family starts at 863 — 20x the median separates them with room.
-    outliers = {d["facts"]["opaque_id"] for d in docs if d["facts"]["args"] > 20 * med}
+    outliers = {
+        d["facts"]["opaque_id"] for d in pipeline_docs if d["facts"]["args"] > 20 * med
+    }
+    if pipeline_docs:
+        median_txt = (
+            "Médiane des arguments extraits (documents du pipeline) : "
+            f"**{med:.0f}**."
+        )
+    else:
+        median_txt = (
+            "Médiane des arguments extraits : non mesurable — aucun document "
+            "du pipeline."
+        )
     lines = [
         "# Le corpus, une ligne par document",
         "",
-        f"{len(docs)} documents rendus. Médiane des arguments extraits : **{med:.0f}**.",
+        f"{len(docs)} documents rendus, dont {engine_count} enregistrement(s) "
+        f"de moteur. {median_txt}",
         "Les lignes ⚠ marquent les extractions débordantes (la « crue », mesurée en regard de la longueur du document).",
+    ]
+    if engine_count:
+        lines.append(
+            "Un enregistrement de moteur ne porte pas les faits du pipeline "
+            "(longueur, arguments, sophismes, verdicts formels) : ses cellules "
+            "lisent « — », et aucun zéro ne prend leur place."
+        )
+    lines += [
         "",
         "| # | id | titre | locuteur | caractères | arguments | sophismes | verdicts formels (FOL/PL/modal) | durée (s) | coût pipeline | statut | fiche |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -1288,19 +1324,40 @@ def main(argv: Optional[List[str]] = None) -> int:
         flag = "⚠ " if doc_id in outliers else ""
         cost = f"{f['cost']:.4f} $" if f["cost"] is not None else "—"
         fiche = f"{index:02d}_{doc_id}_{safe_name(f['title'])}.md"
+        if engine_by_doc[doc_id] is None:
+            measured = (
+                f"{f['chars']} | {flag}{f['args']} | {f['fallacies']} | "
+                f"{f['fol']}/{f['pl']}/{f['modal']}"
+            )
+        else:
+            measured = "— | — | — | —/—/—"
         lines.append(
-            f"| {index} | `{doc_id}` | {f['title']} | {f['speaker']} | {f['chars']} | {flag}{f['args']} | {f['fallacies']} | {f['fol']}/{f['pl']}/{f['modal']} | {f['wall_s']} | {cost} | {f['status']} | [fiche](02_rendus/{fiche}) |"
+            f"| {index} | `{doc_id}` | {f['title']} | {f['speaker']} | {measured} | {f['wall_s']} | {cost} | {f['status']} | [fiche](02_rendus/{fiche}) |"
         )
     (args.out / "01_tableau_corpus.md").write_text(
         "\n".join(lines) + "\n", encoding="utf-8"
     )
 
     # inondation_extraction — the flood, measured: args vs document length.
-    flood = sorted(docs, key=lambda d: -d["facts"]["args"])
+    # #3695 (R1219 note) — the rate is a PIPELINE measure (extracted
+    # arguments per 1000 characters of the text the pipeline read); an
+    # engine's record carries neither, so it is not ranked here and its
+    # absence is named rather than printed as a zero.
+    flood = sorted(pipeline_docs, key=lambda d: -d["facts"]["args"])
+    flood_intro = (
+        "Arguments extraits en regard de la longueur du document, pour les "
+        "documents au-dessus de la médiane, puis la queue fine. Mesuré dans "
+        "les états (`identified_arguments` / `len(raw_text)`), pas recopié."
+    )
+    if engine_count:
+        flood_intro += (
+            f" {engine_count} enregistrement(s) de moteur ne s'y mesurent pas : "
+            "ils ne portent aucune extraction du pipeline."
+        )
     lines = [
         "# Extraction vs longueur — la mesure de la « crue »",
         "",
-        "Arguments extraits en regard de la longueur du document, pour les documents au-dessus de la médiane, puis la queue fine. Mesuré dans les états (`identified_arguments` / `len(raw_text)`), pas recopié.",
+        flood_intro,
         "",
         "| id | caractères | arguments | arguments / 1000 caractères |",
         "|---|---|---|---|",
@@ -1309,9 +1366,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         f = d["facts"]
         rate = f"{1000.0 * f['args'] / f['chars']:.1f}" if f["chars"] else "—"
         lines.append(f"| `{f['opaque_id']}` | {f['chars']} | {f['args']} | {rate} |")
+    if pipeline_docs:
+        median_line = (
+            f"Médiane des documents du pipeline : {med:.0f} arguments pour "
+            f"une longueur médiane de "
+            f"{median([d['facts']['chars'] for d in pipeline_docs]):.0f} "
+            "caractères."
+        )
+    else:
+        median_line = "Aucun document du pipeline : aucune extraction ne se mesure ici."
     lines += [
         "",
-        f"Médiane du corpus : {med:.0f} arguments pour une longueur médiane de {median([d['facts']['chars'] for d in docs]):.0f} caractères.",
+        median_line,
         "",
     ]
     (args.out / "inondation_extraction.md").write_text(
