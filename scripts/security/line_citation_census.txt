@@ -1,0 +1,110 @@
+# Line-number code citations in living documents (#3794, item 91c).
+# Format: path<TAB>count -- the number of lines matching
+#   [A-Za-z0-9_./-]+\.(py|ts|tsx|js|java|yml|yaml|json|toml|sh):[0-9]+
+# as measured on `main` `9b7bf5086` with
+#   git grep -c -E <pattern> 9b7bf5086 -- '*.md'
+# kept to living documents: docs/architecture, docs/guides, docs/technical and
+# the README files. Dated records (docs/reports, docs/archives) are out of
+# scope: their numbers recorded their date.
+# The census only shrinks: a count that fell is written down here in the same
+# commit, and a citation added anywhere reddens the guard.
+# Sorted by path; one entry per line.
+argumentation_analysis/adapters/README.md	11
+argumentation_analysis/agents/channels/README.md	3
+argumentation_analysis/agents/concrete_agents/README.md	6
+argumentation_analysis/agents/extract/README.md	1
+argumentation_analysis/agents/plugins/README.md	6
+argumentation_analysis/agents/tools/support/README.md	2
+argumentation_analysis/agents/utils/README.md	4
+argumentation_analysis/analytics/README.md	8
+argumentation_analysis/api/README.md	8
+argumentation_analysis/cli/README.md	5
+argumentation_analysis/core/communication/tests/README.md	1
+argumentation_analysis/core/integration/README.md	1
+argumentation_analysis/core/interfaces/README.md	9
+argumentation_analysis/core/models/README.md	5
+argumentation_analysis/core/setup/README.md	4
+argumentation_analysis/core/utils/README.md	44
+argumentation_analysis/data/README.md	8
+argumentation_analysis/data/datasets/legacy_fixtures/README.md	1
+argumentation_analysis/evaluation/README.md	6
+argumentation_analysis/nlp/README.md	3
+argumentation_analysis/orchestration/README.md	7
+argumentation_analysis/orchestration/hierarchical/README.md	2
+argumentation_analysis/orchestration/plugins/README.md	6
+argumentation_analysis/pipelines/orchestration/config/README.md	5
+argumentation_analysis/plugin_framework/benchmarking/README.md	6
+argumentation_analysis/plugin_framework/core/plugins/README.md	2
+argumentation_analysis/plugin_framework/core/plugins/standard/README.md	2
+argumentation_analysis/plugin_framework/core/plugins/standard/external_verification/README.md	1
+argumentation_analysis/plugin_framework/core/plugins/standard/taxonomy_explorer/README.md	8
+argumentation_analysis/plugin_framework/core/services/README.md	7
+argumentation_analysis/plugins/README.md	60
+argumentation_analysis/plugins/analysis_tools/README.md	40
+argumentation_analysis/plugins/analysis_tools/logic/README.md	3
+argumentation_analysis/plugins/semantic_kernel/README.md	3
+argumentation_analysis/reporting/README.md	44
+argumentation_analysis/reporting/restitution/README.md	4
+argumentation_analysis/service_setup/README.md	2
+argumentation_analysis/services/ai_shield/README.md	55
+argumentation_analysis/services/ai_shield/layers/README.md	26
+argumentation_analysis/services/jtms/README.md	11
+argumentation_analysis/services/mcp_server/tools/README.md	28
+argumentation_analysis/services/web_api/models/README.md	14
+argumentation_analysis/services/web_api/routes/README.md	5
+argumentation_analysis/services/web_api/services/README.md	28
+argumentation_analysis/services/web_api/tests/README.md	1
+argumentation_analysis/ui/README.md	1
+argumentation_analysis/utils/core_utils/README.md	1
+argumentation_analysis/utils/dev_tools/README.md	4
+argumentation_analysis/utils/extract_repair/docs/README.md	2
+argumentation_analysis/visualization/README.md	3
+argumentation_analysis/webapp/README.md	6
+argumentation_analysis/workflows/README.md	6
+docs/architecture/CARTOGRAPHIE_INSTRUMENTS.md	1
+docs/architecture/CONV_C_PM_ECLAIRE.md	7
+docs/architecture/INTEGRATION_TESTING_DESIGN.md	3
+docs/architecture/ORCHESTRATION_MODES.md	1
+docs/architecture/PATTERN_NESTED_SK_KERNELS.md	9
+docs/architecture/PHASE4_DIMENSION_PREDICTION.md	19
+docs/architecture/TORCH_DLL_REPAIR_RECIPE.md	6
+docs/architecture/architecture_globale.md	3
+docs/architecture/architecture_map.md	1
+docs/architecture/architecture_restauration_orchestration.md	1
+docs/architecture/ci_secrets_strategy.md	6
+docs/architecture/communication_agents.md	13
+docs/architecture/conception_multi_canal.md	25
+docs/architecture/current_state_analysis.md	17
+docs/architecture/design_specs/ORCHESTRATION_MODE_SELECTOR_SCOPING.md	5
+docs/architecture/design_specs/TRACK-03_shield_preset_selector.md	3
+docs/architecture/design_specs/TRACK-counter-strategy.md	2
+docs/architecture/design_specs/TRACK-democratech-params.md	2
+docs/architecture/etat_avancement.md	13
+docs/architecture/integration_python_java_intro.md	7
+docs/architecture/parametric_integration_map.md	5
+docs/architecture/reorganization_proposal.md	5
+docs/guides/DEPLOYMENT.md	18
+docs/guides/GETTING_STARTED.md	1
+docs/guides/GUIDE_INSTALLATION_ETUDIANTS.md	3
+docs/guides/NATIVE_FAILURES_WATCH.md	2
+docs/guides/WSL_QUALITY_RADAR.md	4
+docs/guides/guide_developpeur.md	10
+docs/guides/guide_utilisation.md	3
+docs/guides/jpype_e2e_detection_crash.md	1
+docs/guides/mcp_integration_guide_for_students.md	1
+docs/guides/utilisation_agents_logiques.md	7
+docs/technical/02_web_app.md	2
+docs/technical/03_demo_epita.md	1
+docs/technical/agent_management.md	6
+docs/technical/argument_parser.md	3
+docs/technical/ep2_web_applications.md	2
+docs/technical/evaluation_subsystem.md	9
+docs/technical/structure_projet.md	4
+docs/technical/tweety_bridge.md	4
+tests/_archived/environment_checks/README.md	3
+tests/_archived/minimal_jpype_tweety_tests/README.md	4
+tests/agents/core/informal/README.md	5
+tests/agents/core/logic/README.md	6
+tests/agents/core/pm/README.md	1
+tests/integration/jpype_tweety/README.md	9
+tests/mocks/README.md	4
