@@ -581,6 +581,16 @@ def arm_health(
     the acts it saw, and the widening is by code, never by wording — the c2
     note above (a report on documents whose acts rendered whole) still holds,
     and the test pins that control.
+
+    #3817 — an arm whose phases ALL failed leaves a third trace. No act ran,
+    so ``restitution_acts_degraded`` is empty (nothing wrote a report), but
+    the executor's failure sink recorded the phase in ``state.errors``
+    (#1608). The 21c preflight carried three empty acts, an empty report and
+    one ``phase_obj-1_fact_extraction`` error under an ``ok`` outcome — the
+    workflow had RETURNED — and this rule read it as "no acts by design": the
+    judge was about to be paid to grade a render of an empty analysis. An
+    empty act AND a recorded error is degraded: the error is the only trace
+    an act that never ran can leave. ``recorded_errors`` names the count.
     """
     st = state.get("state") or state
     empty_acts = [key for key in ACT_KEYS if not str(st.get(key) or "").strip()]
@@ -609,6 +619,10 @@ def arm_health(
         status == "failed"
         and (signature or {}).get("document_classification") != "non_argumentative"
     )
+    # #3817 — the executor's failure sink, read as a count. A non-list is
+    # no record, never an error of this reader's.
+    _errors = st.get("errors")
+    recorded_errors = len(_errors) if isinstance(_errors, list) else 0
     persona_failed = [
         name
         for key, name in PERSONA_READ_STATUS_KEYS.items()
@@ -616,10 +630,15 @@ def arm_health(
     ]
     return {
         "pipeline_degraded": (
-            (bool(empty_acts) and reported) or bool(cut_acts) or upstream_failed
+            (bool(empty_acts) and (reported or bool(recorded_errors)))
+            or bool(cut_acts)
+            or upstream_failed
         ),
         "empty_acts": empty_acts,
         "acts_degraded_reported": reported,
+        # #3817 — the errors the state recorded; with an empty act they
+        # degrade the arm even when no act ran to write a report.
+        "recorded_errors": recorded_errors,
         # #3658 item 46a — the acts whose text a length stop ended, named apart
         # so the row and the report say a CUT arm from a broken one.
         "cut_acts": cut_acts,
@@ -2573,8 +2592,15 @@ async def run(
                             # described a shape this document does not have.
                             "(a length-stopped act — the reader's text is cut)"
                             if doc["health"]["cut_acts"]
-                            else "(an empty act AND a non-empty "
-                            "restitution_acts_degraded)"
+                            else (
+                                # #3817 — no act ran to write a report; the
+                                # executor's error is the only trace left.
+                                "(an empty act AND a phase error recorded in "
+                                "the state — no act ran to report itself)"
+                                if doc["health"]["recorded_errors"]
+                                else "(an empty act AND a non-empty "
+                                "restitution_acts_degraded)"
+                            )
                         )
                     )
                     for doc in documents
@@ -2693,6 +2719,9 @@ async def run(
         # #3489 — which half of the rule fired: a reader of the record
         # tells an upstream death from a broken render.
         row["pipeline_upstream_failed"] = doc["health"]["upstream_failed"]
+        # #3817 — the state's own error count, so a reader of the record
+        # tells "no act ran and the phase said so" from "no acts by design".
+        row["pipeline_recorded_errors"] = doc["health"]["recorded_errors"]
         # #3599 — the failed persona reads ride in the record too, so a
         # reader of the record (not only of the table) sees which input was
         # missing from the render.
