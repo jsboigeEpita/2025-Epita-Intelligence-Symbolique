@@ -18,7 +18,7 @@ change, so that "the judge is another family" is never quietly assumed.
 
 from __future__ import annotations
 
-from typing import Tuple
+from typing import Sequence, Tuple
 
 from argumentation_analysis.services.model_prices import bare_model_id
 
@@ -85,11 +85,23 @@ def model_family(model_id: str) -> str:
     )
 
 
-def assert_judge_differs(judge_model: str, pipeline_model: str) -> Tuple[str, str]:
+def assert_judge_differs(
+    judge_model: str,
+    pipeline_model: str,
+    arm_models: Sequence[str] = (),
+) -> Tuple[str, str]:
     """Return ``(judge_family, pipeline_family)`` or raise ``ValueError``.
 
     Raised with the two families named: the caller prints why the run
     stopped, and a reader can check the two ids for themselves.
+
+    ``arm_models`` (#3816) — the models the ENGINE arms measured on the wire.
+    The v1 bar's exclusion is between the judge and the arm that produced
+    the text it grades, not only the zero-shot baseline: an arm of the
+    judge's family passes the zero-shot comparison whenever the zero-shot
+    is a third family, and the judge then marks a text its own family wrote.
+    An arm model whose family is unknown raises, like the judge's own id:
+    "cannot be shown to differ" is not "differs".
     """
     judge_family = model_family(judge_model)
     pipeline_family = model_family(pipeline_model)
@@ -100,4 +112,19 @@ def assert_judge_differs(judge_model: str, pipeline_model: str) -> Tuple[str, st
             f"pipeline's own paper, which the v1 bar forbids (#3374/#3375; "
             f"GRILLE_JUGE_2841.md opens on exactly this exclusion)"
         )
+    for arm_model in sorted(set(arm_models)):
+        try:
+            arm_family = model_family(arm_model)
+        except UnknownModelFamily as exc:
+            raise UnknownModelFamily(
+                f"the arm's model {arm_model!r} has no known family, so the "
+                f"judge cannot be shown to differ from it: {exc}"
+            ) from exc
+        if arm_family == judge_family:
+            raise ValueError(
+                f"the judge {judge_model!r} and the arm's model "
+                f"{arm_model!r} are both {judge_family} — the judge would "
+                f"mark the arm's own paper even though the zero-shot "
+                f"pipeline is {pipeline_family} (#3816/#3374/#3375)"
+            )
     return judge_family, pipeline_family

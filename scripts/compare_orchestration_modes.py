@@ -2769,6 +2769,9 @@ def _panel_usage_rows(results: Sequence[ModeResult]) -> Dict[str, Dict[str, Any]
                 "completion_tokens": 0,
                 "calls_without_usage": 0,
                 "unpriced_calls": {},
+                # #3816 — the model(s) the engine measured on the wire, so
+                # the manifest can be read without opening the signatures.
+                "models": {},
                 "computed_cost_usd": None,
                 "wall_clock_s": 0.0,
             },
@@ -2782,6 +2785,8 @@ def _panel_usage_rows(results: Sequence[ModeResult]) -> Dict[str, Dict[str, Any]
             row["prompt_tokens"] += int(bucket.get("prompt_tokens", 0))
             row["completion_tokens"] += int(bucket.get("completion_tokens", 0))
             row["calls_without_usage"] += int(bucket.get("calls_without_usage", 0))
+        for model, count in (usage.get("models") or {}).items():
+            row["models"][str(model)] = row["models"].get(str(model), 0) + int(count)
         for model, count in (usage.get("unpriced_calls") or {}).items():
             row["unpriced_calls"][str(model)] = row["unpriced_calls"].get(
                 str(model), 0
@@ -2792,6 +2797,56 @@ def _panel_usage_rows(results: Sequence[ModeResult]) -> Dict[str, Dict[str, Any]
                 (row["computed_cost_usd"] or 0.0) + float(cost), 4
             )
     return rows
+
+
+def judge_family_refusal(
+    judge_model: str,
+    *,
+    panel: Sequence[str],
+    zero_shot_dir: Path,
+    signatures_dir: Optional[Path] = None,
+) -> Optional[str]:
+    """Why the judge's own guard would refuse this panel, or ``None`` (#3816).
+
+    The comparator must never write a judge command that ``judge_panel.run``
+    refuses at its guard: a manifest priced in ``--dry-run`` and dying on the
+    paid pass is exactly the spend the DoD forbids. The decision is delegated
+    to the judge's own readers (``zeroshot_provenance_models``,
+    ``arm_model_reading``) and its own guard (``assert_judge_differs``), so the
+    two call sites cannot drift apart.
+
+    ``signatures_dir`` is optional because ``run_all`` asks BEFORE any engine
+    runs, when no signature exists yet: only the zero-shot side can be read
+    there. The manifest builder passes it, so the arm side is checked too.
+    """
+    from scripts.dataset.judge_panel import (
+        arm_model_reading,
+        zeroshot_provenance_models,
+    )
+    from argumentation_analysis.evaluation.model_family import assert_judge_differs
+
+    try:
+        pipeline_models = sorted(
+            set(zeroshot_provenance_models(zero_shot_dir, panel).values())
+        )
+        reading = (
+            arm_model_reading(signatures_dir, panel)
+            if signatures_dir is not None
+            else {"models": {}, "unrecorded": [], "silent": []}
+        )
+        if reading["unrecorded"]:
+            return (
+                f"{len(reading['unrecorded'])} signature(s) record live calls "
+                f"but name no model ({', '.join(reading['unrecorded'])}): the "
+                "arm's own model cannot be shown to differ from the judge's"
+            )
+        for pipeline_model in pipeline_models:
+            assert_judge_differs(
+                judge_model, pipeline_model, arm_models=sorted(reading["models"])
+            )
+    except ValueError as exc:  # includes UnknownModelFamily (#3375)
+        return str(exc)
+    return None
 
 
 def build_panel_manifest(
@@ -2809,7 +2864,9 @@ def build_panel_manifest(
     Each command is the existing judge in --dry-run mode. The coordinator
     removes --dry-run for the paid pass, after reviewing its cost. Each arm's
     --out-dir already differs: a second pass must not silently overwrite the
-    first one. Stateless/failed modes are explicitly absent.
+    first one. Stateless/failed modes are explicitly absent, and so is a mode
+    whose arm the judge's own guard would refuse (#3816): no command is
+    written for it, the manifest names the refusal instead.
     """
     if zero_shot_dir is None:
         from scripts.dataset.judge_panel import DEFAULT_ZEROSHOT_DIR
@@ -2832,6 +2889,17 @@ def build_panel_manifest(
                 f"{len(signatures)}/{len(panel)} signatures "
                 f"for {','.join(panel)}"
             )
+            continue
+        # #3816 — the judge's own guard decides here too, BEFORE a command is
+        # written: a refused arm is a named absence, never a replay command.
+        refusal = judge_family_refusal(
+            judge_model,
+            panel=panel,
+            zero_shot_dir=zero_shot_dir,
+            signatures_dir=mode_dir / "signatures",
+        )
+        if refusal is not None:
+            absences[mode] = f"judge_guard_refusal: {refusal}"
             continue
         judge_out = mode_dir / "judge"
         ids = ",".join(panel)
@@ -2948,6 +3016,25 @@ async def run_all(
         raise ValueError(
             "--panel-out-dir requires panel documents (--doc-ids/--panel-file)"
         )
+    if panel_out_dir is not None and panel_judge_model is not None:
+        # #3816 — asked BEFORE any engine runs, so a judge its own guard
+        # refuses costs no engine spend. Only the zero-shot side is readable
+        # here (no signature exists yet); the arm side is read by the manifest
+        # builder once the signatures are on disk.
+        from scripts.dataset.judge_panel import DEFAULT_ZEROSHOT_DIR
+
+        refusal = judge_family_refusal(
+            panel_judge_model,
+            panel=corpora,
+            zero_shot_dir=DEFAULT_ZEROSHOT_DIR,
+        )
+        if refusal is not None:
+            raise ValueError(
+                f"the panel judge {panel_judge_model!r} cannot judge this "
+                f"panel: {refusal}. Refusing before any engine runs — pass "
+                "--panel-judge-model a family other than the zero-shot's "
+                "(#3816/#3374/#3375)"
+            )
 
     if dry_run:
         # Every mode listed here is dispatchable: the pre-flight validation
