@@ -132,7 +132,7 @@ async def _single_call(reply, ensure_ascii):
         caveat="",
         document_json_key="",
         compact_taxonomy="",
-        kernel=MagicMock(),
+        kernel=create_autospec(Kernel, instance=True),
         settings=MagicMock(),
         statements=[],
     )
