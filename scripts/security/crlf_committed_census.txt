@@ -2,9 +2,6 @@
 # on `main` `0e07e8359` (#3727 item 50c). The census only shrinks: a file
 # normalised to LF must leave this list in the same commit, or the guard
 # reddens on a stale entry. One path per line, sorted, '#' starts a comment.
-.dockerignore
-.flake8
-.gitignore
 1.4.1-JTMS/lib/vis-9.1.2/vis-network.min.js
 2.3.3-generation-contre-argument/counter_agent/agent/orchestration/fallacy_workflow_orchestrator.py
 2.3.3-generation-contre-argument/counter_agent/agent/plugins/aggregation_tool.py
@@ -15,7 +12,6 @@
 2.3.3-generation-contre-argument/data/taxonomy_medium.csv
 2.3.3-generation-contre-argument/data/taxonomy_safe.csv
 2.3.3-generation-contre-argument/data/taxonomy_small.csv
-CONTRIBUTING.md
 argumentation_analysis/adapters/contextual_fallacy_detector_adapter.py
 argumentation_analysis/agents/agents.py
 argumentation_analysis/agents/concrete_agents/informal_fallacy_agent.py
@@ -107,7 +103,6 @@ docs/coursia_contrib/richness_journey_synthetic_example.ipynb
 docs/reports/discourse_patterns/asymmetry_chart.svg
 docs/reports/discourse_patterns/heatmap_fallacies.svg
 docs/reports/discourse_patterns/spectrum_radar_unknown.svg
-environment.yml
 examples/01_logic_and_riddles/README.md
 examples/02_core_system_demos/README.md
 examples/03_demos_overflow/README.md
