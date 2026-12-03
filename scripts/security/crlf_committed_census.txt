@@ -98,15 +98,10 @@ docs/archives/plugins_overflow/GuidingPlugin/GuidingPlugin/skprompt.txt
 docs/archives/plugins_overflow/SynthesisPlugin/Synthesize/config.json
 docs/archives/plugins_overflow/SynthesisPlugin/Synthesize/skprompt.txt
 docs/coursia_contrib/ai_shield.ipynb
-docs/coursia_contrib/ai_shield_examples.json
 docs/coursia_contrib/belief_revision.ipynb
-docs/coursia_contrib/belief_revision_examples.json
 docs/coursia_contrib/communication_channels.ipynb
-docs/coursia_contrib/communication_channels_examples.json
 docs/coursia_contrib/dev_tools.ipynb
-docs/coursia_contrib/dev_tools_examples.json
 docs/coursia_contrib/privacy_mining.ipynb
-docs/coursia_contrib/privacy_mining_examples.json
 docs/coursia_contrib/restitution_evidential_roles.ipynb
 docs/coursia_contrib/richness_journey_synthetic_example.ipynb
 docs/reports/discourse_patterns/asymmetry_chart.svg
