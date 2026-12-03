@@ -2,7 +2,6 @@
 # on `main` `0e07e8359` (#3727 item 50c). The census only shrinks: a file
 # normalised to LF must leave this list in the same commit, or the guard
 # reddens on a stale entry. One path per line, sorted, '#' starts a comment.
-1.4.1-JTMS/lib/vis-9.1.2/vis-network.min.js
 2.3.3-generation-contre-argument/counter_agent/agent/orchestration/fallacy_workflow_orchestrator.py
 2.3.3-generation-contre-argument/counter_agent/agent/plugins/aggregation_tool.py
 2.3.3-generation-contre-argument/counter_agent/agent/plugins/exploration_tool.py
