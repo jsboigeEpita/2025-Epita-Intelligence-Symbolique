@@ -149,6 +149,7 @@ class TestPositiveControlRealDump:
         """
         from tests.unit.scripts.test_teardown_watchdog_2080 import (
             _POSITIVE_CONTROL_CHILD,
+            dump_observation,
         )
 
         dump_file = tmp_path / "watchdog.log"
@@ -178,5 +179,7 @@ class TestPositiveControlRealDump:
         from scripts.panel.run_cycle import native_watch_log
 
         counts = native_watch_log(dump_file)
-        assert counts["teardown_dumps"] == 1
+        assert counts["teardown_dumps"] == 1, dump_observation(
+            dump_file, report=report, stderr=proc.stderr
+        )
         assert counts["teardown_armed"] == 0
