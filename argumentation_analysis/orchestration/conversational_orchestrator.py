@@ -3178,9 +3178,18 @@ async def _run_parent_harness_fallback(
                         fallacy_type=fallacy_type,
                         justification=justification,
                         target_arg_id=target_arg_id,
+                        # #3785 — the taxonomy trio the detection carries
+                        # (``_write_hierarchical_fallacy_to_state`` passes
+                        # the same three): family, path and provenance reach
+                        # the state, so a record of this lane no longer
+                        # depends on the CSV at read time. An absent value
+                        # stays absent (#1019).
+                        family=f.get("family", ""),
+                        taxonomy_path=f.get("taxonomy_path", ""),
                         confidence=confidence,
                         problematic_quote=problematic_quote,
                         confidence_note=confidence_note,
+                        detection_paths=f.get("detection_paths"),
                         # #3180 — same pass-through as the pipeline writer:
                         # whose move the fallacy is, when the detection said it.
                         move_author=f.get("move_author"),
