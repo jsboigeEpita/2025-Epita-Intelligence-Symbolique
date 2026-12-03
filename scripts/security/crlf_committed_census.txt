@@ -160,14 +160,6 @@ tests/agents/tools/analysis/new/test_semantic_argument_analyzer.py
 tests/conftest.py
 tests/e2e/python/test_api_dung_integration.py
 tests/e2e/python/test_fallacy_detector.py
-tests/fixtures/plugins/chaotic/chaotic_plugin.py
-tests/fixtures/plugins/chaotic/plugin_manifest.json
-tests/fixtures/plugins/prefixer/plugin_manifest.json
-tests/fixtures/plugins/prefixer/prefixer_plugin.py
-tests/fixtures/plugins/string_concat/plugin_manifest.json
-tests/fixtures/plugins/string_concat/string_concat_plugin.py
-tests/fixtures/plugins/suffixer/plugin_manifest.json
-tests/fixtures/plugins/suffixer/suffixer_plugin.py
 tests/integration/argumentation_analysis/api/test_main_api.py
 tests/integration/triage/test_agent_family.py
 tests/integration/triage/test_cases.json
