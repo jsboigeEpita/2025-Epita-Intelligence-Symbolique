@@ -87,6 +87,68 @@ with open(sys.argv[3], "w", encoding="utf-8") as out:
 """
 
 
+def dump_observation(dump_file, report=None, stderr=""):
+    """What the watchdog's dump file held when the test expected a dump.
+
+    #3797: one CI occurrence failed as a bare ``assert 0 == 1`` — a proven
+    hang (``elapsed`` past the threshold) with no ``Timeout (`` line in the
+    file the child handed to the watchdog. That message could not tell an
+    absent file from an empty one or one holding something else. This text
+    carries the file's existence, size, first 400 bytes and ``Timeout (``
+    count, the measured teardown time, and the child's stderr tail — the
+    assertion stays exactly as strict, only its failure now says what it saw.
+    """
+    path = Path(dump_file)
+    if path.exists():
+        data = path.read_bytes()
+        head = data[:400].decode("utf-8", errors="replace")
+        exists = True
+    else:
+        data = b""
+        head = ""
+        exists = False
+    lines = [
+        f"dump file exists={exists} size={len(data)} bytes",
+        f"'Timeout (' lines={data.count(b'Timeout (')}",
+    ]
+    if report is not None:
+        lines.append(f"report elapsed={report.get('elapsed')!r}")
+    lines.append(f"first 400 bytes={head!r}")
+    lines.append(f"child stderr (last 800 chars)={stderr[-800:]!r}")
+    return "\n".join(lines)
+
+
+class TestDumpFailureMessage3797:
+    """The failure message says what it saw; the assertion stays strict."""
+
+    def test_an_empty_file_is_named_with_every_field(self, tmp_path):
+        dump_file = tmp_path / "empty.log"
+        dump_file.write_bytes(b"")
+        message = dump_observation(
+            dump_file, report={"elapsed": 4.21}, stderr="x" * 1000
+        )
+        assert "exists=True" in message
+        assert "size=0 bytes" in message
+        assert "'Timeout (' lines=0" in message
+        assert "report elapsed=4.21" in message
+        assert "first 400 bytes=''" in message
+        # The stderr tail is clipped to its last 800 characters.
+        assert "x" * 800 in message
+        assert "x" * 801 not in message
+
+    def test_a_missing_file_is_named_absent_not_empty(self, tmp_path):
+        message = dump_observation(tmp_path / "absent.log")
+        assert "exists=False" in message
+        assert "size=0 bytes" in message
+
+    def test_the_head_is_clipped_to_400_bytes(self, tmp_path):
+        dump_file = tmp_path / "big.log"
+        dump_file.write_bytes(b"A" * 400 + b"B" * 200)
+        message = dump_observation(dump_file)
+        assert "'" + "A" * 400 + "'" in message
+        assert "B" not in message.split("first 400 bytes=", 1)[1].splitlines()[0]
+
+
 class TestMechanism:
     def test_positive_control_dump_fires_during_the_hung_teardown(self, tmp_path):
         """The R1003 v3 control, shrunk: the dump must fire while the join
@@ -119,8 +181,10 @@ class TestMechanism:
             "so the dump was never proven against a real hang"
         )
         dump = dump_file.read_text(encoding="utf-8")
-        assert "_stuck_worker_2080" in dump, (
-            "the dump must carry the stuck worker's frame — that frame is "
+        assert "_stuck_worker_2080" in dump, dump_observation(
+            dump_file, report=report, stderr=proc.stderr
+        ) + (
+            "\nthe dump must carry the stuck worker's frame — that frame is "
             "the whole deliverable of #2080"
         )
         assert "Thread" in dump
