@@ -22,8 +22,8 @@ These have **wiring already in place** — `context.get()` reads exist in
 | Aspect | Detail |
 |--------|--------|
 | **Consumer** | `_invoke_modal_logic` (`invoke_callables.py`, `async def _invoke_modal_logic`) — the consumer as quoted when this table was written: `modal_solver = context.get("modal_solver", "tweety")`; on `main` the file reads the solver from the settings, not from the context |
-| **Config enum** | `config.py:13` — `ModalSolverChoice(TWEETY, SPASS)` |
-| **Secondary consumer** | `modal_handler.py:52` — `if settings.modal_solver == ModalSolverChoice.SPASS` |
+| **Config enum** | `ModalSolverChoice(TWEETY, SPASS)` in `argumentation_analysis/core/config.py` |
+| **Secondary consumer** | `ModalHandler._resolve_active_solver_choice` (`argumentation_analysis/agents/core/logic/modal_handler.py`) — `if settings.modal_solver == ModalSolverChoice.SPASS` |
 | **CLI** | ❌ No `--modal-solver` flag in `run_orchestration.py` |
 | **API** | ❌ No `modal_solver` field in `CustomWorkflowRequest` |
 | **Effort** | LOW — add CLI flag (parallel to `--fol-solver`) + API Literal field |
@@ -35,7 +35,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 | Aspect | Detail |
 |--------|--------|
 | **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
-| **Config enum** | `config.py:20` — `PLSolverChoice(TWEETY, PYSAT)` |
+| **Config enum** | `PLSolverChoice(TWEETY, PYSAT)` in `argumentation_analysis/core/config.py` |
 | **CLI** | ❌ No `--pl-solver` flag |
 | **API** | ❌ No `pl_solver` field |
 | **Effort** | LOW |
@@ -46,7 +46,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 | Aspect | Detail |
 |--------|--------|
 | **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
-| **Config** | `config.py:59` — `pysat_solver: str = "cadical195"` with 6 options |
+| **Config** | `pysat_solver: str = "cadical195"` with 6 options, in `argumentation_analysis/core/config.py` |
 | **CLI** | ❌ No `--sat-solver` flag |
 | **API** | ❌ No selector |
 | **Effort** | LOW |
@@ -57,7 +57,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 | Aspect | Detail |
 |--------|--------|
 | **Consumer** | `_invoke_asp_reasoning` (`invoke_callables.py`, `async def _invoke_asp_reasoning`) (JVM + Python clingo) |
-| **Registry** | `registry_setup.py:786` — capability `asp_reasoning` |
+| **Registry** | capability `asp_reasoning` in the `tweety_handlers` table (`argumentation_analysis/orchestration/registry_setup.py`) |
 | **CLI** | ❌ No `--asp-solver` flag |
 | **API** | ❌ No selector |
 | **Effort** | LOW |
@@ -67,7 +67,8 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 ## 2. Workflow Catalog Parity (LOW effort, MEDIUM value)
 
-The `WorkflowBuilder` catalog has **25+ workflows** (`workflows.py:1052-1141`), but
+The `WorkflowBuilder` catalog has **25+ workflows** (`get_workflow_catalog()` in
+`argumentation_analysis/orchestration/workflows.py`), but
 the API `CustomWorkflowRequest.workflow` field documents only `light/standard/full/auto`.
 The field is `str` (not `Literal`), so any catalog name IS accepted at runtime — the gap
 is discoverability and documentation.
@@ -76,23 +77,23 @@ is discoverability and documentation.
 
 | Workflow | CLI `--workflow` | API | Consumer (builds in) | Value |
 |----------|-----------------|-----|----------------------|-------|
-| `spectacular` | ✅ | ✅ (undocumented) | `workflows.py:728` 20-phase full chain | HIGH — benchmark max config |
-| `formal_extended` | ✅ | ✅ (undocumented) | `workflows.py:~950` 15-phase formal chain | HIGH — formal logic focus |
-| `iterative` | ✅ | ✅ (undocumented) | `workflows.py:~800` multi-pass refinement | MEDIUM |
-| `quality_gated` | ✅ | ✅ (undocumented) | `workflows.py:~830` quality threshold gate | MEDIUM |
-| `debate_governance` | ✅ | ✅ (undocumented) | `workflows.py:~860` debate + vote combo | MEDIUM |
-| `jtms_dung` | ✅ | ✅ (undocumented) | `workflows.py:~880` JTMS + Dung chain | LOW |
-| `democratech` | ✅ | ✅ | `workflows.py:~900` deliberation workflow | HIGH |
-| `debate_tournament` | ✅ | ✅ | `workflows.py:~920` tournament bracket | MEDIUM |
-| `fact_check` | ✅ | ✅ | `workflows.py:~940` fact verification | MEDIUM |
-| `neural_symbolic` | ✅ | ✅ (undocumented) | `workflows.py:~960` neural+symbolic | LOW |
-| `formal_debate` | ✅ | ✅ (undocumented) | `workflows.py:~980` formal argumentation | LOW |
-| `belief_dynamics` | ✅ | ✅ (undocumented) | `workflows.py:~1000` belief revision | LOW |
-| `argument_strength` | ✅ | ✅ (undocumented) | `workflows.py:~1020` strength scoring | LOW |
-| `formal_verification` | ✅ | ✅ (undocumented) | `workflows.py:~1040` verification chain | LOW |
-| `comprehensive` | ✅ | ✅ (undocumented) | `workflows.py:~1060` everything enabled | MEDIUM |
-| `hierarchical_fallacy` | ✅ | ✅ (undocumented) | `workflows.py:~1080` per-arg fallacy | LOW |
-| `nl_to_logic` | ✅ | ✅ (undocumented) | `workflows.py:~1100` NL→formal | LOW |
+| `spectacular` | ✅ | ✅ (undocumented) | `build_spectacular_workflow()` 20-phase full chain | HIGH — benchmark max config |
+| `formal_extended` | ✅ | ✅ (undocumented) | `build_formal_extended_workflow()` 15-phase formal chain | HIGH — formal logic focus |
+| `iterative` | ✅ | ✅ (undocumented) | `build_iterative_analysis_workflow()` multi-pass refinement | MEDIUM |
+| `quality_gated` | ✅ | ✅ (undocumented) | `build_quality_gated_counter_workflow()` quality threshold gate | MEDIUM |
+| `debate_governance` | ✅ | ✅ (undocumented) | `build_debate_governance_loop_workflow()` debate + vote combo | MEDIUM |
+| `jtms_dung` | ✅ | ✅ (undocumented) | `build_jtms_dung_loop_workflow()` JTMS + Dung chain | LOW |
+| `democratech` | ✅ | ✅ | `build_democratech_workflow()` (`argumentation_analysis/workflows/democratech.py`) deliberation workflow | HIGH |
+| `debate_tournament` | ✅ | ✅ | `build_debate_tournament_workflow()` (`argumentation_analysis/workflows/debate_tournament.py`) tournament bracket | MEDIUM |
+| `fact_check` | ✅ | ✅ | `build_fact_check_workflow()` (`argumentation_analysis/workflows/fact_check_pipeline.py`) fact verification | MEDIUM |
+| `neural_symbolic` | ✅ | ✅ (undocumented) | `build_neural_symbolic_fallacy_workflow()` neural+symbolic | LOW |
+| `formal_debate` | ✅ | ✅ (undocumented) | `build_formal_debate_workflow()` (`argumentation_analysis/workflows/formal_debate.py`) formal argumentation | LOW |
+| `belief_dynamics` | ✅ | ✅ (undocumented) | `build_belief_dynamics_workflow()` (`argumentation_analysis/workflows/belief_dynamics.py`) belief revision | LOW |
+| `argument_strength` | ✅ | ✅ (undocumented) | `build_argument_strength_workflow()` (`argumentation_analysis/workflows/argument_strength.py`) strength scoring | LOW |
+| `formal_verification` | ✅ | ✅ (undocumented) | `build_formal_verification_workflow()` (`argumentation_analysis/workflows/formal_verification.py`) verification chain | LOW |
+| `comprehensive` | ✅ | ✅ (undocumented) | `build_comprehensive_analysis_workflow()` (`argumentation_analysis/workflows/comprehensive_analysis.py`) everything enabled | MEDIUM |
+| `hierarchical_fallacy` | ✅ | ✅ (undocumented) | `build_hierarchical_fallacy_workflow()` per-arg fallacy | LOW |
+| `nl_to_logic` | ✅ | ✅ (undocumented) | `build_nl_to_logic_workflow()` NL→formal | LOW |
 
 **Effort:** LOW — update `/capabilities` endpoint listing + API docs. No code change needed.
 
@@ -102,9 +103,9 @@ is discoverability and documentation.
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `workflow_dsl.py:572` — `provider = providers[0]` (always picks first) |
-| **Registry** | `capability_registry.py:293` — `find_for_capability()` returns list, no selection |
-| **Phase model** | `workflow_dsl.py:58` — `WorkflowPhase` has no `provider_selector` field |
+| **Consumer** | `WorkflowExecutor._execute_phase` (`argumentation_analysis/orchestration/workflow_dsl.py`) — `provider = next((p for p in providers if p.invoke is not None), providers[0])` |
+| **Registry** | `CapabilityRegistry.find_for_capability()` (`argumentation_analysis/core/capability_registry.py`) returns list, no selection |
+| **Phase model** | class `WorkflowPhase` (`argumentation_analysis/orchestration/workflow_dsl.py`) has no `provider_selector` field |
 | **Conversational** | Hardcoded `AGENT_SPECIALITY_MAP` — agents fixed per speciality |
 | **Effort** | MEDIUM — requires `provider_selector` on `WorkflowPhase` + resolution logic |
 | **Valeur produit** | MEDIUM — enables A/B comparison of different agents for same capability |
@@ -141,11 +142,11 @@ a static selector.
 
 | Parameter | Consumer | CLI | API | Effort |
 |-----------|----------|-----|-----|--------|
-| Phase timeout | `workflow_dsl.py:66` per-phase timeout_seconds | ❌ | ❌ | MEDIUM |
-| Loop max iterations | `workflow_dsl.py:53` loop_config | ❌ | ❌ | LOW |
-| Parallelism limit | `workflow_dsl.py:458` asyncio.gather | ❌ | ❌ | MEDIUM |
+| Phase timeout | `WorkflowPhase.timeout_seconds` (`argumentation_analysis/orchestration/workflow_dsl.py`) | ❌ | ❌ | MEDIUM |
+| Loop max iterations | `WorkflowPhase.loop_config` (`LoopConfig`, `argumentation_analysis/orchestration/workflow_dsl.py`) | ❌ | ❌ | LOW |
+| Parallelism limit | `WorkflowExecutor._execute_impl` — `asyncio.gather(*tasks)` over one DAG level (`argumentation_analysis/orchestration/workflow_dsl.py`) | ❌ | ❌ | MEDIUM |
 | LLM budget ceiling | `llm_budget_scope` (`invoke_callables.py`, `def llm_budget_scope`) | ❌ | ❌ | LOW |
-| Checkpoint resume | `unified_pipeline.py:64` resume_from | ❌ | ❌ | LOW |
+| Checkpoint resume | `run_unified_analysis(..., resume_from=...)` (`argumentation_analysis/orchestration/unified_pipeline.py`) | ❌ | ❌ | LOW |
 | Narrative synthesis mode | `invoke_callables.py` `_invoke_narrative_synthesis` | ❌ | ❌ | LOW |
 
 ---
@@ -216,8 +217,11 @@ a static selector.
    structure; the handler falls back to auto-shaped synthetic flagged
    `degraded=true`. Documented in `state_writers._record_structured_arg_status`.
 
-**Window-size hypothesis REFUTED** (`structured_arg_translator.py:184` sends
-`input_text[:3000]`). Window-isolation probe N=3 per window:
+**Window-size hypothesis REFUTED** (`_llm_extract_relations` in
+`argumentation_analysis/orchestration/structured_arg_translator.py` builds its prompt with
+`selected_text(input_text, LLM_EXTRACTION_WINDOW, "structured_arg_relations")`, where
+`LLM_EXTRACTION_WINDOW = 3000` lives in `argumentation_analysis/core/reading_window.py`).
+Window-isolation probe N=3 per window:
 
 | window | SetAF success on corpus_B |
 |--------|---------------------------|
@@ -248,9 +252,9 @@ not carry.
 
 | Axis | Comparator | Backends | Status |
 |------|-----------|----------|--------|
-| FOL | `compare_fol_backends` (`fol_handler.py:963`) | EProver/Prover9/Mace4 | ✅ (pre-existing) |
+| FOL | `FOLHandler.compare_fol_backends` (`argumentation_analysis/agents/core/logic/fol_handler.py`) | EProver/Prover9/Mace4 | ✅ (pre-existing) |
 | Dung | `_compare_dung_backends` (`invoke_callables.py`, `async def _compare_dung_backends`) | Tweety/student | ✅ #1432-#1436 |
-| Sophism | `compare_sophism_backends` (`neuro_symbolic_arbitrator.py:526`) | neural/neuro-symbolic | ✅ #1433/#1435 |
+| Sophism | `compare_sophism_backends` (`argumentation_analysis/agents/core/informal/neuro_symbolic_arbitrator.py`) | neural/neuro-symbolic | ✅ #1433/#1435 |
 
 ### 7c. Unified harness + pipeline-selectable capability — harness ✅, capability RETIRED
 
@@ -289,7 +293,7 @@ no user demand yet. Narrative synthesis mode is already accessible via workflow 
 
 | Selector | CLI Flag | API Field | Consumer |
 |----------|----------|-----------|----------|
-| Orchestration mode | `--mode` | `orchestration_mode` | `proposal_endpoints.py:229` dispatch |
+| Orchestration mode | `--mode` | `orchestration_mode` | `run_custom_workflow` dispatches on it (POST `/workflow/custom`, `api/proposal_endpoints.py`) |
 | Fallacy tier | `--fallacy-tier` | `fallacy_tier` | `_invoke_hierarchical_fallacy` (`invoke_callables.py`, `async def _invoke_hierarchical_fallacy`) |
 | Shield preset | `--shield-preset` | `shield_preset` | `_invoke_ai_shield` (`invoke_callables.py`, `async def _invoke_ai_shield`); on `main` it reads `shield_config.preset` |
 | Vote method | `--vote-method` | `vote_method` | `_invoke_governance` (`invoke_callables.py`, `async def _invoke_governance`); on `main` `vote_method` does not appear in the file |
