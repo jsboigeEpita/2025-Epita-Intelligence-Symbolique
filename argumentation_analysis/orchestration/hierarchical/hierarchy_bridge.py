@@ -200,7 +200,23 @@ _OBJECTIVE_CAPABILITY_MAP: Dict[str, List[str]] = {
     "qualité": ["argument_quality"],
     "synthétiser": ["deep_synthesis"],
     "synthèse": ["deep_synthesis"],
-    "restitution": ["act1_framing", "act2_narrative", "act3_conclusion"],
+    # #3815 — the acts read state nobody produced: Act I reads the strategist's
+    # read and the stakes, the narrative reads the historian, and all of them
+    # read the first reading. Before this entry the four producers had no route
+    # from any objective, so the bridge's acts rendered degraded on every
+    # document whatever the model. The order mirrors the standard workflows
+    # (``orchestration/workflows.py``): ``first_reading`` is the whole-document
+    # read at L0, the stakes come after the argument work, the historian needs
+    # only the extraction, and the strategist reads the stakes — then the acts.
+    "restitution": [
+        "first_reading",
+        "stakes_extraction",
+        "historical_context",
+        "strategic_read",
+        "act1_framing",
+        "act2_narrative",
+        "act3_conclusion",
+    ],
 }
 
 
