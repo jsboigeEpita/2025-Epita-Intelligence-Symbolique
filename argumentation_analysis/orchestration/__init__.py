@@ -19,7 +19,7 @@ was printing an environment warning it has no business triggering (#3640).
 from __future__ import annotations
 
 from importlib import import_module
-from typing import TYPE_CHECKING, Dict, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Tuple
 
 if TYPE_CHECKING:  # pragma: no cover - names for type checkers only
     from .cluedo_extended_orchestrator import CluedoExtendedOrchestrator
@@ -51,7 +51,7 @@ _LAZY_EXPORTS: Dict[str, Tuple[str, str]] = {
 }
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     """Resolve a re-export on first access, then cache it in the module globals."""
     try:
         module_name, attribute = _LAZY_EXPORTS[name]
@@ -62,5 +62,5 @@ def __getattr__(name: str):
     return value
 
 
-def __dir__():
+def __dir__() -> list[str]:
     return sorted(set(globals()) | set(__all__))
