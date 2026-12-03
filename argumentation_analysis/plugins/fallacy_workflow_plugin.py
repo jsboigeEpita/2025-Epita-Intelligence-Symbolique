@@ -40,11 +40,13 @@ from semantic_kernel.contents import (
 from argumentation_analysis.agents.utils.taxonomy_navigator import TaxonomyNavigator
 from argumentation_analysis.core.fallacy_attribution import (  # #3390
     MOVE_AUTHORS,
+    PROPOSITION_TEST_NONE,  # #3784
     REGISTER_TEST_PROPORTIONATE,
     is_document_guarded_family,  # #3416
     move_author_definitions_fr,  # #3747
     move_author_values,  # #3747
     normalize_document_statement,  # #3416
+    proposition_test_of,  # #3784
     register_test_of,
 )
 from argumentation_analysis.core.plaintext_destination import (
@@ -85,6 +87,66 @@ from argumentation_analysis.plugins.identification_models import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+#: #3784 — the abstention paragraph the per-argument prompt carries when the
+#: abstention is offered (#3584), now stating the field as well as the label.
+#: Named at module level, with the JSON key below, so the witness can prove
+#: the document prompt is exactly this prompt WITHOUT these two fragments:
+#: the document one-shot keeps its bytes, so no recorded document key moves
+#: (#3416/#3428 rule).
+PROPOSITION_ABSTENTION_PROMPT = (
+    "If the passage holds no proposition at all - no claim, no "
+    "reasoning, nothing anyone asserts (a stage direction, a scene "
+    "line, a speaker tag, an audience reaction standing alone, a "
+    "timestamp, a bare context note) - answer "
+    '{"proposition_test": "none", "fallacy_name": "none", "taxonomy_pk": "", '
+    '"explanation": "why the passage holds no proposition", '
+    '"confidence": 0.0}. Such an answer records NO fallacy. Whenever the '
+    'passage does hold a proposition, the same field reads "present".\n'
+)
+
+#: #3784 — the key the per-argument template gains; "" leaves the template
+#: byte-identical for the document one-shot.
+PROPOSITION_TEST_JSON_KEY = ', "proposition_test": "present|none"'
+
+
+def proposition_test_fragments() -> Tuple[str, str]:
+    """The two fragments the abstention flag inserts, in prompt order (#3784).
+
+    Exposed so the byte-identity witness removes exactly these from the
+    per-argument prompt and compares with the document prompt: the flag must
+    add these two strings and nothing else.
+    """
+    return (PROPOSITION_ABSTENTION_PROMPT, PROPOSITION_TEST_JSON_KEY)
+
+
+def no_proposition_outcome(reason: Any) -> Dict[str, Any]:
+    """The abstention envelope (#3584), built once for its two readings.
+
+    #3784 — the four spellings of a recorded reply and the stated
+    ``proposition_test`` field return the SAME envelope: a chunk's verdict
+    about the text must not change shape with the route that read it, and
+    the pooling below already knows this one.
+
+    ``reason`` is model output and is read by ``read_reply_text`` like every
+    other reply field (#3789): a non-text value empties the reason instead
+    of raising inside ``json.dumps`` — the verdict stands, because the field
+    stated it, not the explanation.
+    """
+    text, _unreadable = read_reply_text(reason)
+    return {
+        "kind": "no_proposition",
+        "fallacy": None,
+        "json": json.dumps(
+            {
+                "fallacies": [],
+                "exploration_method": "one_shot_no_proposition",
+                "no_proposition_reason": text,
+            },
+            ensure_ascii=False,
+        ),
+    }
 
 
 def _move_author_pair(payload: Dict[str, object]) -> Tuple[str, str]:
@@ -3086,17 +3148,12 @@ class FallacyWorkflowPlugin:
         # looser judge: an appeal that IS disproportionate still files; only
         # a passage with NO proposition at all may answer "none", and such
         # an answer records no detection.
-        abstention = (
-            "If the passage holds no proposition at all - no claim, no "
-            "reasoning, nothing anyone asserts (a stage direction, a scene "
-            "line, a speaker tag, an audience reaction standing alone, a "
-            "timestamp, a bare context note) - answer "
-            '{"fallacy_name": "none", "taxonomy_pk": "", '
-            '"explanation": "why the passage holds no proposition", '
-            '"confidence": 0.0}. Such an answer records NO fallacy.\n'
-            if allow_no_proposition
-            else ""
-        )
+        # #3784 — the abstention is now a STATED FIELD of the reply
+        # (``proposition_test``), asked in the same paragraph and read
+        # before the label below. Both fragments exist only under the flag:
+        # the document one-shot keeps its pre-#3584 bytes.
+        abstention = PROPOSITION_ABSTENTION_PROMPT if allow_no_proposition else ""
+        proposition_json_key = PROPOSITION_TEST_JSON_KEY if allow_no_proposition else ""
         prompt = (
             f"Analyze the following text:\n--- TEXT ---\n{windowed_text}\n--- END TEXT ---\n"
             f"{statement_block}{frame_block}\n"
@@ -3138,7 +3195,7 @@ class FallacyWorkflowPlugin:
             f'"move_author": "{move_author_values()}", '
             '"move_author_label": "...", '
             '"register_test": "proportionate|disproportionate"'
-            f"{document_json_key}}}\n\n"
+            f"{proposition_json_key}{document_json_key}}}\n\n"
             f"--- TAXONOMY ---\n{compact_taxonomy}\n--- END ---"
         )
 
@@ -3167,6 +3224,27 @@ class FallacyWorkflowPlugin:
                 end = text_to_parse.rfind("}") + 1
                 if start >= 0 and end > start:
                     parsed = json.loads(text_to_parse[start:end])
+                    # #3784 — the abstention is a STATED FIELD of the reply,
+                    # read before the label. Measured: five recorded records
+                    # spelled it in words outside the four the reader knew,
+                    # and each was filed as a detection naming the wording.
+                    # A free label has no readers, so the per-argument
+                    # contract asks the question as a field, the shape of
+                    # #3391's register verdict: two values, and the verdict
+                    # returns the #3584 envelope. Only "none" short-circuits
+                    # — "present", an absent field or any other value leave
+                    # today's path untouched, so the four spellings keep
+                    # their meaning for recorded replies and a reply that
+                    # contradicts itself cannot become a detection labelled
+                    # "aucun". The read is not gated by ``allow_no_proposition``:
+                    # the flag decides whether the prompt ASKS, the field is a
+                    # statement about the text wherever a model volunteers it.
+                    if proposition_test_of(parsed) == PROPOSITION_TEST_NONE:
+                        self.logger.info(
+                            "One-shot: no proposition in the passage (stated "
+                            f"field) — {parsed.get('explanation', '')}"
+                        )
+                        return no_proposition_outcome(parsed.get("explanation", ""))
                     # #3789 — the reply's three text fields are READ before
                     # they are used, each by the one reading of
                     # ``read_reply_text``. Measured on main: a field stated
@@ -3195,7 +3273,9 @@ class FallacyWorkflowPlugin:
                         # proposition. It is a VERDICT, not a parse failure:
                         # keep the envelope (same shape as the #3391 register
                         # and #3416 refutation verdicts) so the run records
-                        # WHY nothing was filed.
+                        # WHY nothing was filed. #3784 — this is the reading
+                        # of RECORDED replies; a reply states the verdict in
+                        # the ``proposition_test`` field, read above.
                         if str(fallacy_name).strip().lower() in (
                             "none",
                             "aucun",
@@ -3206,22 +3286,7 @@ class FallacyWorkflowPlugin:
                                 "One-shot: no proposition in the passage — "
                                 f"{parsed.get('explanation', '')}"
                             )
-                            return {
-                                "kind": "no_proposition",
-                                "fallacy": None,
-                                "json": json.dumps(
-                                    {
-                                        "fallacies": [],
-                                        "exploration_method": (
-                                            "one_shot_no_proposition"
-                                        ),
-                                        "no_proposition_reason": parsed.get(
-                                            "explanation", ""
-                                        ),
-                                    },
-                                    ensure_ascii=False,
-                                ),
-                            }
+                            return no_proposition_outcome(parsed.get("explanation", ""))
                         # #3789 — the two other text fields degrade one at a
                         # time: the detection survives, the field empties and
                         # the note names the type received — never the value
