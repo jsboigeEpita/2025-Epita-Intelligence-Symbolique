@@ -77,17 +77,7 @@ argumentation_analysis/utils.py
 argumentation_analysis/utils/path_operations.py
 config/config.yaml
 conftest.py
-docs/archives/investigations/2025-08-28_analyse_proxy_frontend.md
-docs/archives/investigations/2025-08-30_rapport_debougage_suite_e2e.md
 docs/archives/planning/refactoring_orchestration/plan_execution_refactoring_orchestration.md
-docs/archives/planning/refactoring_orchestration/plan_implementation_refonte.md
-docs/archives/planning/refactoring_orchestration/refonte_plugin_sophismes.md
-docs/archives/plugins_overflow/ExplorationPlugin/Explore/config.json
-docs/archives/plugins_overflow/ExplorationPlugin/Explore/skprompt.txt
-docs/archives/plugins_overflow/GuidingPlugin/GuidingPlugin/config.json
-docs/archives/plugins_overflow/GuidingPlugin/GuidingPlugin/skprompt.txt
-docs/archives/plugins_overflow/SynthesisPlugin/Synthesize/config.json
-docs/archives/plugins_overflow/SynthesisPlugin/Synthesize/skprompt.txt
 docs/coursia_contrib/ai_shield.ipynb
 docs/coursia_contrib/belief_revision.ipynb
 docs/coursia_contrib/communication_channels.ipynb
