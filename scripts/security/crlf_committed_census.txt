@@ -169,12 +169,6 @@ tests/fixtures/plugins/string_concat/string_concat_plugin.py
 tests/fixtures/plugins/suffixer/plugin_manifest.json
 tests/fixtures/plugins/suffixer/suffixer_plugin.py
 tests/integration/argumentation_analysis/api/test_main_api.py
-tests/integration/triage/test_agent_family.py
-tests/integration/triage/test_cases.json
-tests/integration/triage/test_fallacy_agent_workflow.py
-tests/integration/triage/test_informal_agent_tool_choice.py
-tests/integration/triage/test_run_demo_epita.py
-tests/integration/triage/test_workflow_execution.py
 tests/mocks/jpype_mock.py
 tests/mocks/numpy_mock.py
 tests/orchestration/test_analysis_runner.py
