@@ -81,6 +81,7 @@ from argumentation_analysis.plugins.identification_models import (
     confidence_sort_key,
     fallacy_measured_fields,
     read_confidence,  # #3776
+    read_reply_text,  # #3789
 )
 
 logger = logging.getLogger(__name__)
@@ -2951,6 +2952,35 @@ class FallacyWorkflowPlugin:
                 },
             )
 
+        # #3789 — the replies whose label was not text, counted by the type
+        # received. The count rides the run's answer (every shape below) so
+        # the caller names the refusal in its phase status: a reply that
+        # stated no label is neither "no fallacy found" nor a call that got
+        # no answer, and it used to leave no trace at all. The type is ours;
+        # the value is model output and is never copied.
+        unreadable_label_refusals: Dict[str, int] = {}
+        for out in outcomes:
+            _received = out.get("received")
+            if (
+                out.get("kind") == "unreadable_label"
+                and isinstance(_received, str)
+                and _received
+            ):
+                unreadable_label_refusals[_received] = (
+                    unreadable_label_refusals.get(_received, 0) + 1
+                )
+
+        def _answer(payload: Dict[str, Any], **json_options: Any) -> str:
+            """The run's answer, carrying the refusal count (#3789).
+
+            Called only when a refusal was counted: an answer without one is
+            returned exactly as before, byte for byte.
+            """
+            return json.dumps(
+                {**payload, "unreadable_label_refusals": unreadable_label_refusals},
+                **json_options,
+            )
+
         # #3773 (b) — every detection of the run, whichever chunk or
         # construction produced it, leaves with the node its label names.
         fallacies = [
@@ -2959,6 +2989,14 @@ class FallacyWorkflowPlugin:
             if out.get("fallacy")
         ]
         if fallacies:
+            if unreadable_label_refusals:
+                return _answer(
+                    FallacyAnalysisResult(
+                        fallacies=fallacies, exploration_method="one_shot"
+                    ).model_dump(),
+                    indent=2,
+                    ensure_ascii=False,
+                )
             return FallacyAnalysisResult(
                 fallacies=fallacies, exploration_method="one_shot"
             ).model_dump_json(indent=2)
@@ -2974,6 +3012,8 @@ class FallacyWorkflowPlugin:
         ):
             for out in outcomes:
                 if out.get("kind") == kind and isinstance(out.get("json"), str):
+                    if unreadable_label_refusals:
+                        return _answer(json.loads(out["json"]), ensure_ascii=False)
                     return out["json"]
         if outcomes and all(out.get("kind") == "error" for out in outcomes):
             return json.dumps(
@@ -2987,6 +3027,16 @@ class FallacyWorkflowPlugin:
         self.logger.warning(
             "One-shot: could not extract usable fallacy name from response"
         )
+        if unreadable_label_refusals:
+            self.logger.warning(
+                "One-shot: %d repl%s stated no text label (%s) — nothing filed",
+                sum(unreadable_label_refusals.values()),
+                "y" if sum(unreadable_label_refusals.values()) == 1 else "ies",
+                ", ".join(
+                    f"{t} : {n}" for t, n in sorted(unreadable_label_refusals.items())
+                ),
+            )
+            return _answer({"fallacies": [], "exploration_method": "one_shot_no_match"})
         return json.dumps({"fallacies": [], "exploration_method": "one_shot_no_match"})
 
     async def _one_shot_single_call(
@@ -3011,6 +3061,15 @@ class FallacyWorkflowPlugin:
         what the run answers. Every non-detection keeps the envelope it
         returned before (#3391 register, #3416 refutation), so a chunk's
         verdict about the text is never lost in the merge.
+
+        #3789 — a reply whose ``fallacy_name`` is not text (an object, a
+        number, an explicit null) returns ``{"kind": "unreadable_label",
+        "fallacy": None, "json": None, "received": <the type received>}``:
+        no label, nothing filed — not even through the name fallback.
+        ``received`` names the type, never the value (model output); the
+        pooling counts it and the caller's phase status names it. The
+        explanation and the PK degrade field by field instead: the detection
+        survives, carrying ``unreadable_fields``.
 
         #3584 — ``allow_no_proposition`` offers the abstention half of the
         contract ONLY where the measured defect lives: the per-argument
@@ -3108,7 +3167,28 @@ class FallacyWorkflowPlugin:
                 end = text_to_parse.rfind("}") + 1
                 if start >= 0 and end > start:
                     parsed = json.loads(text_to_parse[start:end])
-                    fallacy_name = parsed.get("fallacy_name", "")
+                    # #3789 — the reply's three text fields are READ before
+                    # they are used, each by the one reading of
+                    # ``read_reply_text``. Measured on main: a field stated
+                    # in another type made the constructor refuse the whole
+                    # detection, and the ``except`` below swallowed it — with
+                    # the reply escaped nothing was filed, with it literal the
+                    # name fallback filed a detection the model never stated.
+                    # The label first, because it decides what the reply is:
+                    # no text label is no label at all (an object, a number,
+                    # an explicit null) — nothing is filed, not even through
+                    # the name fallback, and the refusal is handed to the run
+                    # to be counted and named in the phase status.
+                    fallacy_name, _unreadable_label = read_reply_text(
+                        parsed.get("fallacy_name", "")
+                    )
+                    if _unreadable_label:
+                        return {
+                            "kind": "unreadable_label",
+                            "fallacy": None,
+                            "json": None,
+                            "received": _unreadable_label,
+                        }
                     if fallacy_name:
                         # #3584 — the abstention half of the contract: a
                         # reply that names "none" says the passage holds no
@@ -3142,6 +3222,23 @@ class FallacyWorkflowPlugin:
                                     ensure_ascii=False,
                                 ),
                             }
+                        # #3789 — the two other text fields degrade one at a
+                        # time: the detection survives, the field empties and
+                        # the note names the type received — never the value
+                        # (it is model output, and a ``str()`` of an object
+                        # would invent prose, #1019). An integer PK reads its
+                        # decimal string, which is faithful.
+                        explanation, _unreadable_explanation = read_reply_text(
+                            parsed.get("explanation", "")
+                        )
+                        taxonomy_pk, _unreadable_pk = read_reply_text(
+                            parsed.get("taxonomy_pk", ""), integer_is_text=True
+                        )
+                        unreadable_fields: Dict[str, str] = {}
+                        if _unreadable_explanation:
+                            unreadable_fields["explanation"] = _unreadable_explanation
+                        if _unreadable_pk:
+                            unreadable_fields["taxonomy_pk"] = _unreadable_pk
                         # #3029 — the reply's confidence is a FIELD, not a
                         # given: absent or non-numeric (a word, a bool) means
                         # "not measured", stored as None. The old
@@ -3222,8 +3319,8 @@ class FallacyWorkflowPlugin:
                             "json": None,
                             "fallacy": IdentifiedFallacy(
                                 fallacy_type=fallacy_name,
-                                taxonomy_pk=parsed.get("taxonomy_pk", ""),
-                                explanation=parsed.get("explanation", ""),
+                                taxonomy_pk=taxonomy_pk,
+                                explanation=explanation,
                                 confidence=confidence,
                                 # #3771 — why it is None, in CoursIA's wording.
                                 confidence_note=_confidence_note(parsed),
@@ -3234,6 +3331,9 @@ class FallacyWorkflowPlugin:
                                 # that stands the flag rides the detection (the
                                 # proportionate case returned above).
                                 register_test=_register_test,
+                                # #3789 — the note travels with the detection;
+                                # left out of the dump when there is none.
+                                unreadable_fields=unreadable_fields,
                             ),
                         }
             except (json.JSONDecodeError, ValueError, TypeError):

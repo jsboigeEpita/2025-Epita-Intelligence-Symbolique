@@ -10,7 +10,10 @@ Split from unified_pipeline.py (#310).
 import logging
 from typing import Dict, Any, List, Optional, Tuple
 
-from argumentation_analysis.plugins.identification_models import fallacy_measured_fields
+from argumentation_analysis.plugins.identification_models import (
+    fallacy_measured_fields,
+    unreadable_reply_fields,  # #3789
+)
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 
 logger = logging.getLogger("UnifiedPipeline")
@@ -1333,6 +1336,12 @@ def _write_hierarchical_fallacy_to_state(
         # confiance absente atteint l'état, pas seulement le JSON de descente
         # (la lane qui écrit None sans la note est le défaut que l'issue nomme).
         confidence_note = str(f.get("confidence_note") or "")
+        # #3789 — the note of a reply field that was not text travels the same
+        # way (#3776's rule, on the explanation and the PK): the detection
+        # survives with the field emptied, and the note says why — a reader
+        # does not take the empty field for an omission. Names only, never
+        # the value the model stated.
+        unreadable_fields = unreadable_reply_fields(f.get("unreadable_fields"))
         # #3105 — the path(s) that produced this fallacy (descent, one-shot,
         # per-argument). The reading record counts per site from this tag;
         # it must survive the merge into the state or every line would
@@ -1369,6 +1378,9 @@ def _write_hierarchical_fallacy_to_state(
             # applied. Absent stays absent: the briefing then prints the test
             # as unrecorded (#1019), never as passed.
             register_test=f.get("register_test") or "",
+            # #3789 — the reply fields that were not text, by type received;
+            # absent stays absent (a reply that was all text has no note).
+            unreadable_fields=unreadable_fields,
         )
 
     # #3391 — a branch that answered "legitimate in its register" is an

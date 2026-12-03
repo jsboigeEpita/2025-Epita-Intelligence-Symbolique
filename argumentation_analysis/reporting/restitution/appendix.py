@@ -18,7 +18,10 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from argumentation_analysis.plugins.identification_models import confidence_note_reason
+from argumentation_analysis.plugins.identification_models import (
+    confidence_note_reason,
+    unreadable_reply_fields,  # #3789
+)
 
 from .fr_accord import accord
 
@@ -497,6 +500,52 @@ def _confidence_provenance_section(state: Mapping[str, Any]) -> List[str]:
     ]
 
 
+def _unreadable_reply_fields_section(state: Mapping[str, Any]) -> List[str]:
+    """#3789 — reply fields that were not text, counts only.
+
+    The same folded block as the confidence one, for the other reply fields:
+    how many located fallacies carry a field the model stated in a type the
+    contract does not ask for (the explanation, the PK), by field and by type
+    received. A detection is not lost on the type of one field since #3789 —
+    the field empties and the note travels — so the reader has to be told why
+    a field reads empty, instead of taking it for an omission.
+
+    Absent entirely when no fallacy carries one. Counts only, never the
+    values: the type names are ours, and the value the model stated is model
+    output. The notes are read through ``unreadable_reply_fields``, the same
+    gate the state writer uses, so nothing that is not a name is counted.
+    """
+    fallacies = state.get("identified_fallacies")
+    if not isinstance(fallacies, Mapping) or not fallacies:
+        return []
+    entries = [e for e in fallacies.values() if isinstance(e, Mapping)]
+    by_field: Dict[str, Dict[str, int]] = {}
+    concerned = 0
+    for e in entries:
+        notes = unreadable_reply_fields(e.get("unreadable_fields"))
+        if not notes:
+            continue
+        concerned += 1
+        for field, received in notes.items():
+            counts = by_field.setdefault(field, {})
+            counts[received] = counts.get(received, 0) + 1
+    if not by_field:
+        return []
+    per_field = ", ".join(
+        f"{field} : {sum(counts.values())} ("
+        + ", ".join(f"{t} : {n}" for t, n in sorted(counts.items()))
+        + ")"
+        for field, counts in sorted(by_field.items())
+    )
+    return [
+        "### Champs de réponse non textuels (provenance)",
+        "",
+        f"- sophismes concernés : {concerned}/{len(entries)}",
+        f"- par champ (type reçu) : {per_field}",
+        "",
+    ]
+
+
 def _dung_machinery_section(
     state: Mapping[str, Any], *, include_full: bool
 ) -> List[str]:
@@ -945,6 +994,8 @@ def render_appendix(
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.
     lines.extend(_confidence_provenance_section(state))
+    # #3789: the reply fields that were not text — same block, same rule.
+    lines.extend(_unreadable_reply_fields_section(state))
 
     # #1908: the Dung machinery the narration references — same folded block,
     # after the dimensional table, before any opt-in full dump.
