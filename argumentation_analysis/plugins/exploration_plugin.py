@@ -202,19 +202,21 @@ class ExplorationPlugin:
         avait été appelé. Le verdict est TOUJOURS renvoyé dans le résultat,
         pour qu'aucun lecteur n'ait à interpréter la prose.
 
-        Défaut ``True`` : mesuré sur les cassettes commitées, les appels
-        ``confirm_fallacy`` enregistrés portent exactement ``node_pk``,
-        ``confidence``, ``justification``. Un champ requis ferait échouer
-        chaque rejeu de ces appels (argument manquant) — la bande rougirait
-        pour une raison étrangère au fix. L'absence de verdict vaut donc la
-        sémantique d'avant #2972, et c'est le prompt qui rend la réponse
-        obligatoire.
+        Défaut ``True`` : les appels ``confirm_fallacy`` déjà enregistrés ne
+        portent pas tous les champs de ce verbe, et un champ requis ferait
+        échouer leur rejeu (argument manquant) — la bande rougirait pour une
+        raison étrangère au fix. Ce que ces appels portent ne se recopie pas
+        ici : un compte dans une docstring dérive comme un numéro de ligne
+        (#3778). L'absence de verdict vaut donc la sémantique d'avant
+        #2972, et c'est le prompt qui rend la réponse obligatoire.
 
         #3029 (R1089) : le défaut de ``confidence`` est l'ABSENCE (``""``) —
         un appel sans confiance est non mesuré (``None`` + note), jamais un
-        0.7 « medium » fabriqué. Les cassettes commitées portent toutes une
-        confiance exploitable (30 niveaux lexicaux, 7 numériques — mesure
-        R1089), donc aucun rejeu ne change.
+        0.7 « medium » fabriqué. Ce que les cassettes commitées portent
+        comme lectures de confiance, et combien, se mesure avec
+        ``scripts/diagnostics/census_confidence_readings_3776.py`` (#3776,
+        #3790) : cet instrument relève les appels ``confirm_fallacy``
+        enregistrés sans rien recopier d'un texte de réponse.
         """
         node = self.taxonomy_navigator.get_node(node_pk)
         if not node:
