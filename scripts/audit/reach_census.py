@@ -1,7 +1,8 @@
 """Offline, aggregate-only census of student contributions (#3549).
 
-Only the JTMS counterfactual projection is measured; other projectors remain
-unvalidated and are explicitly reported as not measured.
+The Act III prompt column is measured for every project that has a projector
+in the pipeline's own Act III evidence (seven). A project without one says so
+rather than printing a zero the instrument could never turn non-zero.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any, Callable
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
@@ -22,6 +24,78 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+
+
+def _finding_rendered(capability: str) -> Callable[[Any, str], bool]:
+    """A structured finding of this capability whose statement the prompt carries."""
+
+    def _holds(evidence: Any, prompt: str) -> bool:
+        return any(
+            finding.capability == capability
+            and bool(finding.statement)
+            and finding.statement in prompt
+            for finding in evidence.structured_findings
+        )
+
+    return _holds
+
+
+def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
+    """A weakness of this source whose label the prompt carries. The source
+    keeps the axes apart: a Dung rejection is not a fallacy detection."""
+
+    def _holds(evidence: Any, prompt: str) -> bool:
+        return any(
+            wp.source == source and bool(wp.label) and wp.label in prompt
+            for wp in evidence.weak_points
+        )
+
+    return _holds
+
+
+def _debate_rendered(evidence: Any, prompt: str) -> bool:
+    return any(
+        ex.point
+        and ex.rebuttal
+        and f"position « {ex.point} » / réplique « {ex.rebuttal} »" in prompt
+        for ex in evidence.debate_exchanges
+    )
+
+
+def _governance_rendered(evidence: Any, prompt: str) -> bool:
+    verdict = evidence.governance_verdict
+    return (
+        verdict is not None
+        and bool(verdict.method)
+        and f"« {verdict.method} »" in prompt
+    )
+
+
+def _counter_rendered(evidence: Any, prompt: str) -> bool:
+    return any(
+        cs.snippet and cs.snippet in prompt for cs in evidence.counter_strategies
+    )
+
+
+def _quality_rendered(evidence: Any, prompt: str) -> bool:
+    return any(
+        s.virtue and f"{s.virtue} : score" in prompt for s in evidence.quality_strengths
+    )
+
+
+# One proof for every project: a string the project's OWN state field fed into
+# the Act III evidence is rendered in the Act III prompt. Each predicate is
+# checked against the pipeline's real render, never a typed prompt.
+PROJECTORS: dict = {
+    "1.4.1-JTMS": _finding_rendered("belief_maintenance"),
+    "1_2_7_argumentation_dialogique": _debate_rendered,
+    "2.1.6_multiagent_governance_prototype": _governance_rendered,
+    "2.3.2-detection-sophismes": _weak_point_rendered("fallacy"),
+    "2.3.3-generation-contre-argument": _counter_rendered,
+    "2.3.5_argument_quality": _quality_rendered,
+    "abs_arg_dung": _weak_point_rendered("dung"),
+}
+NO_PROJECTOR = "no Act III projector"
 
 # Fields and vocabulary are observational proxies, not proof of attribution.
 PROJECTS = {
@@ -71,11 +145,21 @@ def _load_json(path: Path, label: str):
         raise SystemExit(2)
 
 
+def _recorded_rank(path: Path) -> tuple:
+    """Read in the RECORDED order, not the lexical one: past nine states a
+    lexical sort reads state_full_10 before state_full_2, and the rank a
+    diagnostic prints would name the wrong input."""
+    suffix = path.stem[len("state_full_") :]
+    return (0, int(suffix)) if suffix.isdigit() else (1, suffix)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycle-dir", type=Path, required=True)
     args = parser.parse_args()
-    paths = sorted((args.cycle_dir / "states").glob("state_full_*.json"))
+    paths = sorted(
+        (args.cycle_dir / "states").glob("state_full_*.json"), key=_recorded_rank
+    )
     if not paths:
         parser.error("no state files found")
     # Every input is read before any line is printed: a census that skipped an
@@ -91,19 +175,13 @@ def main() -> int:
     if not isinstance(cycle, dict):
         sys.stderr.write("error: cycle file is not a JSON object\n")
         raise SystemExit(2)
-    print(
-        "# reach census (partial: only JTMS counterfactual prompt projection measured)"
-    )
-    projected = 0
+    print("# reach census — how far each student contribution reaches the render")
+    reached: dict = {project: 0 for project in PROJECTORS}
     for state in states:
         evidence = build_act3_evidence(SimpleNamespace(**state))
         prompt = build_act3_prompt(evidence)
-        projected += any(
-            finding.capability == "belief_maintenance"
-            and bool(finding.statement)
-            and finding.statement in prompt
-            for finding in evidence.structured_findings
-        )
+        for project, projector in PROJECTORS.items():
+            reached[project] += bool(projector(evidence, prompt))
     print("# command: python scripts/audit/reach_census.py --cycle-dir <cycle-dir>")
     print(
         f"# cycle head: {cycle.get('head', 'unknown')}; date: {datetime.date.today().isoformat()}"
@@ -127,10 +205,11 @@ def main() -> int:
         )
         # Markdown tables split on pipes even inside inline code.
         display_pattern = pattern.replace("|", r"\|")
+        projector = PROJECTORS.get(project)
         prompt_count = (
-            f"{projected} of {len(states)} (JTMS counterfactual only)"
-            if project == "1.4.1-JTMS"
-            else "not measured"
+            f"{reached[project]} of {len(states)}"
+            if projector is not None
+            else NO_PROJECTOR
         )
         print(
             f"| {project} | {filled} of {len(states)} | {prompt_count} | {named} of {len(states)} | `{display_pattern}` |"
