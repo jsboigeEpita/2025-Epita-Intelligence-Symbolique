@@ -301,6 +301,12 @@ class TestOneRoutingTwoCallers:
             {"mode": "pipeline"},
             {"mode": "an_engine_no_producer_knows"},
             {"engine": "conversation_real"},
+            # R1219 note (b) — the type check itself was unpinned: these read
+            # the pipeline because a mode that is not a string names no
+            # engine, never because the value happens to be unknown.
+            {"mode": None},
+            {"mode": 42},
+            {"mode": ["conversation_real"]},
         ],
     )
     def test_every_other_signature_reads_the_pipeline_producer(
@@ -427,6 +433,78 @@ class TestTheFicheIsCoherentOnAnEngineRecord:
         ):
             assert fact in block
         assert "ne sont pas affichés" not in block
+
+
+class TestTheTablesReadTheSameAbsenceAsTheFiche:
+    """R1219 note (a) — the fiche stopped printing the pipeline's zeros for an
+    engine record; the corpus and flood tables still printed them.
+
+    An engine's state carries no ``raw_text`` and none of the pipeline's
+    collections. ``doc_facts`` reads all of them as 0, and the tables printed
+    that 0 — the pipeline's zero over a record that was never measured by the
+    pipeline. The tables now read the absence the fiche already names, and
+    the pipeline statistics are computed over the pipeline's records alone,
+    so an unmeasured record cannot move the median it does not belong to.
+    """
+
+    def _table(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> List[str]:
+        renders = _run_folder(tmp_path, monkeypatch)
+        out = renders.parent
+        return (out / "01_tableau_corpus.md").read_text(encoding="utf-8").splitlines()
+
+    def test_an_engine_row_prints_the_absence_not_the_pipeline_s_zeros(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Born red on main: the row read « 0 | 0 | 0 | 0/0/0 »."""
+        table = self._table(tmp_path, monkeypatch)
+
+        for mode in ENGINE_HEADINGS:
+            doc_id = _engine_id(mode)
+            row = next(line for line in table if f"`{doc_id}`" in line)
+            # chars | arguments | sophismes | verdicts
+            assert "| — | — | — | —/—/— |" in row, row
+            assert "| 0 | 0 | 0 | 0/0/0 |" not in row, row
+
+    def test_the_pipeline_row_keeps_its_measured_numbers(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Regression guard: the pipeline's own numbers still come from its
+        state. The ⚠ flag is not asserted — it depends on the corpus's median,
+        and on a one-document pipeline that threshold is degenerate."""
+        table = self._table(tmp_path, monkeypatch)
+        row = next(line for line in table if f"`{PIPELINE_ID}`" in line)
+        chars = len(PIPELINE_STATE["raw_text"])
+
+        assert f"| {chars} |" in row, row
+        assert "| 1 | 0/0/0 |" in row, row
+
+    def test_the_median_counts_the_pipeline_s_documents_only(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Born red on main: the median read 0, the two engine zeros pulling
+        the single pipeline document's 1 down."""
+        table = self._table(tmp_path, monkeypatch)
+        header = next(line for line in table if "Médiane des arguments" in line)
+
+        assert "documents du pipeline" in header
+        assert "**1**" in header, header
+        assert "**0**" not in header, header
+
+    def test_the_flood_does_not_rank_a_record_it_cannot_measure(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Born red on main: the two engine records appeared with 0 arguments
+        and an « — » rate, ranked as if the pipeline had extracted nothing."""
+        renders = _run_folder(tmp_path, monkeypatch)
+        flood = (renders.parent / "inondation_extraction.md").read_text(
+            encoding="utf-8"
+        )
+
+        for mode in ENGINE_HEADINGS:
+            doc_id = _engine_id(mode)
+            assert f"| `{doc_id}` |" not in flood, flood
+        assert f"| `{PIPELINE_ID}` |" in flood
+        assert "2 enregistrement(s) de moteur ne s'y mesurent pas" in flood
 
 
 class TestTheFactsCarryTheProvenance:

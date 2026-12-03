@@ -326,3 +326,51 @@ class TestTheCounterPrintsTheColumn:
         assert "(0 without a declared winner)" in out
         assert "opt_" not in out
         assert "joueur_" not in out
+
+
+class TestADocumentWithoutADeclaredWinner:
+    """R1219 note (c) — no witness drove ``main()`` over a document whose
+    aggregate declares no winner, and the column printed ``-`` where the body
+    and the commit said ``n/a``.
+
+    On the player profile the declared winner is never ``None``: the three
+    tiers (strict Condorcet → majority → plurality) each read the electors'
+    own ballot tops, and every elector here holds a full ranking. The branch
+    is reachable through the aggregate the production predicate already takes
+    as a parameter (``play_sensitivity(..., aggregate)``), which ``main``
+    binds to this module's production function — the witness pins the
+    printing contract on that absence and fabricates no vote: the ballots are
+    the planted profile's own.
+    """
+
+    def test_main_prints_n_a_and_the_summary_names_the_absence(
+        self, tmp_path, capsys, monkeypatch
+    ) -> None:
+        from scripts.panel import count_player_play_3386 as counter
+        import argumentation_analysis.orchestration.invoke_callables as invoke
+
+        original = invoke._aggregate_governance_votes
+
+        def undecided(agents, options, ballots):
+            out = dict(original(agents, options, ballots))
+            out["winner"] = None
+            out["winner_basis"] = None
+            return out
+
+        monkeypatch.setattr(invoke, "_aggregate_governance_votes", undecided)
+        states = tmp_path / "states"
+        states.mkdir()
+        _write_state(states, "doc_undecided", _planted_read(4, 5))
+        _write_state(states, "doc_plain", _planted_read(2, 0))
+
+        assert counter.main(["--states-dir", str(states)]) == 0
+        out = capsys.readouterr().out
+
+        assert "doc_undecided: 9 player electors over 7 framings" in out
+        assert "declared_winner_firsts=n/a " in out
+        assert "declared_winner_firsts=- " not in out
+        # Both documents are undecided under this aggregate: the summary
+        # counts them apart, with no zero standing in for a winner.
+        assert "on 0 of 0 documents that declare one" in out
+        assert "(2 without a declared winner)" in out
+        assert "opt_" not in out and "joueur_" not in out
