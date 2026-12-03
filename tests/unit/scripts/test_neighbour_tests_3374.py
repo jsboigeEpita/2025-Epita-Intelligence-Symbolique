@@ -86,10 +86,74 @@ class TestWhatATouchedFileIsCalled:
             ("tests/nested_pytest.py", False),
             ("scripts/test_a.py", False),
             ("tests/unit/test_a.md", False),
+            ("tests/unit/_archived/test_a.py", False),
+            ("tests/_archived/a_test.py", False),
         ],
     )
     def test_a_test_file_is_what_pytest_collects_under_tests(self, path, expected):
         assert is_test_file(path) is expected
+
+
+class TestWhatPytestNeverCollects3812:
+    """The union reproduces the collection gate, not only its name patterns.
+
+    ``pytest <path>`` given explicitly collects a directory ``norecursedirs``
+    excludes, so a union built from name patterns alone handed an archived
+    test to pytest on every change naming its module — and its ``__file__``
+    collided with the live twin's (import file mismatch, #3812).
+    """
+
+    MEASURED = "tests/unit/services/_archived/test_mcp_server.py"
+    LIVE = "tests/unit/argumentation_analysis/services/test_mcp_server.py"
+
+    def test_the_measured_archived_path_is_not_selected(self):
+        assert is_test_file(self.MEASURED) is False
+        # Positive control: the live twin IS selected — the rule must not
+        # swallow ordinary test paths.
+        assert is_test_file(self.LIVE) is True
+
+    def test_without_the_rule_the_same_path_is_selected(self):
+        # The exclusion can render the other answer: same predicate, empty
+        # pattern list, the archived path comes back.
+        assert is_test_file(self.MEASURED, patterns=()) is True
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "tests/unit/_old/test_a.py",
+            "tests/_archived/test_a.py",
+            "tests/unit/deep/_archived/a_test.py",
+        ],
+    )
+    def test_any_component_starting_with_an_underscore_is_excluded(self, path):
+        assert is_test_file(path, patterns=("_*",)) is False
+
+    def test_the_rule_is_read_from_pytest_ini_not_copied(self):
+        assert "_*" in nt.pytest_norecursedirs()
+        # And the real tree no longer offers the measured path as a source.
+        sources, excluded = nt.test_sources()
+        assert self.MEASURED in excluded
+        assert self.MEASURED not in sources
+        assert self.LIVE in sources
+
+    def test_the_parser_reads_a_multiline_value(self):
+        text = "[pytest]\nnorecursedirs =\n    .git\n    _*\n    build\n"
+        assert nt.norecursedirs_patterns(text) == (".git", "_*", "build")
+
+    def test_a_pytest_ini_without_the_option_is_refused(self):
+        # A silent empty list would select what the gate excludes: the
+        # instrument says its configuration is missing instead of guessing.
+        with pytest.raises(ValueError, match="norecursedirs"):
+            nt.norecursedirs_patterns("[pytest]\ntestpaths = tests\n")
+
+    def test_the_summary_says_how_many_paths_it_skipped(self):
+        text = report(Neighbours(), [], "origin/main", [self.MEASURED])
+        assert "excluded by pytest.ini norecursedirs, not run: 1" in text
+        assert "_archived" in text
+
+    def test_the_summary_says_zero_when_nothing_is_skipped(self):
+        text = report(Neighbours(), [], "origin/main", [])
+        assert "excluded by pytest.ini norecursedirs, not run: 0" in text
 
 
 class TestTheSet:
@@ -306,8 +370,9 @@ class TestTheGatesPaths:
 @pytest.fixture(scope="module")
 def tree():
     """The real test sources and the gate's paths, read once."""
+    sources, _excluded = nt.test_sources()
     return (
-        nt.test_sources(),
+        sources,
         gate_paths(nt.CI_YML.read_text(encoding="utf-8")),
     )
 

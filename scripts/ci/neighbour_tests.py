@@ -28,7 +28,12 @@ From the files a change touches it builds three groups of test files:
 
 Only the files under the paths the gate runs are kept (the positional paths
 of the one pytest call of ``.github/workflows/ci.yml`` that carries the
-gate's marker filter); the others are counted and listed, not run.
+gate's marker filter); the others are counted and listed, not run. A
+test-shaped path below a directory ``pytest.ini``'s ``norecursedirs``
+excludes is never selected, and the summary says how many were skipped for
+that reason: ``pytest <path>`` given explicitly collects such a directory,
+so handing one over would collide an archived test with its live twin
+(#3812).
 
     python scripts/ci/neighbour_tests.py              # the set, and the command
     python scripts/ci/neighbour_tests.py --run -n 4   # run it, gate's filter on
@@ -52,16 +57,22 @@ Exit code: 0, or pytest's with ``--run``; 2 when git cannot answer.
 from __future__ import annotations
 
 import argparse
+import configparser
+import fnmatch
 import re
 import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, TextIO, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CI_YML = REPO_ROOT / ".github" / "workflows" / "ci.yml"
+# The collection gate's own exclusions live here; the union reads them
+# rather than copying them (#3812).
+PYTEST_INI = REPO_ROOT / "pytest.ini"
 
 # The two marks of the gate's pytest call, the same ones
 # tests/unit/test_band_argv_matches_gate_1867.py reads it by.
@@ -89,12 +100,49 @@ class GitError(RuntimeError):
     """git did not answer: there is no change to derive neighbours from."""
 
 
-def is_test_file(path: str) -> bool:
-    """A file pytest collects: ``test_*.py`` or ``*_test.py`` under ``tests/``."""
+def norecursedirs_patterns(ini_text: str) -> Tuple[str, ...]:
+    """The ``norecursedirs`` patterns of a pytest ini text.
+
+    Read, never copied: when the project adds a directory pattern, the union
+    follows it in the same commit (#3812).
+    """
+    parser = configparser.ConfigParser(interpolation=None)
+    parser.read_string(ini_text)
+    if not parser.has_option("pytest", "norecursedirs"):
+        raise ValueError("[pytest] norecursedirs is absent from pytest.ini")
+    return tuple(parser.get("pytest", "norecursedirs").split())
+
+
+@lru_cache(maxsize=1)
+def pytest_norecursedirs() -> Tuple[str, ...]:
+    """The patterns the gate's pytest is actually configured with."""
+    return norecursedirs_patterns(PYTEST_INI.read_text(encoding="utf-8"))
+
+
+def _test_shaped(path: str) -> bool:
+    """``test_*.py`` or ``*_test.py`` under ``tests/``, names only."""
     pure = PurePosixPath(path)
     if not pure.parts or pure.parts[0] != "tests" or pure.suffix != ".py":
         return False
     return pure.name.startswith("test_") or pure.stem.endswith("_test")
+
+
+def is_test_file(path: str, patterns: Optional[Sequence[str]] = None) -> bool:
+    """A test-shaped file below no directory ``norecursedirs`` excludes.
+
+    ``patterns`` defaults to ``pytest.ini``'s own list. An explicit
+    ``pytest <path>`` collects an excluded directory all the same, so
+    selecting one would run an archived test the gate never runs — and its
+    module name can collide with the live twin's (#3812).
+    """
+    if not _test_shaped(path):
+        return False
+    excluded = pytest_norecursedirs() if patterns is None else patterns
+    return not any(
+        fnmatch.fnmatch(part, pattern)
+        for part in PurePosixPath(path).parts[1:-1]
+        for pattern in excluded
+    )
 
 
 def is_population_guard(source: str) -> bool:
@@ -294,20 +342,30 @@ def changed_files(base: str, root: Path = REPO_ROOT) -> List[str]:
     return sorted(set(committed) | set(uncommitted) | set(untracked))
 
 
-def test_sources(root: Path = REPO_ROOT) -> Dict[str, str]:
-    """Path -> text of every test file git knows or would add, present on disk."""
+def test_sources(
+    root: Path = REPO_ROOT,
+) -> Tuple[Dict[str, str], List[str]]:
+    """Path -> text of every test file git knows or would add, present on disk,
+    and the test-shaped paths the gate's ``norecursedirs`` excludes (#3812).
+
+    The second list exists so the union can say how many paths it skipped for
+    that reason: a path dropped without a number is a path nobody can audit.
+    """
     listed = _git(["ls-files", "--", "tests"], root) + _git(
         ["ls-files", "--others", "--exclude-standard", "--", "tests"], root
     )
     sources: Dict[str, str] = {}
+    excluded: List[str] = []
     for path in sorted(set(listed)):
         if not is_test_file(path):
+            if _test_shaped(path):
+                excluded.append(path)
             continue
         try:
             sources[path] = (root / path).read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue  # deleted in the working tree: nothing to run
-    return sources
+    return sources, excluded
 
 
 def pytest_command(paths: Sequence[str], workers: int = 0) -> List[str]:
@@ -336,8 +394,18 @@ def write_paths(stream: TextIO, paths: Sequence[str]) -> None:
     stream.flush()
 
 
-def report(found: Neighbours, touched: Sequence[str], base: str) -> str:
-    """What a reader needs before running: the groups, and what was left out."""
+def report(
+    found: Neighbours,
+    touched: Sequence[str],
+    base: str,
+    excluded: Sequence[str] = (),
+) -> str:
+    """What a reader needs before running: the groups, and what was left out.
+
+    ``excluded`` are the test-shaped paths skipped because ``norecursedirs``
+    excludes a directory above them — counted always, named up to five, so a
+    reader sees the collection rule applied rather than a silent drop.
+    """
     paths = found.run_paths()
     mention_files = sorted({p for group in found.mentions.values() for p in group})
     lines = [
@@ -374,6 +442,14 @@ def report(found: Neighbours, touched: Sequence[str], base: str) -> str:
             + ", ".join(found.outside_gate[:5])
             + (" …" if len(found.outside_gate) > 5 else "")
         )
+    skipped = (
+        " — " + ", ".join(list(excluded)[:5]) + (" …" if len(excluded) > 5 else "")
+        if excluded
+        else ""
+    )
+    lines.append(
+        f"excluded by pytest.ini norecursedirs, not run: {len(excluded)}{skipped}"
+    )
     lines.append(f"neighbour set: {len(paths)} path(s)")
     return "\n".join(lines)
 
@@ -401,7 +477,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.files
             else changed_files(args.base)
         )
-        sources = test_sources()
+        sources, excluded = test_sources()
     except GitError as exc:
         print(f"git did not answer: {exc}", file=sys.stderr)
         return EXIT_GIT
@@ -412,7 +488,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.paths:
         write_paths(sys.stdout, paths)
         return EXIT_OK
-    print(report(found, touched, args.base))
+    print(report(found, touched, args.base, excluded))
     if not paths:
         return EXIT_OK
 
