@@ -102,3 +102,65 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
     assert "0 of 2 (JTMS counterfactual only)" in changed_jtms
     assert "| 0 of 2 |" in changed_jtms
     assert "| 1 of 2 |" in changed_jtms
+
+
+def _census(cycle_dir):
+    return subprocess.run(
+        [
+            sys.executable,
+            "scripts/audit/reach_census.py",
+            "--cycle-dir",
+            str(cycle_dir),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+
+def _unreadable_cycle(tmp_path, state_texts, cycle_text='{"head": "synthetic"}'):
+    states = tmp_path / "states"
+    states.mkdir()
+    (tmp_path / "cycle.json").write_text(cycle_text, encoding="utf-8")
+    for i, text in enumerate(state_texts):
+        (states / f"state_full_{i}.json").write_text(text, encoding="utf-8")
+
+
+def test_an_unreadable_input_stops_the_census_and_names_it_by_rank(tmp_path):
+    """A census that skipped an unreadable state would print N-1 of N and read
+    as a result; one that printed the file's name would put a document
+    identifier on a GitHub-indexed surface. It must stop before any table,
+    exit 2, and name the input by its rank only."""
+    cases = []
+    for i, (state_texts, cycle_text) in enumerate(
+        [
+            (["{}", "{not json"], '{"head": "synthetic"}'),
+            (["[1, 2]"], '{"head": "synthetic"}'),
+            (["{}"], "{not json"),
+        ]
+    ):
+        cycle_dir = tmp_path / f"case_{i}"
+        cycle_dir.mkdir()
+        _unreadable_cycle(cycle_dir, state_texts, cycle_text)
+        cases.append(_census(cycle_dir))
+    broken_state, not_an_object, broken_cycle = cases
+    assert broken_state.returncode == 2, broken_state.stderr[-800:]
+    assert broken_state.stdout == ""  # no partial table
+    assert "state file #1" in broken_state.stderr
+    assert "Traceback" not in broken_state.stderr
+
+    assert not_an_object.returncode == 2, not_an_object.stderr[-800:]
+    assert not_an_object.stdout == ""
+    assert "state file #0" in not_an_object.stderr
+    assert "Traceback" not in not_an_object.stderr
+
+    assert broken_cycle.returncode == 2, broken_cycle.stderr[-800:]
+    assert broken_cycle.stdout == ""
+    assert "cycle file" in broken_cycle.stderr
+    assert "Traceback" not in broken_cycle.stderr
+
+    for result in cases:
+        # The rank is the only identifier: no file name, no path.
+        assert "state_full_" not in result.stderr
+        assert str(tmp_path) not in result.stderr
+        assert "cycle.json" not in result.stderr

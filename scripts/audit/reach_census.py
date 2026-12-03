@@ -58,6 +58,19 @@ PROJECTS = {
 ACTS = ("act1_framing", "act2_narrative", "act3_conclusion", "narrative_synthesis")
 
 
+def _load_json(path: Path, label: str):
+    """Read one recorded input. The label names it by rank, never by file
+    name: a state file's name is a document identifier, and this script's
+    diagnostics end up on GitHub-indexed surfaces."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        sys.stderr.write(
+            f"error: {label} is unreadable or not valid JSON ({type(exc).__name__})\n"
+        )
+        raise SystemExit(2)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cycle-dir", type=Path, required=True)
@@ -65,8 +78,19 @@ def main() -> int:
     paths = sorted((args.cycle_dir / "states").glob("state_full_*.json"))
     if not paths:
         parser.error("no state files found")
-    states = [json.loads(p.read_text(encoding="utf-8")) for p in paths]
-    cycle = json.loads((args.cycle_dir / "cycle.json").read_text(encoding="utf-8"))
+    # Every input is read before any line is printed: a census that skipped an
+    # unreadable state would print N-1 of N, which reads as a result.
+    states = []
+    for index, path in enumerate(paths):
+        state = _load_json(path, f"state file #{index}")
+        if not isinstance(state, dict):
+            sys.stderr.write(f"error: state file #{index} is not a JSON object\n")
+            raise SystemExit(2)
+        states.append(state)
+    cycle = _load_json(args.cycle_dir / "cycle.json", "cycle file")
+    if not isinstance(cycle, dict):
+        sys.stderr.write("error: cycle file is not a JSON object\n")
+        raise SystemExit(2)
     print(
         "# reach census (partial: only JTMS counterfactual prompt projection measured)"
     )
