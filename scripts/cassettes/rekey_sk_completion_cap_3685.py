@@ -26,7 +26,10 @@ What it does
    in replay mode with ``rekey_capture`` loaded. Replay misses raise
    ``LLMCacheMiss`` (the tests degrade to their fallback path) so the run
    makes no call. The capture plugin records, per missed key, the serialized
-   ``messages`` + ``settings`` the live derivation consumed.
+   ``messages`` + ``settings`` the live derivation consumed. The scratch dir
+   is wiped first, so one inside the tracked set or holding a
+   ``MANIFEST.json`` is refused before any removal (#3718); a capture with
+   zero misses is refused too — it proves nothing.
 2. For each missed key it rebuilds the PRE-#3685 key from the same inputs
    (the settings block minus ``max_completion_tokens`` — unset adds nothing,
    so that is exactly what the old derivation hashed) and loads the cassette
@@ -118,6 +121,34 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="note recorded in the manifest's sk_patches entry",
     )
     return p.parse_args(argv)
+
+
+def _refuse_unsafe_scratch(scratch_dir: Path) -> int | None:
+    """Refuse a scratch dir that holds a cassette set, before any removal.
+
+    #3718 — the capture wipes its scratch dir (``shutil.rmtree``) first.
+    ``--scratch-dir tests/fixtures/llm_cassettes`` therefore deleted the
+    tracked set before the run. Two shapes are refused, naming the path: a dir
+    inside the tracked set, and a dir that carries a ``MANIFEST.json``.
+    """
+    target = Path(scratch_dir).resolve()
+    fixtures = FIXTURES_DIR.resolve()
+    if target == fixtures or fixtures in target.parents:
+        print(
+            f"REFUSED: --scratch-dir {target} is inside the tracked cassette "
+            f"set ({fixtures}) — the capture wipes its scratch dir first. "
+            "Nothing was removed.",
+            file=sys.stderr,
+        )
+        return 2
+    if (target / "MANIFEST.json").exists():
+        print(
+            f"REFUSED: --scratch-dir {target} holds a MANIFEST.json — that is "
+            "a cassette set, not scratch. Nothing was removed.",
+            file=sys.stderr,
+        )
+        return 2
+    return None
 
 
 def _key_from_payload(payload: str) -> tuple[str, dict, dict]:
@@ -271,6 +302,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.refresh_manifest_only:
         return 0 if refresh_manifest(FIXTURES_DIR, note=args.note) else 1
 
+    refusal = _refuse_unsafe_scratch(args.scratch_dir)
+    if refusal is not None:
+        return refusal
+
     report_path, stats_path = _capture(args.scratch_dir)
     report = json.loads(report_path.read_text(encoding="utf-8"))
     stats = (
@@ -278,6 +313,18 @@ def main(argv: list[str] | None = None) -> int:
         if stats_path.exists()
         else {}
     )
+    # #3718 — zero misses used to reach ``0 == 0`` and print ``moved: 0`` with
+    # exit 0: a capture that never exercised the population (wrong base,
+    # plugin not loaded) read as success. A run that moved nothing out of
+    # nothing proves nothing, so it is a refusal.
+    if not report["misses"]:
+        print(
+            "REFUSED: the capture saw 0 miss(es) — a run that never exercised "
+            "the population proves nothing; nothing was migrated.",
+            file=sys.stderr,
+        )
+        return 3
+
     records = [r for r in report["records"] if "payload" in r and r["path"] == "sk"]
     print(
         f"\ncaptured misses: {len(report['misses'])} ({len(records)} attributed, "

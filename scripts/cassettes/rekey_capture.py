@@ -37,23 +37,32 @@ _NO_DOTENV = "REKEY_CAPTURE_NO_DOTENV"
 
 
 def _neutralise_dotenv() -> None:
-    """Make the seat's ``.env`` files fill nothing (the CI condition)."""
+    """Make the seat's ``.env`` files fill nothing (the CI condition).
+
+    #3718 — a failed import raises, named: swallowing it left the seat's
+    ``.env`` filling the keys, which is the drift this function exists to stop.
+    Having no ``.env`` file to neutralise is the only no-op.
+    """
     try:
         import dotenv
         import dotenv.main
+    except ImportError as exc:
+        raise RuntimeError(
+            "rekey_capture: REKEY_CAPTURE_NO_DOTENV is set but python-dotenv "
+            f"cannot be imported ({exc!r}); refusing to replay with the seat's "
+            ".env in reach"
+        ) from exc
 
-        def _empty(*args, **kwargs):  # noqa: ANN002, ANN003
-            return {}
+    def _empty(*args, **kwargs):  # noqa: ANN002, ANN003
+        return {}
 
-        def _no_load(*args, **kwargs):  # noqa: ANN002, ANN003
-            return False
+    def _no_load(*args, **kwargs):  # noqa: ANN002, ANN003
+        return False
 
-        dotenv.dotenv_values = _empty
-        dotenv.load_dotenv = _no_load
-        dotenv.main.dotenv_values = _empty
-        dotenv.main.load_dotenv = _no_load
-    except Exception:  # noqa: BLE001 — a missing dotenv needs nothing
-        pass
+    dotenv.dotenv_values = _empty
+    dotenv.load_dotenv = _no_load
+    dotenv.main.dotenv_values = _empty
+    dotenv.main.load_dotenv = _no_load
 
 
 if os.environ.get(_NO_DOTENV) == "1":

@@ -912,6 +912,15 @@ def _serialize_settings(settings) -> dict:
         "extra_body",
     ):
         val = getattr(settings, attr, None)
+        if val is None and attr == "max_completion_tokens":
+            # #3718 — base-class settings handed straight to the wrapper skip
+            # the kernel's conversion, so the cap stays in ``extension_data``
+            # and ``getattr`` reads ``None``: the key was the uncapped one and
+            # the #3685 collision returned with no signal. Declared first, so
+            # every ``OpenAIChatPromptExecutionSettings`` call keeps its key.
+            extension_data = getattr(settings, "extension_data", None)
+            if isinstance(extension_data, dict):
+                val = extension_data.get(attr)
         if val is not None:
             result[attr] = val
     # Include tool_choice if present
