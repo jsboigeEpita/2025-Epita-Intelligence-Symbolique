@@ -430,6 +430,42 @@ def register_test_note(entry: Any) -> str:
     return ""
 
 
+# --- #3784 — the proposition test (does the passage state a proposition?) ----
+
+#: The two answers of the abstention contract the per-argument one-shot
+#: offers (#3584). ``present`` = the passage carries a claim or a reasoning,
+#: so the free label is read as a detection. ``none`` = the passage holds no
+#: proposition at all: a VERDICT, recorded as its own outcome, never filed as
+#: a detection. The field is read BEFORE the free label, as #3391 and #3416
+#: read theirs: a reply that states there is nothing to judge no longer files
+#: a detection whose label is a paraphrase of abstention (measured: five such
+#: records in c21, three of which moved their target to « hors taxonomie »).
+PROPOSITION_TEST_PRESENT = "present"
+PROPOSITION_TEST_NONE = "none"
+PROPOSITION_TESTS = (PROPOSITION_TEST_PRESENT, PROPOSITION_TEST_NONE)
+
+
+def normalize_proposition_test(value: Any) -> str:
+    """The closed-vocabulary answer from a raw value, ``""`` when unstated.
+
+    Only the two words travel; anything else (a paraphrase, a number, an
+    object) is absence, so the reading falls back to the free label exactly
+    as before this field existed (#3029's rule, applied here). No list of
+    further wordings: a lexical list of a free answer is the shape #1019
+    keeps refusing (#3784's State).
+    """
+    if isinstance(value, str):
+        candidate = value.strip().lower()
+        if candidate in PROPOSITION_TESTS:
+            return candidate
+    return ""
+
+
+def proposition_test_of(entry: Any) -> str:
+    """The proposition test a reply stated, or ``""`` when it stated none."""
+    return normalize_proposition_test(_field(entry, "proposition_test"))
+
+
 # --- #3394 — the taxonomy's own definition for a printed label ---------------
 
 # The taxonomy speaks to whoever commits the fallacy: its definitions are
