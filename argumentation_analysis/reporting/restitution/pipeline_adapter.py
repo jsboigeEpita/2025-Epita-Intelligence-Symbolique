@@ -142,6 +142,8 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # the reader's (it rides the act), the motif that says the pipeline
         # added it is archived, never rendered.
         "act2_render_contract",
+        # #3560 ask 3 — twin of the appendix set, Act III's count line.
+        "act3_render_contract",
     }
 )
 

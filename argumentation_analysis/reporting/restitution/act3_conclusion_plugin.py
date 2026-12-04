@@ -129,6 +129,10 @@ from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
 from .act1_framing_plugin import reader_metadata_view  # #3311
+from .act3_render_contract import (  # #3560 ask 3 — carried or counted
+    act3_count_clauses,
+    apply_act3_render_contract,
+)
 from .fr_accord import accord
 from .global_projection import (
     GlobalFinding,
@@ -4558,6 +4562,12 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  la nommer par son formalisme et sans en faire un titre. Si le bloc dit\n"
         "  qu'aucun cadre n'a rien établi, n'invente aucun résultat formel : cette\n"
         "  absence-là se tait, elle relève du bloc suivant.\n"
+        # #3560 ask 3 — the render contract, one clause per lens the presence
+        # block carries: the finding is treated in the prose or counted. A
+        # briefing with no formal finding gets no clause (the function returns
+        # an empty string) — never instruct the writer about a side nothing
+        # stated.
+        f"{act3_count_clauses(evidence)}"
         "- Si le bloc CONVERGENCES GLOBALES porte des convergences, SERS-T'EN\n"
         "  comme DEGRÉ DE CONFIANCE du verdict dans le deuxième battement :\n"
         "  quand plusieurs méthodes indépendantes s'accordent sur un même\n"
@@ -5716,6 +5726,18 @@ async def build_act3_conclusion(
     _bounds_passage = format_reader_bounds_passage(evidence.readings)
     if _bounds_passage:
         narrative = narrative.rstrip() + "\n\n" + _bounds_passage
+
+    # #3560 ask 3 — the render contract of Act III, on the FINAL prose: a
+    # formal finding the prompt handed the writer is treated in the prose or
+    # counted. Applied BEFORE the §4 self-check, so the gate reads the text
+    # the reader receives. The producer's line states the population handed
+    # over, per lens — structure only, never a « treated » count: no measure
+    # of « rendered » is proven on this channel (64b's probes read 0 of 10).
+    # The motif is counts only, archived with the #2046 fabrication notes.
+    narrative, _render_contract_motif = apply_act3_render_contract(narrative, evidence)
+    if _render_contract_motif:
+        logger.info("act3 render contract: %s", _render_contract_motif)
+        degraded["act3_render_contract"] = _render_contract_motif
 
     # §4 self-check (honest, never grades on a curve).
     gate = ReadabilityGate()
