@@ -78,6 +78,13 @@ refuses otherwise). `batch` routes an Anthropic judge through Message Batches
 at half price. `env.KEY=VALUE` is set for that judge's commands only: an
 OpenRouter judge needs the model id of its route there.
 
+The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
+compared tag before the pipeline's first paid call (#3851): a cycle whose
+acts were sampled under another regime is refused, naming the pin. Declare
+the change with `--declare-act-pin-change <PIN>` (repeatable) when the
+change is intended — the condition-2 counter then starts a new series
+instead of chaining the compared tag's reading.
+
 ## 3. Launch
 
 The same command without `--plan`. It is long: start it in the background and

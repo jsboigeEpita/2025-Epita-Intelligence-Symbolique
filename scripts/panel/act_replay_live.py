@@ -83,7 +83,12 @@ Report: ``<tag>/act_replay.json``, a JSON object whose first key is
 ``provenance`` (#2353) — four instruments by content sha256, the command,
 counts, per-document rows, the gate, the control, the self-check. Opaque ids,
 lengths, counts and sha256 only: no act text, no state text, no passage.
-Exit 0 = a tag the judges stage accepts and every self-check held; 1 = nothing
+One exception is settings, not text (#3851): the ``act_pins`` block records
+the sampling pins the acts ran under, **by value** (``null`` = not set), and
+every live signature carries the same block in its ``act_replay`` — the
+gate's presence row alone let a cycle run under another regime than the tag
+it was compared with, and no reader could say so. Exit 0 = a tag the judges
+stage accepts and every self-check held; 1 = nothing
 was spent and a named reason says why, or the tag is a refused measurement;
 2 = the invocation could not run as asked (nothing is written).
 """
@@ -109,6 +114,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import act_replay_preflight as preflight_module  # noqa: E402
 from scripts.panel.act_replay_preflight import (  # noqa: E402
     CYCLE_RECORD,
@@ -171,14 +177,9 @@ REFUSE_IF_SET: Tuple[str, ...] = (
 
 #: The sampling pins the signature's environment manifest records
 #: (``env_manifest._probe_overrides``), compared with the recorded run's.
-ACTING_PINS: Tuple[str, ...] = (
-    "LLM_DETERMINISTIC_MODE",
-    "LLM_TEMPERATURE",
-    "LLM_SEED",
-    "LLM_REASONING_EFFORT",
-    "LLM_ANTHROPIC_THINKING",
-    "LLM_ANTHROPIC_THINKING_BUDGET",
-)
+#: #3851: one list, kept where the cycle runner reads it too — a pin the
+#: replay records and a pin the runner compares must be the same pins.
+ACTING_PINS: Tuple[str, ...] = act_pins.ACTING_PINS
 
 #: The codes a live act's gap is filed under, on the closed vocabulary the
 #: act's own ``restitution_acts_degraded`` map carries (no prose matched, and
@@ -395,7 +396,12 @@ def tag_problem(
 
 @dataclass(frozen=True)
 class Observed:
-    """What this seat is, read by *presence*: no pin value is kept here."""
+    """What this seat is.
+
+    ``pins`` holds the seat's manifest **entries** — a bare value, or the
+    verdict dict the manifest wraps it in. The gate's rows report presence
+    and keep no value; the tag's ``act_pins`` block records them (#3851).
+    """
 
     salt: bool
     cache_mode: str
@@ -427,9 +433,7 @@ class Gate:
 
 def _pin_value(entry: Any) -> Any:
     """A manifest pin: the raw value, or the ``value`` a verdict dict wraps."""
-    if isinstance(entry, dict) and "value" in entry:
-        return entry["value"]
-    return entry
+    return act_pins.entry_value(entry)[0]
 
 
 def observe() -> Observed:
@@ -457,11 +461,9 @@ def observe() -> Observed:
 
         manifest = environment_manifest()
         overrides = (manifest.get("overrides") or {}).get("pinned_overrides") or {}
-        pins = {
-            name: _pin_value(overrides[name])
-            for name in ACTING_PINS
-            if name in overrides
-        }
+        # The entries as the manifest wrote them (#3851): a verdict dict is
+        # kept whole, so the tag records the value and the verdict together.
+        pins = {name: overrides[name] for name in ACTING_PINS if name in overrides}
     except Exception as exc:  # noqa: BLE001
         route_error = route_error or type(exc).__name__
     return Observed(
@@ -561,7 +563,13 @@ def gate(
         ours = name in observed.pins
         # Compared by value, reported by presence: a sampling setting is not a
         # passage, but the report keeps names and booleans and nothing else.
-        equal = recorded and ours and observed.pins[name] == _pin_value(pinned[name])
+        # Both sides are read through the same rule (#3851): the seat's entry
+        # may be the verdict dict the manifest wraps a value in.
+        equal = (
+            recorded
+            and ours
+            and _pin_value(observed.pins[name]) == _pin_value(pinned[name])
+        )
         row = {"recorded": recorded, "seat": ours, "equal": equal}
         compared[name] = row
         if recorded and not equal:
@@ -1160,12 +1168,15 @@ def assemble(
     source_cycle: str,
     source_head: Optional[str],
     branch: Optional[str] = None,
+    pins: Optional[Mapping[str, Any]] = None,
 ) -> Assembled:
     """Write back the acts, restore the record's bookkeeping, build the pair.
 
     ``live=False`` is the identity control: the recorded ``Facts`` and no
     ``act_replay`` block, so the only difference from the record is what the
-    instrument itself does.
+    instrument itself does. ``pins`` (#3851) is the seat's ``act_pins`` block,
+    written into the ``act_replay`` block of a live document: the value the
+    acts were sampled under, beside the usage they cost.
     """
     written, reverted, unexpected = classify(mutations(replayed.before, replayed.after))
     row: Dict[str, Any] = {
@@ -1295,6 +1306,8 @@ def assemble(
                 "llm_usage": USAGE_NOTE,
             },
         }
+        if pins is not None:
+            block["act_pins"] = dict(pins)
     signature = build_signature(
         recorded_signature,
         out,
@@ -1631,6 +1644,14 @@ def run(
         )
         return report
     report["gate"] = seat.as_dict()
+    # #3851 — what these acts are about to be sampled under, by value. The
+    # gate's rows say only that a pin is set; the value lived nowhere a
+    # later cycle could read it, so a cycle launched without the thinking
+    # pin was compared with a tag replayed under it and nothing said so.
+    # Recorded here, past the gate: a refused seat runs no act, and the
+    # block describes the acts that ran.
+    seat_pins = act_pins.record(act_pins.from_entries(seat_input.pins))
+    report["act_pins"] = seat_pins
     try:
         rt = runtime or build_runtime(str(signatures[docs[0]].get("workflow") or ""))
     except Refused as exc:
@@ -1790,6 +1811,7 @@ def run(
             source_cycle=cycle_dir.name,
             source_head=_opt_str(record.get("head")),
             branch=_branch_of(states[doc], signatures[doc]),
+            pins=seat_pins,
         )
         _write_pair(destination, doc, assembled.state, assembled.signature)
         assembled_rows.append(assembled.row)

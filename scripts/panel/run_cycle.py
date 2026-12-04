@@ -83,12 +83,13 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
 
 PASS_PREFIX = "judge_panel_3375"
@@ -167,6 +168,11 @@ class Config:
     kb_root: Path = c.REPO_ROOT / "analysis_kb"
     repo_root: Path = c.REPO_ROOT
     python: str = sys.executable
+    #: #3851 — the sampling pins whose change this run declares: the
+    #: compared tag's acts ran under another regime, and the operator says
+    #: so. A declared change reaches the condition-2 counter as a new
+    #: series (the counter cannot chain a counter across a change).
+    declared_pin_changes: Sequence[str] = ()
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.tag):
@@ -184,6 +190,35 @@ class Config:
                     f"partial consensus {size}: between 2 and passes-1 "
                     f"({self.passes - 1})"
                 )
+        # A declaration names a pin the comparison can see, and a
+        # declaration needs a comparison: without a compared tag there is
+        # nothing to declare a change against.
+        try:
+            self.declared_pin_changes = act_pins.declared_names(
+                self.declared_pin_changes
+            )
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+        if self.declared_pin_changes and not self.compare_with_tag:
+            raise ValueError(
+                "a declared act pin change needs --compare-with-tag: without "
+                "a compared tag there is nothing to declare a change against"
+            )
+
+    def declared_changes(self) -> Tuple[str, ...]:
+        """The declared pin changes: the command line's, plus the ones this
+        cycle's own pipeline record carries (a resumed cycle reads its
+        declaration back instead of being told twice)."""
+        names = set(self.declared_pin_changes)
+        record = recorded_pipeline(self)
+        block = record.get("act_pins") if isinstance(record, dict) else None
+        if isinstance(block, dict):
+            for name in block.get("declared") or []:
+                try:
+                    names.update(act_pins.declared_names([str(name)]))
+                except ValueError:
+                    continue
+        return act_pins.declared_names(sorted(names))
 
     # -- where things live ---------------------------------------------------
 
@@ -368,7 +403,11 @@ def condition2_step(cfg: Config, judges: Sequence[Judge]) -> Step:
     ]
     for judge in judges:
         argv += ["--judge", judge.name]
-    if cfg.compare_with_tag:
+    # #3851 — a declared pin change is a declared break of the series: the
+    # counter restarts at 1 rather than chaining the compared tag's reading
+    # (its acts were sampled under another regime — chaining it would file
+    # the change as a verdict progression or a regression).
+    if cfg.compare_with_tag and not cfg.declared_changes():
         argv += [
             "--previous-tag",
             cfg.compare_with_tag,
@@ -680,6 +719,99 @@ def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
     ]
 
 
+def seat_environment() -> Dict[str, str]:
+    """The environment the pipeline's acts will run in, pin by pin.
+
+    The pipeline child loads the checkout's ``.env`` itself
+    (``run_corpus_batch``), and an exported value wins over the file — so
+    the reading has to be the same one, or it would describe another seat
+    than the one that answers. Only the sampling pins are read: settings,
+    never a passage, and never a secret.
+    """
+    env = {
+        name: os.environ[name]
+        for name in act_pins.ACTING_PINS
+        if name in os.environ
+    }
+    try:
+        from dotenv import dotenv_values
+
+        values = dotenv_values(c.REPO_ROOT / ".env")
+    except Exception:  # noqa: BLE001 — no file, no parser: the shell alone
+        values = {}
+    for name in act_pins.ACTING_PINS:
+        if name not in env and values.get(name) is not None:
+            env[name] = str(values[name])
+    return env
+
+
+def act_pin_comparison(cfg: Config) -> Dict[str, Any]:
+    """What this seat's acts are sampled under, against the compared tag's.
+
+    #3851. Read from this seat's environment and from the tag's own files —
+    never from a paid call — so the comparison is settled **before** the
+    first one. Three outcomes per pin and never two: ``equal``,
+    ``mismatch`` (a certain difference) and ``undecidable`` (a record that
+    names no value). Only a certain mismatch stops the cycle, and only when
+    the run does not declare the change.
+
+    The declaration is **this invocation's** word. The cycle's own record
+    carries it forward to the stages that follow (the condition-2 counter),
+    but a stale declaration must not refuse a later run whose pins agree.
+    """
+    ours = act_pins.env_pins(seat_environment())
+    compared = cfg.previous_cycle_dir
+    theirs = (
+        act_pins.tag_pins(compared)
+        if compared is not None
+        else act_pins.TagReading({}, "no compared tag")
+    )
+    declared = tuple(cfg.declared_pin_changes)
+    outcome = act_pins.compare_maps(ours, theirs.pins)
+    mismatched = list(act_pins.mismatches(outcome))
+    unknown = list(act_pins.undecidable(outcome))
+    undeclared = [name for name in mismatched if name not in declared]
+    spurious = [name for name in declared if outcome.get(name) == act_pins.EQUAL]
+    refusal: Optional[str] = None
+    if undeclared:
+        refusal = (
+            f"the act sampling pins differ from the compared tag "
+            f"{cfg.compare_with_tag}: "
+            + ", ".join(
+                f"{name} (this seat: {ours[name].describe()}; "
+                f"{cfg.compare_with_tag}: "
+                f"{theirs.pins[name].describe() if name in theirs.pins else 'not recorded'})"
+                for name in undeclared
+            )
+            + ". Declare the change with --declare-act-pin-change "
+            + ", ".join(undeclared)
+            + " (a declared change starts a new condition-2 series), or "
+            "compare with another tag."
+        )
+    elif spurious:
+        refusal = (
+            "the declared act pin change names "
+            + ", ".join(spurious)
+            + f", and this seat and the compared tag {cfg.compare_with_tag} "
+            "agree on it: there is no change to declare, and a declaration "
+            "that names none must not open a series."
+        )
+    return {
+        "compared_tag": cfg.compare_with_tag,
+        "compared_source": theirs.source,
+        "outcome": outcome,
+        "mismatches": mismatched,
+        "undecidable": unknown,
+        "declared": list(declared),
+        "ours": {name: ours[name].describe() for name in act_pins.ACTING_PINS},
+        "theirs": {
+            name: (theirs.pins[name].describe() if name in theirs.pins else "unknown")
+            for name in act_pins.ACTING_PINS
+        },
+        "refused": refusal,
+    }
+
+
 def pass_complete(out_dir: Path, panel: Sequence[str]) -> bool:
     """A pass that judged the whole panel, by the judge's own rule."""
     from scripts.dataset import judge_panel as jp
@@ -926,6 +1058,17 @@ def run_cycle(
                 f"--min-credit ({cfg.min_credit})",
                 EXIT_STOPPED,
             )
+        # #3851 — the compared tag's act pins, read before the first paid
+        # call: a cycle whose acts are sampled under another regime cannot
+        # be compared with the tag it names, and the run says so before it
+        # spends rather than after.
+        comparison: Optional[Dict[str, Any]] = None
+        if cfg.compare_with_tag:
+            comparison = act_pin_comparison(cfg)
+            summary["act_pins"] = comparison
+            status.event("act_pins", **comparison)
+            if comparison["refused"]:
+                return finish(str(comparison["refused"]), EXIT_STOPPED)
         started = now()
         step = pipeline_step(cfg)
         rc = dispatch(step)
@@ -950,6 +1093,10 @@ def run_cycle(
             "skipped_phases": skipped,
             "seconds": seconds,
             "harvest": {key: len(value) for key, value in report.items()},
+            # #3851 — the comparison that was made before the run, and the
+            # declaration that let it through: a resumed cycle reads them
+            # back here.
+            "act_pins": comparison,
         }
         report_native_watch(native)
         report_skipped_phases(skipped)
@@ -1069,6 +1216,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help="the previous cycle: each consensus gets a STABILITY.md against it",
     )
+    parser.add_argument(
+        "--declare-act-pin-change",
+        action="append",
+        default=[],
+        metavar="PIN",
+        choices=list(act_pins.ACTING_PINS),
+        help="the compared tag's acts ran under another setting for this pin, "
+        "and the run declares the change (repeat per pin): the cycle is not "
+        "refused on it, and the condition-2 counter starts a new series",
+    )
     parser.add_argument("--seed", type=int, default=c.DEFAULT_SEED)
     parser.add_argument(
         "--pipeline-timeout", type=int, default=DEFAULT_PIPELINE_TIMEOUT
@@ -1092,6 +1249,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             passes=args.passes,
             partial_consensus=args.partial_consensus,
             compare_with_tag=args.compare_with_tag,
+            declared_pin_changes=args.declare_act_pin_change,
             seed=args.seed,
             pipeline_timeout=args.pipeline_timeout,
             min_credit=args.min_credit,
