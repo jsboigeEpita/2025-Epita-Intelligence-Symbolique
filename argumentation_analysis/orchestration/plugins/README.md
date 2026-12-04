@@ -8,7 +8,7 @@ N'est **pas** la famille principale de plugins SK du dépôt — celle-ci est `a
 
 ## Composants publics
 
-### `EnqueteStateManagerPlugin` (`enquete_state_manager_plugin.py:27`)
+### `EnqueteStateManagerPlugin` (`enquete_state_manager_plugin.py`)
 
 Pont SK entre les agents d'enquête et l'état partagé (`BaseWorkflowState`/`EnquetePoliciereState`/`EnqueteCluedoState`). Toutes les fonctions retournent du JSON (str) ; chaque méthode spécialisée garde le type d'état par `isinstance` (erreur JSON sinon). **21 `@kernel_function`** (comptées sur les `def` décorés) :
 
@@ -16,7 +16,7 @@ Pont SK entre les agents d'enquête et l'état partagé (`BaseWorkflowState`/`En
 - 11 policière : `get_case_description`:142 … `get_hypotheses`:373 ;
 - 4 Cluedo : `get_cluedo_game_elements`:394, `get_cluedo_main_belief_set_id`:415, `propose_final_solution`:435, `faire_suggestion`:458 (embarque la logique de réfutation Watson, :469-494).
 
-### `LogiqueComplexePlugin` (`logique_complexe_plugin.py:10`)
+### `LogiqueComplexePlugin` (`logique_complexe_plugin.py`)
 
 Plugin énigme d'Einstein wrappant `EinsteinsRiddleState` ; force la formalisation Tweety via garde-fous (clause ≥ 10 caractères :71, ≥ 3 clauses avant requête :91, validation syntaxique :189-207). **9 `@kernel_function`** : `get_enigme_description`:27, `get_contraintes_logiques`:51, `formuler_clause_logique`:68, `executer_requete_tweety`:86, `verifier_deduction_partielle`:104, `proposer_solution_complete`:133, `obtenir_progression_logique`:151, `generer_indice_complexe`:162, `valider_syntaxe_tweety`:183.
 

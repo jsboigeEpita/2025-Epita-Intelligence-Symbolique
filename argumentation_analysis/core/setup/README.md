@@ -27,7 +27,7 @@ N'est **pas** l'initialisation système du pipeline (`core/bootstrap.py`) ni le 
 ## Amont / aval
 
 - Amont : miroirs de téléchargement externes (huaweicloud, cs.unm.edu).
-- Aval via **artefacts** : `core/prover9_runner.py:6-7` exige `libs/prover9/bin/prover9.bat` (le wrapper :214) ; `core/mace4_runner.py` consomme le même zip LADR ; en production, `run_prover9` n'est appelé que par `agents/core/logic/fol_handler.py`, avec une entrée construite par `_prover9_input` (#2482) : `check_consistency_by` (la vérification que la phase FOL externe `_invoke_external_fol_solver` demande), `_fol_check_consistency_with_prover9` (via `compare_fol_backends`) et `_fol_query_with_prover9`.
+- Aval via **artefacts** : `core/prover9_runner.py` exige `libs/prover9/bin/prover9.bat` (le wrapper :214) ; `core/mace4_runner.py` consomme le même zip LADR ; en production, `run_prover9` n'est appelé que par `agents/core/logic/fol_handler.py`, avec une entrée construite par `_prover9_input` (#2482) : `check_consistency_by` (la vérification que la phase FOL externe `_invoke_external_fol_solver` demande), `_fol_check_consistency_with_prover9` (via `compare_fol_backends`) et `_fol_query_with_prover9`.
 
 ## Statut d'intégration
 

@@ -7,21 +7,21 @@ Couche de mesure du sous-système `plugin_framework` : exécute une suite de req
 
 N'est **pas** :
 
-- un mesureur de latence générique — l'homonyme `argumentation_analysis/services/benchmark_service.py:5` définit une classe `BenchmarkService` **distincte** (API `measure_latency`, dict `metrics`), testée par `tests/unit/argumentation_analysis/services/test_benchmark_service.py:4`. Deux classes `BenchmarkService` coexistent dans le dépôt avec des APIs incompatibles ;
+- un mesureur de latence générique — l'homonyme `argumentation_analysis/services/benchmark_service.py` définit une classe `BenchmarkService` **distincte** (API `measure_latency`, dict `metrics`), testée par `tests/unit/argumentation_analysis/services/test_benchmark_service.py:4`. Deux classes `BenchmarkService` coexistent dans le dépôt avec des APIs incompatibles ;
 - un découvreur de plugins — il n'existe **plus** de découverte dans ce paquet (trois chargeurs retirés, #2099) ; le registre est fourni par l'appelant.
 
 ## Composants publics
 
 Tout le contenu utile est `benchmark_service.py` (171 lignes ; `__init__.py` vide) :
 
-- `BenchmarkService` (`benchmark_service.py:13`) ;
+- `BenchmarkService` (`benchmark_service.py`) ;
 - `__init__(orchestration_service)` (:20) — reçoit le guichet [`core/services/orchestration_service.py`](../core/services/README.md) ;
 - `record_metric(metric_type, value)` (:35) — pendant un run, la valeur s'attache à ce run (identité explicite `request_id`, #2102 §4) ; hors de tout run, elle reste tamponnée et n'est **jamais** rattachée (vidée au départ de la suite suivante) ;
 - `run_suite(plugin_name, capability_name, requests)` (:63) — boucle : `OrchestrationRequest(mode="direct_plugin_call", target="plugin.capacité")`, chrono `perf_counter` autour de `handle_request`, statistiques avg/min/max **sur les réussites seules**, somme des métriques numériques, retour `BenchmarkSuiteResult`.
 
 ## Points d'entrée valides
 
-- `plugin_framework/core/decorators.py:3-4` — le décorateur `track_tokens` (:8) appelle `record_metric`, mais **aucun plugin réel n'est décoré** par `track_tokens` (les seuls usages sont dans `tests/unit/argumentation_analysis/test_plugin_framework.py`).
+- `plugin_framework/core/decorators.py` — le décorateur `track_tokens` (:8) appelle `record_metric`, mais **aucun plugin réel n'est décoré** par `track_tokens` (les seuls usages sont dans `tests/unit/argumentation_analysis/test_plugin_framework.py`).
 
 Hors de `plugin_framework/` : **aucun importeur** (api/, orchestration/, interface_web = 0 match). Le runner standalone `run_benchmark.py` a été retiré (#2099) : il n'atteignait pas son objet (`sys.exit(1)` sur un registre vide) et **écrivait un plugin factice dans l'arborescence source au runtime** (#2102 §2).
 
@@ -46,7 +46,7 @@ son script (#2099).
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentation_analysis/test_plugin_framework.py::TestBenchmarkService tests/unit/argumentation_analysis/test_plugin_framework.py::TestTrackTokensDecorator tests/integration/triage/test_workflow_execution.py -v
 ```
 
-- `TestBenchmarkService` (`test_plugin_framework.py:715`, 16 tests) — agrégation, métriques (identité par run, agrégat plat), stats sur réussites ;
+- `TestBenchmarkService` (`test_plugin_framework.py`, 16 tests) — agrégation, métriques (identité par run, agrégat plat), stats sur réussites ;
 - `TestTrackTokensDecorator` (:571, 7 tests) — décorateur seul (aucun plugin réel décoré) ;
 - `tests/integration/triage/test_workflow_execution.py` (classe :50 ; tests :98, :164, :213) — chaîne réelle registre (construit directement depuis les fixtures) → OrchestrationService → BenchmarkService.
 

@@ -2,7 +2,7 @@
 
 ## Rôle et frontière
 
-Exploration de la taxonomie des 8 familles de sophismes : charge `data/fallacy_families.yaml` (`_load_families`, `plugin.py:83`), mappe chaque sophisme de la taxonomie à une famille par scoring de patterns, expose des requêtes et des statistiques. Déclaré par `plugin.yaml` (entrypoint `plugin.py`, classe `TaxonomyExplorerPlugin`, 5 capacités :13-67).
+Exploration de la taxonomie des 8 familles de sophismes : charge `data/fallacy_families.yaml` (`_load_families`, `plugin.py`), mappe chaque sophisme de la taxonomie à une famille par scoring de patterns, expose des requêtes et des statistiques. Déclaré par `plugin.yaml` (entrypoint `plugin.py`, classe `TaxonomyExplorerPlugin`, 5 capacités :13-67).
 
 N'est **pas** :
 
@@ -65,6 +65,6 @@ conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentati
 ## Limites connues
 
 - accès aux privés du détecteur (`detector._get_taxonomy_df()` :103, :179) ;
-- duplication `ClassifiedFallacy` avec le shim `services/fallacy_taxonomy_service.py:31-44`.
+- duplication `ClassifiedFallacy` avec le shim `services/fallacy_taxonomy_service.py`.
 
 Historique résolu : l'appel mort `_calculate_context_relevance` (corrigé #2189, #2100) ; le `BasePlugin` local factice (corrigé #2099 — import du contrat canonique).

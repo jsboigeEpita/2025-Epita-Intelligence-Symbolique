@@ -8,7 +8,7 @@ Le package **JTMS-spécifique** de l'API : un `APIRouter` FastAPI + ses modèles
 
 ## Composants publics
 
-- `jtms_router` (`jtms_endpoints.py:59`, `APIRouter(prefix="/jtms")`) — **18 routes** (comptées sur les décorateurs :116-885) : 6 beliefs (create :116, justification :203, validité :283, explain :336, query :396, state :456), 4 sessions (create :540, list :571, checkpoint :612, restore :641), export :682 / import :716, plugin status :755, et 5 routes miroir `sk_*` :787-886 passant par le plugin SK plutôt que le service direct ;
+- `jtms_router` (`jtms_endpoints.py`, `APIRouter(prefix="/jtms")`) — **18 routes** (comptées sur les décorateurs :116-885) : 6 beliefs (create :116, justification :203, validité :283, explain :336, query :396, state :456), 4 sessions (create :540, list :571, checkpoint :612, restore :641), export :682 / import :716, plugin status :755, et 5 routes miroir `sk_*` :787-886 passant par le plugin SK plutôt que le service direct ;
 - DI lazy : `get_jtms_service` :67, `get_session_manager` :75, `get_sk_plugin` :85 ; erreur centralisée `jtms_http_exception` :114 — construit le `JTMSError` et classifie le statut **par provenance** (#2344 famille c) : le type nommé `JTMSClientInputError` (sous-classe de `ValueError`, levé par le service quand l'entité demandée n'existe pas = entrée client) → 400, tout le reste (défaut serveur, ex. `NotImplementedError` export graphml, ou `ValueError` de forme serveur comme un `ValidationError`) → 500. Les 18 handlers partagent cette définition unique ;
 - `initialize_jtms_services()` :970 — init au démarrage + tâche asyncio horaire de purge des sessions expirées. La boucle vit en fonction module-level `_expired_session_cleanup_loop` :949 : un échec de tick est nommé dans un `logger.warning` au lieu d'être avalé, et la boucle survit (#2344 famille c) ;
 - `jtms_models.py` — 30 modèles Pydantic (:13-381) : requêtes (`CreateBeliefRequest` :39…), réponses (`JTMSResponse` :154…), data (`BeliefInfo` :13, `SessionInfo` :220, `JTMSStatistics` :209), `JTMSError` :316 ;
@@ -17,7 +17,7 @@ Le package **JTMS-spécifique** de l'API : un `APIRouter` FastAPI + ses modèles
 ## Points d'entrée valides
 
 - [`api/main.py:31-33`](../../api/main.py) (racine) importe `jtms_router` + `initialize_jtms_services`, monte à `:106` `app.include_router(jtms_router, prefix="/api/v1")`, appelle au startup `:73-75` — dégradation gracieuse si JVM absente (guard #857, `:43-44`) ;
-- `interface_web/routes/jtms_routes.py:26` importe `jtms_models.BeliefInfo/JustificationInfo` — **mais** ce fichier est un Blueprint Flask orphelin : `interface_web/app.py` est Starlette (:39-51, aucun Flask) et `jtms_bp` (:34) n'est enregistré nulle part ;
+- `interface_web/routes/jtms_routes.py` importe `jtms_models.BeliefInfo/JustificationInfo` — **mais** ce fichier est un Blueprint Flask orphelin : `interface_web/app.py` est Starlette (:39-51, aucun Flask) et `jtms_bp` (:34) n'est enregistré nulle part ;
 - `main.py` local : 0 importeur production (seul `tests/integration/argumentation_analysis/api/test_main_api.py:5`).
 
 ## Amont / aval

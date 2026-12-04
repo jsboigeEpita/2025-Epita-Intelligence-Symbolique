@@ -13,13 +13,13 @@ N'est **pas** (quatre autres familles « models » dans le dépôt, à ne pas co
 
 ## Composants publics
 
-- `ToulminComponent` (`toulmin_model.py:5`) — `text`, `confidence_score`, `source_sentences` ;
+- `ToulminComponent` (`toulmin_model.py`) — `text`, `confidence_score`, `source_sentences` ;
 - `ToulminAnalysisResult` (:19) — les 6 champs Toulmin : `claim`, `data`, `warrant`, `backing`, `qualifier`, `rebuttal`.
 
 ## Points d'entrée valides
 
 - `api/endpoints.py:19` — importé comme `response_model` du POST `/api/v1/informal/analyze` : **le contrat est la forme de la réponse API publique** ;
-- `agents/tools/analysis/new/semantic_argument_analyzer.py:7` — type de retour de `SemanticArgumentAnalyzer.run` ;
+- `agents/tools/analysis/new/semantic_argument_analyzer.py` — type de retour de `SemanticArgumentAnalyzer.run` ;
 - `plugins/toulmin_plugin.py:14` — import **sous `TYPE_CHECKING` seulement** (évite la dépendance circulaire).
 
 ## Amont / aval

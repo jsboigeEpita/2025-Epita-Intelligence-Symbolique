@@ -15,6 +15,9 @@ Measured on ``main`` ``9b7bf5086``: 1 617 lines in 192 tracked markdown files
 carry the pattern; 796 of those lines, over 99 files, are in the living
 documents the census holds.
 
+Lowered on 2026-12-04 by the (d) tranche of the README family (#3794 item
+91d): 711 lines over 98 files, and the ceiling with it.
+
 The witnesses below build real commits in a temporary repository, so the
 reader is exercised on what git actually stores rather than on a hand-made
 table.

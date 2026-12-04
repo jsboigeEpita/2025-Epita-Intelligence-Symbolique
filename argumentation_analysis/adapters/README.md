@@ -8,9 +8,9 @@ N'est **pas** la famille principale de plugins SK (celle-ci est [`plugins/`](../
 
 ## Composants publics
 
-- `FrenchFallacyAdapter` (`french_fallacy_adapter.py:1364`, 1556 l.) — détection FR multi-tiers : Tier 3 symbolique spaCy, Tier 1.5 vLLM self-hosted, CamemBERT **déprécié** #297 (« model never deployed », :16), NLI zero-shot, LLM OpenAI via ServiceDiscovery ; fusion par confiance (:1520-1534). Auxiliaires : `SymbolicFallacyDetector` :502, `NLIFallacyDetector` :607, `CamemBERTFallacyDetector` :860, `SelfHostedLLMFallacyDetector` :1021, `LLMFallacyDetector` :1167, `justify_fallacy` :390, `FALLACY_LABELS_FR` :175 (28 labels depuis `data/taxonomy_medium.csv`).
-- `DungStudentProvider` (`dung_student_provider.py:37`) — la bibliothèque étudiant `abs_arg_dung/` comme fournisseur alternatif de la capability `dung_extensions` (#893) ; 4 sémantiques seulement (grounded/preferred/stable/complete, :29-34), `quality_score` 0.6 (:53-59), dispo conditionnée JVM (:65-90). (Les fonctions d'adaptateur registre `invoke_dung_student`/`register_dung_student_provider` ont été retirées, #2116 A2.)
-- `ContextualFallacyDetectorAdapter` (`contextual_fallacy_detector_adapter.py:7`, 32 l.) — wrap trivial de `agents/tools/analysis/new.ContextualFallacyDetector`.
+- `FrenchFallacyAdapter` (`french_fallacy_adapter.py`, 1556 l.) — détection FR multi-tiers : Tier 3 symbolique spaCy, Tier 1.5 vLLM self-hosted, CamemBERT **déprécié** #297 (« model never deployed », :16), NLI zero-shot, LLM OpenAI via ServiceDiscovery ; fusion par confiance (:1520-1534). Auxiliaires : `SymbolicFallacyDetector` :502, `NLIFallacyDetector` :607, `CamemBERTFallacyDetector` :860, `SelfHostedLLMFallacyDetector` :1021, `LLMFallacyDetector` :1167, `justify_fallacy` :390, `FALLACY_LABELS_FR` :175 (28 labels depuis `data/taxonomy_medium.csv`).
+- `DungStudentProvider` (`dung_student_provider.py`) — la bibliothèque étudiant `abs_arg_dung/` comme fournisseur alternatif de la capability `dung_extensions` (#893) ; 4 sémantiques seulement (grounded/preferred/stable/complete, :29-34), `quality_score` 0.6 (:53-59), dispo conditionnée JVM (:65-90). (Les fonctions d'adaptateur registre `invoke_dung_student`/`register_dung_student_provider` ont été retirées, #2116 A2.)
+- `ContextualFallacyDetectorAdapter` (`contextual_fallacy_detector_adapter.py`, 32 l.) — wrap trivial de `agents/tools/analysis/new.ContextualFallacyDetector`.
 
 ## Points d'entrée valides
 

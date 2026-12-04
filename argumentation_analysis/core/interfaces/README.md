@@ -10,8 +10,8 @@ N'est **pas** les services eux-mêmes (`core/llm_service.py`), ni les adapters, 
 
 | Module | Contrat | Méthodes abstraites |
 |---|---|---|
-| `fallacy_detector.py:4` | `AbstractFallacyDetector` | `detect(text) -> dict` (:5) |
-| `analysis_service.py:20` | `AbstractAnalysisService` | `analyze_text` (async, :30), `is_available` (:47), `get_status_details` (:52) |
+| `fallacy_detector.py` | `AbstractFallacyDetector` | `detect(text) -> dict` (:5) |
+| `analysis_service.py` | `AbstractAnalysisService` | `analyze_text` (async, :30), `is_available` (:47), `get_status_details` (:52) |
 
 ## Points d'entrée valides — asymétrie totale entre les deux contrats
 
@@ -19,7 +19,7 @@ N'est **pas** les services eux-mêmes (`core/llm_service.py`), ni les adapters, 
 
 - `plugins/analysis_tools/plugin.py:11` (typage du paramètre `fallacy_detector` du plugin) et `plugins/analysis_tools/logic/contextual_fallacy_analyzer.py:38` ;
 - `pipelines/advanced_rhetoric.py:16` ;
-- `adapters/french_fallacy_adapter.py:28` — **implémentation** `FrenchFallacyAdapter(AbstractFallacyDetector)` ;
+- `adapters/french_fallacy_adapter.py` — **implémentation** `FrenchFallacyAdapter(AbstractFallacyDetector)` ;
 - `adapters/contextual_fallacy_detector_adapter.py:1` — 2e implémentation.
 
 L'aval de ces implémentations est réel : `AnalysisToolsPlugin` est instancié dans `pipelines/unified_text_analysis.py` et `orchestration/hierarchical/operational/adapters/rhetorical_tools_adapter.py`.

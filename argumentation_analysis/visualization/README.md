@@ -4,11 +4,11 @@
 
 Génération de sorties visuelles à partir d'un état d'analyse : rapport HTML auto-contenu (Jinja2). **Aucune logique d'analyse** — entrée = dict d'état, sortie = HTML. Le trio matplotlib (radar de qualité, graphe d'attaques Dung, dashboard de pipeline) a été **retiré** (#2116 : 0 importeur production, 0 test).
 
-N'est **pas** : `utils/visualization_generator.py` (reporting perf, consommé par `utils/reporting_utils.py:24`), ni [`cli/output_formatter.py:67`](../cli/README.md) `render_spectacular_result` (formateur **terminal** Rich, celui que `run_orchestration.py:276-280` appelle), ni le HTML maison de `scripts/validation/main.py:506`.
+N'est **pas** : `utils/visualization_generator.py` (reporting perf, consommé par `utils/reporting_utils.py:24`), ni [`cli/output_formatter.py`](../cli/README.md) `render_spectacular_result` (formateur **terminal** Rich, celui que `run_orchestration.py:276-280` appelle), ni le HTML maison de `scripts/validation/main.py:506`.
 
 ## Composants publics
 
-- `render_html_report` (`html_report.py:489`) — rapport HTML auto-contenu, template Jinja2 inline (:22-472, 10 sections, cytoscape + D3 via CDN) ; CLI autonome `python -m argumentation_analysis.visualization.html_report state.json out.html` (:654-686) ;
+- `render_html_report` (`html_report.py`) — rapport HTML auto-contenu, template Jinja2 inline (:22-472, 10 sections, cytoscape + D3 via CDN) ; CLI autonome `python -m argumentation_analysis.visualization.html_report state.json out.html` (:654-686) ;
 - ré-export : `__init__.py` (`__all__` = `["render_html_report"]`).
 
 ## Points d'entrée valides

@@ -17,14 +17,14 @@ Frontière : ce n'est **pas** la couche service de l'API FastAPI moderne —
 
 | Service | Fichier | Surface principale |
 |---|---|---|
-| `AnalysisService` | `analysis_service.py:79` | `analyze_text(request) -> AnalysisResponse` (:251) ; constructeur exige un `llm_service` positionnel (:84) ; s'appuie sur AgentFactory, InformalAnalysisAgent, analyseurs de sophismes, OperationalManager |
-| `ValidationService` | `validation_service.py:26` | `validate_argument(request)` (:71) — heuristique prémisses/conclusion (connecteurs français :41-63) ; branche formelle déléguée à LogicService (:94) mais désactivée (cf. limites) |
-| `FallacyService` | `fallacy_service.py:41` | détection 3 niveaux : `detect_fallacies` (:316) via analyseur contextuel (:392), analyseur enrichi (:432), motifs regex (:480) ; `get_fallacy_types` (:704), `get_categories` (:724), `is_healthy` (:307) |
-| `FrameworkService` | `framework_service.py:14` | `analyze_dung_framework(arguments, attacks)` (:36) via `TweetyBridge.get_instance()` (:27) → `af_handler` (:61-63, sémantique preferred) ; `is_healthy` (:77-88, contrat #1864) |
-| `LogicService` | `logic_service.py:48` | Kernel SK + LLM injecté (:57-59), QueryExecutor (:67), belief_sets en mémoire (:69-71) ; `text_to_belief_set` (:89), `execute_query` (:165), `generate_queries` (:242), `interpret_results` (:312), `validate_argument_from_components` (:458) |
+| `AnalysisService` | `analysis_service.py` | `analyze_text(request) -> AnalysisResponse` (:251) ; constructeur exige un `llm_service` positionnel (:84) ; s'appuie sur AgentFactory, InformalAnalysisAgent, analyseurs de sophismes, OperationalManager |
+| `ValidationService` | `validation_service.py` | `validate_argument(request)` (:71) — heuristique prémisses/conclusion (connecteurs français :41-63) ; branche formelle déléguée à LogicService (:94) mais désactivée (cf. limites) |
+| `FallacyService` | `fallacy_service.py` | détection 3 niveaux : `detect_fallacies` (:316) via analyseur contextuel (:392), analyseur enrichi (:432), motifs regex (:480) ; `get_fallacy_types` (:704), `get_categories` (:724), `is_healthy` (:307) |
+| `FrameworkService` | `framework_service.py` | `analyze_dung_framework(arguments, attacks)` (:36) via `TweetyBridge.get_instance()` (:27) → `af_handler` (:61-63, sémantique preferred) ; `is_healthy` (:77-88, contrat #1864) |
+| `LogicService` | `logic_service.py` | Kernel SK + LLM injecté (:57-59), QueryExecutor (:67), belief_sets en mémoire (:69-71) ; `text_to_belief_set` (:89), `execute_query` (:165), `generate_queries` (:242), `interpret_results` (:312), `validate_argument_from_components` (:458) |
 | `Fallback*` (5 classes) | `fallback_services.py` | **résiduel** — zéro importeur (seule mention : commentaire `__init__.py:14`) |
 
-`__init__.py:11` déclare `__all__` (4 noms) mais n'importe rien — les
+`__init__.py` déclare `__all__` (4 noms) mais n'importe rien — les
 consommateurs importent les modules directement.
 
 ## Points d'entrée valides
@@ -56,7 +56,7 @@ Outils MCP v1 exposant la surface : `analyze_text` (:254), `validate_argument`
 | `AnalysisService` | **actif** | monté dans `AppServices` (mcp main.py:83) + outil MCP `analyze_text` (:254) |
 | `ValidationService` | **actif** | monté (main.py:84) + outil `validate_argument` (:288) ; branche formelle désactivée en son sein |
 | `FallacyService` | **actif** | monté (main.py:85) + outil `detect_fallacies` (:349) |
-| `FrameworkService` | **actif** | monté (main.py:86) + outil `analyze_dung_framework` (:422) ; initialise le vrai TweetyBridge (framework_service.py:27-28) |
+| `FrameworkService` | **actif** | monté (main.py:86) + outil `analyze_dung_framework` (:422) ; initialise le vrai TweetyBridge (framework_service.py) |
 | `LogicService` | **actif** | monté (main.py:82) + outils `execute_query` (:542) / `generate_queries` (:584) |
 | — sous-surface `text_to_belief_set`/`interpret_results` | **résiduel** | zéro appelant production (leur seule route, archivée `docs/archives/services_web_api_flask/routes/logic_routes.py:66` ; le MCP ne les expose pas) |
 | `fallback_services.py` | **résiduel** | zéro importeur repo-wide |

@@ -49,4 +49,4 @@ Parent : [`../README.md`](../README.md) — ne mentionne pas `analytics/`. Frèr
 
 - ~~Duplication divergente~~ résolue par le retrait de `effectiveness_analyzer` (#2116) : `pipelines/reporting_pipeline._analyze_agent_effectiveness` (:88) est l'implémentation unique. NB mesuré au retrait : le jumeau vivant n'a **aucun test direct** (grep tests vide) ; l'audit `docs/reports/test_audit/B-07_api_eval_analytics_trace.md:82` prétendait que reporting_pipeline importait le module analytics — infirmé à la lecture ;
 - `text_analyzer.py:19` : `from argumentation_analysis.config.settings import AppSettings` — import mort (jamais utilisé dans le fichier) ;
-- `__init__.py:23-26` : `__all__` vide, exports commentés « Exemple » (:20-21), `logger.info` au chargement (:31, effet de bord import-time) ;
+- `__init__.py` : `__all__` vide, exports commentés « Exemple » (:20-21), `logger.info` au chargement (:31, effet de bord import-time) ;

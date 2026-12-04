@@ -8,9 +8,9 @@ N'est **pas** un système de « définitions de pipelines = liste ordonnée de p
 
 ## Composants publics
 
-- `OrchestrationMode` (`enums.py:7`) — Enum, 11 valeurs (`PIPELINE`:10 → `AUTO_SELECT`:20) ;
-- `AnalysisType` (`enums.py:23`) — Enum, 8 valeurs (`COMPREHENSIVE`:26 → `CUSTOM`:33) ;
-- `ExtendedOrchestrationConfig(UnifiedAnalysisConfig)` (`base_config.py:9`) — 12 attributs d'orchestration (:79-94), conversion str↔enum (:54-76). Mère : `UnifiedAnalysisConfig` (`pipelines/unified_text_analysis.py:91`).
+- `OrchestrationMode` (`enums.py`) — Enum, 11 valeurs (`PIPELINE`:10 → `AUTO_SELECT`:20) ;
+- `AnalysisType` (`enums.py`) — Enum, 8 valeurs (`COMPREHENSIVE`:26 → `CUSTOM`:33) ;
+- `ExtendedOrchestrationConfig(UnifiedAnalysisConfig)` (`base_config.py:9`) — 12 attributs d'orchestration (:79-94), conversion str↔enum (:54-76). Mère : `UnifiedAnalysisConfig` (`pipelines/unified_text_analysis.py`).
 
 ## Points d'entrée valides
 

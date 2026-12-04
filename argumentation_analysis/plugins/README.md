@@ -11,7 +11,7 @@ Paquet « à plat » : **21** modules `.py` au premier niveau, **6 480** lignes 
 
 **Ce que l'assemblage apporte que les feuilles n'apportent pas seules :**
 
-1. **Une convention d'entrée partagée.** `kernel_input.parse_kernel_json_object` (`kernel_input.py:15`) est le contrat unique des entrées `@kernel_function` : jamais d'exception, toujours un objet d'erreur sérialisable nommant les clés reçues **et** attendues (`kernel_input.py:35-41`). Adoption mesurée : **21/21** fonctions de `tweety_logic_plugin` (22 occurrences = 1 import + 21 appels) et **5/5** de `kb_to_tweety_plugin` (6 occurrences). **Non adoptée par `logic_agent_plugin`** (8 `@kernel_function`), qui porte son propre `_error_json` (`logic_agent_plugin.py:40`) : la convention est partagée, pas universelle.
+1. **Une convention d'entrée partagée.** `kernel_input.parse_kernel_json_object` (`kernel_input.py`) est le contrat unique des entrées `@kernel_function` : jamais d'exception, toujours un objet d'erreur sérialisable nommant les clés reçues **et** attendues (`kernel_input.py:35-41`). Adoption mesurée : **21/21** fonctions de `tweety_logic_plugin` (22 occurrences = 1 import + 21 appels) et **5/5** de `kb_to_tweety_plugin` (6 occurrences). **Non adoptée par `logic_agent_plugin`** (8 `@kernel_function`), qui porte son propre `_error_json` (`logic_agent_plugin.py`) : la convention est partagée, pas universelle.
 2. **Un patron master/slave de kernels imbriqués.** `fallacy_workflow_plugin.py:254` instancie `ExplorationPlugin`, puis le monte sur un kernel *esclave* à `fallacy_workflow_plugin.py:274` (`slave_kernel.add_plugin(self.exploration_plugin, "Exploration")`) ; les appels sont routés par `slave_kernel.plugins.get("Exploration")` (`:626`). C'est le **seul lien structurel intra-paquet**.
 3. **Un contrat de données interne.** `identification_models.py` (`IdentifiedFallacy:7`, `FallacyAnalysisResult:39`) n'est consommé qu'en intra-paquet, par `fallacy_workflow_plugin.py:43`.
 4. **Un texte de module porteur de contrat, à côté des `@kernel_function`.** Les fonctions de module de `narrative_synthesis_plugin.py` (`build_narrative:50`, `quality_fraction:277`, `independent_quality_fraction:302`, `quality_population_spans_weak:341`, `independent_quality_population_spans_weak:354`, `compute_argument_convergence:421`, `build_convergent_synthesis:573`) sont le vrai point de lecture de ses 8 consommateurs de production — pas ses 3 `@kernel_function`. Les deux `independent_*` (#3133) ne changent aucun lecteur existant : la convergence lit la fraction hors pénalité #289, les axes qualité des actes continuent de lire `overall` ajusté.
@@ -28,25 +28,25 @@ Le paquet n'expose rien au sens Python (pas d'`__all__`, pas de ré-export). Les
 
 | Nom | Fichier | `@kernel_function` | Statut mesuré (ancre de production) |
 |---|---|---|---|
-| `TweetyLogicPlugin` | `tweety_logic_plugin.py:82` | 21 | vivant — `registry_setup.py:363`, `agents/factory.py:87-90` |
-| `CoordinatedLogicPlugin` | `coordinated_logic_plugin.py:99` | 5 | vivant, **1 seul consommateur** — `agents/factory.py:165-168` |
-| `LogicAgentPlugin` | `logic_agent_plugin.py:44` | 8 | vivant (registre) — `registry_setup.py:382` |
-| `TweetyResultInterpretationPlugin` | `tweety_result_interpretation_plugin.py:153` | 7 | vivant — `registry_setup.py:407`, `invoke_callables.py:9719` |
-| `GovernancePlugin` | `governance_plugin.py:37` | 6 | vivant — `agents/factory.py:99-102`, `invoke_callables.py:1928` |
-| `KBToTweetyPlugin` | `kb_to_tweety_plugin.py:313` | 5 | vivant — `registry_setup.py:444`, `invoke_callables.py:9564` |
-| `NLToLogicPlugin` | `nl_to_logic_plugin.py:19` | 5 | vivant — `agents/factory.py:91-94` |
-| `QualityScoringPlugin` | `quality_scoring_plugin.py:22` | 4 | vivant — `agents/factory.py:95-98` |
-| `ATMSPlugin` | `atms_plugin.py:36` | 4 | vivant — `agents/factory.py:115-118` |
-| `TextToKBPlugin` | `text_to_kb_plugin.py:201` | 3 | vivant — `registry_setup.py:426`, `invoke_callables.py:9484` |
-| `NarrativeSynthesisPlugin` | `narrative_synthesis_plugin.py:660` | 3 | vivant — `agents/factory.py:156-159`, `invoke_callables.py:9031` |
-| `FrenchFallacyPlugin` | `french_fallacy_plugin.py:21` | 3 | vivant — `agents/factory.py:83-86` |
-| `BeliefRevisionPlugin` | `belief_revision_plugin.py:14` | 3 | vivant — `agents/factory.py:132-135` |
-| `ExplorationPlugin` | `exploration_plugin.py:21` | 3 | vivant **en intra-paquet** — `fallacy_workflow_plugin.py:41,254,274` |
-| `ASPICPlugin` | `aspic_plugin.py:14` | 2 | vivant — `agents/factory.py:128-131` |
-| `RankingPlugin` | `ranking_plugin.py:16` | 2 | vivant — `agents/factory.py:124-127` |
-| `FallacyWorkflowPlugin` | `fallacy_workflow_plugin.py:51` | 1 | vivant, surface la plus large — `registry_setup.py:253,299`, `invoke_callables.py:2853,5309,5751` |
-| `ToulminPlugin` | `toulmin_plugin.py:17` | 1 | **déclaré sans implémentation, et monté nulle part** (#2145) — registre `agents/factory.py:160-163`, corps `NotImplementedError` `toulmin_plugin.py:43` |
-| `JTMSSemanticKernelPlugin` | `semantic_kernel/jtms_plugin.py:36` | 5 | vivant (sous-paquet, fiche propre) — `api/jtms_endpoints.py:53` |
+| `TweetyLogicPlugin` | `tweety_logic_plugin.py` | 21 | vivant — `registry_setup.py:363`, `agents/factory.py:87-90` |
+| `CoordinatedLogicPlugin` | `coordinated_logic_plugin.py` | 5 | vivant, **1 seul consommateur** — `agents/factory.py:165-168` |
+| `LogicAgentPlugin` | `logic_agent_plugin.py` | 8 | vivant (registre) — `registry_setup.py:382` |
+| `TweetyResultInterpretationPlugin` | `tweety_result_interpretation_plugin.py` | 7 | vivant — `registry_setup.py:407`, `invoke_callables.py:9719` |
+| `GovernancePlugin` | `governance_plugin.py` | 6 | vivant — `agents/factory.py:99-102`, `invoke_callables.py:1928` |
+| `KBToTweetyPlugin` | `kb_to_tweety_plugin.py` | 5 | vivant — `registry_setup.py:444`, `invoke_callables.py:9564` |
+| `NLToLogicPlugin` | `nl_to_logic_plugin.py` | 5 | vivant — `agents/factory.py:91-94` |
+| `QualityScoringPlugin` | `quality_scoring_plugin.py` | 4 | vivant — `agents/factory.py:95-98` |
+| `ATMSPlugin` | `atms_plugin.py` | 4 | vivant — `agents/factory.py:115-118` |
+| `TextToKBPlugin` | `text_to_kb_plugin.py` | 3 | vivant — `registry_setup.py:426`, `invoke_callables.py:9484` |
+| `NarrativeSynthesisPlugin` | `narrative_synthesis_plugin.py` | 3 | vivant — `agents/factory.py:156-159`, `invoke_callables.py:9031` |
+| `FrenchFallacyPlugin` | `french_fallacy_plugin.py` | 3 | vivant — `agents/factory.py:83-86` |
+| `BeliefRevisionPlugin` | `belief_revision_plugin.py` | 3 | vivant — `agents/factory.py:132-135` |
+| `ExplorationPlugin` | `exploration_plugin.py` | 3 | vivant **en intra-paquet** — `fallacy_workflow_plugin.py:41,254,274` |
+| `ASPICPlugin` | `aspic_plugin.py` | 2 | vivant — `agents/factory.py:128-131` |
+| `RankingPlugin` | `ranking_plugin.py` | 2 | vivant — `agents/factory.py:124-127` |
+| `FallacyWorkflowPlugin` | `fallacy_workflow_plugin.py` | 1 | vivant, surface la plus large — `registry_setup.py:253,299`, `invoke_callables.py:2853,5309,5751` |
+| `ToulminPlugin` | `toulmin_plugin.py` | 1 | **déclaré sans implémentation, et monté nulle part** (#2145) — registre `agents/factory.py:160-163`, corps `NotImplementedError` `toulmin_plugin.py:43` |
+| `JTMSSemanticKernelPlugin` | `semantic_kernel/jtms_plugin.py` | 5 | vivant (sous-paquet, fiche propre) — `api/jtms_endpoints.py:53` |
 
 Non-classes porteuses de contrat : `identification_models.py` (2 modèles Pydantic, `:7`, `:39`), `kernel_input.py` (`parse_kernel_json_object:15`). Modèles Pydantic au total : **9** sur **3** modules (`identification_models.py` 2 ; `kb_to_tweety_plugin.py` 3 : `:27`, `:43`, `:52` ; `text_to_kb_plugin.py` 4 : `:26`, `:32`, `:40`, `:46`).
 
@@ -54,10 +54,10 @@ Non-classes porteuses de contrat : `identification_models.py` (2 modèles Pydant
 
 | Nom enregistré | Site « enveloppe mince » | Site `tweety_logic_plugin` | Même spécialité d'agent ? |
 |---|---|---|---|
-| `analyze_aspic` | `aspic_plugin.py:25` | `tweety_logic_plugin.py:400` | oui (`formal_logic`, `agents/factory.py:60,66`) |
-| `check_fol_consistency` | `logic_agent_plugin.py:200` | `tweety_logic_plugin.py:181` | oui (`agents/factory.py:60,68` **et** `watson` `:78`) |
-| `rank_arguments` | `ranking_plugin.py:25` | `tweety_logic_plugin.py:264` | oui (`agents/factory.py:60,65`) |
-| `revise_beliefs` | `belief_revision_plugin.py:24` | `tweety_logic_plugin.py:431` | oui (`agents/factory.py:60,67`) |
+| `analyze_aspic` | `aspic_plugin.py` | `tweety_logic_plugin.py:400` | oui (`formal_logic`, `agents/factory.py:60,66`) |
+| `check_fol_consistency` | `logic_agent_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,68` **et** `watson` `:78`) |
+| `rank_arguments` | `ranking_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,65`) |
+| `revise_beliefs` | `belief_revision_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,67`) |
 
 Aucun `name=` de décorateur ne renomme ces `def` : **0 écart** entre nom de `def` et kwarg `name=` sur l'ensemble du paquet (mesure AST). Les deux implémentations diffèrent réellement — `aspic_plugin.py:25-37` appelle `ASPICHandler.analyze_aspic_framework` sur un `json.loads` brut, sans normalisation ; `tweety_logic_plugin.py:400-418` passe par `parse_kernel_json_object` puis `json.dumps(..., default=str)` et porte `@_jvm_required`. **Conséquence mesurable : les deux côtés de chaque paire sont montés sur la même spécialité**, donc un agent `formal_logic` voit deux outils homonymes sous deux préfixes différents.
 
@@ -109,13 +109,13 @@ Le verdict n'est **pas homogène** : l'**enregistrement** est vivant, la **deman
 | `nl_extraction` | phases `orchestration/workflows.py:211`, `:996` |
 | `kb_to_tweety` | phases `orchestration/workflows.py:217`, `:1003` |
 | `formal_result_interpretation` | phases `orchestration/workflows.py:1011`, `:1195` |
-| `argument_extraction` | table `LEGACY_TO_REGISTRY_CAPABILITY` (`orchestration/hierarchical/delegation_orchestrator.py:319`) |
+| `argument_extraction` | table `LEGACY_TO_REGISTRY_CAPABILITY` (`orchestration/hierarchical/delegation_orchestrator.py`) |
 
 Les **4 autres** — `tweety_logic`, `propositional_reasoning`, `first_order_reasoning`, `modal_reasoning` — n'ont **aucun demandeur** : leurs deux composants (`tweety_logic_plugin`, `logic_agent_plugin`) ne sont montés que par la fabrique (§a), et aucune phase ne les résout par capacité. #1604 a retiré les alias sans demandeur des composants qui gardaient un nom demandé — `dung_interpretation`, `kb_construction`, `formula_translation`, `tweety_validation`, ici comme sur les services jumeaux #506 (`registry_setup.py:505-525`). Ces quatre-là restent : les retirer retirerait le composant du registre, ce qui est une décision câbler-ou-retirer, pas un élagage de vocabulaire.
 
 Ce n'est pas un oubli silencieux : c'est une **dette tracée**. Le garde `tests/unit/argumentation_analysis/orchestration/test_one_capability_surface_1842.py` recense toutes les déclarations de `registry_setup.py`, y compris celles faites dans une boucle `for name, caps, ... in <rows>:` (angle mort jusqu'à #1604), et chacune de ces quatre paires figure dans son `PENDING_TRIAGE` sous #1604. Une nouvelle capacité déclarée sans demandeur ni propriétaire le fait rougir.
 
-**c) Faux-vivant par homonymie de vocabulaire.** La fabrique `formal_logic` (`agents/factory.py:60-72`) monte `logic_agents` (`LogicAgentPlugin`) à côté de `tweety_logic` — or les deux ne parlent pas la même langue. `LogicAgentPlugin` déclare `propositional_reasoning`, `first_order_reasoning`, `modal_reasoning` (`registry_setup.py:352-356`), tandis que les phases réclament `propositional_logic` (`orchestration/workflows.py:194`), `fol_reasoning` (`:200`) et `modal_logic` (`:756`) — capacités servies par des **services distincts** (`registry_setup.py:468-483`, invokers `_invoke_propositional_logic` etc., défini à `orchestration/invoke_callables.py:6350`). Les deux vocabulaires ne se croisent **jamais**. `argument_extraction` n'échappe à ce sort que par la table de délégation hiérarchique (`delegation_orchestrator.py:319`) : les phases, elles, réclament `fact_extraction` (`collaborative_debate.py:358`). Un plugin « vivant » au sens du montage peut donc être fonctionnellement hors-circuit.
+**c) Faux-vivant par homonymie de vocabulaire.** La fabrique `formal_logic` (`agents/factory.py:60-72`) monte `logic_agents` (`LogicAgentPlugin`) à côté de `tweety_logic` — or les deux ne parlent pas la même langue. `LogicAgentPlugin` déclare `propositional_reasoning`, `first_order_reasoning`, `modal_reasoning` (`registry_setup.py:352-356`), tandis que les phases réclament `propositional_logic` (`orchestration/workflows.py:194`), `fol_reasoning` (`:200`) et `modal_logic` (`:756`) — capacités servies par des **services distincts** (`registry_setup.py:468-483`, invokers `_invoke_propositional_logic` etc., défini à `orchestration/invoke_callables.py`). Les deux vocabulaires ne se croisent **jamais**. `argument_extraction` n'échappe à ce sort que par la table de délégation hiérarchique (`delegation_orchestrator.py:319`) : les phases, elles, réclament `fact_extraction` (`collaborative_debate.py:358`). Un plugin « vivant » au sens du montage peut donc être fonctionnellement hors-circuit.
 
 **d) Surface déclarée sans corps — et, depuis #2145, sans montage par la fabrique.** `toulmin_plugin.py` est enregistré (`agents/factory.py:160-173`) et benchmarké (`evaluation/plugin_benchmark.py:379`, registre `:496`). Son unique `@kernel_function` (`toulmin_plugin.py:23`, `def` `:27`) lève `NotImplementedError` dès la première instruction (`:43`) : tout appel échoue. #2145 en a tiré deux conséquences mesurées. **(1)** Le montage a été **retiré** de `informal_fallacy` et `extract` : offrir à un agent vivant un outil qui ne peut que lever, c'est lui vendre une promesse intenable et lui faire brûler un tour. Le plugin, son entrée de registre, son test d'épinglage du `raise` et son cas de benchmark restent tous en place — ce qui a été retiré est une *promesse*, pas un fichier. **(2)** La prémisse « aucun test ne porte sur ce module », que portait ce document, était **fausse** : `tests/unit/argumentation_analysis/plugins/test_tweety_plugins.py:289-296` **exécute** `analyze_argument` sous `pytest.raises(NotImplementedError, match="not yet implemented")`. Le mécanisme meurt donc *avec* un rouge, pas en silence — voir *Tests représentatifs*.
 
@@ -125,7 +125,7 @@ Ce n'est pas un oubli silencieux : c'est une **dette tracée**. Le garde `tests/
 
 ## Artefacts et lecteurs
 
-**Aucun artefact de données.** Le paquet ne persiste rien : les 91 `@kernel_function` retournent des chaînes JSON, et l'écriture d'état est **déléguée** — `orchestration/state_writers.py:2285-2333` (`CAPABILITY_STATE_WRITERS`) associe capacité → écrivain, dont `nl_extraction:2327`, `kb_to_tweety:2329`, `formal_result_interpretation:2330`. Ce sont exactement les trois capacités que les phases demandent (`workflows.py:978,985,993`).
+**Aucun artefact de données.** Le paquet ne persiste rien : les 91 `@kernel_function` retournent des chaînes JSON, et l'écriture d'état est **déléguée** — `orchestration/state_writers.py` (`CAPABILITY_STATE_WRITERS`) associe capacité → écrivain, dont `nl_extraction:2327`, `kb_to_tweety:2329`, `formal_result_interpretation:2330`. Ce sont exactement les trois capacités que les phases demandent (`workflows.py:978,985,993`).
 
 **Lecteurs humains** : `docs/architecture/PATTERN_NESTED_SK_KERNELS.md` (patron master/slave), `docs/architecture/CAPABILITY_DUALITY.md:32-40` (les plugins sur deux surfaces), `plugins/semantic_kernel/README.md` (fiche du sous-paquet) et `plugins/analysis_tools/logic/README.md`.
 

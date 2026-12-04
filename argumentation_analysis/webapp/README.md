@@ -15,7 +15,7 @@
 
 ## Composants publics
 
-- `UnifiedWebOrchestrator` (`orchestrator.py:610`) — classe principale : config YAML fusionnée (`_load_config` :720, fallback création défaut :726-732), signal handlers :665, shutdown :684 ;
+- `UnifiedWebOrchestrator` (`orchestrator.py`) — classe principale : config YAML fusionnée (`_load_config` :720, fallback création défaut :726-732), signal handlers :665, shutdown :684 ;
 - `MinimalProcessCleaner` :82 (nettoyage par port ; par nom désactivé :93-97), `MinimalBackendManager` :171 (lance `uvicorn api.main:app` :225-233, attend « Application startup complete » :207-210), `MinimalFrontendManager` :409 (`npm start`) ;
 - dataclasses d'état : `WebAppStatus` :574, `TraceEntry` :585, `WebAppInfo` :597 ;
 - `main()` :1706 — CLI : `--config` (défaut `config/webapp_config.yml` local :1720), `--start/--stop/--test/--integration` (défaut), `--frontend`, `--no-playwright`, `--exit-after-start`, `--timeout` ;
