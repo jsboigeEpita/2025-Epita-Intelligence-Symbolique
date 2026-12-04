@@ -39,7 +39,11 @@ def test_f4_mock_imports_bound():
     helpers = _load(
         REPO_ROOT / "tests/utils/common_test_helpers.py", "f821_probe_helpers"
     )
-    assert hasattr(helpers, "MagicMock") and hasattr(helpers, "patch")
+    # ``patch`` n'y est plus lié : #3849 a routé ses trois fenêtres
+    # ``sys.modules`` par le patcher partagé, qui est la liaison à sonder.
+    assert hasattr(helpers, "MagicMock") and hasattr(
+        helpers, "mocked_sys_modules_patcher"
+    )
     extract = _load(
         REPO_ROOT
         / "tests/unit/argumentation_analysis/agents/core/extract/test_extract_definitions.py",
