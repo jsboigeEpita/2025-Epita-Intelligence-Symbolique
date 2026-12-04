@@ -5,10 +5,11 @@
 
 ## Methodology
 
-For each candidate, we ground the **consumer** (file:line + context key) to ensure
-any future selector is non-inerte from design (contrat anti-inerte R321b applied at
-scoping stage). "N/A" means the consumer exists in pipeline mode but is genuinely
-unreachable in the target context — documented honestly, not papered over.
+For each candidate, we ground the **consumer** by its **definition** — the settings
+field, the context key and the function that reads it — to ensure any future selector
+is non-inerte from design (contrat anti-inerte R321b applied at scoping stage). "N/A"
+means the consumer exists in pipeline mode but is genuinely unreachable in the target
+context — documented honestly, not papered over.
 
 ---
 
