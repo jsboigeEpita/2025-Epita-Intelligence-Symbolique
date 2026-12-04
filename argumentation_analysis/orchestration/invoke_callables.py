@@ -1897,6 +1897,16 @@ async def _run_formal_logic_from_state(
                 sig = fol_out.get("fol_signature", [])
                 if isinstance(sig, list) and sig:
                     state.fol_signature = sig
+                # #3545 — this path appends its entry directly, not through
+                # ``_write_fol_to_state``: the census is hung here too, so
+                # the entry still says which gate emptied ``inferences``.
+                from argumentation_analysis.orchestration.state_writers import (
+                    _attach_conclusion_census,
+                )
+
+                _attach_conclusion_census(
+                    getattr(state, "fol_analysis_results", None), fol_out
+                )
                 result["fol_added"] = len(formulas)
         except LLMCacheMiss:
             raise
@@ -12560,6 +12570,23 @@ def _split_conclusion_span(text: str) -> Optional[Tuple[str, str]]:
     return premises, conclusion
 
 
+def _conclusion_marked(units: Sequence[Any]) -> List[Tuple[Any, str, str]]:
+    """The units the marker rule keeps, as ``(unit, premises, conclusion)``.
+
+    #3545 — the rule is applied in ONE place: the query loop and the
+    ``no_formula`` early return of ``_invoke_fol_reasoning`` both count through
+    it, so the census's ``marked`` is measured on every path that has a
+    selection, never left at a zero that would read as a measurement.
+    """
+
+    marked: List[Tuple[Any, str, str]] = []
+    for unit in units:
+        split = _split_conclusion_span(str(getattr(unit, "text", "") or ""))
+        if split is not None:
+            marked.append((unit, split[0], split[1]))
+    return marked
+
+
 #: #3545 — the tri-state verdict as a record's one word. ``None`` keeps its
 #: own name (#2447): a query the reasoner never answered is not "not entailed".
 _FOL_VERDICT_NAMES: Dict[Optional[bool], str] = {
@@ -12569,11 +12596,66 @@ _FOL_VERDICT_NAMES: Dict[Optional[bool], str] = {
 }
 
 
+#: #3545 — the conclusion query's own account of its absence: a closed
+#: vocabulary naming the FIRST gate that emptied ``inferences``. The c22 panel
+#: read the same empty list for three weeks and no field could tell "no selected
+#: unit carries the marker" (measured on c22: 0 of 78) from "the spans did not
+#: translate" — the translator was never reached there, and the reading said
+#: "designed absence". The census below is counts plus one of these words, never
+#: text: it is what turns the zero into a measurement.
+_FOL_CONCLUSION_STOPS: FrozenSet[str] = frozenset(
+    {
+        # the phase never handed the query anything (earlier arm failed first)
+        "not_run",
+        # the phase returned before the query: its NL→FOL arms produced no
+        # formula, so the consistency leg was declared unavailable (#1278)
+        "no_formula",
+        # the query was handed an empty selection
+        "no_unit",
+        # no selected unit carries the sentence-initial marker the rule needs
+        "no_marked_unit",
+        # marked units exist, but a premise or conclusion span is no formula
+        "spans_untranslated",
+        # the premise signature could not be built for the marked units
+        "signature_error",
+        # the query call raised (its class name is recorded, never its text)
+        "unavailable",
+        # at least one query was minted; its verdict may still be ``no_verdict``
+        "minted",
+    }
+)
+
+
+def _empty_conclusion_census(stop: str) -> Dict[str, Any]:
+    """#3545 — the conclusion-query census, empty. Counts and one closed word.
+
+    Keys are stable (the panel read and the export tests name them):
+    ``units`` handed over, ``marked`` kept by the marker rule, ``spans_submitted``
+    to the translator, ``spans_with_formula`` that came back valid,
+    ``untranslated`` and ``signature_errors`` marked units lost per step,
+    ``minted`` records written, and ``stop`` — the first gate that emptied the
+    list. ``error_type`` is added only on ``unavailable``.
+    """
+    if stop not in _FOL_CONCLUSION_STOPS:  # pragma: no cover - caller's bug
+        raise ValueError(f"unknown conclusion-query stop: {stop!r}")
+    return {
+        "units": 0,
+        "marked": 0,
+        "spans_submitted": 0,
+        "spans_with_formula": 0,
+        "untranslated": 0,
+        "signature_errors": 0,
+        "minted": 0,
+        "stop": stop,
+    }
+
+
 async def _fol_entailment_inferences(
     units: List[Any],
     *,
     fol_handler: Any = None,
     situation_note: str = "",
+    stats: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """Mint one conclusion query per marked unit, answer it, record it (#3545).
 
@@ -12593,94 +12675,128 @@ async def _fol_entailment_inferences(
 
     Units without a marker, or whose spans do not translate, yield no record:
     #1631's bar for what ``inferences`` carries stands.
+
+    ``stats``, when the caller passes a dict, becomes the live census
+    (``_empty_conclusion_census``): the counts above plus ONE word of
+    ``_FOL_CONCLUSION_STOPS`` naming the first gate that emptied the list. The
+    empty ``inferences`` alone never said which gate it was (#3545). On an
+    exception the dict keeps what was measured up to the raise.
     """
-    marked: List[Tuple[Any, str, str]] = []
-    for unit in units:
-        split = _split_conclusion_span(str(getattr(unit, "text", "") or ""))
-        if split is not None:
-            marked.append((unit, split[0], split[1]))
-    if not marked:
-        return []
-
-    from argumentation_analysis.services.nl_to_logic import (
-        NLToLogicTranslator,
-        TranslationResult,
-    )
-
-    translator = NLToLogicTranslator(max_retries=2, logic_type="fol")
-    spans: List[str] = []
-    for _unit, premises_text, conclusion_text in marked:
-        spans.extend((premises_text, conclusion_text))
-    batch = await translator.translate_batch(
-        spans,
-        logic_type="fol",
-        check_consistency=False,
-        context_note=situation_note,
-    )
-    formulas_by_text: Dict[str, List[str]] = {}
-    for item in batch.translations:
-        key = " ".join(str(getattr(item, "original_text", "") or "").split())
-        if not bool(getattr(item, "is_valid", False)):
-            continue
-        for formula in TranslationResult.split_formulas(
-            str(getattr(item, "formula", "") or "")
-        ):
-            text = str(formula).strip()
-            if text:
-                formulas_by_text.setdefault(key, []).append(text)
-
-    from argumentation_analysis.agents.core.logic.fol_logic_agent import (
-        FOLLogicAgent,
-    )
-
-    minted_under = "historian_note" if str(situation_note).strip() else "document_text"
+    census = _empty_conclusion_census("no_unit")
+    census["units"] = len(units)
+    # When the caller lends a dict, it BECOMES the census: an exception below
+    # leaves in it everything measured up to the raise (the caller then names
+    # the gate ``unavailable``), instead of an all-zero dict that would read
+    # as "nothing was handed over".
+    if stats is not None:
+        stats.clear()
+        stats.update(census)
+        census = stats
+    marked = _conclusion_marked(units)
+    census["marked"] = len(marked)
     records: List[Dict[str, Any]] = []
-    for unit, premises_text, conclusion_text in marked:
-        key_p = " ".join(premises_text.split())
-        key_c = " ".join(conclusion_text.split())
-        premise_formulas = formulas_by_text.get(key_p, [])
-        conclusion_formulas = formulas_by_text.get(key_c, [])
-        if not premise_formulas or not conclusion_formulas:
-            continue
-        try:
-            meta = FOLLogicAgent.extract_fol_metadata(premise_formulas)
-            kb_text = "\n".join(
-                str(line)
-                for line in list(meta["signature_lines"])
-                + [""]
-                + list(meta["formulas"])
-            )
-            # #2468: the renaming is the renamer's own — the query reads the
-            # maps where they are produced, never re-implemented here.
-            query = FOLLogicAgent.rename_fol_query(conclusion_formulas[0], meta)
-        except Exception as signature_err:
-            logger.warning(
-                "FOL conclusion query: the premise signature could not be "
-                "built for %s (%s); no record.",
-                getattr(unit, "unit_id", "?"),
-                signature_err,
-            )
-            continue
-        verdict: Optional[bool] = None
-        message = "no handler; no query verdict"
-        if fol_handler is not None:
-            try:
-                verdict, message = await asyncio.to_thread(
-                    fol_handler.execute_fol_query, kb_text, query
-                )
-            except Exception as solver_err:
-                verdict, message = None, f"FOL query error: {solver_err}"
-        records.append(
-            {
-                "unit_ids": [str(getattr(unit, "unit_id", "") or "")],
-                "premises": premise_formulas,
-                "premise_texts_source": "stated",
-                "minted_under": minted_under,
-                "query": query,
-                "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
-                "message": str(message or "")[:200],
-            }
+    spans: List[str] = []
+    formulas_by_text: Dict[str, List[str]] = {}
+    untranslated = 0
+    signature_errors = 0
+    if marked:
+        from argumentation_analysis.services.nl_to_logic import (
+            NLToLogicTranslator,
+            TranslationResult,
         )
+
+        translator = NLToLogicTranslator(max_retries=2, logic_type="fol")
+        for _unit, premises_text, conclusion_text in marked:
+            spans.extend((premises_text, conclusion_text))
+        batch = await translator.translate_batch(
+            spans,
+            logic_type="fol",
+            check_consistency=False,
+            context_note=situation_note,
+        )
+        for item in batch.translations:
+            key = " ".join(str(getattr(item, "original_text", "") or "").split())
+            if not bool(getattr(item, "is_valid", False)):
+                continue
+            for formula in TranslationResult.split_formulas(
+                str(getattr(item, "formula", "") or "")
+            ):
+                text = str(formula).strip()
+                if text:
+                    formulas_by_text.setdefault(key, []).append(text)
+
+        from argumentation_analysis.agents.core.logic.fol_logic_agent import (
+            FOLLogicAgent,
+        )
+
+        minted_under = (
+            "historian_note" if str(situation_note).strip() else "document_text"
+        )
+        for unit, premises_text, conclusion_text in marked:
+            key_p = " ".join(premises_text.split())
+            key_c = " ".join(conclusion_text.split())
+            premise_formulas = formulas_by_text.get(key_p, [])
+            conclusion_formulas = formulas_by_text.get(key_c, [])
+            if not premise_formulas or not conclusion_formulas:
+                untranslated += 1
+                continue
+            try:
+                meta = FOLLogicAgent.extract_fol_metadata(premise_formulas)
+                kb_text = "\n".join(
+                    str(line)
+                    for line in list(meta["signature_lines"])
+                    + [""]
+                    + list(meta["formulas"])
+                )
+                # #2468: the renaming is the renamer's own — the query reads the
+                # maps where they are produced, never re-implemented here.
+                query = FOLLogicAgent.rename_fol_query(conclusion_formulas[0], meta)
+            except Exception as signature_err:
+                signature_errors += 1
+                logger.warning(
+                    "FOL conclusion query: the premise signature could not be "
+                    "built for %s (%s); no record.",
+                    getattr(unit, "unit_id", "?"),
+                    signature_err,
+                )
+                continue
+            verdict: Optional[bool] = None
+            message = "no handler; no query verdict"
+            if fol_handler is not None:
+                try:
+                    verdict, message = await asyncio.to_thread(
+                        fol_handler.execute_fol_query, kb_text, query
+                    )
+                except Exception as solver_err:
+                    verdict, message = None, f"FOL query error: {solver_err}"
+            records.append(
+                {
+                    "unit_ids": [str(getattr(unit, "unit_id", "") or "")],
+                    "premises": premise_formulas,
+                    "premise_texts_source": "stated",
+                    "minted_under": minted_under,
+                    "query": query,
+                    "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
+                    "message": str(message or "")[:200],
+                }
+            )
+    # #3545 — the census. The first gate that emptied the list, named; the
+    # counts beside it say how far the chain went.
+    census["spans_submitted"] = len(spans)
+    census["spans_with_formula"] = len(formulas_by_text)
+    census["untranslated"] = untranslated
+    census["signature_errors"] = signature_errors
+    census["minted"] = len(records)
+    if not units:
+        census["stop"] = "no_unit"
+    elif not marked:
+        census["stop"] = "no_marked_unit"
+    elif records:
+        census["stop"] = "minted"
+    elif signature_errors and not untranslated:
+        census["stop"] = "signature_error"
+    else:
+        census["stop"] = "spans_untranslated"
     return records
 
 
@@ -13315,6 +13431,10 @@ async def _invoke_fol_reasoning(
     # unit ids). The empty list stays the honest value on every path the
     # wiring does not reach (no translation, no bridge).
     inferences: List[Dict[str, Any]] = []
+    # #3545 — the conclusion query's census, live from here so every return
+    # path carries it: a phase that never reached the query says "not_run",
+    # one whose arms produced no formula says "no_formula", and so on.
+    conclusion_census: Dict[str, Any] = _empty_conclusion_census("not_run")
 
     def _cause_for(
         _checked: List[str],
@@ -13360,12 +13480,21 @@ async def _invoke_fol_reasoning(
             # #3030 — the selection is what the run tried to translate.
             len(_fol_targets),
         )
+        # #3545 — the early return is the gate: fill its census before
+        # leaving, from the same selection and the same marker rule.
+        conclusion_census["units"] = len(_fol_selection.selected)
+        conclusion_census["marked"] = len(_conclusion_marked(_fol_selection.selected))
+        conclusion_census["stop"] = "no_formula"
         return {
             "formulas": [],
             "fol_signature": [],
             "fol_metadata": {},
             "consistent": None,
             "inferences": inferences,
+            # #3545 — the query was not reached; the selection's marker count
+            # is still measured, so the census says whether a marked unit
+            # existed under this gate.
+            "conclusion_query": conclusion_census,
             "confidence": 0.0,
             "message": (
                 "unavailable:no-translation — NL→FOL produced no valid "
@@ -13520,6 +13649,9 @@ async def _invoke_fol_reasoning(
             "fol_metadata": surv_meta,
             "consistent": iso_consistent,
             "inferences": inferences,
+            # #3545 — the query runs before the consistency check, so the
+            # isolation path carries its census like the main return.
+            "conclusion_query": conclusion_census,
             "confidence": (
                 0.6
                 if iso_consistent is True
@@ -13573,6 +13705,7 @@ async def _invoke_fol_reasoning(
                 list(_fol_selection.selected),
                 fol_handler=getattr(bridge, "fol_handler", None),
                 situation_note=_fol_note,
+                stats=conclusion_census,
             )
         except Exception as _infer_err:
             logger.warning(
@@ -13580,6 +13713,10 @@ async def _invoke_fol_reasoning(
                 _infer_err,
             )
             inferences = []
+            # #3545 — the census names this gate too (the class, never the
+            # text: a translator error can quote corpus spans).
+            conclusion_census["stop"] = "unavailable"
+            conclusion_census["error_type"] = type(_infer_err).__name__
 
         # Convert Unicode FOL operators to ASCII before signature extraction (#677)
         fol_metrics["pre_sanitize"] = len(formulas)
@@ -13648,6 +13785,8 @@ async def _invoke_fol_reasoning(
             "fol_metadata": meta,
             "consistent": is_consistent,
             "inferences": inferences,
+            # #3545 — counts + one closed word: which gate the query reached.
+            "conclusion_query": conclusion_census,
             "confidence": (
                 0.8
                 if is_consistent is True
@@ -13719,6 +13858,9 @@ async def _invoke_fol_reasoning(
             "fol_signature": fol_signature,
             "consistent": None,
             "inferences": inferences,
+            # #3545 — the query ran before the parse failure; its census
+            # stays attached, so a minted query is not lost with the verdict.
+            "conclusion_query": conclusion_census,
             "confidence": 0.0,
             "message": (
                 "unavailable:parse-fail — NL→FOL produced formulas but none "
