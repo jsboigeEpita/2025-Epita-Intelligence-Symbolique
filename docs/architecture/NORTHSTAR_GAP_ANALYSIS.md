@@ -14,27 +14,33 @@ unreachable in the target context — documented honestly, not papered over.
 
 ## 1. Solver Selectors (LOW effort, HIGH value)
 
-These have **wiring already in place** — `context.get()` reads exist in
-`invoke_callables.py` — but no CLI flag or API field writes the key.
+What each selector is read from, on `main` (re-read 12/2026, #3792):
+
+- **1a**: the consumer reads the settings field `modal_solver`. No context key carries it.
+- **1b**: `pl_solver` is a settings field, and no module of `argumentation_analysis/` reads it.
+- **1c**: `pysat_solver` is a settings field that `PLHandler` reads; the pipeline callable `_invoke_sat` reads the context key `solver` instead.
+- **1d**: no settings field, no environment variable and no context read selects a solver.
+
+The settings are fields of `ArgAnalysisSettings` (`argumentation_analysis/core/config.py`), a `BaseSettings` with `env_prefix="ARG_ANALYSIS_"`: `ARG_ANALYSIS_MODAL_SOLVER`, `ARG_ANALYSIS_PL_SOLVER` and `ARG_ANALYSIS_PYSAT_SOLVER` each set their field (measured at runtime). No CLI flag and no API field does: `run_orchestration.py` has `--fol-solver` only, and `CustomWorkflowRequest` has no solver field.
 
 ### 1a. Modal Solver (`tweety` vs `spass`)
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `_invoke_modal_logic` (`invoke_callables.py`, `async def _invoke_modal_logic`) — the consumer as quoted when this table was written: `modal_solver = context.get("modal_solver", "tweety")`; on `main` the file reads the solver from the settings, not from the context |
+| **Consumer** | `_invoke_modal_logic` (`argumentation_analysis/orchestration/invoke_callables.py`) reads the solver from the settings: the `modal_solver` field of the `settings` instance in `argumentation_analysis/core/config.py`. From the context it takes the formulas, the `nl_to_logic` output and `modal_logic_type` — none of them a solver. The `context.get("modal_solver", "tweety")` read this row used to quote is gone from the file |
 | **Config enum** | `ModalSolverChoice(TWEETY, SPASS)` in `argumentation_analysis/core/config.py` |
-| **Secondary consumer** | `ModalHandler._resolve_active_solver_choice` (`argumentation_analysis/agents/core/logic/modal_handler.py`) — `if settings.modal_solver == ModalSolverChoice.SPASS` |
+| **Secondary consumer** | `ModalHandler._resolve_active_solver_choice` (`argumentation_analysis/agents/core/logic/modal_handler.py`) — reads `settings.modal_solver` and `settings.modal_prefer_spass_when_available` |
 | **CLI** | ❌ No `--modal-solver` flag in `run_orchestration.py` |
 | **API** | ❌ No `modal_solver` field in `CustomWorkflowRequest` |
-| **Effort** | LOW — add CLI flag (parallel to `--fol-solver`) + API Literal field |
-| **Risque-inerte** | NONE — consumer reads exact key, just needs CLI/API surface |
+| **Effort** | LOW — the field and its environment variable exist: `ARG_ANALYSIS_MODAL_SOLVER` sets `modal_solver` through the `env_prefix` of `ArgAnalysisSettings`. What is missing is the CLI flag (parallel to `--fol-solver`) and the API Literal field |
+| **Risque-inerte** | HALF — a flag that sets only `modal_solver` is half-inert. Pinning TWEETY takes two settings: `modal_solver = TWEETY` **and** `modal_prefer_spass_when_available = False` (the #1339 note in `argumentation_analysis/core/config.py`). With the second left at its `True` default, `_resolve_active_solver_choice` and `_invoke_modal_logic` route TWEETY to SPASS as soon as a vendored SPASS binary is detected, around the pin. The pair governs these two reasoning sites; the external-solver lane, `_invoke_external_modal_solver`, runs SPASS when its service is requested and the binary is present, whatever the settings, and gives the setting back after the call (#1845) |
 | **Valeur produit** | HIGH — enables benchmarking Tweety vs SPASS on modal logic tasks |
 
 ### 1b. PL Solver (`tweety` vs `pysat`)
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
+| **Consumer** | None on `main`. `pl_solver` is a field of `ArgAnalysisSettings` (`argumentation_analysis/core/config.py`) that `ARG_ANALYSIS_PL_SOLVER` sets, and no module of `argumentation_analysis/` reads it: its only readers are a line of `scripts/verify_base_provers_live.py` and the asserts of `tests/unit/argumentation_analysis/agents/core/logic/test_sat_handler.py`. The `_invoke_sat` read this row used to quote selects a PySAT solver name (the context key `solver`), not a `PLSolverChoice`. `PLHandler` picks its backend by availability — PySAT when it is importable, Tweety otherwise |
 | **Config enum** | `PLSolverChoice(TWEETY, PYSAT)` in `argumentation_analysis/core/config.py` |
 | **CLI** | ❌ No `--pl-solver` flag |
 | **API** | ❌ No `pl_solver` field |
@@ -45,8 +51,8 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `_invoke_sat` (`invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` |
-| **Config** | `pysat_solver: str = "cadical195"` with 6 options, in `argumentation_analysis/core/config.py` |
+| **Consumer** | `_invoke_sat` (`argumentation_analysis/orchestration/invoke_callables.py`, `async def _invoke_sat`) reads `context.get("solver", "cadical195")` — the PySAT solver name. No CLI flag or API field writes the key |
+| **Config** | `pysat_solver: str = "cadical195"` with 6 options, in `argumentation_analysis/core/config.py`, set by `ARG_ANALYSIS_PYSAT_SOLVER`. `PLHandler` (`argumentation_analysis/agents/core/logic/pl_handler.py`) reads that field; `_invoke_sat` does not — it takes the name from the context |
 | **CLI** | ❌ No `--sat-solver` flag |
 | **API** | ❌ No selector |
 | **Effort** | LOW |
@@ -56,7 +62,7 @@ These have **wiring already in place** — `context.get()` reads exist in
 
 | Aspect | Detail |
 |--------|--------|
-| **Consumer** | `_invoke_asp_reasoning` (`invoke_callables.py`, `async def _invoke_asp_reasoning`) (JVM + Python clingo) |
+| **Consumer** | `_invoke_asp_reasoning` (`argumentation_analysis/orchestration/invoke_callables.py`, `async def _invoke_asp_reasoning`) (JVM + Python clingo). It takes the program, `max_models` and the Dung phase output from the context; it selects no solver, and no settings field or environment variable exists for one |
 | **Registry** | capability `asp_reasoning` in the `tweety_handlers` table (`argumentation_analysis/orchestration/registry_setup.py`) |
 | **CLI** | ❌ No `--asp-solver` flag |
 | **API** | ❌ No selector |
