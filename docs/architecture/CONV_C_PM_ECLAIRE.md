@@ -58,7 +58,7 @@ wiring a new control path, it is raising the quality of the existing one.
   writes `state._next_agent_designated`
   ([`shared_state.py:242`](../../argumentation_analysis/core/shared_state.py#L242)).
 - **Honouring** — `DelegatingSelectionStrategy` (wired in
-  [`_run_phase` at conversational_orchestrator.py:1374`](../../argumentation_analysis/orchestration/conversational_orchestrator.py#L1374))
+  [`_run_phase` at conversational_orchestrator.py`](../../argumentation_analysis/orchestration/conversational_orchestrator.py#L1374))
   consumes the designation via `state.consume_next_agent_designation()`
   ([`shared_state.py:279`](../../argumentation_analysis/core/shared_state.py#L279))
   and selects that agent. A round-robin fallback exists

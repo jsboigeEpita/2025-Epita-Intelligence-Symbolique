@@ -34,7 +34,7 @@ against each orchestrator's actual entry point. Verified that:
 | `pipeline` | ✅ (:327) | implicit (default) | `run_unified_analysis()` (:79, :159) | ✅ `unified_pipeline.py` | **cli-selectable** |
 | `conversational` | ✅ (:328) | `:545` | `run_conversational_analysis()` | ✅ `conversational_orchestrator.py` | **cli-selectable** |
 | `hierarchical` | ✅ (:329) | `:611` | `run_hierarchical_analysis()` | ✅ `hierarchical/orchestrator.py:224` | **cli-selectable** |
-| `sherlock_modern` | ✅ (:331) | `:502` | `SherlockModernOrchestrator.investigate()` | ✅ `sherlock_modern_orchestrator.py:48` | **cli-selectable** (undocumented) |
+| `sherlock_modern` | ✅ (:331) | `:502` | `SherlockModernOrchestrator.investigate()` | ✅ `sherlock_modern_orchestrator.py` | **cli-selectable** (undocumented) |
 | `legacy` | ✅ (:330) | `:500` | `run_legacy_analysis()` → **hardcoded error** (:256) | ✅ exists but **always raises** | **inert** (dead code) |
 | `cluedo` | ❌ not in choices | N/A | scripts + `__main__` | ✅ `cluedo_extended_orchestrator.py` | **script-only** |
 

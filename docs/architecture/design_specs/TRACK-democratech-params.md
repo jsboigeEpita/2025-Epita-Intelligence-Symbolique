@@ -45,7 +45,7 @@ Defined in `argumentation_analysis/agents/core/governance/governance_methods.py`
 
 ### Current Wiring
 
-- `_invoke_governance()` in `invoke_callables.py:1324` — hardcodes `method="copeland"` for social choice voting
+- `_invoke_governance()` in `invoke_callables.py` — hardcodes `method="copeland"` for social choice voting
 - `resolve_conflict_fn()` hardcodes `strategy="collaborative"`
 - No CLI flag, no context parameter
 - `consensus_threshold` not exposed anywhere (hardcoded in metrics calculation)
@@ -98,7 +98,7 @@ context["consensus_threshold"] = args.consensus_threshold
 
 ### Pipeline Dispatch
 
-In `_invoke_governance()` (invoke_callables.py:1324):
+In `_invoke_governance()` (invoke_callables.py):
 
 ```python
 # Replace hardcoded "copeland":
