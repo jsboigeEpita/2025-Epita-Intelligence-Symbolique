@@ -7,6 +7,7 @@ Each handler is tested independently with mock Java objects.
 import pytest
 from unittest.mock import MagicMock, patch, PropertyMock
 import sys
+from types import ModuleType
 
 # --- Mock JPype setup ---
 # Handlers import jpype at module level, so we mock it before importing.
@@ -78,6 +79,37 @@ def _evict_mock_module(mod):
         delattr(parent, child)
 
 
+def _evict_dangling_module_attributes():
+    """Drop the project modules left dangling on a package attribute (#3840).
+
+    ``_HANDLER_MODULES`` names the eight modules these tests reload. A reload
+    also imports the SIBLINGS the handler reads (``aspic_handler`` imports
+    ``af_handler`` and ``tweety_initializer``) — inside the mocked window, when
+    they were not imported yet. ``patch.dict(sys.modules, …)`` restores the
+    entry snapshot on exit: the sibling leaves ``sys.modules`` while the
+    attribute its import set on the parent package survives, dangling on the
+    mock-built module (#1870). ``mock.patch`` resolves its target by attribute
+    walk, production resolves through ``sys.modules``: the two diverge, the
+    patch lands on an object production never uses, and the test that follows
+    runs the REAL handler. Deleting the dangling attribute lets the next
+    import re-execute the module with the real ``jpype``.
+
+    Only the project's own modules are scanned: a third-party package may
+    hold a module object it never registered.
+    """
+    for parent_name, parent in list(sys.modules.items()):
+        if not parent_name.startswith("argumentation_analysis"):
+            continue
+        for attribute, value in list(vars(parent).items()):
+            if not isinstance(value, ModuleType):
+                continue
+            if not value.__name__.startswith("argumentation_analysis"):
+                continue
+            if value.__name__ in sys.modules:
+                continue
+            delattr(parent, attribute)
+
+
 @pytest.fixture(autouse=True)
 def _restore_handler_modules_after_each_test():
     """Keep handler modules pristine for downstream consumers in this session.
@@ -114,6 +146,9 @@ def _restore_handler_modules_after_each_test():
                 mod = getattr(parent, child, None)
         if mod is not None:
             _evict_mock_module(mod)
+    # The siblings the reload imported under the mock are not handler modules:
+    # they leave the same dangling attribute (#3840).
+    _evict_dangling_module_attributes()
 
 
 # =====================================================================
