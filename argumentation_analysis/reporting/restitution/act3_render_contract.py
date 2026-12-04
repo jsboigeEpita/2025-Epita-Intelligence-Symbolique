@@ -65,15 +65,46 @@ counted form name the frame in plain French.
 Anchors are code constants, never corpus text. The appended line and the
 motif carry counts and lens names only (#3249 — ``restitution_acts_degraded``
 is a closed producer vocabulary).
+
+## The section — what the count line cannot do (item 103)
+
+The line is a tally, not a finding. Measured free on the c23a replay (the
+census of PR #3856): 40 findings handed over, not one of their statements in
+an act. The same states measured the naive repair — a section carrying every
+statement verbatim moves the §4 gate from PASS to FAIL on six acts of nine:
+the ABA and SETAF projections print the internal id as a node's name, the
+belief revision one prints a formal morphology. « La machinerie vit en
+annexe » (#1908) is the repository's own rule, and the producer does not
+write under an act what the act's gate refuses.
+
+So the act closes with one section (:func:`render_act3_uncounted_section`),
+bounded by the reader's own gate:
+
+* a finding is « uncounted » when the writer's act states no count for its
+  lens (``Act3RenderContractReading.silent``) — the omitted findings;
+* its statement enters the act when the gate, reading the statement alone,
+  finds nothing, AND when the act with its bullet reads as it did without
+  (:func:`uncounted_section_reading`) — same band, same reasons. The second
+  rule catches what a statement cannot show alone: two populations under one
+  syntagme (#2037);
+* a statement the gate refuses is counted — in the section's note, and in
+  the motif under its class — never dropped silently;
+* the section says what it is, never what the prose did with the findings.
+  The prose is neither rewritten nor judged, so a statement the writer
+  distorted stays visible beside the measured one.
+
+The admission uses the default gate, without reader-check: deterministic and
+free, whatever gate the act's builder holds.
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 from .fr_accord import accord
+from .readability_gate import ReadabilityGate
 
 if TYPE_CHECKING:  # pragma: no cover — typing only, never a runtime cycle
     from .act3_conclusion_plugin import Act3Evidence
@@ -103,6 +134,42 @@ _GENITIVE: Dict[str, str] = {
 #: its count.
 _COUNT_HEAD = r"(\d+)\s+constats?\s+(?:formels?\s+)?(?:(?:\S{1,4})\s+|[ld]['’])*"
 _COUNT_TAIL = r"\s+non\s+(?:trait\w*|repris\w*)(?:\s+sur\s+(\d+))?"
+
+#: The section the act appends for the findings of a lens the writer never
+#: counted — one bullet per statement the reader's gate admits.
+UNCOUNTED_SECTION_HEADING = "### Ce que les cadres formels établissent"
+
+#: What the section is. It never says what the prose did with the findings:
+#: the treatment of the prose is not a measured number (module docstring).
+UNCOUNTED_SECTION_LEAD = (
+    "Les constats formels établis pour ce document, tels que l'analyse "
+    "formelle les formule :"
+)
+
+_SECTION_HEAD = UNCOUNTED_SECTION_HEADING + "\n\n" + UNCOUNTED_SECTION_LEAD
+
+#: A section the producer already appended is recognised by its heading AND
+#: its lead: a heading of the writer's own is never cut.
+_SECTION_ANCHOR = _SECTION_HEAD
+
+#: The motif's closing tag.
+_MOTIF_TAG = " (#3560)"
+
+#: The classes a refused statement is counted under in the motif: the forms
+#: the gate's reason carries — the gate says « identifiant interne brut » for
+#: one hit and « N identifiants internes bruts » for several — and the name.
+#: Any other reason reads as « éléments techniques ».
+_REFUSAL_CLASSES: Tuple[Tuple[Tuple[str, ...], str], ...] = (
+    (("identifiant interne", "identifiants internes"), "identifiants internes"),
+    (("machinerie formelle",), "notations techniques"),
+)
+_REFUSAL_OTHER = "éléments techniques"
+
+#: The class of a statement that is clean alone and moves the act's gate.
+_REFUSAL_ACT = "garde de l'acte"
+
+#: The admission's gate — the default one, so no reader-check ever runs.
+_READER_GATE = ReadabilityGate()
 
 
 @dataclass(frozen=True)
@@ -316,7 +383,145 @@ def render_act3_contract_motif(reading: Act3RenderContractReading) -> str:
             parts.append(f"total du rédacteur : {total} pour {handed} ({name})")
     if not parts:
         return ""
-    return "Acte III : " + " ; ".join(parts) + " (#3560)"
+    return "Acte III : " + " ; ".join(parts) + _MOTIF_TAG
+
+
+def _one_line(statement: str) -> str:
+    """A statement on one bullet line: whitespace collapsed, and none of the
+    projector's own leading bullet glyph."""
+    return " ".join(statement.split()).lstrip("-*• ")
+
+
+def _bullets(carried: Sequence[Tuple[str, str]]) -> str:
+    return "\n".join(f"- **{name}** — {statement}" for name, statement in carried)
+
+
+def _refusal_class(reasons: List[str]) -> str:
+    """The class the motif counts a refused statement under."""
+    joined = " ".join(reasons)
+    for needles, name in _REFUSAL_CLASSES:
+        if any(needle in joined for needle in needles):
+            return name
+    return _REFUSAL_OTHER
+
+
+def uncounted_section_reading(
+    reading: Act3RenderContractReading, evidence: Any, narrative: str
+) -> Tuple[List[Tuple[str, str]], Dict[str, int]]:
+    """Split the uncounted findings into the statements the act carries and
+    the ones it counts.
+
+    ``narrative`` is the act as it stands without the section — the prose and
+    the count line. Returns ``(carried, refused)``: the carried statements as
+    ``(lens name, statement)`` in the evidence's order, and the refused ones
+    counted per class. Deterministic, no LLM.
+
+    Two readings decide, both by the gate alone:
+
+    * the statement alone — a reason refuses it, under that reason's class;
+    * the act with the bullet — when its verdict differs from the act's own
+      (band or reasons), the statement is clean but does not read beside
+      this act: counted under ``garde de l'acte``.
+    """
+    silent = {lens.capability: lens for lens in reading.silent}
+    admitted: List[Tuple[str, str]] = []
+    refused: Dict[str, int] = {}
+    for finding in getattr(evidence, "structured_findings", []) or []:
+        lens = silent.get(str(getattr(finding, "capability", "") or ""))
+        statement = _one_line(str(getattr(finding, "statement", "") or ""))
+        if lens is None or not statement:
+            continue
+        verdict = _READER_GATE.check_body(statement)
+        if verdict.reasons:
+            name = _refusal_class(verdict.reasons)
+            refused[name] = refused.get(name, 0) + 1
+            continue
+        admitted.append((_lens_name(lens.label), statement))
+
+    verdict = _READER_GATE.check_body(narrative)
+    carried: List[Tuple[str, str]] = []
+    for name, statement in admitted:
+        candidate = carried + [(name, statement)]
+        opened = narrative + "\n\n" + _SECTION_HEAD + "\n\n" + _bullets(candidate)
+        if _READER_GATE.check_body(opened) != verdict:
+            refused[_REFUSAL_ACT] = refused.get(_REFUSAL_ACT, 0) + 1
+            continue
+        carried = candidate
+    return carried, refused
+
+
+def _refusal_note(left: int, total: int) -> str:
+    """The note that counts what the section does not copy.
+
+    One reason for every refused class: the gate did not read the statement
+    as prose. Which class, and how many, is the motif's to say.
+    """
+    if left == 1:
+        return (
+            f"(1 constat sur {total} n'est pas recopié : tel qu'il est formulé, "
+            "il ne se lit pas en prose.)"
+        )
+    return (
+        f"({left} constats sur {total} ne sont pas recopiés : tels qu'ils sont "
+        "formulés, ils ne se lisent pas en prose.)"
+    )
+
+
+def render_act3_uncounted_section(
+    carried: Sequence[Tuple[str, str]], refused: Dict[str, int]
+) -> str:
+    """The section: its lead, the note that counts the refused, one bullet
+    per carried statement.
+
+    Empty when nothing is carried. A section holding only a note would say
+    no more than the count line already does; the motif keeps the count.
+    """
+    if not carried:
+        return ""
+    section = _SECTION_HEAD
+    left = sum(refused.values())
+    if left:
+        section += "\n\n" + _refusal_note(left, left + len(carried))
+    return section + "\n\n" + _bullets(carried)
+
+
+def _section_motif(carried: Sequence[Tuple[str, str]], refused: Dict[str, int]) -> str:
+    """What the section did, for the motif — counts and class names only."""
+    parts: List[str] = []
+    if carried:
+        parts.append(
+            accord(
+                len(carried),
+                "constat formel porté dans l'acte",
+                "constats formels portés dans l'acte",
+            )
+        )
+    if refused:
+        detail = " ; ".join(
+            f"{name} : {count}" for name, count in sorted(refused.items())
+        )
+        parts.append(
+            accord(
+                sum(refused.values()),
+                "constat formel compté, non porté",
+                "constats formels comptés, non portés",
+            )
+            + f" ({detail})"
+        )
+    return " ; ".join(parts)
+
+
+def _without_contract(narrative: str, evidence: Any) -> str:
+    """The act without what the contract already appended — the section,
+    then the count line."""
+    prose = narrative
+    at = prose.find(_SECTION_ANCHOR)
+    if at >= 0:
+        prose = prose[:at].rstrip("\n")
+    line = render_act3_count_line(read_act3_render_contract(prose, evidence))
+    if line and (prose == line or prose.endswith("\n" + line)):
+        prose = prose[: -len(line) - 1] if prose != line else ""
+    return prose
 
 
 def apply_act3_render_contract(narrative: str, evidence: Any) -> Tuple[str, str]:
@@ -325,14 +530,27 @@ def apply_act3_render_contract(narrative: str, evidence: Any) -> Tuple[str, str]
     The one entry point the act's builder calls, on the FINAL prose (after
     the verdict and bounds passages, before the §4 self-check — the gate
     reads the text the reader receives). Returns the narrative with the
-    producer's line appended when a lens was left uncounted, and the motif
-    for the ``degraded`` map (empty when the contract already held).
+    producer's line appended when a lens was left uncounted, then the
+    section carrying what the gate admits of that lens's findings, and the
+    motif for the ``degraded`` map (empty when the contract already held).
+
+    Idempotent: applied to an act that already holds the line and the
+    section, it returns that act unchanged.
     """
-    reading = read_act3_render_contract(narrative, evidence)
+    prose = _without_contract(narrative, evidence)
+    reading = read_act3_render_contract(prose, evidence)
     line = render_act3_count_line(reading)
     motif = render_act3_contract_motif(reading)
     if not line:
-        return narrative, motif
-    if narrative and not narrative.endswith("\n"):
-        narrative = narrative + "\n"
-    return narrative + line, motif
+        return prose, motif
+    if prose and not prose.endswith("\n"):
+        prose = prose + "\n"
+    out = prose + line
+    carried, refused = uncounted_section_reading(reading, evidence, out)
+    section = render_act3_uncounted_section(carried, refused)
+    if section:
+        out = out + "\n\n" + section
+    trace = _section_motif(carried, refused)
+    if trace:
+        motif = motif[: -len(_MOTIF_TAG)] + " ; " + trace + _MOTIF_TAG
+    return out, motif
