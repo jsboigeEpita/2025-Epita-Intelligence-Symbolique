@@ -12631,7 +12631,8 @@ def _empty_conclusion_census(stop: str) -> Dict[str, Any]:
 
     Keys are stable (the panel read and the export tests name them):
     ``units`` handed over, ``marked`` kept by the marker rule, ``spans_submitted``
-    to the translator, ``spans_with_formula`` that came back valid,
+    to the translator, ``spans_with_formula`` that came back valid — both counted
+    per submission, so a span two units share counts twice —
     ``untranslated`` and ``signature_errors`` marked units lost per step,
     ``minted`` records written, and ``stop`` — the first gate that emptied the
     list. ``error_type`` is added only on ``unavailable``.
@@ -12783,7 +12784,13 @@ async def _fol_entailment_inferences(
     # #3545 — the census. The first gate that emptied the list, named; the
     # counts beside it say how far the chain went.
     census["spans_submitted"] = len(spans)
-    census["spans_with_formula"] = len(formulas_by_text)
+    # A span is a SUBMISSION, counted once per unit that submits it: two marked
+    # units sharing a premise span submitted four spans and four came back with
+    # a formula. Counting the distinct texts instead read a lost span where the
+    # translator had lost none (cross-review of #3839).
+    census["spans_with_formula"] = sum(
+        1 for span in spans if " ".join(str(span).split()) in formulas_by_text
+    )
     census["untranslated"] = untranslated
     census["signature_errors"] = signature_errors
     census["minted"] = len(records)

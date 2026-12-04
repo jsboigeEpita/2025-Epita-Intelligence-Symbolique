@@ -1,12 +1,12 @@
 """#3545 — the conclusion query's census: an empty ``inferences`` says WHY.
 
-Measured cause before this witness existed (cycles c19–c22, four documents per
-cycle): the merged pool held 1 302–1 440 units per document, the lexical marker
-rule kept 3–4, and **0 of 317 selected units** satisfied it — 16 of 5 501 over
-the whole population. The query ran, translated nothing marked, and returned the
-empty list; nothing in the state distinguished that gate from "the spans did not
-translate" or "the solver never answered". Three weeks of reading the zero as a
-designed absence is the defect this census removes.
+Measured cause before this witness existed (cycles c19–c22, ten recorded states
+per cycle): the merged pool held 1 302–1 440 units per cycle, the lexical marker
+rule kept 4/3/4/5 of them, and **0 of 317 selected units** satisfied it — 16 of
+5 501 over the whole population. The query ran, translated nothing marked, and
+returned the empty list; nothing in the state distinguished that gate from "the
+spans did not translate" or "the solver never answered". Three weeks of reading
+the zero as a designed absence is the defect this census removes.
 
 The census (``_empty_conclusion_census`` / ``_FOL_CONCLUSION_STOPS``) is a
 sibling payload key on the FOL output and on its state entry:
@@ -188,6 +188,38 @@ async def test_empty_selection_names_no_unit():
     assert records == []
     assert census["stop"] == "no_unit"
     assert census["units"] == 0
+
+
+async def test_the_census_counts_submitted_spans_not_distinct_texts():
+    """Two marked units sharing a premise span: 4 spans submitted, 4 with a
+    formula, 2 records minted.
+
+    The key says ``spans_with_formula``: a span is a submission, so the shared
+    premise counts once per unit that submits it. Counting the DISTINCT texts
+    instead (the cross-review's measured finding) reads 3 here and tells the
+    panel a span was lost when none was.
+    """
+    shared_premises = (
+        "Every licensed pilot passed the medical. Dana is a licensed pilot."
+    )
+    unit_a = _unit("arg_1", f"{shared_premises} So Dana passed the medical.")
+    unit_b = _unit("arg_2", f"{shared_premises} Therefore Dana holds a badge.")
+    replies = {
+        _fold(shared_premises): "LicensedPilot(dana)",
+        "Dana passed the medical.": "PassedMedical(dana)",
+        "Dana holds a badge.": "HoldsBadge(dana)",
+    }
+    handler = _RecordingHandler(answer=True)
+    records, census = await _census_of(
+        [unit_a, unit_b], replies=replies, handler=handler
+    )
+
+    assert census["marked"] == 2
+    assert census["spans_submitted"] == 4
+    assert census["spans_with_formula"] == 4
+    assert census["minted"] == 2
+    assert len(handler.queries) == 2, "the census says minted 2; the solver saw 2"
+    assert len(records) == 2
 
 
 def test_the_stop_vocabulary_is_closed():
