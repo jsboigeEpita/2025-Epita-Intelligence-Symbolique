@@ -24,10 +24,12 @@ All synthetic: no corpus text, no document identifier, no source name.
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    Act3Result,
     build_act3_conclusion,
     build_act3_evidence,
     build_act3_prompt,
@@ -49,7 +51,7 @@ _ASPIC_NAME = "l'argumentation défaisable"
 _CLAUSE_MARK = "CONSTATS FORMELS"
 
 
-def _two_lens_state():
+def _two_lens_state() -> SimpleNamespace:
     """A state carrying findings of TWO lenses (bipolar + ASPIC+).
 
     Both axes produce a singular statement here: the support relation on one
@@ -65,7 +67,7 @@ def _two_lens_state():
     return state
 
 
-def _run(state, text: str = _WOVEN_CONCLUSION):
+def _run(state: SimpleNamespace, text: str = _WOVEN_CONCLUSION) -> Act3Result:
     """Build the act with a fixed writer — no LLM, no network."""
     return asyncio.run(
         build_act3_conclusion(state, llm_callable=_stub_llm(text))  # type: ignore[arg-type]
@@ -88,7 +90,10 @@ class TestThePromptContract:
 
     def test_the_clause_teaches_the_counted_form(self) -> None:
         prompt = build_act3_prompt(build_act3_evidence(_two_lens_state()))
-        assert "non repris sur M" in prompt
+        # The form is taught WHOLE — never split across a line break, or the
+        # writer copies the break.
+        assert "non repris sur 1" in prompt
+        assert "non\n  repris" not in prompt
 
     def test_a_state_without_formal_findings_carries_no_clause(self) -> None:
         prompt = build_act3_prompt(build_act3_evidence(_rich_state()))
@@ -119,7 +124,9 @@ class TestTheProducersLine:
         """The decision's point 2: structure only, never a « treated » count."""
         result = _run(_two_lens_state())
         line = next(
-            ln for ln in result.narrative.splitlines() if ln.startswith("(Compte du récit")
+            ln
+            for ln in result.narrative.splitlines()
+            if ln.startswith("(Compte du récit")
         )
         assert "traité" not in line
         assert "repris" not in line
@@ -156,7 +163,9 @@ class TestTheProducersLine:
                 "1 constat des relations de soutien entre arguments non repris sur 3."
             ),
         )
-        assert "constat formel remis au rédacteur" in result.narrative
+        assert "(Compte du récit : " in result.narrative
+        # The lens is named with the population the prompt handed over.
+        assert f"{_BIPOLAR_NAME} : 1" in result.narrative
         assert "total du rédacteur : 3" in result.degraded["act3_render_contract"]
 
     def test_a_count_above_the_population_is_not_a_count(self) -> None:
@@ -189,16 +198,14 @@ class TestTheContractModule:
             "1 constat des relations de soutien entre arguments non repris sur 1",
             evidence,
         )
-        assert counted.populations == {
+        assert {lens.capability: lens.population for lens in counted.lenses} == {
             "aspic_plus_reasoning": 1,
             "bipolar_argumentation": 1,
         }
         assert counted.stated_drops["bipolar_argumentation"] == 1
         assert counted.stated_totals["bipolar_argumentation"] == 1
         assert counted.stated_drops["aspic_plus_reasoning"] is None
-        assert [cap for cap, _label, _pop in counted.uncounted] == [
-            "aspic_plus_reasoning"
-        ]
+        assert [lens.capability for lens in counted.silent] == ["aspic_plus_reasoning"]
 
     def test_the_line_and_the_motif_are_the_counted_forms(self) -> None:
         from argumentation_analysis.reporting.restitution.act3_render_contract import (
@@ -257,7 +264,5 @@ def test_the_counted_form_is_read(sentence: str) -> None:
 
     evidence = build_act3_evidence(_two_lens_state())
     reading = read_act3_render_contract(sentence, evidence)
-    stated = [
-        value for value in reading.stated_drops.values() if value is not None
-    ]
+    stated = [value for value in reading.stated_drops.values() if value is not None]
     assert stated, f"the counted form was not read: {sentence}"

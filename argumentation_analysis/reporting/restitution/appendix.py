@@ -830,6 +830,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # the count reaches the reader IN the act (the count is the contract),
         # and the motif that says the pipeline added it is archived here.
         "act2_render_contract",
+        # #3560 ask 3 — same family, Act III: the count line rides the act,
+        # the motif that says the pipeline added it is archived here.
+        "act3_render_contract",
     }
 )
 
