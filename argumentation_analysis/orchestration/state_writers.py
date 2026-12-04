@@ -2285,6 +2285,26 @@ def _write_propositional_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
             entries[-1]["formula_sources"] = sources
 
 
+def _attach_conclusion_census(entries: Any, output: Any) -> None:
+    """#3545 — hang the conclusion query's census on the last FOL entry.
+
+    The census is counts plus ONE closed word naming the first gate that
+    emptied ``inferences`` (``_empty_conclusion_census``): an empty list alone
+    could not say whether the marker rule, the translator or the solver had
+    emptied it. ``_write_fol_to_state`` and the conversational FOL enrichment
+    (which appends its entry directly) both end here, so the census sits beside
+    the records it explains on every entry a phase wrote. Nothing is added
+    when the output carries none: an entry from an older producer must not
+    grow an empty census that would read as a measurement.
+    """
+
+    census = output.get("conclusion_query") if isinstance(output, dict) else None
+    if not (isinstance(census, dict) and census):
+        return
+    if isinstance(entries, list) and entries and isinstance(entries[-1], dict):
+        entries[-1]["conclusion_query"] = dict(census)
+
+
 def _write_fol_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     """Write FOL reasoning results to UnifiedAnalysisState."""
     if not output or not isinstance(output, dict):
@@ -2333,6 +2353,8 @@ def _write_fol_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
             entries[-1]["consistency_cause"] = cause
         if isinstance(sources, list) and len(sources) == len(formulas) and any(sources):
             entries[-1]["formula_sources"] = sources
+    # #3545 — the conclusion query's census, beside the records it explains.
+    _attach_conclusion_census(entries, output)
     # Store FOL signature metadata (#348)
     fol_signature = output.get("fol_signature", [])
     if isinstance(fol_signature, list) and fol_signature:
