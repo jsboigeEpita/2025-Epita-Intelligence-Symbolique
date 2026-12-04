@@ -11,6 +11,8 @@ import pytest
 from unittest.mock import patch, MagicMock, PropertyMock
 from datetime import datetime
 
+from tests.support.dangling_modules import mocked_sys_modules_window
+
 # ---------------------------------------------------------------------------
 # 1. ContextualFallacyDetector tests
 # ---------------------------------------------------------------------------
@@ -706,7 +708,7 @@ class TestFactClaimDataStructures:
         """ClaimType enum should have exactly 10 members."""
         # We mock spacy at import time since the module imports it at top level
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 ClaimType,
             )
@@ -716,7 +718,7 @@ class TestFactClaimDataStructures:
     def test_claim_type_values(self):
         """ClaimType should include all expected enum values."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 ClaimType,
             )
@@ -739,7 +741,7 @@ class TestFactClaimDataStructures:
     def test_claim_verifiability_has_5_values(self):
         """ClaimVerifiability enum should have exactly 5 members."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 ClaimVerifiability,
             )
@@ -749,7 +751,7 @@ class TestFactClaimDataStructures:
     def test_claim_verifiability_values(self):
         """ClaimVerifiability should include all expected levels."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 ClaimVerifiability,
             )
@@ -767,7 +769,7 @@ class TestFactClaimDataStructures:
     def test_factual_claim_creation(self):
         """FactualClaim dataclass should be instantiable with all required fields."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 FactualClaim,
                 ClaimType,
@@ -796,7 +798,7 @@ class TestFactClaimDataStructures:
     def test_factual_claim_to_dict(self):
         """FactualClaim.to_dict() should return a dict with enum values as strings."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 FactualClaim,
                 ClaimType,
@@ -832,7 +834,7 @@ class TestFactClaimDataStructures:
     def test_factual_claim_to_dict_all_keys(self):
         """to_dict() should produce all 12 expected keys."""
         mock_spacy = MagicMock()
-        with patch.dict("sys.modules", {"spacy": mock_spacy}):
+        with mocked_sys_modules_window({"spacy": mock_spacy}):
             from argumentation_analysis.agents.tools.analysis.fact_claim_extractor import (
                 FactualClaim,
                 ClaimType,

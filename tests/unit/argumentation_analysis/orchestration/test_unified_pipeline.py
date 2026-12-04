@@ -13,6 +13,7 @@ import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from tests.support.llm_route import cut_llm_route
+from tests.support.dangling_modules import mocked_sys_modules_window
 
 from argumentation_analysis.core.capability_registry import (
     CapabilityRegistry,
@@ -2566,8 +2567,7 @@ class TestRunUnifiedAnalysisEdgeCases:
         with patch(
             "argumentation_analysis.orchestration.unified_pipeline.setup_registry",
             return_value=registry,
-        ), patch.dict(
-            "sys.modules",
+        ), mocked_sys_modules_window(
             {"argumentation_analysis.core.shared_state": None},
         ):
             # Force ImportError for UnifiedAnalysisState

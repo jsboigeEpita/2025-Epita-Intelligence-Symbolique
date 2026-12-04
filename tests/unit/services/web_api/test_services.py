@@ -20,6 +20,8 @@ from argumentation_analysis.services.web_api.models.request_models import (
     Argument,
 )
 
+from tests.support.dangling_modules import mocked_sys_modules_window
+
 
 class TestAnalysisService:
     """Tests pour le service d'analyse."""
@@ -27,8 +29,7 @@ class TestAnalysisService:
     @pytest.fixture
     def analysis_service(self):
         """Instance du service d'analyse avec mocks."""
-        with patch.dict(
-            "sys.modules",
+        with mocked_sys_modules_window(
             {
                 "argumentation_analysis.agents.core.informal.informal_agent": Mock(),
                 "argumentation_analysis.agents.tools.analysis.complex_fallacy_analyzer": Mock(),
@@ -211,8 +212,7 @@ class TestFallacyService:
     @pytest.fixture
     def fallacy_service(self):
         """Instance du service de détection de sophismes."""
-        with patch.dict(
-            "sys.modules",
+        with mocked_sys_modules_window(
             {
                 "argumentation_analysis.agents.tools.analysis.enhanced.contextual_fallacy_analyzer": Mock(),
                 "argumentation_analysis.agents.tools.analysis.contextual_fallacy_analyzer": Mock(),
@@ -281,8 +281,7 @@ class TestServiceIntegration:
 
     def test_all_services_health_check(self):
         """Test de vérification de santé de tous les services."""
-        with patch.dict(
-            "sys.modules",
+        with mocked_sys_modules_window(
             {
                 "argumentation_analysis.agents.core.informal.informal_agent": Mock(),
                 "argumentation_analysis.agents.tools.analysis.complex_fallacy_analyzer": Mock(),
@@ -329,8 +328,7 @@ class TestServiceIntegration:
     @pytest.mark.asyncio
     async def test_service_error_handling(self):
         """Test de gestion d'erreurs dans les services."""
-        with patch.dict(
-            "sys.modules",
+        with mocked_sys_modules_window(
             {
                 "argumentation_analysis.agents.core.informal.informal_agent": Mock(),
             },

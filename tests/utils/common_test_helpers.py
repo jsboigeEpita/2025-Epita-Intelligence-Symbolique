@@ -14,12 +14,14 @@ import os
 import sys
 import json
 import logging
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import tempfile
 import shutil
 from pathlib import Path
 from contextlib import contextmanager
+
+from tests.support.dangling_modules import mocked_sys_modules_patcher
 
 # Configurer le logging
 logging.basicConfig(
@@ -283,9 +285,9 @@ def mock_dependencies():
     jpype_mock.imports = imports
 
     # Créer les patchers
-    numpy_patcher = patch.dict("sys.modules", {"numpy": numpy_mock})
-    pandas_patcher = patch.dict("sys.modules", {"pandas": pandas_mock})
-    jpype_patcher = patch.dict("sys.modules", {"jpype": jpype_mock, "_jpype": _jpype})
+    numpy_patcher = mocked_sys_modules_patcher({"numpy": numpy_mock})
+    pandas_patcher = mocked_sys_modules_patcher({"pandas": pandas_mock})
+    jpype_patcher = mocked_sys_modules_patcher({"jpype": jpype_mock, "_jpype": _jpype})
 
     # Démarrer les patchers
     numpy_patcher.start()

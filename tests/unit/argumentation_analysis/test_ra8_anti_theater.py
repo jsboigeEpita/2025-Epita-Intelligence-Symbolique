@@ -22,6 +22,8 @@ from unittest.mock import patch, MagicMock
 
 import pytest
 
+from tests.support.dangling_modules import mocked_sys_modules_window
+
 
 # ---------------------------------------------------------------------------
 # Helper: run an async function synchronously in tests
@@ -115,8 +117,7 @@ class TestBipolarFailLoud:
         # model. Patch the AsyncOpenAI ctor (mechanism M2).
         with patch(
             "openai.AsyncOpenAI", side_effect=RuntimeError("no-network-1583")
-        ), patch.dict(
-            sys.modules,
+        ), mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.bipolar_handler": None},
         ):
             with pytest.raises(RuntimeError, match="Bipolar analysis"):
@@ -129,8 +130,7 @@ class TestABAFailLoud:
         # verdict (RuntimeError) depends on the import, not the model.
         with patch(
             "openai.AsyncOpenAI", side_effect=RuntimeError("no-network-1583")
-        ), patch.dict(
-            sys.modules,
+        ), mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.aba_handler": None},
         ):
             with pytest.raises(RuntimeError, match="ABA reasoning"):
@@ -153,8 +153,7 @@ class TestASPICFailLoud:
         # verdict (RuntimeError) depends on the import, not the model.
         with patch(
             "openai.AsyncOpenAI", side_effect=RuntimeError("no-network-1583")
-        ), patch.dict(
-            sys.modules,
+        ), mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.aspic_handler": None},
         ):
             with pytest.raises(RuntimeError, match="ASPIC\\+"):
@@ -163,8 +162,7 @@ class TestASPICFailLoud:
 
 class TestBeliefRevisionFailLoud:
     def test_raises_runtime_error(self):
-        with patch.dict(
-            sys.modules,
+        with mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.belief_revision_handler": None},
         ):
             with pytest.raises(RuntimeError, match="Belief revision"):
@@ -216,8 +214,7 @@ class TestCLFailLoud:
 
 class TestSetAFFailLoud:
     def test_raises_runtime_error(self):
-        with patch.dict(
-            sys.modules,
+        with mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.setaf_handler": None},
         ):
             with pytest.raises(RuntimeError, match="SetAF"):
@@ -226,8 +223,7 @@ class TestSetAFFailLoud:
 
 class TestWeightedFailLoud:
     def test_raises_runtime_error(self):
-        with patch.dict(
-            sys.modules,
+        with mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.weighted_handler": None},
         ):
             with pytest.raises(RuntimeError, match="Weighted AF"):
@@ -282,8 +278,7 @@ class TestPLFailLoud:
             "arguments": ["arg1", "arg2"],
             "formulas": ["p & q"],
         }
-        with patch.dict(
-            sys.modules,
+        with mocked_sys_modules_window(
             {"argumentation_analysis.agents.core.logic.tweety_bridge": None},
         ):
             with pytest.raises(RuntimeError, match="Propositional logic"):
@@ -348,8 +343,7 @@ class TestStateWriterGuard:
         # model. Patch the AsyncOpenAI ctor (mechanism M2).
         with patch(
             "openai.AsyncOpenAI", side_effect=RuntimeError("no-network-1583")
-        ), patch.dict(
-            sys.modules,
+        ), mocked_sys_modules_window(
             {
                 "argumentation_analysis.agents.core.logic.aba_handler": None,
             },

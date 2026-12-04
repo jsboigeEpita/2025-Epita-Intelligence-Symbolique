@@ -20,6 +20,8 @@ import json
 import pytest
 from unittest.mock import MagicMock, patch, AsyncMock, create_autospec
 
+from tests.support.dangling_modules import mocked_sys_modules_window
+
 from semantic_kernel import Kernel
 
 
@@ -105,8 +107,7 @@ class TestInvokeCamemBERTFallacy:
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
         ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
-            with patch.dict(
-                "sys.modules",
+            with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
                     "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),
@@ -151,8 +152,8 @@ class TestInvokeCamemBERTFallacy:
             "SELF_HOSTED_LLM_MODEL": "test-model",
         }
 
-        with _patch_invokecallables_env_get(env), patch.dict(
-            "sys.modules", {"openai": None}
+        with _patch_invokecallables_env_get(env), mocked_sys_modules_window(
+            {"openai": None}
         ):
             result = await _invoke_camembert_fallacy("test text", {})
 
@@ -202,8 +203,7 @@ class TestInvokeCamemBERTFallacy:
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
         ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
-            with patch.dict(
-                "sys.modules",
+            with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
                     "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),
@@ -275,8 +275,7 @@ class TestInvokeCamemBERTFallacy:
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
         ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
-            with patch.dict(
-                "sys.modules",
+            with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
                     "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),
@@ -339,8 +338,7 @@ class TestInvokeCamemBERTFallacy:
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
         ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
-            with patch.dict(
-                "sys.modules",
+            with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
                     "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),
