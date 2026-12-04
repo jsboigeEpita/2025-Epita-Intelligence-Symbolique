@@ -13986,10 +13986,16 @@ async def _invoke_modal_logic(
     # that defect in several test fixtures (#1831, #1834).
     #
     # ⚠ That recipe is NOT a whole-process guarantee — it protects against THIS
-    # site only. ``_invoke_external_modal_solver`` (same file, ~L9937) forces
-    # SPASS on ``shutil.which("SPASS")`` alone: it reads neither setting AND,
-    # unlike this site, never restores — the force-set leaks process-wide.
-    # Tracked as #1845; do not read the BOTH recipe as protection there.
+    # site only. ``_invoke_external_modal_solver`` (same file) ignores it, by the
+    # #1845 decision: that lane is INCONDITIONAL on binary presence — requesting
+    # the ``external_modal_solving`` capability is the consent to run an external
+    # solver, so ``modal_prefer_spass_when_available`` governs routing, not that
+    # lane. What it does not do is leak: it reads ``settings.modal_solver``,
+    # borrows SPASS through ``object.__setattr__`` and gives it back in a
+    # ``finally`` (``_loaned`` / ``_prev_modal_solver``), so ``model_fields_set``
+    # stays intact and the override ends with the call. Availability comes from
+    # ``jvm_setup.EXTERNAL_TOOL_PATHS`` (#982/#2971), never from
+    # ``shutil.which`` alone. (This note was corrected against the code, #3835.)
     from argumentation_analysis.core.config import settings as _modal_settings
     from argumentation_analysis.core.config import ModalSolverChoice
     from argumentation_analysis.agents.core.logic.modal_handler import (
@@ -17617,9 +17623,10 @@ async def _invoke_external_modal_solver(
 
             # #1845 decision, written where it applies: this site is
             # INCONDITIONAL on binary presence — deliberately, unlike the
-            # pipeline routing site (~:7637, Track C #1279) which honors
-            # ``modal_prefer_spass_when_available``. The capability is
-            # registered as ``external_modal_solving`` (registry_setup.py) and
+            # pipeline routing site (``_invoke_modal_logic``, same file — Track C
+            # #1279) which honors ``modal_prefer_spass_when_available``. The
+            # capability is registered as ``external_modal_solving``
+            # (registry_setup.py) and
             # requesting THAT service is the consent to run an external
             # solver; the prefer flag governs routing, not this lane. What was
             # missing here was never the guard — it was giving the setting
