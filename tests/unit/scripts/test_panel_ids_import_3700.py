@@ -2,14 +2,19 @@
 
 ``scripts/panel/_common.read_panel`` needs about thirty lines of ``re`` and
 ``pathlib`` to name a panel. It used to get them by importing
-``scripts.dataset.run_corpus_batch``, which loads the pipeline runtime and
-writes the checkout's ``.env`` into the process environment on the way
+``scripts.dataset.run_corpus_batch``, which loaded the pipeline runtime and
+wrote the checkout's ``.env`` into the process environment on the way
 (measured 2026-11-26 on this seat: 2964 modules and 34 variables against 111
 modules and 0 for ``scripts/panel/act_replay_preflight.py``). An instrument
 that must stay keyless and model-clientless — the act-replay preflight,
 #3658 item 46c — could therefore not use the campaign's one parser, and a
 second way to name a panel appeared in a campaign that decided on one
 (#3375, "one parser, one list").
+
+Since #3640 the orchestration package re-exports lazily, so the runner no
+longer drags the runtime in on its own (746 modules, no heavy module,
+measured 03/12). The parser's own home still costs nothing, and the
+campaign runner still re-exports the very same parser object.
 
 The witnesses run in children: whatever a parent test process has already
 imported cannot witness an import's own cost. Each child reports names,
@@ -83,6 +88,9 @@ def _run_child(statement_lines: str, *argv: str) -> Optional[dict]:
             "    'heavy': [name for name in heavy if name in sys.modules],",
             "    'runtime_loaded': (",
             "        'scripts.dataset.run_corpus_batch' in sys.modules),",
+            "    'pipeline_loaded': (",
+            "        'argumentation_analysis.orchestration.unified_pipeline'",
+            "        in sys.modules),",
             "    'result': result,",
             "}))",
         ]
@@ -177,10 +185,19 @@ def test_the_control_reports_the_cost_the_parser_keeps_out() -> None:
 
     Without this witness a child that measured nothing would look exactly
     like a child that measured zero.
-    """
-    facts = _run_child("import scripts.dataset.run_corpus_batch")
 
-    assert facts["runtime_loaded"] is True
+    The control points at the pipeline runtime itself, not at the campaign
+    runner: the orchestration package re-exports lazily (#3640), so
+    ``import scripts.dataset.run_corpus_batch`` now loads 746 modules and no
+    heavy module at all (measured 03/12) — it is no longer the runtime-bearing
+    import it was on 2026-11-26. The runtime it imports is heavy by
+    construction (2 967 modules, ``openai``, ``semantic_kernel``, ``numpy``,
+    measured 03/12), so the control keeps its premise against the module
+    that really carries the cost.
+    """
+    facts = _run_child("import argumentation_analysis.orchestration.unified_pipeline")
+
+    assert facts["pipeline_loaded"] is True
     assert facts["heavy"], "the runtime import loaded none of the heavy modules"
     assert facts["modules_delta"] > MODULES_DELTA_CEILING, (
         "the control import stayed under the ceiling, so the ceiling measures "
