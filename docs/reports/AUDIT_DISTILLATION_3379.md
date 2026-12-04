@@ -113,7 +113,12 @@ pas re-mesurées.
 - **1 ligne oriente la sélection, dont l'effet au rendu n'est pas encore mesuré** :
   l'index sémantique. Ses passages prioritaires sont non vides sur 10 documents sur 10
   et le sélecteur de budget les lit ; ce qu'ils changent au rendu attend une ablation
-  (#3548, suite de #3387). Le 04/11 la comptait inerte.
+  (#3548, suite de #3387). Le 04/11 la comptait inerte. **Re-mesure du 04/12
+  (addendum ci-dessous)** : sur deux cycles plus récents, la phase répond
+  `skipped: no_embedding_route` — la route de chat nommée ne sert aucun point
+  `/v1/embeddings` — et les champs sont **présents mais vides** sur 10 documents sur 10.
+  La cellule du census lit donc le siège (la route d'embedding disponible), pas la
+  contribution : le verdict du cycle 6 reste vrai pour le cycle 6.
 - **2 lignes sont des canaux** (3.1.5 mobile, speech-to-text) : la barre du rendu ne
   s'y applique pas — un canal qui transporte du texte ne porte pas de contribution
   analytique au lecteur, et le décompter parmi ceux qui « atteignent le lecteur »
@@ -156,5 +161,86 @@ pas re-mesurées.
       `main` et le cycle 6 du panel (mesures 1 à 3), suivies par #3386 et #3530 (2.1.6)
       et #3387 (index sémantique, dont la v1 oriente la sélection) ; `CLAUDE.md` reprend
       la nouvelle partition.
+
+## Addendum du 04/12 — re-mesure sur deux cycles, avec l'instrument du census (#3549)
+
+Le census d'atteinte (`scripts/audit/reach_census.py`, ajouté en `6f3195399`, #3549) lit
+chaque projet étudiant par trois colonnes : `fields filled` (le champ d'état propre du
+projet est non vide), `Act III prompt` (le projecteur du projet trouve sa preuve dans le
+prompt que le pipeline rend) et `named in acts` (un regex du projet trouve son nom dans
+les quatre actes). Il est **hors ligne** — ni LLM, ni JVM.
+
+```bash
+python scripts/audit/reach_census.py --cycle-dir argumentation_analysis/evaluation/results/panel_cycles/c22
+python scripts/audit/reach_census.py --cycle-dir <cycle-dir de c22a_r1224>
+```
+
+Mesuré le 04/12 sur `main` `6f3195399`, les deux sorties en `exit 0`. Deux cycles du même
+panel, deux passes de rendu : `c22` (tête `df82a458`, tourné le 24/11) et `c22a_r1224`
+(tête `b3c3aaa4`, tourné le 29/11).
+
+| project | `c22` : fields filled | `c22` : Act III prompt | `c22` : named in acts | `c22a_r1224` : fields filled | `c22a_r1224` : Act III prompt | `c22a_r1224` : named in acts |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1.4.1-JTMS | 9 of 10 | 4 of 10 | 7 of 10 | 9 of 10 | 4 of 10 | 7 of 10 |
+| 1_2_7_argumentation_dialogique | 9 of 10 | 8 of 10 | 8 of 10 | 9 of 10 | 8 of 10 | 8 of 10 |
+| 2.1.6_multiagent_governance_prototype | 9 of 10 | 9 of 10 | 6 of 10 | 9 of 10 | 9 of 10 | 3 of 10 |
+| 2.3.2-detection-sophismes | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 |
+| 2.3.3-generation-contre-argument | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 |
+| 2.3.5_argument_quality | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 | 9 of 10 |
+| 2.3.6_local_llm | 0 of 10 | no Act III projector | 0 of 10 | 0 of 10 | no Act III projector | 0 of 10 |
+| 3.1.5_Interface_Mobile | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) |
+| abs_arg_dung | 9 of 10 | 6 of 10 | 6 of 10 | 9 of 10 | 6 of 10 | 8 of 10 |
+| Arg_Semantic_Index | 0 of 10 | no Act III projector | 0 of 10 | 0 of 10 | no Act III projector | 0 of 10 |
+| speech-to-text | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) | n/a (channel) |
+| CaseAI | not ported | not ported | not ported | not ported | not ported | not ported |
+
+### Où le compte à la main du 13/11 diffère du census
+
+Les deux instruments ne sont pas le même : le compte à la main du 13/11 comptait des
+**occurrences** de vocabulaire sur le cycle 6, le census compte des **documents** sur un
+cycle donné. Les écarts sont donc du vocabulaire et de l'unité, sauf un cas mesuré.
+
+| projet | compte à la main du 13/11 (cycle 6) | census `c22` | census `c22a_r1224` | pourquoi |
+| --- | --- | --- | --- | --- |
+| 1.4.1 JTMS | 8 sur 10 (« jtms » ou « rétract ») | 7 sur 10 | 7 sur 10 | **vocabulaire** : le census compte `r[ée]tractation` (le nom), la famille « rétract » du compte à la main |
+| 1.2.7 dialogique | 9 sur 10 (34 occurrences) | 8 sur 10 | 8 sur 10 | **vocabulaire et unité** : le census compte des documents, le compte à la main des occurrences ; « d[ée]bat » ne prend pas « débattre » |
+| 2.1.6 governance | 9 sur 10 (« scrutin » ou « vote ») | 6 sur 10 | 3 sur 10 | **vocabulaire** : le census compte `gouvernance\|coalition\|manipulab`. La colonne « Act III prompt » dit 9 sur 10 sur les deux cycles : le verdict de gouvernance atteint le prompt partout où le champ est rempli |
+| 2.3.2 sophismes | 9 sur 10 (87 occurrences) | 9 sur 10 | 9 sur 10 | d'accord |
+| 2.3.3 contre-arguments | 9 sur 10 (89 occurrences) | 9 sur 10 | 9 sur 10 | d'accord |
+| 2.3.5 quality | 9 sur 10 (61 occurrences) | 9 sur 10 | 9 sur 10 | d'accord |
+| 2.3.6 local LLM | 0 sur 10 | 0 sur 10 | 0 sur 10 | d'accord (la phase n'est pas dans le workflow du panel) |
+| abs_arg_dung | 8 sur 10 | 6 sur 10 | 8 sur 10 | **vocabulaire** : le census compte `\bdung\b\|extension argumentative` ; la colonne « Act III prompt » dit 6 sur 10 sur les deux cycles |
+| Arg_Semantic_Index | « passages sur 10 sur 10, jamais nommé dans un acte » | 0 sur 10 | 0 sur 10 | **cause mesurée** : voir ci-dessous |
+
+### Arg_Semantic_Index — le 0 du census est un fait de siège, pas une perte de la contribution
+
+La phase `semantic_indexing` répond sur 9 documents sur 10 (le 10ᵉ n'a pas de
+`formal_synthesis_report`) :
+
+```text
+status = "skipped: no_embedding_route"
+reason = "no embedding route: the named Anthropic chat route serves no /v1/embeddings endpoint"
+```
+
+`semantic_priority_spans` est donc **présente mais vide** sur 10 documents sur 10, et
+`semantic_index_refs` aussi (mesure directe sur les états des deux cycles). La phase est
+honnête dans son absence (#1019) : elle nomme son motif. Au cycle 6, la mesure du 13/11
+portait sur une route d'embedding disponible ; sur ces deux cycles-là, il n'y en a pas.
+
+### Ce que ces colonnes ne disent pas
+
+- `named in acts` est un **proxy regex** : il compte des documents, pas des occurrences, et
+  l'acte paraphrase. Il dit qu'un vocabulaire apparaît, pas qu'un projet atteint le lecteur.
+- `fields filled` lit le **champ d'état propre** du projet ; il ne dit pas qu'un acte lit ce champ.
+- La colonne « Act III prompt » est la seule preuve par projecteur : une chaîne produite par
+  le projet **dans le prompt que le pipeline rend**, sans LLM.
+- Les deux cycles sont le même panel mais deux passes de rendu : la cellule « named in acts »
+  de la gouvernance y diffère (6 contre 3). C'est un fait de rendu, pas de code.
+- **La cellule ne dit pas quelle contribution atteint le lecteur** : le choix du cycle qui
+  fait foi, et de la colonne qui entre dans la table du § « Ce que la table dit », est un
+  arbitrage du coordinateur (#3533, item 96).
+
+Les deux tableaux complets, la comparaison ligne à ligne et les limites de l'instrument ont
+été publiés sur #3550 (commentaire du 04/12).
 
 Épic : #3374. Issue : #3379.
