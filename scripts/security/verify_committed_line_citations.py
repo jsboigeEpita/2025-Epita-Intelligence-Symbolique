@@ -17,6 +17,12 @@ files carry the pattern; 796 of those lines, over 99 files, are in the living
 documents this guard covers** (561 in README files, 154 in
 ``docs/architecture``, 50 in ``docs/guides``, 31 in ``docs/technical``).
 
+Lowered on 2026-12-04 by the (d) tranche of the README family under
+``argumentation_analysis/``: **711 lines over 98 files** (476 in README files;
+the three ``docs/`` classes are unchanged). 150 citations, on 139 lines of 28
+documents, lost their number: each line already named an identifier defined in
+the cited file. The other 658 citations of that family stay as they are.
+
 The rule
 --------
 **No living document cites a code file by line number, outside the census of
@@ -78,8 +84,9 @@ LIVING_PREFIXES = ("docs/architecture/", "docs/guides/", "docs/technical/")
 DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 
 # Measured on ``main`` ``9b7bf5086``: 796 cited lines in living documents.
+# Lowered on 2026-12-04 (#3794 item 91d, README family): 711.
 # The census never grows past this number.
-CENSUS_CEILING = 796
+CENSUS_CEILING = 711
 
 
 class GuardError(RuntimeError):

@@ -16,10 +16,10 @@ code — jamais inféré du nom). Les fixtures relocalisées de 2025-06 vivent d
 |---|---|---|
 | `argumentum_fallacies_taxonomy.csv` | taxonomies Argumentum des sophismes (source) | `api/fallacy_detection.py:40` et `agents/core/informal/informal_definitions.py:226` en production ; `evaluation/fallacy_benchmark.py`, `evaluation/plugin_benchmark.py` en évaluation |
 | `argumentum_virtues_taxonomy.csv` | taxonomies Argumentum des vertus (source) | emballé par `pyproject.toml:121` (package data) ; intégrité gardée par `tests/unit/scripts/test_argumentum_taxonomy_integrity.py` ; enregistré dans le JSON de provenance ci-dessous |
-| `argumentum_taxonomy_provenance.json` | provenance/épinglage des taxonomies Argumentum | `utils/taxonomy_loader.py:32` (`PROVENANCE_FILE`) |
+| `argumentum_taxonomy_provenance.json` | provenance/épinglage des taxonomies Argumentum | `utils/taxonomy_loader.py` (`PROVENANCE_FILE`) |
 | `taxonomy_full.csv` | taxonomie complète (toutes profondeurs) | `adapters/french_fallacy_adapter.py:64` (structure hiérarchique) ; générée/consommée par `scripts/data_preparation/generate_taxonomy_subsets.py`, `scripts/migrate_taxonomy.py` ; restitutions via `reporting/restitution/act2_narrative_plugin.py` |
-| `taxonomy_medium.csv` | sous-ensemble profondeurs 1+2 | `adapters/french_fallacy_adapter.py:62` (`_TAXONOMY_CSV`, étiquettes de détection) ; générée par `scripts/data_preparation/generate_taxonomy_subsets.py` |
-| `taxonomy_small.csv` | sous-ensemble réduit | `scripts/run_experiments.py:41` (`TAXONOMIES`) ; générée par `scripts/data_preparation/generate_taxonomy_subsets.py` |
+| `taxonomy_medium.csv` | sous-ensemble profondeurs 1+2 | `adapters/french_fallacy_adapter.py` (`_TAXONOMY_CSV`, étiquettes de détection) ; générée par `scripts/data_preparation/generate_taxonomy_subsets.py` |
+| `taxonomy_small.csv` | sous-ensemble réduit | `scripts/run_experiments.py` (`TAXONOMIES`) ; générée par `scripts/data_preparation/generate_taxonomy_subsets.py` |
 | `taxonomy_full.json` | forme JSON de la taxonomie complète | **aucun lecteur de code** (mesuré, #3775) ; copie dérivée du CSV, produite par `scripts/migrate_taxonomy.py` ; gardée égale au CSV par `tests/unit/scripts/test_taxonomy_full_json_3775.py`. `scripts/update_corpus_taxonomy.py` ne la lit pas : il écrit seulement son chemin comme provenance (`taxonomy_source`) |
 | `mock_taxonomy_cards.csv` | cartes de taxonomie factices (pédagogie/tests) | produite par `scripts/validation/create_mock_taxonomy_script.py:16` |
 | `learning_data.json` | apprentissage continu de l'analyseur contextuel (poids de confiance ajustés par feedback) | `plugins/analysis_tools/logic/contextual_fallacy_analyzer.py:216,238` (chargement/sauvegarde) |

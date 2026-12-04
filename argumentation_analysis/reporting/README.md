@@ -72,8 +72,8 @@ paquet / fichiers de test) :
 
 Développement des porteurs de sens :
 
-- **`models.py` — la seule convention partagée du paquet.** `ReportMetadata` (`models.py:15`)
-  et `ReportConfiguration` (`models.py:28`) sont le vocabulaire commun ; trois modules
+- **`models.py` — la seule convention partagée du paquet.** `ReportMetadata` (`models.py`)
+  et `ReportConfiguration` (`models.py`) sont le vocabulaire commun ; trois modules
   les importent. `document_assembler.py` en portait une **copie locale aux champs
   identiques** (`:22`) : elle a été retirée (#2143) au profit de l'import canonique
   (`document_assembler.py:21`). Il ne reste qu'une définition — c'était une duplication
@@ -113,7 +113,7 @@ occurrence) — les entrées sont **manuelles**.
 ## Amont / aval
 
 **Amont.** `argumentation_analysis/core/shared_state.py` — `UnifiedAnalysisState`
-porte **deux** `get_state_snapshot` (`shared_state.py:405` et `:1660`) ; c'est le
+porte **deux** `get_state_snapshot` (`shared_state.py` et `:1660`) ; c'est le
 contrat que `multi_format_exporter` consomme par duck-typing. Le bundle amont réel
 est `outputs/scda_audit/` (JSON), **gitignoré** (`.gitignore:171` `outputs/`).
 
@@ -184,7 +184,7 @@ ligne 2 = `arg_1,<scrubbed>` — identifiants opaques, valeur neutralisée.
 n'y a **aucune fonction de relecture** dans les 16 modules (les seules lectures sont
 `yaml` de config dans `data_collector.py:83,140`). Les lecteurs vivent dans
 `restitution/` (`renderer.py`, `appendix.py`, `readability_gate.py`) et dans
-`scripts/analysis/export_scda_state.py:33` (`_load_state`).
+`scripts/analysis/export_scda_state.py` (`_load_state`).
 
 ## Tests représentatifs
 

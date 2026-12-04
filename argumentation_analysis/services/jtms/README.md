@@ -35,7 +35,7 @@ fournit que la logique que ces consommateurs orchestrent.
 - Enregistrement service : `jtms_service` (`orchestration/registry_setup.py:177-186`)
   et `atms_service` (`registry_setup.py:192`) auprès de la `CapabilityRegistry`.
 - Invokers d'orchestration : `_invoke_jtms`
-  (`orchestration/invoke_callables.py:2236`) et `_invoke_atms`
+  (`orchestration/invoke_callables.py`) et `_invoke_atms`
   (`invoke_callables.py:2570`).
 
 ## Amont / aval
@@ -57,7 +57,7 @@ fournit que la logique que ces consommateurs orchestrent.
 
 | Famille | Statut | Preuve |
 |---|---|---|
-| `jtms_core` | **actif** | service `jtms_service` enregistré (`registry_setup.py:177`) + invoker production `_invoke_jtms` (`invoke_callables.py:2236`) |
+| `jtms_core` | **actif** | service `jtms_service` enregistré (`registry_setup.py:177`) + invoker production `_invoke_jtms` (`invoke_callables.py`) |
 | `atms_core` | **actif** | `plugins/atms_plugin.py:31`, `registry_setup.py:192`, `invoke_callables.py:2570`, `hypothesis_tracker.py:19` |
 | `extended_belief` | **actif** | 6 importeurs production : sherlock, watson, hub, `state_manager_plugin.py`, `phase_scoped_state.py`, `invoke_callables.py` |
 | `conflict_resolution` | **actif** | appelant production unique `conversational_orchestrator.py:2912-2915` (mode conversationnel) |

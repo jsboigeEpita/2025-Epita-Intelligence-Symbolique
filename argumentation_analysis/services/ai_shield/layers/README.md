@@ -13,9 +13,9 @@ presets et la politique `fail_open` vivent dans le parent
 
 | Composant | Fichier | Ce qu'il fait |
 |---|---|---|
-| `HeuristicLayer` | `heuristic.py:59` | scan regex/mots-clés à coût nul : injection (+0,4/match), biais (+0,3), manipulation (+0,5), motifs custom (+0,3), score plafonné à 1,0 |
-| `LLMValidatorLayer` | `llm_validator.py:30` | classification de sécurité par LLM (jailbreak, injection, biais, manipulation, ingénierie sociale) ; entrée plafonnée à 2000 caractères, `max_completion_tokens=200` ; **lève** quand l'analyse est impossible (`LLMValidatorUnavailable`, `:18`) |
-| `OutputFilterLayer` | `output_filter.py:55` | filtre de **sortie** LLM : fuites de prompt système (+0,5), identifiants (+0,6), PII (+0,3/match), chemins de fichiers (+0,2) |
+| `HeuristicLayer` | `heuristic.py` | scan regex/mots-clés à coût nul : injection (+0,4/match), biais (+0,3), manipulation (+0,5), motifs custom (+0,3), score plafonné à 1,0 |
+| `LLMValidatorLayer` | `llm_validator.py` | classification de sécurité par LLM (jailbreak, injection, biais, manipulation, ingénierie sociale) ; entrée plafonnée à 2000 caractères, `max_completion_tokens=200` ; **lève** quand l'analyse est impossible (`LLMValidatorUnavailable`, `:18`) |
+| `OutputFilterLayer` | `output_filter.py` | filtre de **sortie** LLM : fuites de prompt système (+0,5), identifiants (+0,6), PII (+0,3/match), chemins de fichiers (+0,2) |
 
 `__init__.py` ré-exporte les trois classes.
 
@@ -23,7 +23,7 @@ presets et la politique `fail_open` vivent dans le parent
 
 Aucun point d'entrée exécutable propre. La voie d'entrée unique est l'import
 par le compositeur parent : `../presets.py:12-17` importe les trois couches et
-`load_preset` (`presets.py:23`) les assemble :
+`load_preset` (`presets.py`) les assemble :
 
 | Preset | Couches | Lignes |
 |---|---|---|
@@ -55,7 +55,7 @@ exécution par `_invoke_ai_shield`
 
 | Famille | Statut | Preuve |
 |---|---|---|
-| `HeuristicLayer` | **actif** (opt-in) | composé dans les 3 presets le mobilisant (`presets.py:38,48-49,69-70`), exécution production `_invoke_ai_shield` (`invoke_callables.py:10369`) |
+| `HeuristicLayer` | **actif** (opt-in) | composé dans les 3 presets le mobilisant (`presets.py:38,48-49,69-70`), exécution production `_invoke_ai_shield` (`invoke_callables.py`) |
 | `LLMValidatorLayer` | **actif** (opt-in) | composé dans `advanced` et `strict` (`presets.py:49,70`) ; sans `api_key` il **lève** au lieu de rendre un score (`llm_validator.py:87-91`) — c'est la politique `fail_open` du `Shield` qui décide ensuite (#2095) |
 | `OutputFilterLayer` | **actif** (opt-in) | composé dans `advanced`, `output_only` et `strict` (`presets.py:50,58,71`) |
 
@@ -92,7 +92,7 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
 > ne décrivent plus l'état courant.
 >
 > - **Repli `score=0.0`** : la couche **lève** désormais. Sans clé →
->   `LLMValidatorUnavailable` (`llm_validator.py:87-91`) ; panne du provider →
+>   `LLMValidatorUnavailable` (`llm_validator.py`) ; panne du provider →
 >   l'exception d'origine remonte avec son type (aucun `except` dans la couche).
 >   C'est `Shield.validate_input` qui décide selon `fail_open`, et le nom de
 >   l'erreur est porté par `LayerResult.error_type` (`shield.py:32`).

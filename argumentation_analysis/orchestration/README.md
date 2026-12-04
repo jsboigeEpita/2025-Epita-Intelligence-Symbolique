@@ -19,7 +19,7 @@ d'intégration, sans la recopier.
 
 ### 1.1. Pipeline déclaratif (mode défaut)
 
-Le moteur est le **`WorkflowExecutor`** (`workflow_dsl.py:356` — exécute un
+Le moteur est le **`WorkflowExecutor`** (`workflow_dsl.py` — exécute un
 `WorkflowDefinition` en résolvant les capabilities via un `CapabilityRegistry` au moment
 de l'exécution). `unified_pipeline.py` expose `run_unified_analysis()` ; `workflows.py`
 définit **12 constructeurs** (`build_light/standard/full/iterative/nl_to_logic/

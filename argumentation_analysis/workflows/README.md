@@ -19,7 +19,7 @@ Bibliothèque de **définitions** : chaque fichier expose `build_X_workflow() ->
 | `formal_verification.py` | :55 | `run_formal_verification` :196 | **17** |
 | `comprehensive_analysis.py` | :55 | `run_comprehensive_analysis` :131 | 8 (LLM-only, `jvm_required: False` :126) |
 
-`__init__.py:12-56` ré-exporte les 16 symboles (`__all__` :47-56).
+`__init__.py` ré-exporte les 16 symboles (`__all__` :47-56).
 
 ## Points d'entrée valides
 

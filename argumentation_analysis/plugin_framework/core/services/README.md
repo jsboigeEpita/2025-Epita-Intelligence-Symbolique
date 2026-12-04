@@ -7,15 +7,15 @@ Parent : [`plugin_framework/core/README.md`](../README.md).
 
 N'est **pas** (trois homonymes à ne pas confondre) :
 
-- l'orchestration métier — `argumentation_analysis/agents/core/orchestration_service.py:41` est un autre `OrchestrationService` (singleton), importé par `api/main.py:4-5` ;
-- `argumentation_analysis/orchestration/service_manager.py:147` (`OrchestrationServiceManager`) ;
+- l'orchestration métier — `argumentation_analysis/agents/core/orchestration_service.py` est un autre `OrchestrationService` (singleton), importé par `api/main.py:4-5` ;
+- `argumentation_analysis/orchestration/service_manager.py` (`OrchestrationServiceManager`) ;
 - le chargeur de plugins — `core/plugin_loader.py` (dont les limites sont documentées ci-dessous).
 
 Contenu : `orchestration_service.py` seul (61 lignes), **sans `__init__.py`** (namespace package implicite).
 
 ## Composants publics
 
-`OrchestrationService` (`orchestration_service.py:8`) :
+`OrchestrationService` (`orchestration_service.py`) :
 
 - `__init__(plugin_registry: Dict[str, Any])` (:14) — dict {nom → instance} **fourni par l'appelant** (les mécanismes de découverte sont retirés, #2099 ; l'intégration le construit directement depuis les manifestes des fixtures) ;
 - `handle_request(request)` (:24) — routage par `request.mode` ;
@@ -45,7 +45,7 @@ Aucun — objet purement en mémoire (dict registre), n'écrit rien.
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentation_analysis/test_plugin_framework.py::TestOrchestrationService tests/integration/triage/test_workflow_execution.py -v
 ```
 
-- `TestOrchestrationService` (`test_plugin_framework.py:465`, 9 tests) — routing, erreurs registre/capacité, cibles malformées, exceptions plugin ;- intégration (`test_workflow_execution.py`, registre construit directement) — chaîne réelle avec plugins factices.
+- `TestOrchestrationService` (`test_plugin_framework.py`, 9 tests) — routing, erreurs registre/capacité, cibles malformées, exceptions plugin ;- intégration (`test_workflow_execution.py`, registre construit directement) — chaîne réelle avec plugins factices.
 
 ## Frères et parent
 

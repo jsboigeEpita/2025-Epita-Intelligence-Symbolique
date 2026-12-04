@@ -6,11 +6,11 @@ Un seul module : `volatile_agent_channel.py` (57 lignes) — `VolatileAgentChann
 
 ## Composants publics
 
-- `VolatileAgentChannel` (`volatile_agent_channel.py:17`) — unique symbole public.
+- `VolatileAgentChannel` (`volatile_agent_channel.py`) — unique symbole public.
 
 ## Points d'entrée valides
 
-Aucun direct. Unique consommateur : `ExtractAgent.create_channel()` (`agents/core/extract/extract_agent.py:265-267`), activé par la machinerie `AgentGroupChat` de SK en mode conversationnel. Chaîne d'entrée qui atteint ce code : mode hiérarchique `orchestration/hierarchical/operational/agent_registry.py:67` → `adapters/extract_agent_adapter.py:23,88`.
+Aucun direct. Unique consommateur : `ExtractAgent.create_channel()` (`agents/core/extract/extract_agent.py`), activé par la machinerie `AgentGroupChat` de SK en mode conversationnel. Chaîne d'entrée qui atteint ce code : mode hiérarchique `orchestration/hierarchical/operational/agent_registry.py:67` → `adapters/extract_agent_adapter.py:23,88`.
 
 ## Amont / aval
 

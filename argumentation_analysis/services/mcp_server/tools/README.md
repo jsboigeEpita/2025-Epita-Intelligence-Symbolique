@@ -20,15 +20,15 @@ qui définit les outils en closures sous `@mcp.tool()` :
 
 | Module | Outils définis |
 |---|---|
-| `workflow_tools.py:13` | `list_workflows` (:17, catalogue), `run_workflow` (:50, délègue à `run_unified_analysis`), `get_workflow_details` (:92, DAG + `validate()`) |
-| `conversation_tools.py:13` | `start_conversation` (:19), `continue_conversation` (:63, respecte `max_rounds` :87), `get_conversation_status` (:113) ; privé `_execute_round` (:149) via `WorkflowTurnStrategy` (:168-180) |
-| `capability_tools.py:13` | `list_capabilities` (:17), `invoke_capability` (:38 — `find_for_capability` :54 puis `provider.invoke` :67), `get_registry_summary` (:80) |
-| `specialized_tools.py:13` | `evaluate_quality` (:49, capacité `argument_quality`), `generate_counter_argument` (:61), `run_debate_analysis` (:75), `run_governance_analysis` (:89) — tous via `_invoke_by_capability` (:16-46) |
-| `_serialization.py:7` | `safe_serialize` — dataclass/enum/set → JSON ; seul helper partagé (importé par les 4 modules) |
+| `workflow_tools.py` | `list_workflows` (:17, catalogue), `run_workflow` (:50, délègue à `run_unified_analysis`), `get_workflow_details` (:92, DAG + `validate()`) |
+| `conversation_tools.py` | `start_conversation` (:19), `continue_conversation` (:63, respecte `max_rounds` :87), `get_conversation_status` (:113) ; privé `_execute_round` (:149) via `WorkflowTurnStrategy` (:168-180) |
+| `capability_tools.py` | `list_capabilities` (:17), `invoke_capability` (:38 — `find_for_capability` :54 puis `provider.invoke` :67), `get_registry_summary` (:80) |
+| `specialized_tools.py` | `evaluate_quality` (:49, capacité `argument_quality`), `generate_counter_argument` (:61), `run_debate_analysis` (:75), `run_governance_analysis` (:89) — tous via `_invoke_by_capability` (:16-46) |
+| `_serialization.py` | `safe_serialize` — dataclass/enum/set → JSON ; seul helper partagé (importé par les 4 modules) |
 
 ## Points d'entrée valides
 
-Unique importateur production : `../main.py:693-711` (`_register_v2_tools`,
+Unique importateur production : `../main.py` (`_register_v2_tools`,
 main.py:686), appelé depuis `MCPService.__init__` (main.py:130).
 L'enregistrement est **fail-silent par design** : main.py:714-715 avale toute
 exception (« V2 tools not registered ») pour préserver les 10 outils v1.
@@ -103,7 +103,7 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
   périmée — l'image Docker ne peut pas démarrer le serveur.~~ **Corrigé
   (#2096)** : chemin `argumentation_analysis/services/mcp_server/main.py`,
   env `projet-is` (environment.yml:1).
-- La docstring de `generate_counter_argument` (specialized_tools.py:64-65)
+- La docstring de `generate_counter_argument` (specialized_tools.py)
   liste des types de contre-argument qui ne correspondent à aucune des deux
   énumérations réelles (`agents/core/counter_argument/definitions.py:15-22,34-41`).
 - `run_mcp_tests.ps1:4` cible `tests/unit/services/test_mcp_server.py`,
