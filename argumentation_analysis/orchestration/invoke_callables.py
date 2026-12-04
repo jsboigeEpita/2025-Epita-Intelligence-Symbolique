@@ -8484,6 +8484,11 @@ async def _invoke_delp(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     queries = context.get("queries", [])
     criterion = context.get("criterion", "generalized_specificity")
     program_origin = "context" if program_text else None
+    # #3545 — the inventory ids each program line was derived from, one list
+    # per line. Only a translator-derived program has them: the join between
+    # a line and the unit it cites was consumed by the validator and written
+    # nowhere, so no recorded state could say which units a pair came from.
+    program_sources: List[List[str]] = []
     # #3546 (R1198 rework) — the units the translator derives from: an
     # explicit ``context["arguments"]`` first (a caller-supplied inventory),
     # else the SAME shared helper the PL/FOL/NTL arms use. The executor
@@ -8528,6 +8533,13 @@ async def _invoke_delp(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 program_text = outcome.relations["program_text"]
                 queries = queries or list(outcome.relations.get("queries", []))
                 program_origin = "translator"
+                _derived_sources = outcome.relations.get("sources")
+                if isinstance(_derived_sources, list):
+                    program_sources = [
+                        [s for s in group if isinstance(s, str)]
+                        for group in _derived_sources
+                        if isinstance(group, list)
+                    ]
                 logger.info(
                     "DeLP: translator-derived program (%d lines, %d queries).",
                     len(program_text.splitlines()),
@@ -8585,6 +8597,12 @@ async def _invoke_delp(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         if isinstance(result, dict):
             result.setdefault("program_origin", program_origin)
             result.setdefault("arguments_basis", dict(_delp_basis))
+            # #3545 — the join rides the payload, beside the program it
+            # explains. An outcome without sources (an older shape) adds no
+            # key: a reader tells "not derived here" from "derived, no
+            # source", and never reads an empty list as a measured zero.
+            if program_sources:
+                result.setdefault("program_sources", program_sources)
         return result
     except Exception as e:
         raise RuntimeError(

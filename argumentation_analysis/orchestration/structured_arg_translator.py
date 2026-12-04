@@ -1440,37 +1440,62 @@ def _delp_sources_valid(entry: Any, arg_by_id: Dict[str, str]) -> bool:
     return all(isinstance(s, str) and s in arg_by_id for s in source)
 
 
+def _delp_entry_sources(entry: Any) -> List[str]:
+    """The inventory ids an entry cites — the join a reader cannot rebuild.
+
+    The reply already carries them (the validator checks them against the
+    inventory); until #3545 they were consumed and dropped, so the join
+    between a program line and the unit it came from existed nowhere (#3545
+    item 94: the pair→unit count was not readable on the recorded states).
+    The ids are positional (``arg1..argN`` over the extract phase's
+    arguments) — no source text rides them.
+    """
+    source = entry.get("source", []) if isinstance(entry, dict) else []
+    if not isinstance(source, list):
+        return []
+    return [s for s in source if isinstance(s, str)]
+
+
 def _validate_delp_program(data: Any, arg_by_id: Dict[str, str]) -> Dict[str, Any]:
     """Filter the LLM's reply down to a whole, syntactically valid program.
 
-    Returns ``{"program_text": str, "queries": [str]}`` — empty dict when
-    nothing valid remains. Every line of ``program_text`` is a DeLP fact or
-    rule (``fact.`` / ``head <- body.`` / ``head -< body.``); every query is
-    a whole literal. An entry with a dangling source id is dropped, not
-    repaired (#1215: prose is never parsed as DeLP — and a fabricated
-    citation is not a program the run's units support).
+    Returns ``{"program_text": str, "queries": [str], "sources": [[str]]}`` —
+    empty dict when nothing valid remains. Every line of ``program_text`` is
+    a DeLP fact or rule (``fact.`` / ``head <- body.`` / ``head -< body.``);
+    every query is a whole literal. An entry with a dangling source id is
+    dropped, not repaired (#1215: prose is never parsed as DeLP — and a
+    fabricated citation is not a program the run's units support).
+
+    ``sources`` carries, for each line of ``program_text`` and in the order
+    of the lines, the inventory ids that line was derived from (#3545): the
+    join from a program line to the unit it cites is otherwise lost, and
+    with it the count of pairs a state actually supports.
     """
     if not isinstance(data, dict):
         return {}
     facts, strict, defeasible = [], [], []
+    fact_sources, strict_sources, defeasible_sources = [], [], []
     for entry in data.get("facts", []) or []:
         if not _delp_sources_valid(entry, arg_by_id):
             continue
         line = _delp_fact_line(entry)
         if line:
             facts.append(line)
+            fact_sources.append(_delp_entry_sources(entry))
     for entry in data.get("strict_rules", []) or []:
         if not _delp_sources_valid(entry, arg_by_id):
             continue
         line = _delp_rule_line(entry, "<-")
         if line:
             strict.append(line)
+            strict_sources.append(_delp_entry_sources(entry))
     for entry in data.get("defeasible_rules", []) or []:
         if not _delp_sources_valid(entry, arg_by_id):
             continue
         line = _delp_rule_line(entry, "-<")
         if line:
             defeasible.append(line)
+            defeasible_sources.append(_delp_entry_sources(entry))
     queries = [
         q.strip()
         for q in data.get("queries", []) or []
@@ -1480,6 +1505,8 @@ def _validate_delp_program(data: Any, arg_by_id: Dict[str, str]) -> Dict[str, An
         "program_text": "\n".join(facts + strict + defeasible),
         "queries": queries,
         "defeasible_count": len(defeasible),
+        # One list per program line, in the order of the lines.
+        "sources": fact_sources + strict_sources + defeasible_sources,
     }
 
 
@@ -1490,10 +1517,12 @@ async def translate_to_delp_program(
     contested queries from the text + arguments (#3546, asks 2-6).
 
     Returns a ``TranslationResult`` whose ``relations`` is
-    ``{"program_text": str, "queries": [str]}`` — the whole program, every
-    line syntactically valid DeLP, atoms opaque (no source text in an atom,
-    #1702). A program with no defeasible rule or no query cannot produce a
-    verdict, so it is not a program: ``CAUSE_NO_GENUINE_RELATIONS``.
+    ``{"program_text": str, "queries": [str], "sources": [[str]]}`` — the
+    whole program, every line syntactically valid DeLP, atoms opaque (no
+    source text in an atom, #1702), and per line the inventory ids it was
+    derived from (#3545). A program with no defeasible rule or no query
+    cannot produce a verdict, so it is not a program:
+    ``CAUSE_NO_GENUINE_RELATIONS``.
 
     #1215 stands: the DOCUMENT's prose is never handed to the DeLP parser —
     only this validated, atom-opaque program is.
