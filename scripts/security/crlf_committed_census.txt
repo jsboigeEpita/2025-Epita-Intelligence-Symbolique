@@ -11,9 +11,4 @@ docs/coursia_contrib/dev_tools.ipynb
 docs/coursia_contrib/privacy_mining.ipynb
 docs/coursia_contrib/restitution_evidential_roles.ipynb
 docs/coursia_contrib/richness_journey_synthetic_example.ipynb
-docs/reports/discourse_patterns/asymmetry_chart.svg
-docs/reports/discourse_patterns/heatmap_fallacies.svg
-docs/reports/discourse_patterns/spectrum_radar_unknown.svg
 examples/notebooks/spectacular_full_tour.ipynb
-libs/mcp/server/fastmcp.py
-libs/prover9/bin/test.in
