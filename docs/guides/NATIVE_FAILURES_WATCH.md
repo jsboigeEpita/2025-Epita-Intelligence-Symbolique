@@ -35,7 +35,7 @@ that is what `teardown_dumps` counts.
 ## #2080 — the executor-join hang (teardown watchdog)
 
 - **State on `main`**: instrument on `main`
-  (`scripts/dataset/run_corpus_batch.py:1071-1088`, `_arm_teardown_watchdog`,
+  (`scripts/dataset/run_corpus_batch.py`, `_arm_teardown_watchdog`,
   #3290) — a one-shot faulthandler dump, `exit=False`, `repeat=False`:
   observation only, nothing is killed, no timeout hides the hang.
 - **Reopen trigger**: #2080 comment 3 and the reopen trigger of its closing
