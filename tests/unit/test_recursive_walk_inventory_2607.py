@@ -91,6 +91,9 @@ ROOTS_BY_WALK = {
     ],
     "unit/docs/test_report_anchors_2258.py": ["DOCS (docs/)"],
     "unit/mocks/test_no_sysmodules_hijack_1891.py": ["MOCKS_DIR (tests/mocks/)"],
+    "unit/scripts/panel/test_act3_rerender_tag_3560.py": [
+        "self.dir (tmp_path synthetic cycle)"
+    ],
     "unit/scripts/test_extract_promising_versions_3827.py": ["out (tmp_path output)"],
     "unit/test_probe_walk_race_2607.py": ["tmp_path (stable synthetic tree)"],
 }
