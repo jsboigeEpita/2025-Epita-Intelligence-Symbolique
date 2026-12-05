@@ -84,8 +84,8 @@ uvicorn api.main:app --reload --port 8000
 | `DEBUG` | bool | `False` | `settings.py:127` |
 | `ENABLE_JVM` | bool | `True` | `settings.py:131` |
 | `USE_MOCK_LLM` | bool | `False` | `settings.py:132` |
-| `FASTAPI_HOST` | str | `127.0.0.1` | `interface_web/app.py:19` |
-| `FASTAPI_PORT` | str | `8095` | `interface_web/app.py:20` |
+| `FASTAPI_HOST` | str | `127.0.0.1` | `interface_web/app.py` |
+| `FASTAPI_PORT` | str | `8095` | `interface_web/app.py` |
 | `PORT` | str | `5003` | `interface_web/app.py:21` — Starlette proxy |
 | `FRONTEND_URL` | str | `http://127.0.0.1:3001` | `api/factory.py` — CORS |
 | `SHIELD_ENDPOINT_TOKEN` | str | None | `api/auth.py` — shared Shield and model-backed HTTP token, checked per request |

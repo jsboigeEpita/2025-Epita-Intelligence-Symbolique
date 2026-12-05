@@ -23,6 +23,13 @@ the three ``docs/`` classes are unchanged). 150 citations, on 139 lines of 28
 documents, lost their number: each line already named an identifier defined in
 the cited file. The other 658 citations of that family stay as they are.
 
+Lowered on 2026-12-04 by the (d) tranche of the ``docs/architecture/`` family:
+**651 lines over 94 files** -- 76 citations lost their number, on 63 lines of
+15 documents. Lowered on 2026-12-05 by the (d) tranche of the ``docs/guides/``
+family: **640 lines over 94 files** -- 14 citations lost their number, on 14
+lines of 4 documents. Same rule in both: the number goes only where the
+citing line already names an identifier defined in the cited file.
+
 The rule
 --------
 **No living document cites a code file by line number, outside the census of
@@ -86,8 +93,9 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # Measured on ``main`` ``9b7bf5086``: 796 cited lines in living documents.
 # Lowered on 2026-12-04 (#3794 item 91d): 711 after the README family,
 # 651 after the docs/architecture family.
+# Lowered on 2026-12-05 (#3794 item 91e): 640 after the docs/guides family.
 # The census never grows past this number.
-CENSUS_CEILING = 651
+CENSUS_CEILING = 640
 
 
 class GuardError(RuntimeError):

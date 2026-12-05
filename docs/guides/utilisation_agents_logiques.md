@@ -81,15 +81,15 @@ Les requêtes logiques permettent d'interroger un ensemble de croyances pour vé
 
 Le système d'agents logiques est composé des éléments suivants:
 
-1. **`BaseLogicAgent`**: Classe abstraite **unifiée** ([`argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py:159)) définissant l'interface commune à tous les agents logiques. Suite à un refactoring, elle intègre désormais à la fois les capacités de raisonnement formel et la logique d'orchestration de tâches (précédemment dans `AbstractLogicAgent`, qui a été supprimé).
+1. **`BaseLogicAgent`**: Classe abstraite **unifiée** ([`argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py)) définissant l'interface commune à tous les agents logiques. Suite à un refactoring, elle intègre désormais à la fois les capacités de raisonnement formel et la logique d'orchestration de tâches (précédemment dans `AbstractLogicAgent`, qui a été supprimé).
 2. **Agents spécifiques**: Implémentations concrètes héritant de `BaseLogicAgent`:
-   - [`PropositionalLogicAgent`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py:35): Pour la logique propositionnelle
+   - [`PropositionalLogicAgent`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py): Pour la logique propositionnelle
    - [`FirstOrderLogicAgent`](../../argumentation_analysis/agents/core/logic/fol_logic_agent.py:131): Pour la logique du premier ordre
-   - [`ModalLogicAgent`](../../argumentation_analysis/agents/core/logic/modal_logic_agent.py:138): Pour la logique modale
-3. **`LogicAgentFactory`**: Factory ([`argumentation_analysis/agents/core/logic/logic_factory.py`](../../argumentation_analysis/agents/core/logic/logic_factory.py:20)) pour créer les agents appropriés selon le type de logique.
+   - [`ModalLogicAgent`](../../argumentation_analysis/agents/core/logic/modal_logic_agent.py): Pour la logique modale
+3. **`LogicAgentFactory`**: Factory ([`argumentation_analysis/agents/core/logic/logic_factory.py`](../../argumentation_analysis/agents/core/logic/logic_factory.py)) pour créer les agents appropriés selon le type de logique.
 4. **`BeliefSet`**: Représentation des ensembles de croyances ([`argumentation_analysis/agents/core/logic/belief_set.py`](../../argumentation_analysis/agents/core/logic/belief_set.py)).
-5. **`TweetyBridge`**: Interface avec la bibliothèque TweetyProject pour le raisonnement logique ([`argumentation_analysis/agents/core/logic/tweety_bridge.py`](../../argumentation_analysis/agents/core/logic/tweety_bridge.py:24)).
-6. **`QueryExecutor`**: Exécuteur de requêtes logiques ([`argumentation_analysis/agents/core/logic/query_executor.py`](../../argumentation_analysis/agents/core/logic/query_executor.py:15)). Note: Ce composant offre une interface alternative pour exécuter des requêtes et n'est pas directement utilisé dans les exemples principaux de ce guide qui se concentrent sur les méthodes des agents eux-mêmes.
+5. **`TweetyBridge`**: Interface avec la bibliothèque TweetyProject pour le raisonnement logique ([`argumentation_analysis/agents/core/logic/tweety_bridge.py`](../../argumentation_analysis/agents/core/logic/tweety_bridge.py)).
+6. **`QueryExecutor`**: Exécuteur de requêtes logiques ([`argumentation_analysis/agents/core/logic/query_executor.py`](../../argumentation_analysis/agents/core/logic/query_executor.py)). Note: Ce composant offre une interface alternative pour exécuter des requêtes et n'est pas directement utilisé dans les exemples principaux de ce guide qui se concentrent sur les méthodes des agents eux-mêmes.
 
 ### Flux de travail
 
