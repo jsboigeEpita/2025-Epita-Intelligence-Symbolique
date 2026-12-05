@@ -1,0 +1,201 @@
+"""#3545 (item 109) — Acte III states the DeLP derivation's FOL coverage, line by line.
+
+The defect this closes
+----------------------
+#3855 joined the DeLP program to the unit population and to the FOL formulas,
+and measured the coverage — the census printed it. No act said it: the DeLP
+verdicts say what the dialectic DECIDED, never which rule lines rest on units
+the first-order translator formalised. The join existed in a report and
+reached no reader.
+
+What the witness holds
+----------------------
+* one statement per RULE line, in #3855's own vocabulary — ``all``, ``some``,
+  ``none``, ``unjoined``, ``unsourced``, and the strict control's
+  ``partial_join`` — never a seventh word, never one name read as another;
+* the coverage is the LINE's: a line's premises and conclusion share one
+  source list (#3845), so a per-literal split would be invented;
+* counts only — line numbers, unit counts, the closed words. No unit text, no
+  formula, no program text reaches the statement;
+* an honest absence: no program or no rule line yields no statement at all,
+  never a coverage of zero;
+* the mutation control: remove the FOL formula sources and the verdict moves
+  from ``all`` to ``none``;
+* the prompt renders the statement in the presence block.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any, Dict, List
+
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    _collect_structured_arg_findings,
+    _delp_fol_coverage_finding,
+    build_act3_evidence,
+    build_act3_prompt,
+)
+
+_LABEL = "la couverture du premier ordre sur la dérivation défaisable"
+
+#: Six rule lines, one per coverage class of #3855.
+_PROGRAM = "\n".join(
+    [
+        "p(a) <- q(b).",  # 1: all   — arg1 reaches u1, formalised
+        "p(a) -< q(b).",  # 2: some  — arg1 + arg3 reach u1/u3, u3 not formalised
+        "p(a) -< q(b).",  # 3: none  — arg3 reaches u3 only, not formalised
+        "p(a) <- q(b).",  # 4: unjoined — arg4 reaches no unit
+        "p(a) -< q(b).",  # 5: unsourced
+        "p(a) -< q(b).",  # 6: partial_join under the strict control
+    ]
+)
+
+
+def _state(
+    program_sources: Any = None,
+    fol_sources: Any = None,
+    program: str = _PROGRAM,
+) -> Dict[str, Any]:
+    """A recorded state shaped like c23, with no corpus in it."""
+    if program_sources is None:
+        program_sources = [["arg1"], ["arg1", "arg3"], ["arg3"], ["arg4"], [], ["arg5"]]
+    if fol_sources is None:
+        fol_sources = [["u1"], ["u2"]]
+    return {
+        "identified_arguments": {
+            "u1": "alpha beta gamma",
+            "u2": "delta epsilon",
+            "u3": "zeta eta theta",
+            "u4": "shared quote one",
+            "u5": "shared quote two",
+        },
+        "argument_provenance": {
+            "u1": {"producer": "llm_extract", "source_quote": "alpha beta"},
+            "u2": {"producer": "llm_extract", "source_quote": "delta epsilon"},
+            "u3": {"producer": "llm_extract", "source_quote": "zeta eta"},
+            "u4": {"producer": "llm_extract", "source_quote": "shared quote"},
+            "u5": {"producer": "llm_extract", "source_quote": "shared quote"},
+        },
+        "formal_synthesis_reports": [
+            {
+                "phase_results": {
+                    "extract": {
+                        "arguments": [
+                            {"text": "alpha beta gamma", "source_quote": "alpha beta"},
+                            {"text": "delta epsilon", "source_quote": "delta epsilon"},
+                            {"text": "zeta eta theta", "source_quote": "zeta eta"},
+                            {"text": "nowhere at all", "source_quote": "nowhere"},
+                            {
+                                "text": "shared quote one",
+                                "source_quote": "shared quote",
+                            },
+                        ]
+                    },
+                    "delp_reasoning": {
+                        "program": program,
+                        "program_sources": program_sources,
+                        "query_results": [],
+                    },
+                }
+            }
+        ],
+        "fol_analysis_results": [
+            {
+                "formulas": ["p(alpha)", "q(delta)"],
+                "formula_sources": fol_sources,
+            }
+        ],
+    }
+
+
+class TestTheSixNames:
+    def test_every_line_states_its_coverage_in_w3855s_own_words(self) -> None:
+        finding = _delp_fol_coverage_finding(_state())
+        assert finding is not None
+        for name in ("all", "some", "none", "unjoined", "unsourced", "partial_join"):
+            assert f"« {name} »" in finding.statement, name
+
+    def test_one_segment_per_rule_line(self) -> None:
+        finding = _delp_fol_coverage_finding(_state())
+        assert finding is not None
+        strict = finding.statement.count("(règle stricte)")
+        defeasible = finding.statement.count("(règle défaisable)")
+        assert strict + defeasible == 6
+
+    def test_a_fact_is_not_a_pair(self) -> None:
+        """A program of facts alone carries no rule line — honest absence."""
+        program = "p(a).\nq(b).\n"
+        assert (
+            _delp_fol_coverage_finding(
+                _state(program=program, program_sources=[[], []])
+            )
+            is None
+        )
+
+    def test_no_program_yields_no_statement(self) -> None:
+        assert (
+            _delp_fol_coverage_finding(_state(program="", program_sources=[])) is None
+        )
+
+    def test_the_line_counts_its_covered_units(self) -> None:
+        finding = _delp_fol_coverage_finding(_state())
+        assert finding is not None
+        assert "« all », toutes ses unités sont formalisées : 1/1" in finding.statement
+        assert (
+            "« some », certaines de ses unités sont formalisées : 1/2"
+            in finding.statement
+        )
+
+
+class TestMutationControl:
+    def test_removing_the_formula_sources_moves_all_to_none(self) -> None:
+        before = _delp_fol_coverage_finding(_state())
+        after = _delp_fol_coverage_finding(_state(fol_sources=[]))
+        assert before is not None and after is not None
+        first_before = before.statement.split(" ; ")[0]
+        first_after = after.statement.split(" ; ")[0]
+        assert "« all »" in first_before
+        assert "« none »" in first_after
+        assert first_before != first_after
+
+
+class TestPrivacy:
+    def test_no_unit_text_no_formula_no_program_text(self) -> None:
+        finding = _delp_fol_coverage_finding(_state())
+        assert finding is not None
+        for content in (
+            "alpha beta",
+            "delta epsilon",
+            "zeta eta",
+            "shared quote one",
+            "p(alpha)",
+            "q(delta)",
+            "p(a) <- q(b)",
+        ):
+            assert content not in finding.statement
+
+
+class TestWiring:
+    def test_the_collector_carries_it(self) -> None:
+        findings = _collect_structured_arg_findings(_state())
+        assert [f.label for f in findings] == [_LABEL]
+        assert findings[0].capability == "fol_reasoning"
+
+    def test_the_prompt_renders_it_in_the_presence_block(self) -> None:
+        """Through the collector and the evidence: the block the writer reads."""
+        evidence = build_act3_evidence(SimpleNamespace(**_state()))
+        prompt = build_act3_prompt(evidence)
+        assert _LABEL in prompt
+        assert "« unjoined », ses sources ne rejoignent aucune unité" in prompt
+
+    def test_the_state_object_reads_the_same_leaves(self) -> None:
+        """The orchestrator hands the state object; the reader takes four leaves."""
+        raw = _state()
+        finding = _delp_fol_coverage_finding(SimpleNamespace(**raw))
+        assert finding is not None
+        assert "« partial_join »" in finding.statement
+
+    def test_the_statement_is_deterministic(self) -> None:
+        first = _delp_fol_coverage_finding(_state())
+        second = _delp_fol_coverage_finding(_state())
+        assert first == second

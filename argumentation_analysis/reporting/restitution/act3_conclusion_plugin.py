@@ -57,6 +57,17 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.orchestration.delp_derivation import (  # #3545
+    COVER_ALL,
+    COVER_NONE,
+    COVER_PARTIAL_JOIN,
+    COVER_SOME,
+    COVER_UNJOINED,
+    COVER_UNSOURCED,
+    KIND_RULE,
+    read_delp_record,
+)
+
 from .figure_scales import score_with_scale  # #3394
 from .formal_derivation import fol_inference_sentence  # #3545 — act sentence
 from .arena_record import (  # #3073: shared arena record with act1
@@ -293,6 +304,10 @@ _WEIGHTED_DIST_ATTACK_CAP = 8  # max attacks sampled for the weight distribution
 # #2952 sites 1a-3 (DeLP / EAF / ADF) — same prompt-budget discipline as above.
 _DELP_VERDICT_CAP = 3  # max named dialectical verdicts (warranted/defeated)
 _FOL_INFERENCE_CAP = 3  # max named entailment verdicts (#3545, mirrors DeLP)
+# #3545 (item 109) — max DeLP rule lines whose FOL coverage is named. The
+# coverage is the LINE's (``program_sources`` is one list per line, #3845):
+# splitting it per literal would invent a fact the record does not carry.
+_DELP_COVERAGE_LINES_CAP = 6
 _EAF_DIVERGENCE_CAP = 3  # max named agent-pair belief divergences
 _ADF_UNDECIDED_CAP = 3  # max named three-valued undecided statements
 # #2952 site 3 — assignments inside a Tweety ``str(interp)`` rendering
@@ -2592,6 +2607,105 @@ def _fol_entailment_finding(state: Any) -> Optional[StructuredArgFinding]:
     )
 
 
+#: #3545 (item 109) — the six names of #3855's coverage vocabulary, in prose.
+#: The names are #3855's own (``COVER_*``): this map only says what each one
+#: means for a reader, so the sentence can be read without the census. No
+#: seventh word is invented, and none of the six is read as another.
+_DELP_COVERAGE_PROSE: Dict[str, str] = {
+    COVER_ALL: "toutes ses unités sont formalisées",
+    COVER_SOME: "certaines de ses unités sont formalisées",
+    COVER_NONE: "aucune de ses unités n'est formalisée",
+    COVER_UNJOINED: "ses sources ne rejoignent aucune unité",
+    COVER_UNSOURCED: "la ligne ne porte aucune source",
+    COVER_PARTIAL_JOIN: "une source rejoint plusieurs unités, ou aucune",
+}
+
+
+#: #3545 (item 109) — the presence-block label of the derivation join. Named
+#: once: the replay that measures the block reads it, and a reader searching
+#: the prompt for it must find the same words the projector wrote.
+_DELP_COVERAGE_LABEL = "la couverture du premier ordre sur la dérivation défaisable"
+
+
+def _derivation_state_view(state: Any) -> Mapping[str, Any]:
+    """The four leaves the DeLP derivation reads, as the reader wants them.
+
+    :func:`delp_derivation.read_delp_record` speaks the recorded state's own
+    shape (a mapping). The orchestrator hands this module a state object. The
+    view takes exactly the four leaves the reader consumes — no more, so a
+    leaf the state does not carry stays absent instead of reading as empty.
+    """
+    if isinstance(state, dict):
+        return state
+    return {
+        "formal_synthesis_reports": getattr(state, "formal_synthesis_reports", None),
+        "identified_arguments": getattr(state, "identified_arguments", None),
+        "argument_provenance": getattr(state, "argument_provenance", None),
+        "fol_analysis_results": getattr(state, "fol_analysis_results", None),
+    }
+
+
+def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
+    """Project the DeLP derivation's FOL coverage, line by line (#3545).
+
+    The derivation is the one #3855 reads (``orchestration.delp_derivation``):
+    one line per PROGRAM LINE, the units its recorded sources reach, and the
+    FOL translator's coverage of those units. Before this projector the
+    coverage was measured — the census prints it — and no act said it: the
+    DeLP verdicts say what the dialectic decided, never which rule lines rest
+    on units the first-order translator formalised.
+
+    The singular fact is the JOIN itself, and each line states it with
+    #3855's own name: ``all`` (every unit of the line is formalised),
+    ``some``, ``none``, ``unjoined`` (its sources reach no unit),
+    ``unsourced`` (the line carries no source), and the stricter control's
+    ``partial_join`` (a source that rejoins several units, or none) — named
+    beside the line whenever the two joins disagree, because the record join
+    and the provenance join are not nested (#3545, R1270).
+
+    Counts only: line numbers, unit counts, the closed coverage words. No
+    unit text, no formula, no program text, no atom ever reaches ``statement``
+    — the reader gets what was established, not the corpus.
+
+    Returns ``None`` when the state carries no DeLP program, or no RULE line
+    (a program of facts alone has no pair to cover): an empty derivation is
+    an honest absence, never a coverage of zero.
+    """
+    record = read_delp_record(_derivation_state_view(state))
+    rules = [d for d in record.derivations if d.kind == KIND_RULE]
+    if not rules:
+        return None
+    segments: List[str] = []
+    for derivation in rules[:_DELP_COVERAGE_LINES_CAP]:
+        kind = "règle stricte" if derivation.arrow == "<-" else "règle défaisable"
+        prose = _DELP_COVERAGE_PROSE[derivation.coverage]
+        counts = ""
+        if derivation.coverage in (COVER_ALL, COVER_SOME, COVER_NONE):
+            counts = f" : {len(derivation.fol_units)}/{len(derivation.units)}"
+        segment = (
+            f"ligne {derivation.line + 1} ({kind}) — « {derivation.coverage} », "
+            f"{prose}{counts}"
+        )
+        if derivation.coverage_exact != derivation.coverage:
+            segment += (
+                f" ; jointure stricte « {derivation.coverage_exact} » "
+                f"({_DELP_COVERAGE_PROSE[derivation.coverage_exact]})"
+            )
+        segments.append(segment)
+    over = ""
+    if len(rules) > _DELP_COVERAGE_LINES_CAP:
+        over = f" (sur {len(rules)} lignes de règle)"
+    return StructuredArgFinding(
+        capability="fol_reasoning",
+        label=_DELP_COVERAGE_LABEL,
+        statement=(
+            "chaque ligne de règle et les unités qu'elle cite : "
+            + " ; ".join(segments)
+            + over
+        ),
+    )
+
+
 def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the dialectical VERDICTS — what DeLP decided (#2952 site 1b).
 
@@ -3151,6 +3265,10 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
         # directed conclusion query, decided unit by unit. Same contract —
         # ``None`` when nothing was decided (honest absence, #2447).
         _fol_entailment_finding,
+        # #3545 (item 109) — the derivation's own join: per DeLP rule line,
+        # whether the FOL translator formalised the units that line cites.
+        # #3855 measured it; before this projector no act said it.
+        _delp_fol_coverage_finding,
     ):
         finding = projector(state)
         if finding is None or finding.capability in degraded:

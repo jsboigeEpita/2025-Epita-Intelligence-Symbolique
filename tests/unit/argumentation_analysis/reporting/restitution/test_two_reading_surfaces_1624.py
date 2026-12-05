@@ -49,8 +49,10 @@ substitutions, each killing a different set:
 * **Sub D** — declare ``arg_structuree`` a plain ``"prose"`` dimension instead
   of ``"failure_only"``: kills exactly one test, the fourth-case guard. Nothing
   else can see that mislabel, which is why it has its own assertion.
-* **Sub E** — declare ``synthese_formelle`` mobilised: kills the
-  declaration/AST agreement and the "present but unread" state (2).
+* **Sub E** — declare ``synthese_formelle`` unmobilised again (its pre-#3545
+  cell): the AST reads ``formal_synthesis_reports`` (Acte III joins the
+  recorded DeLP derivation, #3545 item 109), so the declaration/AST agreement
+  and the "present but unread" assertion fail (2).
 * **Sub F** — make ``_mobilisation_notes`` return ``"mobilisée"``
   unconditionally: kills 6, i.e. every assertion about the column's content.
   A constant column is the degenerate case the whole class exists to exclude.
@@ -203,6 +205,13 @@ PROSE_BASELINE = frozenset(
         "debate_transcripts",
         "dung_frameworks",
         "fol_analysis_results",
+        # #3545 (item 109) — ``build_act3_evidence`` joins the DeLP derivation
+        # RECORDED in the report's phase results to the FOL formulas, per rule
+        # line. The report's own summary prose stays unread (that is what the
+        # ``synthese_formelle`` row keeps saying); the container is now read by
+        # the prose surface, so the baseline must record it — the point of this
+        # guard is that a new state read is never silent.
+        "formal_synthesis_reports",
         "governance_decisions",
         "identified_arguments",
         "identified_fallacies",
@@ -280,8 +289,12 @@ PROSE_BASELINE = frozenset(
 ANNEXE_ONLY = frozenset(
     {
         "final_conclusion",
-        "formal_synthesis_reports",
         "narrative_synthesis",
+        # ``formal_synthesis_reports`` left this set in #3545 (item 109): Acte
+        # III now joins the DeLP derivation recorded in the report's phase
+        # results, so the key moves to the intersection (PROSE_BASELINE ∩
+        # _STATE_KEYS). The ``synthese_formelle`` row keeps attesting that the
+        # report's SUMMARY prose is not mobilised.
         # ``restitution_acts_degraded`` joined in #2046: the appendix's
         # fabrication-notes section archives the pipeline's self-diagnosis
         # motifs there; the prose modules never read the key (the reader-side
@@ -451,8 +464,14 @@ class TestTheThreeStatesAreDistinguishable:
 
     def test_present_but_not_mobilised_says_so(self) -> None:
         notes = _mobilisation_notes(_full_state())
-        assert "non mobilisée" in notes["synthese_formelle"]
+        # ``synthese_narrative`` is the dimension still attested and never read.
         assert "non mobilisée" in notes["synthese_narrative"]
+        # #3545 — ``synthese_formelle`` left that state: Acte III now reads the
+        # DeLP derivation the report records, and the row names that act while
+        # still refusing to claim the summary prose is read.
+        assert notes["synthese_formelle"].startswith("mobilisée")
+        assert "acte III" in notes["synthese_formelle"]
+        assert "pas le résumé" in notes["synthese_formelle"]
 
     def test_failure_only_is_not_rendered_as_plain_mobilisation(self) -> None:
         # The fourth case: ``structured_arg_status`` reaches the conclusion
