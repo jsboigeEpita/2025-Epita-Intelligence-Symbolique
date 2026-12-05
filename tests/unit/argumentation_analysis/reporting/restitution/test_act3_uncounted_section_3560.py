@@ -373,12 +373,21 @@ class TestTheProducersOwnWords:
 
         assert _refusal_note(1, 2) == (
             "(1 constat sur 2 n'est pas recopié : tel qu'il est formulé, "
-            "il ne se lit pas en prose.)"
+            "il ne se lit pas en prose ; il vit en annexe.)"
         )
         assert _refusal_note(3, 6) == (
             "(3 constats sur 6 ne sont pas recopiés : tels qu'ils sont "
-            "formulés, ils ne se lisent pas en prose.)"
+            "formulés, ils ne se lisent pas en prose ; ils vivent en annexe.)"
         )
+
+    def test_the_note_points_at_the_annex(self) -> None:
+        """The counted are not dropped: the note says where they live."""
+        from argumentation_analysis.reporting.restitution.act3_render_contract import (
+            _refusal_note,
+        )
+
+        assert "annexe" in _refusal_note(1, 2)
+        assert "annexe" in _refusal_note(3, 6)
 
     def test_the_heading_and_the_lead_are_gate_clean(self) -> None:
         gate = readability_gate.ReadabilityGate()

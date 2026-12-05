@@ -19,7 +19,11 @@ Per document — labelled ``d<N>`` by position, never an identifier:
   that no act quotes a statement verbatim — nothing about treatment (64b's
   probes were classed an unproven instrument). « After » holds by
   construction: the section copies what it carries;
-* the act's length and its §4 gate verdict, before and after.
+* the act's length and its §4 gate verdict, before and after;
+* the annex (item 108): how many refused findings it prints — read on the
+  rendered fold, which must print exactly what the act's note counts — how
+  many stand there without a surface (the finding's exact line, under its
+  frame's title), and how many annexes no note of the act points to.
 
 Exit code ``2`` when no act was loaded: a zero is not a measure.
 
@@ -30,8 +34,6 @@ Usage: python scripts/panel/act3_uncounted_section_replay.py <cycle>/states
 
 from __future__ import annotations
 
-import hashlib
-import subprocess
 import sys
 from collections import Counter
 from dataclasses import dataclass, field
@@ -43,19 +45,24 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.panel._common import docs_in, load_state  # noqa: E402
+from scripts.panel._common import docs_in, load_state, render_provenance  # noqa: E402
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
     build_act3_evidence,
 )
+from argumentation_analysis.reporting.restitution.act3_refused_annex import (  # noqa: E402
+    render_refused_annex,
+)
 from argumentation_analysis.reporting.restitution.act3_render_contract import (  # noqa: E402
     UNCOUNTED_SECTION_HEADING,
+    RefusedFinding,
     _one_line,
     apply_act3_render_contract,
+    read_act3_refusal_note,
     read_act3_render_contract,
     render_act3_count_line,
     render_act3_uncounted_section,
-    uncounted_section_reading,
+    uncounted_section_plan,
 )
 from argumentation_analysis.reporting.restitution.readability_gate import (  # noqa: E402
     ReadabilityGate,
@@ -91,10 +98,51 @@ class Row:
     verdict: Tuple[str, str, str, str] = ("", "", "", "")
     verdict_changed: bool = False
     section_consistent: bool = True
+    #: The annex (item 108): findings printed, the fold's size, and findings
+    #: whose line the annex does not hold. ``note_left`` is what the act's
+    #: note counts (``-1``: the act carries no note); ``unpointed``: refused
+    #: findings, and no note of the act to point at their annex.
+    annexed: int = 0
+    annex_chars: int = 0
+    without_surface: int = 0
+    annex_consistent: bool = True
+    note_left: int = -1
+    unpointed: bool = False
 
 
 def _flat(text: str) -> str:
     return " ".join(text.split())
+
+
+def _annex_line(item: RefusedFinding) -> str:
+    """The line the annex prints for a refused finding — read, not assumed."""
+    return f"- *({item.klass})* — {item.statement}"
+
+
+def _has_surface(annex: str, item: RefusedFinding) -> bool:
+    """Whether the annex prints the finding under its frame's title: its
+    exact line, after that title and before the next frame begins."""
+    lines = annex.splitlines()
+    title = f"#### {item.frame}"
+    at = lines.index(title) if title in lines else -1
+    if at < 0:
+        return False
+    following = len(lines)
+    for rank in range(at + 1, len(lines)):
+        if lines[rank].startswith("#### "):
+            following = rank
+            break
+    return _annex_line(item) in lines[at + 1 : following]
+
+
+def _annex_counts(annex: str) -> Tuple[int, int]:
+    """What the rendered annex holds, read on its text: its finding lines
+    and its frame titles."""
+    lines = annex.splitlines()
+    return (
+        sum(1 for line in lines if line.startswith("- *(")),
+        sum(1 for line in lines if line.startswith("#### ")),
+    )
 
 
 def replay_one(raw: Dict[str, Any], label: str) -> Row:
@@ -113,7 +161,10 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
         fidelity = FIDELITY_FAILED
 
     after, _motif = apply_act3_render_contract(recorded, evidence)
-    carried, refused = uncounted_section_reading(reading, evidence, recorded)
+    # One plan feeds the act's section and the annex: the carried statements
+    # and the refused findings are read together, never from two readings.
+    carried, items = uncounted_section_plan(recorded, evidence)
+    refused = dict(Counter(item.klass for item in items))
     silent = {lens.capability for lens in reading.silent}
     uncounted = [
         finding
@@ -176,6 +227,27 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
         != render_act3_uncounted_section(carried, refused)
     ):
         row.section_consistent = False
+
+    # The annex (item 108), read on its rendered text. Four controls: the
+    # fold prints exactly as many findings as the act's note counts (no
+    # dump), one title per frame, every refused finding has its line — under
+    # its frame's title, with its class, verbatim — and the act says where
+    # they live. A note can be absent only when the section stayed out
+    # (nothing carried): said, not repaired — the act does not change.
+    annex = render_refused_annex(items)
+    printed, titles = _annex_counts(annex)
+    row.annexed = printed
+    row.annex_chars = len(annex)
+    row.without_surface = sum(1 for item in items if not _has_surface(annex, item))
+    note = read_act3_refusal_note(after)
+    row.note_left = note[0] if note else -1
+    row.unpointed = bool(items) and note is None
+    if printed != len(items) or titles != len({item.frame for item in items}):
+        row.annex_consistent = False
+    if note is not None and note[0] != len(items):
+        row.annex_consistent = False
+    if bool(items) != bool(annex):
+        row.annex_consistent = False
     return row
 
 
@@ -198,11 +270,14 @@ def render_row(row: Row) -> str:
         f"{row.label} | fidelity {row.fidelity} | uncounted {row.uncounted} | "
         f"carried {row.carried} ({carried or 'none'}) | "
         f"refused {refused} ({refused_detail or 'none'}) | "
+        f"annex {row.annexed} (sans surface {row.without_surface}"
+        f"{', sans note' if row.unpointed else ''}) | "
         f"statements in the act {row.statements_before} -> {row.statements_after} | "
         f"pairs {row.pairs_before}/{row.pairs} -> {row.pairs_after}/{row.pairs} | "
         f"act {row.chars_before} -> {row.chars_after}{growth} | "
         f"gate {band_before}/{reasons_before} -> {band_after}/{reasons_after}"
         f"{'' if row.section_consistent else ' | SECTION INCONSISTENT'}"
+        f"{'' if row.annex_consistent else ' | ANNEX INCONSISTENT'}"
     )
 
 
@@ -238,6 +313,10 @@ def summarise(rows: List[Row]) -> List[str]:
             if refused
             else ""
         ),
+        f"refused findings printed in the annex: "
+        f"{sum(row.annexed for row in living)} of {sum(refused.values())} | "
+        f"without a surface: {sum(row.without_surface for row in living)} | "
+        f"annex chars: {sum(row.annex_chars for row in living)}",
         f"statements in the act: {sum(row.statements_before for row in living)} -> "
         f"{sum(row.statements_after for row in living)}",
         f"document-lens pairs with a statement in the act: "
@@ -249,6 +328,10 @@ def summarise(rows: List[Row]) -> List[str]:
         + (" ; ".join(f"{name} : {n}" for name, n in sorted(bands.items())) or "none"),
         "sections inconsistent with their reading: "
         f"{sum(1 for row in living if not row.section_consistent)}",
+        "annexes inconsistent with what the act counts: "
+        f"{sum(1 for row in living if not row.annex_consistent)}",
+        "annexes no note of the act points to: "
+        f"{sum(1 for row in living if row.unpointed)}",
         "per lens — uncounted | carried | refused: "
         + (
             " ; ".join(
@@ -260,38 +343,6 @@ def summarise(rows: List[Row]) -> List[str]:
     ]
 
 
-def _git(*args: str) -> Optional[str]:
-    """One read-only git query, ``None`` when git is absent or fails."""
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(ROOT), *args],
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return done.stdout.strip() if done.returncode == 0 else None
-
-
-def _provenance(states: Path, loaded: int) -> str:
-    """The header a render convention asks of a report a pull request quotes
-    (#2353): which code, which command, how many states. A path, two shas,
-    two counts — nothing corpus-derived; the digest is cut to twelve
-    characters, as a fingerprint is quoted on an indexed surface."""
-    status = _git("status", "--porcelain")
-    dirty = "unknown" if status is None else ("true" if status else "false")
-    digest = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
-    return (
-        f"provenance: python scripts/panel/{Path(__file__).name} {states} | "
-        f"head={_git('rev-parse', '--short', 'HEAD') or 'unknown'} | "
-        f"dirty={dirty} | instrument_sha256={digest} | "
-        f"states dirs={int(states.is_dir())} | state files loaded={loaded} | "
-        f"model calls: 0 (the replay makes none)"
-    )
-
-
 def main(argv: Optional[List[str]] = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) != 1:
@@ -300,12 +351,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
         return 2
     states = Path(args[0])
+    docs = docs_in(states) if states.is_dir() else []
+    print(
+        render_provenance(
+            Path(__file__).resolve(),
+            args,
+            directories=[states] if states.is_dir() else [],
+            loaded=len(docs),
+        )
+    )
     if not states.is_dir():
-        print(_provenance(states, 0))
         print(f"not a directory: {states} — nothing was measured")
         return 2
-    docs = docs_in(states)
-    print(_provenance(states, len(docs)))
     rows = [
         replay_one(load_state(states, doc), f"d{index}")
         for index, doc in enumerate(docs)
