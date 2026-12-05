@@ -18,7 +18,7 @@ change, so that "the judge is another family" is never quietly assumed.
 
 from __future__ import annotations
 
-from typing import Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 from argumentation_analysis.services.model_prices import bare_model_id
 
@@ -50,6 +50,34 @@ class UnknownModelFamily(ValueError):
     """The id carries no known family — refusing beats guessing (#3375)."""
 
 
+def _family_of(normalised: str) -> Optional[str]:
+    """The family of an already-normalised id, or ``None`` when it has none.
+
+    Longest prefix first — sorted HERE, not trusted from the table's
+    declaration order, so adding ``x-`` above ``x-long-`` cannot silently
+    shadow the longer row.
+    """
+    for prefix, family in sorted(
+        _FAMILY_PREFIXES, key=lambda row: len(row[0]), reverse=True
+    ):
+        if normalised.startswith(prefix):
+            return family
+    return None
+
+
+def _routed_model(normalised: str) -> str:
+    """The model a routed id names — ``cx@gpt-6-luna`` → ``gpt-6-luna``.
+
+    A claudish route id (#3852) is ``<route>@<model>``: the route is a seat,
+    not a model, so the family is the one of the model it names. Only for an
+    id that does not resolve whole: a version suffix
+    (``claude-3-5-sonnet@20240620``, the Vertex form) resolves as itself, so
+    its ``@`` is never read as a route.
+    """
+    _, separator, tail = normalised.partition("@")
+    return tail if separator and tail else ""
+
+
 def model_family(model_id: str) -> str:
     """Return the family of ``model_id``, or raise ``UnknownModelFamily``.
 
@@ -58,6 +86,12 @@ def model_family(model_id: str) -> str:
     A routed id (``openai/gpt-5.6-luna``, the form OpenRouter records) is read
     through the price table's own ``bare_model_id``, so the family and the
     price of one call are read from one key and cannot disagree.
+
+    A claudish route id (#3852) — ``cx@gpt-6-luna`` — names its model after
+    the ``@``: the route is read past only when the id does not resolve whole,
+    and the family then is the model's, not the route's. A routed id whose
+    model has no known family still raises, and the message names the bare
+    form: a reader has to see which model the route meant.
     """
     normalised = bare_model_id(model_id)
     if not normalised:
@@ -66,19 +100,21 @@ def model_family(model_id: str) -> str:
             "verdict from a model that cannot be shown to differ from the "
             "pipeline is not a blind judgement (#3375)"
         )
-    # Longest prefix first — sorted HERE, not trusted from the table's
-    # declaration order, so adding ``x-`` above ``x-long-`` cannot silently
-    # shadow the longer row.
-    for prefix, family in sorted(
-        _FAMILY_PREFIXES, key=lambda row: len(row[0]), reverse=True
-    ):
-        if normalised.startswith(prefix):
+    family = _family_of(normalised)
+    if family:
+        return family
+    routed = _routed_model(normalised)
+    if routed:
+        family = _family_of(routed)
+        if family:
             return family
     from argumentation_analysis.services.model_prices import PRICE_TABLE
 
     known = sorted({row.model_id for row in PRICE_TABLE})
     raise UnknownModelFamily(
-        f"unknown model family for {model_id!r} — add its prefix to "
+        f"unknown model family for {model_id!r}"
+        + (f" — read as the bare model {routed!r}" if routed else "")
+        + " — add its prefix to "
         f"argumentation_analysis/evaluation/model_family.py; the priced ids "
         f"are {known}. An unknown family cannot be shown to differ from the "
         f"pipeline's, so the judge would not be blind (#3375)."
