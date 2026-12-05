@@ -75,6 +75,7 @@ from argumentation_analysis.reporting.restitution.quote_fidelity import (  # noq
     normalised_quote_in,
 )
 
+from scripts.dataset import judge_failover  # noqa: E402
 from scripts.dataset.render_campaign_reading_folder import (  # noqa: E402
     SIGNATURES_DIR as _FICHE_SIGNATURES_DIR,
     STATES_DIR as _FICHE_STATES_DIR,
@@ -1322,6 +1323,14 @@ async def call_judge(
             "error_body_head": response.text[:500],
         }
     body = response.json()
+    # #3852 — a route with a failover cascade says its substitution in a
+    # response header, never in the text: a consumer reads a notice in the
+    # content as its answer. The notice is read here, next to the model the
+    # provider says answered, because the table's family claim rests on the
+    # models that really served.
+    notice, notice_problem = judge_failover.decode_notice(
+        response.headers.get(judge_failover.NOTICE_HEADER)
+    )
     if endpoint["family"] == "anthropic":
         blocks = body.get("content") or []
         answer = "".join(
@@ -1348,6 +1357,12 @@ async def call_judge(
         # serve another model under the requested name; the family claim of
         # the table rests on this field, not on the id the request carried.
         "answered_model": body.get("model"),
+        # #3852 — and the notice the route may have set beside it: the
+        # substitution is named there, and the names are kept next to the
+        # model so a reader sees both.
+        "failover_notice": notice,
+        "failover_notice_problem": notice_problem,
+        "failover_models": list(judge_failover.named_models(notice)),
         "stop_reason": stop_reason,
     }
 
@@ -1449,6 +1464,38 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
             "- Modèle(s) ayant répondu, selon le fournisseur : "
             + ", ".join(f"`{model}`" for model in answered)
         )
+    # #3852 — a substitution is named in the table, refused or not: a reader
+    # of a panel must see that the judge was served by another model than the
+    # announced one, and which documents the refusal took.
+    failover_models = sorted(
+        {model for row in rows for model in (row.get("failover_models") or [])}
+    )
+    refused = sorted({row["opaque_id"] for row in rows if row.get("failover_refused")})
+    problems = sorted(
+        {
+            str(row.get("failover_notice_problem"))
+            for row in rows
+            if row.get("failover_notice_problem")
+        }
+    )
+    if failover_models or refused or problems:
+        lines.append(
+            "- Failover : l'en-tête de route `"
+            + judge_failover.NOTICE_HEADER
+            + "` a signalé une substitution — modèle(s) nommé(s) : "
+            + (
+                ", ".join(f"`{model}`" for model in failover_models)
+                or "aucun (notice illisible ou sans modèle)"
+            )
+        )
+    if refused:
+        lines.append(
+            f"- Failover : {len(refused)} document(s) REFUSÉ(S) — le modèle qui "
+            "a répondu ne peut pas être montré comme différent du pipeline : "
+            + ", ".join(refused)
+        )
+    for problem in problems:
+        lines.append(f"- Failover : en-tête illisible — {problem}")
     lines.append(
         f"- Pipeline : `{meta['pipeline_model']}` (famille "
         f"`{meta['pipeline_family']}`) — la différence de famille est vérifiée"
@@ -1530,6 +1577,14 @@ def _append_body(
             state_cell += " **(tronquée à la limite de sortie)**"
         elif row.get("state") == "UNPARSED" and row.get("reported_state"):
             state_cell += f" (état hors grille : `{row['reported_state']}`)"
+        if row.get("failover_refused"):
+            # #3852 — the row says why its verdict counts nowhere. The header
+            # names the document; the cell names the reason, where the reader
+            # stands.
+            state_cell += (
+                " **(refusé : le modèle ayant répondu n'est pas montré "
+                "différent du pipeline)**"
+            )
         if row.get("pipeline_degraded"):
             # #3458 — the arm's health, on the row itself: a state read
             # without this flag would mistake a broken render for the
@@ -1802,12 +1857,18 @@ def unjudged_documents(rows: Sequence[Dict[str, Any]]) -> Tuple[List[str], List[
     """``(failed, truncated)``: the documents of a pass that were not judged.
 
     A call that did not answer 200 failed; an answer cut at the output cap
-    that could not be parsed is truncated. A pass with either is not a
-    measurement of the panel. The live pass exits on this rule and the cycle
-    runner (``scripts/panel/run_cycle.py``) reads the same one on stored rows,
-    so "this pass is complete" has one definition.
+    that could not be parsed is truncated; a record refused for the model
+    that served it (#3852) failed too — the verdict counts nowhere. A pass
+    with any of them is not a measurement of the panel. The live pass exits
+    on this rule and the cycle runner (``scripts/panel/run_cycle.py``) reads
+    the same one on stored rows, so "this pass is complete" has one
+    definition.
     """
-    failed = [row["opaque_id"] for row in rows if row.get("status_code") != 200]
+    failed = [
+        row["opaque_id"]
+        for row in rows
+        if row.get("status_code") != 200 or row.get("failover_refused")
+    ]
     truncated = [
         row["opaque_id"]
         for row in rows
@@ -2193,6 +2254,15 @@ def consensus_row(
         # is never counted as a plain pipeline win, whichever pass produced
         # the rows.
         "zeroshot_truncated": bool(first.get("zeroshot_truncated")),
+        # #3852 — the substitutions the passes read, and the documents a
+        # refusal took: a consensus over passes the route served with another
+        # model says so, and names it.
+        "failover_models": sorted(
+            {model for row in rows for model in (row.get("failover_models") or [])}
+        ),
+        "failover_refused": sorted(
+            {row["opaque_id"] for row in rows if row.get("failover_refused")}
+        ),
         "judge_cost": (
             round(sum(judge_costs), 6)
             if all(cost is not None for cost in judge_costs)
@@ -2346,6 +2416,21 @@ def _judge_one(
         "style_notes": [str(note) for note in (parsed.get("style_notes") or [])],
         "conclusion": str(parsed.get("conclusion") or "").strip(),
     }
+
+
+def _refused_row(row: Dict[str, Any], reason: str) -> Dict[str, Any]:
+    """A record refused for the model that served it (#3852).
+
+    The answer stays on the row — an UNPARSED row with no answer kept cannot
+    be diagnosed — but its verdict counts nowhere: no kept item, no reported
+    state, so a re-render reads the row UNPARSED exactly like the live pass
+    did, and the reason is the one drop it carries.
+    """
+    row["state"] = "UNPARSED"
+    row["kept"] = []
+    row["dropped"] = [{"index": None, "code": None, "reason": reason}]
+    row.pop("reported_state", None)
+    return row
 
 
 def pipeline_run_record(
@@ -2525,8 +2610,13 @@ async def run(
             "signature written before #3816 carries none for a priced run, "
             "so re-run the comparator with a version that records it"
         )
+    # The arm's models are the judge bar's second exclusion (#3816): they are
+    # read once here and reused by the per-record check (#3852), so the
+    # announced judge and the model that served a record are compared with
+    # the same two lists.
+    arm_models = sorted(reading["models"])
     judge_family, pipeline_family = assert_judge_differs(
-        args.judge_model, pipeline_model, arm_models=sorted(reading["models"])
+        args.judge_model, pipeline_model, arm_models=arm_models
     )
     if reading["silent"]:
         print(
@@ -2837,6 +2927,18 @@ async def run(
         row["status_code"] = record.get("status_code")
         row["error_body_head"] = record.get("error_body_head")
         row["answered_model"] = record.get("answered_model")
+        # #3852 — the models that really served this record: the one the
+        # provider names, and the ones a failover notice names. A model that
+        # cannot be shown to differ from the pipeline (or from an arm) refuses
+        # the record instead of counting it: the verdict of a model that may
+        # be the pipeline's own family is not a blind judgement.
+        failover = judge_failover.assess(record, pipeline_model, arm_models=arm_models)
+        row["failover_notice"] = record.get("failover_notice")
+        row["failover_notice_problem"] = record.get("failover_notice_problem")
+        row["failover_models"] = list(failover["models"])
+        row["failover_refused"] = failover["refused"]
+        if failover["refused"]:
+            row = _refused_row(row, str(failover["refused"]))
         row["stop_reason"] = record.get("stop_reason")
         row["prompt_tokens"] = record.get("prompt_tokens")
         row["completion_tokens"] = record.get("completion_tokens")
@@ -2929,10 +3031,21 @@ async def run(
         # The table is kept (it names each failure), but a pass that did not
         # judge the whole panel is not a measurement of the panel: the exit
         # code says so, so no caller reads a 10/10 HTTP failure as a run.
-        if failed:
+        unanswered = [row["opaque_id"] for row in rows if row.get("status_code") != 200]
+        refused = [row["opaque_id"] for row in rows if row.get("failover_refused")]
+        if unanswered:
             print(
-                f"{len(failed)}/{len(rows)} judging call(s) failed: "
-                f"{', '.join(failed)}",
+                f"{len(unanswered)}/{len(rows)} judging call(s) failed: "
+                f"{', '.join(unanswered)}",
+                flush=True,
+            )
+        if refused:
+            # #3852 — the calls answered; the records were refused. A reader of
+            # the runner's log tells one from the other.
+            print(
+                f"{len(refused)}/{len(rows)} record(s) refused: the model that "
+                f"answered cannot be shown to differ from the pipeline or an "
+                f"arm (#3852) — {', '.join(refused)}",
                 flush=True,
             )
         if truncated:

@@ -20,9 +20,9 @@
 | Fix | PR | What changed | Key file:line | Mechanism |
 |-----|-----|-------------|---------------|-----------|
 | #992 Dung fallback | #999 | Python grounded-extension fallback on timeout/error | `invoke_callables.py:5575` (timeout path), `invoke_callables.py:5650` (error path), `invoke_callables.py:5666` (fallback function) | When JVM/Tweety Dung computation times out (60s default) or AFHandler fails, a pure-Python grounded extension is computed. Result stamped `degraded=True`. |
-| #993 Quality fallback | #1000 | Heuristic quality scoring when torch/spacy unavailable | `quality_evaluator.py:31` (`_load_deps`), `quality_evaluator.py:337-339` (degraded flag) | When torch DLL load fails (`WinError 182`), quality evaluator falls back to regex-based 9-virtue detectors. Result stamped `degraded=True`. |
+| #993 Quality fallback | #1000 | Heuristic quality scoring when torch/spacy unavailable | `quality_evaluator.py` (`_load_deps`), `quality_evaluator.py:337-339` (degraded flag) | When torch DLL load fails (`WinError 182`), quality evaluator falls back to regex-based 9-virtue detectors. Result stamped `degraded=True`. |
 | #994 Narrative rebuild | #1001 | Context-based narrative when state empty | `invoke_callables.py:5830` (sentinel check), `invoke_callables.py:5834-5935` (rebuild from phase outputs), `invoke_callables.py:5953-5955` (degraded flag) | When `build_narrative(state)` returns empty or fallback sentinel, reconstructs narrative from `phase_extract_output`, `phase_hierarchical_fallacy_output`, `phase_counter_output`, etc. |
-| #995 Alias scorer | #998 | FR→EN fallacy alias map for FB-8 scorer | `run_benchmark_fb8.py:278-316` (`FALLACY_FR_EN_ALIASES`), `run_benchmark_fb8.py:319-328` (`_normalize_fallacy_type`), `run_benchmark_fb8.py:344-352` (scorer integration) | French pipeline labels (e.g. "appel à l'émotion") are normalized to English canonical markers (e.g. "appeal_to_emotion") before scoring against yardstick. |
+| #995 Alias scorer | #998 | FR→EN fallacy alias map for FB-8 scorer | `run_benchmark_fb8.py` (`FALLACY_FR_EN_ALIASES`), `run_benchmark_fb8.py` (`_normalize_fallacy_type`), `run_benchmark_fb8.py:344-352` (scorer integration) | French pipeline labels (e.g. "appel à l'émotion") are normalized to English canonical markers (e.g. "appeal_to_emotion") before scoring against yardstick. |
 
 ---
 

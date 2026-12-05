@@ -84,9 +84,10 @@ LIVING_PREFIXES = ("docs/architecture/", "docs/guides/", "docs/technical/")
 DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 
 # Measured on ``main`` ``9b7bf5086``: 796 cited lines in living documents.
-# Lowered on 2026-12-04 (#3794 item 91d, README family): 711.
+# Lowered on 2026-12-04 (#3794 item 91d): 711 after the README family,
+# 651 after the docs/architecture family.
 # The census never grows past this number.
-CENSUS_CEILING = 711
+CENSUS_CEILING = 651
 
 
 class GuardError(RuntimeError):

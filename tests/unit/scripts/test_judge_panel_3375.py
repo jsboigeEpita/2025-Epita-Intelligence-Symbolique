@@ -1157,6 +1157,9 @@ class TestTheAnthropicRoute:
         class FakeResponse:
             status_code = 200
             text = ""
+            # A real response always carries headers (#3852 reads the route's
+            # failover notice off them).
+            headers: dict = {}
 
             def json(self):
                 return {
@@ -1205,6 +1208,9 @@ class TestTheJudgeSamplesAtAFixedTemperature:
         class FakeResponse:
             status_code = 200
             text = ""
+            # A real response always carries headers (#3852 reads the route's
+            # failover notice off them).
+            headers: dict = {}
 
             def json(self):
                 return {
