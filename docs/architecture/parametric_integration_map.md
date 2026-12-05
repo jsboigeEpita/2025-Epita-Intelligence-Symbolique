@@ -141,13 +141,13 @@ backend indisponible = `available=False` fail-loud, jamais omis.
 
 | Axe | Comparateur | Backends | Livré |
 |-----|-------------|----------|-------|
-| FOL | `compare_fol_backends` (`fol_handler.py:963`) | EProver / Prover9 / Mace4 | pré-existant |
-| Dung | `_compare_dung_backends` (`invoke_callables.py:6847`) | Tweety / student (`abs_arg_dung`) | #1432/#1434/#1436 (I5 #1430) |
-| Sophism | `compare_sophism_backends` (`neuro_symbolic_arbitrator.py:526`, SYNC) | neural / neuro-symbolic (Walton CQ) | #1433/#1435 (I1 #1429) |
+| FOL | `compare_fol_backends` (`fol_handler.py`) | EProver / Prover9 / Mace4 | pré-existant |
+| Dung | `_compare_dung_backends` (`invoke_callables.py`) | Tweety / student (`abs_arg_dung`) | #1432/#1434/#1436 (I5 #1430) |
+| Sophism | `compare_sophism_backends` (`neuro_symbolic_arbitrator.py`, SYNC) | neural / neuro-symbolic (Walton CQ) | #1433/#1435 (I1 #1429) |
 
 ### F.3 Harness unifié + capability pipeline-sélectionnable
 
-`compare_all_axes` (`invoke_callables.py:7186`) route les 3 axes depuis un
+`compare_all_axes` (`invoke_callables.py`) route les 3 axes depuis un
 **seul point** : routeur + agrégateur de shape uniforme
 `{available, agreement, disagreements, backends, timings_ms}`, **zéro
 ré-implémentation** (chaque axe garde sa shape d'entrée native).

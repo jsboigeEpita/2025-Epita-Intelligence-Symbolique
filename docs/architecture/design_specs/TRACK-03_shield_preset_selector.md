@@ -36,7 +36,7 @@ def load_preset(preset_name: str = "basic", api_key=None, fail_open: bool = Fals
 | Component | Status | Location |
 |-----------|--------|----------|
 | Registry entry | ✅ | `registry_setup.py:660` — `ai_shield_service` with capabilities |
-| Invoke callable | ✅ | `invoke_callables.py:6118` — `_invoke_ai_shield()` |
+| Invoke callable | ✅ | `invoke_callables.py` — `_invoke_ai_shield()` |
 | Shared state | ✅ | `shared_state.py:452` — `state.ai_shield_results` |
 | REST endpoint | ✅ | `api/shield_endpoints.py` — `POST /api/shield/validate` |
 | Auth guard | ✅ | `X-Shield-Token` / `SHIELD_ENDPOINT_TOKEN`, relu **par requête** (rotation à chaud). Sans token la route **refuse de servir** (`503`) sauf opt-in dev explicite `SHIELD_ALLOW_ANONYMOUS=1` — plus de pass-through implicite (#2144) |

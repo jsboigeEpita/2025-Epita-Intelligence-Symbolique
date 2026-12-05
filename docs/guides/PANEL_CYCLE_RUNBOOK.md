@@ -85,6 +85,15 @@ the change with `--declare-act-pin-change <PIN>` (repeatable) when the
 change is intended — the condition-2 counter then starts a new series
 instead of chaining the compared tag's reading.
 
+**A route that substitutes models.** A judge served through a route with a
+failover cascade (the claudish sidecar) says so in the response header
+`x-claudish-failover-notice`, never in the text. The judge script reads it:
+the table names the substitution (`Failover : …`), and a model that cannot be
+shown to differ from the pipeline's — or from an arm's — **refuses** the
+document instead of counting it, so the pass exits 2 and the cycle stops
+there instead of paying for the other passes. A notice that names no model is
+flagged, never guessed into one.
+
 ## 3. Launch
 
 The same command without `--plan`. It is long: start it in the background and

@@ -13,6 +13,10 @@
 # `argumentation_analysis/` (#3794 item 91d): 796 -> 711 cited lines,
 # 99 -> 98 files. The number is written down here in the same commit, so
 # the guard reads the outcome of the rewrite, not a wish.
+# Lowered on 2026-12-04 by the (d) tranche of the docs/architecture family
+# (#3794 item 91d): 711 -> 651 cited lines, 98 -> 94 files. Same rule as
+# above: the number is written down here in the same commit, so the guard
+# reads the outcome of the rewrite, not a wish.
 argumentation_analysis/adapters/README.md	8
 argumentation_analysis/agents/channels/README.md	2
 argumentation_analysis/agents/concrete_agents/README.md	6
@@ -65,27 +69,23 @@ argumentation_analysis/visualization/README.md	2
 argumentation_analysis/webapp/README.md	5
 argumentation_analysis/workflows/README.md	5
 docs/architecture/CARTOGRAPHIE_INSTRUMENTS.md	1
-docs/architecture/CONV_C_PM_ECLAIRE.md	7
+docs/architecture/CONV_C_PM_ECLAIRE.md	6
 docs/architecture/INTEGRATION_TESTING_DESIGN.md	3
 docs/architecture/ORCHESTRATION_MODES.md	1
 docs/architecture/PATTERN_NESTED_SK_KERNELS.md	9
 docs/architecture/PHASE4_DIMENSION_PREDICTION.md	19
 docs/architecture/TORCH_DLL_REPAIR_RECIPE.md	6
-docs/architecture/architecture_globale.md	3
+docs/architecture/architecture_globale.md	2
 docs/architecture/architecture_map.md	1
-docs/architecture/architecture_restauration_orchestration.md	1
 docs/architecture/ci_secrets_strategy.md	6
-docs/architecture/communication_agents.md	13
-docs/architecture/conception_multi_canal.md	25
-docs/architecture/current_state_analysis.md	17
-docs/architecture/design_specs/ORCHESTRATION_MODE_SELECTOR_SCOPING.md	5
-docs/architecture/design_specs/TRACK-03_shield_preset_selector.md	3
-docs/architecture/design_specs/TRACK-counter-strategy.md	2
-docs/architecture/design_specs/TRACK-democratech-params.md	2
-docs/architecture/etat_avancement.md	13
-docs/architecture/integration_python_java_intro.md	7
-docs/architecture/parametric_integration_map.md	5
-docs/architecture/reorganization_proposal.md	5
+docs/architecture/conception_multi_canal.md	7
+docs/architecture/current_state_analysis.md	15
+docs/architecture/design_specs/ORCHESTRATION_MODE_SELECTOR_SCOPING.md	4
+docs/architecture/design_specs/TRACK-03_shield_preset_selector.md	2
+docs/architecture/etat_avancement.md	4
+docs/architecture/integration_python_java_intro.md	3
+docs/architecture/parametric_integration_map.md	1
+docs/architecture/reorganization_proposal.md	4
 docs/guides/DEPLOYMENT.md	18
 docs/guides/GETTING_STARTED.md	1
 docs/guides/GUIDE_INSTALLATION_ETUDIANTS.md	3

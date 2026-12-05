@@ -38,7 +38,7 @@ L'objectif de ce document est de décrire la conception et l'implémentation act
 
 ### 1.2 Vision globale du système
 
-Le système de communication multi-canal repose sur un `MessageMiddleware` ([`middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) central qui gère différents canaux de communication spécialisés. Chaque canal est optimisé pour un type spécifique d'interaction. Les agents communiquent via ce middleware, qui assure le routage et la distribution des messages. Cette architecture vise une séparation claire entre la logique métier des agents et les mécanismes de communication.
+Le système de communication multi-canal repose sur un `MessageMiddleware` ([`middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) central qui gère différents canaux de communication spécialisés. Chaque canal est optimisé pour un type spécifique d'interaction. Les agents communiquent via ce middleware, qui assure le routage et la distribution des messages. Cette architecture vise une séparation claire entre la logique métier des agents et les mécanismes de communication.
 
 Pour une vue d'ensemble des flux de communication impliquant les agents et le middleware, veuillez consulter le document [Système de Communication entre Agents](communication_agents.md).
 
@@ -75,15 +75,15 @@ Les composants clés du système de communication sont :
 
 ## 3. Middleware de Messagerie (`MessageMiddleware`)
 
-Le `MessageMiddleware` ([`middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) est le cœur du système de communication.
+Le `MessageMiddleware` ([`middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) est le cœur du système de communication.
 
 ### 3.1 Rôle et Fonctionnalités
 
 Le `MessageMiddleware` est responsable de :
 
-*   **Gestion des Canaux** : Enregistrement ([`register_channel`](../../argumentation_analysis/core/communication/middleware.py:59)) et récupération ([`get_channel`](../../argumentation_analysis/core/communication/middleware.py:75)) des canaux de communication.
-*   **Routage des Messages** : Détermination du canal approprié pour un message via la méthode [`determine_channel`](../../argumentation_analysis/core/communication/middleware.py:112), basée sur le type de message et certains aspects de son contenu.
-*   **Envoi et Réception de Messages** : Fourniture de méthodes unifiées [`send_message`](../../argumentation_analysis/core/communication/middleware.py:157), [`receive_message`](../../argumentation_analysis/core/communication/middleware.py:212), et leurs équivalents asynchrones.
+*   **Gestion des Canaux** : Enregistrement ([`register_channel`](../../argumentation_analysis/core/communication/middleware.py)) et récupération ([`get_channel`](../../argumentation_analysis/core/communication/middleware.py)) des canaux de communication.
+*   **Routage des Messages** : Détermination du canal approprié pour un message via la méthode [`determine_channel`](../../argumentation_analysis/core/communication/middleware.py), basée sur le type de message et certains aspects de son contenu.
+*   **Envoi et Réception de Messages** : Fourniture de méthodes unifiées [`send_message`](../../argumentation_analysis/core/communication/middleware.py), [`receive_message`](../../argumentation_analysis/core/communication/middleware.py), et leurs équivalents asynchrones.
 *   **Journalisation et Statistiques** : Maintien de logs et de statistiques sur les messages envoyés, reçus et les erreurs.
 *   **Initialisation de Protocoles** : Intégration et initialisation de protocoles de communication spécifiques.
 
@@ -91,22 +91,22 @@ Les fonctionnalités de "Moniteur de communication" et de "Gestionnaire de canau
 
 ### 3.2 Gestion des canaux et routage
 
-Le `MessageMiddleware` enregistre les instances des différents canaux. Lorsqu'un message est envoyé via [`send_message`](../../argumentation_analysis/core/communication/middleware.py:157), la méthode [`determine_channel`](../../argumentation_analysis/core/communication/middleware.py:112) est utilisée pour sélectionner le `ChannelType` approprié. Cette sélection est basée sur le `MessageType` du message et, dans certains cas (par exemple pour `MessageType.INFORMATION` ou `MessageType.REQUEST`), sur des champs spécifiques du contenu du message.
+Le `MessageMiddleware` enregistre les instances des différents canaux. Lorsqu'un message est envoyé via [`send_message`](../../argumentation_analysis/core/communication/middleware.py), la méthode [`determine_channel`](../../argumentation_analysis/core/communication/middleware.py) est utilisée pour sélectionner le `ChannelType` approprié. Cette sélection est basée sur le `MessageType` du message et, dans certains cas (par exemple pour `MessageType.INFORMATION` ou `MessageType.REQUEST`), sur des champs spécifiques du contenu du message.
 
 ### 3.3 Protocoles intégrés
 
 Le `MessageMiddleware` initialise et utilise des protocoles de communication pour des patterns d'interaction spécifiques :
 
-*   **`RequestResponseProtocol`** ([`request_response.py`](../../argumentation_analysis/core/communication/request_response.py:25)) : Gère les interactions synchrones et asynchrones de type requête-réponse, incluant la gestion des timeouts et des correspondances entre requêtes et réponses.
-*   **`PublishSubscribeProtocol`** ([`pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py:235)) : Permet aux agents de publier des messages sur des "topics" et à d'autres agents de s'abonner à ces topics pour recevoir les messages pertinents.
+*   **`RequestResponseProtocol`** ([`request_response.py`](../../argumentation_analysis/core/communication/request_response.py)) : Gère les interactions synchrones et asynchrones de type requête-réponse, incluant la gestion des timeouts et des correspondances entre requêtes et réponses.
+*   **`PublishSubscribeProtocol`** ([`pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) : Permet aux agents de publier des messages sur des "topics" et à d'autres agents de s'abonner à ces topics pour recevoir les messages pertinents.
 
 ## 4. Canaux de Communication
 
 ### 4.1 Définition et Types
 
-Un canal de communication est une voie spécialisée pour l'échange de messages. L'interface de base pour tous les canaux est définie par la classe abstraite `Channel` dans [`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py:30).
+Un canal de communication est une voie spécialisée pour l'échange de messages. L'interface de base pour tous les canaux est définie par la classe abstraite `Channel` dans [`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py).
 
-Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelType` ([`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py:19)) et incluent :
+Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelType` ([`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py)) et incluent :
 `HIERARCHICAL`, `COLLABORATION`, `DATA`, `NEGOTIATION`, `FEEDBACK`, `SYSTEM`, `LOCAL`.
 
 ### 4.2 Canal Hiérarchique (`HierarchicalChannel`)
@@ -123,7 +123,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 *   **Implémentation** : [`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py:140)
 *   **Objectif** : Interactions horizontales entre agents de même niveau, coordination, partage d'informations.
 *   **Caractéristiques** :
-    *   Supporte la création et la gestion de `CollaborationGroup` ([`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py:20)), permettant des communications many-to-many.
+    *   Supporte la création et la gestion de `CollaborationGroup` ([`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)), permettant des communications many-to-many.
     *   Gère les messages directs entre agents et les messages de groupe.
     *   Permet aux agents de s'abonner pour recevoir des notifications.
 
@@ -132,7 +132,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 *   **Implémentation** : [`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py:253)
 *   **Objectif** : Transfert efficace de volumes importants de données structurées.
 *   **Caractéristiques** :
-    *   Intègre un `DataStore` ([`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py:26)) pour le stockage, la compression (gzip), et le versionnement simple des données.
+    *   Intègre un `DataStore` ([`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)) pour le stockage, la compression (gzip), et le versionnement simple des données.
     *   Si un message contient des données dépassant `max_inline_data_size`, les données sont stockées dans le `DataStore` et le message contient une référence à ces données.
     *   Lors de la réception, si une référence de données est présente, le `DataChannel` récupère les données depuis le `DataStore`.
 
@@ -158,7 +158,7 @@ Leurs fonctionnalités pourraient être partiellement couvertes par les canaux e
 
 ### 5.1 Format de message commun
 
-Tous les messages échangés dans le système sont des instances de la classe `Message` définie dans [`message.py`](../../argumentation_analysis/core/communication/message.py:47).
+Tous les messages échangés dans le système sont des instances de la classe `Message` définie dans [`message.py`](../../argumentation_analysis/core/communication/message.py).
 
 La structure de base d'un message inclut les champs principaux suivants :
 
@@ -173,16 +173,16 @@ La structure de base d'un message inclut les champs principaux suivants :
 *   `metadata` (Dict[str, Any]): Métadonnées additionnelles (ex: `conversation_id`, `reply_to`, `topic`).
 *   `timestamp` (datetime): Horodatage de la création du message.
 
-La classe `Message` fournit des méthodes pour la conversion en dictionnaire ([`to_dict`](../../argumentation_analysis/core/communication/message.py:119)), la création à partir d'un dictionnaire ([`from_dict`](../../argumentation_analysis/core/communication/message.py:140)), la création de réponses ([`create_response`](../../argumentation_analysis/core/communication/message.py:187)), et d'accusés de réception ([`create_acknowledgement`](../../argumentation_analysis/core/communication/message.py:228)).
+La classe `Message` fournit des méthodes pour la conversion en dictionnaire ([`to_dict`](../../argumentation_analysis/core/communication/message.py)), la création à partir d'un dictionnaire ([`from_dict`](../../argumentation_analysis/core/communication/message.py)), la création de réponses ([`create_response`](../../argumentation_analysis/core/communication/message.py)), et d'accusés de réception ([`create_acknowledgement`](../../argumentation_analysis/core/communication/message.py)).
 
 ### 5.2 Types de messages spécifiques
 
 Des sous-classes de `Message` sont définies dans [`message.py`](../../argumentation_analysis/core/communication/message.py) pour des types de messages courants, facilitant leur création :
 
-*   `CommandMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py:253))
-*   `InformationMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py:305))
-*   `RequestMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py:346))
-*   `EventMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py:400))
+*   `CommandMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py))
+*   `InformationMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py))
+*   `RequestMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py))
+*   `EventMessage` ([`message.py`](../../argumentation_analysis/core/communication/message.py))
 
 Les exemples de messages JSON fournis dans les versions antérieures de ce document sont conceptuellement alignés avec ces classes. La validation des messages est assurée par la structure des classes Python et le typage, plutôt que par des schémas JSON externes.
 

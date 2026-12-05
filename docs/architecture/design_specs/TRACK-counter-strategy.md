@@ -37,7 +37,7 @@ Defined in `argumentation_analysis/agents/core/counter_argument/definitions.py`:
 
 ### Current Wiring
 
-- `_invoke_counter_argument()` in `invoke_callables.py:979` — uses `plugin.suggest_strategy()` then `plugin.generate_counter_argument()`
+- `_invoke_counter_argument()` in `invoke_callables.py` — uses `plugin.suggest_strategy()` then `plugin.generate_counter_argument()`
 - No CLI flag, no context parameter, no way to force a specific strategy
 - The `suggest_strategy()` result is used to pick the template, but LLM enrichment can override
 
@@ -83,7 +83,7 @@ context["counter_strategy"] = args.counter_strategy
 
 ### Pipeline Dispatch
 
-In `_invoke_counter_argument()` (invoke_callables.py:979):
+In `_invoke_counter_argument()` (invoke_callables.py):
 
 ```python
 # After plugin instantiation:
