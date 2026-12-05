@@ -530,6 +530,12 @@ class StructuringWeakPoint:
     # node did not resolve (a definition is looked up, never borrowed). It
     # rides the label's FIRST mention among the weaknesses lines.
     definition: str = ""
+    # #3572 item 105 — the record's own verbatim span (``problematic_quote``),
+    # printed on the SAME line as ``detail``. Measured on c23a: the line gave
+    # the writer a restatement of a held sentence and never the sentence, and
+    # the writer kept the restatement's reading. Empty when the record carries
+    # none: no span is invented, and no line changes (#1019).
+    quote: str = ""
 
 
 @dataclass
@@ -749,6 +755,13 @@ class Act3Evidence:
     # from the cap alone — the ``counters_total`` precedent (#1622), so a run
     # below the cap stays silent (no false alarm).
     claim_excerpts_total: int = 0
+    # #3572 item 105 — for a claim whose unit carries one, the extract's own
+    # verbatim ``source_quote`` (``argument_provenance[uid].source_quote``),
+    # capped like every cited text and printed on the claim's line. The
+    # measured defect: the prompt restated a held sentence and never printed
+    # the sentence, so the writer kept the restatement's reading. A unit with
+    # no recorded quote stays out of the map — no line is invented.
+    claim_source_quotes: Dict[str, str] = field(default_factory=dict)
     # #3156 — the anchor text of every unit a global finding cites, keyed by
     # opaque id and capped like every other cited text. The `[convergence]`
     # line printed `arg_66` / `arg_79` as bare ids while asking the writer to
@@ -1152,6 +1165,11 @@ def _collect_weak_points(
                 # its first mention: the reader is a non-specialist, and
                 # « sophisme métonymique » alone teaches nothing.
                 definition=taxonomy_definition_note(fdata),
+                # #3572 item 105 — the span the detection itself quotes, so
+                # the justification is read beside the words it restates.
+                quote=truncate_at_boundary(
+                    fdata.get("problematic_quote", ""), CITED_UNIT_TEXT_CAP
+                ),
             )
         )
     for arg_id, semantics in dung_rejected.items():
@@ -3594,6 +3612,18 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         if tag:
             claim_speakers[uid] = tag
 
+    # #3572 item 105 — the extract's own quote, for the units the claims
+    # block prints. Read from the same provenance record as the speaker tag;
+    # a unit whose record carries no quote is left out (honest absence).
+    claim_source_quotes: Dict[str, str] = {}
+    for uid, _text in claim_excerpts:
+        prov = provenance.get(uid) or {}
+        if not isinstance(prov, dict):
+            continue
+        quote = truncate_at_boundary(prov.get("source_quote", ""), CITED_UNIT_TEXT_CAP)
+        if quote:
+            claim_source_quotes[uid] = quote
+
     # #2965 (Acte III slice) — the winner's referent travels on the
     # governance line itself; see the field's comment.
     governance_winner_text = ""
@@ -3685,6 +3715,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         joined_excerpts=joined_excerpts,
         joined_excerpts_total=len(joined_units),
         claim_speakers=claim_speakers,
+        claim_source_quotes=claim_source_quotes,
         governance_winner_text=governance_winner_text,
         governance_divergent_texts=governance_divergent_texts,
         examination_by_unit=examination_by_unit,
@@ -3947,6 +3978,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             line = (
                 f"  - [{wp.source}] {wp.label} sur {wp.target_arg_id}"
                 + (f" : {wp.detail}" if wp.detail else "")
+                + (f" — passage cité : « {wp.quote} »" if wp.quote else "")
                 + (
                     f" — {detector_confidence_note(wp.confidence)}"
                     if wp.source == "fallacy"
@@ -4062,6 +4094,11 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     if evidence.claim_excerpts:
         claims_block = "\n".join(
             f"  - {unit_id}{_speaker_marker(evidence.claim_speakers, unit_id)} : {text}"
+            + (
+                f" — passage cité : « {evidence.claim_source_quotes[unit_id]} »"
+                if evidence.claim_source_quotes.get(unit_id)
+                else ""
+            )
             for unit_id, text in evidence.claim_excerpts[:_MAX_CLAIM_EXCERPTS]
         )
     else:
