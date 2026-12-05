@@ -2,7 +2,7 @@
 
 ## 1. Introduction
 
-Ce document décrit le composant `TweetyBridge`, situé dans [`argumentation_analysis/agents/core/logic/tweety_bridge.py`](../../argumentation_analysis/agents/core/logic/tweety_bridge.py:1). Ce pont sert d'interface principale entre l'environnement Python du projet et les bibliothèques Java de TweetyProject, permettant d'exploiter les capacités de raisonnement formel de Tweety.
+Ce document décrit le composant `TweetyBridge`, situé dans [`argumentation_analysis/agents/core/logic/tweety_bridge.py`](../../argumentation_analysis/agents/core/logic/tweety_bridge.py). Ce pont sert d'interface principale entre l'environnement Python du projet et les bibliothèques Java de TweetyProject, permettant d'exploiter les capacités de raisonnement formel de Tweety.
 
 ## 2. Rôle et Objectifs
 

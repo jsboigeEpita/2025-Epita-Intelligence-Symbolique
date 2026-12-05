@@ -205,13 +205,13 @@ Des utilitaires de normalisation de texte sont disponibles dans [`argumentation_
 *   **Suppression de la Ponctuation :** Retrait des signes de ponctuation standard. Une attention particulière est portée aux apostrophes pour tenter de conserver leur rôle linguistique lorsque c'est pertinent.
 *   **Normalisation des Espaces :** Remplacement des séquences d'espaces multiples (espaces, tabulations, sauts de ligne) par un seul espace, et suppression des espaces en début et fin de chaîne.
 
-La fonction principale pour ces opérations est `normalize_text(text: str)` ([`../../argumentation_analysis/core/utils/text_utils.py:17`](../../argumentation_analysis/core/utils/text_utils.py:17)).
+La fonction principale pour ces opérations est `normalize_text(text: str)` ([`../../argumentation_analysis/core/utils/text_utils.py`](../../argumentation_analysis/core/utils/text_utils.py)).
 
 ### 2. Tokenisation
 
 Après la normalisation, le texte peut être segmenté en unités lexicales plus petites, appelées tokens (généralement des mots).
 
-*   La fonction `tokenize_text(text: str)` ([`../../argumentation_analysis/core/utils/text_utils.py:85`](../../argumentation_analysis/core/utils/text_utils.py:85)) effectue d'abord une normalisation du texte puis le divise en tokens en se basant sur les espaces.
+*   La fonction `tokenize_text(text: str)` ([`../../argumentation_analysis/core/utils/text_utils.py`](../../argumentation_analysis/core/utils/text_utils.py)) effectue d'abord une normalisation du texte puis le divise en tokens en se basant sur les espaces.
 
 Ces tokens peuvent ensuite être utilisés pour des analyses statistiques, la création d'embeddings, ou d'autres traitements NLP.
 
@@ -219,7 +219,7 @@ Ces tokens peuvent ensuite être utilisés pour des analyses statistiques, la cr
 
 Pour des analyses au niveau des arguments, une première segmentation du texte source en unités argumentatives potentielles peut être réalisée.
 
-*   La fonction `split_text_into_arguments(text: str)` ([`../../argumentation_analysis/utils/text_processing.py:12`](../../argumentation_analysis/utils/text_processing.py:12)) utilise des heuristiques basées sur la ponctuation (points, points d'exclamation, points d'interrogation suivis d'espaces ou de sauts de ligne) pour diviser un texte en segments qui pourraient correspondre à des arguments individuels.
+*   La fonction `split_text_into_arguments(text: str)` ([`../../argumentation_analysis/utils/text_processing.py`](../../argumentation_analysis/utils/text_processing.py)) utilise des heuristiques basées sur la ponctuation (points, points d'exclamation, points d'interrogation suivis d'espaces ou de sauts de ligne) pour diviser un texte en segments qui pourraient correspondre à des arguments individuels.
 *   Cette segmentation est une étape préliminaire et les "arguments" ainsi identifiés peuvent ensuite être affinés ou validés par des agents comme `ExtractAgent`.
 
 ### 4. Pré-traitement Spécifique aux Agents
