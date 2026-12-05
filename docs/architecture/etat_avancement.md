@@ -7,10 +7,10 @@ Ce document suit l'état d'avancement de l'architecture globale du projet, y com
 Les composants suivants de l'architecture actuelle sont implémentés et fonctionnels, certains servant également de fondation ou de preuve de concept pour la proposition d'architecture hiérarchique.
 
 ### 1.1. Communication Inter-Agents
-*   **`MessageMiddleware`** ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) : Fonctionnel et central. Il gère de multiples canaux de communication spécialisés :
-    *   `HierarchicalChannel` ([`../../argumentation_analysis/core/communication/hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py:20)) : Pour les communications structurées envisagées entre niveaux.
-    *   `DataChannel` ([`../../argumentation_analysis/core/communication/data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py:253)) : Pour le transfert de données volumineuses.
-    *   `CollaborationChannel` ([`../../argumentation_analysis/core/communication/collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py:140)) : Pour la communication horizontale entre agents.
+*   **`MessageMiddleware`** ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) : Fonctionnel et central. Il gère de multiples canaux de communication spécialisés :
+    *   `HierarchicalChannel` ([`../../argumentation_analysis/core/communication/hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py)) : Pour les communications structurées envisagées entre niveaux.
+    *   `DataChannel` ([`../../argumentation_analysis/core/communication/data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)) : Pour le transfert de données volumineuses.
+    *   `CollaborationChannel` ([`../../argumentation_analysis/core/communication/collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)) : Pour la communication horizontale entre agents.
     *   (Voir [`communication_agents.md`](./communication_agents.md:1) pour plus de détails).
 *   **Adaptateurs d'Agents** ([`../../argumentation_analysis/core/communication/adapters.py`](../../argumentation_analysis/core/communication/:1)) : Permettent aux agents d'interagir avec le `MessageMiddleware`.
 *   **Protocoles de Communication de Base** : Support pour Request-Response ([`../../argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py:1)) et Publish-Subscribe ([`../../argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py:1)).
@@ -18,8 +18,8 @@ Les composants suivants de l'architecture actuelle sont implémentés et fonctio
 ### 1.2. Orchestration (Architecture Plate Actuelle)
 *   **Framework Semantic Kernel** : Utilisé pour l'orchestration de base, notamment via `AgentGroupChat` pour la collaboration entre agents. (Détails dans [`analyse_architecture_orchestration.md`](./analyse_architecture_orchestration.md:58)).
 *   **Gestion de l'État Partagé** :
-    *   `RhetoricalAnalysisState` ([`../../argumentation_analysis/core/shared_state.py`](../../argumentation_analysis/core/shared_state.py:12)) : Centralise les données de l'analyse.
-    *   `StateManagerPlugin` ([`../../argumentation_analysis/core/state_manager_plugin.py`](../../argumentation_analysis/core/state_manager_plugin.py:16)) : Expose les fonctionnalités de gestion de l'état aux agents.
+    *   `RhetoricalAnalysisState` ([`../../argumentation_analysis/core/shared_state.py`](../../argumentation_analysis/core/shared_state.py)) : Centralise les données de l'analyse.
+    *   `StateManagerPlugin` ([`../../argumentation_analysis/core/state_manager_plugin.py`](../../argumentation_analysis/core/state_manager_plugin.py)) : Expose les fonctionnalités de gestion de l'état aux agents.
 *   **Stratégies d'Orchestration** ([`../../argumentation_analysis/core/strategies.py`](../../argumentation_analysis/core/strategies.py:1)) :
     *   `SimpleTerminationStrategy` : Gère la fin de la conversation.
     *   `BalancedParticipationStrategy` : Sélectionne le prochain agent à intervenir.
@@ -27,9 +27,9 @@ Les composants suivants de l'architecture actuelle sont implémentés et fonctio
 ### 1.3. Agents Spécialisés (Fonctionnant au Niveau Opérationnel de fait)
 *   Les agents suivants sont fonctionnels et effectuent les tâches d'analyse principales :
     *   `ProjectManagerAgent` ([`../../argumentation_analysis/agents/core/pm/pm_agent.py`](../../argumentation_analysis/agents/core/pm/pm_agent.py:1))
-    *   `InformalAnalysisAgent` ([`../../argumentation_analysis/agents/core/informal/informal_agent.py`](../../argumentation_analysis/agents/core/informal/informal_agent.py:1))
-    *   `PropositionalLogicAgent` ([`../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py:1))
-    *   `ExtractAgent` ([`../../argumentation_analysis/agents/core/extract/extract_agent.py`](../../argumentation_analysis/agents/core/extract/extract_agent.py:1))
+    *   `InformalAnalysisAgent` ([`../../argumentation_analysis/agents/core/informal/informal_agent.py`](../../argumentation_analysis/agents/core/informal/informal_agent.py))
+    *   `PropositionalLogicAgent` ([`../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py))
+    *   `ExtractAgent` ([`../../argumentation_analysis/agents/core/extract/extract_agent.py`](../../argumentation_analysis/agents/core/extract/extract_agent.py))
 
 ### 1.4. Éléments Précurseurs pour l'Architecture Hiérarchique
 *   **Interfaces Hiérarchiques (Conceptuelles/Ébauches)** : Des interfaces comme `StrategicTacticalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py:22)) et `TacticalOperationalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py:22)) existent et utilisent le `MessageMiddleware`. Elles représentent des travaux exploratoires pour la proposition hiérarchique.

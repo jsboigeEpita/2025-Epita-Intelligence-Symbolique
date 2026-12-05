@@ -9,7 +9,7 @@ Ce document présente une analyse et une description du système de communicatio
 L'architecture de communication repose sur deux piliers principaux :
 
 1.  **Une structure hiérarchique à trois niveaux** (Stratégique, Tactique, Opérationnel) qui définit les flux de contrôle et de traduction des objectifs en tâches exécutables.
-2.  **Un `MessageMiddleware`** ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) qui gère la communication multi-canal entre les agents, indépendamment de leur niveau hiérarchique.
+2.  **Un `MessageMiddleware`** ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) qui gère la communication multi-canal entre les agents, indépendamment de leur niveau hiérarchique.
 
 !Architecture hiérarchique à trois niveaux (concept général)
 *(Note: Cette image illustre le concept hiérarchique. La communication réelle est maintenant facilitée et étendue par le middleware.)*
@@ -24,20 +24,20 @@ La structure hiérarchique demeure un concept fondamental pour l'orchestration :
 
 La communication entre ces niveaux est assurée par des interfaces dédiées qui utilisent le `MessageMiddleware` :
 
-*   **`StrategicTacticalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py:22))** : Traduit les objectifs stratégiques en directives tactiques et remonte les informations agrégées.
-*   **`TacticalOperationalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py:22))** : Traduit les tâches tactiques en tâches opérationnelles et remonte les résultats d'analyse.
-*   **`OperationalAgent` ([`../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py`](../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py:22))** : Interface de base pour tous les agents exécutant les tâches.
+*   **`StrategicTacticalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/strategic_tactical.py))** : Traduit les objectifs stratégiques en directives tactiques et remonte les informations agrégées.
+*   **`TacticalOperationalInterface` ([`../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py`](../../argumentation_analysis/orchestration/hierarchical/interfaces/tactical_operational.py))** : Traduit les tâches tactiques en tâches opérationnelles et remonte les résultats d'analyse.
+*   **`OperationalAgent` ([`../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py`](../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py))** : Interface de base pour tous les agents exécutant les tâches.
 
 ### 2.2 Middleware de Messagerie (`MessageMiddleware`)
 
-Le `MessageMiddleware` ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) est le cœur du système de communication actuel. Il fournit :
+Le `MessageMiddleware` ([`../../argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) est le cœur du système de communication actuel. Il fournit :
 
-*   **Gestion de Canaux Multiples** : Il enregistre et gère différents types de canaux de communication (définis dans [`ChannelType`](../../argumentation_analysis/core/communication/channel_interface.py:19)).
-    *   `HierarchicalChannel` ([`../../argumentation_analysis/core/communication/hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py:20)): Pour les communications structurées entre les niveaux hiérarchiques.
-    *   `DataChannel` ([`../../argumentation_analysis/core/communication/data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py:253)): Pour le transfert efficace de données volumineuses, avec un `DataStore` ([`../../argumentation_analysis/core/communication/data_channel.py:26`](../../argumentation_analysis/core/communication/data_channel.py:26)) interne pour la compression et le versionnement en mémoire.
-    *   `CollaborationChannel` ([`../../argumentation_analysis/core/communication/collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py:140)): Pour la communication horizontale entre agents, supportant des `CollaborationGroup` ([`../../argumentation_analysis/core/communication/collaboration_channel.py:20`](../../argumentation_analysis/core/communication/collaboration_channel.py:20)).
+*   **Gestion de Canaux Multiples** : Il enregistre et gère différents types de canaux de communication (définis dans [`ChannelType`](../../argumentation_analysis/core/communication/channel_interface.py)).
+    *   `HierarchicalChannel` ([`../../argumentation_analysis/core/communication/hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py)): Pour les communications structurées entre les niveaux hiérarchiques.
+    *   `DataChannel` ([`../../argumentation_analysis/core/communication/data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)): Pour le transfert efficace de données volumineuses, avec un `DataStore` ([`../../argumentation_analysis/core/communication/data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)) interne pour la compression et le versionnement en mémoire.
+    *   `CollaborationChannel` ([`../../argumentation_analysis/core/communication/collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)): Pour la communication horizontale entre agents, supportant des `CollaborationGroup` ([`../../argumentation_analysis/core/communication/collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)).
     *   D'autres canaux comme `FeedbackChannel` et `SystemChannel` peuvent être définis et utilisés.
-    *   Une implémentation `LocalChannel` ([`../../argumentation_analysis/core/communication/channel_interface.py:96`](../../argumentation_analysis/core/communication/channel_interface.py:96)) existe également, principalement pour les tests.
+    *   Une implémentation `LocalChannel` ([`../../argumentation_analysis/core/communication/channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py)) existe également, principalement pour les tests.
 *   **Routage de Messages** : Il détermine le canal approprié pour un message donné en fonction de son type et de son contenu.
 *   **Envoi et Réception Unifiés** : Il offre des méthodes `send_message` et `receive_message` pour les agents.
 *   **Protocoles de Communication** : Il intègre des protocoles comme `RequestResponseProtocol` ([`../../argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py)) et `PublishSubscribeProtocol` ([`../../argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) pour des patterns d'interaction spécifiques.
@@ -64,13 +64,13 @@ Le format de message n'est pas basé sur JSON-RPC. La sérialisation pour le sto
 
 ### 2.4 État Partagé (`RhetoricalAnalysisState`)
 
-Le `RhetoricalAnalysisState` ([`../../argumentation_analysis/core/shared_state.py`](../../argumentation_analysis/core/shared_state.py:12)) reste un composant important, notamment pour :
+Le `RhetoricalAnalysisState` ([`../../argumentation_analysis/core/shared_state.py`](../../argumentation_analysis/core/shared_state.py)) reste un composant important, notamment pour :
 
 *   Stocker les données fondamentales de l'analyse (texte brut, tâches, arguments, sophismes, etc.).
 *   Fournir un point central pour certaines informations partagées globalement.
 *   Permettre une forme de communication indirecte ou de persistance de l'état de l'analyse.
 
-Il est accessible et manipulé via le `StateManagerPlugin` ([`../../argumentation_analysis/core/state_manager_plugin.py`](../../argumentation_analysis/core/state_manager_plugin.py:16)), qui expose ses fonctionnalités aux agents (souvent via Semantic Kernel).
+Il est accessible et manipulé via le `StateManagerPlugin` ([`../../argumentation_analysis/core/state_manager_plugin.py`](../../argumentation_analysis/core/state_manager_plugin.py)), qui expose ses fonctionnalités aux agents (souvent via Semantic Kernel).
 
 La désignation du prochain agent (`designate_next_agent`, `consume_next_agent_designation`) est un mécanisme de contrôle de flux spécifique à l'état partagé.
 
@@ -85,7 +85,7 @@ next_agent = state.consume_next_agent_designation()
 
 ### 2.5 Journalisation
 
-Chaque niveau et composant intègre des mécanismes de journalisation (`logging`) pour tracer les actions, les erreurs et les flux de communication. Par exemple, `OperationalAgent` ([`../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py`](../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py:22)) inclut une méthode `log_action`.
+Chaque niveau et composant intègre des mécanismes de journalisation (`logging`) pour tracer les actions, les erreurs et les flux de communication. Par exemple, `OperationalAgent` ([`../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py`](../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py)) inclut une méthode `log_action`.
 
 ```python
 # Exemple de journalisation d'une action dans un agent opérationnel

@@ -172,7 +172,7 @@ Au-delà de la structure des fichiers, l'analyse de l'architecture actuelle (`do
     3.  Ses responsabilités incluraient :
         *   La gestion du cycle de vie d'une session d'analyse.
         *   La coordination de haut niveau entre les différents agents ou groupes d'agents.
-        *   L'exploitation structurée du `MessageMiddleware` ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:1)) pour la communication inter-agents.
+        *   L'exploitation structurée du `MessageMiddleware` ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) pour la communication inter-agents.
         *   L'interaction avec l'état partagé (`RhetoricalAnalysisState`) de manière contrôlée.
 *   **Justification**: Cette centralisation améliorerait la clarté de l'architecture, faciliterait la maintenance et l'évolution de la logique d'orchestration, et fournirait un point d'entrée unique pour la gestion des analyses. Cela répond aux recommandations formulées dans `docs/architecture/rapport_analyse_architecture.md`.
 
