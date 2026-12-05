@@ -1446,6 +1446,21 @@ def _append_state_rule(lines: List[str], meta: Dict[str, Any]) -> None:
     lines.append("")
 
 
+def _row_refusal_causes(row: Dict[str, Any]) -> List[str]:
+    """The causes that refused this row — the model's, the notice's, or both.
+
+    A pass row carries the cause of its own refusal (#3859). A consensus row
+    carries the split per cause, because its passes were refused for
+    different reasons.
+    """
+    by_kind = row.get("failover_refused_by_kind")
+    if isinstance(by_kind, dict):
+        return sorted(str(kind) for kind, ids in by_kind.items() if ids)
+    if not row.get("failover_refused"):
+        return []
+    return [str(row.get("failover_refused_kind") or judge_failover.REFUSED_FOR_MODEL)]
+
+
 def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
     lines.append("# Table de verdicts — juge à l'aveugle (#3375)")
@@ -1467,35 +1482,72 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
     # #3852 — a substitution is named in the table, refused or not: a reader
     # of a panel must see that the judge was served by another model than the
     # announced one, and which documents the refusal took.
+    # #3859 — the header says which state the notice was in: a header that
+    # was read and set none ("absent"), a header nobody could read
+    # ("illisible"), a header that was read ("lisible"). The three are
+    # different facts, and the header is where a reader forms the diagnosis.
     failover_models = sorted(
         {model for row in rows for model in (row.get("failover_models") or [])}
     )
-    refused = sorted({row["opaque_id"] for row in rows if row.get("failover_refused")})
-    problems = sorted(
-        {
-            str(row.get("failover_notice_problem"))
-            for row in rows
-            if row.get("failover_notice_problem")
-        }
+    problems: Dict[str, List[str]] = {}
+    nameless: List[str] = []
+    absent: List[str] = []
+    for row in rows:
+        problem = row.get("failover_notice_problem")
+        if problem:
+            problems.setdefault(str(problem), []).append(str(row["opaque_id"]))
+        state = judge_failover.notice_state(row)
+        if state == judge_failover.NOTICE_READABLE and not (
+            row.get("failover_models") or []
+        ):
+            nameless.append(str(row["opaque_id"]))
+        elif state == judge_failover.NOTICE_ABSENT:
+            absent.append(str(row["opaque_id"]))
+    refused_model = sorted(
+        str(row["opaque_id"])
+        for row in rows
+        if judge_failover.REFUSED_FOR_MODEL in _row_refusal_causes(row)
     )
-    if failover_models or refused or problems:
+    refused_notice = sorted(
+        str(row["opaque_id"])
+        for row in rows
+        if judge_failover.REFUSED_FOR_NOTICE in _row_refusal_causes(row)
+    )
+    if failover_models:
         lines.append(
             "- Failover : l'en-tête de route `"
             + judge_failover.NOTICE_HEADER
             + "` a signalé une substitution — modèle(s) nommé(s) : "
-            + (
-                ", ".join(f"`{model}`" for model in failover_models)
-                or "aucun (notice illisible ou sans modèle)"
-            )
+            + ", ".join(f"`{model}`" for model in failover_models)
         )
-    if refused:
+    if nameless:
         lines.append(
-            f"- Failover : {len(refused)} document(s) REFUSÉ(S) — le modèle qui "
-            "a répondu ne peut pas être montré comme différent du pipeline : "
-            + ", ".join(refused)
+            f"- Failover : en-tête de route `{judge_failover.NOTICE_HEADER}` lisible "
+            f"sans modèle nommé — {len(nameless)} document(s) : "
+            + ", ".join(sorted(nameless))
         )
-    for problem in problems:
-        lines.append(f"- Failover : en-tête illisible — {problem}")
+    for problem in sorted(problems):
+        lines.append(
+            f"- Failover : en-tête de route `{judge_failover.NOTICE_HEADER}` "
+            f"illisible — {problem} : " + ", ".join(sorted(problems[problem]))
+        )
+    if refused_model:
+        lines.append(
+            f"- Failover : {len(refused_model)} document(s) REFUSÉ(S) — le modèle qui "
+            "a répondu ne peut pas être montré comme différent du pipeline : "
+            + ", ".join(refused_model)
+        )
+    if refused_notice:
+        lines.append(
+            f"- Failover : {len(refused_notice)} document(s) REFUSÉ(S) — l'en-tête de "
+            "route était présent et n'a pas pu être lu : " + ", ".join(refused_notice)
+        )
+    absent_refused = sorted(set(absent) & (set(refused_model) | set(refused_notice)))
+    if absent_refused:
+        lines.append(
+            f"- Failover : en-tête de route `{judge_failover.NOTICE_HEADER}` absent — "
+            f"{len(absent_refused)} document(s) : " + ", ".join(absent_refused)
+        )
     lines.append(
         f"- Pipeline : `{meta['pipeline_model']}` (famille "
         f"`{meta['pipeline_family']}`) — la différence de famille est vérifiée"
@@ -1580,11 +1632,17 @@ def _append_body(
         if row.get("failover_refused"):
             # #3852 — the row says why its verdict counts nowhere. The header
             # names the document; the cell names the reason, where the reader
-            # stands.
-            state_cell += (
-                " **(refusé : le modèle ayant répondu n'est pas montré "
-                "différent du pipeline)**"
-            )
+            # stands. #3859 — the two causes do not read alike: a notice
+            # nobody could read is not a model of the pipeline's family.
+            causes = _row_refusal_causes(row)
+            reasons = []
+            if judge_failover.REFUSED_FOR_MODEL in causes:
+                reasons.append(
+                    "le modèle ayant répondu n'est pas montré différent du pipeline"
+                )
+            if judge_failover.REFUSED_FOR_NOTICE in causes:
+                reasons.append("l'en-tête de route n'a pas pu être lu")
+            state_cell += " **(refusé : " + " ; ".join(reasons) + ")**"
         if row.get("pipeline_degraded"):
             # #3458 — the arm's health, on the row itself: a state read
             # without this flag would mistake a broken render for the
@@ -1834,10 +1892,32 @@ META_FILENAME = "META.json"
 _NON_ROW_FILES = frozenset({META_FILENAME})
 
 
+def _refuse_unreadable_notice(row: Dict[str, Any]) -> None:
+    """The rule of #3859 applied to a stored row, at read time.
+
+    A record the code before #3859 counted — an unreadable notice, no stored
+    refusal — is refused when the reading code meets it again: the notice is
+    a fact of the record, not of the pass that judged it. A stored refusal
+    stands: the row is not refused twice, and the reason keeps its cause.
+    """
+    if row.get("failover_refused"):
+        return
+    reason = judge_failover.unreadable_refusal(row)
+    if not reason:
+        return
+    row["failover_refused"] = reason
+    row["failover_refused_kind"] = judge_failover.REFUSED_FOR_NOTICE
+    _refused_row(row, reason)
+
+
 def load_rows(
     out_dir: Path, panel: Optional[Sequence[str]] = None
 ) -> List[Dict[str, Any]]:
-    """The rows a pass wrote, in panel order when a panel is given."""
+    """The rows a pass wrote, in panel order when a panel is given.
+
+    A row whose notice nobody could read is refused as it is read (#3859):
+    the rule belongs to the reading code, not to the pass that judged.
+    """
     if panel is not None:
         missing = [doc for doc in panel if not (out_dir / f"{doc}.json").exists()]
         if missing:
@@ -1850,7 +1930,10 @@ def load_rows(
         paths = sorted(
             path for path in out_dir.glob("*.json") if path.name not in _NON_ROW_FILES
         )
-    return [load_json(path) for path in paths]
+    rows = [load_json(path) for path in paths]
+    for row in rows:
+        _refuse_unreadable_notice(row)
+    return rows
 
 
 def unjudged_documents(rows: Sequence[Dict[str, Any]]) -> Tuple[List[str], List[str]]:
@@ -1858,16 +1941,20 @@ def unjudged_documents(rows: Sequence[Dict[str, Any]]) -> Tuple[List[str], List[
 
     A call that did not answer 200 failed; an answer cut at the output cap
     that could not be parsed is truncated; a record refused for the model
-    that served it (#3852) failed too — the verdict counts nowhere. A pass
-    with any of them is not a measurement of the panel. The live pass exits
-    on this rule and the cycle runner (``scripts/panel/run_cycle.py``) reads
-    the same one on stored rows, so "this pass is complete" has one
-    definition.
+    that served it (#3852) failed too — the verdict counts nowhere. A record
+    whose notice nobody could read is refused as well (#3859), and the rule
+    reads the record itself: a row stored before that rule is refused when
+    it is read back. A pass with any of them is not a measurement of the
+    panel. The live pass exits on this rule and the cycle runner
+    (``scripts/panel/run_cycle.py``) reads the same one on stored rows, so
+    "this pass is complete" has one definition.
     """
     failed = [
         row["opaque_id"]
         for row in rows
-        if row.get("status_code") != 200 or row.get("failover_refused")
+        if row.get("status_code") != 200
+        or row.get("failover_refused")
+        or judge_failover.unreadable_refusal(row)
     ]
     truncated = [
         row["opaque_id"]
@@ -2263,6 +2350,19 @@ def consensus_row(
         "failover_refused": sorted(
             {row["opaque_id"] for row in rows if row.get("failover_refused")}
         ),
+        # #3859 — the same documents, per cause: a consensus over passes
+        # refused for the model and for the notice names both.
+        "failover_refused_by_kind": {
+            kind: sorted(
+                str(row["opaque_id"])
+                for row in rows
+                if kind in _row_refusal_causes(row)
+            )
+            for kind in (
+                judge_failover.REFUSED_FOR_MODEL,
+                judge_failover.REFUSED_FOR_NOTICE,
+            )
+        },
         "judge_cost": (
             round(sum(judge_costs), 6)
             if all(cost is not None for cost in judge_costs)
@@ -2937,6 +3037,9 @@ async def run(
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])
         row["failover_refused"] = failover["refused"]
+        # #3859 — which rule refused, so the reader is told the model's or
+        # the notice's, and the two are not read as one.
+        row["failover_refused_kind"] = failover["refused_kind"]
         if failover["refused"]:
             row = _refused_row(row, str(failover["refused"]))
         row["stop_reason"] = record.get("stop_reason")
@@ -3033,6 +3136,11 @@ async def run(
         # code says so, so no caller reads a 10/10 HTTP failure as a run.
         unanswered = [row["opaque_id"] for row in rows if row.get("status_code") != 200]
         refused = [row["opaque_id"] for row in rows if row.get("failover_refused")]
+        refused_notice = [
+            row["opaque_id"]
+            for row in rows
+            if judge_failover.REFUSED_FOR_NOTICE in _row_refusal_causes(row)
+        ]
         if unanswered:
             print(
                 f"{len(unanswered)}/{len(rows)} judging call(s) failed: "
@@ -3046,6 +3154,16 @@ async def run(
                 f"{len(refused)}/{len(rows)} record(s) refused: the model that "
                 f"answered cannot be shown to differ from the pipeline or an "
                 f"arm (#3852) — {', '.join(refused)}",
+                flush=True,
+            )
+        if refused_notice:
+            # #3859 — the notice's cause, apart: an unreadable notice is not
+            # a model of the pipeline's family, and the log says which.
+            print(
+                f"{len(refused_notice)}/{len(rows)} record(s) refused: the route "
+                f"notice could not be read, so the model that served cannot be "
+                f"shown to differ either (#3859) — "
+                f"{', '.join(refused_notice)}",
                 flush=True,
             )
         if truncated:

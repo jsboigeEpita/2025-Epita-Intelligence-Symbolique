@@ -173,14 +173,28 @@ def record(pins: Mapping[str, Pin]) -> Dict[str, Any]:
     ``null`` means the pin was not set — the value is recorded, so a
     reader never has to guess what an absent key meant. The block is
     settings, not text: no passage, no act, no document.
+
+    It **raises** ``ValueError`` on a pin it cannot write by value (#3859):
+    one the reading does not name, one whose state it does not say
+    (``set is None``), or one it says is set without naming the value.
+    Each of them would be written as the same ``null`` that says *not set*,
+    and the reader reads "unknown" back as "unset". The pins that can be
+    written come from ``env_pins`` (the seat that ran the acts) or
+    ``from_entries`` (its manifest): a reading that says less is not a
+    reading this block can carry.
     """
     values: Dict[str, Any] = {}
     verdicts: Dict[str, str] = {}
     for name in ACTING_PINS:
         pin = pins.get(name)
-        if pin is None:
-            values[name] = None
-            continue
+        if pin is None or pin.set is None or (pin.set and not pin.recorded):
+            state = "absent from the reading" if pin is None else pin.describe()
+            raise ValueError(
+                f"cannot record the acting pin {name} by value: {state} — the "
+                "block writes null for 'not set', so a pin the reading does "
+                "not know would be read as unset; pass the pins of "
+                "`env_pins` (the seat) or `from_entries` (the manifest)"
+            )
         values[name] = pin.value if pin.set else None
         if pin.verdict:
             verdicts[name] = pin.verdict
