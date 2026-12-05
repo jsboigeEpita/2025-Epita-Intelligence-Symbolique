@@ -18,6 +18,7 @@ passed **by path**; an instrument prints counts and the ids it was given.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 import subprocess
@@ -360,7 +361,7 @@ class DocIndex:
     starts: List[int]
     examined: Set[str]
     moves: List[Span]
-    targets: Counter
+    targets: Counter[Any]
     review: List[Span]
     act_runs: Dict[str, Set[str]]
     k: Optional[int]
@@ -406,6 +407,63 @@ def build_doc_index(doc: str, state: Dict[str, Any]) -> DocIndex:
         act_runs={act: word_runs(state.get(act) or "") for act in ACTS},
         k=record.get("k"),
         n=record.get("N"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# The provenance header (#2353)
+# ---------------------------------------------------------------------------
+
+
+def git_query(root: Path, *args: str) -> Optional[str]:
+    """One read-only git query, ``None`` when git is absent or the query fails.
+
+    A seat without git still measures: its header says the code identity is
+    unknown instead of omitting it.
+    """
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def render_provenance(
+    instrument: Path,
+    argv: Sequence[str],
+    *,
+    directories: Sequence[Path],
+    loaded: int,
+    model_calls: str = "0 (the replay makes none)",
+) -> str:
+    """The header a render convention asks of a report a pull request quotes
+    (#2353): which code, which command, how many states.
+
+    Nothing here is corpus-derived — a path, two shas, two counts. The digest
+    is cut to twelve characters, as a fingerprint is quoted on an indexed
+    surface. The model-call count is stated by the caller: a replay that makes
+    none says so, rather than leaving the reader to guess.
+    """
+    root = REPO_ROOT
+    try:
+        name = Path(instrument).resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:  # pragma: no cover — the instrument outside a checkout
+        name = str(instrument)
+    head = git_query(root, "rev-parse", "--short", "HEAD")
+    status = git_query(root, "status", "--porcelain")
+    digest = hashlib.sha256(Path(instrument).read_bytes()).hexdigest()[:12]
+    dirty = "unknown" if status is None else ("true" if status else "false")
+    return (
+        f"provenance: python {name} {' '.join(argv)} | "
+        f"head={head or 'unknown'} | dirty={dirty} | instrument_sha256={digest} "
+        f"| states dirs={len(directories)} | state files loaded={loaded} "
+        f"| model calls: {model_calls}"
     )
 
 
