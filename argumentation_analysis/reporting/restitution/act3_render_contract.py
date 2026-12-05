@@ -88,13 +88,30 @@ bounded by the reader's own gate:
   rule catches what a statement cannot show alone: two populations under one
   syntagme (#2037);
 * a statement the gate refuses is counted — in the section's note, and in
-  the motif under its class — never dropped silently;
+  the motif under its class — and printed in the annex (next section); it is
+  never dropped silently;
 * the section says what it is, never what the prose did with the findings.
   The prose is neither rewritten nor judged, so a statement the writer
   distorted stays visible beside the measured one.
 
 The admission uses the default gate, without reader-check: deterministic and
 free, whatever gate the act's builder holds.
+
+## The annex — where the refused live (item 108)
+
+Counted is not a finding either. Measured on the same c23a states, the 19
+refused are three whole frames — assumption-based argumentation, belief
+revision, collective attacks — that the reader could not see at all. So the
+refused are printed, each one verbatim under the title of its frame with the
+class of its refusal, in a second fold that closes the document
+(:mod:`~.act3_refused_annex`). One plan (:func:`uncounted_section_plan`)
+feeds the act's bullets and the annex's findings, so the two surfaces cannot
+disagree; the note of the section says where the counted live. The act itself
+does not change: no statement is added to it, no prose is rewritten.
+
+The annex is a fold of its own, beside the dimensional appendix: that block
+is « agrégats de traçabilité uniquement — pas de contenu de corpus », and a
+refused statement quotes the document as the acts do.
 """
 
 from __future__ import annotations
@@ -183,6 +200,21 @@ class Lens:
     capability: str
     label: str
     population: int
+
+
+@dataclass(frozen=True)
+class RefusedFinding:
+    """One formal statement the reader's gate refuses in the act (#3560).
+
+    ``frame`` is the title of the frame that established the finding (the
+    lens's own label), ``klass`` the class the gate's reason carries, and
+    ``statement`` the statement verbatim, on one line. A refused finding is
+    never dropped: the motif counts it and the annex prints it.
+    """
+
+    frame: str
+    klass: str
+    statement: str
 
 
 @dataclass
@@ -405,6 +437,73 @@ def _refusal_class(reasons: List[str]) -> str:
     return _REFUSAL_OTHER
 
 
+def _section_plan(
+    reading: Act3RenderContractReading, evidence: Any, narrative: str
+) -> Tuple[List[Tuple[str, str]], List[RefusedFinding]]:
+    """The two halves of the section: what it carries, and what it refuses.
+
+    One pass, so the two views cannot disagree: the act's bullets and the
+    annex's findings are the same reading of the same evidence.
+
+    Two readings decide, both by the gate alone:
+
+    * the statement alone — a reason refuses it, under that reason's class;
+    * the act with the bullet — when its verdict differs from the act's own
+      (band or reasons), the statement is clean but does not read beside
+      this act: counted under ``garde de l'acte``.
+    """
+    silent = {lens.capability: lens for lens in reading.silent}
+    admitted: List[Tuple[int, str, str]] = []
+    refused: List[Tuple[int, RefusedFinding]] = []
+    findings = getattr(evidence, "structured_findings", []) or []
+    for rank, finding in enumerate(findings):
+        lens = silent.get(str(getattr(finding, "capability", "") or ""))
+        statement = _one_line(str(getattr(finding, "statement", "") or ""))
+        if lens is None or not statement:
+            continue
+        verdict = _READER_GATE.check_body(statement)
+        if verdict.reasons:
+            refused.append(
+                (
+                    rank,
+                    RefusedFinding(
+                        frame=_lens_name(lens.label),
+                        klass=_refusal_class(verdict.reasons),
+                        statement=statement,
+                    ),
+                )
+            )
+            continue
+        admitted.append((rank, _lens_name(lens.label), statement))
+
+    verdict = _READER_GATE.check_body(narrative)
+    carried: List[Tuple[str, str]] = []
+    for rank, name, statement in admitted:
+        candidate = carried + [(name, statement)]
+        opened = narrative + "\n\n" + _SECTION_HEAD + "\n\n" + _bullets(candidate)
+        if _READER_GATE.check_body(opened) != verdict:
+            refused.append(
+                (
+                    rank,
+                    RefusedFinding(frame=name, klass=_REFUSAL_ACT, statement=statement),
+                )
+            )
+            continue
+        carried = candidate
+    # The annex prints a frame's findings in the evidence's order, whichever
+    # of the two readings refused them.
+    refused.sort(key=lambda entry: entry[0])
+    return carried, [item for _rank, item in refused]
+
+
+def _refusal_counts(refused: List[RefusedFinding]) -> Dict[str, int]:
+    """The refused findings as the motif counts them: per class."""
+    counts: Dict[str, int] = {}
+    for item in refused:
+        counts[item.klass] = counts.get(item.klass, 0) + 1
+    return counts
+
+
 def uncounted_section_reading(
     reading: Act3RenderContractReading, evidence: Any, narrative: str
 ) -> Tuple[List[Tuple[str, str]], Dict[str, int]]:
@@ -415,56 +514,51 @@ def uncounted_section_reading(
     the count line. Returns ``(carried, refused)``: the carried statements as
     ``(lens name, statement)`` in the evidence's order, and the refused ones
     counted per class. Deterministic, no LLM.
-
-    Two readings decide, both by the gate alone:
-
-    * the statement alone — a reason refuses it, under that reason's class;
-    * the act with the bullet — when its verdict differs from the act's own
-      (band or reasons), the statement is clean but does not read beside
-      this act: counted under ``garde de l'acte``.
     """
-    silent = {lens.capability: lens for lens in reading.silent}
-    admitted: List[Tuple[str, str]] = []
-    refused: Dict[str, int] = {}
-    for finding in getattr(evidence, "structured_findings", []) or []:
-        lens = silent.get(str(getattr(finding, "capability", "") or ""))
-        statement = _one_line(str(getattr(finding, "statement", "") or ""))
-        if lens is None or not statement:
-            continue
-        verdict = _READER_GATE.check_body(statement)
-        if verdict.reasons:
-            name = _refusal_class(verdict.reasons)
-            refused[name] = refused.get(name, 0) + 1
-            continue
-        admitted.append((_lens_name(lens.label), statement))
-
-    verdict = _READER_GATE.check_body(narrative)
-    carried: List[Tuple[str, str]] = []
-    for name, statement in admitted:
-        candidate = carried + [(name, statement)]
-        opened = narrative + "\n\n" + _SECTION_HEAD + "\n\n" + _bullets(candidate)
-        if _READER_GATE.check_body(opened) != verdict:
-            refused[_REFUSAL_ACT] = refused.get(_REFUSAL_ACT, 0) + 1
-            continue
-        carried = candidate
-    return carried, refused
+    carried, refused = _section_plan(reading, evidence, narrative)
+    return carried, _refusal_counts(refused)
 
 
 def _refusal_note(left: int, total: int) -> str:
-    """The note that counts what the section does not copy.
+    """The note that counts what the section does not copy, and says where
+    the counted live.
 
     One reason for every refused class: the gate did not read the statement
-    as prose. Which class, and how many, is the motif's to say.
+    as prose. Which class, and how many, is the motif's to say. The refused
+    are printed in the annex (#1908 — the machinery lives in the annex), so
+    the note points there: counted is not dropped.
     """
     if left == 1:
         return (
             f"(1 constat sur {total} n'est pas recopié : tel qu'il est formulé, "
-            "il ne se lit pas en prose.)"
+            "il ne se lit pas en prose ; il vit en annexe.)"
         )
     return (
         f"({left} constats sur {total} ne sont pas recopiés : tels qu'ils sont "
-        "formulés, ils ne se lisent pas en prose.)"
+        "formulés, ils ne se lisent pas en prose ; ils vivent en annexe.)"
     )
+
+
+#: The head of the note, in both its numbers — the words are the note's own.
+_NOTE_HEAD = re.compile(r"\((\d+) constats? sur (\d+) n")
+
+
+def read_act3_refusal_note(narrative: str) -> Optional[Tuple[int, int]]:
+    """The counts the act's note states — ``(left, total)`` — or ``None`` when
+    the act carries no note: nothing was refused, or nothing could be carried
+    and the section stayed out.
+
+    Read on the act as the reader receives it. A second surface (the annex)
+    is checked against what the act says, not against the structure that
+    produced both.
+    """
+    at = narrative.find(UNCOUNTED_SECTION_HEADING)
+    if at < 0:
+        return None
+    found = _NOTE_HEAD.search(narrative, at)
+    if found is None:
+        return None
+    return int(found.group(1)), int(found.group(2))
 
 
 def render_act3_uncounted_section(
@@ -524,6 +618,37 @@ def _without_contract(narrative: str, evidence: Any) -> str:
     return prose
 
 
+def uncounted_section_plan(
+    narrative: str, evidence: Any
+) -> Tuple[List[Tuple[str, str]], List[RefusedFinding]]:
+    """What the section carries and what it refuses, read on an act that may
+    already carry the section.
+
+    The contract is stripped first and re-applied exactly as the producer
+    does it, so the reading is the producer's own. One pass feeds the two
+    surfaces: the act's bullets and the annex's findings cannot disagree,
+    because they are the same list. Empty halves when the contract holds.
+    """
+    prose = _without_contract(narrative, evidence)
+    reading = read_act3_render_contract(prose, evidence)
+    line = render_act3_count_line(reading)
+    if not line:
+        return [], []
+    if prose and not prose.endswith("\n"):
+        prose = prose + "\n"
+    return _section_plan(reading, evidence, prose + line)
+
+
+def refused_findings_of(narrative: str, evidence: Any) -> List[RefusedFinding]:
+    """The findings the act refuses, one by one, with their class.
+
+    The annex prints them: the gate refuses the machinery in the act, and
+    #1908's own rule says the machinery lives in the annex. A refused finding
+    is counted in the motif AND printed — never dropped silently.
+    """
+    return uncounted_section_plan(narrative, evidence)[1]
+
+
 def apply_act3_render_contract(narrative: str, evidence: Any) -> Tuple[str, str]:
     """Apply the contract to one woven act: the narrative, and the motif.
 
@@ -546,7 +671,8 @@ def apply_act3_render_contract(narrative: str, evidence: Any) -> Tuple[str, str]
     if prose and not prose.endswith("\n"):
         prose = prose + "\n"
     out = prose + line
-    carried, refused = uncounted_section_reading(reading, evidence, out)
+    carried, items = _section_plan(reading, evidence, out)
+    refused = _refusal_counts(items)
     section = render_act3_uncounted_section(carried, refused)
     if section:
         out = out + "\n\n" + section

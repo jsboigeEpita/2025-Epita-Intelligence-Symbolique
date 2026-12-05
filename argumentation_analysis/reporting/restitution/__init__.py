@@ -8,6 +8,7 @@ See ``docs/architecture/RESTITUTION_REPORT_SPEC.md`` (R1, #1135) for the
 blueprint this package implements.
 """
 
+from .act3_refused_annex import render_refused_annex
 from .acts import ACT_TITLES, RestitutionActs
 from .appendix import render_appendix
 from .readability_gate import (
@@ -38,6 +39,7 @@ __all__ = [
     "GateVerdict",
     "ReaderCheckResult",
     "render_appendix",
+    "render_refused_annex",
     "render_restitution_report",
     "state_to_appendix_mapping",
     # R5 volet-1 — virtuous-text candidate identification (spec §5.1)

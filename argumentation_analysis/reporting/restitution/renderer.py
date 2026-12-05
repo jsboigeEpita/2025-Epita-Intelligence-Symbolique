@@ -26,10 +26,12 @@ itself is agnostic (file-disjoint lane, per the coordinator dispatch).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, List, Mapping, Optional
+from typing import Any, List, Mapping, Optional, Sequence
 
 from .acts import ACT_TITLES, RestitutionActs
 from .act_reader_contract_check import check_act_reader_contract
+from .act3_refused_annex import render_refused_annex
+from .act3_render_contract import RefusedFinding
 from .appendix import render_appendix
 from .factual_consistency_check import check_factual_consistency
 from .formal_cause_check import check_formal_cause_attribution  # #3237
@@ -102,6 +104,7 @@ class RestitutionReportRenderer:
         *,
         state: Optional[Mapping[str, Any]] = None,
         include_full_state_json: bool = False,
+        refused_findings: Optional[Sequence[RefusedFinding]] = None,
     ) -> RenderedReport:
         """Render the full restitution report.
 
@@ -110,6 +113,10 @@ class RestitutionReportRenderer:
             state: optional shared-state mapping for the folded appendix.
             include_full_state_json: opt-in full-state appendix (gitignored path
                 only). Forwarded to :func:`~.appendix.render_appendix`.
+            refused_findings: the formal findings the act refused (#3560) —
+                printed in the annex that closes the document. The caller
+                computes them from the same evidence the act was built on;
+                the renderer only places them.
         """
         body_parts: list[str] = []
         thin_notes: list[str] = []
@@ -207,7 +214,13 @@ class RestitutionReportRenderer:
 
         # assemble the final document
         doc = self._assemble(
-            acts, body, verdict, state, include_full_state_json, contract_findings
+            acts,
+            body,
+            verdict,
+            state,
+            include_full_state_json,
+            contract_findings,
+            refused_findings,
         )
         return RenderedReport(markdown=doc, verdict=verdict)
 
@@ -221,6 +234,7 @@ class RestitutionReportRenderer:
         state: Optional[Mapping[str, Any]],
         include_full_state_json: bool,
         contract_findings: Optional[List[Any]] = None,
+        refused_findings: Optional[Sequence[RefusedFinding]] = None,
     ) -> str:
         source = (acts.source_id or "corpus_anonyme").strip()
         parts: list[str] = []
@@ -255,6 +269,14 @@ class RestitutionReportRenderer:
             )
         )
 
+        # #3560 (item 108): the formal findings the act refused — a second
+        # fold, beside the dimensional appendix. The act does not change: the
+        # section's note says the refused live here, and the annex holds
+        # them, verbatim, under their frame and with their class.
+        annex = render_refused_annex(refused_findings or [])
+        if annex:
+            parts.append(annex)
+
         return "\n".join(parts).rstrip() + "\n"
 
     @staticmethod
@@ -287,6 +309,7 @@ def render_restitution_report(
     state: Optional[Mapping[str, Any]] = None,
     include_full_state_json: bool = False,
     gate: Optional[ReadabilityGate] = None,
+    refused_findings: Optional[Sequence[RefusedFinding]] = None,
 ) -> RenderedReport:
     """Shorthand entry point: render a restitution report in one call.
 
@@ -294,7 +317,13 @@ def render_restitution_report(
     :class:`RestitutionActs` (e.g. the spectacular pipeline, once the act
     generators R2/R3/R4 populate it). Returns the rendered markdown *and* the
     gate verdict so the caller can branch on readability.
+
+    ``refused_findings`` are the formal findings the act refused (#3560): the
+    document closes on the annex that prints them.
     """
     return RestitutionReportRenderer(gate=gate).render(
-        acts, state=state, include_full_state_json=include_full_state_json
+        acts,
+        state=state,
+        include_full_state_json=include_full_state_json,
+        refused_findings=refused_findings,
     )

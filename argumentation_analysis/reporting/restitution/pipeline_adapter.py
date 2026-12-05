@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
@@ -63,6 +63,13 @@ from .act1_framing_plugin import (
     refresh_coverage_passage,
 )
 from .dung_reader import citable_appendix_refs, demote_uncitable_dung_refs
+
+# #3560 (item 108) — the annex's content: the formal findings the act
+# refused. The evidence is rebuilt from the FULL state (the same one the act
+# was built on), never from the appendix mapping, so the annex cannot list a
+# finding the act never refused.
+from .act3_conclusion_plugin import build_act3_evidence
+from .act3_render_contract import RefusedFinding, refused_findings_of
 
 logger = logging.getLogger(__name__)
 
@@ -278,6 +285,28 @@ def build_restitution_acts(
     )
 
 
+def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
+    """The formal findings the act refused — the annex's content (#3560).
+
+    Rebuilt from the FULL state (the one the act was built on), never from
+    the appendix mapping: the annex must list what the act refused, and the
+    act's own evidence is the only authority on that. The contract strips
+    and re-applies itself, so the reading is the producer's.
+
+    ``None`` when the evidence cannot be read: an annex that cannot be
+    computed is not an empty annex, and the difference is logged rather than
+    passed over.
+    """
+    if not act3 or not act3.strip():
+        return []
+    try:
+        evidence = build_act3_evidence(state)
+    except Exception as exc:  # pragma: no cover — the evidence is optional
+        logger.warning("refused findings not computed (no annex): %s", exc)
+        return None
+    return refused_findings_of(act3, evidence)
+
+
 def render_spectacular_restitution(
     state: Any,
     source_id: Optional[str] = None,
@@ -325,6 +354,9 @@ def render_spectacular_restitution(
         acts,
         state=appendix_state,
         include_full_state_json=include_full_state_json,
+        # #3560 (item 108): the annex closes the document with what the act
+        # refused. Read from the full state, on the act as it is rendered.
+        refused_findings=_refused_findings(state, acts.act3_conclusion),
     )
 
     if output_path:

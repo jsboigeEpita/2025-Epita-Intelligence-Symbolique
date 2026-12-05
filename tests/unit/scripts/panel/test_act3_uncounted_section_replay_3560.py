@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
+from scripts.panel import act3_uncounted_section_replay as replay
+
 SCRIPT = "scripts/panel/act3_uncounted_section_replay.py"
 
 #: The synthetic statement the bipolar projector writes for this state.
@@ -115,9 +117,12 @@ def test_the_section_is_replayed_on_the_act_the_reader_received(
     assert "statements in the act 0 -> 1" in row
     assert "pairs 0/1 -> 1/1" in row
     assert "gate PASS/0 -> PASS/0" in row
+    assert "annex 0 (sans surface 0)" in row
     assert "fidelity: ok 1 ; counted by the writer 0 ; FAILED 0" in out
     assert "gate verdict changed on 0 act(s) of 1" in out
     assert "sections inconsistent with their reading: 0" in out
+    assert "annexes inconsistent with what the act counts: 0" in out
+    assert "annexes no note of the act points to: 0" in out
 
 
 def test_an_act_the_contract_never_visited_is_said_failed(tmp_path: Path) -> None:
@@ -144,8 +149,77 @@ def test_a_statement_the_gate_refuses_is_counted_not_carried(tmp_path: Path) -> 
     assert "refused 1 (identifiants internes : 1)" in row
     assert "statements in the act 0 -> 0" in row
     assert "bipolar_argumentation 1 | 0 | 1" in out
+    # The annex prints the refused one, item by item. Nothing could be
+    # carried here, so the act keeps its count line only: no note points at
+    # the annex, and the row says so.
+    assert "annex 1 (sans surface 0, sans note)" in row
+    assert "refused findings printed in the annex: 1 of 1 | without a surface: 0" in out
+    assert "annexes no note of the act points to: 1" in out
     # The id never reaches the output, not even as a refused example.
     assert "arg_7" not in out
+
+
+def test_an_annex_that_drops_a_line_is_said_inconsistent(monkeypatch: Any) -> None:
+    """The fold is read on its text: a finding without its line is counted."""
+    monkeypatch.setattr(replay, "render_refused_annex", lambda items: "<details>\n")
+    row = replay.replay_one(_state(act=_recorded(), supports="arg_7"), "d0")
+    assert row.annexed == 0
+    assert row.without_surface == 1
+    assert row.annex_consistent is False
+    assert "ANNEX INCONSISTENT" in replay.render_row(row)
+
+
+def test_an_annex_that_prints_more_than_the_act_counts_is_said_inconsistent(
+    monkeypatch: Any,
+) -> None:
+    """The fold holds exactly what the act counts — never more."""
+    real = replay.render_refused_annex
+
+    def _padded(items: Any) -> str:
+        return real(items) + "\n- *(notations techniques)* — Un énoncé de plus\n"
+
+    monkeypatch.setattr(replay, "render_refused_annex", _padded)
+    row = replay.replay_one(_state(act=_recorded(), supports="arg_7"), "d0")
+    assert row.annexed == 2
+    assert row.annex_consistent is False
+
+
+def test_a_finding_printed_with_another_wording_has_no_surface(
+    monkeypatch: Any,
+) -> None:
+    """Same count of lines, same count of frames: the count control holds,
+    and only the reading of the line says the statement is not the finding's."""
+    real = replay.render_refused_annex
+    altered = lambda items: real(items).replace("appuie", "soutient")  # noqa: E731
+    monkeypatch.setattr(replay, "render_refused_annex", altered)
+    row = replay.replay_one(_state(act=_recorded(), supports="arg_7"), "d0")
+    assert row.annexed == 1 and row.annex_consistent is True
+    assert row.without_surface == 1
+
+
+def test_a_finding_printed_under_another_frame_has_no_surface(
+    monkeypatch: Any,
+) -> None:
+    """The line is exact, the title is not the finding's frame."""
+    real = replay.render_refused_annex
+    retitled = lambda items: real(items).replace(
+        "#### ", "#### Autre cadre — "
+    )  # noqa: E731
+    monkeypatch.setattr(replay, "render_refused_annex", retitled)
+    row = replay.replay_one(_state(act=_recorded(), supports="arg_7"), "d0")
+    assert row.annexed == 1 and row.annex_consistent is True
+    assert row.without_surface == 1
+
+
+def test_an_annex_no_note_points_to_is_counted(monkeypatch: Any) -> None:
+    """Nothing could be carried: the act keeps its count line only, and no
+    note of the act points at the annex. Said, not repaired."""
+    row = replay.replay_one(_state(act=_recorded(), supports="arg_7"), "d0")
+    assert row.annexed == 1
+    assert row.note_left == -1
+    assert row.unpointed is True
+    assert ", sans note" in replay.render_row(row)
+    assert "annexes no note of the act points to: 1" in replay.summarise([row])
 
 
 def test_a_lens_the_writer_counted_carries_nothing(tmp_path: Path) -> None:
@@ -193,3 +267,5 @@ def test_no_statement_reaches_the_output(tmp_path: Path) -> None:
     assert "appuie" not in result.stdout
     # The section's own heading is a code constant, not a statement.
     assert SECTION_HEADING not in result.stdout
+    # The annex's title never reaches the output either.
+    assert "constats formels non portés" not in result.stdout
