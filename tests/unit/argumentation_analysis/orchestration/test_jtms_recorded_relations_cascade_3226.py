@@ -26,7 +26,6 @@ gitignored states only.
 
 from __future__ import annotations
 
-import glob
 import json
 import os
 from pathlib import Path
@@ -34,6 +33,7 @@ from pathlib import Path
 import pytest
 
 from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+from tests.support.stored_states import CAMPAIGN_STATES
 
 # ── The R1110 recorded shape, rebuilt synthetically ─────────────────────
 # Ten units under the stratified budget, six extracted claims, ONE fallacy
@@ -277,28 +277,10 @@ class TestTheSyntheticNetworkIsGone:
 
 
 # ── Deterministic replay on stored states (0 LLM) ───────────────────────
-# The campaign states live on the coordinator's seat; the harness runs
-# wherever they exist and measures: one fallacy on one stored trigger unit
-# cascades to ZERO extracted claims.
-_STORED_STATES = sorted(
-    glob.glob(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "..",
-            "..",
-            "argumentation_analysis",
-            "evaluation",
-            "results",
-            "campaign_2841_lecture",
-            "04_annexes",
-            "states",
-            "state_full_*.json",
-        )
-    )
-)
+# The campaign states are read wherever they exist; the path comes from the
+# shared anchor (#3867), never from a count of "..", and measures: one fallacy
+# on one stored trigger unit cascades to ZERO extracted claims.
+_STORED_STATES = sorted(CAMPAIGN_STATES.glob("state_full_*.json"))
 
 
 def _stored_units_and_claims(data: dict) -> tuple[list[dict], list[dict], str | None]:

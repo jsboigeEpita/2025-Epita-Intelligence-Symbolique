@@ -46,9 +46,6 @@ ROOTS_BY_WALK = {
     "unit/argumentation_analysis/orchestration/test_is_modal_kb_consistent_census_2993.py": [
         "SEARCH_ROOTS (argumentation_analysis production)"
     ],
-    "unit/argumentation_analysis/orchestration/test_jtms_recorded_relations_cascade_3226.py": [
-        "_STORED_STATES (argumentation_analysis/evaluation/results, gitignored)"
-    ],
     "unit/argumentation_analysis/orchestration/test_one_capability_surface_1842.py": [
         "root (PROD_ROOT or synthetic)"
     ]
@@ -61,18 +58,6 @@ ROOTS_BY_WALK = {
     ],
     "unit/argumentation_analysis/plugins/test_confidence_sort_3453.py": [
         "PLUGINS_DIR (argumentation_analysis/plugins production)"
-    ],
-    "unit/argumentation_analysis/reporting/restitution/test_detection_confidence_words_3248.py": [
-        "_STORED_STATES (argumentation_analysis/evaluation/results, gitignored)"
-    ],
-    "unit/argumentation_analysis/reporting/restitution/test_discourse_verdict_display_3244.py": [
-        "_STORED_STATES (argumentation_analysis/evaluation/results, gitignored)"
-    ],
-    "unit/argumentation_analysis/reporting/restitution/test_governance_vote_label_3238.py": [
-        "_STORED_STATES (argumentation_analysis/evaluation/results, gitignored)"
-    ],
-    "unit/argumentation_analysis/reporting/restitution/test_reader_surface_blocks_3225.py": [
-        "_STORED_STATES (argumentation_analysis/evaluation/results, gitignored)"
     ],
     "unit/argumentation_analysis/test_cross_text_parallels_status_2344.py": [
         "REPO_ROOT/root (argumentation_analysis, scripts)"
