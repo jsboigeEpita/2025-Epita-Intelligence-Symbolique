@@ -280,6 +280,36 @@ cycle. Après chaque cycle payé :
    ce que chaque worker ait confirmé son sha256.
 5. Canal privé seulement : jamais une issue, une PR, un commit ni un fichier suivi.
 
+### Après chaque jugement d'un cycle : le registre de crédit par lentille (#3883)
+
+Mandat user du 06/12/2026, verbatim : « la méthode d'isolation des gains marginaux des experts
+dervait finir par apporter d'autres incréments à condition que l'orchestration sache en tirer
+partie. » Le traceur des pertes (`trace_items.py`) ne suffit pas : après chaque jugement,
+`scripts/panel/credit_items.py` tourne sur **toutes les passes de chaque famille**, et le
+registre suivi `argumentation_analysis/evaluation/lens_credit_ledger.json` reçoit le tag
+(commande : `docs/guides/PANEL_CYCLE_RUNBOOK.md` §5). Une lentille présente, qui tranche, imprimée
+et créditée par aucune passe est un défaut d'**orchestration** : il se classe sous l'Epic #3882,
+jamais comme un défaut de la lentille. Le panel se juge par **deux familles** (l6 et z1), sinon
+la condition 2 n'est pas mesurable.
+
+## Phase 5b — Auditer la distillation CoursIA
+
+Mandat user du 06/12/2026, verbatim : « Et puis continuez régulièrement à venir auditer la
+distillation sur CoursIA pour la rendre conforme à ce que vous savez faire de mieux ici. »
+
+À chaque round :
+
+1. Lister les fusions EPITA depuis le dernier audit qui changent ce que le lecteur lit
+   (restitution, lentilles, lecture, taxonomie).
+2. Pour chacune, chercher la contrepartie dans la série CoursIA
+   (`D:\CoursIA\MyIA.AI.Notebooks\SymbolicAI\ArgumentAnalysis\`, carnets et `argumentation_lib/`
+   vendorée ; `scripts/coursia/check_vendored_drift.py` est l'instrument de la dérive), puis la
+   classer : portée, divergente ou absente.
+3. Poster les écarts sur le fil CoursIA qui en est propriétaire, après le scan. CoursIA exécute
+   et valide. **Aucun nouveau carnet** (veto user). Une divergence EPITA/CoursIA se répare du côté
+   qui a dérivé.
+4. Le DONE du round dit ce qui a été audité et posté, ou « rien de neuf depuis le JJ/MM ».
+
 ## Phase 6 — Dashboard append (synthesis-first)
 
 **RÈGLE non-négociable** (mandate user, répétée) : synthèse-first. Format obligatoire :
