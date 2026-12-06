@@ -9957,7 +9957,12 @@ def _positioned_unit_entry(state: Any, unit_id: str) -> Optional[Dict[str, Any]]
             return entry
     try:
         return anchored_unit_record(state, unit_id)
-    except Exception as exc:  # a reading helper must never sink the walk
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        # A malformed STATE (a field of the wrong shape) must never sink the
+        # walk: the unit then reads as unplaced, and the warning names the
+        # field. Anything else is a defect of the reader itself and raises —
+        # a blanket ``except Exception`` here would file a broken producer
+        # under "no record" and the walk would go on without its frame.
         logger.warning(
             "anchored unit record unavailable for %s: %s: %s",
             unit_id,
