@@ -1,0 +1,36 @@
+{
+  "key": "d38fdb79629c2833d42e0e87be81e8504a3b18e66d024234bd8b3355ca611e1a",
+  "value": {
+    "id": "msg_011Chkn1AavaYBcorp27HCef",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) effet dissuasif de la peine de mort contre les crimes les plus graves, comme le meurtre de masse ; (2) nécessité de la peine de mort dans certains cas extrêmes ; (3) risque d'erreur judiciaire (texte tronqué, contenu non évaluable). Redondance localisée : le point 1 est repris et reformulé dans l'argument sans idée nouvelle, ce qui correspond au verdict de redondance sémantique. Les autres points ne montrent pas de reprise visible dans l'extrait. Une seule redondance localisée avec couverture effective correcte, d'où un score intermédiaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574005,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 606,
+      "prompt_tokens": 442,
+      "total_tokens": 1048,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

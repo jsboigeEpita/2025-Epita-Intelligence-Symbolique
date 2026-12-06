@@ -1,0 +1,36 @@
+{
+  "key": "f23f4750667272ecc69eac8bc78aca68b9f31b6900c0b637842043053120d03b",
+  "value": {
+    "id": "msg_011Chkn1BnrZNazRs7634ScA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse 1) la peine (implicitement la peine de mort) sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse ; prémisse 2) amorcée sur « Les progrès de l'ADN » (texte tronqué). Conclusion : la peine de mort (implicite, désignée par « elle ») est justifiée et doit être maintenue ; le texte de la conclusion est lui aussi tronqué. Verdict de structure : saut_logique. La conclusion ne découle pas des prémisses reconstruites : l'argument dissuasif ne suffit pas à établir la justification et le maintien, et la prémisse 2 ne fournit pas de lien inférentiel vérifiable. Score 0.0 selon la règle du saut logique net.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574005,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 504,
+      "prompt_tokens": 475,
+      "total_tokens": 979,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

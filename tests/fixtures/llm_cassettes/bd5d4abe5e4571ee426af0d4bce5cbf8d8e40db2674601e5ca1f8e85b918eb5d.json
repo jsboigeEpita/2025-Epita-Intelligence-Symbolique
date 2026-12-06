@@ -1,0 +1,36 @@
+{
+  "key": "bd5d4abe5e4571ee426af0d4bce5cbf8d8e40db2674601e5ca1f8e85b918eb5d",
+  "value": {
+    "id": "msg_011Chkkt1VAqPJwM8QcJu7Cb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Le gouvernement attaque la thèse attribuée à l'opposition (suppression des retraites), alors que l'opposition ne propose qu'une réforme différente. La position réfutée est donc un homme de paille, ce qui exclut toute réfutation constructive. Le verdict d'engagement_réel ne suffit pas à compenser ce défaut, car l'engagement porte sur une thèse que l'adversaire ne défend pas.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573121,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 479,
+      "prompt_tokens": 435,
+      "total_tokens": 914,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

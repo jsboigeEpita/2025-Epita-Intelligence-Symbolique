@@ -1,0 +1,36 @@
+{
+  "key": "ddb5560cca35f415e8506bb72f7c6012505d26c253adb83b2877564710b36b03",
+  "value": {
+    "id": "msg_011Chkn7XuF4aXNAkiHqJNoL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (la transition énergétique est nécessaire et économiquement avantageuse à long terme) apparaît deux fois à l'identique dans l'argument, en ouverture et en conclusion, sans apport nouveau. Le point 2 ne le reformule pas et constitue une progression distincte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574094,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1003,
+      "prompt_tokens": 623,
+      "total_tokens": 1626,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

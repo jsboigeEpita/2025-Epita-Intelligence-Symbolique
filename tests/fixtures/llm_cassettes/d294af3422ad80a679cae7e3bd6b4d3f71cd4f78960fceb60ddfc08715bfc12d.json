@@ -1,0 +1,36 @@
+{
+  "key": "d294af3422ad80a679cae7e3bd6b4d3f71cd4f78960fceb60ddfc08715bfc12d",
+  "value": {
+    "id": "msg_011ChkmxSLdDPGbjgkum3mx9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"arguments\": [{\"text\": \"La peine de mort est une sanction nécessaire dans certains cas extrêmes.\", \"source_quote\": \"La peine de mort est une sanction necessaire dans certains cas extremes.\", \"move_author\": \"speaker\"}, {\"text\": \"La peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse.\", \"source_quote\": \"Elle sert de dissuasion contre les crimes les plus graves comme le meurtre de masse.\", \"move_author\": \"speaker\"}, {\"text\": \"Position des opposants : le système judiciaire peut se tromper et condamner un innocent.\", \"source_quote\": \"Les opposants argumentent que le systeme judiciaire peut se tromper\", \"move_author\": \"reported\"}, {\"text\": \"Réponse à l'objection d'erreur judiciaire : les progrès de l'ADN réduisent considérablement ce risque.\", \"source_quote\": \"mais les avancees en ADN reduisent considerablement ce risque.\", \"move_author\": \"speaker\"}, {\"text\": \"Certains criminels sont irrécupérables et constituent un danger permanent pour la société, ce qui justifie la peine capitale.\", \"source_quote\": \"certains criminels sont irrecuperables et representent un danger permanent pour la societe.\", \"move_author\": \"speaker\"}, {\"text\": \"Concession : la peine de mort est irréversible, si bien que toute erreur judiciaire devient fatale.\", \"source_quote\": \"il faut reconnaitre que la peine de mort est irreversible, ce qui rend toute erreur fatale.\", \"move_author\": \"speaker\"}, {\"text\": \"Argument économique : le coût des appels et des procédures capitales dépasse souvent celui de l'emprisonnement à vie.\", \"source_quote\": \"Le cout des appels et procedures est souvent superieur a l'emprisonnement a vie.\", \"move_author\": \"speaker\"}], \"claims\": [{\"text\": \"Les avancées en ADN réduisent considérablement le risque d'erreur judiciaire.\", \"source_quote\": \"les avancees en ADN reduisent considerablement ce risque.\"}, {\"text\": \"La peine de mort dissuade les crimes les plus graves, comme le meurtre de masse.\", \"source_quote\": \"Elle sert de dissuasion contre les crimes les plus graves comme le meurtre de masse.\"}, {\"text\": \"La peine de mort est irréversible.\", \"source_quote\": \"la peine de mort est irreversible\"}, {\"text\": \"Le coût des appels et procédures est souvent supérieur à celui de l'emprisonnement à vie.\", \"source_quote\": \"Le cout des appels et procedures est souvent superieur a l'emprisonnement a vie.\"}],\"summary\": \"Le texte défend la peine de mort comme sanction nécessaire dans des cas extrêmes, en s'appuyant sur son effet dissuasif, l'irrécupérabilité de certains criminels et son coût supposé supérieur à la perpétuité. Il cite l'objection des opposants (risque d'erreur judiciaire) pour y répondre par les progrès de l'ADN, puis concède l'irréversibilité de la peine, point qui affaiblit sa position. Les claims empiriques (efficacité dissuasive, réduction du risque d'erreur, coûts comparés) sont présentés sans sources et restent à vérifier.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573972,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1700,
+      "prompt_tokens": 1323,
+      "total_tokens": 3023,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

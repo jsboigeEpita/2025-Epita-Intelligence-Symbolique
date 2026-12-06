@@ -1,0 +1,36 @@
+{
+  "key": "c9d6c444c35558d19a86513101d0714f70d0579eea0aa57690303d2e4f4a1db3",
+  "value": {
+    "id": "msg_011Chkn6fGjE4oXR6cB2MLY2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Les sceptiques affirment que le climat a toujours changé, donc que le changement climatique actuel n'a rien d'exceptionnel.\", \"main_thesis\": \"La vitesse du changement climatique actuel est sans précédent, et les activités humaines en sont la cause.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574079,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 406,
+      "prompt_tokens": 525,
+      "total_tokens": 931,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

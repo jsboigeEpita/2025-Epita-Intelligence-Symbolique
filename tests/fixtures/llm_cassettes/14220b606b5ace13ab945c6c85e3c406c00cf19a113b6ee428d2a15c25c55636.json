@@ -1,0 +1,36 @@
+{
+  "key": "14220b606b5ace13ab945c6c85e3c406c00cf19a113b6ee428d2a15c25c55636",
+  "value": {
+    "id": "msg_011ChkmyYWjVFK2oHtwN9qPj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Le coût des appels et procédures est souvent supérieur à l'emprisonnement à vie.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573983,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 481,
+      "prompt_tokens": 663,
+      "total_tokens": 1144,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

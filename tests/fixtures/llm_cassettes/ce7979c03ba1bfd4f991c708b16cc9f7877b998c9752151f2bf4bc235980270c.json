@@ -1,0 +1,36 @@
+{
+  "key": "ce7979c03ba1bfd4f991c708b16cc9f7877b998c9752151f2bf4bc235980270c",
+  "value": {
+    "id": "msg_011ChkmuH8f9dBv6SJVN612P",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio ; ceux qui affirment que les vaccins so… » (texte tronqué) ; conclusion = « La position selon laquelle les vaccins sont dangereux est infondée. » Verdict de structure : saut_logique. Les prémisses portent sur l'efficacité de la vaccination, tandis que la conclusion porte sur l'innocuité ; la conclusion ne découle pas des prémisses telles que reconstruites, d'où un score de 0.0.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573924,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 460,
+      "prompt_tokens": 443,
+      "total_tokens": 903,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

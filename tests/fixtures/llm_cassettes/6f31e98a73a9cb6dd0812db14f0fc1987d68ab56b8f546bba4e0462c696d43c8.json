@@ -1,0 +1,36 @@
+{
+  "key": "6f31e98a73a9cb6dd0812db14f0fc1987d68ab56b8f546bba4e0462c696d43c8",
+  "value": {
+    "id": "msg_011ChkkrT31wZNJwfjSVY6xQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse conditionnelle ne justifie pas à elle seule la conclusion normative « il faut agir immédiatement » : il manque la prémisse implicite que l'effondrement doit être évité, et le caractère alarmiste de la formulation relève de l'appel à la peur plutôt que d'une inférence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573101,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 644,
+      "prompt_tokens": 720,
+      "total_tokens": 1364,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

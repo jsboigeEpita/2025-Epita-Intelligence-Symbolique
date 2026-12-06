@@ -1,0 +1,36 @@
+{
+  "key": "c0bef8ceab2f16e821e61a5f72c7939a299560062ca0b7af5ce86a861788d4e6",
+  "value": {
+    "id": "msg_011ChkkrPVh5APcQV7VzVojX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La conclusion découle raisonnablement de la prémisse : une projection dont le résultat dépend d'hypothèses de croissance qualifiées d'optimistes (1,8 %) est fragile, même si l'inférence reste défaisable faute de démonstration que ces hypothèses sont irréalistes.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573099,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 373,
+      "prompt_tokens": 787,
+      "total_tokens": 1160,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

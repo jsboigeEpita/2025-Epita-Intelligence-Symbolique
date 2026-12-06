@@ -1,0 +1,36 @@
+{
+  "key": "31df68ceccbb2f26799d01286e8467a2c0b18774e2654f523ada873c55b7c422",
+  "value": {
+    "id": "msg_011Chkn6ZsnLpc9qugRN1UPR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"L'augmentation mesurée de 1,1 °C depuis l'ère préindustrielle est une observation qui constitue directement une preuve de changement climatique, donc la conclusion découle de la prémisse, même si le qualificatif « incontestable » est plus fort que ce que la seule mesure établit.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574078,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 482,
+      "prompt_tokens": 609,
+      "total_tokens": 1091,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

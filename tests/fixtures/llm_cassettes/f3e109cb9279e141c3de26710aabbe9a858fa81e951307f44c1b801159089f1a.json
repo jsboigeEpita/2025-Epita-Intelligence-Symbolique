@@ -1,0 +1,36 @@
+{
+  "key": "f3e109cb9279e141c3de26710aabbe9a858fa81e951307f44c1b801159089f1a",
+  "value": {
+    "id": "msg_011Chkn6hrW9PDwHocU7MAFs",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise directement l'affirmation que la position minimisante repose sur des données probantes, en la contestant comme sélective, et oppose à l'impact humain minimisé le consensus des modèles prédictifs, sans déformer la thèse adverse, même si elle affirme plus qu'elle ne démontre la sélectivité des données.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574082,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 681,
+      "prompt_tokens": 626,
+      "total_tokens": 1307,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

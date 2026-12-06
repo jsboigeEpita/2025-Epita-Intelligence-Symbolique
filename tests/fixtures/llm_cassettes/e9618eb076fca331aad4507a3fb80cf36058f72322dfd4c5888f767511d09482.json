@@ -1,0 +1,36 @@
+{
+  "key": "e9618eb076fca331aad4507a3fb80cf36058f72322dfd4c5888f767511d09482",
+  "value": {
+    "id": "msg_011ChkkpsjG4zvbNh6r4xmJm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « La réforme des retraites est nécessaire. » Aucune digression identifiée ; toutes les propositions de l'argument servent directement la thèse (verdict de l'étape 2 : toutes_pertinentes).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573077,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 212,
+      "prompt_tokens": 363,
+      "total_tokens": 575,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "46597e9f7c9bfc16684463b03b5299ecbbe44c544b2991be302f46b80699675e",
+  "value": {
+    "id": "msg_011Chkn6ZFL3CPMNaZp3Jj8t",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement l'inférence du sceptique (le climat a toujours changé, donc le changement actuel n'implique pas de responsabilité humaine) en opposant la vitesse sans précédent du changement actuel, ce qui touche le lien entre la prémisse historique et la conclusion sur l'attribution.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574079,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 679,
+      "prompt_tokens": 623,
+      "total_tokens": 1302,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

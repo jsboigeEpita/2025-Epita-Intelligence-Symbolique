@@ -1,0 +1,36 @@
+{
+  "key": "da6e1e4653a25ffe39ccce671dddd494897db0fbeb9c9d314bdc1d6b9ca3de85",
+  "value": {
+    "id": "msg_011ChkmvHsaxNcLu6dx7FaMq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Points distincts : (1) la dissimulation des effets secondaires par l'industrie pharmaceutique est présentée comme une théorie du complot ; (2) les opposants à la sécurité des vaccins ignorent des décennies de recherche clinique ; (3) fragment incomplet (« Des taux de vaccination élevés ») sans affirmation exploitable. Redondance localisée : les points 1 et 2 défendent la même thèse de fond, à savoir que les inquiétudes sur la sécurité sont infondées et rejetées sans examen, en ne changeant que la cible (industrie pharmaceutique vs. partisans de la dangerosité des vaccins). Le point 3 n'apporte aucune idée évaluable, ce qui réduit la couverture effective à une seule thèse reformulée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573941,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1145,
+      "prompt_tokens": 440,
+      "total_tokens": 1585,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

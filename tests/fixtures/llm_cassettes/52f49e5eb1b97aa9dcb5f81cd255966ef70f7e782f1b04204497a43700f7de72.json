@@ -1,0 +1,36 @@
+{
+  "key": "52f49e5eb1b97aa9dcb5f81cd255966ef70f7e782f1b04204497a43700f7de72",
+  "value": {
+    "id": "msg_011ChkmL7kveuJq4NH3JGGRt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Point 1 : option A, tournoi inter-villes avec buffet et prix (2000 €) pour accroître la visibilité du club. Point 2 : option B, investissement des 2000 € en matériel pédagogique et échiquiers neufs. Les deux points portent sur des usages différents du budget et sur des objectifs différents, sans reprise en substance. Point 3 : « Il existe trois options », affirmation qui ne correspond à aucune redondance mais à une incohérence, puisque seules deux options sont présentées. Le verdict de redondance sémantique fourni à l'étape 2 n'est pas étayé par les points listés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573476,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 706,
+      "prompt_tokens": 444,
+      "total_tokens": 1150,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

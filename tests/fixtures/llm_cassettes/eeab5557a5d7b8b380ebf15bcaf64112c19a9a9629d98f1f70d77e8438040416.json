@@ -1,0 +1,36 @@
+{
+  "key": "eeab5557a5d7b8b380ebf15bcaf64112c19a9a9629d98f1f70d77e8438040416",
+  "value": {
+    "id": "msg_011ChkmKXoWfD4KsrkYw8VuQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'option C (format hybride : 1000 euros pour un tournoi réduit et 1000 euros pour du matériel) est présentée deux fois avec le même contenu : dans la première phrase de l'argument, puis à nouveau à la fin de la deuxième phrase, et la citation la reprend encore. Les points 2 et 3 relèvent de la même phrase source, le point 3 n'ajoutant que le rôle de compromis déjà énoncé dans la première phrase.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573468,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 673,
+      "prompt_tokens": 668,
+      "total_tokens": 1341,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

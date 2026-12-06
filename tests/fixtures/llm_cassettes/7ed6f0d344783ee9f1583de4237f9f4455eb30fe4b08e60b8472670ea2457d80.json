@@ -1,0 +1,36 @@
+{
+  "key": "7ed6f0d344783ee9f1583de4237f9f4455eb30fe4b08e60b8472670ea2457d80",
+  "value": {
+    "id": "msg_011ChkmPdqGAKDACJx7MnxT5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : « la somme » renvoie à un montant qui n'est introduit nulle part dans l'extrait, de sorte que le lecteur ne sait pas à quelle somme il est fait référence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573525,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 861,
+      "prompt_tokens": 506,
+      "total_tokens": 1367,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

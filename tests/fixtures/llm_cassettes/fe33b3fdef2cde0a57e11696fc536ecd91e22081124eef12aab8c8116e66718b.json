@@ -1,0 +1,36 @@
+{
+  "key": "fe33b3fdef2cde0a57e11696fc536ecd91e22081124eef12aab8c8116e66718b",
+  "value": {
+    "id": "msg_011ChkkqMNRSwy13ueMotZKD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la hausse de la durée de travail va de soi, car travailler plus longtemps est « dans l'ordre des choses ». Digressions localisées : (1) critique de l'appel à la peur « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans », qui ne soutient pas la thèse ; (2) un second passage, tronqué dans l'entrée (« Les… »), signalé comme digression localisée. L'argumentation reste centrée sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573085,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 489,
+      "prompt_tokens": 467,
+      "total_tokens": 956,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

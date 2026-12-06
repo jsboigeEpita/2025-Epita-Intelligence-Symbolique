@@ -1,0 +1,36 @@
+{
+  "key": "fbb3d356fa0da2d7e14b2e27ed00758e846cad2c5cc6a77807656eeee9a467bf",
+  "value": {
+    "id": "msg_011ChkmJFpoWMoDEgpx46QKe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle identifié : référence ambiguë. Le libellé « Option B » apparaît deux fois, avec deux formulations presque identiques (« investir l'intégralité des 2000 euros » puis « investir les 2000 euros »), ce qui rend la référence incertaine. Verdict d'opacité : résolvable_contexte. L'ambiguïté peut être levée par le contexte, et le sens global de l'argument reste accessible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573449,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 322,
+      "prompt_tokens": 425,
+      "total_tokens": 747,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

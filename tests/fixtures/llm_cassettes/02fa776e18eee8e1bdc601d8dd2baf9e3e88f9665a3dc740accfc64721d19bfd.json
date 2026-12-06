@@ -1,0 +1,36 @@
+{
+  "key": "02fa776e18eee8e1bdc601d8dd2baf9e3e88f9665a3dc740accfc64721d19bfd",
+  "value": {
+    "id": "msg_011ChkkqXUdgXANq45fRhGnJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"L'objection de sophisme naturaliste cible directement la prémisse du gouvernement selon laquelle travailler plus longtemps relève de l'« ordre des choses », et la critique de l'appel à la peur porte sur l'urgence d'agir sous peine d'effondrement en cinq ans, deux éléments réellement présents dans la position adverse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573087,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 478,
+      "prompt_tokens": 721,
+      "total_tokens": 1199,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

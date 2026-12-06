@@ -1,0 +1,36 @@
+{
+  "key": "3b71fb8f6b4090bf76785c058af7da384d6eae8a9557c0cf089ef65b76e302e5",
+  "value": {
+    "id": "msg_011Chkn5wZEar9qHPS1zYipE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"Le changement climatique est une réalité scientifique incontestable.\", \"digressions\": \"\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574069,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 307,
+      "prompt_tokens": 392,
+      "total_tokens": 699,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

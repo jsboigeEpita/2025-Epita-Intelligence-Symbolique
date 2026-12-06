@@ -1,0 +1,36 @@
+{
+  "key": "9f01b5ae95346a97a7d51c826a3e092a36b23673ea80f5486896b8d0b0cea998",
+  "value": {
+    "id": "msg_011ChkkrizhtaSsdyLofM8UG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Si nous n'agissons pas maintenant, le système de retraite s'effondrera dans cinq ans. » → conclusion « Il faut agir immédiatement. » Verdict de structure : saut_logique. La conclusion n'est pas retenue comme découlant de la prémisse, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573103,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 420,
+      "prompt_tokens": 413,
+      "total_tokens": 833,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

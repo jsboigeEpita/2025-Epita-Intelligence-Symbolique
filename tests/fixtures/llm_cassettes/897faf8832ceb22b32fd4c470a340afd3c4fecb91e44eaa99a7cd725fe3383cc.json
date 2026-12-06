@@ -1,0 +1,36 @@
+{
+  "key": "897faf8832ceb22b32fd4c470a340afd3c4fecb91e44eaa99a7cd725fe3383cc",
+  "value": {
+    "id": "msg_011Chkn6grUVcpx567k4zG4v",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La phrase de réfutation affirme directement le contraire de la position adverse sur ses deux points clés (nécessité et avantage économique de la transition), sans la déformer, même si elle ne discute pas explicitement les données sélectives invoquées.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574080,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 604,
+      "prompt_tokens": 561,
+      "total_tokens": 1165,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

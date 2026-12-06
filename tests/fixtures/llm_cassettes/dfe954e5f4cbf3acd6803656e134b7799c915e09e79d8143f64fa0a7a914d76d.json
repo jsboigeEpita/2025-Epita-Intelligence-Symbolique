@@ -1,0 +1,36 @@
+{
+  "key": "dfe954e5f4cbf3acd6803656e134b7799c915e09e79d8143f64fa0a7a914d76d",
+  "value": {
+    "id": "msg_011Chkn1D4WCXeF5yidhG44m",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) certains criminels sont irrécupérables et constituent un danger permanent, ce qui justifie la peine capitale ; (2) le risque d'erreur judiciaire est réduit par les avancées de l'ADN. Le point 3 est tronqué et ne peut pas être analysé. Le verdict de l'étape 2 signale une redondance sémantique, mais les reprises en substance ne sont pas localisées dans le texte fourni. Les deux points visibles apportent des idées distinctes. Le score intermédiaire reflète donc ce verdict sans preuve de martèlement, et une évaluation complète nécessiterait le texte intégral.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574006,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 550,
+      "prompt_tokens": 438,
+      "total_tokens": 988,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

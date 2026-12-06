@@ -1,0 +1,36 @@
+{
+  "key": "a9fcab72ca16e703f2736c65f7168f182bfc430481d5cd411502fea0650b991d",
+  "value": {
+    "id": "msg_011Chkn7n14nWyncsj2T2EP2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les sceptiques ont raison de dire que le climat a varié dans le passé.\\n2. Leur argument omet la vitesse actuelle du changement climatique, qui serait sans précédent.\\n3. Les mesures de température globale montrent une hausse de 1,1 degré depuis l'ère préindustrielle.\\n4. Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574094,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 507,
+      "prompt_tokens": 441,
+      "total_tokens": 948,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

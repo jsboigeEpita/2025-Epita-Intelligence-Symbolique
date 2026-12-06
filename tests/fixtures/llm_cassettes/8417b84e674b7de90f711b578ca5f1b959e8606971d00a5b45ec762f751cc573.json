@@ -1,0 +1,36 @@
+{
+  "key": "8417b84e674b7de90f711b578ca5f1b959e8606971d00a5b45ec762f751cc573",
+  "value": {
+    "id": "msg_011ChkkqxaF6ZKTBdTEun7S5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse = l'argument de comparaison avec les autres pays européens ignore les différences structurelles entre les systèmes de retraite, et un argument qui ignore ces différences (texte tronqué) ; conclusion = l'argument du Premier ministre (tous les pays européens ont déjà fait la réforme, donc elle est nécessaire) ne permet pas (texte tronqué) d'établir la nécessité de la réforme. Verdict de structure : progression_logique. Le lien prémisse→conclusion est une inférence réelle : si la comparaison ignore les différences structurelles, elle ne peut pas fonder la nécessité de la réforme. Les formulations tronquées réduisent la précision de l'énoncé, sans rompre l'inférence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573095,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 796,
+      "prompt_tokens": 462,
+      "total_tokens": 1258,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

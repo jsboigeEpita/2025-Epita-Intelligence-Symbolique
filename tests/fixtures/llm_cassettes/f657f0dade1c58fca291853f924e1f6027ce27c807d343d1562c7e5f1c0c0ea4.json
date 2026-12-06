@@ -1,0 +1,21 @@
+{
+  "key": "f657f0dade1c58fca291853f924e1f6027ce27c807d343d1562c7e5f1c0c0ea4",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"query_ideas\": [{\"formula\": \"[](logic_coherent)\"}, {\"formula\": \"<>(find_proof)\"}, {\"formula\": \"<>(logic_coherent)\"}, {\"formula\": \"[](find_proof)\"}]}\n```",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Chkmqwug8zr9z1UbF7UCM",
+        "created": 1796573879,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 374,
+          "prompt_tokens_details": null,
+          "completion_tokens": 340,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

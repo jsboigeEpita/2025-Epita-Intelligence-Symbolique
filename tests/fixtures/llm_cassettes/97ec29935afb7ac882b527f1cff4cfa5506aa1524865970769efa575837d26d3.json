@@ -1,0 +1,36 @@
+{
+  "key": "97ec29935afb7ac882b527f1cff4cfa5506aa1524865970769efa575837d26d3",
+  "value": {
+    "id": "msg_011ChkmZKoLQ37LCfQsSJg9t",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'option B (investir les 2000 € en matériel pédagogique : échiquiers neufs, horloges, supports de cours) est justifiée, car les échiquiers actuels sont usés.\", \"digressions\": \"Option A : organiser un tournoi inter-villes avec buffet et prix, censé augmenter la visibilité du club et recruter de nouveaux membres. Option C : un format hybride (1000 € pour un tournoi réduit et 1000 € pour le matériel), présenté comme un équilibre entre visibilité et pédagogie. Ces deux propositions sont des alternatives à la thèse et n'étayent pas l'argument en faveur de l'option B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573655,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 684,
+      "prompt_tokens": 551,
+      "total_tokens": 1235,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

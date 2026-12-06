@@ -1,0 +1,36 @@
+{
+  "key": "d84898c186e8a3600ef201130dffe2ad0e152026010c7a75ab566d1d3197b01a",
+  "value": {
+    "id": "msg_011ChkksNpnqSjA9bcBmX8xh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux points distincts sont identifiables : (1) le ministre des finances projette un déficit de 2,3 % du PIB d'ici 2030, présenté comme sa propre projection ; (2) les syndicats accusent le gouvernement de sophisme naturaliste en présentant le fait de travailler plus longtemps comme « dans l'ordre des choses ». Ces deux points portent sur des objets différents (prévision chiffrée vs critique argumentative), donc pas de répétition en substance entre eux. Le verdict de l'étape 2 est « reformulation_utile » : les reprises éventuelles clarifient ou font progresser l'argument, d'où 0.5. Le texte du point 2 est tronqué, la redondance ne peut donc être localisée qu'imparfaitement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573113,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 610,
+      "prompt_tokens": 447,
+      "total_tokens": 1057,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

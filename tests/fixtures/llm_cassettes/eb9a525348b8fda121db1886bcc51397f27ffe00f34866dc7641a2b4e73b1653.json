@@ -1,0 +1,36 @@
+{
+  "key": "eb9a525348b8fda121db1886bcc51397f27ffe00f34866dc7641a2b4e73b1653",
+  "value": {
+    "id": "msg_011Chkn7QJqmRKZd66fWtVFX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1) Les personnes qui minimisent la crise climatique s'appuient sur des données sélectives, ce qui affaiblit leur argumentation. 2) Les modèles prédictifs sont unanimes sur l'impact des activités humaines. 3) La transition énergétique est nécessaire. 4) La transition énergétique est économiquement avantageuse à long terme.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574089,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 465,
+      "prompt_tokens": 432,
+      "total_tokens": 897,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

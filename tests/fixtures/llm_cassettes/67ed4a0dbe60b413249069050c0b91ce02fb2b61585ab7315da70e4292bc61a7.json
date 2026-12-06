@@ -1,0 +1,36 @@
+{
+  "key": "67ed4a0dbe60b413249069050c0b91ce02fb2b61585ab7315da70e4292bc61a7",
+  "value": {
+    "id": "msg_011ChkmHzgiqPhFocNbZ6u9d",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"L'option A n'est pas définie, mais l'option C mélange un tournoi réduit et du matériel tandis que l'option B est uniquement du matériel, ce qui permet d'inférer que A est l'option tout-tournoi et que C est bien un compromis entre les deux.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573447,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 532,
+      "prompt_tokens": 589,
+      "total_tokens": 1121,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

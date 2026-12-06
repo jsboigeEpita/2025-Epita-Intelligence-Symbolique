@@ -1,0 +1,36 @@
+{
+  "key": "c656006809d329d94ebc8b2c2cea7a5de7c631543aa4cd4c3530732c6c3aa883",
+  "value": {
+    "id": "msg_011Chkn6oxrnrRsGNv5XYDHh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le climat a toujours changé, donc le changement actuel ne justifierait pas d'attribuer une responsabilité particulière aux activités humaines (position des sceptiques qui minimisent la crise climatique). Verdict d'engagement : engagement réel avec cette thèse adverse, qui est donc adressée directement et non remplacée par un homme de paille.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574081,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 507,
+      "prompt_tokens": 444,
+      "total_tokens": 951,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

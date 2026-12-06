@@ -1,0 +1,36 @@
+{
+  "key": "23c11919ca815d8b36d85ef73866615601dc10ea757c3500a8c49c09a96f5fdd",
+  "value": {
+    "id": "msg_011ChkmHQ9LA8zQTKArQhEid",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"arguments\": [{\"text\": \"Option A : organiser un tournoi inter-villes avec buffet et prix pour 2000 euros, dans le but d'augmenter la visibilité du club.\", \"source_quote\": \"Option A : organiser un tournoi inter-villes avec buffet et prix pour 2000 euros, augmentant la visibilite du club.\"}, {\"text\": \"Option B : investir l'intégralité des 2000 euros en matériel pédagogique et échiquiers neufs.\", \"source_quote\": \"Option B : investir les 2000 euros en materiel pedagogique et echiquiers neufs.\"}, {\"text\": \"Option C : un format hybride, combinant 1000 euros pour un tournoi réduit et 1000 euros pour du matériel, qui sert de compromis entre A et B.\", \"source_quote\": \"Option C : un format hybride, 1000 euros tournoi reduit et 1000 euros materiel.\"}], \"claims\": [{\"text\": \"Le club d'échecs dispose d'un budget participatif annuel de 2000 euros.\", \"source_quote\": \"Le club d'echecs dispose d'un budget participatif annuel de 2000 euros.\"}, {\"text\": \"Trois options divergentes s'opposent pour l'utilisation de ce budget.\", \"source_quote\": \"Trois options divergentes s'affrontent.\"}, {\"text\": \"L'option A (tournoi inter-villes avec buffet et prix) augmenterait la visibilité du club.\", \"source_quote\": \"augmentant la visibilite du club\"}], \"summary\": \"Le texte est une brève présentation de trois options concurrentes pour l'affectation d'un budget annuel de 2000 euros d'un club d'échecs : un tournoi inter-villes avec visibilité accrue (A), un investissement en matériel pédagogique (B), et un format hybride partageant les fonds (C). Le texte ne défend pas explicitement de position ni ne fournit d'arguments détaillés ; seul l'effet de visibilité est mentionné pour l'option A. Les options B et C ne sont accompagnées d'aucune justification, et aucune position adverse n'est citée ou rapportée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573441,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1240,
+      "prompt_tokens": 1268,
+      "total_tokens": 2508,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

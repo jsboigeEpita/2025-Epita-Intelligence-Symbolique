@@ -1,0 +1,36 @@
+{
+  "key": "99343cfce678428910dfb62562ff166983f511d51c7037a71342232f26741ac3",
+  "value": {
+    "id": "msg_011ChkmRRMyXcta64acPhfSg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La recommandation Option A (élargir le fonds jeunesse), motivée par le vieillissement du fonds et le nombre élevé de jeunes lecteurs, est énoncée deux fois à l'identique en substance dans l'argument complet (points 1, 2 et 3 répétés dans la phrase d'ouverture puis dans la phrase suivant « Trois usages sont en concurrence »).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573548,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 680,
+      "prompt_tokens": 731,
+      "total_tokens": 1411,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

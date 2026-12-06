@@ -1,0 +1,36 @@
+{
+  "key": "a9cefbd38f3a05dac160d6d4026bae960b9281b027ffb020d8a4f69ea367c3d5",
+  "value": {
+    "id": "msg_011ChkmzuBy5UBuq7HGnEMDN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Le connecteur « ce qui rend » établit un lien causal direct : une peine irréversible empêche de corriger une erreur, donc toute erreur exécutée devient fatale (seule la prémisse implicite « une erreur conduit à l'exécution » reste non explicitée).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574002,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 512,
+      "prompt_tokens": 630,
+      "total_tokens": 1142,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

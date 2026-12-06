@@ -1,0 +1,36 @@
+{
+  "key": "4bd971f50ba91505e8bedc5e478b551e4b5b0d38f369f2c5a7e561915561279a",
+  "value": {
+    "id": "msg_011ChkkrLb4oPrybe3xtPEb5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Le Premier ministre affirme que la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite (argument de comparaison).\\n2. Cet argument de comparaison est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes de retraite.\\n3. L'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » relève d'un appel à la peur.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573100,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 788,
+      "prompt_tokens": 465,
+      "total_tokens": 1253,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

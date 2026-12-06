@@ -1,0 +1,36 @@
+{
+  "key": "a423417affb0236c484626e5aae5cd716d7acb6087730a9b028b5d79906a1c32",
+  "value": {
+    "id": "msg_011Chkmuz1nzbBxaqQBfUmBt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) la thèse selon laquelle les vaccins sont dangereux est infondée ; (2) cette position ignore des décennies de recherche clinique (critique de la position adverse) ; (3) les études scientifiques montrent… (texte tronqué, contenu non vérifiable). Redondances localisées : la phrase répétée dans l'argument est comptée comme un seul point (point 2), sans reprise en substance d'un autre point. Verdict de l'étape 2 : points_distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573936,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 720,
+      "prompt_tokens": 432,
+      "total_tokens": 1152,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

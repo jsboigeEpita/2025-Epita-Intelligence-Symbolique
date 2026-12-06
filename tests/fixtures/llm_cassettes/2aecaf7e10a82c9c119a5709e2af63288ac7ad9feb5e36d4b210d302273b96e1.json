@@ -1,0 +1,36 @@
+{
+  "key": "2aecaf7e10a82c9c119a5709e2af63288ac7ad9feb5e36d4b210d302273b96e1",
+  "value": {
+    "id": "msg_011ChkmtdfQJ36numREELed8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : les produits pharmaceutiques cachent les effets secondaires (présentée comme une théorie du complot sans fondement). Verdict d'engagement : non_sequitur. La réfutation proposée ne répond pas à cette thèse, ce qui correspond à l'absence de réfutation constructive.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573914,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 175,
+      "prompt_tokens": 413,
+      "total_tokens": 588,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

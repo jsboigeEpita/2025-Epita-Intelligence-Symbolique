@@ -1,0 +1,36 @@
+{
+  "key": "895b07ad5054bef82054a4e724532bdc915941afa9e847412c6c8c8686c7f82e",
+  "value": {
+    "id": "msg_011ChkmZDbXMXuxy8pBYRMFg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le club devrait organiser un tournoi inter-villes avec buffet et prix pour 2000 euros (Option A), car cela augmentera la visibilité du club et recrutera de nouveaux membres.\", \"digressions\": \"La proposition B (investir les 2000 euros en matériel pédagogique : échiquiers neufs, horloges, supports de cours, car les échiquiers actuels sont usés) est une option concurrente qui ne soutient pas la thèse de l'Option A. Elle constitue donc une digression. La mention de « trois options » alors que seules deux sont présentées n'apporte rien à la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573654,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 530,
+      "prompt_tokens": 511,
+      "total_tokens": 1041,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "9cb31211302bbba02ba9af740fdfb7c0b0e44acb10918625f690cd0979a67c0d",
+  "value": {
+    "id": "msg_011ChkkqXyQ9AqYFv5UEgs68",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Travailler plus longtemps est « dans l'ordre des choses », donc la hausse de la durée de travail va de soi (position du gouvernement).\", \"main_thesis\": \"Les arguments du gouvernement en faveur de l'allongement de la durée de travail sont infondés : appel à la peur, sophisme naturaliste et projections budgétaires reposant sur des hypothèses optimistes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573089,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 815,
+      "prompt_tokens": 591,
+      "total_tokens": 1406,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

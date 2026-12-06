@@ -1,0 +1,36 @@
+{
+  "key": "1374f82d16d47ac8116229ea1ccb30f6f5b5b3bbecee4ad8e7d5b9f4d50aa5b7",
+  "value": {
+    "id": "msg_011ChkktBtzaXVhscL65K7iU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La critique de l'argument « pensez à vos enfants » vise bien la position réellement défendue par l'opposition, même si la partie sur la suppression des retraites constitue un homme de paille distinct et non décisif.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573125,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 801,
+      "prompt_tokens": 633,
+      "total_tokens": 1434,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

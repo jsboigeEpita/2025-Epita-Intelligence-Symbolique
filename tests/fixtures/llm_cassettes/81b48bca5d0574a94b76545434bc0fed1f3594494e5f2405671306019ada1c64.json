@@ -1,0 +1,36 @@
+{
+  "key": "81b48bca5d0574a94b76545434bc0fed1f3594494e5f2405671306019ada1c64",
+  "value": {
+    "id": "msg_011Chkkqc3yEQwZHMEmfcoYz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement ne justifie pas valablement l'urgence d'agir sur les retraites, sa menace d'effondrement du système dans cinq ans relevant d'un appel à la peur (formulation tronquée dans l'entrée). Digression localisée : la phrase rapportant la réplique syndicale (accusation de sophisme naturaliste, travailler plus longtemps présenté comme « dans l'ordre des choses ») introduit un argument distinct sur un autre sophisme, sans étayer la thèse d'urgence. L'ensemble de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573088,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 393,
+      "prompt_tokens": 481,
+      "total_tokens": 874,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "d53bc8f513ed3157fc56860dd7925cdef7784846cd87367f3614d95b0c680375",
+  "value": {
+    "id": "msg_011ChkmtT9tFXUTabzU9qux9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réfutation invoque l'efficacité des vaccins (éradication de la variole, recul de la polio), ce qui ne répond pas à l'affirmation qu'ils sont dangereux, et ne rejette que la sous-thèse des effets secondaires cachés sans données de sécurité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573914,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 597,
+      "prompt_tokens": 585,
+      "total_tokens": 1182,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

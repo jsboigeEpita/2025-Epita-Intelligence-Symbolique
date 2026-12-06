@@ -1,0 +1,36 @@
+{
+  "key": "70e8d203d9949fc447feadc0423986f183fe6d639d9ca6a419969bb5cc4823e3",
+  "value": {
+    "id": "msg_011ChkmtMyq2a3MV2RYBT13d",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Les prémisses établissent l'efficacité documentée de la vaccination (variole éradiquée, polio réduite), ce qui soutient raisonnablement la conclusion, bien que le passage de « efficace » à « indispensable » suppose une prémisse implicite (absence d'alternative équivalente).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573913,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 595,
+      "prompt_tokens": 588,
+      "total_tokens": 1183,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

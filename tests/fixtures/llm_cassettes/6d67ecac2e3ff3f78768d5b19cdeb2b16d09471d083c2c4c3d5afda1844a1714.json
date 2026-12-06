@@ -1,0 +1,36 @@
+{
+  "key": "6d67ecac2e3ff3f78768d5b19cdeb2b16d09471d083c2c4c3d5afda1844a1714",
+  "value": {
+    "id": "msg_011ChkkpnEN32tpvVeRwcYDt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"La hausse de la durée de travail va de soi, car travailler plus longtemps est « dans l'ordre des choses ».\", \"digressions\": \"1) « affirmer que « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur classique » : critique d'un autre argument, qui ne soutient pas la thèse. 2) « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste… » : objection extérieure, qui ne sert pas la thèse. 3) « le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an » : sujet des finances publiques, sans lien direct avec le caractère évident de la hausse de la durée de travail.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573078,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 791,
+      "prompt_tokens": 539,
+      "total_tokens": 1330,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

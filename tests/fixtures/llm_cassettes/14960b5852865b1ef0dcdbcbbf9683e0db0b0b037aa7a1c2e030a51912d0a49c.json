@@ -1,0 +1,36 @@
+{
+  "key": "14960b5852865b1ef0dcdbcbbf9683e0db0b0b037aa7a1c2e030a51912d0a49c",
+  "value": {
+    "id": "msg_011ChkmRgczxC6ZeXWyG5jpG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) recommandation d'élargir le fonds jeunesse (Option A) ; (2) constat que le fonds actuel vieillit ; (3) les jeunes lecteurs sont les plus nombreux ; (4) trois usages sont en concurrence pour l'espace ou le budget ; (5) proposition de créer un espace (texte tronqué). Redondance sémantique signalée : le point 5 (création d'un espace) recoupe la contrainte d'espace du point 4, et le point 1 reprend en substance la conséquence du point 2. Les points 2 à 4 apportent des idées nouvelles, donc la redondance reste localisée et ne couvre pas l'argument entier. Évaluation limitée par la troncature du point 5.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573551,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 653,
+      "prompt_tokens": 455,
+      "total_tokens": 1108,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

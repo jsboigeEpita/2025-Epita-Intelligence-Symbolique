@@ -1,0 +1,36 @@
+{
+  "key": "09e28037d418ce2c8efbf831fdc7c5db4d46ed3bc5be62778274a24f00be34af",
+  "value": {
+    "id": "msg_011ChkmzzxV4zSusYsXzZwdj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (certains criminels sont irrécupérables et constituent un danger permanent, justifiant la peine capitale) est présenté deux fois : en ouverture de l'argument, puis dans la phrase « De plus, certains criminels sont irrécupérables et représentent un danger permanent pour la société ». La seconde occurrence reprend la même idée sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574003,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 509,
+      "prompt_tokens": 700,
+      "total_tokens": 1209,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "4b6dfc2044ca70af6093b085d5fec5124750158c5470d3a67d57f5378cf8585f",
+  "value": {
+    "id": "msg_011ChkmJX9nx6CGaqHsgGG41",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"L'option C (format hybride : 1000 euros pour un tournoi réduit et 1000 euros pour du matériel) sert de compromis entre les options A et B.\", \"digressions\": \"\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573454,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 513,
+      "prompt_tokens": 426,
+      "total_tokens": 939,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

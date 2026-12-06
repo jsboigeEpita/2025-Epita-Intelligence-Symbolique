@@ -1,0 +1,36 @@
+{
+  "key": "88986287dd99bc40d3009d1427b6edc985f7ce0ef4f9caf97de4497f34d472c7",
+  "value": {
+    "id": "msg_011ChkmazN6jQrLduhaqJ4Sp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La proposition de l'option B (investir les 2000 euros en matériel pédagogique, échiquiers neufs, horloges, supports de cours) est répétée en substance trois fois dans l'argument, et la proposition de l'option A (tournoi inter-villes, buffet, prix, 2000 euros) deux fois. Les points 1 (visibilité) et 2 (recrutement) apportent en revanche une progression, le recrutement étant une conséquence distincte de la visibilité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573680,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1130,
+      "prompt_tokens": 800,
+      "total_tokens": 1930,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

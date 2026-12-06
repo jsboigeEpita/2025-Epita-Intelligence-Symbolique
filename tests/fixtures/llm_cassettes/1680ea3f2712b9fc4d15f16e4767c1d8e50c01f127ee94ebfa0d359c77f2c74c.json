@@ -1,0 +1,36 @@
+{
+  "key": "1680ea3f2712b9fc4d15f16e4767c1d8e50c01f127ee94ebfa0d359c77f2c74c",
+  "value": {
+    "id": "msg_011ChkmuUqrctqBHUkRugEX3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La thèse selon laquelle les vaccins sont dangereux est infondée.\\n2. Cette position ignore des décennies de recherche clinique (motif de la critique ; la phrase répétée dans l'argument compte pour un seul point).\\n3. Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio (preuve empirique).\\n4. L'idée que les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573929,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 745,
+      "prompt_tokens": 449,
+      "total_tokens": 1194,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

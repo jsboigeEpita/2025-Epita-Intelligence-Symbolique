@@ -1,0 +1,36 @@
+{
+  "key": "2705ea375a865af33603c7fe9793df7db641b533a5c5e1a6784cd75c53802da1",
+  "value": {
+    "id": "msg_011Chkn1JEoCWmm2Hd4zUmuK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La peine de mort n'est pas économiquement justifiable, car son coût (appels et procédures) dépasse souvent celui de l'emprisonnement à vie, et son caractère irréversible rend toute erreur judiciaire fatale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574008,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 636,
+      "prompt_tokens": 467,
+      "total_tokens": 1103,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

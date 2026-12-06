@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\"all_men_mortal\", \"socrates_wise\"],\n  \"modal_formulas\": [\"[](all_men_mortal)\", \"<>(socrates_wise)\"]\n}\n```\n\nLe moteur déclarera automatiquement `all_men_mortal` et `socrates_wise` comme prédicats 0-aires. La quantification « tous les hommes » est abstraite en une seule proposition, car la syntaxe propositionnelle de TweetyProject ne gère pas les quantificateurs.",
+      "content": "```json\n{\n  \"propositions\": [\"all_men_mortal\", \"socrates_wise\"],\n  \"modal_formulas\": [\"[](all_men_mortal)\", \"<>(socrates_wise)\"]\n}\n```\n\nLe texte étant traduit en logique modale propositionnelle, la quantification « tous les hommes » est condensée en une proposition atomique `all_men_mortal`. Le moteur déclarera automatiquement `all_men_mortal` et `socrates_wise` comme prédicats 0-aires.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbVDGBrCtnF4VmLPzLru",
-        "created": 1796150072,
+        "id": "msg_011ChkmqUuxysiYT7cnjzs69",
+        "created": 1796573873,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 534,
           "prompt_tokens_details": null,
-          "completion_tokens": 385,
+          "completion_tokens": 370,
           "completion_tokens_details": null
         }
       }

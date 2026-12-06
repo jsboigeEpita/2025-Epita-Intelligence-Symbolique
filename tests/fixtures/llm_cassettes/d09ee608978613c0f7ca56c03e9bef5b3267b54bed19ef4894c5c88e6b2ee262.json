@@ -1,0 +1,36 @@
+{
+  "key": "d09ee608978613c0f7ca56c03e9bef5b3267b54bed19ef4894c5c88e6b2ee262",
+  "value": {
+    "id": "msg_011Chkky7snXAEG6krkPtFfn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"arguments\": [], \"claims\": [{\"text\": \"Le soleil brille (il y a du soleil en ce moment).\", \"source_quote\": \"Le soleil brille.\"}, {\"text\": \"Il fait beau (le temps est agréable).\", \"source_quote\": \"Il fait beau.\"}], \"summary\": \"Le texte ne contient que deux assertions factuelles simples sur la météo, sans argument, sans position opposée et sans stratégie rhétorique notable. « Il fait beau » peut être lu comme une conséquence de la première phrase, mais le texte ne l'argumente pas explicitement. Les deux énoncés sont vérifiables par observation directe.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573190,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 452,
+      "prompt_tokens": 1050,
+      "total_tokens": 1502,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "2054494fbf5174f2669bb4df76553010acc6e0fc70ce0f9c44bca0a26e46fafb",
+  "value": {
+    "id": "msg_011Chkkq5AMBW2K1QkkTMwr7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement justifie à tort l'allongement de la durée de travail en tirant une norme d'un supposé ordre naturel des choses (sophisme naturaliste). Digression localisée : une phrase sur la projection d'un déficit à 2,3 % du PIB d'ici 2030, fondée sur une croissance optimiste de 1,8 % par an, qui ne relève ni du sophisme naturaliste ni de l'appel à la peur. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573081,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 430,
+      "prompt_tokens": 494,
+      "total_tokens": 924,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

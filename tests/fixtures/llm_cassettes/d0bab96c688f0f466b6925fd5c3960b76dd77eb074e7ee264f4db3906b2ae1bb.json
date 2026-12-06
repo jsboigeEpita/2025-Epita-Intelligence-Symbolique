@@ -1,0 +1,36 @@
+{
+  "key": "d0bab96c688f0f466b6925fd5c3960b76dd77eb074e7ee264f4db3906b2ae1bb",
+  "value": {
+    "id": "msg_011ChkkqLe1oGynsUcJxVxe7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « La réforme des retraites est nécessaire, car tous les pays européens l'ont déjà faite et, sans action immédiate, le système s'effondrera dans cinq ans » (Premier ministre). Verdict d'engagement : engagement_réel, la réfutation s'attaque effectivement à cette thèse, et non à un homme de paille.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573084,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 322,
+      "prompt_tokens": 437,
+      "total_tokens": 759,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

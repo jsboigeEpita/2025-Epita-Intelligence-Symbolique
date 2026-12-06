@@ -1,0 +1,36 @@
+{
+  "key": "303ac904f5b751dc626710dffead48340d289d89a25e8f771e1b2a28649b67c1",
+  "value": {
+    "id": "msg_011ChkmZeq5EsudPy9zjhJ8Y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'option C, un format hybride (1000 € pour un tournoi réduit et 1000 € pour le matériel pédagogique), constitue un équilibre entre visibilité et pédagogie. Digression localisée : le passage « Option B : investir les 2000 euros en matériel pédagogique, échiquiers neufs, horloges et supports de cours, car les échiquiers actuels sont usés » présente une alternative sans soutenir la thèse. Le reste de l'argumentaire reste centré sur l'option C.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573658,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 396,
+      "prompt_tokens": 481,
+      "total_tokens": 877,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

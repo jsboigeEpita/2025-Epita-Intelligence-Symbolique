@@ -1,0 +1,36 @@
+{
+  "key": "ebcf13f871d8a91196a9ab588f8e65131ebb850ef3a136c665b1b55b672e9ecc",
+  "value": {
+    "id": "msg_011ChkktVKjjvszZxR4dniVf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Position adverse identifiée : réforme des retraites défendue par l'opposition au moyen de l'argument « pensez à vos enfants ». Verdict d'engagement : engagement_réel sur cette position. Réserve : l'auteur attribue aussi à l'opposition la thèse de la suppression des retraites, qu'il qualifie d'homme de paille, ce qui affaiblit la précision de la réfutation sans annuler l'engagement sur la thèse réellement défendue.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573129,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 932,
+      "prompt_tokens": 449,
+      "total_tokens": 1381,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

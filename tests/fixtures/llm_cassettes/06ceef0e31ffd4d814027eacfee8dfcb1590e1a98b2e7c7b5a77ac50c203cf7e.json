@@ -1,0 +1,36 @@
+{
+  "key": "06ceef0e31ffd4d814027eacfee8dfcb1590e1a98b2e7c7b5a77ac50c203cf7e",
+  "value": {
+    "id": "msg_011ChkmKovdJUy1JQbWzetRp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'option A (tournoi inter-villes avec buffet et prix, 2000 euros, visibilité du club) et l'option B (matériel pédagogique et échiquiers neufs) sont répétées à l'identique dans l'argument complet : une première fois en ouverture, puis dans la phrase « Trois options divergentes s'affrontent… ». Cette seconde occurrence n'apporte aucun contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573472,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 786,
+      "prompt_tokens": 699,
+      "total_tokens": 1485,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

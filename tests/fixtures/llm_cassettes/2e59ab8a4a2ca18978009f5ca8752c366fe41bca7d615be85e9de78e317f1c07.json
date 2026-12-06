@@ -1,0 +1,36 @@
+{
+  "key": "2e59ab8a4a2ca18978009f5ca8752c366fe41bca7d615be85e9de78e317f1c07",
+  "value": {
+    "id": "msg_011Chkn7AXcgdnL5ec2JSat8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle ; les sceptiques omettent la vitesse sans précédent du changement climatique actuel ; les modèles prédictifs sont unanimes sur l'impact des activités humaines.\", \"conclusion\": \"Le changement climatique actuel est d'une vitesse sans précédent et résulte des activités humaines.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574087,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 666,
+      "prompt_tokens": 514,
+      "total_tokens": 1180,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

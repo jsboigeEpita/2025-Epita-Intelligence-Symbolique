@@ -1,0 +1,36 @@
+{
+  "key": "76fc32dd1a46f7a2820c06c3a973d38e8404b4ecbe8e4c5f83c20035d312c51c",
+  "value": {
+    "id": "msg_011ChkmJyhDjjAFACot8cGyW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"pas_de_refutation\", \"reasoning\": \"L'argument fourni se limite à présenter les options A et B sans contenir de réfutation de la position adverse (Option B), donc aucun engagement ni homme de paille ne peut être évalué.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573459,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 249,
+      "prompt_tokens": 579,
+      "total_tokens": 828,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

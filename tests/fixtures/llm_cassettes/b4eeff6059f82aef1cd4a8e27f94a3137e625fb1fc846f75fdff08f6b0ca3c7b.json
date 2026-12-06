@@ -1,0 +1,36 @@
+{
+  "key": "b4eeff6059f82aef1cd4a8e27f94a3137e625fb1fc846f75fdff08f6b0ca3c7b",
+  "value": {
+    "id": "msg_011Chkn1RQedCgyxf8d3TFEk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"reformulation_utile\", \"located_redundancy\": \"La thèse des opposants (« le système judiciaire peut se tromper ») apparaît deux fois dans l'argument : en phrase d'ouverture (point 1) et à nouveau dans la phrase qui introduit la réfutation par l'ADN (point 3). La reprise sert de pont vers la réfutation et n'apporte pas de contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574011,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1015,
+      "prompt_tokens": 674,
+      "total_tokens": 1689,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

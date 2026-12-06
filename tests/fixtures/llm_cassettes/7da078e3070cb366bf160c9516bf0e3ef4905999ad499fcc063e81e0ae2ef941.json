@@ -1,0 +1,36 @@
+{
+  "key": "7da078e3070cb366bf160c9516bf0e3ef4905999ad499fcc063e81e0ae2ef941",
+  "value": {
+    "id": "msg_011ChkkpS6evJuhw2sG7oUta",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le sophisme naturaliste se déduit de la phrase qui le décrit (justifier une réforme par « l'ordre des choses »), et l'homme de paille se comprend parce que le texte précise que personne n'a proposé de supprimer les retraites, ce qui révèle une position attribuée à tort à l'opposition.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573072,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 382,
+      "prompt_tokens": 688,
+      "total_tokens": 1070,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

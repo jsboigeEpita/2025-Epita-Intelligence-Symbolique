@@ -1,0 +1,36 @@
+{
+  "key": "54abf5399fa20857093017b138a17227a0aefbeda35706724c1f813e8e0d2649",
+  "value": {
+    "id": "msg_011ChkmtGSxKBuNHCsV1P42n",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Les produits pharmaceutiques cachent les effets secondaires (argument présenté comme une théorie du complot sans fondement)\", \"main_thesis\": \"Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573911,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 457,
+      "prompt_tokens": 509,
+      "total_tokens": 966,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

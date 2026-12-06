@@ -1,0 +1,36 @@
+{
+  "key": "dcf428b33fba6beab7c453340890a050f3893189ae3e1221b4362d21aeb08fbf",
+  "value": {
+    "id": "msg_011ChkmbWRrZSy6QdKGZ6Ues",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts identifiés : (1) recommandation de l'option A, tournoi inter-villes avec buffet et prix pour 2000 euros ; (2) l'option A augmente la visibilité du club ; (3) l'option A permet de recruter de nouveaux membres. Le point (4), recommandation de l'option B (investir…), est tronqué et n'est pas évaluable. Aucune reprise en substance n'est observée entre les points 1 à 3 : la recommandation, l'effet sur la visibilité et l'effet sur le recrutement sont trois idées différentes. Verdict de l'étape 2 : points_distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573684,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 515,
+      "prompt_tokens": 443,
+      "total_tokens": 958,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

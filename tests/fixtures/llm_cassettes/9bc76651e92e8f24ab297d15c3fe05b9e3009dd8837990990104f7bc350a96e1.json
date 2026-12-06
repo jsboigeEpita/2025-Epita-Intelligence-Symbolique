@@ -1,0 +1,36 @@
+{
+  "key": "9bc76651e92e8f24ab297d15c3fe05b9e3009dd8837990990104f7bc350a96e1",
+  "value": {
+    "id": "msg_011Chkmt1QphfEaHjyZ9HoH6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'idée que les produits pharmaceutiques dissimulent les effets secondaires est une théorie du complot dénuée de fondement.\", \"digressions\": \"« Les taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective. » (aparté sur l'immunité collective, qui ne soutient pas la thèse sur la dissimulation des effets secondaires)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573907,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 447,
+      "prompt_tokens": 487,
+      "total_tokens": 934,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

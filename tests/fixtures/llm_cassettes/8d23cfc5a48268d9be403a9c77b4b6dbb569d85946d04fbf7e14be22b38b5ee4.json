@@ -1,0 +1,36 @@
+{
+  "key": "8d23cfc5a48268d9be403a9c77b4b6dbb569d85946d04fbf7e14be22b38b5ee4",
+  "value": {
+    "id": "msg_011ChkmQnkKLDfx7Yzz3nAhi",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) élargir le fonds de livres jeunesse, justifié par le vieillissement du fonds et le nombre élevé de jeunes lecteurs ; (2) créer un espace numérique avec ordinateurs en libre accès, visant la fracture numérique du quartier. Les deux propositions portent sur des ressources différentes (livres vs accès numérique) et sur des justifications différentes (âge du fonds et démographie vs inégalité d'accès au numérique). Aucune reprise en substance n'est identifiée. Le verdict d'étape 2 « redondance_sémantique » n'est pas étayé par le contenu fourni.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573538,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 466,
+      "prompt_tokens": 444,
+      "total_tokens": 910,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

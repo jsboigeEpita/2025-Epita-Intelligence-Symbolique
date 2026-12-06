@@ -1,0 +1,36 @@
+{
+  "key": "c3e16578d740bb355df9f185a023cd7d7cf8434b3e7c93e63605a22021931ab3",
+  "value": {
+    "id": "msg_011ChkkuBr3S8YSwcUQfgnz2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (l'opposition n'a pas proposé de supprimer les retraites, seulement de les réformer autrement, donc homme de paille) apparaît deux fois dans l'argument complet, presque mot pour mot, dans la première phrase et au milieu du deuxième paragraphe.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573137,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 465,
+      "prompt_tokens": 806,
+      "total_tokens": 1271,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "5c78e69c01cecd817e6721f061aa7cb73e65b7cff47c14966f7f6385ee618d09",
+  "value": {
+    "id": "msg_011ChkmQvzfdXEXXBTQvwRrN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : répartir la somme à parts égales entre le fonds livre et l'espace numérique (option C), pour servir les deux publics sans en favoriser un. Digression localisée : présentation de l'option B (espace numérique avec ordinateurs en libre accès contre la fracture numérique), qui est une option concurrente et ne sert pas à justifier la thèse. L'argument reste centré sur la thèse, à l'exception de cette digression unique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573540,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 464,
+      "prompt_tokens": 473,
+      "total_tokens": 937,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

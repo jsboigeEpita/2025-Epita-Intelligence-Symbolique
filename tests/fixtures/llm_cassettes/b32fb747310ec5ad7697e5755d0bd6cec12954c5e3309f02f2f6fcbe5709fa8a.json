@@ -1,0 +1,36 @@
+{
+  "key": "b32fb747310ec5ad7697e5755d0bd6cec12954c5e3309f02f2f6fcbe5709fa8a",
+  "value": {
+    "id": "msg_011ChkmtBNc3ef6cvuANMFV9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573910,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 376,
+      "prompt_tokens": 711,
+      "total_tokens": 1087,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

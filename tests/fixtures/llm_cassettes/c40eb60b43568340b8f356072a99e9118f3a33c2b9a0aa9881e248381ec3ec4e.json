@@ -1,0 +1,36 @@
+{
+  "key": "c40eb60b43568340b8f356072a99e9118f3a33c2b9a0aa9881e248381ec3ec4e",
+  "value": {
+    "id": "msg_011Chkn7gAq6kceY8UHjAtCu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) le changement climatique est une réalité scientifique incontestable, affirmation répétée et reformulée mais comptée comme un seul point ; (2) cette réalité sert de fondement au reste de la discussion, rôle structurant attribué au premier point. Verdict de l'étape 2 : points distincts. Redondance localisée : la reformulation répétée du point 1 constitue des reprises en substance, sans clairement faire progresser l'argument. Le point 2 apporte une idée nouvelle. Texte d'entrée tronqué, évaluation limitée aux deux points fournis.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574094,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 769,
+      "prompt_tokens": 429,
+      "total_tokens": 1198,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

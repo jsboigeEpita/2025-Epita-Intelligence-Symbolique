@@ -1,0 +1,36 @@
+{
+  "key": "ab327b112bd580db3ad658b629adedf21ae9d9fe94ec8af50222305066791cbb",
+  "value": {
+    "id": "msg_011Chkmt7wybpxvBP1MabgQX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : des taux de vaccination élevés protègent aussi les personnes non vaccinables grâce à l'immunité collective. Digression localisée : l'affirmation selon laquelle les produits pharmaceutiques cachent les effets secondaires, présentée comme une théorie du complot sans fondement, ne soutient pas la thèse sur l'immunité collective. L'argumentation reste centrée sur la thèse, la digression étant mineure et isolée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573909,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 367,
+      "prompt_tokens": 470,
+      "total_tokens": 837,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "64066b66a5f2e62826ef1a21718fb275245621632ee867fdf7a256862760c1de",
+  "value": {
+    "id": "msg_011Chkn7xjEaQbw2ykbW7eia",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « Les sceptiques affirment que le climat a toujours changé, mais ils omettent la vitesse sans précédent du changement actuel » reformule en substance la phrase d'ouverture « Les sceptiques ont raison de dire que le climat a varié, mais leur argument omet la vitesse actuelle du changement, qui serait sans précédent ». Elle est répétée une seconde fois, avec la citation entre crochets, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574099,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 753,
+      "prompt_tokens": 712,
+      "total_tokens": 1465,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

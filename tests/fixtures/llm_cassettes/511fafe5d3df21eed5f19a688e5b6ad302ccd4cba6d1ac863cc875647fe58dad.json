@@ -1,0 +1,36 @@
+{
+  "key": "511fafe5d3df21eed5f19a688e5b6ad302ccd4cba6d1ac863cc875647fe58dad",
+  "value": {
+    "id": "msg_011ChkkpnNYjYHVvG51kurfD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le déficit atteindra 2,3 % du PIB d'ici 2030, selon la projection du ministre des finances.\", \"digressions\": \"Le passage sur le sophisme naturaliste attribué au gouvernement (« travailler plus longtemps est dans l'ordre des choses ») ne concerne pas la projection du déficit. Le passage sur l'homme de paille (« personne n'a proposé de supprimer les retraites… ») porte sur la réforme des retraites, également hors du sujet de la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573077,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 543,
+      "prompt_tokens": 529,
+      "total_tokens": 1072,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

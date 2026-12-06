@@ -1,0 +1,36 @@
+{
+  "key": "726f33ba2fe244b3e714b5f3f6b2fc828008640b4690edccad191a3765b97c37",
+  "value": {
+    "id": "msg_011ChkmJ3kmbCu2iFRo4BNXw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Organiser un tournoi inter-villes avec buffet et prix pour 2000 euros afin d'augmenter la visibilité du club (Option A)\", \"digressions\": \"Option B (investir les 2000 euros en matériel pédagogique et échiquiers neufs) : elle présente une alternative concurrente et ne sert pas la thèse. Mention de « trois options divergentes » alors que seules deux sont présentées : ce n'est pas une digression, mais une incohérence du texte. La répétition de l'Option A dans la citation est redondante.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573448,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 594,
+      "prompt_tokens": 456,
+      "total_tokens": 1050,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "a2293f73369c624e20b43a3ab738f1b58ff3e2d9d00cebe45b4eb9065f6b3326",
+  "value": {
+    "id": "msg_011ChkmyjbV8hqjCLkyN7prv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort ne devrait pas être appliquée, en raison de son irréversibilité, qui rend toute erreur judiciaire fatale. Digression localisée : la phrase « Le coût des appels et procédures est souvent supérieur à l'emprisonnement à vie. » introduit un argument économique distinct de l'argument central sur l'irréversibilité et l'erreur judiciaire. L'argumentation reste centrée sur la thèse, à l'exception de cette digression mineure.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573985,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 340,
+      "prompt_tokens": 467,
+      "total_tokens": 807,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

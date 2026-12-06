@@ -1,0 +1,21 @@
+{
+  "key": "bff2cfb155cd0ae2c499549b9c461f28a6187e65d7ce8940187ac812008f1bc3",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "{\"fallacy_name\": \"\", \"taxonomy_pk\": \"\", \"explanation\": \"Le texte se compose de deux assertions factuelles simples (« Le soleil brille. Il fait beau. ») sans argument, sans inférence ni appel à une autorité, à l'émotion ou à une norme. Aucun sophisme du taxonomie n'y est identifiable.\", \"confidence\": 0.0, \"move_author\": \"speaker\", \"move_author_label\": \"\"}",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChkkyPnFP1TExga4Z98gX",
+        "created": 1796573195,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29724,
+          "prompt_tokens_details": null,
+          "completion_tokens": 545,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

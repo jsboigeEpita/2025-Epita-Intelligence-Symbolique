@@ -1,0 +1,36 @@
+{
+  "key": "48ef4f3e4c712639aee36790ab47e1d11adb793f120d23e07a6edec06f9d63a0",
+  "value": {
+    "id": "msg_011Chkkqzb3Wz61tEM2uAfM5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La réforme des retraites est nécessaire (thèse du Premier ministre).\\n2. Elle est nécessaire parce que tous les pays européens l'ont déjà faite (argument par comparaison, présenté comme un argument d'autorité).\\n3. Cet argument d'autorité ne tient pas compte des différences structurelles entre les systèmes de retraite (critique de l'argument).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573093,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 404,
+      "prompt_tokens": 413,
+      "total_tokens": 817,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

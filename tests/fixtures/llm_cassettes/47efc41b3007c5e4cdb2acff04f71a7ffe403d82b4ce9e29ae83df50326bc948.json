@@ -1,0 +1,36 @@
+{
+  "key": "47efc41b3007c5e4cdb2acff04f71a7ffe403d82b4ce9e29ae83df50326bc948",
+  "value": {
+    "id": "msg_011ChkmJDkn6zuY28FKPCcyc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.2, \"exhibit\": \"Obstacle localisé : anaphore non résolvable dans « compromis entre A et B ». A renvoie à une option jamais définie dans le texte, donc le lecteur ne peut pas établir en quoi C constitue un compromis. Verdict d'opacité fourni : résolvable_contexte. Ce verdict est incompatible avec la description de l'obstacle, qui indique qu'aucun contexte du texte ne lève l'ambiguïté. Score retenu : 0.2 (obstacle opaque identifié, sens de C partiellement reconstructible mais non vérifiable). Le score 0.5 n'est pas retenu car il suppose un obstacle résolvable par contexte, ce que la description exclut.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573451,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 817,
+      "prompt_tokens": 423,
+      "total_tokens": 1240,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

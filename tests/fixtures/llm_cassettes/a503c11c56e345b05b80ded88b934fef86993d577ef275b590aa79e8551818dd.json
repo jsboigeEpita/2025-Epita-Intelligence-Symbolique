@@ -1,0 +1,36 @@
+{
+  "key": "a503c11c56e345b05b80ded88b934fef86993d577ef275b590aa79e8551818dd",
+  "value": {
+    "id": "msg_011Chkmu59qG6TFvbKkLeRFU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (les taux de vaccination élevés protègent aussi les personnes non vaccinables via l'immunité collective) est répété quasi littéralement dans la dernière phrase de l'argument, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573921,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 318,
+      "prompt_tokens": 696,
+      "total_tokens": 1014,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

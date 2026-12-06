@@ -1,0 +1,36 @@
+{
+  "key": "5d1278b40919828b8807d2953821604303efbd3a94db0a70085f8cbf4377e562",
+  "value": {
+    "id": "msg_011ChkkqGBdE9265GpudwV8C",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible l'inférence réellement formulée par le Premier ministre (la nécessité découle du fait que tous les pays européens ont déjà réformé) en contestant la pertinence de la comparaison faute de prise en compte des différences structurelles, sans déformer la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573083,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 312,
+      "prompt_tokens": 582,
+      "total_tokens": 894,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
