@@ -3922,6 +3922,14 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     """
     if not output or not isinstance(output, dict):
         return
+    # #3488 item 113 — the producer's whole payload crosses, key for key:
+    # ``single_passage_unsat`` and ``cross_batch_pairs_not_decided`` name
+    # what the note must say and were dropped here, and
+    # ``candidate_pairs`` is the count that tells a ``checked`` record with
+    # nothing to oppose from one with pairs opposed and none inconsistent.
+    # A producer that never computed the count wrote no key (or ``None``):
+    # the state says unknown, it never invents a measured zero.
+    candidates = output.get("candidate_pairs")
     payload = {
         "status": str(output.get("status") or "unreachable"),
         "reason": str(output.get("reason") or ""),
@@ -3930,6 +3938,14 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "unquoted_slots": list(output.get("unquoted_slots") or []),
         "pairs_decided": int(output.get("pairs_decided") or 0),
         "findings": [f for f in (output.get("findings") or []) if isinstance(f, dict)],
+        "single_passage_unsat": [
+            str(i) for i in (output.get("single_passage_unsat") or [])
+        ],
+        "cross_batch_pairs_not_decided": int(
+            output.get("cross_batch_pairs_not_decided") or 0
+        ),
+        "batches": int(output.get("batches") or 0),
+        "candidate_pairs": None if candidates is None else int(candidates),
         "basis": "cross_passage_consistency",
     }
     if isinstance(state, dict):
