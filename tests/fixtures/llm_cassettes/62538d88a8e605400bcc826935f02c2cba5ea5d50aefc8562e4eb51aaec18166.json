@@ -1,0 +1,36 @@
+{
+  "key": "62538d88a8e605400bcc826935f02c2cba5ea5d50aefc8562e4eb51aaec18166",
+  "value": {
+    "id": "msg_011ChkmFCiSTbWS3Rp5wGT4U",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\n  \"formulas\": [\n    \"Unanimous(affirmation) => True(affirmation)\",\n    \"!Expert(vous) => !Counts(avis_vous)\"\n  ]\n}\n```\n\nThe first formula reads \"if the claim is unanimous, then it is true,\" which is the inference in Argument 1. The second reads \"if you are not an expert, your opinion does not count,\" which is Argument 2. The signature has no predicate linking experts to unanimity, so the first formula takes the premise and conclusion directly from the constant descriptions.",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573410,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 818,
+      "prompt_tokens": 515,
+      "total_tokens": 1333,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

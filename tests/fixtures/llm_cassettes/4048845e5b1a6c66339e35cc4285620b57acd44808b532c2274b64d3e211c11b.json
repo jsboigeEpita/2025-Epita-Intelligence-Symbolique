@@ -1,0 +1,36 @@
+{
+  "key": "4048845e5b1a6c66339e35cc4285620b57acd44808b532c2274b64d3e211c11b",
+  "value": {
+    "id": "msg_011ChkmZfVWb4Xtpqp6xYJA2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : le club devrait organiser un tournoi inter-villes avec buffet et prix pour 2000 euros (Option A), car cela augmentera la visibilité du club et recrutera. Digression localisée : la proposition B (investir les 2000 euros en matériel pédagogique : échiquiers neufs, horloges, supports de cours, les échiquiers actuels étant usés) est une option concurrente qui ne soutient pas la thèse. L'argument reste centré sur l'Option A, la digression étant unique et localisée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573658,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 389,
+      "prompt_tokens": 478,
+      "total_tokens": 867,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "d2084aa4ee62a8e620b271d9052b4c015b77f49a9bebb9f5013877dc135a4e91",
+  "value": {
+    "id": "msg_011ChkmQgAw9QtCsMDjha8ns",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Le vieillissement du fonds et le nombre élevé de jeunes lecteurs fournissent une raison pertinente d'élargir le fonds jeunesse, même si une prémisse implicite (que l'élargissement est la réponse prioritaire plutôt que le renouvellement) reste non explicitée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573537,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 476,
+      "prompt_tokens": 692,
+      "total_tokens": 1168,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

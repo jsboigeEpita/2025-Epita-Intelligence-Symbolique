@@ -1,0 +1,36 @@
+{
+  "key": "4871000a9d18ef757ab7549620bfe8121ac94c6a3641891dc82f29be8c025734",
+  "value": {
+    "id": "msg_011ChkkrJJQQL3FnKKEHuGFB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse : « Travailler plus longtemps » est présenté comme « dans l'ordre des choses » (un fait supposé de l'ordre naturel). Conclusion : le gouvernement en tire que travailler plus longtemps doit être adopté (une norme), ce que les syndicats jugent être un [texte tronqué]. Verdict de structure : saut_logique. Le passage du fait supposé (« ordre des choses ») à la norme (« doit être adopté ») n'est pas justifié par une inférence explicite : la conclusion ne découle pas des prémisses, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573097,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 337,
+      "prompt_tokens": 454,
+      "total_tokens": 791,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

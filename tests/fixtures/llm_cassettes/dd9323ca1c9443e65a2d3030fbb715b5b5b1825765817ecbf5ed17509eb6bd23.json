@@ -1,0 +1,36 @@
+{
+  "key": "dd9323ca1c9443e65a2d3030fbb715b5b5b1825765817ecbf5ed17509eb6bd23",
+  "value": {
+    "id": "msg_011Chkmzgg9Bh6gsJ1DMPMeQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses (dissuasion empirique, fiabilité accrue de l'ADN, danger des criminels irrécupérables) ne établissent pas à elles seules que la peine de mort, plutôt qu'une détention perpétuelle, soit justifiée et doive être maintenue, ce qui exige une prémisse non posée sur sa nécessité comparative et sa légitimité morale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574000,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 733,
+      "prompt_tokens": 674,
+      "total_tokens": 1407,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

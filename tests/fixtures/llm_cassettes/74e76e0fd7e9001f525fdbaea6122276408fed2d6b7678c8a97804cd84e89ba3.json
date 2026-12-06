@@ -1,0 +1,36 @@
+{
+  "key": "74e76e0fd7e9001f525fdbaea6122276408fed2d6b7678c8a97804cd84e89ba3",
+  "value": {
+    "id": "msg_011ChkmaHukidYc7D4BqiexU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse (échiquiers usés) justifie tout au plus le renouvellement des échiquiers, mais la conclusion étend l'investissement à des horloges, des supports de cours et la totalité des 2000 € sans que la prémisse ne l'établisse, ni ne montre pourquoi B l'emporte sur les options A et C.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573668,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 570,
+      "prompt_tokens": 769,
+      "total_tokens": 1339,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

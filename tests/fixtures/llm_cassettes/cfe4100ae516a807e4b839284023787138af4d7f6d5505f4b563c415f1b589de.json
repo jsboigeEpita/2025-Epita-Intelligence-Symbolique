@@ -1,0 +1,36 @@
+{
+  "key": "cfe4100ae516a807e4b839284023787138af4d7f6d5505f4b563c415f1b589de",
+  "value": {
+    "id": "msg_011ChkmzEqdTnEZsGFBGYihz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation s'attaque directement à la prémisse adverse en affirmant que les progrès de l'ADN réduisent considérablement le risque d'erreur judiciaire, ce qui touche le cœur de l'argument même si elle ne le réfute pas entièrement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573991,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 300,
+      "prompt_tokens": 582,
+      "total_tokens": 882,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

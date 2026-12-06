@@ -1,0 +1,36 @@
+{
+  "key": "c662be3f9154bd58bff2cbd398533009e556e8e80f648eb4f30b3e5ff7055caf",
+  "value": {
+    "id": "msg_011ChkmzJ56nzLiVGNVJVnTN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La dissuasion alléguée ne démontre qu'une utilité possible de la peine de mort, pas sa nécessité : il manque la prémisse qu'aucune sanction alternative (ex. perpétuité) n'offre un effet dissuasif équivalent, et l'argument sur la fiabilité de l'ADN répond à une objection sans combler ce manque.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573994,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 600,
+      "prompt_tokens": 688,
+      "total_tokens": 1288,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

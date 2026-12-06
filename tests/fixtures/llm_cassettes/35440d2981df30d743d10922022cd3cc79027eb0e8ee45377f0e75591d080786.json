@@ -1,0 +1,36 @@
+{
+  "key": "35440d2981df30d743d10922022cd3cc79027eb0e8ee45377f0e75591d080786",
+  "value": {
+    "id": "msg_011ChkkqkbRDmTZAXPj6mBbu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Il faut agir immédiatement, faute de quoi le système de retraite s'effondrera dans cinq ans (position du gouvernement).\", \"main_thesis\": \"L'argumentaire du gouvernement en faveur d'une réforme urgente des retraites est fallacieux : il repose sur un argument d'autorité qui ignore les différences structurelles entre les systèmes, sur un appel à la peur et sur un sophisme naturaliste (travailler plus longtemps serait « dans l'ordre des choses »).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573090,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 513,
+      "prompt_tokens": 567,
+      "total_tokens": 1080,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

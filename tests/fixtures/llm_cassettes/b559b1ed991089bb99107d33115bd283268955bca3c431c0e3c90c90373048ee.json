@@ -1,0 +1,36 @@
+{
+  "key": "b559b1ed991089bb99107d33115bd283268955bca3c431c0e3c90c90373048ee",
+  "value": {
+    "id": "msg_011ChkkqTXkj9qyGBD4GHv5H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement affirme que travailler plus longtemps est « dans l'ordre des choses »\", \"main_thesis\": \"Le déficit atteindra 2,3 % du PIB d'ici 2030, selon la projection du ministre des finances\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573088,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 845,
+      "prompt_tokens": 581,
+      "total_tokens": 1426,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

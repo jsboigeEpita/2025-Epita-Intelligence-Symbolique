@@ -1,0 +1,36 @@
+{
+  "key": "1174f1d15e55bfa7f95faf1cada2ef9ef2906255cd35e76dd6cc0372b320426c",
+  "value": {
+    "id": "msg_011Chkmaji3HKtfmECkjQAyh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'option A (tournoi inter-villes avec buffet et prix, 2000 €) augmentera la visibilité du club.\\n2. L'option A permettra de recruter de nouveaux membres.\\n3. L'option B (investir les 2000 € en matériel pédagogique : échiquiers neufs, horloges, supports de cours) est justifiée par l'usure des échiquiers actuels.\\n4. L'option C (format hybride : 1000 € pour un tournoi réduit et 1000 € pour le matériel pédagogique) est équilibrée entre visibilité et pédagogie.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573674,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 737,
+      "prompt_tokens": 519,
+      "total_tokens": 1256,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

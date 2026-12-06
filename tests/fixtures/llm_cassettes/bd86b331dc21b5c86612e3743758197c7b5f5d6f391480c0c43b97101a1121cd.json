@@ -1,0 +1,36 @@
+{
+  "key": "bd86b331dc21b5c86612e3743758197c7b5f5d6f391480c0c43b97101a1121cd",
+  "value": {
+    "id": "msg_011Chkn7uwJg9izHCn7T51YN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts sont listés. (1) La transition énergétique est nécessaire et économiquement avantageuse à long terme, soit une thèse sur l'économie et la nécessité de la transition. (2) Les négationnistes du climat s'appuient souvent sur des données sélectives, soit une critique méthodologique de l'adversaire. Aucune reprise en substance n'apparaît entre ces deux points, donc aucune redondance localisée. Le verdict d'étape 2 (« redondance_sémantique ») n'est pas étayé par les points fournis : il faudrait une formulation ou un passage précis qui répète l'un de ces deux points pour le justifier.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574097,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 565,
+      "prompt_tokens": 414,
+      "total_tokens": 979,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

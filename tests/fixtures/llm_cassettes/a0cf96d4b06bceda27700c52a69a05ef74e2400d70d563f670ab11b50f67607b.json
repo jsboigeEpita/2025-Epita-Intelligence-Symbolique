@@ -1,0 +1,36 @@
+{
+  "key": "a0cf96d4b06bceda27700c52a69a05ef74e2400d70d563f670ab11b50f67607b",
+  "value": {
+    "id": "msg_011ChkkrGvYzZyDpwqXgyuMU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Si nous n'agissons pas maintenant, le système de retraite s'effondrera dans cinq ans.\", \"conclusion\": \"Il faut agir immédiatement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573097,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 423,
+      "prompt_tokens": 556,
+      "total_tokens": 979,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

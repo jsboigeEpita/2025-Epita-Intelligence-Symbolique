@@ -1,0 +1,36 @@
+{
+  "key": "6fceefcbdf0dec8205fa83f2f8b2b8b2da4d79842e66fe6f2ddb96b9ede4c7bf",
+  "value": {
+    "id": "msg_011Chkn7QDPGoP264UvQjcw4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le chiffre de 1,1 degré mesure une amplitude totale, pas une vitesse, donc il ne démontre pas que le changement est sans précédent, et l'affirmation d'un consensus des modèles ne suffit pas à établir la causalité humaine sans prémisses intermédiaires.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574089,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 448,
+      "prompt_tokens": 722,
+      "total_tokens": 1170,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

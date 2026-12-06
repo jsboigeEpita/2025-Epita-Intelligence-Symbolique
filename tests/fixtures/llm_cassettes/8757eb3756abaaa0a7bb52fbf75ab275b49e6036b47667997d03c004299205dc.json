@@ -1,0 +1,36 @@
+{
+  "key": "8757eb3756abaaa0a7bb52fbf75ab275b49e6036b47667997d03c004299205dc",
+  "value": {
+    "id": "msg_011ChkkpDWrpWGR4Kf9jym4H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » (terme spécialisé de l'argumentation/philosophie, sans explication accessible dans le texte).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573070,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 674,
+      "prompt_tokens": 598,
+      "total_tokens": 1272,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "1183fff0030a9903e760aef52f4bb47b91d8415f2f45d07e18c17b94cd99ea01",
+  "value": {
+    "id": "msg_011ChkmQD1o9jjvwL9TiiYci",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore « la somme » sans antécédent introduit dans l'extrait, donc le montant visé n'est pas identifiable à la seule lecture du passage. Verdict d'opacité (étape 2) : résolvable_contexte, ce qui situe l'obstacle comme résolvable par le contexte et le sens comme globalement accessible, d'où 0.5. Incohérence à signaler : la description de l'obstacle indique un sens inaccessible à partir de l'extrait seul, ce qui correspondrait plutôt à 0.0. Le score retient le verdict explicite, sous réserve que le contexte externe soit effectivement disponible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573532,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 863,
+      "prompt_tokens": 419,
+      "total_tokens": 1282,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

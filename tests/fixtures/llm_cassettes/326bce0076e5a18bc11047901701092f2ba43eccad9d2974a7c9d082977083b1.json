@@ -1,0 +1,36 @@
+{
+  "key": "326bce0076e5a18bc11047901701092f2ba43eccad9d2974a7c9d082977083b1",
+  "value": {
+    "id": "msg_011ChkmyGpR31GHbn9fzJhrk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le « Elle » renvoie implicitement à la peine de mort, sujet de l'argument évident grâce à l'objection d'erreur judiciaire et à l'argument sur les criminels irrécupérables, même si le nom n'est pas explicité et que « Réponse » est grammaticalement féminin mais sémantiquement inapproprié comme antécédent.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573980,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 615,
+      "prompt_tokens": 624,
+      "total_tokens": 1239,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

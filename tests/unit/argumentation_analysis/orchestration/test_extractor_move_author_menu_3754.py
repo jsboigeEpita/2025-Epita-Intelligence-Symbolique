@@ -70,8 +70,11 @@ _RETIRED_FLAT = (
 )
 
 _TWO_VALUE_MENUS = ('"speaker|reported"', "'speaker|reported'")
-_FOUR_VALUE_MENU = "speaker|reported|character|audience"
-_SCHEMA_MENU = f'"move_author": "{_FOUR_VALUE_MENU}"}}], '
+#: #3741 — the closed vocabulary gained ``editorial`` (the apparatus of the
+#: text); the extractor reads the menu off ``move_author_values()``, so this
+#: pin follows the table rather than freezing a count.
+_CLOSED_MENU = "speaker|reported|character|audience|editorial"
+_SCHEMA_MENU = f'"move_author": "{_CLOSED_MENU}"}}], '
 
 #: A ``Field`` description reads the table through one of these. The label
 #: rule is a separate builder so the label's own description reads it alone.
@@ -243,7 +246,7 @@ class TestTheExtractorAsksTheTable:
         prompt = _system_content()
         assert _SCHEMA_MENU in prompt, (
             "the extraction schema must offer the closed vocabulary "
-            f"({_FOUR_VALUE_MENU}), not two values (#3754)"
+            f"({_CLOSED_MENU}), not two values (#3754)"
         )
         for menu in _TWO_VALUE_MENUS:
             assert menu not in prompt, f"a two-value menu is still asked: {menu}"
@@ -260,7 +263,7 @@ class TestTheExtractorAsksTheTable:
         )
         for marker in _DISCRIMINATORS:
             assert marker in prompt, f"the ask lost a #3429 discriminator: {marker}"
-        for value in ("speaker", "reported", "character", "audience"):
+        for value in ("speaker", "reported", "character", "audience", "editorial"):
             assert f"'{value}' si " in prompt, f"the ask does not name {value!r}"
 
     def test_the_ask_carries_no_hand_copy_of_the_definition(self) -> None:

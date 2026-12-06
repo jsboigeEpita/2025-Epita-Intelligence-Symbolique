@@ -1,0 +1,36 @@
+{
+  "key": "9dcc2fa7eacfeb293283226807c0cd9ff744953393ebb187aa19a3238e8e2a71",
+  "value": {
+    "id": "msg_011ChkmydkkX9x5JRiJz1BuB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse établit seulement une utilité dissuasive de la peine de mort, ce qui ne prouve pas qu'elle soit nécessaire, car il faudrait exclure que d'autres sanctions, comme la détention à perpétuité, produisent un effet dissuasif comparable.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573984,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 449,
+      "prompt_tokens": 602,
+      "total_tokens": 1051,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\n    \"is_raining\",\n    \"street_is_wet\"\n  ]\n}\n```",
+      "content": "```json\n{\n  \"propositions\": [\n    \"it_is_raining\",\n    \"street_is_wet\"\n  ]\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbVDys7QPRtvokrrjbTo",
-        "created": 1796150081,
+        "id": "msg_011Chkmr7RB63mroDfKd54Vw",
+        "created": 1796573881,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 358,
           "prompt_tokens_details": null,
-          "completion_tokens": 198,
+          "completion_tokens": 223,
           "completion_tokens_details": null
         }
       }

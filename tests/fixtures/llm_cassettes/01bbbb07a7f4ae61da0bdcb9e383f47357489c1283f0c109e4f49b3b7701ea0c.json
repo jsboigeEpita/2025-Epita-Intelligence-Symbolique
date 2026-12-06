@@ -1,0 +1,36 @@
+{
+  "key": "01bbbb07a7f4ae61da0bdcb9e383f47357489c1283f0c109e4f49b3b7701ea0c",
+  "value": {
+    "id": "msg_011ChkmyH82Bbkm44TGTyQ2p",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les opposants argumentent que le système judiciaire peut se tromper, mais les avancées en ADN réduisent considérablement ce risque.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573980,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 506,
+      "prompt_tokens": 579,
+      "total_tokens": 1085,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "07b97f5f2d1e5900fb907f7d61aa6cb91e5826ea5f54ec5f1d2314c5c5b01109",
+  "value": {
+    "id": "msg_011ChkmtVktygbpdXZ93jNxh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Les produits pharmaceutiques dissimulent les effets secondaires, et les vaccins sont dangereux.\", \"main_thesis\": \"L'idée que les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement, et les taux de vaccination élevés protègent aussi les personnes non vaccinables grâce à l'immunité collective.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573913,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 327,
+      "prompt_tokens": 539,
+      "total_tokens": 866,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

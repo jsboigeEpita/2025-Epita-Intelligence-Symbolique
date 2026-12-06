@@ -44,6 +44,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3390
     REGISTER_TEST_PROPORTIONATE,
     is_document_guarded_family,  # #3416
     move_author_definitions_fr,  # #3747
+    move_author_on_editorial_frame,  # #3741
     move_author_values,  # #3747
     normalize_document_statement,  # #3416
     proposition_test_of,  # #3784
@@ -153,15 +154,33 @@ def _move_author_pair(payload: Dict[str, object]) -> Tuple[str, str]:
     """#3180 — whose move the fallacy is, read one way at every detection site.
 
     The closed vocabulary of ``fallacy_attribution.MOVE_AUTHORS`` (``speaker``,
-    ``reported``, and #3390's ``character`` / ``audience``) is the only
-    measurement. Silence and any other value stay absent — ``("", "")``,
-    never a party invented on the fly, and never a label without an author
-    (#1019). The state writer applies the same rule again.
+    ``reported``, and #3390's ``character`` / ``audience``, #3741's
+    ``editorial``) is the only measurement. Silence and any other value stay
+    absent — ``("", "")``, never a party invented on the fly, and never a
+    label without an author (#1019). The state writer applies the same rule
+    again.
     """
     author = str(payload.get("move_author") or "").strip()
     if author not in MOVE_AUTHORS:
         return "", ""
     return author, str(payload.get("move_author_label") or "").strip()
+
+
+def _move_author_pair_on_frame(
+    payload: Dict[str, object], frame: Dict[str, str]
+) -> Tuple[str, str]:
+    """#3741 — the pair of a detection confirmed on a frame, read on that frame.
+
+    The answer is the model's (#3180); the frame decides what its silence and
+    its ``speaker`` mean. On an EDITORIAL frame the unstated author is the
+    note's, never the speaker's — ``move_author_on_editorial_frame`` carries
+    the rule and its measures. No editorial part ⇒ the pair is byte-identical
+    to ``_move_author_pair`` (every other frame, every no-frame walk).
+    """
+    author, label = _move_author_pair(payload)
+    if not frame.get("editorial_annotation"):
+        return author, label
+    return move_author_on_editorial_frame(author, label)
 
 
 def _confidence_note(reply: Dict[str, Any]) -> str:
@@ -366,7 +385,12 @@ _PREMISE_IN_FRAME_INSTRUCTION = (
 
 #: #3741 — the editorial case, appended ONLY when the unit sits inside a
 #: bracketed note of the document. Measured (cycle 22): the nearest speaker
-#: tag is the apparatus's, so an attribution built on it is false.
+#: tag is the apparatus's, so an attribution built on it is false. The
+#: vocabulary's ``editorial`` value (#3741) is how the note is NAMED — the
+#: closed menu could not carry « name it as one » before it existed — and the
+#: second sentence keeps what the states measured right: the note's QUOTED
+#: slogans were filed as the quoted party's (``character`` / ``reported``
+#: with its label), and they stay that party's.
 _EDITORIAL_ANNOTATION_INSTRUCTION = (
     "EDITORIAL ANNOTATION — this unit sits inside a bracketed note of the "
     "document, in the editor's or translator's voice: a description of the "
@@ -376,7 +400,9 @@ _EDITORIAL_ANNOTATION_INSTRUCTION = (
     "or did what the note describes, and do not attribute the note to any "
     "speaker of the debate. A fallacy the note commits in its OWN voice (a "
     "misleading description of the text, a false claim about it) stays "
-    "judgeable — judge it as a note, and name it as one.\n"
+    "judgeable — judge it as a note, and name it as one: "
+    "move_author='editorial'. Words the note QUOTES from a participant are "
+    "that participant's, not the note's own: keep their author.\n"
 )
 
 
@@ -1889,8 +1915,12 @@ class FallacyWorkflowPlugin:
                                 lr.get("confidence"),
                             )
                         # #3180 — the leaf verdict says whose move it is when
-                        # the model can tell; silence stays silence.
-                        move_author, move_author_label = _move_author_pair(lr)
+                        # the model can tell; silence stays silence. #3741 —
+                        # read on the frame: inside a bracketed note the
+                        # silence is the note's, not the speaker's.
+                        move_author, move_author_label = _move_author_pair_on_frame(
+                            lr, _frame
+                        )
                         outcome["action"] = "confirmed"
                         outcome["reason"] = str(lr.get("justification", ""))
                         return IdentifiedFallacy(
@@ -2219,7 +2249,10 @@ class FallacyWorkflowPlugin:
 
                 # #3180 — same rule as the leaf site: the confirm verdict
                 # carries the author pair when the model stated it.
-                move_author, move_author_label = _move_author_pair(confirm_result)
+                # #3741 — read on the frame, as at the leaf.
+                move_author, move_author_label = _move_author_pair_on_frame(
+                    confirm_result, _frame
+                )
                 # #3391 — same rule as the leaf site: the register verdict is
                 # a field, and a proportionate one is the family's own negative
                 # answer — recorded as its own outcome, never as a fallacy.
@@ -2979,6 +3012,7 @@ class FallacyWorkflowPlugin:
                     caveat=caveat,
                     frame_block=frame_block,
                     frame_instruction=frame_instruction,
+                    frame_parts=_frame,
                     document_json_key=document_json_key,
                     compact_taxonomy=compact_taxonomy,
                     kernel=kernel,
@@ -3109,6 +3143,7 @@ class FallacyWorkflowPlugin:
         caveat: str,
         frame_block: str = "",
         frame_instruction: str = "",
+        frame_parts: Optional[Dict[str, str]] = None,
         document_json_key: str,
         compact_taxonomy: str,
         kernel: Any,
@@ -3315,7 +3350,12 @@ class FallacyWorkflowPlugin:
                         # (``fallacy_measured_fields``).
                         confidence, _quote = fallacy_measured_fields(parsed)
                         # #3180 — the move's author, when the reply stated it.
-                        move_author, move_author_label = _move_author_pair(parsed)
+                        # #3741 — read on the frame, as at the descent sites:
+                        # ``frame_parts`` is the SAME dict those sites read,
+                        # so a note's answer is the note's here too.
+                        move_author, move_author_label = _move_author_pair_on_frame(
+                            parsed, frame_parts or {}
+                        )
                         # #3391 — the register verdict is a field here too, and
                         # a proportionate one is a VERDICT, not a truncation:
                         # the reply is recorded as legitimate in its register

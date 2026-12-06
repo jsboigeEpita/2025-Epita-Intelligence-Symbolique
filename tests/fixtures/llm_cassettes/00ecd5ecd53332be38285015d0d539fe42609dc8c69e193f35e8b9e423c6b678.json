@@ -1,0 +1,36 @@
+{
+  "key": "00ecd5ecd53332be38285015d0d539fe42609dc8c69e193f35e8b9e423c6b678",
+  "value": {
+    "id": "msg_011ChkmyVknhUvcpR8No2LYF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse. Verdict de l'étape 2 : digression localisée, donc pertinence partielle (l'ensemble reste centré). Remarque : la liste des digressions de l'étape 1 est vide, la digression localisée n'est donc pas décrite et n'a pas pu être vérifiée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573982,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 397,
+      "prompt_tokens": 383,
+      "total_tokens": 780,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

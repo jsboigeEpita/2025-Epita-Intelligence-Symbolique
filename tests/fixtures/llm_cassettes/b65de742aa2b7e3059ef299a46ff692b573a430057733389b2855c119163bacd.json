@@ -1,0 +1,36 @@
+{
+  "key": "b65de742aa2b7e3059ef299a46ff692b573a430057733389b2855c119163bacd",
+  "value": {
+    "id": "msg_011Chkkr9SbaU5pfTCdhh225",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La conclusion normative (« travailler plus longtemps doit être adopté ») ne découle pas de la prémisse descriptive (« c'est dans l'ordre des choses ») sans un principe de pont non énoncé, ce qui constitue un sophisme naturaliste (saut de l'être au devoir-être).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573095,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 369,
+      "prompt_tokens": 806,
+      "total_tokens": 1175,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

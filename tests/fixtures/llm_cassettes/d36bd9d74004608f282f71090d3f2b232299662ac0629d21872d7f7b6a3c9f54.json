@@ -1,0 +1,36 @@
+{
+  "key": "d36bd9d74004608f282f71090d3f2b232299662ac0629d21872d7f7b6a3c9f54",
+  "value": {
+    "id": "msg_011ChkmZnVCSS6Tr2tDAYuK6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'option B (investir les 2000 € en matériel pédagogique : échiquiers neufs, horloges, supports de cours) est justifiée, car les échiquiers actuels sont usés (formulation tronquée dans l'entrée). Digressions localisées : développement sur l'option A (tournoi inter-villes avec buffet et prix, visée de visibilité et de recrutement) et sur l'option C (format hybride à 1000 € pour un tournoi réduit). Ces digressions sont identifiées comme localisées, l'argumentation principale reste centrée sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573660,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 509,
+      "prompt_tokens": 481,
+      "total_tokens": 990,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

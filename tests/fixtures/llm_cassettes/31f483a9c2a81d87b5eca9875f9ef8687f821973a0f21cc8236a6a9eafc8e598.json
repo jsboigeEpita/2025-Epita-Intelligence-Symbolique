@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "Vous n'avez pas précisé la situation, mais à partir de l'indice (la Terre tourne autour du Soleil), on peut formuler une hypothèse testable :\n\n**Hypothèse :** Si la Terre tourne autour du Soleil, alors la position apparente des étoiles proches dans le ciel nocturne doit varier légèrement au cours de l'année, par rapport à des étoiles beaucoup plus lointaines qui restent quasiment fixes.\n\n**Justification :** Quand la Terre se déplace sur son orbite, on observe les étoiles proches depuis des points de vue différents, ce qui produit un décalage apparent (la parallaxe stellaire). Ce phénomène est très faible, car même les étoiles les plus proches sont extrêmement éloignées.\n\n**Test possible :** Mesurer la position d'une étoile proche par rapport à des étoiles lointaines à six mois d'intervalle. Si l'hypothèse est juste, le décalage observé doit être cohérent avec le diamètre de l'orbite terrestre.\n\nSi vous aviez une situation précise en tête (par exemple les saisons, les phases de la Lune, la durée du jour ou un exercice scolaire), donnez-moi l'énoncé et je formulerai une hypothèse adaptée.",
+      "content": "Il manque la situation exacte, mais voici une hypothèse qui part de votre indice :\n\n**Hypothèse :** Si la Terre tourne autour du Soleil, alors la position apparente des étoiles proches de nous doit changer légèrement au cours de l'année, car nous observons ces étoiles depuis des points différents de notre orbite.\n\n**Pourquoi c'est une bonne hypothèse :**\n- Elle découle directement du fait établi que la Terre orbite autour du Soleil.\n- Elle est testable : on peut mesurer la position d'une étoile proche à six mois d'intervalle.\n- Elle peut être confirmée ou infirmée. Ce décalage, appelé **parallaxe stellaire**, a effectivement été mesuré par Friedrich Bessel en 1838 pour l'étoile 61 Cygni.\n\nSi vous me donnez la situation complète (un exercice, une expérience, un phénomène observé), je peux formuler une hypothèse plus ciblée. Par exemple, pour les saisons, l'hypothèse serait plutôt liée à l'inclinaison de l'axe terrestre, et non à la distance Terre-Soleil.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbV4wy1NNcV8vAtJQ9dQ",
-        "created": 1796149961,
+        "id": "msg_011Chkmh5VqGKJtjqRxQSYTL",
+        "created": 1796573761,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 68,
           "prompt_tokens_details": null,
-          "completion_tokens": 821,
+          "completion_tokens": 709,
           "completion_tokens_details": null
         }
       }

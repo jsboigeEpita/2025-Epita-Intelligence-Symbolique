@@ -1,0 +1,36 @@
+{
+  "key": "826ce602aa4cac16707e323c382d6180a40433d9b06527a1cf66e2758275b6d8",
+  "value": {
+    "id": "msg_011Chkn8UqE3C3eUz2unmS8i",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) les modèles prédictifs convergent sur l'impact des activités humaines (consensus scientifique) ; (2) ce consensus sert d'appui à la thèse de la responsabilité humaine ; (3) les sceptiques affirment que le climat a toujours varié (idée nouvelle, contradictoire). Redondance localisée : le point 2 reprend la substance du point 1 (le consensus sur l'origine humaine) mais y ajoute une inférence argumentative, ce qui fait progresser l'argument. Le verdict de redondance sémantique est retenu, mais la reprise est limitée et ne martèle pas une même idée. Évaluation partielle : le point 3 est tronqué dans l'entrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574105,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 702,
+      "prompt_tokens": 440,
+      "total_tokens": 1142,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

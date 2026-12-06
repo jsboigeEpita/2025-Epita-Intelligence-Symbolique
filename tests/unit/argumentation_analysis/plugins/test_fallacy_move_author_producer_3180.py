@@ -235,7 +235,7 @@ class TestTheDescentPromptsAskForTheAuthor:
             _confirm_call("41111", move_author="speaker"), start_pk="41111"
         )
         prompt = service.prompts[0]
-        assert "move_author='speaker|reported|character|audience'" in prompt
+        assert "move_author='speaker|reported|character|audience|editorial'" in prompt
         assert "Omettre les deux si le texte ne permet pas de le dire." in prompt
 
     @pytest.mark.asyncio
@@ -244,7 +244,7 @@ class TestTheDescentPromptsAskForTheAuthor:
             _confirm_call("4111", move_author="speaker"), start_pk="4"
         )
         prompt = service.prompts[0]
-        assert "move_author='speaker|reported|character|audience'" in prompt
+        assert "move_author='speaker|reported|character|audience|editorial'" in prompt
         assert "Omettre les deux si le texte ne permet pas de le dire." in prompt
 
 

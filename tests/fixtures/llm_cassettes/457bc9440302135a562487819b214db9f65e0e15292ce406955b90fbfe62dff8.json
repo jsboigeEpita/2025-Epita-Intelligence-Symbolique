@@ -1,0 +1,36 @@
+{
+  "key": "457bc9440302135a562487819b214db9f65e0e15292ce406955b90fbfe62dff8",
+  "value": {
+    "id": "msg_011Chkkr7wJpNi36LtmAvn3B",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Le ministre des finances projette un déficit de 2,3 % du PIB d'ici 2030 ; cette projection repose sur des hypothèses de croissance optimistes de 1,8 % par an.\", \"conclusion\": \"La projection de déficit de 2,3 % du PIB d'ici 2030 est fragile et peu fiable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573096,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 699,
+      "prompt_tokens": 570,
+      "total_tokens": 1269,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

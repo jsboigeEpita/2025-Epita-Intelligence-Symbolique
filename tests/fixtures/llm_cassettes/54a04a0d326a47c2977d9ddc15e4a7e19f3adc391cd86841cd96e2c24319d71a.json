@@ -1,0 +1,36 @@
+{
+  "key": "54a04a0d326a47c2977d9ddc15e4a7e19f3adc391cd86841cd96e2c24319d71a",
+  "value": {
+    "id": "msg_011ChkkryRsMLEgES8LDE4sQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement soutient qu'il faut agir immédiatement, faute de quoi le système de retraite s'effondrera dans cinq ans (position reprise et critiquée).\\n2. L'argument du gouvernement est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes.\\n3. L'affirmation d'un effondrement dans cinq ans est un appel à la peur.\\n4. Le gouvernement commet un sophisme naturaliste en présentant le fait de travailler plus longtemps comme « dans l'ordre des choses » (critique reprise des syndicats).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573108,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 688,
+      "prompt_tokens": 483,
+      "total_tokens": 1171,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

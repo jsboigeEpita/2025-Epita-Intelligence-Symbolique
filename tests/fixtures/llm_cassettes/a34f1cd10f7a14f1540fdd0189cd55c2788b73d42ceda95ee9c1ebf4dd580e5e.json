@@ -1,0 +1,36 @@
+{
+  "key": "a34f1cd10f7a14f1540fdd0189cd55c2788b73d42ceda95ee9c1ebf4dd580e5e",
+  "value": {
+    "id": "msg_011Chkn6GkPfLguLs9tN8q5f",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Les activités humaines sont responsables du changement climatique actuel. » Aucune digression identifiée ; toutes les propositions servent la thèse (verdict de pertinence : toutes_pertinentes).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574073,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 267,
+      "prompt_tokens": 370,
+      "total_tokens": 637,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

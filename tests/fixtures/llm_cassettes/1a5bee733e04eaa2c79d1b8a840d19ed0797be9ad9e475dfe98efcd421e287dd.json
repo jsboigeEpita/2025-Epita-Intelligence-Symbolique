@@ -1,0 +1,36 @@
+{
+  "key": "1a5bee733e04eaa2c79d1b8a840d19ed0797be9ad9e475dfe98efcd421e287dd",
+  "value": {
+    "id": "msg_011ChkmuJ4DihMMYn8RwU7CU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Structure : (1) thèse centrale selon laquelle les vaccins sont indispensables à la santé publique, formulée deux fois à l'identique (redondance localisée, sans apport nouveau) ; (2) l'éradication de la variole par la vaccination, attribuée aux études scientifiques, idée nouvelle ; (3) la réduction considérable (de maladies, incomplètement visible dans l'extrait tronqué) attribuée aux études scientifiques, idée distincte de (2). Le verdict de redondance sémantique indique des reprises en substance, mais elles restent limitées (principalement la thèse répétée) et la plupart des points apportent des faits nouveaux. Extrait tronqué : l'évaluation des points suivants est partielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573926,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 683,
+      "prompt_tokens": 436,
+      "total_tokens": 1119,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

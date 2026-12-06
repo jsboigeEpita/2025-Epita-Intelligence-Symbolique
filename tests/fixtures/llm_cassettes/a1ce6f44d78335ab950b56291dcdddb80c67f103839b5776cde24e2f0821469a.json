@@ -1,0 +1,28 @@
+{
+  "key": "a1ce6f44d78335ab950b56291dcdddb80c67f103839b5776cde24e2f0821469a",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "function_calls": [
+        {
+          "id": "toolu_01TmAdPDxBcDYBTD7NJ2pjAf",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"758\", \"matches\": true, \"justification\": \"Argument 1 conclut \\u00e0 la v\\u00e9rit\\u00e9 d'une th\\u00e8se \\u00e0 partir du seul fait que les experts sont unanimes : la conclusion ne d\\u00e9coule pas logiquement de la pr\\u00e9misse. Argument 2 exclut les non-experts de la discussion sans justification. Aucun des enfants (causalit\\u00e9, composition, conclusion h\\u00e2tive sur preuves insuffisantes, inconsistance, syllogisme formel) ne d\\u00e9crit pr\\u00e9cis\\u00e9ment ce saut ; la d\\u00e9duction invalide est le niveau le plus juste.\", \"confidence\": \"medium\", \"move_author\": \"speaker\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChkmDqN2VyRa5VY8Sihn5",
+        "created": 1796573392,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 4846,
+          "prompt_tokens_details": null,
+          "completion_tokens": 996,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

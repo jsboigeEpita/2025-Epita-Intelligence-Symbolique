@@ -1,0 +1,36 @@
+{
+  "key": "4979532a94caa0582bbc2b7c976deff9e3be78685f7427e18f4a891f2d98daa9",
+  "value": {
+    "id": "msg_011ChkmszXVWqcmYbbUaCtZt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573907,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 298,
+      "prompt_tokens": 676,
+      "total_tokens": 974,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

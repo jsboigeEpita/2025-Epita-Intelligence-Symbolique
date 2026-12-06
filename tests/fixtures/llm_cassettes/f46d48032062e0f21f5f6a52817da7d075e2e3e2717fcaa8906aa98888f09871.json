@@ -1,0 +1,36 @@
+{
+  "key": "f46d48032062e0f21f5f6a52817da7d075e2e3e2717fcaa8906aa98888f09871",
+  "value": {
+    "id": "msg_011ChkkqTWGEwZoF6PHQQZ8H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"L'argument de comparaison avec les autres pays européens ignore les différences structurelles entre les systèmes de retraite ; un argument qui ignore ces différences structurelles est un argument d'autorité non pertinent.\", \"conclusion\": \"L'argument du Premier ministre (tous les pays européens ont déjà fait la réforme, donc elle est nécessaire) ne permet pas de conclure à la nécessité de la réforme.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573087,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 786,
+      "prompt_tokens": 538,
+      "total_tokens": 1324,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "97c5245243eb7cec6091ed0aa76b4d82eca1b19e35af44cdcc79f7a1175a6989",
+  "value": {
+    "id": "msg_011Chkmb4j2suFeuKbRY8r4a",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1) Il faut retenir l'option A : organiser un tournoi inter-villes avec buffet et prix pour 2000 euros.\\n2) L'option A augmentera la visibilité du club.\\n3) L'option A permettra de recruter de nouveaux membres.\\n4) Il faut retenir l'option B : investir les 2000 euros dans du matériel pédagogique (échiquiers neufs, horloges, supports de cours).\\n5) Les échiquiers actuels sont usés, ce qui justifie l'option B.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573679,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 641,
+      "prompt_tokens": 479,
+      "total_tokens": 1120,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

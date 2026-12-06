@@ -1,0 +1,36 @@
+{
+  "key": "571d3c72358bdb841505fed4d9fdce2b40705b98b910c34cc2d1ad18dc6b6790",
+  "value": {
+    "id": "msg_011ChkkqPZsu4qVHYFfo87fL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « La réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite » (thèse du Premier ministre). Verdict d'engagement : engagement_réel, la réfutation s'attaque effectivement à cette thèse, sans homme de paille ni non-sequitur.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573084,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 315,
+      "prompt_tokens": 415,
+      "total_tokens": 730,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

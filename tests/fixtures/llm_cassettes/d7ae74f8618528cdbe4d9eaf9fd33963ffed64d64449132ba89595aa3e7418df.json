@@ -1,0 +1,36 @@
+{
+  "key": "d7ae74f8618528cdbe4d9eaf9fd33963ffed64d64449132ba89595aa3e7418df",
+  "value": {
+    "id": "msg_011ChkmQVLp2ZFYArgzNd9qG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (espace numérique avec ordinateurs en libre accès pour réduire la fracture numérique du quartier) apparaît deux fois dans l'argument complet, sous une formulation quasi identique (seule la présence de « des » change). Cette répétition n'apporte aucun contenu nouveau. Les Options A et C ne se répètent pas : C est une progression, puisqu'elle synthétise A et B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573536,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 750,
+      "prompt_tokens": 740,
+      "total_tokens": 1490,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

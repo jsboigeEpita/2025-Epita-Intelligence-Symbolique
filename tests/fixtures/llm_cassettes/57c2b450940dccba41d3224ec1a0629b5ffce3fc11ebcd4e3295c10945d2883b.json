@@ -1,0 +1,36 @@
+{
+  "key": "57c2b450940dccba41d3224ec1a0629b5ffce3fc11ebcd4e3295c10945d2883b",
+  "value": {
+    "id": "msg_011ChkkpYuS456GrraGu1gD1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le « sophisme naturaliste » est éclairé par la phrase qui suit (travailler plus longtemps présenté comme « dans l'ordre des choses »), et la référence aux « différences structurelles » reste compréhensible dans son sens général même si les systèmes comparés ne sont pas nommés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573076,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 811,
+      "prompt_tokens": 683,
+      "total_tokens": 1494,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

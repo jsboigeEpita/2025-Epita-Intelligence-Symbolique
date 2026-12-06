@@ -1,0 +1,36 @@
+{
+  "key": "9cd5a6b88db895a44875a4f7b2b7cb42185e00fc33c22cf124b939edc8a1a324",
+  "value": {
+    "id": "msg_011Chkkqn1W4ksbhREyor3x5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation syndicale cible directement la formule exacte « dans l'ordre des choses » en la qualifiant de sophisme naturaliste, ce qui constitue un lien logique direct avec la position adverse identifiée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573091,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 536,
+      "prompt_tokens": 654,
+      "total_tokens": 1190,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

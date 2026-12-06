@@ -1,0 +1,36 @@
+{
+  "key": "cbe6805484feafb465804ff0e90c0c1bd1f609f5a364b78bd9472f7b80a31689",
+  "value": {
+    "id": "msg_011Chkkq4hpDuA5Y2U7gM7BP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le gouvernement ne justifie pas valablement l'urgence d'agir sur les retraites : sa menace d'effondrement du système dans cinq ans relève d'un appel à la peur, non d'une démonstration.\", \"digressions\": \"La phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses » » introduit un autre argument (sophisme naturaliste, position syndicale) qui ne porte pas sur l'urgence ni sur l'appel à la peur, la thèse centrale. La remarque sur les « différences structurelles entre les systèmes » est également peu reliée à cette thèse, car elle concerne la comparabilité des systèmes et non la nature de l'urgence invoquée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573083,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 982,
+      "prompt_tokens": 515,
+      "total_tokens": 1497,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

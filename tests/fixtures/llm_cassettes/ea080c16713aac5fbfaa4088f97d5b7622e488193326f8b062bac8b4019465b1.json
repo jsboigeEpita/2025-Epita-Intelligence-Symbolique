@@ -1,0 +1,36 @@
+{
+  "key": "ea080c16713aac5fbfaa4088f97d5b7622e488193326f8b062bac8b4019465b1",
+  "value": {
+    "id": "msg_011ChkksZeukyENmdJViivp8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Structure : deux points distincts. (1) Le gouvernement soutient qu'il faut agir immédiatement, faute de quoi le système de retraite s'effondrera dans cinq ans : thèse d'urgence fondée sur une échéance. (2) L'argument du gouvernement est un argument d'autorité qui ne tient pas compte des différences (texte tronqué), donc critique de la forme du raisonnement. Aucune reprise en substance identifiée entre les deux points, le verdict de l'étape 2 étant « points_distincts ». Redondances localisées : aucune. Le point 2 étant tronqué, l'évaluation porte sur les éléments visibles.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573115,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 564,
+      "prompt_tokens": 437,
+      "total_tokens": 1001,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

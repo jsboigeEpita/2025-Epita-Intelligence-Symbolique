@@ -1,0 +1,36 @@
+{
+  "key": "13a4d0692941ee2012e1f875a7b9b910f43ed318c981f4a357e7e23a52e7ed06",
+  "value": {
+    "id": "msg_011ChkmuD1Mp4fzqDFT2kfMt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts sont listés : (1) l'immunité collective protège aussi les personnes non vaccinables ; (2) l'affirmation que les firmes pharmaceutiques cachent les effets secondaires relève d'une théorie du complot. Ils portent sur des idées différentes, sans reprise en substance. Le verdict 'redondance_sémantique' n'est pas étayé par les points fournis : aucune redondance ne peut être localisée. Le texte source n'est pas disponible, ce qui limite la vérification.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573925,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 611,
+      "prompt_tokens": 440,
+      "total_tokens": 1051,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

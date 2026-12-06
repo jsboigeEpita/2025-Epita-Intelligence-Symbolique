@@ -1,0 +1,36 @@
+{
+  "key": "ff33326dd4cf5cf1ddb1b01190a352bf08e0580bc9828c2052095c49a7737b9f",
+  "value": {
+    "id": "msg_011ChkmK6La5iC4SPvgY9oMJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Position adverse identifiée : Option B (investir les 2000 euros en matériel pédagogique et échiquiers neufs). Verdict d'engagement : pas_de_refutation. La position adverse est repérée, mais aucun engagement réel avec sa thèse n'est démontré, donc il s'agit au mieux d'une trace de réfutation.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573463,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 796,
+      "prompt_tokens": 403,
+      "total_tokens": 1199,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

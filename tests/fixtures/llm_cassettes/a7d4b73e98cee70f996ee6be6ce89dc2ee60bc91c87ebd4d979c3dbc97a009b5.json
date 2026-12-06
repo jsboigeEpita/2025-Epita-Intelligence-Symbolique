@@ -1,0 +1,36 @@
+{
+  "key": "a7d4b73e98cee70f996ee6be6ce89dc2ee60bc91c87ebd4d979c3dbc97a009b5",
+  "value": {
+    "id": "msg_011Chkmap2F2yPcsBAPm6Zyr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Le tournoi inter-villes augmentera la visibilité du club ; le tournoi recrutera de nouveaux membres. » ; conclusion = « Il faut organiser un tournoi inter-villes avec buffet et prix pour 2000 euros (Option A). » Verdict de structure : saut_logique. Les prémisses portent sur les effets bénéfiques d'un tournoi inter-villes (visibilité, recrutement), mais la conclusion recommande une option précise (buffet, prix, budget de 2000 euros) qui ne découle pas de ces prémisses. Il n'y a aucune inférence reliant les effets du tournoi au choix de cette configuration ou de ce budget. Saut logique net, donc score 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573674,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 440,
+      "prompt_tokens": 445,
+      "total_tokens": 885,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "a4d7e7af2eddd49c0d7b566fc360ee766009acf954ef9d6b751acd96faec4ac2",
+  "value": {
+    "id": "msg_011ChkmZpWEw3jsp7HXYzERj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Option B : investir les 2000 euros en matériel pédagogique (échiquiers neufs, horloges, supports de cours), car les échiquiers actuels sont usés\", \"main_thesis\": \"Il faut organiser un tournoi inter-villes avec buffet et prix pour 2000 euros, car il augmentera la visibilité du club et recrutera de nouveaux membres\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573663,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 898,
+      "prompt_tokens": 563,
+      "total_tokens": 1461,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

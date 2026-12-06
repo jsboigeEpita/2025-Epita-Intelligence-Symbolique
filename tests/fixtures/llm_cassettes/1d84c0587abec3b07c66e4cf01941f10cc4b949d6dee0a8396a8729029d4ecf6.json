@@ -1,0 +1,36 @@
+{
+  "key": "1d84c0587abec3b07c66e4cf01941f10cc4b949d6dee0a8396a8729029d4ecf6",
+  "value": {
+    "id": "msg_011ChkmCbDT1iwqqeZZ1YtzK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"arguments\": [{\"text\": \"Le caractère vrai d'une proposition découle de l'unanimité des experts : puisque les experts sont unanimes, la proposition est tenue pour vraie.\", \"source_quote\": \"Argument 1 : Les experts sont unanimes, c'est donc vrai.\", \"move_author\": \"speaker\"}, {\"text\": \"Le poids d'un avis dépend de la qualité d'expert : les personnes qui ne sont pas expertes n'ont pas d'avis qui compte dans le débat.\", \"source_quote\": \"Argument 2 : Si vous n'etes pas expert, votre avis ne compte pas.\", \"move_author\": \"speaker\"}], \"claims\": [{\"text\": \"Les experts sont unanimes sur la question traitée.\", \"source_quote\": \"Les experts sont unanimes, c'est donc vrai.\"}, {\"text\": \"Un avis exprimé par une personne qui n'est pas experte ne compte pas.\", \"source_quote\": \"Si vous n'etes pas expert, votre avis ne compte pas.\"}], \"summary\": \"Le texte présente deux arguments brefs et sans contexte. Le premier conclut à la vérité d'une thèse à partir de l'unanimité alléguée des experts, sans identifier la thèse ni les experts. Le second disqualifie l'avis des non-experts, ce qui est une assertion normative sur la valeur des opinions. Aucune position adverse n'est citée. Le texte ne donne ni sources ni données permettant de vérifier l'unanimité invoquée ; la seconde affirmation est un principe, non un fait vérifiable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573374,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 836,
+      "prompt_tokens": 1169,
+      "total_tokens": 2005,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

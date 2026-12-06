@@ -1,0 +1,36 @@
+{
+  "key": "83b0d74fdf846ea8fbe452ba7b2cc0e4d67a7a49025e7c88eca08058d25d6261",
+  "value": {
+    "id": "msg_011Chkn6PoJZLhYt8zpukxEQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le climat a toujours changé, et ceux qui minimisent la crise climatique (les sceptiques) considèrent donc que le changement actuel ne justifie pas d'attribuer une responsabilité particulière aux activités humaines.\", \"main_thesis\": \"Les activités humaines sont responsables du changement climatique actuel, et le consensus des modèles prédictifs appuie cette responsabilité humaine.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574075,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 450,
+      "prompt_tokens": 509,
+      "total_tokens": 959,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

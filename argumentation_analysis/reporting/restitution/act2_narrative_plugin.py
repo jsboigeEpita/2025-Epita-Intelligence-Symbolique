@@ -62,7 +62,9 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     detector_confidence_note,  # #3231
     DETECTION_STANDING_RULE,  # #3248
     is_reported_move,
+    is_speaker_move,
     move_author_label_of,
+    move_author_note,
     move_author_of,
 )
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
@@ -643,6 +645,13 @@ class Act2Evidence:
     # narrative says the speaker reports them. Empty when the run said nothing
     # about authorship — the attribution stays the speaker's, never invented.
     reported_fallacies: List[FallacyEvidence] = field(default_factory=list)
+    # #3741 — the moves held by a voice that is NEITHER the speaker's NOR a
+    # party the text reports: a character of the fiction, the audience, the
+    # text's own apparatus (an editor's or a translator's note). The speaker
+    # commits none of them: they build no movement and enter no speaker
+    # tally, and the prompt names them apart, each with the ONE clause its
+    # value carries (``move_author_note``). Named, never dropped (#1019).
+    other_voice_fallacies: List[FallacyEvidence] = field(default_factory=list)
     # DERIVED virtuous flag (spec §5.1) — when the state characterises the text
     # as virtuous, the narrative leads with WHY THE ARGUMENTATION HOLDS (the
     # soutiens movement becomes the centrepiece; formal tenue is the proof).
@@ -1474,6 +1483,11 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     # of the speaker's dérapages. It is indexed apart so it builds no movement
     # and enters no speaker tally; the prompt names it in its own block.
     reported_fallacies: List[FallacyEvidence] = []
+    # #3741 — the moves of a voice that is neither the speaker's nor a party
+    # the text reports: a character of the fiction, the audience, the text's
+    # apparatus. They are indexed apart so they build no movement and enter
+    # no speaker tally; the prompt names them in their own block.
+    other_voice_fallacies: List[FallacyEvidence] = []
     for _fid, fdata in fallacies.items():
         if not isinstance(fdata, dict):
             continue
@@ -1508,10 +1522,16 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         )
         if is_reported_move(_ev):
             reported_fallacies.append(_ev)
-        else:
+        elif is_speaker_move(_ev):
             # #3180 — only the speaker's own detections enter the tally.
             fallacies_total += 1
             fallacy_by_arg.setdefault(tid, []).append(_ev)
+        else:
+            # #3741 — a character's move, the public's, the apparatus': the
+            # speaker's NEITHER. The split used to be binary, so those three
+            # authors fell into the speaker's tally and their Procédé line
+            # made the locuteur commit them. Kept apart, named in their block.
+            other_voice_fallacies.append(_ev)
 
     # Index counters by target arg.
     counter_by_arg: Dict[str, List[CounterEvidence]] = {}
@@ -1730,6 +1750,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         quality_sample_size=len(quality_sample) if quality_sample is not None else 0,
         unattributed_fallacies=unattributed_fallacies,
         reported_fallacies=reported_fallacies,
+        other_voice_fallacies=other_voice_fallacies,
         virtuous_mode=virtuous_mode,
         governance_verdict=governance_verdict,
         governance_winner_text=governance_winner_text,
@@ -2645,6 +2666,42 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             + "\n\n"
         )
 
+    # --- #3741: the moves of a voice that is NEITHER the speaker's NOR a
+    # reported party's — a character of the fiction, the audience, the text's
+    # apparatus (an editor's or a translator's note). Act III and the virtue
+    # reader already count only the speaker's own moves; Act II's split was
+    # binary, so those three authors fell into the speaker's tally and their
+    # Procédé line made the locuteur commit them. They are named here, each
+    # with the ONE clause its value carries — surfaced, never dropped (#1019).
+    other_voice_block = ""
+    if evidence.other_voice_fallacies:
+        n_oth = len(evidence.other_voice_fallacies)
+        oth_lines: List[str] = []
+        for oth in evidence.other_voice_fallacies:
+            oth_lines.append(
+                f"  • {fallacy_taxonomy_label(oth.type, oth.family, oth.taxonomy_path)} "
+                f"— {move_author_note(oth)} (l'unité {oth.target_arg_id} en fait état)"
+            )
+        other_voice_block = (
+            "SOPHISMES D'AUTRE VOIX, NON COMMIS PAR LE LOCUTEUR : "
+            f"{accord(n_oth, 'sophisme tenu', 'sophismes tenus')} "
+            "par une autre voix que celle du locuteur. "
+            # #2046 — the verb agreement is the call site's ternary; the
+            # helper carries the noun phrase only.
+            + (
+                "Ce sophisme ne forme AUCUN mouvement ci-dessus et ne compte "
+                "pas parmi les dérapages du locuteur : si tu l'évoques, nomme "
+                "qui tient le geste et ne le présente jamais comme le sien.\n"
+                if n_oth == 1
+                else "Ces sophismes ne forment AUCUN mouvement ci-dessus et ne "
+                "comptent pas parmi les dérapages du locuteur : si tu les "
+                "évoques, nomme qui tient le geste et ne les présente jamais "
+                "comme les siens.\n"
+            )
+            + "\n".join(oth_lines)
+            + "\n\n"
+        )
+
     # --- #2928: the Dung-arbitration statement (éclairage, jamais un filtre) ---
     # Right after the fallacy-statement family of blocks: it speaks ABOUT the
     # detections above, it adds none and removes none. Empty on a state whose
@@ -3091,6 +3148,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{coverage_note}"
         f"{unattributed_block}"
         f"{reported_block}"
+        f"{other_voice_block}"
         f"{arbitration_block}"
         f"TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
         f"{formal_block}\n\n"

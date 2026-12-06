@@ -1,0 +1,36 @@
+{
+  "key": "a48db9aaa66c3ac4aa4eb596f538e6fd2ce145179722bc1b9b31dbae8a120939",
+  "value": {
+    "id": "msg_011ChkkqjkpadtxWSdBt1Vth",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Si l'argument de comparaison ignore les différences structurelles entre systèmes de retraite, la comparaison ne permet pas de conclure à la nécessité de la réforme, ce qui constitue une critique inférentiellement valide, même si l'étiquette « argument d'autorité » est approximative.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573090,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 495,
+      "prompt_tokens": 751,
+      "total_tokens": 1246,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

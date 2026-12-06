@@ -1,0 +1,36 @@
+{
+  "key": "c29b21524ccbf91d5ce144bc9f1ce4193e43bc318cbe64e93abed4d411391d23",
+  "value": {
+    "id": "msg_011Chkmu7Jp3LSr8fTmYV4VR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La thèse centrale « les vaccins sont indispensables à la santé publique » est formulée deux fois à l'identique (phrase d'ouverture puis répétition au début du paragraphe). Les points 2 (éradication de la variole) et 3 (réduction de la polio) apportent chacun un contenu nouveau et ne sont pas redondants.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573923,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 486,
+      "prompt_tokens": 611,
+      "total_tokens": 1097,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

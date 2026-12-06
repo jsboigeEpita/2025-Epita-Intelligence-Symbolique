@@ -1,0 +1,36 @@
+{
+  "key": "b606a65fd2c15a4d89b1acc13052f30b2fff521cb334d2ca063d289fc33180f5",
+  "value": {
+    "id": "msg_011Chkn8H44PgEQnSPARRiiR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts identifiés : (1) les sceptiques ont raison sur la variabilité climatique passée ; (2) leur argument omet la vitesse actuelle du changement, présentée comme sans précédent ; (3) la hausse mesurée de 1,1 degré depuis l'ère préindustrielle. Chaque point apporte une idée différente (concession, objection sur le rythme, donnée empirique) sans reprise en substance. Aucune redondance localisée n'est visible dans les points fournis. Le verdict d'étape 2 « redondance_sémantique » n'est pas étayé par ces trois points, et le troisième point est tronqué : une redondance éventuelle figurerait peut-être dans la partie non fournie de l'argument.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574102,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 718,
+      "prompt_tokens": 440,
+      "total_tokens": 1158,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

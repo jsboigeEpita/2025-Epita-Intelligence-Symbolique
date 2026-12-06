@@ -1,0 +1,36 @@
+{
+  "key": "a73ec9e18c33d0290f9969e6e8f2067a071bcf15247118385acd1d4457a5ec59",
+  "value": {
+    "id": "msg_011ChkmKbLafNpv5NFwCCSZw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Option A : organiser un tournoi inter-villes avec buffet et prix pour un budget de 2000 euros, afin d'augmenter la visibilité du club.\\n2. Option B : investir les 2000 euros en matériel pédagogique et en échiquiers neufs.\\n3. Il existe trois options divergentes qui s'affrontent (une troisième option n'est toutefois pas décrite dans l'argument).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573468,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 425,
+      "prompt_tokens": 424,
+      "total_tokens": 849,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

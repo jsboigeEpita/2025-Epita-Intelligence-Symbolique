@@ -1,0 +1,36 @@
+{
+  "key": "2bd23518c1669063a4f628103e5a23f88a32c0b967fa4f386d7b216707e1400a",
+  "value": {
+    "id": "msg_011ChkksdTMsr9qZqYoKvwQM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation nie directement la thèse que le gouvernement attribue à l'opposition (suppression des retraites), elle est donc logiquement liée à l'attaque réelle et ne crée pas un homme de paille, même si le reste de l'argument (déficit, appel à l'émotion) n'est pas traité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573118,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1082,
+      "prompt_tokens": 716,
+      "total_tokens": 1798,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

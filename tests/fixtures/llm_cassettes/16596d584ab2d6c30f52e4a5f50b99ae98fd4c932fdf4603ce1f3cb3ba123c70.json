@@ -1,0 +1,36 @@
+{
+  "key": "16596d584ab2d6c30f52e4a5f50b99ae98fd4c932fdf4603ce1f3cb3ba123c70",
+  "value": {
+    "id": "msg_011ChkmKJ1o2v9XRRmHBZ5C9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts identifiés : (1) Option A, tournoi inter-villes avec buffet et prix pour 2000 euros, visant la visibilité du club ; (2) Option B, investir la totalité des 2000 euros en matériel pédagogique et échiquiers neufs ; (3) Option C, tronquée après « adopter un format », donc non évaluable. Les points 1 et 2 portent sur des usages différents du même budget sans reprise en substance. Aucune redondance localisée n'est observable dans le contenu fourni. Le verdict externe « redondance_sémantique » n'est pas étayé par le texte visible : il ne peut porter que sur le point 3 tronqué, ce qui limite la confiance du score.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573465,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 692,
+      "prompt_tokens": 444,
+      "total_tokens": 1136,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

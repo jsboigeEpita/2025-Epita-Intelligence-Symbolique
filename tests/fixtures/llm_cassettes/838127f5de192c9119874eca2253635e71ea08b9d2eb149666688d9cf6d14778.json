@@ -1,0 +1,36 @@
+{
+  "key": "838127f5de192c9119874eca2253635e71ea08b9d2eb149666688d9cf6d14778",
+  "value": {
+    "id": "msg_011Chkn2FBXGLsZpKJaJacfe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le coût des appels et des procédures capitales dépasse souvent celui de l'emprisonnement à vie, point répété dans l'argument mais compté une seule fois ; (2) la peine de mort est irréversible, ce qui rend toute erreur judiciaire fatale. Les deux idées sont de nature différente (économique vs. épistémique/morale) et ne se recouvrent pas en substance. Verdict : points_distincts, aucune redondance substantielle retenue.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574020,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 542,
+      "prompt_tokens": 431,
+      "total_tokens": 973,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

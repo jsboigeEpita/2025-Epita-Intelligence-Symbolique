@@ -1,0 +1,36 @@
+{
+  "key": "66955c8892371c6f0c52ed5200fd59961e980fbfbb70ee1836424b1e8184c24e",
+  "value": {
+    "id": "msg_011ChkmPy2vG35J9m8ozUw3m",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"« La somme » désigne nécessairement le budget global que les options B et C se partagent ou se répartissent, ce que l'expression « répartir la somme, moitié fonds livre, moitié espace numérique » rend inférable même sans montant chiffré, et ce montant n'est pas nécessaire à la compréhension de l'argument.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573528,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 557,
+      "prompt_tokens": 606,
+      "total_tokens": 1163,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

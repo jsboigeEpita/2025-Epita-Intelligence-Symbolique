@@ -1,0 +1,36 @@
+{
+  "key": "be8f820ce4886280705974b91e8951c78a793bcd62523a30f87d79792fa02333",
+  "value": {
+    "id": "msg_011Chkn7bERPCkjMwVg4ecaw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (ceux qui minimisent la crise climatique s'appuient sur des données sélectives, ce qui affaiblit leur argument) est énoncé deux fois dans l'argument complet : en première phrase, puis en troisième phrase du second bloc (« Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position »). Les points 2 et 3 n'ont pas de redondance.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574092,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 511,
+      "prompt_tokens": 704,
+      "total_tokens": 1215,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

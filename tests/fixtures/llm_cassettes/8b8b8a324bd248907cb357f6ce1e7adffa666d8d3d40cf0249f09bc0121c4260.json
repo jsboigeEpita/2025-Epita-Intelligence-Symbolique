@@ -1,0 +1,36 @@
+{
+  "key": "8b8b8a324bd248907cb357f6ce1e7adffa666d8d3d40cf0249f09bc0121c4260",
+  "value": {
+    "id": "msg_011Chkn1ZjD6z4WkdrGzAB14",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'idée que la peine de mort est irréversible et que toute erreur judiciaire devient fatale apparaît deux fois, sous la forme « Concession : ... » puis « Cependant, il faut reconnaître que ... ». La seconde occurrence n'apporte aucun contenu nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574010,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 477,
+      "prompt_tokens": 675,
+      "total_tokens": 1152,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

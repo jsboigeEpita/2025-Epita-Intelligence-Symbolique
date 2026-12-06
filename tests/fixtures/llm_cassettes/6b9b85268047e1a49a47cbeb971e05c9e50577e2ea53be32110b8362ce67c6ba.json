@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"exists X: (Idee(X) && Incolore(X) && Verte(X) && DortFurieusement(X))\"\n    ],\n    \"predicates\": {\n        \"Idee\": \"est une idée\",\n        \"Incolore\": \"est incolore\",\n        \"Verte\": \"est verte\",\n        \"DortFurieusement\": \"dort furieusement\"\n    },\n    \"variables\": {\n        \"X\": \"idée\"\n    },\n    \"reasoning\": \"La phrase « D'incolores idées vertes dorment furieusement » a un sujet pluriel indéfini (« des idées »), ce qui correspond à une quantification existentielle : il existe au moins une entité qui est une idée. Les adjectifs « incolores » et « vertes » sont des propriétés attributives conjointes du nom « idées », d'où la conjonction Incolore(X) && Verte(X). Le verbe « dorment » avec l'adverbe « furieusement » est regroupé en un seul prédicat unaire DortFurieusement(X), car la syntaxe ASCII de TweetyProject ne gère pas nativement les adverbes de manière. Aucun axiome de signification n'est ajouté (par exemple Incolore(X) => !Verte(X)) : la formule est donc syntaxiquement et logiquement cohérente. L'absurdité sémantique de la phrase (de célèbre exemple de Chomsky, 1957) n'apparaît que si l'on ajoute cet axiome, qui rend la formule insatisfiable. Il n'y a pas de constante dans le texte.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"exists X: (Idee(X) && Incolore(X) && Vert(X) && Dormir(X) && Furieusement(X))\"\n    ],\n    \"predicates\": {\n        \"Idee\": \"est une idée\",\n        \"Incolore\": \"est incolore\",\n        \"Vert\": \"est vert\",\n        \"Dormir\": \"dort\",\n        \"Furieusement\": \"est accompli furieusement\"\n    },\n    \"variables\": {\n        \"X\": \"une entité (idée) qui dort\"\n    },\n    \"reasoning\": \"La phrase (exemple de Chomsky, 1957) est syntaxiquement bien formée mais sémantiquement anomale. Le nom « idées » est traduit par le prédicat Idee(X), et les adjectifs « incolores » et « vertes » par Incolore(X) et Vert(X), appliqués à la même entité X. Le verbe « dorment » devient Dormir(X) et l'adverbe « furieusement » devient Furieusement(X), prédicat qui qualifie la même entité. Le pluriel « idées » et « dorment » est traité par un quantificateur existentiel (il existe au moins une telle entité), ce qui est la lecture la plus simple ; une lecture universelle serait aussi possible. Aucun axiome n'est ajouté pour exprimer l'incompatibilité entre « incolore » et « vert » (par exemple forall X: (Incolore(X) => !Vert(X))). Sans cet axiome, la formule est satisfiable : la logique du premier ordre ne détecte pas l'anomalie sémantique. Si on l'ajoute, la formule devient insatisfiable, ce qui reflète le caractère absurde de la phrase.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbUsBz2UZG3TqjtvqfES",
-        "created": 1796149802,
+        "id": "msg_011ChkmV3kaVfY86ziqSjU8R",
+        "created": 1796573600,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 454,
           "prompt_tokens_details": null,
-          "completion_tokens": 1056,
+          "completion_tokens": 1349,
           "completion_tokens_details": null
         }
       }

@@ -1,0 +1,36 @@
+{
+  "key": "a835e3c041c013cec34d5c23adf3c378c9cc2ccca6b7a43e84159c573e52f1e9",
+  "value": {
+    "id": "msg_011ChkmHpssMmbTtWDeFogrB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : « compromis entre A et B » renvoie à l'option A, qui n'est jamais définie dans le texte. Le lecteur ne peut donc pas savoir en quoi C constitue un compromis.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573444,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 413,
+      "prompt_tokens": 485,
+      "total_tokens": 898,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

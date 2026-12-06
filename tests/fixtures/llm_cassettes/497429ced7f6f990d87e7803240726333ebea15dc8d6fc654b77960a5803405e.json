@@ -1,0 +1,36 @@
+{
+  "key": "497429ced7f6f990d87e7803240726333ebea15dc8d6fc654b77960a5803405e",
+  "value": {
+    "id": "msg_011ChkkrYRDMeFa8nUR7VfbC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Travailler plus longtemps est “dans l'ordre des choses” » ; conclusion « La hausse de la durée de travail va de soi ». Verdict de structure : saut_logique. La conclusion ne découle pas de la prémisse, qui relève d'une affirmation de normalité sans justification, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573100,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 344,
+      "prompt_tokens": 405,
+      "total_tokens": 749,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

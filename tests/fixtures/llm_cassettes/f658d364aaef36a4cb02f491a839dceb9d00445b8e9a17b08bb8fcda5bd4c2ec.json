@@ -1,0 +1,36 @@
+{
+  "key": "f658d364aaef36a4cb02f491a839dceb9d00445b8e9a17b08bb8fcda5bd4c2ec",
+  "value": {
+    "id": "msg_011Chkn1pDbbxZ2TEP4ZipSV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Trois points distincts identifiés : (1) les opposants soutiennent que le système judiciaire peut se tromper et condamner un innocent ; (2) la peine capitale sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse ; (3) les avancées en ADN réduisent considérablement le risque d'erreur judiciaire (point tronqué dans l'entrée). Le verdict de l'étape 2 est « reformulation_utile » : certaines reprises existent, notamment entre le point 1 et le point 3 qui traitent tous deux de l'erreur judiciaire, mais elles clarifient ou font progresser l'argument sans martèlement. Le point 3 étant incomplet, la localisation fine des redondances ne peut pas être entièrement vérifiée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574014,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 526,
+      "prompt_tokens": 436,
+      "total_tokens": 962,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "779c6c3e5c7124a21f8707e5b07b0e7befcdadcad3530561498558acf22640fb",
+  "value": {
+    "id": "msg_011Chkn117ukNHx9WvJxWDfT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (effet dissuasif contre les crimes les plus graves, comme le meurtre de masse) est énoncé deux fois à l'identique en substance : une première fois en première phrase, puis reformulé presque mot pour mot dans la deuxième phrase du paragraphe. La seconde occurrence n'apporte aucun contenu nouveau.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574002,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 374,
+      "prompt_tokens": 688,
+      "total_tokens": 1062,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

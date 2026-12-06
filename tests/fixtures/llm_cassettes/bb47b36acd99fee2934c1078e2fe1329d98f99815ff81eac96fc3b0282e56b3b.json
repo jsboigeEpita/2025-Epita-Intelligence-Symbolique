@@ -1,0 +1,36 @@
+{
+  "key": "bb47b36acd99fee2934c1078e2fe1329d98f99815ff81eac96fc3b0282e56b3b",
+  "value": {
+    "id": "msg_011Chkn7CzTKpAMoQ342jEnc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Le consensus des modèles sur l'impact humain appuie directement la thèse de la responsabilité humaine, bien que « établie » soit plus fort que ce que l'unanimité des modèles seule permet de conclure, et que la seconde prémisse sur les sceptiques ne contribue pas réellement à l'inférence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574089,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1009,
+      "prompt_tokens": 691,
+      "total_tokens": 1700,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

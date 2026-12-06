@@ -1,0 +1,36 @@
+{
+  "key": "6110a56767791a60158ab4d75772a53bf16c43b22f60dd44d453b57dc2fa7ffd",
+  "value": {
+    "id": "msg_011ChkmzW7u24LT2LcjEKZb4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : la peine de mort est justifiée car certains criminels sont irrécupérables et représentent un danger permanent pour la société. Verdict d'engagement : non_sequitur. La réfutation présentée ne tire pas sa conclusion des prémisses adverses, donc aucune réfutation constructive n'est démontrée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573994,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 209,
+      "prompt_tokens": 410,
+      "total_tokens": 619,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "50bcc8ddd1b4decef218a7f05f66baca19b30277bb6588786ab044da9727f02d",
+  "value": {
+    "id": "msg_011Chkmtd5gUW5jBUpRgyg1Q",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend fidèlement les deux volets de la position (dissimulation des effets secondaires et dangerosité des vaccins) et les rejette directement, même si elle se contente d'affirmer sans démontrer, la remarque sur l'immunité collective restant hors sujet mais secondaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573917,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 574,
+      "prompt_tokens": 617,
+      "total_tokens": 1191,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,14 +1,14 @@
 {
   "key": "a809a79301376026e65db3c81688ace5f8f80e89b023b5c1ce38ad303d0256df",
   "value": {
-    "id": "msg_011ChbUZqjtMGNRq8v5MjuhX",
+    "id": "msg_011Chkm2Qz1pech7yZ7Wwf3y",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"AssertsIndisputableSuccess(president, economicPolicy)\"], \"predicates\": {\"AssertsIndisputableSuccess\": [\"Person\", \"Policy\"]}, \"sorts\": {\"Person\": [\"president\"], \"Policy\": [\"economicPolicy\"]}, \"constants\": {\"president\": \"le president (the president, a head of state)\", \"economicPolicy\": \"la politique economique (the economic policy under discussion)\"}, \"confidence\": 0.7}",
+          "content": "{\"formulas\": [\"Asserts(president, economicPolicy, indisputableSuccess)\"], \"predicates\": {\"Asserts\": [\"Person\", \"Policy\", \"Property\"]}, \"sorts\": {\"Person\": [\"president\"], \"Policy\": [\"economicPolicy\"], \"Property\": [\"indisputableSuccess\"]}, \"constants\": {\"president\": \"the president (head of state or government, as referred to in the sentence)\", \"economicPolicy\": \"the economic policy under discussion\", \"indisputableSuccess\": \"the property of being an indisputable success\"}, \"confidence\": 0.6}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796149566,
+    "created": 1796573237,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 738,
+      "completion_tokens": 938,
       "prompt_tokens": 470,
-      "total_tokens": 1208,
+      "total_tokens": 1408,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

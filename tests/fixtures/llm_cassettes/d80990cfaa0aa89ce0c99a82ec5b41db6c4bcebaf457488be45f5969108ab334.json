@@ -1,0 +1,36 @@
+{
+  "key": "d80990cfaa0aa89ce0c99a82ec5b41db6c4bcebaf457488be45f5969108ab334",
+  "value": {
+    "id": "msg_011ChkmzNchd2Kcf1mKJumGm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que certains criminels soient irrécupérables et dangereux ne justifie pas la peine capitale en soi, car une détention à perpétuité neutralise déjà ce danger, et l'argument n'écarte pas cette alternative ni l'irréversibilité de la peine de mort qu'il reconnaît lui-même.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573994,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 439,
+      "prompt_tokens": 681,
+      "total_tokens": 1120,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

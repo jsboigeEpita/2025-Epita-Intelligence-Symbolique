@@ -1,0 +1,36 @@
+{
+  "key": "c12bada90687aaa1535dee18b407312ab496163faf5d34f7ef37ab14b1d5eb4f",
+  "value": {
+    "id": "msg_011Chkn7ahvJZTLGqebYHieQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle ; les sceptiques omettent la vitesse sans précé[dent] » ; conclusion = « Le changement climatique actuel est d'une vitesse sans précédent et résulte des activités humaines. » Verdict de structure : saut_logique. Les prémisses établissent une hausse de température et une critique de l'omission de la vitesse, mais n'impliquent ni que la vitesse soit sans précédent ni que la cause soit humaine. La conclusion ne découle pas des prémisses, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574091,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 404,
+      "prompt_tokens": 457,
+      "total_tokens": 861,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
