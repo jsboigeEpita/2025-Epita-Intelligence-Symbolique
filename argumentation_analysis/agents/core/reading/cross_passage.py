@@ -605,9 +605,13 @@ def cross_passage_note(state: Any) -> str:
             )
         else:
             plural = "s" if int(candidates) > 1 else ""
+            # the verb agrees with the count (« 21 paires candidates étaient
+            # à opposer »): every recorded document of the panel carries more
+            # than one candidate pair, and the singular verb printed on them.
+            etait = "étaient" if plural else "était"
             lines.append(
                 line + f", {int(candidates)} paire{plural} candidate{plural} "
-                "était à opposer."
+                f"{etait} à opposer."
             )
     else:
         # #3488 — the reason's clause, never its raw key, and the typo the

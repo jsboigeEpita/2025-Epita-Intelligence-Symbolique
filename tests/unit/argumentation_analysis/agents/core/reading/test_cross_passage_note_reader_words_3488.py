@@ -275,5 +275,26 @@ class TestTheReasonTableIsClosed:
             assert not _SID.search(clause), f"clause of {key!r} carries an entry id"
 
 
+class TestTheCountAgreesWithItsVerb:
+    """The number of candidate pairs and the verb that counts it must agree.
+
+    The coordinator's R1267 reading on #3872: with 21 pairs the note
+    printed « 21 paires candidates **était** à opposer ». Every recorded
+    document of the panel carries 1 to 45 candidate pairs, and the witness
+    that existed pinned the singular only — so nothing reddened.
+    """
+
+    def test_the_singular_keeps_its_singular_verb(self) -> None:
+        record = _record("checked", "", candidate_pairs=1)
+        note = cp.cross_passage_note(_state(record))
+        assert "1 paire candidate était à opposer" in note
+
+    def test_the_plural_agrees_with_the_count(self) -> None:
+        """RED on the head that carries the defect."""
+        record = _record("checked", "", candidate_pairs=21)
+        note = cp.cross_passage_note(_state(record))
+        assert "21 paires candidates étaient à opposer" in note
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
