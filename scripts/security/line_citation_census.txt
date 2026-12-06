@@ -21,6 +21,10 @@
 # (#3794 item 91e): 651 -> 640 cited lines, 94 files unchanged. Same rule
 # as above: the number is written down here in the same commit, so the
 # guard reads the outcome of the rewrite, not a wish.
+# Lowered on 2026-12-05 by the (d) tranche of the docs/technical family
+# (#3794 item 91e): 640 -> 628 cited lines, 94 -> 92 files. Same rule
+# as above: the number is written down here in the same commit, so the
+# guard reads the outcome of the rewrite, not a wish.
 argumentation_analysis/adapters/README.md	8
 argumentation_analysis/agents/channels/README.md	2
 argumentation_analysis/agents/concrete_agents/README.md	6
@@ -101,13 +105,11 @@ docs/guides/jpype_e2e_detection_crash.md	1
 docs/guides/mcp_integration_guide_for_students.md	1
 docs/guides/utilisation_agents_logiques.md	1
 docs/technical/02_web_app.md	2
-docs/technical/03_demo_epita.md	1
-docs/technical/agent_management.md	6
-docs/technical/argument_parser.md	3
+docs/technical/agent_management.md	2
 docs/technical/ep2_web_applications.md	2
 docs/technical/evaluation_subsystem.md	9
-docs/technical/structure_projet.md	4
-docs/technical/tweety_bridge.md	4
+docs/technical/structure_projet.md	1
+docs/technical/tweety_bridge.md	3
 tests/_archived/environment_checks/README.md	3
 tests/_archived/minimal_jpype_tweety_tests/README.md	4
 tests/agents/core/informal/README.md	5

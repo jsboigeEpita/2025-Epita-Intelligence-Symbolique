@@ -88,13 +88,22 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
     "enjeux": (("stakes_and_stakeholders",), "prose", "acte I"),
     "arg_structuree": (("structured_arg_status",), "failure_only", "acte III"),
     "synthese_narrative": (("narrative_synthesis", "final_conclusion"), "none", ""),
-    "synthese_formelle": (("formal_synthesis_reports",), "none", ""),
+    # #3545 (item 109) — the formal synthesis is no longer read as nothing: Acte
+    # III joins the DeLP derivation RECORDED in the report's phase results to
+    # the FOL formulas, per rule line (``delp_derivation``). The row is
+    # mobilised for that STRUCTURED field only; the report's summary prose stays
+    # unread, as ``synthese_narrative`` remains.
+    "synthese_formelle": (
+        ("formal_synthesis_reports",),
+        "prose",
+        "acte III, la dérivation défaisable enregistrée, pas le résumé",
+    ),
     # #1911 — the synthesis axis's STRUCTURED channel. The acts consume a
     # bounded projection (cross-axis convergences + deep-synthesis value
     # gates) built by ``global_projection.py`` from lower-level state and
-    # ``workflow_results``; the synthesis PROSE stays unmobilised (the two
-    # rows above remain honest). Presence keys on the bag that carries the
-    # gates when the deep-synthesis phase ran.
+    # ``workflow_results``; the synthesis PROSE stays unmobilised
+    # (``synthese_narrative`` above remains honest). Presence keys on the bag
+    # that carries the gates when the deep-synthesis phase ran.
     "synthese_globale": (
         ("workflow_results",),
         "prose",

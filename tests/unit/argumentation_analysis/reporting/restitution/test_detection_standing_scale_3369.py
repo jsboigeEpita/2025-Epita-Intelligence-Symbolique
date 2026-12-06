@@ -22,7 +22,6 @@ word anywhere, so both acts' briefings carry no standing word at all.
 
 import json
 import re
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -40,6 +39,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from tests.support.stored_states import REAL_STATE
 
 
 def detection_standing_word(confidence):
@@ -57,10 +57,7 @@ _PROVISOIRE_CONFIDENCE = 0.40
 
 #: The one real state on this seat that carries measured fallacy
 #: confidences (17 values, 0.35-0.70) — the offline replay surface.
-_REAL_STATE = (
-    Path("argumentation_analysis/evaluation/results/real_analysis")
-    / "real_A_pipeline_state.json"
-)
+_REAL_STATE = REAL_STATE
 
 
 def _state(confidence):
