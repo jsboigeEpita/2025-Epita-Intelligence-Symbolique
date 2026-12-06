@@ -48,10 +48,15 @@ Four properties, in this order, and the order is the instrument.
    ``state`` is named a **sanitiser** difference and not an instrument one:
    the state half proves the two snapshots equal, so the only code left
    between the snapshot and the signature is ``sanitize_state``, i.e. the
-   seat's opacifying key is not the harvest's. The control costs nothing and
-   refuses the run when it does not hold: an instrument that cannot give back
-   the record cannot be trusted to render a measurement, and ``--acts live``
-   exits 1 before a tag exists.
+   seat's opacifying key is not the harvest's. Likewise, a signature whose
+   differing keys are ``zero_shot_surplus`` (with or without ``state``) is
+   named a **derivation** difference once the state half holds: the surplus
+   is the projection applied to that same state, so what differs is the
+   projection's code, changed since the harvest — not the instrument. The
+   control costs nothing and refuses the run when it does not hold: an
+   instrument that cannot give back the record cannot be trusted to render a
+   measurement, and ``--acts live`` exits 1 before a tag exists, printing
+   the control's rows so the refusal names its half and its keys.
 
 What is written, per document:
 
@@ -138,6 +143,11 @@ STAGE_GATE = "gate"
 STAGE_CONTROL = "identity_control"
 STAGE_LIVE = "live"
 STAGE_DONE = "done"
+
+#: The signature key derived from the state alone (``runtime.surplus``): with
+#: the state half equal, a difference here is the projection's code, not the
+#: instrument's (:func:`signature_divergence`).
+DERIVED_KEY = "zero_shot_surplus"
 
 #: Stages that stop before a destination exists: nothing is written, nothing
 #: is spent, and the exit code says "the invocation could not run as asked".
@@ -1369,10 +1379,19 @@ def signature_divergence(
 ) -> Dict[str, Any]:
     """Which top-level keys differ, and which sanitised fields inside ``state``.
 
-    Names only. The caller reads ``only_state``: when it is true, the two
-    snapshots were proven equal by the state half, so the only code between
-    them and the signature is ``sanitize_state`` — a sanitiser difference, not
-    an instrument one.
+    Names only. The caller reads two flags, and each holds only once the state
+    half has proven the two snapshots equal:
+
+    * ``only_state``: the only code between the snapshot and the signature is
+      ``sanitize_state`` — a sanitiser difference, not an instrument one;
+    * ``only_derived``: what differs is ``zero_shot_surplus`` (and perhaps
+      ``state``). The surplus is ``runtime.surplus`` applied to the state the
+      tag carries, nothing else — so with the state equal, the difference is
+      the projection's code, changed since the record was written, and not
+      the instrument's. Measured on c23 after #3871: the DeLP coverage line
+      takes a place among the established items, the state comes back byte
+      for byte, and the control refused every document of every cycle
+      recorded before that merge.
     """
     keys = [key for key in record if key in control and control[key] != record[key]]
     keys += [key for key in record if key not in control]
@@ -1386,10 +1405,13 @@ def signature_divergence(
             + [key for key in theirs if key not in ours]
             + [key for key in ours if key not in theirs]
         )
+    differing = set(keys)
     return {
-        "differing_keys": sorted(set(keys)),
+        "differing_keys": sorted(differing),
         "differing_state_fields": sorted(set(inside)),
-        "only_state": bool(keys) and set(keys) == {"state"},
+        "only_state": bool(differing) and differing == {"state"},
+        "only_derived": DERIVED_KEY in differing
+        and differing <= {"state", DERIVED_KEY},
     }
 
 
@@ -1445,19 +1467,31 @@ def identity_control(
     state_equal = writer_bytes(state_text) == state_bytes
     signature_equal = writer_bytes(signature_text) == signature_bytes
     divergence = signature_divergence(assembled.signature, signature)
-    # "sanitiser" only once the state half has held: then the two snapshots are
-    # proven equal, and the only code left between them and the signature is
-    # ``sanitize_state``. A signature that differs while the state does too is
-    # the instrument's doing, whatever keys it names.
-    sanitiser = state_equal and (not signature_equal) and divergence["only_state"]
+    # "sanitiser" and "derivation" only once the state half has held: then the
+    # two snapshots are proven equal, and the only code left between them and
+    # the signature is ``sanitize_state`` (sanitiser), or that and the
+    # surplus projection applied to the same state (derivation). A signature
+    # that differs while the state does too is the instrument's doing,
+    # whatever keys it names.
+    differs = state_equal and not signature_equal
+    sanitiser = differs and divergence["only_state"]
+    derivation = differs and not sanitiser and divergence["only_derived"]
     calls = oracle.calls()
     acts_run = sum(1 for act in c.ACTS if calls.get(act, 0) == 1)
     ok = (
         state_equal
-        and (signature_equal or sanitiser)
+        and (signature_equal or sanitiser or derivation)
         and assembled.failure is None
         and acts_run == len(c.ACTS)
     )
+    if signature_equal:
+        cause = None
+    elif sanitiser:
+        cause = "sanitiser"
+    elif derivation:
+        cause = "derivation"
+    else:
+        cause = "instrument"
     row: Dict[str, Any] = {
         "doc": doc,
         "ok": ok,
@@ -1468,11 +1502,7 @@ def identity_control(
         },
         "signature": {
             "equal": signature_equal,
-            "cause": (
-                None
-                if signature_equal
-                else ("sanitiser" if sanitiser else "instrument")
-            ),
+            "cause": cause,
             "chars": len(signature_text),
             "digest": _digest(signature_text),
             "differing_keys": divergence["differing_keys"],
@@ -1897,12 +1927,7 @@ def run(
     # refusal below names the count instead of leaving it in the self-check.
     guard = self_check.get("guard") or {}
     would_refuse = bool(guard.get("would_refuse"))
-    ok = (
-        stopped is None
-        and self_check["ok"]
-        and not drifted
-        and not would_refuse
-    )
+    ok = stopped is None and self_check["ok"] and not drifted and not would_refuse
     counts: Dict[str, Any] = {
         "documents": len(docs),
         "live": sum(1 for row in assembled_rows if row.get("mode") == LIVE),
@@ -2204,11 +2229,21 @@ def main(
         }
         print(json.dumps(summary, indent=1, sort_keys=True))
         return EXIT_OK if report.get("ok") else EXIT_REFUSED
+    # The control's rows ride the refusal: without them a refused control says
+    # « did not give the record back » and never which half, or which key.
     print(
         json.dumps(
             {
                 key: report.get(key)
-                for key in ("ok", "stage", "refused", "refusals", "preflight", "gate")
+                for key in (
+                    "ok",
+                    "stage",
+                    "refused",
+                    "refusals",
+                    "preflight",
+                    "gate",
+                    "control",
+                )
                 if report.get(key) is not None
             },
             indent=1,
