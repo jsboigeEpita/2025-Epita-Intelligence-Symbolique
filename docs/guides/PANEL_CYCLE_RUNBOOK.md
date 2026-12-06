@@ -234,6 +234,22 @@ and no act renders it (`found_not_rendered`); an act carries the passage and
 the judge still raised it (`rendered_judge_disagrees`). For a claim the
 document contradicts (M2), the stage names the acts that carry it.
 
+**Which lens each credit came from** — the gain side (#3883). The judge's
+surplus codes are lens-typed (S1 formal, S2 Dung, S3 convergence of named
+methods, S4 declared coverage, S5 virtue). Read every pass, not only the
+consensus: a lens credited in 3 of 6 passes is the signal the consensus erases.
+
+```bash
+python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
+    --pass-dir $R/judge_panel_3375_<tag>_<family>_p{1,2,3,4,5,6} \
+    --out $R/panel_cycles/<tag>/credit.jsonl \
+    --ledger argumentation_analysis/evaluation/lens_credit_ledger.json --tag <tag>
+```
+
+A lens that is present, discriminates, is printed in the judged text and is
+credited by no pass is **latent**: its finding reaches the reader in a form the
+judge does not credit. That is an orchestration defect (#3882), not a lens one.
+
 **Would a change to the selection examine more of them?** Check out the
 change, then:
 
