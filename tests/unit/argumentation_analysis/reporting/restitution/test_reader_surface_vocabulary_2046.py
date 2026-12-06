@@ -22,6 +22,7 @@ a deterministic guard must redden on each of the four):
 
 import asyncio
 import re
+from typing import Any
 
 import pytest
 
@@ -170,6 +171,16 @@ class TestDefectABracketTags:
 # --- Défaut B : l'accord singulier/pluriel se calcule depuis le compte ----------
 
 
+def _modal_finding(ev: Any) -> Any:
+    """The ONE modal finding the evidence carries — a finding or, since
+    #3884, a coverage when the credit ledger routes the lens there."""
+    carried = [f for f in ev.formal_findings if f.kind == "modal"] + [
+        f for f in ev.lens_coverage if f.kind == "modal"
+    ]
+    assert len(carried) == 1, carried
+    return carried[0]
+
+
 class TestDefectBAgreement:
     def test_pl_verdict_agrees_with_counts(self):
         ev = build_act2_evidence(_act2_state(pl_sat=1, pl_unsat=1))
@@ -198,10 +209,13 @@ class TestDefectBAgreement:
         assert "2 théories FOL consistantes" in ev2.formal_findings[1].verdict
 
     def test_modal_verdict_agrees_with_counts(self):
+        # #3884 : a lens that discriminates nothing and reports « consistent »
+        # is a coverage, not a finding — the verdict still has to agree with
+        # the counts, wherever the evidence carries it.
         ev = build_act2_evidence(_act2_state(modal_valid=1))
-        assert "1 théorie modale consistante" in ev.formal_findings[2].verdict
+        assert "1 théorie modale consistante" in _modal_finding(ev).verdict
         ev2 = build_act2_evidence(_act2_state(modal_valid=2))
-        assert "2 théories modales consistantes" in ev2.formal_findings[2].verdict
+        assert "2 théories modales consistantes" in _modal_finding(ev2).verdict
 
     def test_quality_observation_line_agrees(self):
         # 1 evaluated virtue → singular noun AND singular verb
