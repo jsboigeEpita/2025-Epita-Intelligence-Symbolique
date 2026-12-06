@@ -42,6 +42,43 @@ _MODULE_PATH = (
     else Path(cp.__file__).parent / "cross_passage.py"
 )
 
+# Every site that writes a ``reason`` into the cross-passage record. #3488
+# item 113 — the table is closed over all of them, not only the builder: the
+# phase's entry answers without a state, and the executor's failure sink
+# rewrites a cut check in place.
+_PACKAGE = _MODULE_PATH.parents[3]
+_REASON_SOURCES = (
+    (_MODULE_PATH, None),
+    (
+        _PACKAGE / "orchestration" / "invoke_callables.py",
+        "_invoke_cross_passage_consistency",
+    ),
+    (
+        _PACKAGE / "orchestration" / "state_writers.py",
+        "_record_phase_failed_cross_passage",
+    ),
+)
+
+
+def _string_parts(value: ast.expr) -> set:
+    """The string constants an expression can evaluate to."""
+    parts: set = set()
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, ast.Constant) and isinstance(item.value, str):
+            parts.add(item.value)
+        elif isinstance(item, ast.JoinedStr):
+            stack.extend(
+                part.value for part in item.values if isinstance(part, ast.Constant)
+            )
+        elif isinstance(item, ast.BinOp) and isinstance(item.op, ast.Add):
+            stack.extend([item.left, item.right])
+        elif isinstance(item, ast.IfExp):
+            stack.extend([item.body, item.orelse])
+    return parts
+
+
 # Every (status, reason) the module can write — the record shapes the note
 # reads, including the two dynamic reasons by a representative value.
 _STATUS_REASON_CASES = [
@@ -169,59 +206,63 @@ class TestNoTokenReachesTheWriter:
 
 
 class TestTheReasonTableIsClosed:
-    """The coordinator's completeness control: walk the AST of the module
-    and fail when a ``payload["reason"] =`` value has no clause — RED on
-    main, where no table exists."""
+    """The coordinator's completeness control: walk the AST of every site
+    that writes a ``reason`` and fail when one has no clause — RED on main,
+    where no table exists."""
 
     @staticmethod
-    def _reason_literals() -> set:
-        tree = ast.parse(_MODULE_PATH.read_text(encoding="utf-8"))
-        literals = set()
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.Assign):
-                continue
-            targets = [
-                t
-                for t in node.targets
-                if isinstance(t, ast.Subscript)
-                and isinstance(t.value, ast.Name)
-                and t.value.id == "payload"
-                and isinstance(t.slice, ast.Constant)
-                and t.slice.value == "reason"
+    def _reason_literals(source: str, function: str | None = None) -> set:
+        """Every reason key written under ``source`` — in one function when
+        named: a ``payload["reason"] =`` assignment or a literal
+        ``{"reason": …}``."""
+        tree = ast.parse(source)
+        scopes = [tree]
+        if function:
+            scopes = [
+                node
+                for node in ast.walk(tree)
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and node.name == function
             ]
-            if not targets:
-                continue
-            value = node.value
-            parts: list = []
-            if isinstance(value, ast.Constant) and isinstance(value.value, str):
-                parts = [value.value]
-            elif isinstance(value, ast.JoinedStr):
-                parts = [
-                    p.value
-                    for p in value.values
-                    if isinstance(p, ast.Constant) and isinstance(p.value, str)
-                ]
-            elif isinstance(value, ast.BinOp):
-                stack = [value]
-                while stack:
-                    item = stack.pop()
-                    if isinstance(item, ast.BinOp) and isinstance(item.op, ast.Add):
-                        stack.extend([item.left, item.right])
-                    elif isinstance(item, ast.Constant) and isinstance(item.value, str):
-                        parts.append(item.value)
-            for part in parts:
-                if part.strip() and part != "":
-                    literals.add(part.split(":", 1)[0].strip().rstrip(":").strip())
-        return {lit for lit in literals if lit}
+        literals = set()
+        for scope in scopes:
+            for node in ast.walk(scope):
+                if isinstance(node, ast.Assign):
+                    assigns_reason = any(
+                        isinstance(t, ast.Subscript)
+                        and isinstance(t.value, ast.Name)
+                        and t.value.id == "payload"
+                        and isinstance(t.slice, ast.Constant)
+                        and t.slice.value == "reason"
+                        for t in node.targets
+                    )
+                    if assigns_reason:
+                        literals.update(_string_parts(node.value))
+                if isinstance(node, ast.Dict):
+                    for key, value in zip(node.keys, node.values):
+                        if isinstance(key, ast.Constant) and key.value == "reason":
+                            literals.update(_string_parts(value))
+        return {
+            lit.split(":", 1)[0].strip().rstrip(":").strip()
+            for lit in literals
+            if lit.strip()
+        }
 
     def test_every_written_reason_has_a_clause(self) -> None:
         table = getattr(cp, "_REASON_CLAUSES", {})
-        literals = self._reason_literals()
-        assert literals, "the AST walk found no reason assignment — the test is blind"
-        missing = {lit for lit in literals if lit not in table}
+        missing = {}
+        for path, function in _REASON_SOURCES:
+            written = self._reason_literals(path.read_text(encoding="utf-8"), function)
+            assert written, (
+                f"{path.name}:{function} — the AST walk found no reason there; "
+                "the test is blind"
+            )
+            gap = sorted(written - set(table))
+            if gap:
+                missing[f"{path.name}:{function}"] = gap
         assert not missing, (
-            f"reason keys without a French clause: {sorted(missing)!r} — "
-            f"the note would print or drop them raw"
+            f"reason keys without a French clause: {missing} — "
+            "the note would print or drop them raw"
         )
 
     def test_every_clause_is_reader_words(self) -> None:
