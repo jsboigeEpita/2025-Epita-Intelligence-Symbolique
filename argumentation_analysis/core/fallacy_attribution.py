@@ -6,9 +6,13 @@ speaker commits the move — including a view he ASCRIBES to an adversary or a
 group in order to attack it, #3429), ``reported`` (the text quotes or relays
 words or positions actually held by another party, named by
 ``move_author_label``), ``character`` (a
-fiction's character commits it — #3390) or ``audience`` (an audience
-interjection — #3390). Absent or invalid = not stated: every reader keeps the
-historical speaker attribution and invents no third party (#1019).
+fiction's character commits it — #3390), ``audience`` (an audience
+interjection — #3390) or ``editorial`` (the text's own apparatus — an
+editor's or translator's note — states it, and no participant of the debate
+commits it; #3741). Absent or invalid = not stated: every reader keeps the
+historical speaker attribution and invents no third party (#1019). On an
+EDITORIAL frame the unstated author is the note's, never the speaker's —
+``move_author_on_editorial_frame`` is that one rule.
 
 ``is_speaker_move`` is the ONE predicate attribution count sites read. It
 accepts the stored dict record and the synthesised ``FallacyDiagnosis`` object
@@ -25,22 +29,31 @@ bool — is UNMEASURED, never a default value), and
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any, Optional, Tuple
 
 MOVE_AUTHOR_SPEAKER = "speaker"
 MOVE_AUTHOR_REPORTED = "reported"
 MOVE_AUTHOR_CHARACTER = "character"
 MOVE_AUTHOR_AUDIENCE = "audience"
+#: #3741 — the text's OWN APPARATUS states the move: an editor's or
+#: translator's bracketed note, the voice the document frame names
+#: (``editorial_annotation``, #3742). Added because the closed vocabulary
+#: could not carry what #3742's instruction already asked the model to say
+#: (« judge it as a note, and name it as one »): silence read as ``speaker``,
+#: and the note became the speaker's own move — measured on the panel.
+MOVE_AUTHOR_EDITORIAL = "editorial"
 #: The closed vocabulary, exported — the writers that gate a stored
 #: ``move_author`` (``add_argument``, ``add_fallacy``, the plugins) read THIS
 #: tuple, never a literal copy: #3390 extends it (``character``, ``audience``)
 #: and seven copies of the two-value tuple would have drifted into seven
 #: gates, five of them still dropping the new values (#1019's family).
+#: #3741 extends it once more (``editorial``) — the same designed path.
 MOVE_AUTHORS = (
     MOVE_AUTHOR_SPEAKER,
     MOVE_AUTHOR_REPORTED,
     MOVE_AUTHOR_CHARACTER,
     MOVE_AUTHOR_AUDIENCE,
+    MOVE_AUTHOR_EDITORIAL,
 )
 
 
@@ -75,6 +88,11 @@ MOVE_AUTHOR_DEFINITIONS_FR = {
         "l'auteur du texte"
     ),
     MOVE_AUTHOR_AUDIENCE: ("une interjection du public, pas le fait du locuteur"),
+    MOVE_AUTHOR_EDITORIAL: (
+        "une note de l'appareil du texte — de l'éditeur ou du traducteur — "
+        "énonce le geste : aucun participant du débat ne le tient, et le "
+        "texte le donne comme une glose sur lui-même"
+    ),
 }
 
 
@@ -84,7 +102,7 @@ def move_author_value_definitions_fr() -> str:
     #3754 — the fact extractor produces a UNIT's author
     (``argument_provenance``), and the unit's door (``add_argument``) holds no
     ``move_author_label``: the clause's label rule is not its text. The
-    extractor reads THIS — the same four sentences, from the same table, and
+    extractor reads THIS — the same sentences, from the same table, and
     nothing else.
     """
     # The loop variable is named ``definition``, not ``text``: these are the
@@ -195,6 +213,40 @@ def is_reported_move(entry: Any) -> bool:
     return move_author_of(entry) == MOVE_AUTHOR_REPORTED
 
 
+def move_author_on_editorial_frame(author: Any, label: Any) -> Tuple[str, str]:
+    """#3741 — the author pair a detection carries on an EDITORIAL frame.
+
+    The document frame (#3742) says the unit sits inside a bracketed note of
+    the document, in the editor's or translator's voice, and its instruction
+    says no speaker tag of the debate governs it. On that frame ``speaker``
+    is never a storable answer: the note is not a participant's utterance, so
+    a record filed as the speaker's move charges a participant for the
+    apparatus's sentence — measured on the panel's kept states (c23a, doc_D:
+    two records, ``move_author='speaker'``, quotes verbatim inside a
+    354-character note).
+
+    * A STATED ``reported``, ``character`` or ``audience`` travels unchanged,
+      label included: a party's words QUOTED inside the note are that
+      party's (the measured states file the note's quoted slogans as
+      ``character`` / ``reported`` with the party's label, and that reading
+      is right — the note reports them, the party holds them).
+    * ``speaker`` is coerced to ``editorial``, label dropped: a label names a
+      third party and none was stated.
+    * SILENCE is the note's: ``("", "")`` reads as the speaker's on an
+      ordinary frame because the analysed text's own voice IS the speaker's;
+      inside a note the text's own voice is the note's. Keeping the
+      historical default here is the defect, not the rule.
+
+    Never a veto on the detection: the confirmation stands (the frame's
+    instruction is a question, #3742's witness); only the AUTHOR is read from
+    the frame the detection was confirmed on.
+    """
+    stated = author.strip() if isinstance(author, str) else ""
+    if stated in MOVE_AUTHORS and stated != MOVE_AUTHOR_SPEAKER:
+        return stated, str(label or "")
+    return MOVE_AUTHOR_EDITORIAL, ""
+
+
 def move_author_label_of(entry: Any) -> str:
     """The opaque third-party label, empty when none was stated."""
     value = _field(entry, "move_author_label")
@@ -259,6 +311,11 @@ def move_author_note(entry: Any) -> str:
         )
     if author == MOVE_AUTHOR_AUDIENCE:
         return "PUBLIC : interjection du public, pas le fait du locuteur"
+    if author == MOVE_AUTHOR_EDITORIAL:
+        return (
+            "NOTE : geste de l'appareil du texte (note de l'éditeur ou du "
+            "traducteur) — aucun participant du débat ne le commet"
+        )
     return ""
 
 

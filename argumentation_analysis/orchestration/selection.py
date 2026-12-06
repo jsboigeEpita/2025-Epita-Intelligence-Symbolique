@@ -920,6 +920,12 @@ def merged_population_units(
     return []
 
 
+#: #3518 — the anchored units' id namespace, minted by the ONE producer below.
+#: Cannot collide with the extraction's ``arg_N``/``paragraph_N`` namespaces;
+#: ``reading_{index}`` names a move by its index in ``defining_moves`` order.
+ANCHORED_UNIT_ID_PREFIX = "reading_"
+
+
 def _positioned(units: Sequence[SelectableUnit]) -> List[SelectableUnit]:
     """The units that claim a position — the only ones "overlap" can read."""
     return [
@@ -980,7 +986,7 @@ def anchored_units_for_named_moves(
             continue
         anchored.append(
             SelectableUnit(
-                unit_id=f"reading_{index}",
+                unit_id=f"{ANCHORED_UNIT_ID_PREFIX}{index}",
                 text=quote,
                 producer=FIRST_READING_BASIS,
                 offset=offset,
@@ -997,6 +1003,40 @@ def anchored_unit_ids(state: Any) -> frozenset[str]:
     the state."""
     merged = merged_population_units(state)
     return frozenset(u.unit_id for u in anchored_units_for_named_moves(state, merged))
+
+
+def anchored_unit_record(state: Any, unit_id: str) -> Optional[Dict[str, Any]]:
+    """#3741 — the position record of ONE anchored unit, ``None`` for any other id.
+
+    An anchored unit (#3518) carries its position in the unit the producer
+    builds — ``offset`` and ``source_quote`` — and nowhere else: the state's
+    ``argument_provenance`` holds the extraction's units only. A reader that
+    resolves a unit's position through provenance alone therefore finds
+    nothing for ``reading_N`` and reads the unit as UNPLACED. Measured on the
+    panel: the per-argument walk's document frame was empty for every
+    anchored unit, so #3742's editorial instruction never reached the two
+    units that were then filed as the speaker's own move (c23a, doc_D), and
+    #3428's premise frame and #3557's speaker frame were empty there too.
+
+    This hands back the provenance-shaped entry a position reader expects
+    (``offset``, ``source_quote``, ``producer``), re-derived through the ONE
+    producer — deterministic from the state, so every reader joins on the
+    same id and the same position. The namespace prefix is checked first: an
+    id outside it is not anchored and costs no derivation. A caller with a
+    provenance entry of its own reads THAT first; this is the fallback for
+    the ids provenance does not carry.
+    """
+    if not str(unit_id or "").startswith(ANCHORED_UNIT_ID_PREFIX):
+        return None
+    merged = merged_population_units(state)
+    for unit in anchored_units_for_named_moves(state, merged):
+        if unit.unit_id == unit_id:
+            return {
+                "producer": unit.producer,
+                "offset": unit.offset,
+                "source_quote": unit.source_quote,
+            }
+    return None
 
 
 def _paragraph_spans(raw: str) -> List[Tuple[int, int]]:

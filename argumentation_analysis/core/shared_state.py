@@ -1032,7 +1032,7 @@ class RhetoricalAnalysisState:
         lecture fidèle n'a pas de note, et une clé vide serait du bruit.
 
         #3180 — ``move_author`` dit À QUI est le geste, ``move_author_label``
-        nomme le tiers quand il est nommé. La définition des quatre valeurs est
+        nomme le tiers quand il est nommé. La définition des valeurs est
         DISCRIMINANTE et n'existe qu'à un seul endroit,
         ``fallacy_attribution.MOVE_AUTHOR_DEFINITIONS_FR`` (#3429, #3754) :
         elle se lit là, elle ne se résume pas ici. Sans ce
