@@ -1235,7 +1235,7 @@ class TestStrategicAdapter(unittest.TestCase):
         self.assertEqual(message.priority, MessagePriority.HIGH)
 ```
 
-Pour un exemple concret de test unitaire, vous pouvez examiner [`tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py`](../../tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py:0) qui teste les utilitaires de fichiers.
+Pour un exemple concret de test unitaire, vous pouvez examiner [`tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py`](../../tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py) qui teste les utilitaires de fichiers.
 
 #### 2. Tests d'intégration
 
@@ -1304,7 +1304,7 @@ class TestCommunicationIntegration(unittest.TestCase):
         tactical_thread.join()
 ```
 
-Un exemple de test d'intégration pertinent est [`../../tests/unit/argumentation_analysis/test_communication_integration.py`](../../tests/unit/argumentation_analysis/test_communication_integration.py:0), qui vérifie l'interaction entre différents composants de communication.
+Un exemple de test d'intégration pertinent est [`../../tests/unit/argumentation_analysis/test_communication_integration.py`](../../tests/unit/argumentation_analysis/test_communication_integration.py), qui vérifie l'interaction entre différents composants de communication.
 
 #### 3. Tests de performance
 
@@ -1549,7 +1549,7 @@ Bien qu'il n'y ait pas d'interface `ProtocolInterface` formelle à implémenter,
 - Définir une méthode pour obtenir son nom (par exemple, `get_protocol_name()`).
 - Définir une méthode pour lister les types de messages qu'il supporte (par exemple, `get_supported_message_types()`).
 
-Le middleware ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:19)) instancie et utilise ces protocoles.
+Le middleware ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) instancie et utilise ces protocoles.
 
 ### Gestion des échanges
 

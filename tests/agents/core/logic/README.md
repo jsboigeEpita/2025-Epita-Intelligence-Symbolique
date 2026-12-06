@@ -13,17 +13,17 @@ L'objectif principal est de valider la chaîne de traitement complète des agent
 
 ## Modules Testés
 
-- **`PropositionalLogicAgent`**: Testé dans [`test_propositional_logic_agent.py`](test_propositional_logic_agent.py:1).
-- **`FirstOrderLogicAgent`**: Testé dans [`test_first_order_logic_agent.py`](test_first_order_logic_agent.py:1).
-- **`ModalLogicAgent`**: Testé dans [`test_modal_logic_agent.py`](test_modal_logic_agent.py:1).
-- **`LogicFactory`**: Testé dans [`test_logic_factory.py`](test_logic_factory.py:1), qui valide la création des bons types d'agents.
-- **`BeliefSet`**: Testé dans [`test_belief_set.py`](test_belief_set.py:1), qui vérifie la manipulation des ensembles de croyances.
-- **`TweetyBridge`**: Testé dans [`test_tweety_bridge.py`](test_tweety_bridge.py:1), qui assure la communication avec la bibliothèque de raisonnement Java Tweety.
+- **`PropositionalLogicAgent`**: Testé dans [`test_propositional_logic_agent_authentic.py`](test_propositional_logic_agent_authentic.py).
+- **`FirstOrderLogicAgent`**: Testé dans [`test_first_order_logic_agent_authentic.py`](test_first_order_logic_agent_authentic.py).
+- **`ModalLogicAgent`**: Testé dans [`test_modal_logic_agent_authentic.py`](test_modal_logic_agent_authentic.py).
+- **`LogicFactory`**: Testé dans [`test_logic_factory.py`](test_logic_factory.py), qui valide la création des bons types d'agents.
+- **`BeliefSet`**: Testé dans [`test_belief_set.py`](test_belief_set.py), qui vérifie la manipulation des ensembles de croyances.
+- **`TweetyBridge`**: Testé dans [`test_tweety_bridge.py`](test_tweety_bridge.py), qui assure la communication avec la bibliothèque de raisonnement Java Tweety.
 
 ## Structure des Tests
 
-Chaque fichier de test d'agent (propositionnel, premier ordre, modal) suit une structure similaire :
-1.  **Initialisation (`setup_method`)**: Met en place un `Kernel` sémantique mocké et un `TweetyBridge` mocké pour isoler l'agent.
+Les fichiers de test d'agent de ce dossier (propositionnel, premier ordre, modal) sont **authentiques** : l'agent est construit avec ses composants réels, via les fixtures `authentic_*`. Le squelette en cinq étapes décrit ci-dessous est celui des variantes mockées, qui vivent dans [`tests/unit/argumentation_analysis/`](../../../unit/argumentation_analysis/).
+1.  **Initialisation**: Construit l'agent avec ses composants (mockés dans les variantes unitaires, authentiques dans ce dossier).
 2.  **Tests de Conversion (`text_to_belief_set`)**: Vérifient que le texte est correctement converti en un `BeliefSet` syntaxiquement valide.
 3.  **Tests de Génération de Requêtes (`generate_queries`)**: S'assurent que des requêtes pertinentes et valides sont générées à partir d'un texte et d'un `BeliefSet`.
 4.  **Tests d'Exécution de Requêtes (`execute_query`)**: Valident que l'agent appelle correctement le `TweetyBridge` et gère les résultats (accepté, rejeté, erreur).

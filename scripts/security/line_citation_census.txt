@@ -25,11 +25,12 @@
 # (#3794 item 91e): 640 -> 628 cited lines, 94 -> 92 files. Same rule
 # as above: the number is written down here in the same commit, so the
 # guard reads the outcome of the rewrite, not a wish.
-# Lowered on 2026-12-06 by the (d) tranche of the gap #3868 measured in
-# `docs/guides/guide_developpeur.md` (#3794 item 91e): 628 -> 623 cited
-# lines, 92 files unchanged. Same rule as above: the number is written down
-# here in the same commit, so the guard reads the outcome of the rewrite,
-# not a wish.
+# Lowered on 2026-12-06 by the tranche of #3878 (the link-URL family):
+# 623 -> 518 cited lines, 92 -> 65 files. The numbers that left the
+# documents left their URL too -- a link URL that carries a number is a
+# broken path, and the two guards now read the same documents. Same rule
+# as above: the number is written down here in the same commit, so the
+# guard reads the outcome of the rewrite, not a wish.
 argumentation_analysis/adapters/README.md	8
 argumentation_analysis/agents/channels/README.md	2
 argumentation_analysis/agents/concrete_agents/README.md	6
@@ -51,7 +52,6 @@ argumentation_analysis/data/datasets/legacy_fixtures/README.md	1
 argumentation_analysis/evaluation/README.md	6
 argumentation_analysis/nlp/README.md	2
 argumentation_analysis/orchestration/README.md	6
-argumentation_analysis/orchestration/hierarchical/README.md	2
 argumentation_analysis/orchestration/plugins/README.md	4
 argumentation_analysis/pipelines/orchestration/config/README.md	3
 argumentation_analysis/plugin_framework/benchmarking/README.md	3
@@ -83,42 +83,16 @@ argumentation_analysis/webapp/README.md	5
 argumentation_analysis/workflows/README.md	5
 docs/architecture/CARTOGRAPHIE_INSTRUMENTS.md	1
 docs/architecture/CONV_C_PM_ECLAIRE.md	6
-docs/architecture/INTEGRATION_TESTING_DESIGN.md	3
 docs/architecture/ORCHESTRATION_MODES.md	1
 docs/architecture/PATTERN_NESTED_SK_KERNELS.md	9
 docs/architecture/PHASE4_DIMENSION_PREDICTION.md	19
 docs/architecture/TORCH_DLL_REPAIR_RECIPE.md	6
-docs/architecture/architecture_globale.md	2
 docs/architecture/architecture_map.md	1
-docs/architecture/ci_secrets_strategy.md	6
-docs/architecture/conception_multi_canal.md	7
-docs/architecture/current_state_analysis.md	15
 docs/architecture/design_specs/ORCHESTRATION_MODE_SELECTOR_SCOPING.md	4
 docs/architecture/design_specs/TRACK-03_shield_preset_selector.md	2
-docs/architecture/etat_avancement.md	4
-docs/architecture/integration_python_java_intro.md	3
 docs/architecture/parametric_integration_map.md	1
-docs/architecture/reorganization_proposal.md	4
 docs/guides/DEPLOYMENT.md	16
-docs/guides/GETTING_STARTED.md	1
-docs/guides/GUIDE_INSTALLATION_ETUDIANTS.md	3
 docs/guides/NATIVE_FAILURES_WATCH.md	1
 docs/guides/WSL_QUALITY_RADAR.md	4
-docs/guides/guide_developpeur.md	3
-docs/guides/guide_utilisation.md	3
-docs/guides/jpype_e2e_detection_crash.md	1
 docs/guides/mcp_integration_guide_for_students.md	1
-docs/guides/utilisation_agents_logiques.md	1
-docs/technical/02_web_app.md	2
-docs/technical/agent_management.md	2
-docs/technical/ep2_web_applications.md	2
-docs/technical/evaluation_subsystem.md	9
-docs/technical/structure_projet.md	1
-docs/technical/tweety_bridge.md	3
-tests/_archived/environment_checks/README.md	3
-tests/_archived/minimal_jpype_tweety_tests/README.md	4
-tests/agents/core/informal/README.md	5
-tests/agents/core/logic/README.md	6
-tests/agents/core/pm/README.md	1
-tests/integration/jpype_tweety/README.md	9
 tests/mocks/README.md	4

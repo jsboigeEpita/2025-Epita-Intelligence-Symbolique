@@ -12,23 +12,23 @@ Les tests couvrent plusieurs points de contact critiques entre Python et la JVM 
 
 1.  **Cycle de Vie de la JVM :**
     *   Vérification du démarrage et de l'arrêt contrôlés de la JVM dans un environnement de test `pytest`.
-    *   Tests de stabilité pour isoler les problèmes potentiels liés à la JVM elle-même ([`test_jvm_stability.py`](tests/integration/jpype_tweety/test_jvm_stability.py:1), [`test_minimal_jvm_startup.py`](tests/integration/jpype_tweety/test_minimal_jvm_startup.py:1)).
+    *   Tests de stabilité pour isoler les problèmes potentiels liés à la JVM elle-même ([`test_jvm_stability.py`](test_jvm_stability.py), [`test_minimal_jvm_startup.py`](test_minimal_jvm_startup.py)).
 
 2.  **Manipulation de la Syntaxe Logique :**
-    *   **Logique Propositionnelle :** Création, parsing et manipulation de formules, de bases de croyances (`PlBeliefSet`), et d'opérations ensemblistes sur les théories ([`test_logic_operations.py`](tests/integration/jpype_tweety/test_logic_operations.py:1), [`test_theory_operations.py`](tests/integration/jpype_tweety/test_theory_operations.py:1)).
-    *   **Frameworks d'Argumentation :** Construction de graphes d'argumentation de Dung (`DungTheory`) par l'ajout d'arguments et de relations d'attaque ([`test_argumentation_syntax.py`](tests/integration/jpype_tweety/test_argumentation_syntax.py:1)).
-    *   **Logique Booléenne Quantifiée (QBF) :** Parsing et création programmatique de formules QBF, y compris des structures imbriquées ([`test_qbf.py`](tests/integration/jpype_tweety/test_qbf.py:1)).
+    *   **Logique Propositionnelle :** Création, parsing et manipulation de formules, de bases de croyances (`PlBeliefSet`), et d'opérations ensemblistes sur les théories ([`test_logic_operations.py`](test_logic_operations.py), [`test_theory_operations.py`](test_theory_operations.py)).
+    *   **Frameworks d'Argumentation :** Construction de graphes d'argumentation de Dung (`DungTheory`) par l'ajout d'arguments et de relations d'attaque ([`test_argumentation_syntax.py`](test_argumentation_syntax.py)).
+    *   **Logique Booléenne Quantifiée (QBF) :** Parsing et création programmatique de formules QBF, y compris des structures imbriquées ([`test_qbf.py`](test_qbf.py)).
 
 3.  **Validation du Raisonnement (Reasoning) :**
-    *   **Sémantiques d'Argumentation :** Calcul des différentes sémantiques d'extensions (préférée, fondée, stable, etc.) sur des graphes d'argumentation pour valider les `AFReasoner` ([`test_argumentation_frameworks.py`](tests/integration/jpype_tweety/test_argumentation_frameworks.py:1)).
+    *   **Sémantiques d'Argumentation :** Le calcul des sémantiques d'extensions (préférée, fondée, stable, etc.) sur des graphes d'argumentation n'est couvert par aucun test de ce dossier ; la construction des graphes, elle, l'est ([`test_argumentation_syntax.py`](test_argumentation_syntax.py)).
     *   **Raisonnement Avancé :** Intégration avec des solveurs externes pour des logiques plus complexes.
-        *   **Programmation Logique (ASP) :** Utilisation de **Clingo** pour vérifier la cohérence et l'inférence sur des programmes logiques ([`test_advanced_reasoning.py`](tests/integration/jpype_tweety/test_advanced_reasoning.py:1)).
-        *   **Logique Probabiliste :** Utilisation de **ProbLog** (via **Octave**) pour des requêtes de probabilité ([`test_advanced_reasoning.py`](tests/integration/jpype_tweety/test_advanced_reasoning.py:1)).
-    *   **Révision des Croyances :** Test des opérateurs de l'AGM (expansion, contraction, révision) sur des bases de croyances ([`test_belief_revision.py`](tests/integration/jpype_tweety/test_belief_revision.py:1)).
+        *   **Programmation Logique (ASP) :** Utilisation de **Clingo** pour vérifier la cohérence et l'inférence sur des programmes logiques ([`test_advanced_reasoning.py`](test_advanced_reasoning.py)).
+        *   **Logique Probabiliste :** Utilisation de **ProbLog** (via **Octave**) pour des requêtes de probabilité ([`test_advanced_reasoning.py`](test_advanced_reasoning.py)).
+    *   **Révision des Croyances :** Les opérateurs de l'AGM (expansion, contraction, révision) sur des bases de croyances ne sont couverts par aucun test de ce dossier.
 
 4.  **Systèmes d'Agents et Dialogues :**
     *   Création d'agents logiques, configuration de leurs bases de connaissances et de leurs stratégies.
-    *   Mise en place et exécution de protocoles de dialogue (ex: persuasion) entre agents ([`test_agent_integration.py`](tests/integration/jpype_tweety/test_agent_integration.py:1), [`test_dialogical_argumentation.py`](tests/integration/jpype_tweety/test_dialogical_argumentation.py:1)).
+    *   Mise en place et exécution de protocoles de dialogue (ex: persuasion) entre agents ([`test_dialogical_argumentation.py`](test_dialogical_argumentation.py)).
 
 ## Prérequis et Dépendances
 

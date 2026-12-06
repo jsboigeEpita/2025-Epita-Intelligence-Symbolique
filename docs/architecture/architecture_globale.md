@@ -59,22 +59,22 @@ graph TD
 -   **Orchestration** : Le cœur du système qui gère le flux de travail de l'analyse.
     *   Le fichier [`argumentation_analysis/core/orchestration_service.py`](../../argumentation_analysis/agents/core/orchestration_service.py) (décrivant un service d'orchestration centralisé) est **actuellement manquant** dans le code source.
     *   L'orchestration actuelle pourrait être gérée par des scripts spécifiques ou s'appuyer davantage sur l'Agent Project Manager pour la définition et la séquence des tâches.
-    *   L'**Agent Project Manager (PM)** ([`argumentation_analysis/agents/core/pm/README.md`](../../argumentation_analysis/agents/core/pm/README.md:1)) joue un rôle clé dans la planification stratégique, la définition des tâches pour les autres agents et la synthèse finale. Il ne gère pas directement l'état ou l'exécution mais fournit l'intelligence pour guider le flux.
-    *   Une architecture d'orchestration hiérarchique plus formelle est une proposition et est détaillée dans le document ([`analyse_architecture_orchestration.md`](./analyse_architecture_orchestration.md:0)).
+    *   L'**Agent Project Manager (PM)** ([`argumentation_analysis/agents/core/pm/README.md`](../../argumentation_analysis/agents/core/pm/README.md)) joue un rôle clé dans la planification stratégique, la définition des tâches pour les autres agents et la synthèse finale. Il ne gère pas directement l'état ou l'exécution mais fournit l'intelligence pour guider le flux.
+    *   Une architecture d'orchestration hiérarchique plus formelle est une proposition et est détaillée dans le document ([`analyse_architecture_orchestration.md`](./analyse_architecture_orchestration.md)).
 
--   **Agents Spécialisés** : Chaque agent est responsable d'une tâche spécifique dans le processus d'analyse. Ils héritent de classes de base définies dans [`argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py:1).
-    -   **Agent Extract** ([`argumentation_analysis/agents/core/extract/README.md`](../../argumentation_analysis/agents/core/extract/README.md:1)): Identifie et extrait les arguments, les prémisses et les conclusions du texte source.
-    -   **Agent Informal** ([`argumentation_analysis/agents/core/informal/README.md`](../../argumentation_analysis/agents/core/informal/README.md:1)): Analyse les arguments extraits pour détecter les sophismes, évaluer la pertinence et la force des arguments d'un point de vue informel.
-    -   **Agents Logiques** ([`argumentation_analysis/agents/core/logic/README.md`](../../argumentation_analysis/agents/core/logic/README.md:1)): Formalisent les arguments dans différentes logiques (propositionnelle, premier ordre, modale) et utilisent des solveurs logiques (par exemple, via Tweety) pour vérifier la validité, la cohérence et d'autres propriétés formelles.
+-   **Agents Spécialisés** : Chaque agent est responsable d'une tâche spécifique dans le processus d'analyse. Ils héritent de classes de base définies dans [`argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py).
+    -   **Agent Extract** ([`argumentation_analysis/agents/core/extract/README.md`](../../argumentation_analysis/agents/core/extract/README.md)): Identifie et extrait les arguments, les prémisses et les conclusions du texte source.
+    -   **Agent Informal** ([`argumentation_analysis/agents/core/informal/README.md`](../../argumentation_analysis/agents/core/informal/README.md)): Analyse les arguments extraits pour détecter les sophismes, évaluer la pertinence et la force des arguments d'un point de vue informel.
+    -   **Agents Logiques** ([`argumentation_analysis/agents/core/logic/README.md`](../../argumentation_analysis/agents/core/logic/README.md)): Formalisent les arguments dans différentes logiques (propositionnelle, premier ordre, modale) et utilisent des solveurs logiques (par exemple, via Tweety) pour vérifier la validité, la cohérence et d'autres propriétés formelles.
     -   D'autres agents peuvent être ajoutés pour des analyses plus spécifiques.
 
 -   **État Partagé** ([`argumentation_analysis/core/shared_state.py`](../../argumentation_analysis/core/shared_state.py)): Un composant central où les informations et les résultats intermédiaires produits par les agents sont stockés et accessibles. Cela permet aux agents de travailler de manière asynchrone et de s'appuyer sur les résultats des autres. Le fichier [`RhetoricalAnalysisState`](../../argumentation_analysis/core/shared_state.py) (alias `SharedState`) en est l'implémentation principale.
 
 -   **Communication et Middleware** :
-    -   Le système dispose d'un **MessageMiddleware** ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py:1)) conçu pour gérer la communication entre les agents à travers différents canaux spécialisés.
+    -   Le système dispose d'un **MessageMiddleware** ([`argumentation_analysis/core/communication/middleware.py`](../../argumentation_analysis/core/communication/middleware.py)) conçu pour gérer la communication entre les agents à travers différents canaux spécialisés.
     -   Ce middleware fournit une infrastructure pour l'envoi et la réception de messages, le routage, et supporte des protocoles comme requête-réponse et publication-abonnement.
     -   Son intégration et son rôle exact dans le flux d'orchestration actuel ne sont pas explicitement définis en l'absence d'un `orchestration_service.py` centralisé, mais il constitue la base pour la communication inter-agents.
-    -   Plus de détails sur la communication sont disponibles dans ([`communication_agents.md`](./communication_agents.md:0)).
+    -   Plus de détails sur la communication sont disponibles dans ([`communication_agents.md`](./communication_agents.md)).
 
 -   **Services Externes** :
     -   **LLM Service** : Fournit l'accès aux Grands Modèles de Langage (par exemple, GPT, Claude) pour des tâches telles que la compréhension du langage naturel, la génération de texte et l'assistance à l'analyse.

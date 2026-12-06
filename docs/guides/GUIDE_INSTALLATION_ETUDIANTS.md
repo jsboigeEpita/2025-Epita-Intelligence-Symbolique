@@ -25,9 +25,9 @@ Avant de commencer, assurez-vous d'avoir les éléments suivants installés sur 
 
 ## 2. Configuration Initiale de l'Environnement avec `setup_project_env.ps1`
 
-Le script [`setup_project_env.ps1`](../../setup_project_env.ps1:1) est conçu pour automatiser la configuration complète de votre environnement Conda. Il effectuera les actions suivantes :
+Le script [`setup_project_env.ps1`](../../setup_project_env.ps1) est conçu pour automatiser la configuration complète de votre environnement Conda. Il effectuera les actions suivantes :
 *   Vérification de l'installation de Conda.
-*   Création ou mise à jour de l'environnement Conda nommé `projet-is` à partir du fichier [`environment.yml`](../../environment.yml:1). Cet environnement inclura Python 3.10, Clingo, JPype1, et toutes les autres dépendances listées.
+*   Création ou mise à jour de l'environnement Conda nommé `projet-is` à partir du fichier [`environment.yml`](../../environment.yml). Cet environnement inclura Python 3.10, Clingo, JPype1, et toutes les autres dépendances listées.
 *   Téléchargement et configuration du JDK portable (Java Development Kit 17), si non géré par Conda.
 *   Configuration du fichier `.env` avec les chemins nécessaires (comme `JAVA_HOME`).
 *   Demande de confirmation pour supprimer les anciens répertoires `venv` s'ils existent.
@@ -71,7 +71,7 @@ Chaque fois que vous souhaitez travailler sur le projet, vous devez activer l'en
     python --version     # Devrait afficher Python 3.10.x
     conda list           # Pour voir les paquets installés dans l'environnement Conda
     ```
-    Le script [`activate_project_env.ps1`](../../activate_project_env.ps1:1) a été simplifié et sert maintenant principalement de rappel pour la commande `conda activate projet-is`. Vous pouvez toujours l'exécuter pour voir ce rappel :
+    Le script [`activate_project_env.ps1`](../../activate_project_env.ps1) a été simplifié et sert maintenant principalement de rappel pour la commande `conda activate projet-is`. Vous pouvez toujours l'exécuter pour voir ce rappel :
     ```powershell
     .\activate_project_env.ps1
     ```
@@ -121,7 +121,7 @@ Ce script est la première étape recommandée pour tester votre installation. I
 
 ### 5.2. Script de Démonstration Complet (Optionnel - Pour aller plus loin) : `scripts/demonstration_epita.py`
 
-Le script [`scripts/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py:1) est une démonstration plus exhaustive des capacités du projet. Il illustre des interactions avancées avec les services réels du projet, tels que l'analyse de texte via des LLMs et le déchiffrement de données.
+Le script [`scripts/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py) est une démonstration plus exhaustive des capacités du projet. Il illustre des interactions avancées avec les services réels du projet, tels que l'analyse de texte via des LLMs et le déchiffrement de données.
 
 **Prérequis Important : Configuration du Fichier `.env`**
 
@@ -136,7 +136,7 @@ Pour un fonctionnement complet de ce script, notamment l'utilisation des service
 *   **Fichier d'exemple :** Un fichier nommé `.env.example` peut exister (ou devrait être créé s'il n'est pas présent) dans le répertoire `argumentation_analysis`. Ce fichier sert de modèle et liste les variables d'environnement attendues. Copiez-le sous le nom `.env` et remplissez-le avec vos propres valeurs.
 
 **Ce que ce script démontre :**
-*   L'initialisation et l'utilisation du module de bootstrap ([`project_core/bootstrap.py`](../../argumentation_analysis/core/bootstrap.py:1)) pour charger la configuration et les services.
+*   L'initialisation et l'utilisation du module de bootstrap ([`project_core/bootstrap.py`](../../argumentation_analysis/core/bootstrap.py)) pour charger la configuration et les services.
 *   L'interaction avec des services réels (LLM, déchiffrement, analyse logique) plutôt que des mocks internes pour ses fonctionnalités principales.
 *   Des opérations logiques complexes via Tweety (satisfiabilité, calcul de modèles).
 *   Des exemples d'analyse de sophismes et d'autres fonctionnalités avancées du projet en utilisant les données et services configurés.

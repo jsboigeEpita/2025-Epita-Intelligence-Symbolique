@@ -10,17 +10,16 @@ Ces tests sont "minimaux" car ils n'impliquent pas la couche d'abstraction des a
 
 ## Fichiers de Test
 
-- **[`test_load_theory.py`](test_load_theory.py:1)**: Vérifie la capacité à démarrer la JVM, à instancier un parser logique de Tweety (`PlParser`) et à charger une base de connaissances à partir d'un fichier de théorie (`.lp`).
+- **[`test_load_theory.py`](test_load_theory.py)**: Vérifie la capacité à démarrer la JVM, à instancier un parser logique de Tweety (`PlParser`) et à charger une base de connaissances à partir d'un fichier de théorie (`.lp`).
 
-- **[`test_reasoner_query.py`](test_reasoner_query.py:1)**: Teste la capacité à construire une base de connaissances par programmation, à instancier un raisonneur (`SimplePlReasoner`) et à exécuter une requête simple pour vérifier si une formule est une conséquence logique de la base de connaissances.
+- **[`test_reasoner_query.py`](test_reasoner_query.py)**: Teste la capacité à construire une base de connaissances par programmation, à instancier un raisonneur (`SimplePlReasoner`) et à exécuter une requête simple pour vérifier si une formule est une conséquence logique de la base de connaissances.
 
-- **[`test_list_models.py`](test_list_models.py:1)**: Valide la capacité à énumérer tous les modèles (c'est-à-dire les interprétations qui satisfont toutes les formules) d'une base de connaissances donnée, en utilisant un énumérateur de modèles de Tweety (`SimpleModelEnumerator`).
+- **[`test_list_models.py`](test_list_models.py)**: Valide la capacité à énumérer tous les modèles (c'est-à-dire les interprétations qui satisfont toutes les formules) d'une base de connaissances donnée, en utilisant un énumérateur de modèles de Tweety (`SimpleModelEnumerator`).
 
 ## Scripts et Données de Support
 
-- **[`sample_theory.lp`](sample_theory.lp:1)**: Un petit fichier de théorie en logique propositionnelle utilisé par les tests pour le chargement.
+- **[`sample_theory.lp`](sample_theory.lp)**: Un petit fichier de théorie en logique propositionnelle utilisé par les tests pour le chargement.
 - **`run_test_*.ps1`**: Des scripts PowerShell pour exécuter chaque test individuellement, utiles pour le débogage.
-- **[`temp_minimal_jvm_test.py`](temp_minimal_jvm_test.py:1)**: Un fichier de test temporaire ou de brouillon pour des expériences rapides.
 
 ## Exécution
 

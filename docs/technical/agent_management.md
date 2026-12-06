@@ -14,10 +14,10 @@ Ce document décrit les mécanismes de gestion des agents au sein du système d'
 ## 3. Création et Instanciation des Agents
 
 *   **Bases communes :**
-    *   Héritage de `BaseAnalysisAgent` ([`../../argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py:1) et décrit dans [`agents_specialistes.md#structure-generale-dun-agent-danalyse`](./agents_specialistes.md)).
+    *   Héritage de `BaseAnalysisAgent` ([`../../argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py) et décrit dans [`agents_specialistes.md#structure-generale-dun-agent-danalyse`](./agents_specialistes.md)).
     *   Interface `OperationalAgent` ([`../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py`](../../argumentation_analysis/orchestration/hierarchical/operational/agent_interface.py)) pour l'architecture hiérarchique.
 *   **Mécanismes de création :**
-    *   (À compléter après analyse du code si des factories/builders existent, par exemple dans `argumentation_analysis/agents/` ou via les adaptateurs dans [`../../argumentation_analysis/orchestration/hierarchical/operational/adapters/`](../../argumentation_analysis/orchestration/hierarchical/operational/adapters/:1)).
+    *   (À compléter après analyse du code si des factories/builders existent, par exemple dans `argumentation_analysis/agents/` ou via les adaptateurs dans [`../../argumentation_analysis/orchestration/hierarchical/operational/adapters/`](../../argumentation_analysis/orchestration/hierarchical/operational/adapters/)).
     *   Instanciation directe des classes d'agents (ex: [`InformalAnalysisAgent`](../../argumentation_analysis/agents/core/informal/informal_agent.py), etc.).
 
 ## 4. Configuration des Agents
@@ -35,13 +35,13 @@ Ce document décrit les mécanismes de gestion des agents au sein du système d'
     *   Ajout des instances d'agents au `AgentGroupChat` (voir `../../argumentation_analysis/orchestration/analysis_runner.py`).
 *   **Architecture Hiérarchique :**
     *   Rôle de l'`OperationalManager` ([`../../argumentation_analysis/orchestration/hierarchical/operational/manager.py`](../../argumentation_analysis/orchestration/hierarchical/operational/manager.py)) pour la prise en charge des agents opérationnels.
-    *   Utilisation des adaptateurs ([`../../argumentation_analysis/orchestration/hierarchical/operational/adapters/`](../../argumentation_analysis/orchestration/hierarchical/operational/adapters/:1)) pour intégrer les agents existants.
+    *   Utilisation des adaptateurs ([`../../argumentation_analysis/orchestration/hierarchical/operational/adapters/`](../../argumentation_analysis/orchestration/hierarchical/operational/adapters/)) pour intégrer les agents existants.
 
 ## 6. Cycle de Vie des Agents
 
 *   **États principaux :** Initialisation, exécution, attente, terminaison, erreur.
 *   **Gestion par l'orchestrateur :**
-    *   Stratégies de sélection et de terminaison dans l'orchestration simple ([`../../argumentation_analysis/core/strategies.py`](../../argumentation_analysis/core/strategies.py:1)).
+    *   Stratégies de sélection et de terminaison dans l'orchestration simple ([`../../argumentation_analysis/core/strategies.py`](../../argumentation_analysis/core/strategies.py)).
     *   Contrôle par l'`OperationalManager` dans l'architecture hiérarchique.
 *   **Gestion des erreurs et exceptions.**
 

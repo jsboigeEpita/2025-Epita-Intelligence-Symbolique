@@ -15,20 +15,20 @@
 
 ## Introduction
 
-L'API d'Analyse Argumentative vous permet d'intégrer facilement les fonctionnalités d'analyse de textes argumentatifs dans votre interface web. Cette API expose plusieurs services principaux, détaillés dans la documentation du composant [`API Web`](../../../../technical/api_web.md:1) et le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md:1). Les services incluent typiquement :
+L'API d'Analyse Argumentative vous permet d'intégrer facilement les fonctionnalités d'analyse de textes argumentatifs dans votre interface web. Cette API expose plusieurs services principaux, détaillés dans la documentation du composant [`API Web`](../../../../technical/api_web.md) et le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md). Les services incluent typiquement :
 
 -   **Analyse complète** : Par exemple, détection de sophismes combinée à une analyse de structure.
 -   **Validation d'arguments** : Vérification de la logique d'un argument.
 -   **Détection de sophismes** : Identification spécifique des erreurs de raisonnement.
 -   **Framework de Dung** : Construction et analyse de frameworks argumentatifs.
 
-Pour une compréhension globale de l'architecture du système, consultez le document sur l'[`Architecture Globale`](../../../../architecture/architecture_globale.md:1).
+Pour une compréhension globale de l'architecture du système, consultez le document sur l'[`Architecture Globale`](../../../../architecture/architecture_globale.md).
 
 ## Prérequis et Installation
 
 ### Prérequis
 
--   Python 3.8+ (voir le [`Guide Développeur`](../../../../guides/guide_developpeur.md:1) pour la gestion de l'environnement Python)
+-   Python 3.8+ (voir le [`Guide Développeur`](../../../../guides/guide_developpeur.md) pour la gestion de l'environnement Python)
 -   Node.js 16+ (pour les projets d'interface utilisateur comme React)
 -   Git
 
@@ -38,7 +38,7 @@ Avant toute installation ou exécution, assurez-vous que votre environnement de 
 ```powershell
 .\setup_project_env.ps1
 ```
-Ce script gère notamment la configuration de JPype pour la communication avec la JVM, un aspect crucial détaillé dans la section sur la gestion de la JVM de [`argumentation_analysis/core/jvm_setup.py`](../../../../../argumentation_analysis/core/jvm_setup.py:0).
+Ce script gère notamment la configuration de JPype pour la communication avec la JVM, un aspect crucial détaillé dans la section sur la gestion de la JVM de [`argumentation_analysis/core/jvm_setup.py`](../../../../../argumentation_analysis/core/jvm_setup.py).
 
 ### Installation de l'API
 
@@ -51,9 +51,9 @@ L'API Web est un composant du projet principal. Ses dépendances sont gérées d
     # ou
     pip install .
     ```
-    Consultez le [`Guide Développeur`](../../../../guides/guide_developpeur.md:1) pour les instructions d'installation détaillées.
+    Consultez le [`Guide Développeur`](../../../../guides/guide_developpeur.md) pour les instructions d'installation détaillées.
 
-L'API elle-même se trouve dans le répertoire [`libs/web_api/`](../../../../../argumentation_analysis/services/web_api/:0).
+L'API elle-même se trouve dans le répertoire [`libs/web_api/`](../../../../../argumentation_analysis/services/web_api/).
 
 ### Variables d'environnement
 
@@ -70,7 +70,7 @@ CORS_ORIGINS=http://localhost:3000,http://localhost:3001
 # Logging
 LOG_LEVEL=INFO
 ```
-Pour plus de détails sur la configuration, référez-vous au [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md:0).
+Pour plus de détails sur la configuration, référez-vous au [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md).
 
 ## Démarrage de l'API
 
@@ -89,7 +89,7 @@ python app.py
 # Exemple avec options personnalisées (si supporté par app.py ou start_api.py)
 # python app.py --port 8080 --debug --host 0.0.0.0
 ```
-Consultez le [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md:0) pour les commandes de démarrage exactes et les options disponibles.
+Consultez le [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md) pour les commandes de démarrage exactes et les options disponibles.
 
 ### Vérification du démarrage
 
@@ -114,7 +114,7 @@ Réponse attendue (la version et les services peuvent varier) :
 
 ## Endpoints Disponibles
 
-La liste exhaustive et les détails des endpoints sont disponibles dans la documentation du composant [`API Web`](../../../../technical/api_web.md:1) et le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md:1). Voici un aperçu des endpoints courants :
+La liste exhaustive et les détails des endpoints sont disponibles dans la documentation du composant [`API Web`](../../../../technical/api_web.md) et le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md). Voici un aperçu des endpoints courants :
 
 ### 🔍 Health Check
 -   **URL** : `GET /api/health`
@@ -203,12 +203,12 @@ La liste exhaustive et les détails des endpoints sont disponibles dans la docum
     Pour un exemple de test de cet endpoint, consultez la fonction `test_framework_endpoint` dans le script `libs/web_api/test_api.py`.
 
 ### 📋 Liste des Endpoints (Documentation)
--   **URL** : `GET /api/endpoints` (ou un endpoint similaire, vérifiez la documentation de l'[`API Web`](../../../../technical/api_web.md:1))
+-   **URL** : `GET /api/endpoints` (ou un endpoint similaire, vérifiez la documentation de l'[`API Web`](../../../../technical/api_web.md))
 -   **Description** : Fournit une documentation (souvent au format OpenAPI/Swagger) de tous les endpoints disponibles.
 
 ## Exemples d'Utilisation
 
-Consultez le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md:1) pour des exemples détaillés. Les exemples ci-dessous illustrent des interactions basiques.
+Consultez le [`Guide d'Intégration de l'API Web`](../../../../guides/integration_api_web.md) pour des exemples détaillés. Les exemples ci-dessous illustrent des interactions basiques.
 
 ### Exemple 1 : Analyse complète avec curl
 ```bash
@@ -273,11 +273,11 @@ print(f"Sophismes détectés: {result.get('fallacy_count', 'N/A')}") # Utiliser 
 Bien que ciblant une API pour agents logiques, les exemples suivants peuvent inspirer la création de clients API plus robustes :
 -   Script Python d'intégration : `examples/logic_agents/api_integration_example.py`
 -   Tutoriel interactif Jupyter Notebook : `examples/notebooks/api_logic_tutorial.ipynb`
-    (Voir aussi le [`Guide d'utilisation des agents logiques`](../../../../guides/utilisation_agents_logiques.md:1) pour le contexte de ces exemples.)
+    (Voir aussi le [`Guide d'utilisation des agents logiques`](../../../../guides/utilisation_agents_logiques.md) pour le contexte de ces exemples.)
 
 ## Intégration avec React
 
-Pour une intégration React, il est recommandé de structurer votre code avec des services API, des hooks personnalisés, et des composants. Des exemples de code pour une telle structure sont disponibles dans le répertoire [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md:0).
+Pour une intégration React, il est recommandé de structurer votre code avec des services API, des hooks personnalisés, et des composants. Des exemples de code pour une telle structure sont disponibles dans le répertoire [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md).
 
 Voici un aperçu conceptuel (adaptez les chemins et la logique à votre projet) :
 
@@ -368,9 +368,9 @@ export const useArgumentationAPI = () => {
 ```
 
 ### Composant React d'exemple (Concept)
-Le composant `ArgumentAnalyzer.jsx` fourni précédemment est un bon point de départ. Assurez-vous que les champs de `analysis` (ex: `overall_quality`, `fallacy_count`, `fallacies`, `argument_structure`) correspondent à la réponse réelle de votre API, telle que définie dans la documentation du composant [`API Web`](../../../../technical/api_web.md:1).
+Le composant `ArgumentAnalyzer.jsx` fourni précédemment est un bon point de départ. Assurez-vous que les champs de `analysis` (ex: `overall_quality`, `fallacy_count`, `fallacies`, `argument_structure`) correspondent à la réponse réelle de votre API, telle que définie dans la documentation du composant [`API Web`](../../../../technical/api_web.md).
 
-Consultez les exemples complets dans [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md:0).
+Consultez les exemples complets dans [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md).
 
 ## Gestion des Erreurs
 
@@ -413,7 +413,7 @@ L'utilisation d'un `ErrorBoundary` React, comme montré précédemment, est éga
 
 ## Bonnes Pratiques
 
-Consultez le [`Guide Développeur`](../../../../guides/guide_developpeur.md:1) pour des bonnes pratiques générales.
+Consultez le [`Guide Développeur`](../../../../guides/guide_developpeur.md) pour des bonnes pratiques générales.
 
 ### 1. Configuration de l'environnement
 -   Utilisez des variables d'environnement (ex: via `.env` et `process.env` en React) pour les URLs de l'API et autres configurations sensibles.
@@ -472,22 +472,22 @@ Consultez le [`Guide Développeur`](../../../../guides/guide_developpeur.md:1) p
 
 ## Support et Ressources
 
--   **Portail des Guides Officiels** : [`docs/guides/README.md`](../../../../guides/README.md:1) (point d'entrée principal pour la documentation).
--   **Documentation de l'API Web (Composant)** : [`docs/composants/api_web.md`](../../../../technical/api_web.md:1) (détails techniques de l'API).
--   **Guide d'Intégration de l'API Web** : [`docs/guides/integration_api_web.md`](../../../../guides/integration_api_web.md:1).
--   **Guide Développeur Général** : [`docs/guides/guide_developpeur.md`](../../../../guides/guide_developpeur.md:1).
--   **README de l'API Web (Code)** : [`libs/web_api/README.md`](../../../../../argumentation_analysis/services/web_api/README.md:0) (informations spécifiques au code de l'API).
--   **Exemples de code React** : [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md:0).
+-   **Portail des Guides Officiels** : [`docs/guides/README.md`](../../../../guides/README.md) (point d'entrée principal pour la documentation).
+-   **Documentation de l'API Web (Composant)** : [`docs/composants/api_web.md`](../../../../technical/api_web.md) (détails techniques de l'API).
+-   **Guide d'Intégration de l'API Web** : [`docs/guides/integration_api_web.md`](../../../../guides/integration_api_web.md).
+-   **Guide Développeur Général** : [`docs/guides/guide_developpeur.md`](../../../../guides/guide_developpeur.md).
+-   **README de l'API Web (Code)** : [`libs/web_api/README.md`](../../../../../argumentation_analysis/services/web_api/README.md) (informations spécifiques au code de l'API).
+-   **Exemples de code React** : [`docs/projets/sujets/aide/interface-web/exemples-react/`](./exemples-react/README.md).
 -   **Tests d'API en Python** : `libs/web_api/test_api.py`.
 -   **Autres guides pertinents** :
-    -   [`Guide d'utilisation des agents logiques`](../../../../guides/utilisation_agents_logiques.md:1)
+    -   [`Guide d'utilisation des agents logiques`](../../../../guides/utilisation_agents_logiques.md)
     -   Consultez le portail des guides pour d'autres logiques formelles si nécessaire.
--   **Démarrage Rapide pour l'Interface Web** : [`DEMARRAGE_RAPIDE.md`](./DEMARRAGE_RAPIDE.md:0).
+-   **Démarrage Rapide pour l'Interface Web** : [`DEMARRAGE_RAPIDE.md`](./DEMARRAGE_RAPIDE.md).
 -   **Troubleshooting (si disponible)** : Recherchez un fichier `TROUBLESHOOTING.md` dans les répertoires pertinents.
 
 ## Changelog
 
--   **vX.Y.Z** : (Consultez le changelog principal du projet ou le [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md:0) pour les versions).
+-   **vX.Y.Z** : (Consultez le changelog principal du projet ou le [`README de l'API Web`](../../../../../argumentation_analysis/services/web_api/README.md) pour les versions).
 -   Ce document est régulièrement mis à jour pour refléter les évolutions de l'API et des bonnes pratiques.
 
 ---

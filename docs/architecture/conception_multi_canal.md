@@ -111,7 +111,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 
 ### 4.2 Canal Hiérarchique (`HierarchicalChannel`)
 
-*   **Implémentation** : [`hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py:20)
+*   **Implémentation** : [`hierarchical_channel.py`](../../argumentation_analysis/core/communication/hierarchical_channel.py)
 *   **Objectif** : Communications formelles et structurées entre les différents niveaux hiérarchiques (Stratégique, Tactique, Opérationnel).
 *   **Caractéristiques** :
     *   Utilise des files d'attente prioritaires (`PriorityQueue`) par destinataire pour gérer les messages.
@@ -120,7 +120,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 
 ### 4.3 Canal de Collaboration (`CollaborationChannel`)
 
-*   **Implémentation** : [`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py:140)
+*   **Implémentation** : [`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)
 *   **Objectif** : Interactions horizontales entre agents de même niveau, coordination, partage d'informations.
 *   **Caractéristiques** :
     *   Supporte la création et la gestion de `CollaborationGroup` ([`collaboration_channel.py`](../../argumentation_analysis/core/communication/collaboration_channel.py)), permettant des communications many-to-many.
@@ -129,7 +129,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 
 ### 4.4 Canal de Données (`DataChannel`)
 
-*   **Implémentation** : [`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py:253)
+*   **Implémentation** : [`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)
 *   **Objectif** : Transfert efficace de volumes importants de données structurées.
 *   **Caractéristiques** :
     *   Intègre un `DataStore` ([`data_channel.py`](../../argumentation_analysis/core/communication/data_channel.py)) pour le stockage, la compression (gzip), et le versionnement simple des données.
@@ -138,7 +138,7 @@ Les types de canaux (`ChannelType`) sont définis dans l'énumération `ChannelT
 
 ### 4.5 Canal Local (`LocalChannel`)
 
-*   **Implémentation** : [`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py:96)
+*   **Implémentation** : [`channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py)
 *   **Objectif** : Canal simple en mémoire, principalement utilisé pour les tests ou la communication locale au sein d'un même processus.
 *   **Caractéristiques** :
     *   Utilise une simple liste Python (`_message_queue`) comme file d'attente.
@@ -163,12 +163,12 @@ Tous les messages échangés dans le système sont des instances de la classe `M
 La structure de base d'un message inclut les champs principaux suivants :
 
 *   `id` (str): Identifiant unique du message (ex: "command-xxxxxxxx").
-*   `type` (`MessageType`): Type du message (ex: `COMMAND`, `INFORMATION`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py:18).
+*   `type` (`MessageType`): Type du message (ex: `COMMAND`, `INFORMATION`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py).
 *   `sender` (str): Identifiant de l'agent émetteur.
-*   `sender_level` (`AgentLevel`): Niveau hiérarchique de l'émetteur (ex: `STRATEGIC`, `TACTICAL`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py:38).
+*   `sender_level` (`AgentLevel`): Niveau hiérarchique de l'émetteur (ex: `STRATEGIC`, `TACTICAL`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py).
 *   `recipient` (Optional[str]): Identifiant de l'agent destinataire (None pour broadcast/publication).
 *   `channel` (Optional[str]): Nom du canal sur lequel le message transite (peut être défini par le middleware).
-*   `priority` (`MessagePriority`): Priorité du message (ex: `NORMAL`, `HIGH`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py:30).
+*   `priority` (`MessagePriority`): Priorité du message (ex: `NORMAL`, `HIGH`). Voir [`message.py`](../../argumentation_analysis/core/communication/message.py).
 *   `content` (Dict[str, Any]): Contenu spécifique au type de message.
 *   `metadata` (Dict[str, Any]): Métadonnées additionnelles (ex: `conversation_id`, `reply_to`, `topic`).
 *   `timestamp` (datetime): Horodatage de la création du message.
