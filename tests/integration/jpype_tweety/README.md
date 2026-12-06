@@ -40,4 +40,4 @@ L'exécution de ces tests nécessite la configuration d'un environnement spécif
 *   **Solveurs Externes :** Certains tests de raisonnement avancé dépendent de solveurs externes qui doivent être installés et accessibles :
     *   **Clingo :** Nécessaire pour les tests de programmation logique (ASP). Le chemin vers l'exécutable peut être codé en dur dans les tests ou doit se trouver dans le `PATH` du système.
     *   **Octave :** Nécessaire pour certains tests de logique probabiliste. Une installation portable est gérée par le script `tests/support/portable_octave_installer.py`.
-*   **Données de Test :** Les théories logiques, programmes et autres données d'entrée sont stockés dans le sous-répertoire [`test_data/`](tests/integration/jpype_tweety/test_data/README.md). Ce répertoire contient son propre `README.md` pour plus de détails.
+*   **Données de Test :** Les théories logiques, programmes et autres données d'entrée sont stockés dans le sous-répertoire [`test_data/`](test_data/README.md). Ce répertoire contient son propre `README.md` pour plus de détails.

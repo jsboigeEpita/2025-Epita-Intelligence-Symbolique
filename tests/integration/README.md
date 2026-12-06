@@ -4,7 +4,7 @@ Ce dossier contient les tests d'intégration end-to-end pour valider le fonction
 
 ## 📋 Vue d'ensemble
 
-Les tests d'intégration valident le comportement end-to-end des 4 démos principales dans [`examples/Sherlock_Watson/`](../../examples/Sherlock_Watson/) :
+Les tests d'intégration valident le comportement end-to-end des 4 démos principales dans [`examples/01_logic_and_riddles/Sherlock_Watson/`](../../examples/01_logic_and_riddles/Sherlock_Watson/) :
 
 - ✅ **Fonctionnement complet** sans dépendances externes obligatoires
 - ✅ **Gestion fallback** pour environnements partiels  
@@ -28,7 +28,7 @@ pytest tests/integration/test_sherlock_watson_demo_integration.py -v
 - Validation Oracle avec gestion d'erreurs
 - Sauvegarde session avec données persistantes
 
-### 2. [`test_cluedo_oracle_integration.py`](test_cluedo_oracle_integration.py)
+### 2. [`test_cluedo_oracle_integration.py`](triage/test_cluedo_oracle_integration.py)
 **Tests pour `cluedo_oracle_complete.py`**
 
 ```bash
@@ -43,7 +43,7 @@ pytest tests/integration/test_cluedo_oracle_integration.py -v
 - Investigation complète avec conversation structurée
 - Statistiques Oracle et métriques de performance
 
-### 3. [`test_agents_logiques_integration.py`](test_agents_logiques_integration.py)
+### 3. [`test_agents_logiques_integration.py`](triage/test_agents_logiques_integration.py)
 **Tests pour `agents_logiques_production.py`**
 
 ```bash
@@ -73,7 +73,7 @@ pytest tests/integration/test_orchestration_finale_integration.py -v
 - Validation environnement avec checks authentification
 - Session complète avec sauvegarde résultats
 
-### 5. [`test_einstein_tweetyproject_integration.py`](test_einstein_tweetyproject_integration.py)
+### 5. [`test_einstein_tweetyproject_integration.py`](triage/test_einstein_tweetyproject_integration.py)
 **Tests spécifiques pour l'intégration TweetyProject dans Einstein**
 
 ```bash
@@ -117,7 +117,7 @@ pytest tests/integration/test_einstein_tweetyproject_integration.py -v
 pytest tests/integration/ -v
 
 # Avec rapport de couverture
-pytest tests/integration/ -v --cov=examples.Sherlock_Watson
+pytest tests/integration/ -v --cov=examples/01_logic_and_riddles/Sherlock_Watson
 ```
 
 ### Tests avec infrastructure complète
@@ -138,7 +138,7 @@ export OPENAI_API_KEY=sk-your-openai-key
 export OPENAI_CHAT_MODEL_ID=gpt-4o-mini
 
 # Configuration Python
-export PYTHONPATH="${PYTHONPATH}:$(pwd)/examples/Sherlock_Watson"
+export PYTHONPATH="${PYTHONPATH}:$(pwd)/examples/01_logic_and_riddles/Sherlock_Watson"
 ```
 
 ### Gestion automatique des dépendances
@@ -195,4 +195,4 @@ pytest tests/integration/ -v -s --tb=long
 
 ---
 
-**📝 Note** : Ces tests d'intégration complètent la suite de validation dans [`tests/finaux/`](../finaux/) en se concentrant sur le comportement end-to-end plutôt que sur la validation technique interne.
+**📝 Note** : Ces tests d'intégration complètent la suite de validation dans [`tests/finaux/`](../_archived/finaux/) en se concentrant sur le comportement end-to-end plutôt que sur la validation technique interne.
