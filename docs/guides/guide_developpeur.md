@@ -114,11 +114,11 @@ Le système de communication multi-canal est organisé autour des classes princi
 Les principales classes et leurs responsabilités sont :
 
 1. **MessageMiddleware** : Composant central qui gère les canaux, les protocoles et le routage des messages.
-2. **Channel** : Classe de base abstraite que tous les canaux de communication doivent implémenter. Définie dans [`argumentation_analysis/core/communication/channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py:30).
+2. **Channel** : Classe de base abstraite que tous les canaux de communication doivent implémenter. Définie dans [`argumentation_analysis/core/communication/channel_interface.py`](../../argumentation_analysis/core/communication/channel_interface.py).
 3. **Canaux spécifiques** (HierarchicalChannel, CollaborationChannel, etc.) : Implémentations concrètes des canaux.
-4. **Protocoles de communication** : Il n'existe pas d'interface formelle `ProtocolInterface`. Les protocoles comme `RequestResponseProtocol` (défini dans [`argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py:25)) et `PublishSubscribeProtocol` (défini dans [`argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) sont implémentés directement.
+4. **Protocoles de communication** : Il n'existe pas d'interface formelle `ProtocolInterface`. Les protocoles comme `RequestResponseProtocol` (défini dans [`argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py)) et `PublishSubscribeProtocol` (défini dans [`argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) sont implémentés directement.
 5. **Protocoles spécifiques** (RequestResponse, PublishSubscribe, etc.) : Implémentations concrètes des protocoles.
-6. **Adaptateurs d'agents** : Il n'existe pas de classe de base formelle `AgentAdapter`. Les adaptateurs spécifiques comme `StrategicAdapter` (défini dans [`argumentation_analysis/core/communication/strategic_adapter.py`](../../argumentation_analysis/core/communication/strategic_adapter.py:23)), `TacticalAdapter` (défini dans [`argumentation_analysis/core/communication/tactical_adapter.py`](../../argumentation_analysis/core/communication/tactical_adapter.py:23)), et `OperationalAdapter` (défini dans [`argumentation_analysis/core/communication/operational_adapter.py`](../../argumentation_analysis/core/communication/operational_adapter.py:22)) sont implémentés directement. Chaque adaptateur interagit avec le `MessageMiddleware`.
+6. **Adaptateurs d'agents** : Il n'existe pas de classe de base formelle `AgentAdapter`. Les adaptateurs spécifiques comme `StrategicAdapter` (défini dans [`argumentation_analysis/core/communication/strategic_adapter.py`](../../argumentation_analysis/core/communication/strategic_adapter.py)), `TacticalAdapter` (défini dans [`argumentation_analysis/core/communication/tactical_adapter.py`](../../argumentation_analysis/core/communication/tactical_adapter.py)), et `OperationalAdapter` (défini dans [`argumentation_analysis/core/communication/operational_adapter.py`](../../argumentation_analysis/core/communication/operational_adapter.py)) sont implémentés directement. Chaque adaptateur interagit avec le `MessageMiddleware`.
 7. **Adaptateurs spécifiques** (StrategicAdapter, TacticalAdapter, etc.) : Implémentations concrètes des adaptateurs.
 8. **Message** : Classe de base pour tous les types de messages.
 9. **Types de messages spécifiques** (CommandMessage, InformationMessage, etc.) : Implémentations concrètes des messages.
@@ -723,7 +723,7 @@ La structure typique d'un adaptateur comprend :
 
 ### Interface à implémenter
 
-Il n'existe pas de classe de base `AgentAdapter` formelle à étendre. Chaque adaptateur spécifique (par exemple, `StrategicAdapter` dans [`argumentation_analysis/core/communication/strategic_adapter.py`](../../argumentation_analysis/core/communication/strategic_adapter.py:23), `TacticalAdapter` dans [`argumentation_analysis/core/communication/tactical_adapter.py`](../../argumentation_analysis/core/communication/tactical_adapter.py:23), et `OperationalAdapter` dans [`argumentation_analysis/core/communication/operational_adapter.py`](../../argumentation_analysis/core/communication/operational_adapter.py)) est une classe distincte.
+Il n'existe pas de classe de base `AgentAdapter` formelle à étendre. Chaque adaptateur spécifique (par exemple, `StrategicAdapter` dans [`argumentation_analysis/core/communication/strategic_adapter.py`](../../argumentation_analysis/core/communication/strategic_adapter.py), `TacticalAdapter` dans [`argumentation_analysis/core/communication/tactical_adapter.py`](../../argumentation_analysis/core/communication/tactical_adapter.py), et `OperationalAdapter` dans [`argumentation_analysis/core/communication/operational_adapter.py`](../../argumentation_analysis/core/communication/operational_adapter.py)) est une classe distincte.
 
 Lors de la création d'un nouvel adaptateur, vous devriez vous inspirer de ces implémentations existantes. Typiquement, un adaptateur :
 - Prend un `agent_id` et une instance du `MessageMiddleware` dans son constructeur.
@@ -1541,7 +1541,7 @@ La structure typique d'un protocole comprend :
 
 ### Structure d'un protocole
 
-Bien qu'il n'y ait pas d'interface `ProtocolInterface` formelle à implémenter, les protocoles existants comme `RequestResponseProtocol` ([`argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py:25)) et `PublishSubscribeProtocol` ([`argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) suivent une structure similaire. Un nouveau protocole devrait typiquement :
+Bien qu'il n'y ait pas d'interface `ProtocolInterface` formelle à implémenter, les protocoles existants comme `RequestResponseProtocol` ([`argumentation_analysis/core/communication/request_response.py`](../../argumentation_analysis/core/communication/request_response.py)) et `PublishSubscribeProtocol` ([`argumentation_analysis/core/communication/pub_sub.py`](../../argumentation_analysis/core/communication/pub_sub.py)) suivent une structure similaire. Un nouveau protocole devrait typiquement :
 
 - Prendre le `MessageMiddleware` en argument de son constructeur.
 - Posséder une méthode pour initialiser le protocole (si nécessaire).
