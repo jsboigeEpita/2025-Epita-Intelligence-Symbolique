@@ -1303,6 +1303,21 @@ def document_statements_for_unit(
     that cannot be placed is not evidence about this claim (the same rule as
     ``defining_move_spans``). Nothing recorded means nothing carried — the
     caller's behaviour is then byte-identical to the pre-#3416 path.
+
+    #3875 — a move whose extent IS the unit's extent is not a statement
+    about the unit: it is the unit itself. The prompt labels what rides
+    here « from outside the unit above » and arms the #3416 caveat on it,
+    so the unit's own passage was handed back as the document's word about
+    it (measured on 50 recorded states: 12 pairs over 4 documents, 10 units
+    with no other statement). Nothing is lost: the frame (#3428) already
+    hands the passage over under its true label. The rule is the exact
+    coincidence of the two extents. The other geometries keep their
+    statement, each decided on the same measure: a concession CONTAINING
+    the unit (1 pair) is the sentence the fragment was cut from — #3416's
+    own defect; a concession INSIDE the unit's passage (48 pairs) or
+    crossing it (1 pair) stays carried as ``overlap`` — whether a statement
+    inside the unit is the document speaking ABOUT it is another question,
+    named on #3881.
     """
     extent = unit_extent(entry, unit_text)
     if extent is None:
@@ -1321,6 +1336,9 @@ def document_statements_for_unit(
         ):
             continue
         move_end = move_offset + len(quote)
+        if (move_offset, move_end) == extent:
+            # #3875 — the unit is not a statement about itself.
+            continue
         if unit_start < move_end and move_offset < unit_end:
             relation = "overlap"
         elif unit_end <= move_offset <= unit_end + DOCUMENT_STATEMENT_AFTER_UNIT:
