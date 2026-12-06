@@ -25,6 +25,11 @@
 # (#3794 item 91e): 640 -> 628 cited lines, 94 -> 92 files. Same rule
 # as above: the number is written down here in the same commit, so the
 # guard reads the outcome of the rewrite, not a wish.
+# Lowered on 2026-12-06 by the (d) tranche of the gap #3868 measured in
+# `docs/guides/guide_developpeur.md` (#3794 item 91e): 628 -> 623 cited
+# lines, 92 files unchanged. Same rule as above: the number is written down
+# here in the same commit, so the guard reads the outcome of the rewrite,
+# not a wish.
 argumentation_analysis/adapters/README.md	8
 argumentation_analysis/agents/channels/README.md	2
 argumentation_analysis/agents/concrete_agents/README.md	6
@@ -99,7 +104,7 @@ docs/guides/GETTING_STARTED.md	1
 docs/guides/GUIDE_INSTALLATION_ETUDIANTS.md	3
 docs/guides/NATIVE_FAILURES_WATCH.md	1
 docs/guides/WSL_QUALITY_RADAR.md	4
-docs/guides/guide_developpeur.md	8
+docs/guides/guide_developpeur.md	3
 docs/guides/guide_utilisation.md	3
 docs/guides/jpype_e2e_detection_crash.md	1
 docs/guides/mcp_integration_guide_for_students.md	1

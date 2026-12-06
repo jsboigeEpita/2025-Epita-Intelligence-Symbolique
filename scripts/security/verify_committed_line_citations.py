@@ -30,9 +30,11 @@ family: **640 lines over 94 files** -- 14 citations lost their number, on 14
 lines of 4 documents. Lowered on 2026-12-05 by the (d) tranche of the
 ``docs/technical/`` family: **628 lines over 92 files** -- 14 citations lost
 their number, on 12 lines of 5 documents (20 occurrences: six of them write the
-number both in the link text and in its URL). Same rule in all four: the
-number goes only where the citing line already names an identifier defined in
-the cited file.
+number both in the link text and in its URL). Lowered on 2026-12-06 by the (d)
+tranche of the gap #3868 measured in ``docs/guides/guide_developpeur.md``:
+**623 lines over 92 files** -- 8 citations lost their number, on 5 lines of
+that document. Same rule in all five: the number goes only where the citing
+line already names an identifier defined in the cited file.
 
 The rule
 --------
@@ -98,8 +100,10 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # Lowered on 2026-12-04 (#3794 item 91d): 711 after the README family,
 # 651 after the docs/architecture family.
 # Lowered on 2026-12-05 (#3794 item 91e): 640 after the docs/guides family.
+# Lowered on 2026-12-06 (#3794 item 91e): 623 after the gap #3868 measured in
+# ``docs/guides/guide_developpeur.md``.
 # The census never grows past this number.
-CENSUS_CEILING = 628
+CENSUS_CEILING = 623
 
 
 class GuardError(RuntimeError):
