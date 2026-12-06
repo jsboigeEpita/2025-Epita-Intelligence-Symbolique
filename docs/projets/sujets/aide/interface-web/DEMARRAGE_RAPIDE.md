@@ -16,12 +16,12 @@ node --version
 npm --version
 ```
 
-Pour une configuration plus automatisée de votre environnement de développement, notamment pour les dépendances Python et Java, vous pouvez utiliser le script [`setup_project_env.ps1`](../../../../../setup_project_env.ps1:0). Exécutez-le depuis la racine du projet :
+Pour une configuration plus automatisée de votre environnement de développement, notamment pour les dépendances Python et Java, vous pouvez utiliser le script [`setup_project_env.ps1`](../../../../../setup_project_env.ps1). Exécutez-le depuis la racine du projet :
 ```bash
 # Depuis la racine du projet (par exemple, c:/dev/2025-Epita-Intelligence-Symbolique)
 ./setup_project_env.ps1
 ```
-Ce script vous aidera à configurer Conda, le JDK portable et d'autres aspects essentiels. Ce script est crucial pour configurer correctement l'environnement, y compris les aspects liés à Java nécessaires au [Moteur de Raisonnement](../../../../technical/reasoning_engine.md:1) et au [Pont Tweety](../../../../technical/tweety_bridge.md:1). Pour plus de détails sur la gestion de la JVM et la configuration de l'environnement de développement, consultez le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md:1).
+Ce script vous aidera à configurer Conda, le JDK portable et d'autres aspects essentiels. Ce script est crucial pour configurer correctement l'environnement, y compris les aspects liés à Java nécessaires au [Moteur de Raisonnement](../../../../technical/reasoning_engine.md) et au [Pont Tweety](../../../../technical/tweety_bridge.md). Pour plus de détails sur la gestion de la JVM et la configuration de l'environnement de développement, consultez le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md).
 
 **Important :** Si le script `setup_project_env.ps1` a configuré un environnement Conda (par exemple, `epita-env`), assurez-vous de l'activer dans votre terminal avant de poursuivre avec les commandes `pip` et `python` :
 ```bash
@@ -46,7 +46,7 @@ cd services/web_api
 # Installer les dépendances Python
 pip install -r requirements.txt
 ```
-Pour une meilleure gestion des dépendances, il est recommandé d'utiliser un environnement virtuel Python. Le script [`setup_project_env.ps1`](../../../../../setup_project_env.ps1:0) peut vous aider à en configurer un avec Conda, comme mentionné ci-dessus. Si vous préférez un `venv` standard, référez-vous à la section "Problèmes courants".
+Pour une meilleure gestion des dépendances, il est recommandé d'utiliser un environnement virtuel Python. Le script [`setup_project_env.ps1`](../../../../../setup_project_env.ps1) peut vous aider à en configurer un avec Conda, comme mentionné ci-dessus. Si vous préférez un `venv` standard, référez-vous à la section "Problèmes courants".
 
 ```bash
 # Vérifier l'installation (l'API devrait démarrer et s'arrêter rapidement)
@@ -63,7 +63,7 @@ python start_api.py
 # OU méthode alternative (depuis services/web_api/)
 python app.py
 ```
-Pour comprendre le fonctionnement interne de l'API, ses différentes routes et options de configuration, consultez la documentation de l'[API Web](../../../../technical/api_web.md:1) et le guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md:1).
+Pour comprendre le fonctionnement interne de l'API, ses différentes routes et options de configuration, consultez la documentation de l'[API Web](../../../../technical/api_web.md) et le guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md).
 
 #### ☐ 5. Test de l'API
 ```bash
@@ -81,7 +81,7 @@ Vous pouvez également tester l'API de manière plus complète en exécutant le 
 # Assurez-vous que l'API est démarrée et que votre environnement est activé
 python libs/web_api/test_api.py
 ```
-Ce script effectue une série de tests sur les différents points d'accès de l'API. Consultez le fichier `libs/web_api/test_api.py` pour plus de détails. Ce script de test est un bon exemple d'interaction avec les différents *endpoints* décrits dans la documentation de l'[API Web](../../../../technical/api_web.md:1).
+Ce script effectue une série de tests sur les différents points d'accès de l'API. Consultez le fichier `libs/web_api/test_api.py` pour plus de détails. Ce script de test est un bon exemple d'interaction avec les différents *endpoints* décrits dans la documentation de l'[API Web](../../../../technical/api_web.md).
 
 **✅ Résultat attendu :** L'API répond avec un JSON contenant `"success": true` pour le test de santé, et une analyse pour le test d'analyse.
 
@@ -99,7 +99,7 @@ cd interface-web-argumentative
 # Installer les dépendances supplémentaires
 npm install axios
 ```
-Axios est utilisé ici pour simplifier les appels HTTP vers l'API. Pour plus de détails sur la manière dont l'interface communique avec le backend, référez-vous au guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md:1).
+Axios est utilisé ici pour simplifier les appels HTTP vers l'API. Pour plus de détails sur la manière dont l'interface communique avec le backend, référez-vous au guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md).
 
 #### ☐ 7. Configuration CORS (si nécessaire)
 Si vous rencontrez des erreurs CORS, vérifiez la configuration dans `services/web_api/app.py`. Normalement, l'API est déjà configurée pour accepter les requêtes depuis `http://localhost:3000`.
@@ -108,13 +108,13 @@ Si vous rencontrez des erreurs CORS, vérifiez la configuration dans `services/w
 # from flask_cors import CORS
 # CORS(app, origins=["http://localhost:3000"]) # ou une configuration plus permissive pour le développement
 ```
-La gestion CORS est un aspect important de la sécurité et de la communication entre domaines. Plus d'informations sont disponibles dans le guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md:1).
+La gestion CORS est un aspect important de la sécurité et de la communication entre domaines. Plus d'informations sont disponibles dans le guide d'[Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md).
 
 ### Phase 4 : Premier composant (15 min)
 
 #### ☐ 8. Création du service API
 Créez `src/services/api.js` dans votre projet React :
-Ce service encapsule la logique d'appel à l'API. Les *endpoints* `/api/analyze` et `/api/health` sont documentés en détail dans la documentation de l'[API Web](../../../../technical/api_web.md:1). Les options passées à `/api/analyze` (comme `detect_fallacies`) sont également décrites dans cette documentation.
+Ce service encapsule la logique d'appel à l'API. Les *endpoints* `/api/analyze` et `/api/health` sont documentés en détail dans la documentation de l'[API Web](../../../../technical/api_web.md). Les options passées à `/api/analyze` (comme `detect_fallacies`) sont également décrites dans cette documentation.
 ```javascript
 const API_BASE_URL = 'http://localhost:5000';
 
@@ -153,7 +153,7 @@ export const checkAPIHealth = async () => {
 
 #### ☐ 9. Composant de test simple
 Remplacez le contenu de `src/App.js` :
-Cet exemple montre comment appeler le service `api.js` et afficher les résultats. La structure des données retournées par l'API (par exemple, `result.overall_quality`, `result.fallacies`) est définie dans la documentation de l'[API Web](../../../../technical/api_web.md:1).
+Cet exemple montre comment appeler le service `api.js` et afficher les résultats. La structure des données retournées par l'API (par exemple, `result.overall_quality`, `result.fallacies`) est définie dans la documentation de l'[API Web](../../../../technical/api_web.md).
 ```jsx
 import React, { useState, useEffect } from 'react';
 import { analyzeText, checkAPIHealth } from './services/api';
@@ -352,7 +352,7 @@ npm start
 
 **✅ Résultat attendu :** L'interface affiche les résultats d'analyse. Si des sophismes sont détectés par l'API, ils devraient apparaître.
 
-Pour des tests plus automatisés et approfondis de l'API elle-même, vous pouvez réutiliser le script `libs/web_api/test_api.py` mentionné précédemment. Ce script est un outil précieux pour valider le bon fonctionnement de votre backend. Assurez-vous de comprendre son utilisation en consultant la documentation de l'[API Web](../../../../technical/api_web.md:1) et le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md:1) pour les bonnes pratiques de test.
+Pour des tests plus automatisés et approfondis de l'API elle-même, vous pouvez réutiliser le script `libs/web_api/test_api.py` mentionné précédemment. Ce script est un outil précieux pour valider le bon fonctionnement de votre backend. Assurez-vous de comprendre son utilisation en consultant la documentation de l'[API Web](../../../../technical/api_web.md) et le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md) pour les bonnes pratiques de test.
 
 ## 🎯 Objectifs de validation
 
@@ -406,18 +406,18 @@ pip install -r requirements.txt
 # .\venv\Scripts\Activate.ps1 # Windows (PowerShell)
 # pip install -r requirements.txt
 ```
-Consultez le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md:1) pour plus de détails sur la gestion des environnements.
+Consultez le [Guide du Développeur](../../../../../docs/guides/guide_developpeur.md) pour plus de détails sur la gestion des environnements.
 
 ## 📚 Prochaines étapes
 
 Une fois cette checklist terminée, consultez :
 
-1.  **Documentation de l'[API Web (Composant)](../../../../technical/api_web.md:1)** - Description détaillée du composant API, de ses routes et de ses options.
-2.  **[Guide d'Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md:1)** - Comment utiliser et intégrer l'API plus en profondeur.
+1.  **Documentation de l'[API Web (Composant)](../../../../technical/api_web.md)** - Description détaillée du composant API, de ses routes et de ses options.
+2.  **[Guide d'Intégration de l'API Web](../../../../../docs/guides/integration_api_web.md)** - Comment utiliser et intégrer l'API plus en profondeur.
 3.  **[Exemples React avancés](./exemples-react/)** (`./exemples-react/`) - Pour des composants et des fonctionnalités React plus élaborés.
 4.  **[Guide de Troubleshooting général](./TROUBLESHOOTING.md)** (`./TROUBLESHOOTING.md`) - Solutions aux problèmes courants non spécifiques à ce démarrage rapide.
-5.  **[Portail des Guides](../../../../../docs/guides/README.md:1)** - Accès à tous les guides officiels du projet.
-6.  **[Architecture Globale](../../../../../docs/architecture/architecture_globale.md:1)** - Pour comprendre le contexte plus large du système dans lequel s'intègre votre interface.
+5.  **[Portail des Guides](../../../../../docs/guides/README.md)** - Accès à tous les guides officiels du projet.
+6.  **[Architecture Globale](../../../../../docs/architecture/architecture_globale.md)** - Pour comprendre le contexte plus large du système dans lequel s'intègre votre interface.
 
 ## 🎉 Félicitations !
 

@@ -36,6 +36,13 @@ tranche of the gap #3868 measured in ``docs/guides/guide_developpeur.md``:
 that document. Same rule in all five: the number goes only where the citing
 line already names an identifier defined in the cited file.
 
+Lowered on 2026-12-06 by the tranche of #3878: **518 lines over 65 files**.
+The link-URL family -- a link whose URL ends with ``:N`` -- was repaired in
+full: a number inside a link URL is not a line pointer, it is a broken path.
+The 105 cited lines that left the documents were the ones the URL carried;
+the sibling guard ``verify_committed_link_numbers.py`` now reads the same
+documents for the other form of the same defect.
+
 The rule
 --------
 **No living document cites a code file by line number, outside the census of
@@ -102,8 +109,11 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # Lowered on 2026-12-05 (#3794 item 91e): 640 after the docs/guides family.
 # Lowered on 2026-12-06 (#3794 item 91e): 623 after the gap #3868 measured in
 # ``docs/guides/guide_developpeur.md``.
+# Lowered on 2026-12-06 (#3878): 518 after the link-URL family -- a link URL
+# that carries a line number is a broken path, so the number left the URL
+# and the citation with it.
 # The census never grows past this number.
-CENSUS_CEILING = 623
+CENSUS_CEILING = 518
 
 
 class GuardError(RuntimeError):

@@ -1,8 +1,8 @@
 # 🔧 Guide de Dépannage - Interface Web d'Analyse Argumentative
 
 **Note Importante :** Ce guide de dépannage est un complément aux documentations principales du projet. Pour une compréhension approfondie de l'architecture, des composants et des procédures de développement, veuillez consulter :
-*   Le portail des guides : [`docs/guides/README.md`](../../../../guides/README.md:1)
-*   La documentation d'architecture globale : [`docs/architecture/architecture_globale.md`](../../../../architecture/architecture_globale.md:1)
+*   Le portail des guides : [`docs/guides/README.md`](../../../../guides/README.md)
+*   La documentation d'architecture globale : [`docs/architecture/architecture_globale.md`](../../../../architecture/architecture_globale.md)
 *   La documentation des composants : [`docs/composants/`](../../../../technical/)
 
 ## 📋 Table des matières
@@ -18,7 +18,7 @@
 
 ## Problèmes de démarrage de l'API
 
-Avant de diagnostiquer les problèmes de démarrage, assurez-vous d'avoir suivi les étapes d'installation et de configuration décrites dans le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1) et le guide d'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md:1).
+Avant de diagnostiquer les problèmes de démarrage, assurez-vous d'avoir suivi les étapes d'installation et de configuration décrites dans le [`Guide du Développeur`](../../../../guides/guide_developpeur.md) et le guide d'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md).
 
 ### ❌ Erreur : "ModuleNotFoundError: No module named 'flask'"
 
@@ -96,7 +96,7 @@ python start_api.py --port 8080
 
 ## Erreurs de connexion
 
-Ces erreurs surviennent lorsque l'interface utilisateur (ex: React) ne parvient pas à communiquer avec l'API backend. Consultez également le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1) et la documentation sur l'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md:1).
+Ces erreurs surviennent lorsque l'interface utilisateur (ex: React) ne parvient pas à communiquer avec l'API backend. Consultez également le [`Guide du Développeur`](../../../../guides/guide_developpeur.md) et la documentation sur l'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md).
 
 ### ❌ Erreur : "Connection refused" ou "Network Error"
 
@@ -127,7 +127,7 @@ netstat -an | grep :5000
    // Exemple : s'assurer que l'URL et le port correspondent à ceux de l'API
    const API_URL = 'http://localhost:5000'; // ou le port que vous utilisez
    ```
-   Consultez la documentation de l'[`API Web`](../../../../technical/api_web.md:1) pour les détails des endpoints.
+   Consultez la documentation de l'[`API Web`](../../../../technical/api_web.md) pour les détails des endpoints.
 
 3. **Vérifier le firewall**
    Assurez-vous que votre pare-feu autorise les connexions sur le port utilisé par l'API.
@@ -138,7 +138,7 @@ netstat -an | grep :5000
    sudo ufw status
    ```
 4. **Problèmes de communication inter-agents ?**
-   Si l'erreur semble plus complexe et pourrait impliquer la communication entre agents (si l'API agit comme un agent ou interagit avec d'autres), consultez la section sur le [`MessageMiddleware` dans la documentation d'architecture](../../../../architecture/communication_agents.md:10).
+   Si l'erreur semble plus complexe et pourrait impliquer la communication entre agents (si l'API agit comme un agent ou interagit avec d'autres), consultez la section sur le [`MessageMiddleware` dans la documentation d'architecture](../../../../architecture/communication_agents.md).
 
 ### ❌ Erreur : "Timeout" ou requêtes très lentes
 
@@ -185,7 +185,7 @@ curl -w "@curl-format.txt" -o /dev/null -s http://localhost:5000/api/health
 ## Problèmes CORS
 
 Les problèmes CORS (Cross-Origin Resource Sharing) sont fréquents en développement web lorsque l'interface utilisateur et l'API sont sur des "origines" différentes (ports ou domaines).
-Voir aussi le guide d'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md:1) pour la configuration CORS.
+Voir aussi le guide d'[`Intégration de l'API Web`](../../../../guides/integration_api_web.md) pour la configuration CORS.
 
 ### ❌ Erreur : "Access to fetch at '...' from origin '...' has been blocked by CORS policy"
 
@@ -263,7 +263,7 @@ def handle_preflight():
 
 ## Erreurs de dépendances
 
-Consultez le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1) et la documentation sur la [`Structure du Projet`](../../../../technical/structure_projet.md:1) pour comprendre comment les modules sont organisés.
+Consultez le [`Guide du Développeur`](../../../../guides/guide_developpeur.md) et la documentation sur la [`Structure du Projet`](../../../../technical/structure_projet.md) pour comprendre comment les modules sont organisés.
 
 ### ❌ Erreur : "No module named 'argumentation_analysis'"
 
@@ -303,8 +303,8 @@ pip install -e .
    ```bash
    python start_api.py --debug
    ```
-3. **Installer les dépendances manquantes :** Si des dépendances spécifiques sont nécessaires pour ces modules (ex: bibliothèques C++, modèles de ML lourds), assurez-vous qu'elles sont installées conformément au [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1).
-4. **Consulter la documentation des composants** comme [`Agents Spécialistes`](../../../../technical/agents_specialistes.md:1) ou [`Moteur de Raisonnement`](../../../../technical/reasoning_engine.md:1) pour comprendre les capacités attendues.
+3. **Installer les dépendances manquantes :** Si des dépendances spécifiques sont nécessaires pour ces modules (ex: bibliothèques C++, modèles de ML lourds), assurez-vous qu'elles sont installées conformément au [`Guide du Développeur`](../../../../guides/guide_developpeur.md).
+4. **Consulter la documentation des composants** comme [`Agents Spécialistes`](../../../../technical/agents_specialistes.md) ou [`Moteur de Raisonnement`](../../../../technical/reasoning_engine.md) pour comprendre les capacités attendues.
 
 ### ❌ Erreur : Conflits de versions de dépendances
 
@@ -387,7 +387,7 @@ Vérifiez attentivement les chemins relatifs et absolus dans vos instructions `i
 
 ## Erreurs d'analyse
 
-Ces erreurs proviennent de l'API lorsqu'elle traite une requête d'analyse. Consultez la documentation de l'[`API Web`](../../../../technical/api_web.md:1) pour les formats de requête et de réponse attendus.
+Ces erreurs proviennent de l'API lorsqu'elle traite une requête d'analyse. Consultez la documentation de l'[`API Web`](../../../../technical/api_web.md) pour les formats de requête et de réponse attendus.
 
 ### ❌ Erreur : "Données invalides" (souvent une réponse HTTP 400 Bad Request)
 
@@ -412,7 +412,7 @@ console.log('Données envoyées à /api/analyze:', JSON.stringify(requestData, n
 **Solutions :**
 1. **Vérifier que le champ `text` n'est pas vide ou manquant.**
 2. **Vérifier que le corps de la requête est un JSON valide.**
-3. **Vérifier que les champs et les types de données correspondent à ce qui est attendu par l'API** (voir la documentation de l'[`API Web`](../../../../technical/api_web.md:1)).
+3. **Vérifier que les champs et les types de données correspondent à ce qui est attendu par l'API** (voir la documentation de l'[`API Web`](../../../../technical/api_web.md)).
 4. **Vérifier les `options` d'analyse :** Assurez-vous que les options envoyées sont valides et correctement formatées.
 
 ### ❌ Erreur : "Erreur interne du serveur" (souvent une réponse HTTP 500 Internal Server Error)
@@ -463,7 +463,7 @@ Measure-Command { Invoke-RestMethod -Uri http://localhost:5000/api/analyze -Meth
    ```
 3. **Redémarrer l'API :** Parfois, cela peut aider si des ressources sont bloquées.
 4. **Vérifier les logs de l'API en mode debug** pour voir si une étape spécifique de l'analyse prend beaucoup de temps.
-5. **Consulter la documentation des composants** (ex: [`Moteur de Raisonnement`](../../../../technical/reasoning_engine.md:1)) pour comprendre les implications de performance de certaines fonctionnalités.
+5. **Consulter la documentation des composants** (ex: [`Moteur de Raisonnement`](../../../../technical/reasoning_engine.md)) pour comprendre les implications de performance de certaines fonctionnalités.
 
 ### ❌ Interface React lente ou peu réactive
 
@@ -492,7 +492,7 @@ Measure-Command { Invoke-RestMethod -Uri http://localhost:5000/api/analyze -Meth
 
 ## Outils de diagnostic
 
-Avant d'utiliser les outils de diagnostic spécifiques, assurez-vous que votre environnement de projet est correctement configuré et activé. Exécutez le script [`activate_project_env.ps1`](../../../../../activate_project_env.ps1) (ou son équivalent pour votre OS) pour initialiser ou vérifier votre environnement Conda/Python, les dépendances, et d'autres configurations cruciales, comme décrit dans le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1).
+Avant d'utiliser les outils de diagnostic spécifiques, assurez-vous que votre environnement de projet est correctement configuré et activé. Exécutez le script [`activate_project_env.ps1`](../../../../../activate_project_env.ps1) (ou son équivalent pour votre OS) pour initialiser ou vérifier votre environnement Conda/Python, les dépendances, et d'autres configurations cruciales, comme décrit dans le [`Guide du Développeur`](../../../../guides/guide_developpeur.md).
 
 ### 🔍 Script de diagnostic automatique de l'API
 
@@ -619,7 +619,7 @@ python diagnostic.py 2>&1 | tee diagnostic_api.log
 ### 🧪 Script de test complet de l'API
 
 Pour un ensemble de tests plus exhaustifs couvrant plusieurs endpoints de l'API (health check, analyse, validation, etc.) avec des charges utiles prédéfinies, utilisez le script `libs/web_api/test_api.py` (le chemin peut varier, vérifiez sa localisation actuelle dans le projet). Ce script est généralement plus détaillé que le diagnostic rapide.
-Consultez le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1) pour des instructions sur l'exécution des suites de tests complètes.
+Consultez le [`Guide du Développeur`](../../../../guides/guide_developpeur.md) pour des instructions sur l'exécution des suites de tests complètes.
 
 ```bash
 # Exemple de commande pour lancer les tests de l'API (adaptez le chemin si nécessaire)
@@ -657,7 +657,7 @@ curl http://localhost:5000/api/endpoints
 
 ### Avant de demander de l'aide
 
-1. ✅ **Consultez ce guide et les autres documentations** (notamment le [`Portail des Guides`](../../../../guides/README.md:1) et le [`Guide du Développeur`](../../../../guides/guide_developpeur.md:1)).
+1. ✅ **Consultez ce guide et les autres documentations** (notamment le [`Portail des Guides`](../../../../guides/README.md) et le [`Guide du Développeur`](../../../../guides/guide_developpeur.md)).
 2. ✅ Exécutez le script de diagnostic de l'API (si disponible et applicable).
 3. ✅ Vérifiez attentivement les logs de l'API (en mode debug) et de votre application React.
 4. ✅ Essayez de reproduire le problème avec des données ou des étapes minimales.

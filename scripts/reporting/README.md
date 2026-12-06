@@ -1,7 +1,7 @@
 # Scripts de Reporting
 
 Ce répertoire contient des scripts utilisés pour générer divers rapports et visualisations concernant le projet.
-Il contient également des README spécifiques à certains rapports, comme [`README_compare_rhetorical_agents.md`](scripts/reporting/README_compare_rhetorical_agents.md:1).
+Il contient également des README spécifiques à certains rapports, comme [`README_compare_rhetorical_agents.md`](scripts/reporting/README_compare_rhetorical_agents.md).
 
 ## Scripts
 

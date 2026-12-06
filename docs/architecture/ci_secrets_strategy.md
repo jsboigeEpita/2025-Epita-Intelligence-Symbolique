@@ -52,8 +52,8 @@ Suite à la réussite de D-CI-04 (tolérance `.env`) et D-CI-01 (gestion conditi
 | `AZURE_OPENAI_DEPLOYMENT_NAME` | Azure OpenAI | - (lié au précédent) | 🟡 Moyen | 🟢 Faible | **P3** |
 
 **Analyse :**
-- **OpenRouter** : Alternative économique à OpenAI, 1 seul test concerné ([`test_api_connectivity.py:16`](../../tests/integration/test_api_connectivity.py:16))
-- **Azure OpenAI** : Nécessite 3 secrets + abonnement Azure, 1 seul test concerné ([`test_modal_logic_agent_authentic.py:70`](../../tests/agents/core/logic/test_modal_logic_agent_authentic.py:70))
+- **OpenRouter** : Alternative économique à OpenAI, 1 seul test concerné ([`test_api_connectivity.py`](../../tests/integration/test_api_connectivity.py))
+- **Azure OpenAI** : Nécessite 3 secrets + abonnement Azure, 1 seul test concerné ([`test_modal_logic_agent_authentic.py`](../../tests/agents/core/logic/test_modal_logic_agent_authentic.py))
 
 ##### B. Services Infrastructure
 
@@ -63,7 +63,7 @@ Suite à la réussite de D-CI-04 (tolérance `.env`) et D-CI-01 (gestion conditi
 | `TIKA_SERVER_TIMEOUT` | Apache Tika | - | 🔵 Très faible | 🟢 Faible | **P5** |
 
 **Analyse :**
-- **Tika** : Utilisé dans [`test_utils.py:155`](../../tests/ui/test_utils.py:155) pour tests UI
+- **Tika** : Utilisé dans [`test_utils.py`](../../tests/ui/test_utils.py) pour tests UI
 - Impact limité : Seulement 1 test de parsing de documents
 - **Recommandation :** Ne PAS ajouter (peu de valeur, facilement mockable)
 
@@ -144,7 +144,7 @@ Suite à la réussite de D-CI-04 (tolérance `.env`) et D-CI-01 (gestion conditi
 ##### 2.1. `OPENROUTER_API_KEY` (Si justifié)
 
 **Justification :**
-- ✅ **Usage identifié** : [`tests/integration/test_api_connectivity.py`](../../tests/integration/test_api_connectivity.py:16)
+- ✅ **Usage identifié** : [`tests/integration/test_api_connectivity.py`](../../tests/integration/test_api_connectivity.py)
 - ✅ **Coût maîtrisé** : Pay-per-use, ~$0.15 per 1M tokens (équivalent gpt-4o-mini)
 - ✅ **Valeur** : Teste la compatibilité multi-providers (robustesse)
 - ⚠️ **Limitation** : 1 seul test actuellement concerné
@@ -602,7 +602,7 @@ gh run list --workflow=ci.yml --limit=1
 
 #### Pattern 1 : Gestion Gracieuse de l'Absence de Configuration
 
-**Découverte dans :** [`argumentation_analysis/core/environment.py:59-82`](../../argumentation_analysis/core/environment.py:59-82)
+**Découverte dans :** [`argumentation_analysis/core/environment.py`](../../argumentation_analysis/core/environment.py)
 
 **Principe :**
 ```python
@@ -625,7 +625,7 @@ except Exception as e:
 
 #### Pattern 2 : Tests Conditionnels avec Skipif
 
-**Découverte dans :** Multiples tests ([`test_authentic_components.py:52`](../../tests/integration/test_authentic_components.py:52), [`test_llm_service.py:86`](../../tests/unit/argumentation_analysis/test_llm_service.py:86))
+**Découverte dans :** Multiples tests ([`test_authentic_components.py`](../../tests/integration/triage/test_authentic_components.py), [`test_llm_service.py`](../../tests/unit/argumentation_analysis/test_llm_service.py))
 
 **Pattern établi :**
 ```python
@@ -694,7 +694,7 @@ else:
 
 #### Source 1 : Documentation Interne
 
-**[`docs/guides/authenticity_validation_guide.md:357-359`](../../docs/guides/authenticity_validation_guide.md:357-359)**
+**[`docs/guides/authenticity_validation_guide.md`](../../docs/guides/authenticity_validation_guide.md)**
 
 ```bash
 # Variables d'environnement (recommandé)
@@ -707,7 +707,7 @@ export OPENAI_API_KEY="sk-proj-..."
 
 #### Source 2 : Tests d'Intégration
 
-**[`tests/integration/README.md:125-127`](../../tests/integration/README.md:125-127)**
+**[`tests/integration/README.md`](../../tests/integration/README.md)**
 
 ```bash
 # Avec clé OpenAI configurée (tests complets)

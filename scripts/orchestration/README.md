@@ -1,7 +1,7 @@
 # Scripts d'exécution
 
 Ce répertoire contient les scripts d'exécution des fonctionnalités principales et des workflows complets du projet d'analyse argumentative.
-Il contient également des README spécifiques à certaines analyses, comme [`README_rhetorical_analysis.md`](scripts/execution/README_rhetorical_analysis.md:1).
+Il contient également des README spécifiques à certaines analyses, comme [`README_rhetorical_analysis.md`](scripts/execution/README_rhetorical_analysis.md).
 
 ## Scripts disponibles
 

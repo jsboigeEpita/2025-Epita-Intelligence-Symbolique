@@ -84,7 +84,7 @@ flowchart TD
 - [`argumentation_analysis.agents.core.informal.informal_agent`](../../argumentation_analysis/agents/core/informal/informal_agent.py)
 - [`argumentation_analysis.agents.core.extract.extract_agent`](../../argumentation_analysis/agents/core/extract/extract_agent.py)
 - [`argumentation_analysis.agents.core.oracle.oracle_base_agent`](../../argumentation_analysis/agents/core/oracle/oracle_base_agent.py)
-- [`argumentation_analysis.agents.core.pm.pm_agent`](../../argumentation_analysis/agents/core/pm/pm_agent.py)
+- `argumentation_analysis.agents.core.pm.pm_agent` — retiré en #2699 ; le paquet `pm` héberge aujourd'hui [`argumentation_analysis.agents.core.pm.sherlock_enquete_agent`](../../argumentation_analysis/agents/core/pm/sherlock_enquete_agent.py)
 
 ### **Tests de Validation**
 - [`tests.unit.argumentation_analysis.test_llm_service`](../../tests/unit/argumentation_analysis/test_llm_service.py)

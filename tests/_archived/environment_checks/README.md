@@ -10,11 +10,11 @@ L'objectif principal est de valider que l'environnement d'exécution est sain av
 
 ## Fichiers de Test
 
-- **[`test_core_dependencies.py`](test_core_dependencies.py:1)**: Ce test s'assure que toutes les bibliothèques tierces essentielles (comme `jpype`, `numpy`, `torch`, `transformers`, `semantic_kernel`, etc.) peuvent être importées sans erreur. Il est paramétré pour couvrir une liste exhaustive de dépendances.
+- **[`test_core_dependencies.py`](test_core_dependencies.py)**: Ce test s'assure que toutes les bibliothèques tierces essentielles (comme `jpype`, `numpy`, `torch`, `transformers`, `semantic_kernel`, etc.) peuvent être importées sans erreur. Il est paramétré pour couvrir une liste exhaustive de dépendances.
 
-- **[`test_project_module_imports.py`](test_project_module_imports.py:1)**: Ce test tente d'importer une liste de modules clés du projet `argumentation_analysis`. Un succès à ce test indique que le `PYTHONPATH` est correctement configuré pour que les modules internes puissent se trouver les uns les autres.
+- **[`test_project_module_imports.py`](test_project_module_imports.py)**: Ce test tente d'importer une liste de modules clés du projet `argumentation_analysis`. Un succès à ce test indique que le `PYTHONPATH` est correctement configuré pour que les modules internes puissent se trouver les uns les autres.
 
-- **[`test_pythonpath.py`](test_pythonpath.py:1)**: Il s'agit plus d'un script de diagnostic que d'un test formel. Il affiche le contenu actuel de `sys.path` (le `PYTHONPATH`) et tente d'importer le module racine du projet. Il est utile pour le débogage manuel des problèmes de chemin.
+- **[`test_pythonpath.py`](test_pythonpath.py)**: Il s'agit plus d'un script de diagnostic que d'un test formel. Il affiche le contenu actuel de `sys.path` (le `PYTHONPATH`) et tente d'importer le module racine du projet. Il est utile pour le débogage manuel des problèmes de chemin.
 
 ## Utilisation
 

@@ -84,7 +84,7 @@ Le système d'agents logiques est composé des éléments suivants:
 1. **`BaseLogicAgent`**: Classe abstraite **unifiée** ([`argumentation_analysis/agents/core/abc/agent_bases.py`](../../argumentation_analysis/agents/core/abc/agent_bases.py)) définissant l'interface commune à tous les agents logiques. Suite à un refactoring, elle intègre désormais à la fois les capacités de raisonnement formel et la logique d'orchestration de tâches (précédemment dans `AbstractLogicAgent`, qui a été supprimé).
 2. **Agents spécifiques**: Implémentations concrètes héritant de `BaseLogicAgent`:
    - [`PropositionalLogicAgent`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py): Pour la logique propositionnelle
-   - [`FirstOrderLogicAgent`](../../argumentation_analysis/agents/core/logic/fol_logic_agent.py:131): Pour la logique du premier ordre
+   - [`FirstOrderLogicAgent`](../../argumentation_analysis/agents/core/logic/fol_logic_agent.py): Pour la logique du premier ordre
    - [`ModalLogicAgent`](../../argumentation_analysis/agents/core/logic/modal_logic_agent.py): Pour la logique modale
 3. **`LogicAgentFactory`**: Factory ([`argumentation_analysis/agents/core/logic/logic_factory.py`](../../argumentation_analysis/agents/core/logic/logic_factory.py)) pour créer les agents appropriés selon le type de logique.
 4. **`BeliefSet`**: Représentation des ensembles de croyances ([`argumentation_analysis/agents/core/logic/belief_set.py`](../../argumentation_analysis/agents/core/logic/belief_set.py)).

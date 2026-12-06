@@ -8,12 +8,12 @@ Ce document cartographie l'architecture et les composants de la démonstration E
 
 ### 2.1. Orchestrateur de Validation
 
-- **Script**: [`examples/03_demos_overflow/validation/validation_complete_epita.py`](../../examples/03_demos_overflow/validation/validation_complete_epita.py:0)
+- **Script**: [`examples/03_demos_overflow/validation/validation_complete_epita.py`](../../examples/03_demos_overflow/validation/validation_complete_epita.py)
 - **Rôle**: Ce script est le point d'entrée pour lancer une validation complète et rigoureuse de la démonstration. Il exécute une série de tests, collecte des métriques et génère des rapports de certification.
 
 ### 2.2. Script de Démonstration
 
-- **Script**: [`examples/scripts_demonstration/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py:0)
+- **Script**: [`examples/scripts_demonstration/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py)
 - **Rôle**: C'est le cœur de la démo. Il met en scène des scénarios d'analyse, invoque les agents d'argumentation et affiche les résultats.
 
 ## 3. Modules et Dépendances
@@ -34,9 +34,9 @@ Ce document cartographie l'architecture et les composants de la démonstration E
 
 ## 4. Flux d'Exécution
 
-1.  L'utilisateur lance [`examples/03_demos_overflow/validation/validation_complete_epita.py`](../../examples/03_demos_overflow/validation/validation_complete_epita.py:0) avec des paramètres optionnels (mode, complexité).
+1.  L'utilisateur lance [`examples/03_demos_overflow/validation/validation_complete_epita.py`](../../examples/03_demos_overflow/validation/validation_complete_epita.py) avec des paramètres optionnels (mode, complexité).
 2.  Le script configure l'environnement et les chemins nécessaires.
-3.  Il exécute le script [`examples/scripts_demonstration/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py:0) avec différents arguments pour tester sa robustesse.
+3.  Il exécute le script [`examples/scripts_demonstration/demonstration_epita.py`](../../examples/02_core_system_demos/scripts_demonstration/demonstration_epita.py) avec différents arguments pour tester sa robustesse.
 4.  Il valide l'importation et la syntaxe des modules dans [`examples/scripts_demonstration/modules/`](../../examples/02_core_system_demos/scripts_demonstration/modules/).
 5.  Des tests synthétiques peuvent être générés et soumis aux agents d'analyse pour évaluer leur précision.
 6.  Les résultats, les temps d'exécution et les scores d'authenticité sont collectés.

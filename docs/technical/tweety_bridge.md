@@ -9,7 +9,7 @@ Ce document décrit le composant `TweetyBridge`, situé dans [`argumentation_ana
 Le `TweetyBridge` a pour objectifs principaux de :
 *   Encapsuler la complexité de l'interaction avec la JVM et les bibliothèques Java via `jpype`.
 *   Fournir une API Python claire pour accéder aux fonctionnalités de Tweety.
-*   Gérer l'initialisation de la JVM et le chargement des classes Tweety nécessaires (en s'appuyant sur [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py:1)).
+*   Gérer l'initialisation de la JVM et le chargement des classes Tweety nécessaires (en s'appuyant sur [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py)).
 *   Permettre le parsing de formules et de bases de croyances pour différentes logiques.
 *   Exécuter des requêtes logiques (inférence, validation) en utilisant les raisonneurs de Tweety.
 *   Convertir les types de données entre Python et Java.
@@ -17,7 +17,7 @@ Le `TweetyBridge` a pour objectifs principaux de :
 ## 3. Architecture et Composants Clés
 
 ### 3.1. Initialisation de la JVM
-Le `TweetyBridge` s'assure que la JVM est démarrée et correctement configurée avec les JARs de Tweety. Il utilise les fonctions de [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py:1) pour cela.
+Le `TweetyBridge` s'assure que la JVM est démarrée et correctement configurée avec les JARs de Tweety. Il utilise les fonctions de [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py) pour cela.
 
 ### 3.2. Chargement des Classes Tweety
 Lors de son initialisation, le pont charge dynamiquement les classes Java requises de TweetyProject pour :
@@ -61,7 +61,7 @@ Le pont utilise des méthodes internes (préfixées par `_parse_...` et `_execut
 ## 5. Interaction avec d'Autres Composants
 
 *   **Agent de Logique / `PropositionalLogicAgent` :** Ces agents utilisent le `TweetyBridge` pour effectuer des analyses logiques formelles. (Voir [`docs/composants/reasoning_engine.md`](./reasoning_engine.md)).
-*   **`jvm_setup.py` :** Le `TweetyBridge` s'appuie sur [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py:1) pour la gestion de bas niveau de la JVM.
+*   **`jvm_setup.py` :** Le `TweetyBridge` s'appuie sur [`argumentation_analysis/core/jvm_setup.py`](../../argumentation_analysis/core/jvm_setup.py) pour la gestion de bas niveau de la JVM.
 
 ## 6. Syntaxe des Formules et Ensembles de Croyances
 
