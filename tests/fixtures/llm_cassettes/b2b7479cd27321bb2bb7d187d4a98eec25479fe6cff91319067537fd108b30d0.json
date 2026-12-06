@@ -1,0 +1,36 @@
+{
+  "key": "b2b7479cd27321bb2bb7d187d4a98eec25479fe6cff91319067537fd108b30d0",
+  "value": {
+    "id": "msg_011ChkkpDaas1ebNe1H43m3s",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » (terme de théorie de l'argumentation, sans explication accessible) et « homme de paille » (terme d'argumentation, non expliqué dans le texte).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573070,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 511,
+      "prompt_tokens": 588,
+      "total_tokens": 1099,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

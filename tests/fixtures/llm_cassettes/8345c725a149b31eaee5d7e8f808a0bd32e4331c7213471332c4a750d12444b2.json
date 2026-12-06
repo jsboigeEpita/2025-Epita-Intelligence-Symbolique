@@ -1,0 +1,36 @@
+{
+  "key": "8345c725a149b31eaee5d7e8f808a0bd32e4331c7213471332c4a750d12444b2",
+  "value": {
+    "id": "msg_011ChkmyM7PGL9twXXGZNPWD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore du pronom « Elle » (« Elle sert de dissuasion contre les crimes les plus graves »), sans antécédent explicite. Le texte ne nomme pas la peine, qui est probablement la peine capitale. Verdict d'opacité : résolvable_contexte. L'obstacle est donc résolvable par le contexte et le sens reste globalement accessible, ce qui correspond à une clarté partielle (0.5). L'étape 1 qualifie l'anaphore de non résolvable, mais le verdict de l'étape 2 prévaut pour le scoring.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573980,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 529,
+      "prompt_tokens": 431,
+      "total_tokens": 960,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

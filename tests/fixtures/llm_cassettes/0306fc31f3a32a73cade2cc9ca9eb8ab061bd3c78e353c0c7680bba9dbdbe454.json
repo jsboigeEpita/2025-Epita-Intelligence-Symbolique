@@ -1,0 +1,36 @@
+{
+  "key": "0306fc31f3a32a73cade2cc9ca9eb8ab061bd3c78e353c0c7680bba9dbdbe454",
+  "value": {
+    "id": "msg_011ChkksPkMNLcd7WxiGey3S",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement attaque la position selon laquelle l'opposition proposerait de supprimer les retraites, alors que celle-ci ne propose que de les réformer différemment (homme de paille).\", \"main_thesis\": \"L'opposition soutient que la critique gouvernementale vise une position qu'elle ne défend pas : elle ne propose pas de supprimer les retraites, seulement de les réformer autrement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573113,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 572,
+      "prompt_tokens": 611,
+      "total_tokens": 1183,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

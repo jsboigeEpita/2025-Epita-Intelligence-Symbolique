@@ -1,0 +1,36 @@
+{
+  "key": "90a8a788b3396ec1a1a3a68164cd38007f3ecf69d4436ae29f81eb75a5731b48",
+  "value": {
+    "id": "msg_011Chkmzm834rDsU4271nZiH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine de mort coûte souvent plus cher que l'emprisonnement à vie, en raison du coût des appels et des procédures.\", \"digressions\": \"« Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » (argument moral sur l'irréversibilité, qui ne soutient pas la thèse économique)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574000,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 697,
+      "prompt_tokens": 415,
+      "total_tokens": 1112,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

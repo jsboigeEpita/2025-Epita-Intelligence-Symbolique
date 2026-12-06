@@ -1,0 +1,36 @@
+{
+  "key": "088c7b6b263807b4cab77f1577347802d76e7881941ec073c8a97622c9483ff1",
+  "value": {
+    "id": "msg_011ChkmuXsBNEobn4Yhp3XKe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Ceux qui affirment que les vaccins sont dangereux ignorent les décennies de recherche clinique » ; conclusion « L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fond ». Verdict de structure : saut_logique. La prémisse porte sur les affirmations de dangerosité des vaccins, tandis que la conclusion porte sur l'allégation de dissimulation d'effets secondaires par l'industrie pharmaceutique. Ces deux thèses ne sont pas identiques, et la prémisse ne permet pas d'établir la conclusion. Il n'y a donc pas d'inférence démontrée : saut logique net.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573928,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 490,
+      "prompt_tokens": 444,
+      "total_tokens": 934,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

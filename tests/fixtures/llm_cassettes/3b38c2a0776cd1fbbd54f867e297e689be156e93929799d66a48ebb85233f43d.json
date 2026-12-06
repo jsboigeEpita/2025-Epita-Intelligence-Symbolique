@@ -1,0 +1,36 @@
+{
+  "key": "3b38c2a0776cd1fbbd54f867e297e689be156e93929799d66a48ebb85233f43d",
+  "value": {
+    "id": "msg_011ChkmtTSkCbEqgZy8Q8RQX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réfutation qualifie la position de théorie du complot sans fournir de preuve sur la dissimulation des effets secondaires, puis change de sujet pour parler de l'immunité collective, ce qui ne répond pas à l'affirmation qu'on cache ces effets.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573914,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 436,
+      "prompt_tokens": 592,
+      "total_tokens": 1028,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "a4e0ba62710119e2b95c8c76b96841deabaa52e3f9a9d05eda995595842aa46e",
+  "value": {
+    "id": "msg_011Chkn8BD53nyBmCkSnh3JN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (unanimité des modèles prédictifs sur l'impact des activités humaines) est répété en substance dans l'argument : la phrase « Les modèles prédictifs sont unanimes sur l'impact des activités humaines » apparaît à la fois dans la phrase d'ouverture et dans le troisième segment. La phrase d'ouverture reprend aussi le point 2 (le consensus sert d'appui à la responsabilité humaine), ce qui duplique le même contenu.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574101,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 765,
+      "prompt_tokens": 696,
+      "total_tokens": 1461,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

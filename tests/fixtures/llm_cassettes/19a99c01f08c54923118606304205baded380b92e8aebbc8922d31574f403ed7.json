@@ -1,7 +1,7 @@
 {
   "key": "19a99c01f08c54923118606304205baded380b92e8aebbc8922d31574f403ed7",
   "value": {
-    "id": "msg_011ChbUXDfvpJfXtbjk1pu9F",
+    "id": "msg_011ChkkyxeS1AzQGYEFD2kEn",
     "choices": [
       {
         "finish_reason": "stop",
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796149528,
+    "created": 1796573201,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 323,
+      "completion_tokens": 279,
       "prompt_tokens": 277,
-      "total_tokens": 600,
+      "total_tokens": 556,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

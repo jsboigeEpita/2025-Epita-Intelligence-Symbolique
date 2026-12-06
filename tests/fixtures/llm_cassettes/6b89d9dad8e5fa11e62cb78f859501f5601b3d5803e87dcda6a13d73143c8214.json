@@ -1,0 +1,36 @@
+{
+  "key": "6b89d9dad8e5fa11e62cb78f859501f5601b3d5803e87dcda6a13d73143c8214",
+  "value": {
+    "id": "msg_011ChkksE8u7PY1zpzFp1sRN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement attaque une position que ses adversaires n'ont pas défendue (personne n'a proposé de supprimer les retraites, seulement de les réformer). Digression localisée : critique des chiffres du ministre des finances (déficit de 2,3 % du PIB d'ici 2030 fondé sur une hypothèse de croissance optimiste de 1,8 % par an), qui porte sur la validité des projections budgétaires sans toucher directement à la thèse. L'ensemble reste globalement centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 453,
+      "prompt_tokens": 481,
+      "total_tokens": 934,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

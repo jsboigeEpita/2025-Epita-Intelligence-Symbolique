@@ -1,0 +1,36 @@
+{
+  "key": "df4d6119d5f4114aca365f1216147c2426ea7c99baa8ab5072b179922d191830",
+  "value": {
+    "id": "msg_011ChkkrnDvW5EjSAeZ9P4pk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le Premier ministre affirme que la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite (argument de comparaison) ; (2) cet argument est critiqué comme un argument d'autorité qui ignore les différences entre pays. Le second point porte une évaluation logique de la validité du premier, et n'en reprend pas le contenu. Aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573104,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 340,
+      "prompt_tokens": 430,
+      "total_tokens": 770,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

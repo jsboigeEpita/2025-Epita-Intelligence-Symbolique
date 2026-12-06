@@ -1,0 +1,36 @@
+{
+  "key": "94e05ff2d892d2afce1f1f8b23d268e22915bd064f7736090edb1fbf423fede7",
+  "value": {
+    "id": "msg_011ChkkqzhF8gyLDgAk3W3tH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le gouvernement affirme que travailler plus longtemps est « dans l'ordre des choses ». Verdict d'engagement : engagement_réel, la réfutation s'attaque effectivement à cette thèse adverse et ne se contente pas de la mentionner.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573093,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 262,
+      "prompt_tokens": 403,
+      "total_tokens": 665,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

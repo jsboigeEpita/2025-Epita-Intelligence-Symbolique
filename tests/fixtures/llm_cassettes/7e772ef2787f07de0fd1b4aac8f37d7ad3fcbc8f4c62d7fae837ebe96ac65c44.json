@@ -1,0 +1,36 @@
+{
+  "key": "7e772ef2787f07de0fd1b4aac8f37d7ad3fcbc8f4c62d7fae837ebe96ac65c44",
+  "value": {
+    "id": "msg_011ChkmJSkNu6T9w5aCkZo5V",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : organiser un tournoi inter-villes avec buffet et prix pour 2000 euros afin d'augmenter la visibilité du club (Option A). Digression localisée : présentation de l'Option B (investir les 2000 euros en matériel pédagogique et échiquiers neufs), alternative concurrente qui ne sert pas la thèse, et mention de « trois options divergentes » (passage tronqué dans l'entrée). L'ensemble du raisonnement reste centré sur la thèse, la digression étant localisée et mineure.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573452,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 487,
+      "prompt_tokens": 469,
+      "total_tokens": 956,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

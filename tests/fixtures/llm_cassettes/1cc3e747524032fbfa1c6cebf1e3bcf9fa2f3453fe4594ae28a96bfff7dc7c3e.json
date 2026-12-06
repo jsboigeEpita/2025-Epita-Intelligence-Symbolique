@@ -1,0 +1,36 @@
+{
+  "key": "1cc3e747524032fbfa1c6cebf1e3bcf9fa2f3453fe4594ae28a96bfff7dc7c3e",
+  "value": {
+    "id": "msg_011ChkkzxDAaedqTCP4JgDtN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le soleil brille, constat factuel sur la lumière ; (2) il fait beau, évaluation du temps. Aucune reprise en substance. Le lien entre les deux est logique mais n'implique pas de répétition, donc aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573214,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 269,
+      "prompt_tokens": 385,
+      "total_tokens": 654,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

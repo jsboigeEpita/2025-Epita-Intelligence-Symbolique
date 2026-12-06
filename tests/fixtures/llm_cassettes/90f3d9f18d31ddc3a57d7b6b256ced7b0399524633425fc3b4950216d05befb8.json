@@ -1,0 +1,21 @@
+{
+  "key": "90f3d9f18d31ddc3a57d7b6b256ced7b0399524633425fc3b4950216d05befb8",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\n  \"formulas\": [\n    \"it_is_raining => street_is_wet\",\n    \"it_is_raining\"\n  ]\n}\n```",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChkmrEkCdEXBiGV4hpGMV",
+        "created": 1796573882,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 628,
+          "prompt_tokens_details": null,
+          "completion_tokens": 49,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

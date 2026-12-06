@@ -1,0 +1,36 @@
+{
+  "key": "aa3af9d7a927e987aa98bfd22a643e7a58f8c676ad150902c758593eca1549fe",
+  "value": {
+    "id": "msg_011ChkmbR5Pb4GDqX8Frx62V",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) l'option A (tournoi inter-villes, 2000 €) augmente la visibilité du club ; (2) l'option A permet de recruter de nouveaux membres ; (3) l'option B (investir les 2000 € en matériel pédagogique) est formulée mais tronquée. Redondance localisée : les points 1 et 2 sont liés par une chaîne causale (visibilité, puis recrutement) et peuvent se recouvrir en substance. Le verdict de l'étape 2 signale une redondance sémantique, mais le texte est incomplet, donc l'ampleur ne peut pas être vérifiée sur l'ensemble de l'argument.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573683,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 647,
+      "prompt_tokens": 450,
+      "total_tokens": 1097,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

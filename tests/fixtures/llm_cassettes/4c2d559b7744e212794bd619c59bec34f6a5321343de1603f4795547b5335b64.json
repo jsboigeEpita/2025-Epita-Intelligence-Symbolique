@@ -1,0 +1,21 @@
+{
+  "key": "4c2d559b7744e212794bd619c59bec34f6a5321343de1603f4795547b5335b64",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"fallacy_name\": \"Preuve par assertion\", \"taxonomy_pk\": \"1297\", \"explanation\": \"Le texte présente le succès de la politique économique comme « incontestable » sans aucun argument ni donnée à l'appui. La force de la thèse repose uniquement sur l'affirmation, rapportée comme celle du président, et non sur une démonstration.\", \"confidence\": 0.5, \"move_author\": \"reported\", \"move_author_label\": \"Le président\", \"register_test\": \"proportionate\"}\n```",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Chkm2AwfQTgPj9vzhayVz",
+        "created": 1796573232,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29730,
+          "prompt_tokens_details": null,
+          "completion_tokens": 568,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

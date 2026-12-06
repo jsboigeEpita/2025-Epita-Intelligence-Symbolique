@@ -1,0 +1,36 @@
+{
+  "key": "ab8fe2676263d95e138bc7b89b0f8e5be868e3f17ede7f35f8d50dfe1d07d2b3",
+  "value": {
+    "id": "msg_011ChkkuNNZSmgSkuHk4HYGX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) l'opposition n'a pas proposé de supprimer les retraites mais de les réformer autrement, donc le gouvernement attaque une position qui n'est pas la sienne (homme de paille) ; (2) le déficit de 2,3 % du PIB d'ici 2030 annoncé par le ministre, amorcé mais tronqué. La liste est incomplète, donc les redondances ne peuvent pas être localisées avec certitude. Le verdict d'étape 2 (redondance_sémantique) indique une reprise en substance, mais sans points complets je ne peux pas confirmer qu'elle est plus qu'une reprise qui clarifie l'argument. Score 0.5 retenu par prudence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573140,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 661,
+      "prompt_tokens": 448,
+      "total_tokens": 1109,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

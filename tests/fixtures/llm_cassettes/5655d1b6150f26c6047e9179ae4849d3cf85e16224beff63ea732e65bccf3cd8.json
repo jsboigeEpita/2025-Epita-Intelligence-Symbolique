@@ -1,0 +1,36 @@
+{
+  "key": "5655d1b6150f26c6047e9179ae4849d3cf85e16224beff63ea732e65bccf3cd8",
+  "value": {
+    "id": "msg_011ChkmzALkxaXZzUUepf1wb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réfutation ne conteste ni l'irrécupérabilité des criminels ni leur dangerosité permanente, prémisses centrales de la position adverse, mais invoque l'irréversibilité de la peine et son coût, considérations distinctes qui ne démontrent pas que la peine est injustifiée au regard de ces prémisses.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573993,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 888,
+      "prompt_tokens": 579,
+      "total_tokens": 1467,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

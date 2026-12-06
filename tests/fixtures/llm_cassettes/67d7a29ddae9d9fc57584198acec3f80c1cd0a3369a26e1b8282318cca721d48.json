@@ -1,0 +1,36 @@
+{
+  "key": "67d7a29ddae9d9fc57584198acec3f80c1cd0a3369a26e1b8282318cca721d48",
+  "value": {
+    "id": "msg_011ChkkrWLCpHu8rkjDohGVu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les syndicats objectent que le gouvernement commet un sophisme naturaliste en tirant une norme (travailler plus longtemps) d'un supposé ordre naturel des choses.\\n2. L'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » constitue un appel à la peur.\\n3. La projection du ministre des finances (déficit de 2,3 % du PIB d'ici 2030) repose sur des hypothèses de croissance optimistes de 1,8 % par an.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573100,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 518,
+      "prompt_tokens": 528,
+      "total_tokens": 1046,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

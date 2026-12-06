@@ -1,0 +1,36 @@
+{
+  "key": "13136352bbc4c523161b627afdec0ae3edd91ec4e6103fac101abaf9cc369bcf",
+  "value": {
+    "id": "msg_011ChkmaeS3Dy7GDE3nrmtiL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Prémisse : « Les échiquiers actuels sont usés. » Conclusion : « Il faut investir les 2000 euros en matériel pédagogique (échiquiers neufs, horloges et supports de cours). » Verdict : saut_logique. Le constat d'usure ne justifie pas à lui seul un investissement de 2000 euros dans un ensemble plus large (horloges, supports de cours), et aucune prémisse ne relie ce montant ni ces achats supplémentaires au constat. La conclusion ne découle pas des prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573672,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 351,
+      "prompt_tokens": 422,
+      "total_tokens": 773,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

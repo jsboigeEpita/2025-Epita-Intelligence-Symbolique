@@ -1,0 +1,36 @@
+{
+  "key": "cf00a009a9ab35f0851d613f0fadcd8ef1641bf0f8c85e16c3a708f668aa2c22",
+  "value": {
+    "id": "msg_011Chkkr9dWhQoHQP2zLxRGh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Travailler plus longtemps est « dans l'ordre des choses ».\", \"conclusion\": \"La hausse de la durée de travail va de soi.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573095,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 395,
+      "prompt_tokens": 580,
+      "total_tokens": 975,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -140,12 +140,13 @@ def _line(text: str, marker: str) -> str:
 
 
 class TestTheDefinitionDiscriminatesTheTwoCases:
-    def test_the_table_exists_for_the_four_values(self) -> None:
+    def test_the_table_exists_for_the_closed_values(self) -> None:
         assert set(_definitions()) == {
             "speaker",
             "reported",
             "character",
             "audience",
+            "editorial",
         }
 
     def test_speaker_covers_an_ascription_made_in_order_to_attack(self) -> None:

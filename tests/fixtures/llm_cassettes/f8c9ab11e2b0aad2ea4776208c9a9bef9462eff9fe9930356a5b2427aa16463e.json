@@ -1,0 +1,36 @@
+{
+  "key": "f8c9ab11e2b0aad2ea4776208c9a9bef9462eff9fe9930356a5b2427aa16463e",
+  "value": {
+    "id": "msg_011ChkktdcZXgrnJP8T9j1Wc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Personne n'a proposé de supprimer les retraites, seulement de les réformer différemment. » ; conclusion « Le gouvernement attaque une position qui n'est pas celle de ses adversaires (homme de paille). » Verdict de structure : saut_logique. La conclusion ne découle pas de la prémisse : celle-ci ne dit rien sur ce que le gouvernement attaque réellement, et il manque le lien qui permettrait d'identifier sa cible comme un homme de paille. Aucune inférence démontrée, donc structure logique nulle.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573130,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 475,
+      "prompt_tokens": 431,
+      "total_tokens": 906,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

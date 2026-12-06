@@ -1,0 +1,36 @@
+{
+  "key": "8b70ca606958462f97d8d484cbc8d39a1ef277f3a944d1260daade0b42886876",
+  "value": {
+    "id": "msg_011Chkkqqa4VTZXCsY3GDZSt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation syndicale cible directement la prémisse exacte du gouvernement (« dans l'ordre des choses ») et la qualifie de sophisme naturaliste, ce qui correspond fidèlement à l'inférence du descriptif vers le normatif (« donc la hausse va de soi »).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573091,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 386,
+      "prompt_tokens": 680,
+      "total_tokens": 1066,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

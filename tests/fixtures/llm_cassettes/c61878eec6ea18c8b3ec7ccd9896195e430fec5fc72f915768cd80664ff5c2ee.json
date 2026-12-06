@@ -1,0 +1,36 @@
+{
+  "key": "c61878eec6ea18c8b3ec7ccd9896195e430fec5fc72f915768cd80664ff5c2ee",
+  "value": {
+    "id": "msg_011ChkktPMpGrefsWLMwgzkk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse décrit seulement la position réelle de l'opposition (personne ne propose de supprimer les retraites), mais ne dit rien de la position que le gouvernement attaque, si bien que la conclusion (homme de paille) exige une prémisse non énoncée sur cette position gouvernementale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573127,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 565,
+      "prompt_tokens": 782,
+      "total_tokens": 1347,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

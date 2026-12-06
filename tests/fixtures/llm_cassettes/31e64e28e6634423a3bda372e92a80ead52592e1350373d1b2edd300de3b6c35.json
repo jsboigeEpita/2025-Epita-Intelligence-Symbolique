@@ -1,0 +1,36 @@
+{
+  "key": "31e64e28e6634423a3bda372e92a80ead52592e1350373d1b2edd300de3b6c35",
+  "value": {
+    "id": "msg_011Chkn63c7nDm1rRBeP7sLW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La vitesse actuelle du changement climatique serait sans précédent, et l'argument sceptique selon lequel le climat a toujours changé omet cet élément.\", \"digressions\": \"« Les modèles prédictifs sont unanimes sur l'impact des activités humaines » : cette phrase porte sur la cause du changement, et non sur sa vitesse, qui est l'objet de la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574072,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 652,
+      "prompt_tokens": 473,
+      "total_tokens": 1125,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "55fea85abf4c5ffda665d973978d48baa95a2d718ebab598868b0b46622c19f1",
+  "value": {
+    "id": "msg_011Chkks7tN2YkYYvg1tXN8N",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts sont identifiés : (1) l'affirmation que travailler plus longtemps est « dans l'ordre des choses », présentée comme rendant la hausse de la durée de travail évidente ; (2) l'affirmation catastrophiste « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans », qui relève de l'appel à la peur. Les deux idées ne se recoupent pas en substance : la première porte sur la naturalité de la mesure, la seconde sur l'urgence et la menace. Aucune redondance localisée n'est relevée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573108,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 398,
+      "prompt_tokens": 440,
+      "total_tokens": 838,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

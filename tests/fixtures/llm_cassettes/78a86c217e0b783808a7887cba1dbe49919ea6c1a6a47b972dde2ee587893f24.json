@@ -1,0 +1,36 @@
+{
+  "key": "78a86c217e0b783808a7887cba1dbe49919ea6c1a6a47b972dde2ee587893f24",
+  "value": {
+    "id": "msg_011ChkmCQfCTEqwkV78n76Ek",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Thèse : « La politique économique du président est un succès incontestable. » Digressions identifiées : aucune. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573370,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 222,
+      "prompt_tokens": 364,
+      "total_tokens": 586,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

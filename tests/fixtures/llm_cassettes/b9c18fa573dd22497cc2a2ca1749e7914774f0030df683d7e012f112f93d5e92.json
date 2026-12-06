@@ -1,0 +1,36 @@
+{
+  "key": "b9c18fa573dd22497cc2a2ca1749e7914774f0030df683d7e012f112f93d5e92",
+  "value": {
+    "id": "msg_011ChkkqGYxTHe5FGjCRVqxi",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le déficit atteindra 2,3 % du PIB d'ici 2030, selon la projection du ministre des finances. Digressions localisées : (1) le passage sur le sophisme naturaliste attribué au gouvernement (« travailler plus longtemps est dans l'ordre des choses ») ne porte pas sur la projection du déficit ; (2) le passage sur l'homme de paille est également hors du sujet de la projection. L'ensemble de l'argumentation reste centré sur la thèse, les digressions étant circonscrites à des passages identifiés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573084,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 531,
+      "prompt_tokens": 463,
+      "total_tokens": 994,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

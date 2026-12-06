@@ -1,0 +1,36 @@
+{
+  "key": "082f218cfd126b3e344fab19a91461966da1acb7881d55041bba86c9366c704f",
+  "value": {
+    "id": "msg_011ChkmJ81FbQttw6B6oPB8j",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Les deux occurrences de « Option B » désignent manifestement la même proposition (investir les 2000 euros en matériel pédagogique et échiquiers neufs), « intégralité » et « les 2000 euros » étant synonymes dans ce contexte, donc le sens reste accessible malgré la répétition du libellé.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573447,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 376,
+      "prompt_tokens": 616,
+      "total_tokens": 992,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

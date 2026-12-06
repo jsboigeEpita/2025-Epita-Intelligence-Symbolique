@@ -1,0 +1,36 @@
+{
+  "key": "59b2a1e06773071d365fd586f9e5aa62743f0d941fdbda37afc29abf5b49c479",
+  "value": {
+    "id": "msg_011ChkmtxuHhG7ZRmTEnmYXS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses établissent l'efficacité des vaccins et le fait que leurs opposants ignorent la recherche, mais l'efficacité ne démontre pas l'absence de dangers, et le fait que des opposants ignorent des études ne prouve pas que leur position est fausse : la conclusion suppose implicitement que la recherche clinique exclut tout danger, ce qui n'est pas posé.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573922,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 783,
+      "prompt_tokens": 716,
+      "total_tokens": 1499,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

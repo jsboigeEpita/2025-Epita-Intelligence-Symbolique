@@ -1,0 +1,36 @@
+{
+  "key": "22d46c0139d7b265e4de95abf2a8eb3b79f868e463f4832f865f88bb62a528ef",
+  "value": {
+    "id": "msg_011ChkmKHmuaeHEKubqgBFu3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1) Option B : investir les 2000 euros dans du matériel pédagogique et des échiquiers neufs. 2) Option C : un format hybride combinant 1000 euros pour un tournoi réduit et 1000 euros pour du matériel. 3) L'option C constitue un compromis entre les options A et B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573465,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 634,
+      "prompt_tokens": 394,
+      "total_tokens": 1028,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

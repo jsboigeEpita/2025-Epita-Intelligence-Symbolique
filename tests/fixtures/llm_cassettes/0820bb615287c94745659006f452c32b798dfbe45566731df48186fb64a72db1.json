@@ -1,0 +1,36 @@
+{
+  "key": "0820bb615287c94745659006f452c32b798dfbe45566731df48186fb64a72db1",
+  "value": {
+    "id": "msg_011ChkmJXdK23KucK6tX27mW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse explicite : le texte présente trois options d'investissement de 2000 euros pour le club (A : tournoi inter-villes ; B : matériel pédagogique et échiquiers ; C : format hybride) sans en défendre une ni réfuter une position adverse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573453,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 439,
+      "prompt_tokens": 503,
+      "total_tokens": 942,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -84,6 +84,7 @@ from argumentation_analysis.orchestration.fol_cause import (
 from argumentation_analysis.orchestration.kb_atom_renaming import rename_atoms_apart
 from argumentation_analysis.orchestration.selection import (
     SelectableUnit,
+    anchored_unit_record,
     anchored_units_for_named_moves,
     coverage_figure,
     merged_population_units,
@@ -9934,6 +9935,43 @@ def _record_logic_units_reading(state_obj: Any, site: str, selection: Any) -> No
     )
 
 
+def _positioned_unit_entry(state: Any, unit_id: str) -> Optional[Dict[str, Any]]:
+    """#3741 — the entry that PLACES ``unit_id`` in the document, or ``None``.
+
+    The state's provenance entry when it carries an integer offset; else the
+    record of an anchored unit (#3518), whose position the ONE producer
+    carries instead of provenance. A reader that must not read an anchored
+    unit as unplaced reads THIS, so the frame readers below and the coverage
+    route cannot disagree on where a unit is.
+
+    ``None`` — no state, no entry of either kind — keeps every caller's
+    pre-#3741 prompt byte for byte.
+    """
+    if state is None:
+        return None
+    provenance = getattr(state, "argument_provenance", None)
+    entry = provenance.get(unit_id) if isinstance(provenance, dict) else None
+    if isinstance(entry, dict):
+        offset = entry.get("offset")
+        if isinstance(offset, int) and not isinstance(offset, bool):
+            return entry
+    try:
+        return anchored_unit_record(state, unit_id)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        # A malformed STATE (a field of the wrong shape) must never sink the
+        # walk: the unit then reads as unplaced, and the warning names the
+        # field. Anything else is a defect of the reader itself and raises —
+        # a blanket ``except Exception`` here would file a broken producer
+        # under "no record" and the walk would go on without its frame.
+        logger.warning(
+            "anchored unit record unavailable for %s: %s: %s",
+            unit_id,
+            type(exc).__name__,
+            exc,
+        )
+        return None
+
+
 def _document_statements_for_unit(
     state: Any, unit_id: str, unit_text: str
 ) -> List[Dict[str, str]]:
@@ -9949,6 +9987,15 @@ def _document_statements_for_unit(
 
     No state, no provenance, no offset ⇒ ``[]``, and the descent then emits
     its pre-#3416 prompts byte for byte.
+
+    #3741 — an anchored unit (#3518) still reads ``[]`` here, and that is
+    NAMED, not fixed: the record's position answers the same question
+    (``_positioned_unit_entry``), but ``document_statements_for_unit`` has no
+    identity exclusion — an anchored unit IS its move, so a concession at the
+    same span would be handed to the walk as « the document itself says,
+    from outside the unit above » while quoting the unit. The ordinary path
+    has the same edge (a unit overlapping its own concession). Own issue,
+    measured before any change here.
     """
     if state is None:
         return []
@@ -9989,12 +10036,20 @@ def _document_frame_for_unit(
 
     No state, no provenance, no offset ⇒ ``{}``, and the descent then emits
     its pre-#3428 prompts byte for byte (the #3416 convention).
+
+    #3741 — an anchored unit (#3518) has no provenance entry: its position
+    rides the unit the ONE producer builds, and ``_positioned_unit_entry``
+    reads it from there. Measured on the panel: before this, the frame was
+    empty for EVERY anchored unit — #3428's premise window, #3557's speaker
+    tag and #3742's editorial note were all silent on exactly the units the
+    inventory supplied.
     """
     if state is None:
         return {}
-    provenance = getattr(state, "argument_provenance", None)
-    entry = provenance.get(unit_id) if isinstance(provenance, dict) else None
-    offset = entry.get("offset") if isinstance(entry, dict) else None
+    entry = _positioned_unit_entry(state, unit_id)
+    if entry is None:
+        return {}
+    offset = entry.get("offset")
     if not isinstance(offset, int) or isinstance(offset, bool):
         return {}
     source_quote = entry.get("source_quote") if isinstance(entry, dict) else None
@@ -10993,9 +11048,10 @@ _OPPOSING_POSITIONS_INSTRUCTION = (
 # English words — a hand copy, and a two-value one after #3390 made the
 # vocabulary four. It reads the VALUES' sentences only: the unit's door
 # (``add_argument``) holds no ``move_author_label``, so the clause's label
-# rule would name a key nothing stores. Offering four values to a unit is a
-# behaviour change; how many units carry ``character`` or ``audience`` is the
-# record run's to measure.
+# rule would name a key nothing stores. Offering the table's values to a unit
+# is a behaviour change; how many units carry ``character``, ``audience`` or
+# ``editorial`` (#3741 — a unit extracted from an editor's note) is the paid
+# run's to measure.
 _MOVE_AUTHOR_INSTRUCTION = (
     " For each extracted item, state WHOSE position it carries with "
     f"'move_author': {move_author_value_definitions_fr()} "
@@ -16434,7 +16490,13 @@ def _coverage_document_frame(item: Any, state: Any) -> Any:
     arguments = getattr(state, "identified_arguments", None)
     unit_text = arguments.get(unit_id) if isinstance(arguments, dict) else None
     if not isinstance(unit_text, str) or not unit_text.strip():
-        return None
+        # #3741 — an anchored unit (#3518) is not in ``identified_arguments``
+        # either: its record carries the text AND the position, so the
+        # passage still maps to a unit. No record ⇒ no frame, as before.
+        record = anchored_unit_record(state, unit_id)
+        unit_text = str(record.get("source_quote") or "") if record else ""
+        if not unit_text.strip():
+            return None
     return _document_frame_for_unit(state, unit_id, unit_text) or None
 
 

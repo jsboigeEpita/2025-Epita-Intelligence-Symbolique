@@ -1,0 +1,36 @@
+{
+  "key": "f0157a1894499917b0d81d7025cfdda8375f488538aa2cb152074ec9984983fd",
+  "value": {
+    "id": "msg_011ChkmabmJQvQZeDXGeaLWM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses justifient seulement qu'un tournoi serait bénéfique (visibilité, recrutement), mais elles ne disent rien du buffet, des prix, du budget de 2000 € ni de la supériorité de l'option A sur l'option B (matériel pédagogique), si bien que la conclusion « il faut » ne découle pas des prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573672,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 437,
+      "prompt_tokens": 748,
+      "total_tokens": 1185,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

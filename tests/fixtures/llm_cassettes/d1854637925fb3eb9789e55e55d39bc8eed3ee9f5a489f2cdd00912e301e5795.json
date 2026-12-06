@@ -1,0 +1,36 @@
+{
+  "key": "d1854637925fb3eb9789e55e55d39bc8eed3ee9f5a489f2cdd00912e301e5795",
+  "value": {
+    "id": "msg_011Chkn7mzZqaYghLC3injDE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) les personnes qui minimisent la crise climatique s'appuient sur des données sélectives, ce qui affaiblit leur argumentation ; (2) les modèles prédictifs sont unanimes sur l'impact des activités humaines ; (3) la transition énergétique est nécessaire. Chaque point porte une idée différente (critique de la méthode des contradicteurs, consensus scientifique sur la cause, conclusion d'action), sans reprise en substance. Aucune redondance localisée n'est relevée, ce qui ne confirme pas le verdict 'redondance_sémantique' indiqué à l'étape 2.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574094,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 476,
+      "prompt_tokens": 441,
+      "total_tokens": 917,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

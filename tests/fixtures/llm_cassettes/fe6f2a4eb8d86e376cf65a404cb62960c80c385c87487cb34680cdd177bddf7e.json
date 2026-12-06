@@ -1,0 +1,36 @@
+{
+  "key": "fe6f2a4eb8d86e376cf65a404cb62960c80c385c87487cb34680cdd177bddf7e",
+  "value": {
+    "id": "msg_011Chkn1ABN7bfmsyEkZtH8x",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort coûte souvent plus cher que l'emprisonnement à vie, en raison du coût des appels et des procédures. Digression localisée : un passage affirme que la peine de mort est irréversible, ce qui rend toute erreur fatale. Il s'agit d'un argument moral qui ne soutient pas la thèse économique. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574004,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 319,
+      "prompt_tokens": 464,
+      "total_tokens": 783,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "421ea8c4d5831dc94a9a0bb6488cf2289bc1c6dfbabd2059b4899827ca01f681",
+  "value": {
+    "id": "msg_011ChkmR7c97B6eg8m3vvJhS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"L'option C, qui répartit la somme à parts égales entre le fonds livre et l'espace numérique, est préférable car elle sert les deux publics sans en favoriser un.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573543,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 434,
+      "prompt_tokens": 499,
+      "total_tokens": 933,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

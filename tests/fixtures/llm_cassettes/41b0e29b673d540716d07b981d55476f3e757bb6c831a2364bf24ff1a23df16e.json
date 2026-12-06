@@ -1,0 +1,36 @@
+{
+  "key": "41b0e29b673d540716d07b981d55476f3e757bb6c831a2364bf24ff1a23df16e",
+  "value": {
+    "id": "msg_011ChkmxxCV5KBTHS8Py6oK9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : le pronom « Elle » (dans « Elle sert de dissuasion contre les crimes les plus graves ») n'a pas d'antécédent clair. Le seul nom féminin qui le précède est « Réponse » (à l'objection d'erreur judiciaire), ce qui donne un sens incohérent. La mesure défendue (la peine de mort, implicite) n'est jamais nommée, donc le lecteur doit la deviner.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573977,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 740,
+      "prompt_tokens": 508,
+      "total_tokens": 1248,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

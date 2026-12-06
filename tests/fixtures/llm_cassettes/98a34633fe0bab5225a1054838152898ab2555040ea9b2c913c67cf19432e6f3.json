@@ -1,0 +1,36 @@
+{
+  "key": "98a34633fe0bab5225a1054838152898ab2555040ea9b2c913c67cf19432e6f3",
+  "value": {
+    "id": "msg_011Chkn7tH6MoVBC5SFp8FWx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les modèles prédictifs sont unanimes sur l'impact des activités humaines (consensus scientifique).\\n2. Ce consensus sert d'appui à la thèse de la responsabilité humaine dans le changement climatique.\\n3. Les sceptiques affirment que le climat a toujours changé, mais omettent la vitesse sans précédent du changement actuel.\\n4. Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574097,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 834,
+      "prompt_tokens": 425,
+      "total_tokens": 1259,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

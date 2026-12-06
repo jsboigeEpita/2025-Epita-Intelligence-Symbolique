@@ -1,0 +1,36 @@
+{
+  "key": "b61e4f56055a38b5b05878070892ddc39bef9cf66bfd4b30c077ce4f680aef22",
+  "value": {
+    "id": "msg_011Chkmu2mxULnWb1rLJnjbN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Ceux qui affirment que les vaccins sont dangereux ignorent les décennies de recherche clinique.\", \"conclusion\": \"L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573923,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 825,
+      "prompt_tokens": 528,
+      "total_tokens": 1353,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

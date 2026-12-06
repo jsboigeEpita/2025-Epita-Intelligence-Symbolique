@@ -1,0 +1,36 @@
+{
+  "key": "2a5b8ae05204e9c72298eb08c68752605a74fa3ff08a808ae32940797b483ea2",
+  "value": {
+    "id": "msg_011ChkmRxUjzx3RB2w1GM1BU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) l'option C répartit la somme à parts égales entre le fonds livre et l'espace numérique pour servir les deux publics sans en favoriser un ; (2) l'option B crée un espace numérique avec ordinateurs en libre accès pour réduire la fracture numérique. Les deux points portent sur l'espace numérique, mais ils défendent des choses différentes : une règle de répartition budgétaire d'un côté, un objectif de réduction de la fracture par l'accès de l'autre. Aucune reprise en substance, donc aucune redondance localisée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573554,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 422,
+      "prompt_tokens": 433,
+      "total_tokens": 855,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

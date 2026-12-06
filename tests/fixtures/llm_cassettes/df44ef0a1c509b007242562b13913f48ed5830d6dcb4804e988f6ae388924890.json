@@ -1,0 +1,36 @@
+{
+  "key": "df44ef0a1c509b007242562b13913f48ed5830d6dcb4804e988f6ae388924890",
+  "value": {
+    "id": "msg_011Chkn1aFU8E1DXuy5Lvjrj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (les progrès de l'ADN réduisent le risque d'erreur judiciaire) est répété à l'identique dans l'argument : la phrase « les avancées en ADN réduisent considérablement ce risque » apparaît deux fois sans apport nouveau. Les points 1 et 2 (dissuasion) ne se répètent pas entre eux.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574012,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 909,
+      "prompt_tokens": 691,
+      "total_tokens": 1600,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

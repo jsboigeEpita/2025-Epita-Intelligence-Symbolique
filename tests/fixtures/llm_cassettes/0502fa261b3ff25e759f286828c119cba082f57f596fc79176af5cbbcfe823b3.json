@@ -1,0 +1,36 @@
+{
+  "key": "0502fa261b3ff25e759f286828c119cba082f57f596fc79176af5cbbcfe823b3",
+  "value": {
+    "id": "msg_011Chkkpc2x7SsxVBmqVzMin",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Obstacles localisés : (1) « sophisme naturaliste », terme de théorie de l'argumentation non défini dans le texte ; (2) « homme de paille », terme d'argumentation non expliqué. Verdict d'opacité : résolvable_contexte. Les obstacles sont opaques hors contexte spécialisé, mais restent résolvables par le contexte argumentatif, le sens général de l'argument étant globalement accessible. Correspond à une clarté partielle (0.5).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573075,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 350,
+      "prompt_tokens": 419,
+      "total_tokens": 769,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

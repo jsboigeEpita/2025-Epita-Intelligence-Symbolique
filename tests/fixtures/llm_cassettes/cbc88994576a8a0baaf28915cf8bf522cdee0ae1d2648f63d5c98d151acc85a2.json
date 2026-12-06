@@ -1,0 +1,36 @@
+{
+  "key": "cbc88994576a8a0baaf28915cf8bf522cdee0ae1d2648f63d5c98d151acc85a2",
+  "value": {
+    "id": "msg_011ChkmssiDbseW18a8wB7CK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La position selon laquelle les vaccins sont dangereux est infondée, car elle ignore des décennies de recherche clinique.\", \"digressions\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573906,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 398,
+      "prompt_tokens": 481,
+      "total_tokens": 879,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

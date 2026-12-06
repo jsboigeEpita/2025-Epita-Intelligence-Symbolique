@@ -209,10 +209,16 @@ class TestTheClosedVocabularyLivesInOnePlace:
     dériver entre elles. Avant, sept copies littérales du couple à deux
     valeurs auraient dérivé en sept portes."""
 
-    def test_the_vocabulary_lists_four_values(self):
+    def test_the_vocabulary_lists_five_values(self):
         from argumentation_analysis.core.fallacy_attribution import MOVE_AUTHORS
 
-        assert MOVE_AUTHORS == ("speaker", "reported", "character", "audience")
+        assert MOVE_AUTHORS == (
+            "speaker",
+            "reported",
+            "character",
+            "audience",
+            "editorial",
+        )
 
     def test_add_fallacy_stores_a_character_move(self):
         state = UnifiedAnalysisState("un texte quelconque")

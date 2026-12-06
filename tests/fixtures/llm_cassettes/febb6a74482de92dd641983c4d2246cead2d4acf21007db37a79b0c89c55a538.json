@@ -1,0 +1,36 @@
+{
+  "key": "febb6a74482de92dd641983c4d2246cead2d4acf21007db37a79b0c89c55a538",
+  "value": {
+    "id": "msg_011ChkkrKUr1cx6mDvngBMSM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse qualifie la hausse du temps de travail de « dans l'ordre des choses », ce qui ne démontre pas qu'elle « va de soi » : passer du caractère supposément naturel d'une mesure à son évidence ou à son acceptabilité relève d'un sophisme naturaliste, sans inférence valide entre les deux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573098,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 520,
+      "prompt_tokens": 736,
+      "total_tokens": 1256,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

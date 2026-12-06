@@ -1,0 +1,28 @@
+{
+  "key": "2f8ed826ce57fe94c877a230ee023606659ad1b90bace2f85fae7722542a8725",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "function_calls": [
+        {
+          "id": "toolu_01XuwqKdFZugNyBLLsD7pNvG",
+          "name": "Exploration-explore_branch",
+          "arguments": "{\"node_pk\": \"71\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011ChkmEAdeZB7LMWYFfHcL7",
+        "created": 1796573393,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 4856,
+          "prompt_tokens_details": null,
+          "completion_tokens": 280,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "key": "a236b7ce4b82ec76adafa3dc60b12ee7262bb936843d8c9b2785179da18dd0c6",
+  "value": {
+    "id": "msg_011ChkmKoybWBJSz8WGyDhmi",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) Option B, investir les 2000 € dans du matériel pédagogique et des échiquiers neufs ; (2) Option C, format hybride de 1000 € pour un tournoi réduit et 1000 € pour du matériel. Redondance localisée : le point (3) affirme que l'option C est un compromis entre les options B et C. Cette idée reprend en substance la comparaison déjà posée par (1) et (2) sans apporter de nouvel élément. Le texte est tronqué après « entre les opt », donc l'évaluation porte sur les seuls points visibles. Une seule reprise substantielle est identifiée, ce qui correspond à « quelques reprises » plutôt qu'à une répétition généralisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573472,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 776,
+      "prompt_tokens": 443,
+      "total_tokens": 1219,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

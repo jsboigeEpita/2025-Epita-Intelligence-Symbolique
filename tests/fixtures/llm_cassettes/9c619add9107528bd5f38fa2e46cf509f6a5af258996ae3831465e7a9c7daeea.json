@@ -1,0 +1,36 @@
+{
+  "key": "9c619add9107528bd5f38fa2e46cf509f6a5af258996ae3831465e7a9c7daeea",
+  "value": {
+    "id": "msg_011ChkmybM8xWmQ8iEcKBfRo",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la peine capitale est justifiée, car certains criminels sont irrécupérables et constituent un danger permanent pour la société. Digression localisée : une objection sur l'irréversibilité de la peine de mort (risque d'erreur fatale) est introduite sans réponse et sans lien avec l'argument principal. Le reste de l'argumentation reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573983,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 314,
+      "prompt_tokens": 463,
+      "total_tokens": 777,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

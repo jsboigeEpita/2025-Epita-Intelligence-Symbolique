@@ -1,0 +1,36 @@
+{
+  "key": "badbc3e43ab96aec934c3e0a1df051a228ad4b53ef530a2372c783f96e74a64f",
+  "value": {
+    "id": "msg_011Chkn6zYMP6ewQwnsra4qW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les modèles prédictifs sont unanimes sur l'impact des activités humaines. Les sceptiques omettent la vitesse sans précédent du changement climatique actuel, qui le distingue des variations naturelles passées.\", \"conclusion\": \"La responsabilité humaine dans la crise climatique est établie.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574084,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 566,
+      "prompt_tokens": 498,
+      "total_tokens": 1064,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

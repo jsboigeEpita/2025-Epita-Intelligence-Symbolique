@@ -1,0 +1,36 @@
+{
+  "key": "8917367b09a2e2fb4f6f95682b7d0dd3ca338d362160834ca325f473e70e642c",
+  "value": {
+    "id": "msg_011ChkkrHFQ7KeBPAu6we6C7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Structure en trois points distincts : (1) thèse selon laquelle la réforme des retraites est nécessaire (thèse du Premier ministre) ; (2) justification par comparaison, présentée comme un argument d'autorité, selon laquelle tous les pays européens l'ont déjà faite ; (3) critique de cet argument d'autorité, qui ne tient pas. Le point 3 porte sur la validité de l'argument du point 2 et n'en reprend pas le contenu : il apporte une idée nouvelle. Aucune redondance en substance relevée ; le verdict de l'étape 2 est confirmé (points_distincts). Limite : le texte du point 3 est tronqué, son évaluation repose donc sur son intitulé.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573098,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 542,
+      "prompt_tokens": 439,
+      "total_tokens": 981,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

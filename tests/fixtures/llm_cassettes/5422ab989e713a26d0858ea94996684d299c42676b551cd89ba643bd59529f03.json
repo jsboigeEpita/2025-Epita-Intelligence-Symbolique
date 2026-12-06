@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Hypothèse principale :**\n« Si le financement des écoles publiques est augmenté sans mécanismes de reddition de comptes (objectifs de résultats, évaluation et contrôle de l'utilisation des fonds), alors l'augmentation des dépenses n'entraînera pas d'amélioration proportionnelle des résultats scolaires. »\n\n**Variables :**\n- **Variable indépendante :** le niveau de financement et la présence ou l'absence de conditions de responsabilisation.\n- **Variable dépendante :** les résultats scolaires (taux de réussite, évaluations standardisées, taux d'abandon).\n\n**Hypothèse alternative (à tester en parallèle) :**\n« Si le financement est accompagné de mécanismes de responsabilisation, alors les fonds supplémentaires amélioreront davantage les résultats scolaires que dans le cas d'un financement sans conditions. »\n\n**Remarque :** l'indice contient un jugement de valeur (« une idée terrible »). Une bonne hypothèse doit rester neutre et vérifiable, c'est pourquoi elle se concentre sur un lien mesurable entre financement, responsabilisation et résultats, plutôt que sur l'opinion du sénateur.",
+      "content": "**Hypothèse :** Le locuteur s'oppose au projet du sénateur, non pas parce qu'il rejette le financement des écoles publiques, mais parce qu'il estime que des fonds versés sans mécanismes de contrôle ni d'évaluation ne амélioreront pas la qualité de l'enseignement.\n\n**Justification :**\n- Le sénateur veut augmenter les financements, ce qui est présenté comme un fait.\n- Le locuteur qualifie cette démarche de « jeter de l'argent » sans « responsabilité » (*accountability*), ce qui sous-entend que l'argent seul ne suffit pas.\n- Son jugement négatif (« une idée terrible ») porte donc sur l'absence de conditions, et non sur l'objectif de soutenir l'école publique.\n\n**Hypothèse testable :** Si le sénateur proposait le même financement assorti d'objectifs mesurables, d'évaluations et de comptes à rendre, le locuteur serait probablement plus favorable à la mesure.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbV4ETQgpNywJjYY4H1p",
-        "created": 1796149951,
+        "id": "msg_011ChkmgMcvN88bzDtnF8kNH",
+        "created": 1796573750,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 77,
           "prompt_tokens_details": null,
-          "completion_tokens": 800,
+          "completion_tokens": 608,
           "completion_tokens_details": null
         }
       }

@@ -1,0 +1,36 @@
+{
+  "key": "b30f4a266d3da674d6c8d7a119cb7196a33d82f38aacdb4566baea7689b6da6b",
+  "value": {
+    "id": "msg_011Chkkqs9524QeiHt5QE9zv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Travailler plus longtemps est présenté comme « dans l'ordre des choses » (un fait supposé de l'ordre naturel).\", \"conclusion\": \"Le gouvernement en tire que travailler plus longtemps doit être adopté (une norme), ce que les syndicats jugent être un sophisme naturaliste.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573093,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 726,
+      "prompt_tokens": 601,
+      "total_tokens": 1327,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

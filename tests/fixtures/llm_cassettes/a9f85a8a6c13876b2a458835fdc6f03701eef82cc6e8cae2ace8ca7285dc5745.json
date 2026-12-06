@@ -6,13 +6,13 @@
       "content": "```json\n{\n  \"query_ideas\": [\n    \"rue_mouillee\",\n    \"pluie\"\n  ]\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbVE92koQJcKtoYNugUQ",
-        "created": 1796150082,
+        "id": "msg_011ChkmrJYQcnrxXEX3Cnf94",
+        "created": 1796573883,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 778,
           "prompt_tokens_details": null,
-          "completion_tokens": 99,
+          "completion_tokens": 122,
           "completion_tokens_details": null
         }
       }

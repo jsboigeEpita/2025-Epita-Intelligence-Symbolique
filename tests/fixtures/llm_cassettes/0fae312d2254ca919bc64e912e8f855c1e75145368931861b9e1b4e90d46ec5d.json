@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Analyse du texte source**\n\nLe texte compte trois phrases :\n1. « Le chômage a atteint son niveau le plus bas en 50 ans. » porte sur le niveau de chômage, c'est-à-dire un indicateur de l'emploi, mais pas sur la création d'emplois elle-même.\n2. « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » traite directement de la création d'emplois et d'une comparaison chiffrée.\n3. « C'est un progrès économique réel. » est une appréciation générale qui conclut le propos.\n\nLa dénomination « Déclaration sur la création d'emplois » correspond donc à la deuxième phrase. Elle constitue le cœur de l'extrait.\n\n```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"L'extrait pertinent est la phrase « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. », qui est la seule à traiter directement de la création d'emplois. Le marqueur de début « Nous avons créé plus d'emplois » ouvre cette affirmation sur le sujet. Le marqueur de fin « en quatre. » referme la phrase en incluant le point final, ce qui évite de capturer la phrase suivante « C'est un progrès économique réel. ». La première phrase sur le chômage est exclue, car elle décrit un niveau de chômage et non la création d'emplois. Le template_start est laissé à null, car le début de la phrase cible est un marqueur suffisamment précis et unique dans le texte.\"\n}\n```",
+      "content": "```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"Le texte source comporte trois phrases. La dénomination « Déclaration sur la création d'emplois » ne correspond qu'à la deuxième : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » La première phrase porte sur le niveau de chômage, qui est un sujet voisin mais distinct, et la troisième phrase (« C'est un progrès économique réel. ») est une appréciation générale. Le marqueur de début « Nous avons créé plus d'emplois » commence exactement à la déclaration sur la création d'emplois, et le marqueur de fin « en quatre. » ferme la phrase au point final, ce qui évite d'inclure la conclusion évaluative. Les deux marqueurs figurent mot pour mot dans le texte source, avec les mêmes apostrophes et la même ponctuation. Si l'on souhaite un extrait plus large, incluant le contexte, on pourrait partir du début du texte, mais cela introduirait le sujet du chômage, qui ne relève pas de la dénomination.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbV7dgjqBCtsYcGnbbTH",
-        "created": 1796149997,
+        "id": "msg_011ChkmjXkwyaxt2pASXWDLc",
+        "created": 1796573794,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 389,
           "prompt_tokens_details": null,
-          "completion_tokens": 968,
+          "completion_tokens": 767,
           "completion_tokens_details": null
         }
       }

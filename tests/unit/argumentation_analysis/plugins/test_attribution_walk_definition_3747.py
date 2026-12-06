@@ -53,8 +53,8 @@ _DEFINITION_MARKERS = (
 #: reported speech and offered « "opponent" » as the label example.
 _RETIRED = ("reports or denounces", "reports/denounces", '(e.g. "opponent")')
 
-_MENU = "move_author='speaker|reported|character|audience'"
-_SCHEMA = '"move_author": "speaker|reported|character|audience"'
+_MENU = "move_author='speaker|reported|character|audience|editorial'"
+_SCHEMA = '"move_author": "speaker|reported|character|audience|editorial"'
 
 _PRODUCER_FILES = (
     "argumentation_analysis/plugins/fallacy_workflow_plugin.py",
@@ -178,13 +178,13 @@ async def _descent(call, start_pk):
 
 
 class TestTheGuidedShapesCarryTheOneDefinition:
-    async def test_the_leaf_prompt_carries_the_clause_and_the_four_values(self):
+    async def test_the_leaf_prompt_carries_the_clause_and_the_closed_values(self):
         service = await _descent(_confirm_call("41111"), start_pk="41111")
         prompt = service.prompts[0]
         _assert_the_one_definition(prompt)
         assert _MENU in prompt
 
-    async def test_the_navigation_prompt_carries_the_clause_and_the_four_values(self):
+    async def test_the_navigation_prompt_carries_the_clause_and_the_closed_values(self):
         service = await _descent(_confirm_call("4111"), start_pk="4")
         prompt = service.prompts[0]
         _assert_the_one_definition(prompt)
@@ -222,7 +222,7 @@ class _RecordingService:
 
 
 class TestTheOneShotTemplateCarriesTheOneDefinition:
-    async def test_the_one_shot_prompt_carries_the_clause_and_the_four_values(self):
+    async def test_the_one_shot_prompt_carries_the_clause_and_the_closed_values(self):
         from argumentation_analysis.plugins.fallacy_workflow_plugin import (
             FallacyWorkflowPlugin,
         )
@@ -285,7 +285,7 @@ class TestTheToolSentenceIsTheClause:
             == "Ajoute un sophisme identifié à l'état. " + clause
         ), "the tool sentence must BE the clause, not a parallel copy (#3429)"
         assert move_author_values() == "|".join(MOVE_AUTHORS)
-        assert move_author_values() == "speaker|reported|character|audience"
+        assert move_author_values() == ("speaker|reported|character|audience|editorial")
         for value, definition in MOVE_AUTHOR_DEFINITIONS_FR.items():
             assert f"'{value}' si {definition}" in clause
 

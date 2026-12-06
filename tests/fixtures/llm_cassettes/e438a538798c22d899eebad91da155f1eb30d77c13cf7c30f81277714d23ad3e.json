@@ -1,0 +1,36 @@
+{
+  "key": "e438a538798c22d899eebad91da155f1eb30d77c13cf7c30f81277714d23ad3e",
+  "value": {
+    "id": "msg_011Chkn1uyNoiYXQSqTN7u7S",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) les progrès de l'ADN réduisent fortement le risque d'erreur judiciaire, en réponse à l'objection correspondante ; (2) la peine sert de dissuasion contre les crimes les plus graves. Redondances localisées : la phrase sur l'ADN est reprise, ce qui constitue une répétition du même point (1), sans ajout de contenu. Les points 1 et 2 ne se recoupent pas en substance. Le verdict de redondance sémantique repose donc sur une seule idée répétée, sans effet de clarification notable, ce qui justifie un score intermédiaire plutôt qu'une redondance générale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574017,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 949,
+      "prompt_tokens": 443,
+      "total_tokens": 1392,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

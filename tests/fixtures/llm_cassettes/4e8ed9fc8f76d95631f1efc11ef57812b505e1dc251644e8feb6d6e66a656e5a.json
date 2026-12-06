@@ -1,0 +1,36 @@
+{
+  "key": "4e8ed9fc8f76d95631f1efc11ef57812b505e1dc251644e8feb6d6e66a656e5a",
+  "value": {
+    "id": "msg_011Chkn7bdUtiXPwkUG8RtZ3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisse 1 « Les modèles prédictifs sont unanimes sur l'impact des activités humaines » ; prémisse 2 « Les sceptiques omettent la vitesse sans précédent du changement climatique » (suivie d'un fragment isolé « a », probablement une erreur de reconstruction) ; conclusion « La responsabilité humaine dans la crise climatique est établie ». Verdict de structure : progression_logique. La première prémisse soutient directement la conclusion, et la seconde l'appuie en réfutant une objection, ce qui constitue une inférence réelle mais imprécise : le passage de « unanimité des modèles » et « omission sceptique » à « responsabilité établie » reste approximatif et n'est pas formalisé.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574093,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 611,
+      "prompt_tokens": 442,
+      "total_tokens": 1053,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

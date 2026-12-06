@@ -512,7 +512,7 @@ class TestTheExtractionPrompt:
             + " Respond with ONLY a JSON object:\n"
             '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
             # #3754 — the closed vocabulary, read from the table.
-            '"move_author": "speaker|reported|character|audience"}], '
+            '"move_author": "speaker|reported|character|audience|editorial"}], '
             '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
             '"summary": "brief analysis summary"}'
         )

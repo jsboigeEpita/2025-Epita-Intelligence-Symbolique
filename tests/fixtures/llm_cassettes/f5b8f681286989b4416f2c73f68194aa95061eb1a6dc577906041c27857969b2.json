@@ -1,0 +1,36 @@
+{
+  "key": "f5b8f681286989b4416f2c73f68194aa95061eb1a6dc577906041c27857969b2",
+  "value": {
+    "id": "msg_011Chkn1AH4wZFgPjMKdGsVY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « la peine de mort est irréversible » → conclusion « toute erreur judiciaire devient fatale ». Le verdict de structure est « progression_logique » : la conclusion découle de la prémisse, puisqu'une peine irréversible ne laisse aucune possibilité de réparer une erreur judiciaire, qui devient donc fatale pour la personne condamnée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574005,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 402,
+      "prompt_tokens": 391,
+      "total_tokens": 793,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

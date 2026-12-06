@@ -1,0 +1,36 @@
+{
+  "key": "3cb6c4d19e36f1de63f9c75378d4cbbd944a26aa065f303e1c46ade3515f3cd3",
+  "value": {
+    "id": "msg_011ChkkuYsaoz8BbKwodzbU6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts sont identifiés : (1) l'appel émotionnel « pensez à vos enfants » qui détourne le débat des questions techniques de financement ; (2) le reproche d'homme de paille, selon lequel personne n'a proposé de supprimer les retraites mais seulement de les réformer. Ces points portent sur des idées différentes (appel émotionnel vs caricature de la position adverse) et aucune reprise en substance n'est localisée entre eux. Réserve : le point 2 est tronqué (« dif »), et le verdict « redondance_sémantique » n'est pas étayé par les points visibles. Si d'autres points non listés répètent ces idées, le score devrait être réévalué.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573143,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 684,
+      "prompt_tokens": 434,
+      "total_tokens": 1118,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

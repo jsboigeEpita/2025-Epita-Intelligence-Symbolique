@@ -1,0 +1,36 @@
+{
+  "key": "c920d7519d83b396329d3c384413c93b5ece1c366786c4e2481eed4ba23f46c1",
+  "value": {
+    "id": "msg_011ChkksjfR8eYGooTChNgcz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"L'opposition défend une réforme des retraites en invoquant l'argument « pensez à vos enfants ». L'auteur lui attribue aussi la thèse de la suppression des retraites, qu'il qualifie d'homme de paille.\", \"main_thesis\": \"L'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement, et la thèse adverse est caricaturée (homme de paille).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573121,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1171,
+      "prompt_tokens": 514,
+      "total_tokens": 1685,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "90f2db767298d804fd8d2eacdb16896a39bde954836b7a48c52a7fb6aa58141b",
+  "value": {
+    "id": "msg_011ChkmHBRcGUVLMBLMF2XCg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le consensus des experts est présenté comme garant de la vérité de l'affirmation ; (2) l'opinion des non-experts est jugée sans valeur. Les deux relèvent de l'appel à l'autorité experte, mais le premier porte sur la validité du consensus et le second sur la nullité de l'avis profane. Aucune reprise en substance n'est repérée, donc aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573435,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 421,
+      "prompt_tokens": 428,
+      "total_tokens": 849,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

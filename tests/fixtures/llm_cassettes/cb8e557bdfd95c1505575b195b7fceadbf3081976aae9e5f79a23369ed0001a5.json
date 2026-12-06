@@ -1,0 +1,36 @@
+{
+  "key": "cb8e557bdfd95c1505575b195b7fceadbf3081976aae9e5f79a23369ed0001a5",
+  "value": {
+    "id": "msg_011Chkmtc2RgSjWuoyAsfXBd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse = « La vaccination a éradiqué la variole et réduit considérablement la polio (selon les études scientifiques). » ; conclusion = « Les vaccins sont indispensables à la santé publique. » Verdict de structure : progression_logique. La conclusion découle de l'efficacité démontrée des vaccins (éradication de la variole, réduction de la polio), appuyée sur des études scientifiques : il y a une inférence réelle de prémisses vers conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573917,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 639,
+      "prompt_tokens": 420,
+      "total_tokens": 1059,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

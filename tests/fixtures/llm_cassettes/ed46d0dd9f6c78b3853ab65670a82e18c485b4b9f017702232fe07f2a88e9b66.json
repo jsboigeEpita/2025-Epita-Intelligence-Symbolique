@@ -1,0 +1,36 @@
+{
+  "key": "ed46d0dd9f6c78b3853ab65670a82e18c485b4b9f017702232fe07f2a88e9b66",
+  "value": {
+    "id": "msg_011Chkn1SHyq1BSFSFbtspp1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les progrès de l'ADN réduisent considérablement le risque d'erreur judiciaire (réponse à l'objection d'erreur judiciaire ; la phrase répétée constitue le même point).\\n2. La peine sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse.\\n3. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574008,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 294,
+      "prompt_tokens": 417,
+      "total_tokens": 711,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

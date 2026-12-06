@@ -1,0 +1,36 @@
+{
+  "key": "956b3f7e0d32335eed8b063239739b6adccdc7261ae5096bc16f9d82aec69090",
+  "value": {
+    "id": "msg_011Chkkpt3rz6DiV7gJDJWS9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux obstacles sont localisés : (1) le jargon technique « sophisme naturaliste » n'est pas défini, de sorte qu'un lecteur non spécialiste ne sait pas précisément ce qu'il désigne ; (2) une référence, introduite par « les différences stru… », n'est pas résolvable telle quelle dans le texte fourni. Verdict d'opacité : résolvable_contexte. Les obstacles peuvent être levés par le contexte environnant et le sens général de l'argument reste globalement accessible, d'où une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573078,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 458,
+      "prompt_tokens": 428,
+      "total_tokens": 886,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

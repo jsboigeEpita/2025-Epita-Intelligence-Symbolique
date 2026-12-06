@@ -1,0 +1,36 @@
+{
+  "key": "ecf361214badc6fe2816504ad017932d51d2f0b51e097d2c3d02122ff125d5df",
+  "value": {
+    "id": "msg_011ChkkpNfn6Kn9GHq9wb24x",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"L'argument de comparaison avec les autres pays européens (« tous les pays européens l'ont déjà faite, donc la réforme est nécessaire ») est un argument d'autorité invalide, car il ignore les différences structurelles entre les systèmes de retraite.\", \"digressions\": \"La phrase « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est présentée comme un appel à la peur. Elle porte sur un autre argument que la comparaison avec les pays européens, donc elle s'écarte de la thèse. La citation entre crochets répète simplement la première phrase de la critique et n'est pas une digression.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573072,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 640,
+      "prompt_tokens": 497,
+      "total_tokens": 1137,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

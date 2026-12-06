@@ -1,0 +1,36 @@
+{
+  "key": "943199b2ceb0d765f2b97481036a1deaa7a3f19ac957a6ccb8537ed69ad9ab07",
+  "value": {
+    "id": "msg_011ChkmG5dpZG3spZKczjCEt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Thèse : « Les experts sont unanimes, donc leur position est vraie. » Aucune digression identifiée (digressions vides). Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573419,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 269,
+      "prompt_tokens": 369,
+      "total_tokens": 638,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

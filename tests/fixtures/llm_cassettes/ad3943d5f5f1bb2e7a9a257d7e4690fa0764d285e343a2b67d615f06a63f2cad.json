@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\"logic_coherent\", \"proof_found\"],\n  \"modal_formulas\": [\"[](logic_coherent)\", \"<>(proof_found)\"]\n}\n```\n\n- « Il est nécessaire que la logique soit cohérente » → `[](logic_coherent)` (nécessité)\n- « Il est possible que nous trouvions une preuve » → `<>(proof_found)` (possibilité)",
+      "content": "```json\n{\n  \"propositions\": [\"logic_coherent\", \"find_proof\"],\n  \"modal_formulas\": [\"[](logic_coherent)\", \"<>(find_proof)\"]\n}\n```\n\n- « Il est nécessaire que la logique soit cohérente » devient `[](logic_coherent)`.\n- « Il est possible que nous trouvions une preuve » devient `<>(find_proof)`.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChbVDbTUG86cRpmixLjTf",
-        "created": 1796150076,
+        "id": "msg_011ChkmqptFdEvCHxD4qNeXy",
+        "created": 1796573877,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 534,
           "prompt_tokens_details": null,
-          "completion_tokens": 316,
+          "completion_tokens": 223,
           "completion_tokens_details": null
         }
       }

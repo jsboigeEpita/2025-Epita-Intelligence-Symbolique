@@ -1,0 +1,36 @@
+{
+  "key": "60c129fcb69d7afb4101a408bd5a747a112c6ac0bb19586f787bb67a12663668",
+  "value": {
+    "id": "msg_011ChkkpV4VuKKRekAc7JQ4U",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le texte situe le terme juste après la citation « dans l'ordre des choses » et précise que les syndicats l'attribuent au gouvernement, ce qui permet d'inférer qu'il désigne l'erreur de présenter ce qui est naturel ou habituel comme ce qui est juste ou nécessaire.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573072,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 313,
+      "prompt_tokens": 680,
+      "total_tokens": 993,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

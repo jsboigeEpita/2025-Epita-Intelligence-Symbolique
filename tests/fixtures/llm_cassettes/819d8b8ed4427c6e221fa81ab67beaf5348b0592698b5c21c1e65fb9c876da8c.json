@@ -1,0 +1,36 @@
+{
+  "key": "819d8b8ed4427c6e221fa81ab67beaf5348b0592698b5c21c1e65fb9c876da8c",
+  "value": {
+    "id": "msg_011ChkmbNgmsCmKnbV2iSqSD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points visibles : (1) l'option C (hybride : 1000 € pour un tournoi réduit + 1000 € pour le matériel) présentée comme équilibre visibilité/pédagogie ; (2) l'option B (2000 € pour du matériel pédagogique, échiquiers neufs, etc.). Ces deux points portent sur des options différentes et ne se recouvrent pas en substance. Le texte est tronqué après le point 2, donc les reprises éventuelles ne sont pas observables. Le verdict de l'étape 2 (redondance_sémantique) indique qu'une reprise existe ailleurs dans l'argument ; sans le texte complet, elle ne peut être localisée. Score 0.5 : quelques reprises probables, non confirmées sur les points visibles.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573683,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 685,
+      "prompt_tokens": 449,
+      "total_tokens": 1134,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

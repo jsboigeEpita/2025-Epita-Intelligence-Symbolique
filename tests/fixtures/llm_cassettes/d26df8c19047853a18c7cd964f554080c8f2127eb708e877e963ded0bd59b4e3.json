@@ -1,0 +1,36 @@
+{
+  "key": "d26df8c19047853a18c7cd964f554080c8f2127eb708e877e963ded0bd59b4e3",
+  "value": {
+    "id": "msg_011Chkkq8W1sgLGv4t7pSexA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement les deux prémisses réellement avancées par le Premier ministre (la comparaison avec les autres pays européens et l'avertissement d'effondrement à cinq ans) sans les déformer, même si elle qualifie la première d'argument d'autorité de façon discutable.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573082,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 463,
+      "prompt_tokens": 656,
+      "total_tokens": 1119,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

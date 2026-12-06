@@ -1,0 +1,36 @@
+{
+  "key": "051d0b467d11f63fd7966a2ffe565166654cad8eb9c2bf4851e828fbc66259be",
+  "value": {
+    "id": "msg_011Chkks36PM8dihc4VPY4C3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Données incomplètes : seuls deux points sont fournis, et le point 2 est tronqué (« le système s'effondrera dans ci… »). Point 1 : les syndicats reprochent au gouvernement un sophisme naturaliste, c'est-à-dire tirer une norme (travailler plus longtemps) d'un supposé ordre naturel. Point 2 : l'affirmation d'un effondrement du système si l'on n'agit pas maintenant, formulée comme nécessité urgente. Le verdict de l'étape 2 (redondance_sémantique) indique que des points se répètent en substance, ce qui donne une couverture effective faible. Les reprises précises ne peuvent pas être localisées avec le texte disponible. Le score 0.2 repose donc sur ce verdict et non sur une vérification directe de l'argument complet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573109,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 740,
+      "prompt_tokens": 443,
+      "total_tokens": 1183,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

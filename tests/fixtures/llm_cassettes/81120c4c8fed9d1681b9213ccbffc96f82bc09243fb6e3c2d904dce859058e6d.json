@@ -1,0 +1,36 @@
+{
+  "key": "81120c4c8fed9d1681b9213ccbffc96f82bc09243fb6e3c2d904dce859058e6d",
+  "value": {
+    "id": "msg_011Chkmz6KR2idhu6JsLCJEw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le système judiciaire peut se tromper et condamner des innocents, ce qui rend la peine de mort inacceptable.\", \"main_thesis\": \"La peine de mort est justifiée, car elle dissuade les crimes les plus graves comme le meurtre de masse, et le risque d'erreur judiciaire est largement réduit par les progrès de l'analyse ADN.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573990,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 366,
+      "prompt_tokens": 501,
+      "total_tokens": 867,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

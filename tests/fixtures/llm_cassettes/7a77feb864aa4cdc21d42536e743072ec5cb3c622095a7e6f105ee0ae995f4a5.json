@@ -1,0 +1,36 @@
+{
+  "key": "7a77feb864aa4cdc21d42536e743072ec5cb3c622095a7e6f105ee0ae995f4a5",
+  "value": {
+    "id": "msg_011Chkmyu1GjgT1YQukxN6Ew",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : la peine de mort est justifiée et doit être maintenue, malgré le risque d'erreur judiciaire (thèse implicite, formulation source tronquée). Digressions : aucune identifiée. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573987,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 502,
+      "prompt_tokens": 407,
+      "total_tokens": 909,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

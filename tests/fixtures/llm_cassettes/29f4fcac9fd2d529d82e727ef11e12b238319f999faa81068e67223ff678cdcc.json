@@ -1,0 +1,36 @@
+{
+  "key": "29f4fcac9fd2d529d82e727ef11e12b238319f999faa81068e67223ff678cdcc",
+  "value": {
+    "id": "msg_011Chkn6ozqxRkZvxg9tX87Q",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation concède la prémisse (le climat a varié) et attaque directement la conclusion d'exceptionnalité en opposant la vitesse du changement actuel, ce qui répond au lien logique entre la prémisse et la conclusion de la position adverse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796574081,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 484,
+      "prompt_tokens": 612,
+      "total_tokens": 1096,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "77fe44bc1b4b156435a01db05801836b13b3818c898d1fb67553280e9b0eda82",
+  "value": {
+    "id": "msg_011Chkme3TxZhPvK7yKsYrZc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"recommended_method\": \"social_choice\", \"consensus_potential\": 0.45, \"fairness_assessment\": \"Le débat est gagné par l'agent A, mais sa qualité n'est que de 3/5 et seulement 36% des dimensions applicables sont tenues. Aucun sophisme n'est pénalisé, donc les arguments sont faibles sans être trompeurs. Chaque position est attaquée sur sa prémisse : causalité visibilité-recrutement pour A, lien usure-dépense pour B, et hypothèse de conservation des seuils d'efficacité pour C. Le vainqueur du débat ne doit donc pas emporter la décision par défaut.\", \"conflict_severity\": \"medium\", \"stakeholder_analysis\": [{\"agent\": \"agent_1\", \"position\": \"Tournoi inter-villes avec buffet et prix (2000 €) pour accroître la visibilité et recruter de nouveaux membres\", \"influence\": 0.4}, {\"agent\": \"agent_2\", \"position\": \"Investir les 2000 € en matériel pédagogique (échiquiers, horloges, supports) à cause de l'usure du matériel actuel\", \"influence\": 0.3}, {\"agent\": \"agent_3\", \"position\": \"Format hybride (1000 € tournoi réduit, 1000 € matériel) comme équilibre entre visibilité et pédagogie\", \"influence\": 0.3}], \"recommended_resolution\": \"compromise\", \"governance_reasoning\": \"Il s'agit d'un choix discret entre trois options avec des préférences conflictuelles entre les trois agents, ce qui relève d'une agrégation de préférences plutôt que d'une négociation itérative. Une méthode de type social_choice (par exemple vote par classement ou Condorcet) permet d'éviter que le gagnant du débat impose son option. Le consensus reste limité (0.45) car chaque position est fragilisée par ses propres prémisses, et l'option hybride est elle-même contestée. Un compromis structuré, avec des seuils minimaux pour chaque composante ou une validation des hypothèses d'efficacité (par exemple le nombre de nouveaux membres attendus), est donc à privilégier avant le vote final.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1796573721,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1064,
+      "prompt_tokens": 1107,
+      "total_tokens": 2171,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
