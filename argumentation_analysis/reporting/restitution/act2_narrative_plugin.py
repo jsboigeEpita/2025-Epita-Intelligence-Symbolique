@@ -114,6 +114,7 @@ from .reading_record import (
     build_reading_record,
     format_reading_block,
 )
+from .writer_claim_contract import WRITER_CLAIM_RULE
 from .global_projection import GlobalFinding, project_global_findings
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .movement_render_contract import (  # #3560
@@ -3125,6 +3126,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         # locuteur » sans jamais lire la donnée qui dit qui il est.
         f"{SPEAKER_NAMING_RULE}\n"
         f"{READING_BASIS_RULE}\n"
+        # #3572 2e — la stance d'une partie et une égalité se lisent dans les
+        # champs, jamais dans la lecture du rédacteur ; même constante que les
+        # Actes I et III, un seul foyer.
+        f"{WRITER_CLAIM_RULE}"
         # #3237 — the cause rule Act III already carried, from the same
         # father (fol_cause): Act II receives the recorded causes on its
         # evidence lines; without the rule that binds the prose to them, it
