@@ -27,8 +27,12 @@ Lowered on 2026-12-04 by the (d) tranche of the ``docs/architecture/`` family:
 **651 lines over 94 files** -- 76 citations lost their number, on 63 lines of
 15 documents. Lowered on 2026-12-05 by the (d) tranche of the ``docs/guides/``
 family: **640 lines over 94 files** -- 14 citations lost their number, on 14
-lines of 4 documents. Same rule in both: the number goes only where the
-citing line already names an identifier defined in the cited file.
+lines of 4 documents. Lowered on 2026-12-05 by the (d) tranche of the
+``docs/technical/`` family: **628 lines over 92 files** -- 14 citations lost
+their number, on 12 lines of 5 documents (20 occurrences: six of them write the
+number both in the link text and in its URL). Same rule in all four: the
+number goes only where the citing line already names an identifier defined in
+the cited file.
 
 The rule
 --------
@@ -95,7 +99,7 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # 651 after the docs/architecture family.
 # Lowered on 2026-12-05 (#3794 item 91e): 640 after the docs/guides family.
 # The census never grows past this number.
-CENSUS_CEILING = 640
+CENSUS_CEILING = 628
 
 
 class GuardError(RuntimeError):
