@@ -274,6 +274,16 @@ def test_write_ledger_keeps_other_tags(tmp_path: Path):
     assert set(data["tags"]) == {"c1", "c2"}
 
 
+def test_write_ledger_keeps_the_tag_s_other_family(tmp_path: Path):
+    """#3882: the second family's run must not erase the first's counts."""
+    path = tmp_path / "ledger.json"
+    ci.write_ledger(path, "c1", {"l6": {"passes": 6}})
+    ci.write_ledger(path, "c1", {"z2": {"passes": 6}})
+    ci.write_ledger(path, "c1", {"l6": {"passes": 5}})
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["tags"]["c1"] == {"l6": {"passes": 5}, "z2": {"passes": 6}}
+
+
 def test_main_refuses_an_empty_states_dir(tmp_path: Path, capsys):
     empty = tmp_path / "states"
     empty.mkdir()

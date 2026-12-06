@@ -529,7 +529,11 @@ def ledger(
 
 
 def write_ledger(path: Path, tag: str, family_counts: Dict[str, Any]) -> None:
-    """Merge one tag's counts into the ledger file, other tags kept."""
+    """Merge one tag's counts into the ledger file, family by family.
+
+    Other tags are kept, and so are the tag's other families: a cycle is
+    judged by two families, and the runbook traces them one run each. A run
+    replaces only the families it traced (#3882)."""
     data: Dict[str, Any] = {}
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -538,7 +542,7 @@ def write_ledger(path: Path, tag: str, family_counts: Dict[str, Any]) -> None:
         "Counts per lens of the judge's surplus credits (#3883); "
         "regenerate with scripts/panel/credit_items.py, see its docstring.",
     )
-    data.setdefault("tags", {})[tag] = family_counts
+    data.setdefault("tags", {}).setdefault(tag, {}).update(family_counts)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
