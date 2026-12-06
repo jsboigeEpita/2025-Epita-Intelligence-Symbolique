@@ -876,7 +876,32 @@ CHARS_PER_TOKEN_ESTIMATE = 4
 # The judge's answer quotes three sides per item (analysis, reading, document)
 # and the long documents carry many items. At 4096 the cycle-0 pass (R1141)
 # lost 7 of 10 answers; 16384 bounds the cost, it does not ask for length.
+# #3887 — it is the DEFAULT, not a constant every judge must fit: a reasoning
+# judge counts its reasoning in the completion. Measured 06/12: glm-5.3 cut
+# 20/20 answers at 16384; deepseek-v4-pro answered one doc in 16217 tokens at
+# 65536, and was cut at 16384. ``--judge-max-tokens`` carries another budget,
+# recorded in META.json and in the replay command.
 JUDGE_MAX_TOKENS = 16384
+
+
+def judge_budget(endpoint: Dict[str, Any]) -> int:
+    """The output budget one call asks for: the endpoint's, else the default."""
+    return int(endpoint.get("max_tokens") or JUDGE_MAX_TOKENS)
+
+
+def parse_max_tokens(text: str) -> int:
+    """``--judge-max-tokens``: a positive integer."""
+    try:
+        value = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"the judge's output budget must be an integer, got {text!r}"
+        )
+    if value <= 0:
+        raise argparse.ArgumentTypeError(
+            f"the judge's output budget must be > 0, got {value}"
+        )
+    return value
 
 
 # The two wires' names for "the answer was cut at max_tokens".
@@ -884,7 +909,9 @@ TRUNCATION_STOP_REASONS = ("max_tokens", "length")
 
 
 def estimate_judge_cost(
-    judge_model: str, prompt_chars: Sequence[int]
+    judge_model: str,
+    prompt_chars: Sequence[int],
+    max_tokens: int = JUDGE_MAX_TOKENS,
 ) -> Optional[float]:
     """USD estimate for the whole pass, or ``None`` when the model is unpriced.
 
@@ -898,7 +925,7 @@ def estimate_judge_cost(
     total = 0.0
     for chars in prompt_chars:
         per_doc = price_tokens(
-            judge_model, chars // CHARS_PER_TOKEN_ESTIMATE, JUDGE_MAX_TOKENS
+            judge_model, chars // CHARS_PER_TOKEN_ESTIMATE, max_tokens
         )
         if per_doc is None:
             return None
@@ -1029,7 +1056,7 @@ def anthropic_judge_payload(endpoint: Dict[str, Any], prompt: str) -> Dict[str, 
     """
     payload: Dict[str, Any] = {
         "model": endpoint["model_id"],
-        "max_tokens": JUDGE_MAX_TOKENS,
+        "max_tokens": judge_budget(endpoint),
         "messages": [{"role": "user", "content": prompt}],
     }
     # #3423 — the sampling temperature rides on the endpoint. ``None`` leaves
@@ -1306,7 +1333,7 @@ async def call_judge(
         payload = {
             "model": endpoint["model_id"],
             "messages": [{"role": "user", "content": prompt}],
-            "max_completion_tokens": JUDGE_MAX_TOKENS,
+            "max_completion_tokens": judge_budget(endpoint),
         }
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
@@ -1461,6 +1488,30 @@ def _row_refusal_causes(row: Dict[str, Any]) -> List[str]:
     return [str(row.get("failover_refused_kind") or judge_failover.REFUSED_FOR_MODEL)]
 
 
+def _answered_outside_family(
+    rows: Sequence[Dict[str, Any]], judge_family: Optional[str]
+) -> Dict[str, Tuple[str, List[str]]]:
+    """#3887 — ``{answered model: (its family, [doc ids])}`` outside the judge's.
+
+    A model whose family cannot be established is not listed here: the
+    #3852 rule already refused its record, and the table names that refusal.
+    """
+    if not judge_family:
+        return {}
+    found: Dict[str, Tuple[str, List[str]]] = {}
+    for row in rows:
+        model = row.get("answered_model")
+        if not model:
+            continue
+        try:
+            family = model_family(str(model))
+        except ValueError:
+            continue
+        if family != judge_family:
+            found.setdefault(str(model), (family, []))[1].append(str(row["opaque_id"]))
+    return found
+
+
 def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
     lines.append("# Table de verdicts — juge à l'aveugle (#3375)")
@@ -1478,6 +1529,17 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
         lines.append(
             "- Modèle(s) ayant répondu, selon le fournisseur : "
             + ", ".join(f"`{model}`" for model in answered)
+        )
+    # #3887 — the family line above is the REQUESTED judge's. A model of
+    # another family that answered with no failover notice (glm-5.3 served
+    # as deepseek-flash, 06/12) is counted, as #3852 decided for a third
+    # family, but the header says it: condition 2 reads families from labels.
+    other_family = _answered_outside_family(rows, meta.get("judge_family"))
+    for model, (family, doc_ids) in sorted(other_family.items()):
+        lines.append(
+            f"- **Servi par une autre famille que celle du juge** : `{model}` "
+            f"(famille `{family}`) sur {len(doc_ids)} document(s) — "
+            + ", ".join(sorted(doc_ids))
         )
     # #3852 — a substitution is named in the table, refused or not: a reader
     # of a panel must see that the judge was served by another model than the
@@ -1554,6 +1616,10 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
     )
     lines.append(f"- Graine du tirage A/B : `{meta['seed']}` (par document)")
     lines.append(f"- Température du juge : {_temperature_label(meta)}")
+    # #3887 — printed only when recorded: a pass from before the flag ran at
+    # the default, and saying so here would be a claim the meta never made.
+    if meta.get("judge_max_tokens"):
+        lines.append(f"- Budget de sortie du juge : {meta['judge_max_tokens']} tokens")
     lines.append(
         "- Le juge a lu le **document source** (bloc `Document`, texte "
         "entier) : un M2 est vérifié contre lui, `document_quote` à l'appui"
@@ -1699,7 +1765,7 @@ def _append_body(
         if truncated:
             detail.append(
                 f"{truncated} réponse(s) tronquée(s) à la limite de sortie "
-                f"({JUDGE_MAX_TOKENS} tokens)"
+                f"({meta.get('judge_max_tokens') or JUDGE_MAX_TOKENS} tokens)"
             )
         if unreadable:
             detail.append(f"{unreadable} réponse(s) illisible(s)")
@@ -2630,6 +2696,15 @@ async def run(
         "accept one; --consensus is the remedy that works on every judge",
     )
     parser.add_argument(
+        "--judge-max-tokens",
+        type=parse_max_tokens,
+        default=JUDGE_MAX_TOKENS,
+        help=f"#3887: the judge's output budget (default {JUDGE_MAX_TOKENS}), "
+        "recorded in META.json, the table and the replay command. A reasoning "
+        "judge counts its reasoning in the completion: glm-5.3 and "
+        "deepseek-v4-pro were cut at the default (measured 2026-12-06)",
+    )
+    parser.add_argument(
         "--consensus",
         type=Path,
         nargs="+",
@@ -2801,7 +2876,9 @@ async def run(
         for doc in documents
     }
     estimate = estimate_judge_cost(
-        args.judge_model, [len(prompt) for prompt in prompts.values()]
+        args.judge_model,
+        [len(prompt) for prompt in prompts.values()],
+        args.judge_max_tokens,
     )
     # R1162 — one derivation of the batch route, read everywhere: a resume
     # (--batch-id) implies it exactly like --anthropic-batch does.
@@ -2831,6 +2908,7 @@ async def run(
             f"judge temperature: {_temperature_arg(args.judge_temperature)}",
             flush=True,
         )
+        print(f"judge output budget: {args.judge_max_tokens} tokens", flush=True)
         print(f"candidate documents: {len(documents)}", flush=True)
         for doc in documents:
             doc_id = doc["opaque_id"]
@@ -2943,6 +3021,7 @@ async def run(
     endpoint = {
         **resolve_judge_endpoint(args.judge_model),
         "temperature": args.judge_temperature,
+        "max_tokens": args.judge_max_tokens,
     }
     if batch_route:
         if endpoint["family"] != "anthropic":
@@ -3080,6 +3159,9 @@ async def run(
         "pipeline_family": pipeline_family,
         "seed": args.seed,
         "judge_temperature": args.judge_temperature,
+        # #3887 — the budget the pass asked for: a cut answer is read against
+        # it, and a pass at another budget is a different instrument setting.
+        "judge_max_tokens": args.judge_max_tokens,
         "run_head": run_head,
         # #3639 review v4 — which pipeline run was judged: the directories,
         # the code_shas read, and a fingerprint of the judged texts. Two
@@ -3102,6 +3184,11 @@ async def run(
             + (f" --panel-file {args.panel_file}" if args.panel_file else "")
             + f" --seed {args.seed}"
             + f" --judge-temperature {_temperature_arg(args.judge_temperature)}"
+            + (
+                f" --judge-max-tokens {args.judge_max_tokens}"
+                if args.judge_max_tokens != JUDGE_MAX_TOKENS
+                else ""
+            )
             + (" --allow-degraded-arm" if args.allow_degraded_arm else "")
             # #3497 — the recorded line re-runs the SAME route: the batch
             # flag and a non-default budget ride in the command; a resumed
@@ -3169,7 +3256,7 @@ async def run(
         if truncated:
             print(
                 f"{len(truncated)}/{len(rows)} answer(s) cut at "
-                f"{JUDGE_MAX_TOKENS} output tokens: {', '.join(truncated)}",
+                f"{args.judge_max_tokens} output tokens: {', '.join(truncated)}",
                 flush=True,
             )
         print("the panel was NOT judged in full", flush=True)

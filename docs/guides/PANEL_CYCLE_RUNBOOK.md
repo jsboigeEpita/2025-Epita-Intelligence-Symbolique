@@ -76,7 +76,13 @@ letter from one cycle to the next or `--compare-with-tag` finds nothing. The
 judge must be of another family than the pipeline's model (the judge script
 refuses otherwise). `batch` routes an Anthropic judge through Message Batches
 at half price. `env.KEY=VALUE` is set for that judge's commands only: an
-OpenRouter judge needs the model id of its route there.
+OpenRouter judge needs the model id of its route there. `max_tokens=N` is the
+judge's output budget (default 16,384, #3887). A judge that counts its
+reasoning in the completion needs more: on 06/12, `glm-5.3` and
+`deepseek-v4-pro` were cut on every document at the default, and
+`deepseek-v4-pro` answered at `max_tokens=65536`. A cut answer is counted
+`UNPARSED`, never guessed into a verdict, so the symptom is a pass that exits 2.
+Probe one document before launching six passes.
 
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose
@@ -92,7 +98,11 @@ the table names the substitution (`Failover : …`), and a model that cannot be
 shown to differ from the pipeline's — or from an arm's — **refuses** the
 document instead of counting it, so the pass exits 2 and the cycle stops
 there instead of paying for the other passes. A notice that names no model is
-flagged, never guessed into one.
+flagged, never guessed into one. A model of another family than the requested
+judge's that answered **without** a notice is counted, as for any third
+family, and the header names it: « Servi par une autre famille que celle du
+juge » (#3887). On 06/12, `glm-5.3` was answered as `deepseek-flash`. When that line appears,
+the pass does not measure the family its label names.
 
 ## 3. Launch
 
@@ -246,9 +256,13 @@ python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
     --ledger argumentation_analysis/evaluation/lens_credit_ledger.json --tag <tag>
 ```
 
+`--pass-dir` takes the passes of both families in one run, or one family per
+run: the ledger keeps the tag's other family either way.
+
 A lens that is present, discriminates, is printed in the judged text and is
 credited by no pass is **latent**: its finding reaches the reader in a form the
 judge does not credit. That is an orchestration defect (#3882), not a lens one.
+A lens that is latent under both families is not one judge's blind spot.
 
 **Would a change to the selection examine more of them?** Check out the
 change, then:

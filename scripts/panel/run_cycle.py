@@ -116,6 +116,8 @@ class Judge:
     model: str
     batch: bool = False
     env: Mapping[str, str] = field(default_factory=dict)
+    # #3887 — the judge's output budget, ``None`` for judge_panel's default.
+    max_tokens: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -133,22 +135,34 @@ Runner = Callable[[Step], int]
 
 
 def parse_judge(spec: str) -> Judge:
-    """``NAME=MODEL[,batch][,env.KEY=VALUE ...]``"""
+    """``NAME=MODEL[,batch][,max_tokens=N][,env.KEY=VALUE ...]``"""
     head, _, rest = spec.partition(",")
     name, sep, model = head.partition("=")
     if not sep or not _NAME.match(name) or not model.strip():
-        raise ValueError(f"judge spec {spec!r}: expected NAME=MODEL[,batch][,env.K=V]")
+        raise ValueError(
+            f"judge spec {spec!r}: expected NAME=MODEL[,batch][,max_tokens=N][,env.K=V]"
+        )
     batch = False
+    max_tokens: Optional[int] = None
     env: Dict[str, str] = {}
     for option in filter(None, (part.strip() for part in rest.split(","))):
         if option == "batch":
             batch = True
+        elif option.startswith("max_tokens="):
+            value = option[len("max_tokens=") :]
+            if not value.isdigit() or int(value) <= 0:
+                raise ValueError(
+                    f"judge spec {spec!r}: max_tokens must be a positive integer"
+                )
+            max_tokens = int(value)
         elif option.startswith("env.") and "=" in option:
             key, _, value = option[len("env.") :].partition("=")
             env[key] = value
         else:
             raise ValueError(f"judge spec {spec!r}: unknown option {option!r}")
-    return Judge(name=name, model=model.strip(), batch=batch, env=env)
+    return Judge(
+        name=name, model=model.strip(), batch=batch, env=env, max_tokens=max_tokens
+    )
 
 
 @dataclass
@@ -324,6 +338,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
     ]
     if judge.batch:
         argv.append("--anthropic-batch")
+    if judge.max_tokens is not None:
+        argv += ["--judge-max-tokens", str(judge.max_tokens)]
     return argv
 
 
@@ -864,6 +880,7 @@ def run_family(
     result: Dict[str, Any] = {
         "model": judge.model,
         "batch": judge.batch,
+        "max_tokens": judge.max_tokens,
         "passes": {},
         "consensus": {},
         "ok": False,
@@ -1198,10 +1215,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--judge",
         action="append",
         default=[],
-        metavar="NAME=MODEL[,batch][,env.KEY=VALUE]",
+        metavar="NAME=MODEL[,batch][,max_tokens=N][,env.KEY=VALUE]",
         help="a judge family; repeat for several. 'batch' routes an Anthropic "
-        "judge through Message Batches; env.KEY=VALUE is set for that judge's "
-        "commands only",
+        "judge through Message Batches; max_tokens=N is the judge's output "
+        "budget (#3887, for a judge that counts its reasoning in the "
+        "completion); env.KEY=VALUE is set for that judge's commands only",
     )
     parser.add_argument("--passes", type=int, default=DEFAULT_PASSES)
     parser.add_argument(
