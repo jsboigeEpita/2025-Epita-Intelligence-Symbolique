@@ -289,8 +289,11 @@ partie. » Le traceur des pertes (`trace_items.py`) ne suffit pas : après chaqu
 registre suivi `argumentation_analysis/evaluation/lens_credit_ledger.json` reçoit le tag
 (commande : `docs/guides/PANEL_CYCLE_RUNBOOK.md` §5). Une lentille présente, qui tranche, imprimée
 et créditée par aucune passe est un défaut d'**orchestration** : il se classe sous l'Epic #3882,
-jamais comme un défaut de la lentille. Le panel se juge par **deux familles** (l6 et z1), sinon
-la condition 2 n'est pas mesurable.
+jamais comme un défaut de la lentille. Le panel se juge par **deux familles**, sinon la
+condition 2 n'est pas mesurable : l6 (`gpt-6-luna`) et z2 (`deepseek-v4-pro`, spec
+`z2=deepseek-v4-pro,max_tokens=65536` : un juge qui raisonne compte son raisonnement dans sa
+sortie, #3887). Chaque enregistrement est relu sur `answered_model` : une autre famille peut
+servir sans notice de failover, et l'en-tête de la table la nomme.
 
 ## Phase 5b — Auditer la distillation CoursIA
 
