@@ -2626,6 +2626,18 @@ _DELP_COVERAGE_PROSE: Dict[str, str] = {
 #: the prompt for it must find the same words the projector wrote.
 _DELP_COVERAGE_LABEL = "la couverture du premier ordre sur la dérivation défaisable"
 
+#: #3545 (item 109) — the coverage is a lens of its OWN, not the entailment
+#: axis's. Cross-review of #3871, measured on a synthetic state carrying both
+#: findings: under the shared ``fol_reasoning`` key the render contract folded
+#: them into one lens, whose label is the first finding's sorted (the
+#: coverage's) — a decided entailment verdict was then counted, framed in the
+#: annex and taught to the writer as a "couverture" finding. Latent on the
+#: recorded panel (0 of 40 states carry both), and the announced next step of
+#: the same thread (FOL queries taking their pairs from the derivation) makes
+#: coexistence the common case. The capability key never reaches the prose:
+#: the reader sees the finding's label.
+_DELP_FOL_COVERAGE_CAPABILITY = "delp_fol_coverage"
+
 
 def _derivation_state_view(state: Any) -> Mapping[str, Any]:
     """The four leaves the DeLP derivation reads, as the reader wants them.
@@ -2667,6 +2679,15 @@ def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
     unit text, no formula, no program text, no atom ever reaches ``statement``
     — the reader gets what was established, not the corpus.
 
+    Its own lens (#3545, item 109; cross-review of #3871): the finding carries
+    ``delp_fol_coverage``, not ``fol_reasoning``. What the prover DECIDED about
+    a conclusion (``_fol_entailment_finding``) and which rule lines rest on
+    units it formalised are two statements; sharing one capability folded them
+    into one lens, labelled — and counted — as the coverage. The coverage
+    reads TWO phases' containers (the DeLP program, the FOL formula sources),
+    so :data:`_INHERITED_DEGRADED` names both parents: either phase filed
+    degraded leaves this finding to the absence channel (#2844).
+
     Returns ``None`` when the state carries no DeLP program, or no RULE line
     (a program of facts alone has no pair to cover): an empty derivation is
     an honest absence, never a coverage of zero.
@@ -2696,7 +2717,7 @@ def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
     if len(rules) > _DELP_COVERAGE_LINES_CAP:
         over = f" (sur {len(rules)} lignes de règle)"
     return StructuredArgFinding(
-        capability="fol_reasoning",
+        capability=_DELP_FOL_COVERAGE_CAPABILITY,
         label=_DELP_COVERAGE_LABEL,
         statement=(
             "chaque ligne de règle et les unités qu'elle cite : "
@@ -3221,6 +3242,25 @@ def _degraded_capabilities(state: Any) -> Set[str]:
     }
 
 
+#: Findings that belong to a lens of their own while READING other phases'
+#: containers, and the phases they read (cross-review of #3871). The filter
+#: below drops a finding when its capability is filed degraded — #2844's rule.
+#: A projector that reads another axis's input inherits that axis's death: the
+#: coverage of a translation that died, or of a program a dead phase left
+#: behind, would state an artefact of the death rather than a fact. Only the
+#: two-parent case is listed; every other projector reads its own axis.
+_INHERITED_DEGRADED: Dict[str, Tuple[str, ...]] = {
+    _DELP_FOL_COVERAGE_CAPABILITY: ("fol_reasoning", "delp_reasoning"),
+}
+
+
+def _filed_degraded(capability: str, degraded: Set[str]) -> bool:
+    """Whether the ledger files this finding's axis — or a phase it reads — degraded."""
+    if capability in degraded:
+        return True
+    return any(parent in degraded for parent in _INHERITED_DEGRADED.get(capability, ()))
+
+
 def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
     """Collect the structured-argumentation axes that produced something (#1667).
 
@@ -3235,6 +3275,11 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
     The ledger is the run's own record of that, and the surplus channel now
     honours it: an axis filed degraded is named by the absence channel and
     nowhere else, so the two readers of one state agree by construction.
+
+    A finding of its own lens that reads ANOTHER phase's container inherits
+    that phase's death through :data:`_INHERITED_DEGRADED` — the coverage
+    finding (#3545, item 109) goes when either the DeLP or the FOL phase is
+    filed degraded.
     """
     degraded = _degraded_capabilities(state)
     out: List[StructuredArgFinding] = []
@@ -3271,7 +3316,7 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
         _delp_fol_coverage_finding,
     ):
         finding = projector(state)
-        if finding is None or finding.capability in degraded:
+        if finding is None or _filed_degraded(finding.capability, degraded):
             continue
         out.append(finding)
     return sorted(out, key=lambda f: f.label)

@@ -13,6 +13,7 @@ Stub seat, no key, no network, no JVM, no corpus.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict
@@ -22,6 +23,39 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.panel import act3_delp_coverage_replay as replay  # noqa: E402
+
+
+def _git(cwd: Path, *args: str) -> str:
+    done = subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout.strip()
+
+
+def _init_repo(root: Path) -> None:
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-q")
+
+
+def _commit_all(root: Path) -> str:
+    """Commit the tree as it stands; returns the short HEAD."""
+    _git(root, "add", "-A")
+    _git(
+        root,
+        "-c",
+        "user.name=witness",
+        "-c",
+        "user.email=witness@example.invalid",
+        "commit",
+        "-q",
+        "-m",
+        "one",
+    )
+    return _git(root, "rev-parse", "--short", "HEAD")
 
 
 def _state() -> Dict[str, Any]:
@@ -96,3 +130,49 @@ class TestExitCodes:
         out = capsys.readouterr().out
         assert "model calls: 0" in out
         assert "TOTAL rule_lines=2 stated=2 stated_before=0" in out
+
+
+class TestTheHeaderNamesTheCodeThatRan:
+    """#2353 — the header names the commit of the code that produced the render.
+
+    ``git -C <dir> rev-parse HEAD`` CLIMBS to the enclosing repository when
+    ``<dir>`` is not a worktree top-level, so an instrument extracted into a
+    scratch directory under another checkout would print that checkout's HEAD
+    (cross-review of #3871, measured). Unknown is honest; a stranger's HEAD is
+    not.
+    """
+
+    def _instrument(self, root: Path) -> Path:
+        instrument = root / "scripts" / "panel" / "x.py"
+        instrument.parent.mkdir(parents=True, exist_ok=True)
+        instrument.write_text("# instrument\n", encoding="utf-8")
+        return instrument
+
+    def test_an_enclosing_repo_is_not_the_instruments_head(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        enclosing = tmp_path / "enclosing"
+        _init_repo(enclosing)
+        (enclosing / "README").write_text("x\n", encoding="utf-8")
+        head = _commit_all(enclosing)
+        instrument = self._instrument(enclosing / "extract")
+        monkeypatch.setattr(replay, "__file__", str(instrument))
+        header = replay.provenance([], [tmp_path], 0)
+        assert f"head={head}" not in header
+        assert "head=unknown" in header
+        assert "dirty=unknown" in header
+
+    def test_a_checkout_names_its_own_head_and_state(
+        self, tmp_path: Path, monkeypatch: Any
+    ) -> None:
+        own = tmp_path / "own"
+        _init_repo(own)
+        instrument = self._instrument(own)
+        (own / "README").write_text("x\n", encoding="utf-8")
+        head = _commit_all(own)
+        monkeypatch.setattr(replay, "__file__", str(instrument))
+        header = replay.provenance([], [tmp_path], 0)
+        assert f"head={head}" in header
+        assert "dirty=false" in header
+        (own / "README").write_text("changed\n", encoding="utf-8")
+        assert "dirty=true" in replay.provenance([], [tmp_path], 0)

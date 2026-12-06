@@ -21,7 +21,16 @@ What the witness holds
   never a coverage of zero;
 * the mutation control: remove the FOL formula sources and the verdict moves
   from ``all`` to ``none``;
-* the prompt renders the statement in the presence block.
+* the prompt renders the statement in the presence block;
+* its own LENS: the coverage and the FOL entailment verdict are two
+  statements under two names, never one lens carrying the first label sorted
+  (the cross-review of #3871 — measured on a synthetic state carrying both:
+  the verdict was counted, framed and taught to the writer as a "couverture"
+  finding);
+* its degraded routing, stated explicitly: the finding reads the containers
+  of TWO phases (the DeLP program, the FOL formula sources) and goes when
+  either is filed degraded (#2844 — an axis filed degraded is named by the
+  absence channel and nowhere else).
 """
 
 from __future__ import annotations
@@ -30,13 +39,27 @@ from types import SimpleNamespace
 from typing import Any, Dict, List
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    _ABSENT_DIMENSION_LABELS,
     _collect_structured_arg_findings,
     _delp_fol_coverage_finding,
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.act3_render_contract import (
+    _lenses,
+    act3_count_clauses,
+    read_act3_render_contract,
+    render_act3_count_line,
+    uncounted_section_plan,
+)
 
 _LABEL = "la couverture du premier ordre sur la dérivation défaisable"
+_CAPABILITY = "delp_fol_coverage"
+
+#: The entailment axis's label and the name the render contract derives from it
+#: (the parenthetical gloss is stripped in count lines and annex frames).
+_VERDICT_LABEL = "la déduction du premier ordre (ce que les prémisses forcent)"
+_VERDICT_FRAME = "la déduction du premier ordre"
 
 #: Six rule lines, one per coverage class of #3855.
 _PROGRAM = "\n".join(
@@ -106,6 +129,20 @@ def _state(
             }
         ],
     }
+
+
+def _state_with_a_verdict(verdict: str = "not_entailed") -> Dict[str, Any]:
+    """The coverage state plus one DECIDED entailment record (the other axis).
+
+    Shape from ``_fol_entailment_inferences``: one dict per marked unit, a
+    tri-state verdict, the unit ids. Written so both findings exist at once —
+    the case the cross-review of #3871 named as latent on the panel.
+    """
+    state = _state()
+    state["fol_analysis_results"][0]["inferences"] = [
+        {"verdict": verdict, "unit_ids": ["u1"]}
+    ]
+    return state
 
 
 class TestTheSixNames:
@@ -179,7 +216,7 @@ class TestWiring:
     def test_the_collector_carries_it(self) -> None:
         findings = _collect_structured_arg_findings(_state())
         assert [f.label for f in findings] == [_LABEL]
-        assert findings[0].capability == "fol_reasoning"
+        assert findings[0].capability == _CAPABILITY
 
     def test_the_prompt_renders_it_in_the_presence_block(self) -> None:
         """Through the collector and the evidence: the block the writer reads."""
@@ -199,3 +236,108 @@ class TestWiring:
         first = _delp_fol_coverage_finding(_state())
         second = _delp_fol_coverage_finding(_state())
         assert first == second
+
+
+class TestItsOwnLens:
+    """The coverage is not the entailment verdict (cross-review of #3871).
+
+    On the reviewed head both findings carried ``fol_reasoning``, so the render
+    contract folded them into ONE lens — label ``setdefault`` keeps the first
+    finding's, and the findings are sorted by label, so the coverage's name won.
+    Measured on a synthetic state carrying both: the verdict was counted,
+    framed in the annex and taught to the writer as a coverage finding.
+    """
+
+    def test_a_verdict_and_a_coverage_are_two_lenses(self) -> None:
+        evidence = build_act3_evidence(SimpleNamespace(**_state_with_a_verdict()))
+        lenses = {lens.capability: lens for lens in _lenses(evidence)}
+        assert set(lenses) == {_CAPABILITY, "fol_reasoning"}
+        assert lenses[_CAPABILITY].population == 1
+        assert lenses["fol_reasoning"].population == 1
+        assert lenses[_CAPABILITY].label == _LABEL
+        assert lenses["fol_reasoning"].label == _VERDICT_LABEL
+
+    def test_each_statement_is_framed_under_its_own_lens(self) -> None:
+        evidence = build_act3_evidence(SimpleNamespace(**_state_with_a_verdict()))
+        carried, _refused = uncounted_section_plan(
+            "Le récit tient en une phrase.\n", evidence
+        )
+        by_frame: Dict[str, List[str]] = {}
+        for frame, statement in carried:
+            by_frame.setdefault(frame, []).append(statement)
+        assert set(by_frame) == {_LABEL, _VERDICT_FRAME}
+        (coverage,) = by_frame[_LABEL]
+        (verdict,) = by_frame[_VERDICT_FRAME]
+        assert coverage.startswith("chaque ligne de règle")
+        assert verdict.startswith("la déduction du premier ordre a tranché")
+
+    def test_a_count_under_the_verdicts_own_name_is_read(self) -> None:
+        """The natural name of a verdict statement is its own — not the coverage's."""
+        evidence = build_act3_evidence(SimpleNamespace(**_state_with_a_verdict()))
+        narrative = (
+            "Le récit tient en une phrase.\n"
+            f"1 constat {_VERDICT_FRAME} non repris sur 1."
+        )
+        reading = read_act3_render_contract(narrative, evidence)
+        stated = {lens.capability for lens in reading.stated_again}
+        assert "fol_reasoning" not in stated
+        assert _CAPABILITY in stated
+        assert _LABEL in render_act3_count_line(reading)
+        assert _VERDICT_FRAME not in render_act3_count_line(reading)
+
+    def test_the_consigne_teaches_each_lens_its_own_name(self) -> None:
+        evidence = build_act3_evidence(SimpleNamespace(**_state_with_a_verdict()))
+        clauses = act3_count_clauses(evidence)
+        assert clauses.count(f"{_LABEL} :") == 1
+        assert clauses.count(f"{_VERDICT_FRAME} :") == 1
+        assert clauses.count("1 constat formel") == 2
+
+
+class TestTheDegradedRouting:
+    """#2844 — an axis filed degraded is named by the absence channel and nowhere else.
+
+    The coverage finding reads TWO phases' containers — the DeLP program
+    (``delp_reasoning``) and the FOL formula sources (``fol_reasoning``) — and
+    belongs to neither. It inherits both: a coverage computed from a dead
+    translation's leftovers, or of a program a dead DeLP phase left behind,
+    would state an artefact of the death.
+    """
+
+    def _filed(self, *capabilities: str) -> SimpleNamespace:
+        """The production shape: an object. The ledger reader takes attributes,
+        so a raw dict would read as "no ledger" and the witness would be vacuous."""
+        state = _state()
+        state["structured_arg_status"] = {
+            capability: {
+                "status": "phase_failed",
+                "degraded": True,
+                "reason": "phase failed at executor level",
+            }
+            for capability in capabilities
+        }
+        return SimpleNamespace(**state)
+
+    def test_a_degraded_fol_phase_drops_it(self) -> None:
+        findings = _collect_structured_arg_findings(self._filed("fol_reasoning"))
+        assert [f.label for f in findings] == []
+
+    def test_a_degraded_delp_phase_drops_it(self) -> None:
+        findings = _collect_structured_arg_findings(self._filed("delp_reasoning"))
+        assert [f.label for f in findings] == []
+
+    def test_an_unrelated_degraded_phase_keeps_it(self) -> None:
+        findings = _collect_structured_arg_findings(self._filed("aspic_plus_reasoning"))
+        assert [f.label for f in findings] == [_LABEL]
+
+    def test_the_absence_channel_still_names_the_axis(self) -> None:
+        evidence = build_act3_evidence(self._filed("fol_reasoning"))
+        assert evidence.structured_findings == []
+        assert "fol_reasoning" in {
+            dimension.capability for dimension in evidence.absent_dimensions
+        }
+
+    def test_the_coverage_is_not_an_absence_axis(self) -> None:
+        """The label map's KEYS are the executor-failure ledger's membership
+        table (#3087). ``delp_fol_coverage`` names no phase — a key for it
+        would declare an axis no executor can fail."""
+        assert _CAPABILITY not in _ABSENT_DIMENSION_LABELS

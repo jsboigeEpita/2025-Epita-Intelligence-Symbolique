@@ -34,7 +34,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping
+from typing import Any, Dict, List, Mapping, Tuple
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -85,6 +85,26 @@ def _git(root: Path, *args: str) -> str | None:
     return done.stdout.strip() if done.returncode == 0 else None
 
 
+def _checkout(root: Path) -> Tuple[str, str]:
+    """``(head, dirty)`` of the checkout rooted AT ``root`` — never of the repo
+    that merely encloses it.
+
+    ``git -C <dir> rev-parse HEAD`` climbs to the enclosing repository when
+    ``<dir>`` is not a worktree top-level, so an instrument extracted into a
+    scratch directory under another checkout would print that checkout's HEAD
+    and status (cross-review of #3871, measured). The header (#2353) names the
+    commit of the code that RAN: a root that is not its own top-level reports
+    ``unknown`` rather than borrowing a stranger's HEAD.
+    """
+    top = _git(root, "rev-parse", "--show-toplevel")
+    if top is None or Path(top).resolve() != root.resolve():
+        return "unknown", "unknown"
+    head = _git(root, "rev-parse", "--short", "HEAD") or "unknown"
+    status = _git(root, "status", "--porcelain")
+    dirty = "unknown" if status is None else ("true" if status else "false")
+    return head, dirty
+
+
 def provenance(argv: List[str], directories: List[Path], loaded: int) -> str:
     """The #2353 header: which code, which command, how many states.
 
@@ -100,13 +120,11 @@ def provenance(argv: List[str], directories: List[Path], loaded: int) -> str:
         name = instrument.relative_to(root).as_posix()
     except ValueError:  # pragma: no cover — the instrument outside a checkout
         name = str(instrument)
-    head = _git(root, "rev-parse", "--short", "HEAD")
-    status = _git(root, "status", "--porcelain")
+    head, dirty = _checkout(root)
     digest = hashlib.sha256(instrument.read_bytes()).hexdigest()[:12]
-    dirty = "unknown" if status is None else ("true" if status else "false")
     return (
         f"provenance: python {name} {' '.join(argv)} | "
-        f"head={head or 'unknown'} | dirty={dirty} | instrument_sha256={digest} "
+        f"head={head} | dirty={dirty} | instrument_sha256={digest} "
         f"| states dirs={len(directories)} | state files loaded={loaded} "
         "| model calls: 0 (the replay makes none)"
     )
