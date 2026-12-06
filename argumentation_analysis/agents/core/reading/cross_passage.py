@@ -199,6 +199,54 @@ async def _decide(bridge: Any, formulas: Sequence[str]) -> Optional[bool]:
     return verdict if isinstance(verdict, bool) else None
 
 
+def _plan_batches(
+    quoted: Sequence[Dict[str, Any]],
+) -> List[List[Dict[str, Any]]]:
+    """The thesis-anchored translation lots (#2960).
+
+    Every lot carries the thesis (or the first quoted slot when no thesis is
+    quoted), so no pair ever spans two calls and every quoted slot joins
+    exactly one lot beside it. The plan is a pure function of the quoted
+    carriers, so an instrument can re-derive it without calling a model.
+    """
+    if not quoted:
+        return []
+    anchor = next((e for e in quoted if e["slot"] == "thesis"), quoted[0])
+    others = [e for e in quoted if e is not anchor]
+    stride = CROSS_PASSAGE_BATCH_CAP - 1
+    return [
+        [anchor] + others[i : i + stride] for i in range(0, len(others), stride)
+    ] or [[anchor]]
+
+
+def _cross_batch_not_decided(
+    quoted: Sequence[Dict[str, Any]],
+    batches: Sequence[Sequence[Dict[str, Any]]],
+) -> int:
+    """How many positioned pairs the plan splits across two lots.
+
+    One vocabulary per call is the whole point (#2960): a pair spanning two
+    batches was never decided, and the record says how many. The anchor
+    shares every lot, so its pairs are never cross-batch.
+    """
+    if not quoted or not batches:
+        return 0
+    anchor = batches[0][0]
+    batch_index = {
+        entry["id"]: index
+        for index, batch in enumerate(batches)
+        for entry in batch
+        if entry is not anchor
+    }
+    return sum(
+        1
+        for left, right, _gap in _positioned_pairs(quoted)
+        if left is not anchor
+        and right is not anchor
+        and batch_index.get(left["id"]) != batch_index.get(right["id"])
+    )
+
+
 async def build_cross_passage_consistency(
     state: Any,
     llm_callable: Optional[Callable[[str], Awaitable[str]]] = None,
@@ -230,9 +278,15 @@ async def build_cross_passage_consistency(
         "single_passage_unsat": [],
         "cross_batch_pairs_not_decided": 0,
         "batches": 0,
+        # #3488 item 113 — the pairs the check had in front of it. Written
+        # before the first early return: a check that never ran still says
+        # what there was to oppose, so ``checked`` with no pair does not
+        # read like ``checked`` with pairs and no inconsistency.
+        "candidate_pairs": 0,
         "basis": "cross_passage_consistency",
     }
     entries = _slot_entries(state)
+    payload["candidate_pairs"] = len(_positioned_pairs(entries))
     if not entries:
         payload["reason"] = "no_first_reading_slots"
         return payload
@@ -250,12 +304,7 @@ async def build_cross_passage_consistency(
     # Thesis-anchored batches: every batch carries the thesis (or the first
     # quoted slot when no thesis is quoted), so no pair ever spans two
     # calls, and every quoted slot joins exactly one batch beside it.
-    anchor = next((e for e in quoted if e["slot"] == "thesis"), quoted[0])
-    others = [e for e in quoted if e is not anchor]
-    stride = CROSS_PASSAGE_BATCH_CAP - 1
-    batches = [
-        [anchor] + others[i : i + stride] for i in range(0, len(others), stride)
-    ] or [[anchor]]
+    batches = _plan_batches(quoted)
     payload["batches"] = len(batches)
 
     if bridge is None:
@@ -309,10 +358,13 @@ async def build_cross_passage_consistency(
         # single-passage case, named here, never one side of a pair.
         solo_verdicts = {}
         for entry in batch:
-            entry_formulas = formulas_by_id.get(entry["id"])
-            if not entry_formulas:
+            # Distinct name from the translation loop's ``entry_formulas``:
+            # this one may be absent (a dropped translation), that one is a
+            # non-empty list by construction.
+            solo_formulas = formulas_by_id.get(entry["id"])
+            if not solo_formulas:
                 continue
-            solo_verdicts[entry["id"]] = await _decide(bridge, entry_formulas)
+            solo_verdicts[entry["id"]] = await _decide(bridge, solo_formulas)
             if solo_verdicts[entry["id"]] is False:
                 if entry["id"] not in payload["single_passage_unsat"]:
                     payload["single_passage_unsat"].append(entry["id"])
@@ -333,19 +385,7 @@ async def build_cross_passage_consistency(
 
     # Pairs spanning two batches were never decided — one vocabulary per
     # call is the whole point (#2960). Counted, named, never guessed.
-    batch_index = {
-        entry["id"]: index
-        for index, batch in enumerate(batches)
-        for entry in batch
-        if entry is not anchor
-    }
-    cross_batch = 0
-    for left, right, _gap in _positioned_pairs(quoted):
-        if left is anchor or right is anchor:
-            continue  # the anchor shares every batch
-        if batch_index.get(left["id"]) != batch_index.get(right["id"]):
-            cross_batch += 1
-    payload["cross_batch_pairs_not_decided"] = cross_batch
+    payload["cross_batch_pairs_not_decided"] = _cross_batch_not_decided(quoted, batches)
 
     payload["pairs_decided"] = decided_pairs
     payload["findings"] = findings
@@ -388,11 +428,12 @@ def _slot_label(entry: Dict[str, Any]) -> str:
 #: are keyed by their prefix: ``translation_failed: <ExceptionType>`` and
 #: ``unsat_theory_including_single_passage: s1,s2`` — the exception class
 #: and the entry ids are producer detail, never reader words. The
-#: completeness test walks the AST and fails when a ``payload["reason"] =``
-#: value has no clause here. The two #3683 keys are written by the
-#: executor's failure sink (``state_writers``), not by this module: they
-#: name a check that never ran its translation at all, so their clause
-#: speaks of the PHASE, not of the reasoner.
+#: completeness test walks the AST of every site that writes a ``reason`` —
+#: this module, the phase's invoke callable (``no_shared_state``) and the
+#: executor's failure sink (``phase_budget_exceeded``/``phase_failed``) —
+#: and fails when one key has no clause here. The two #3683 keys name a
+#: check that never ran its translation at all, so their clause speaks of
+#: the PHASE, not of the reasoner.
 _REASON_CLAUSES: Dict[str, str] = {
     "no_first_reading_slots": (
         "aucun mouvement de première lecture n'avait été enregistré"
@@ -419,6 +460,9 @@ _REASON_CLAUSES: Dict[str, str] = {
     # so. The exact clause the issue pins.
     "phase_budget_exceeded": "la phase a dépassé son budget de temps",
     "phase_failed": "la phase a échoué avant de produire un contrôle",
+    # Written by the phase's invoke callable when the executor hands it no
+    # shared state: the check had nowhere to read the passages.
+    "no_shared_state": "la phase n'a trouvé aucun état où lire les passages",
 }
 
 
@@ -509,15 +553,16 @@ def cross_passage_note(state: Any) -> str:
                     "établie :"
                 )
                 for entry_id in single:
-                    entry = by_id.get(str(entry_id))
+                    single_entry = by_id.get(str(entry_id))
                     if (
-                        entry
-                        and str(entry.get("quote") or "")
-                        and isinstance(entry.get("offset"), int)
+                        single_entry
+                        and str(single_entry.get("quote") or "")
+                        and isinstance(single_entry.get("offset"), int)
                     ):
                         lines.append(
-                            f"  — {_slot_label(entry)} « {entry['quote']} » "
-                            f"(position {entry['offset']})"
+                            f"  — {_slot_label(single_entry)} "
+                            f"« {single_entry['quote']} » "
+                            f"(position {single_entry['offset']})"
                         )
                     else:
                         lines.append(
@@ -539,9 +584,35 @@ def cross_passage_note(state: Any) -> str:
         line = (
             "Contrôle atteint : le solveur n'établit aucune contradiction "
             f"entre les passages porteurs de la thèse ({record.get('checked') or 0} "
-            "formules vérifiées)."
+            "formules vérifiées)"
         )
-        lines.append(line)
+        candidates = record.get("candidate_pairs")
+        if candidates is None:
+            # A record written before the count existed says nothing about
+            # it: the former sentence, so a replay of an old cycle does not
+            # drift (#3488 item 113).
+            lines.append(line + ".")
+        elif int(candidates) == 0:
+            # Nothing to oppose is not the same statement as nothing found:
+            # the solver only ever saw one passage, and the note says so
+            # rather than letting the absence read as a pass.
+            lines.append(
+                "Contrôle atteint, mais sans paire de passages à opposer : le "
+                "lot ne portait aucun couple de passages localisables "
+                f"({record.get('checked') or 0} formules vérifiées) et le "
+                "solveur n'a donc rien eu à confronter — ce contrôle ne dit "
+                "rien de la cohérence entre passages."
+            )
+        else:
+            plural = "s" if int(candidates) > 1 else ""
+            # the verb agrees with the count (« 21 paires candidates étaient
+            # à opposer »): every recorded document of the panel carries more
+            # than one candidate pair, and the singular verb printed on them.
+            etait = "étaient" if plural else "était"
+            lines.append(
+                line + f", {int(candidates)} paire{plural} candidate{plural} "
+                f"{etait} à opposer."
+            )
     else:
         # #3488 — the reason's clause, never its raw key, and the typo the
         # reader saw: « non tranché ».
@@ -551,9 +622,11 @@ def cross_passage_note(state: Any) -> str:
         lines.append(f"Contrôle {word}{suffix} : aucune incohérence rapportée.")
     skipped = record.get("cross_batch_pairs_not_decided") or 0
     if skipped:
+        # #3488 — a reader-facing line agrees: no ``paire(s)`` shorthand.
+        plural = "s" if int(skipped) > 1 else ""
         lines.append(
-            f"{skipped} paire(s) réparties entre deux lots de traduction "
-            "restent non décidées."
+            f"{skipped} paire{plural} répartie{plural} entre deux lots de "
+            f"traduction reste{'nt' if plural else ''} non décidée{plural}."
         )
     dropped = record.get("dropped_formulas") or 0
     if dropped:
