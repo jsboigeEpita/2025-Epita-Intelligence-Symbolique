@@ -21,6 +21,13 @@ Two readings that no REST tool gives today: whether an inline thread is
 reviews`` returns neither, so the "no unresolved inline comment" criterion
 had no instrument at all.
 
+**A truncated read is SAID.** Every connection announces a ``totalCount``;
+when it exceeds the nodes the page returned — more comments, reviews,
+review threads, inline thread comments, commits or check runs than asked
+for — the PR's ``blocking`` list names it ("N of M review threads read") and
+the PR is not reported mergeable to read. An absent ``totalCount`` is not a
+zero: it is a control that could not run, and it is never read as whole.
+
 **The points it spent** are read from the response's OWN ``rateLimit { cost
 remaining }`` — never ``gh api rate_limit``, which CoursIA measured
 returning 5 000/5 000 at the very moment a refusal happened.
@@ -115,7 +122,7 @@ query($owner:String!,$name:String!,$n:Int!,$after:String){
           comments(first:10){ totalCount nodes{ author{login} body createdAt path line } }
         } }
         commits(last:20){ totalCount nodes{ commit{ oid author{ email name } } } }
-        statusCheckRollup{ contexts(first:50){ nodes{
+        statusCheckRollup{ contexts(first:50){ totalCount nodes{
           __typename
           ... on CheckRun { name status conclusion }
           ... on StatusContext { context state }
@@ -174,14 +181,52 @@ def _classify_check(node: Dict[str, Any]) -> Dict[str, Any]:
     return {"name": name, "status": state, "conclusion": conclusion, "colour": colour}
 
 
+#: Every connection whose announced ``totalCount`` is compared with the nodes
+#: it returned, and the label a truncation is SAID with. The order is the
+#: order the ``blocking`` list speaks in. GitHub already announces the total:
+#: not comparing it was the defect, not a missing field.
+COUNTED_CONNECTIONS: Tuple[Tuple[str, str], ...] = (
+    ("comments", "comments"),
+    ("reviews", "reviews"),
+    ("threads", "review threads"),
+    ("thread_comments", "inline thread comments"),
+    ("commits", "commits"),
+    ("checks", "check runs"),
+)
+
+
+def _count(connection: Any, read: int) -> Dict[str, Any]:
+    """How many nodes a connection returned, against the total it announced.
+
+    ``total`` stays ``None`` when the response did not send ``totalCount``
+    (or sent a non-integer): an absent total is not a zero, and a zero would
+    read as "nothing truncated". A boolean is an ``int`` in Python, so it is
+    refused explicitly — the same tri-state rule the rest of the module keeps.
+    """
+    total: Optional[int] = None
+    if isinstance(connection, dict):
+        raw = connection.get("totalCount")
+        if isinstance(raw, int) and not isinstance(raw, bool):
+            total = raw
+    return {"read": read, "total": total}
+
+
 def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
     """What the merge reading needs of one PR, read from one node.
 
     Pure: a recorded response goes through it, with no network. A field the
-    API did not send is an empty list or ``None`` — never a guess.
+    API did not send is an empty list or ``None`` — never a guess. The
+    ``counts`` map keeps each connection's ``read`` and ``total`` so the
+    verdict can say a truncation instead of silently trusting a clipped page.
     """
+    counts: Dict[str, Any] = {}
+    comments_connection = node.get("comments") or {}
+    reviews_connection = node.get("reviews") or {}
+    threads_connection = node.get("reviewThreads") or {}
+    commits_connection = node.get("commits") or {}
+    contexts_connection = (node.get("statusCheckRollup") or {}).get("contexts") or {}
     reviews = []
-    for review in (node.get("reviews") or {}).get("nodes") or []:
+    for review in reviews_connection.get("nodes") or []:
         if not isinstance(review, dict):
             continue
         reviews.append(
@@ -193,7 +238,8 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
             }
         )
     threads = []
-    for thread in (node.get("reviewThreads") or {}).get("nodes") or []:
+    thread_comments_read = 0
+    for thread in threads_connection.get("nodes") or []:
         if not isinstance(thread, dict):
             continue
         comments = []
@@ -209,6 +255,7 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
                     "line": comment.get("line"),
                 }
             )
+        thread_comments_read += len(comments)
         threads.append(
             {
                 "is_resolved": bool(thread.get("isResolved")),
@@ -219,7 +266,7 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
             }
         )
     comments = []
-    for comment in (node.get("comments") or {}).get("nodes") or []:
+    for comment in comments_connection.get("nodes") or []:
         if not isinstance(comment, dict):
             continue
         comments.append(
@@ -230,14 +277,12 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
             }
         )
     checks = []
-    contexts = ((node.get("statusCheckRollup") or {}).get("contexts") or {}).get(
-        "nodes"
-    )
+    contexts = contexts_connection.get("nodes")
     for item in contexts or []:
         if isinstance(item, dict):
             checks.append(_classify_check(item))
     authors = []
-    for commit in (node.get("commits") or {}).get("nodes") or []:
+    for commit in commits_connection.get("nodes") or []:
         if not isinstance(commit, dict):
             continue
         inner = commit.get("commit") or {}
@@ -249,6 +294,25 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
                 "name": author.get("name"),
             }
         )
+    counts["comments"] = _count(comments_connection, len(comments))
+    counts["reviews"] = _count(reviews_connection, len(reviews))
+    counts["threads"] = _count(threads_connection, len(threads))
+    thread_comments_total = 0
+    thread_comments_known = True
+    for thread in threads_connection.get("nodes") or []:
+        if not isinstance(thread, dict):
+            continue
+        raw_thread_total = (thread.get("comments") or {}).get("totalCount")
+        if isinstance(raw_thread_total, int) and not isinstance(raw_thread_total, bool):
+            thread_comments_total += raw_thread_total
+        else:
+            thread_comments_known = False
+    counts["thread_comments"] = {
+        "read": thread_comments_read,
+        "total": thread_comments_total if thread_comments_known else None,
+    }
+    counts["commits"] = _count(commits_connection, len(authors))
+    counts["checks"] = _count(contexts_connection, len(checks))
     return {
         "number": node.get("number"),
         "title": node.get("title"),
@@ -264,6 +328,7 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
         "threads": threads,
         "checks": checks,
         "commit_authors": authors,
+        "counts": counts,
     }
 
 
@@ -278,6 +343,11 @@ def merge_verdict(pr: Dict[str, Any]) -> Dict[str, Any]:
       them is green — a running check is not green, and no check at all is
       not green either;
     * ``mergeable`` and ``mergeStateStatus`` are reported as the API says.
+
+    And one said, never silent: a connection whose ``totalCount`` exceeds the
+    nodes it returned ("N of M review threads read") blocks the reading — a
+    clipped page is not a whole one, and the unread rows are exactly where an
+    unresolved thread would hide.
 
     ``blocking`` lists the reasons, so a reader sees WHY, not a boolean.
     """
@@ -305,6 +375,21 @@ def merge_verdict(pr: Dict[str, Any]) -> Dict[str, Any]:
         )
     if str(pr.get("mergeable") or "").upper() == "CONFLICTING":
         blocking.append("mergeable=CONFLICTING")
+    counts = pr.get("counts") or {}
+    truncated: List[str] = []
+    for key, label in COUNTED_CONNECTIONS:
+        entry = counts.get(key) or {}
+        read = entry.get("read")
+        total = entry.get("total")
+        if (
+            isinstance(read, int)
+            and not isinstance(read, bool)
+            and isinstance(total, int)
+            and not isinstance(total, bool)
+            and total > read
+        ):
+            truncated.append(key)
+            blocking.append(f"{read} of {total} {label} read")
     return {
         "number": pr.get("number"),
         "mergeable": pr.get("mergeable"),
@@ -317,6 +402,7 @@ def merge_verdict(pr: Dict[str, Any]) -> Dict[str, Any]:
         "checks": len(checks),
         "checks_green": checks_green,
         "blocking": blocking,
+        "truncated": truncated,
         "mergeable_to_read": not blocking,
     }
 
@@ -376,7 +462,7 @@ def fetch_pool(
         # inside ``data`` — next to ``repository``, not at the root of the
         # response. (Measured: the first live run read the root and found
         # nothing, printing « points spent 0 ».)
-        rate = ((data.get("data") or {}).get("rateLimit") or {})
+        rate = (data.get("data") or {}).get("rateLimit") or {}
         if isinstance(rate.get("cost"), int):
             cost += rate["cost"]
         if isinstance(rate.get("remaining"), int):

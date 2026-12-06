@@ -17,11 +17,15 @@ Nothing here reaches the network: the ``run_gh`` seam is replaced.
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Callable, Dict, List
+
+import pytest
 
 from scripts.coordination.merge_reading import (
+    QUERY_WITH_CURSOR,
     IncompleteRead,
     dir_is_gitignored,
     fetch_pool,
@@ -135,6 +139,7 @@ RECORDED: Dict[str, Any] = {
                         },
                         "statusCheckRollup": {
                             "contexts": {
+                                "totalCount": 2,
                                 "nodes": [
                                     {
                                         "__typename": "CheckRun",
@@ -148,13 +153,13 @@ RECORDED: Dict[str, Any] = {
                                         "status": "IN_PROGRESS",
                                         "conclusion": "",
                                     },
-                                ]
+                                ],
                             }
                         },
                     }
                 ],
             }
-        }
+        },
     },
 }
 
@@ -259,3 +264,123 @@ class TestTheFilesAreWrittenUnderAnIgnoredDirectory:
             # git could not answer on this seat: the check is not a yes.
             return
         assert answer is True
+
+
+def _recorded_with(mutate: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
+    """The recorded PR, copied and mutated — never the shared ``RECORDED``."""
+    node = copy.deepcopy(RECORDED["data"]["repository"]["pullRequests"]["nodes"][0])
+    mutate(node)
+    return node
+
+
+def _truncate_comments(node: Dict[str, Any]) -> None:
+    node["comments"]["totalCount"] = 7
+
+
+def _truncate_reviews(node: Dict[str, Any]) -> None:
+    node["reviews"]["totalCount"] = 7
+
+
+def _truncate_threads(node: Dict[str, Any]) -> None:
+    node["reviewThreads"]["totalCount"] = 7
+
+
+def _truncate_thread_comments(node: Dict[str, Any]) -> None:
+    node["reviewThreads"]["nodes"][0]["comments"]["totalCount"] = 9
+
+
+def _truncate_commits(node: Dict[str, Any]) -> None:
+    node["commits"]["totalCount"] = 7
+
+
+def _truncate_checks(node: Dict[str, Any]) -> None:
+    node["statusCheckRollup"]["contexts"]["totalCount"] = 7
+
+
+class TestATruncatedConnectionIsSaid:
+    """#3860 item 110 — a connection whose ``totalCount`` exceeds the nodes it
+    returned is named in ``blocking`` ("N of M <label> read"), and the PR is
+    not reported mergeable to read. One witness per connection, on a recorded
+    response: the silent truncation was the defect, not a missing field."""
+
+    @pytest.mark.parametrize(
+        "mutate,expected",
+        [
+            (_truncate_comments, "1 of 7 comments read"),
+            (_truncate_reviews, "1 of 7 reviews read"),
+            (_truncate_threads, "2 of 7 review threads read"),
+            (_truncate_thread_comments, "2 of 10 inline thread comments read"),
+            (_truncate_commits, "1 of 7 commits read"),
+            (_truncate_checks, "2 of 7 check runs read"),
+        ],
+        ids=[
+            "comments",
+            "reviews",
+            "review-threads",
+            "thread-comments",
+            "commits",
+            "check-runs",
+        ],
+    )
+    def test_each_connection_names_its_truncation(self, mutate, expected):
+        pr = summarize_pr(_recorded_with(mutate))
+        verdict = merge_verdict(pr)
+        assert any(expected in reason for reason in verdict["blocking"]), verdict[
+            "blocking"
+        ]
+        assert verdict["mergeable_to_read"] is False
+
+    def test_complete_counts_never_block(self):
+        pr = summarize_pr(_recorded_with(lambda node: None))
+        verdict = merge_verdict(pr)
+        assert not any(" read" in reason for reason in verdict["blocking"])
+        assert verdict["truncated"] == []
+
+    def test_an_absent_total_is_not_a_truncation(self):
+        """``None`` is not ``0``: a response that did not send ``totalCount``
+        cannot be said to be whole, and must not be said to be truncated."""
+        pr = summarize_pr(
+            _recorded_with(lambda node: node["comments"].pop("totalCount"))
+        )
+        assert pr["counts"]["comments"] == {"read": 1, "total": None}
+        assert not any(
+            "comments read" in reason for reason in merge_verdict(pr)["blocking"]
+        )
+
+    def test_the_pool_reading_says_the_truncation_too(self):
+        """End to end: ``fetch_pool`` -> ``merge_verdict`` keeps the counts."""
+        payload = copy.deepcopy(RECORDED)
+        payload["data"]["repository"]["pullRequests"]["nodes"][0]["reviews"][
+            "totalCount"
+        ] = 4
+        runner, _calls = _runner(payload)
+        prs, _points = fetch_pool("owner/repo", runner=runner)
+        verdict = merge_verdict(prs[0])
+        assert any("1 of 4 reviews read" in reason for reason in verdict["blocking"])
+
+
+class TestTheQueryAsksForWhatItCompares:
+    """A comparison whose ``totalCount`` the query stopped selecting would go
+    silent again. Each counted connection must still select it."""
+
+    @pytest.mark.parametrize(
+        "fragment",
+        [
+            "comments(last:50){ totalCount",
+            "reviews(last:50){ totalCount",
+            "reviewThreads(first:50){ totalCount",
+            "comments(first:10){ totalCount",
+            "commits(last:20){ totalCount",
+            "contexts(first:50){ totalCount",
+        ],
+        ids=[
+            "comments",
+            "reviews",
+            "review-threads",
+            "thread-comments",
+            "commits",
+            "check-runs",
+        ],
+    )
+    def test_each_counted_connection_selects_total_count(self, fragment):
+        assert fragment in " ".join(QUERY_WITH_CURSOR.split())
