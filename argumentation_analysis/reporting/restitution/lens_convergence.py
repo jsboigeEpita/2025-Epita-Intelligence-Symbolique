@@ -12,8 +12,10 @@ The rules the issue sets, and where each one is held:
 
 * a lens whose discriminating finding the judge never credited travels in this
   convergence sentence — it has no other carrier (``ROUTE_CONVERGENCE``);
-* a lens that never discriminates is not presented as a finding: it stays in
-  the coverage statement (``ROUTE_COVERAGE``);
+* a lens that never discriminates, and that no judge family credits, is not
+  presented as a finding: it stays in the coverage statement
+  (``ROUTE_COVERAGE``); a lens a judge credits keeps its own form even when
+  it discriminates nothing — the credit decides, not the hope (``ROUTE_OWN_FORM``);
 * the sentence says what it is — a passage other arguments lean on, and that is
   itself cracked — never « l'analyse établit » (the figure is the wording).
 
@@ -180,19 +182,23 @@ def load_credit_ledger(path: Optional[Path] = None) -> Mapping[str, Any]:
 def _route_of(row: Mapping[str, Any]) -> str:
     """The route one lens row carries.
 
-    A lens the panel never read, or one that never told two arguments apart,
-    is coverage: it cannot carry a convergence. A lens that discriminates but
-    whose own sentence the judge never credited travels in the convergence
-    sentence. A lens the judge credited keeps its own form.
+    A lens the judge credited keeps its own form, whether or not it
+    discriminates: the ledger exists to route by what the judge credits, and
+    moving a credited sentence out of its place spends a measured credit on a
+    hope. Measured on c23b: the modal lens discriminates on no document, and
+    the judge still credits its Act II sentence as a formal surplus (S1) in
+    5 items under l6 and 7 under z2. Among the uncredited lenses, one the
+    panel never read, or one that never told two arguments apart, is
+    coverage; one that discriminates travels in the convergence sentence.
     """
     discriminates = int(row.get("discriminates") or 0)
     credited = int(row.get("credited_passes") or 0)
     unread = int(row.get("unread") or 0)
+    if credited:
+        return ROUTE_OWN_FORM
     if unread or not discriminates:
         return ROUTE_COVERAGE
-    if not credited:
-        return ROUTE_CONVERGENCE
-    return ROUTE_OWN_FORM
+    return ROUTE_CONVERGENCE
 
 
 def credit_routes(
@@ -202,9 +208,13 @@ def credit_routes(
 ) -> Dict[str, LensRoute]:
     """The routes the ledger gives, one per lens.
 
-    The ledger holds one table per cycle and one per judge family; the last
-    cycle and the last family are the most recent measurements, and either
-    can be named explicitly.
+    The ledger holds one table per cycle and one per judge family. The last
+    cycle is the most recent measurement. Its families are read together:
+    a lens is credited when any family credits it, and travels in the
+    convergence sentence only when every family leaves it latent — a lens
+    latent under one judge only is that judge's blind spot, not the act's
+    (#3882). The order the families were written in decides nothing. Either
+    the cycle or one family can be named explicitly.
     """
     tags = ledger.get("tags")
     if not isinstance(tags, Mapping) or not tags:
@@ -213,28 +223,41 @@ def credit_routes(
     families = tags.get(cycle_key)
     if not isinstance(families, Mapping) or not families:
         raise ValueError(f"the credit ledger carries no judge family for {cycle_key}")
-    family_key = judge if judge is not None else next(reversed(list(families)))
-    payload = families.get(family_key)
-    if not isinstance(payload, Mapping):
-        raise ValueError(
-            f"the credit ledger carries no reading for {cycle_key}/{family_key}"
-        )
-    lenses = payload.get("lenses")
-    if not isinstance(lenses, Mapping):
-        raise ValueError(
-            f"the credit ledger carries no lens table for {cycle_key}/{family_key}"
-        )
-    routes: Dict[str, LensRoute] = {}
-    for name, row in lenses.items():
-        if not isinstance(row, Mapping):
-            continue
-        routes[str(name)] = LensRoute(
-            lens=str(name),
+    family_keys = [judge] if judge is not None else list(families)
+    rows: Dict[str, Dict[str, int]] = {}
+    for family_key in family_keys:
+        payload = families.get(family_key)
+        if not isinstance(payload, Mapping):
+            raise ValueError(
+                f"the credit ledger carries no reading for {cycle_key}/{family_key}"
+            )
+        lenses = payload.get("lenses")
+        if not isinstance(lenses, Mapping):
+            raise ValueError(
+                f"the credit ledger carries no lens table for {cycle_key}/{family_key}"
+            )
+        for name, row in lenses.items():
+            if not isinstance(row, Mapping):
+                continue
+            merged = rows.setdefault(
+                str(name), {"discriminates": 0, "credited_passes": 0, "unread": 0}
+            )
+            # What the states carry (discriminates, unread) is the same under
+            # every family; what the judges credit adds up.
+            merged["discriminates"] = max(
+                merged["discriminates"], int(row.get("discriminates") or 0)
+            )
+            merged["unread"] = max(merged["unread"], int(row.get("unread") or 0))
+            merged["credited_passes"] += int(row.get("credited_passes") or 0)
+    return {
+        name: LensRoute(
+            lens=name,
             route=_route_of(row),
-            discriminates=int(row.get("discriminates") or 0),
-            credited_passes=int(row.get("credited_passes") or 0),
+            discriminates=row["discriminates"],
+            credited_passes=row["credited_passes"],
         )
-    return routes
+        for name, row in rows.items()
+    }
 
 
 def _identified_units(state: Any) -> Set[str]:
@@ -449,9 +472,10 @@ def resolve_convergences(
 ) -> List[NamedConvergence]:
     """The passages several lenses discriminate on, told once each.
 
-    A lens enters a convergence only when the ledger says it discriminates
-    (its route is not ``coverage``): a lens that never told two arguments
-    apart cannot be part of a convergence on one.
+    A lens enters a convergence only when the ledger says it discriminates:
+    a lens that never told two arguments apart cannot be part of a
+    convergence on one, even when the judge credits its own sentence (its
+    route is then ``own_form``, not ``coverage``).
     """
     signals = lens_signals(state)
     found: List[NamedConvergence] = []
@@ -461,6 +485,8 @@ def resolve_convergences(
         for lens in LENS_ORDER:
             route = routes.get(lens)
             if route is None or route.route == ROUTE_COVERAGE:
+                continue
+            if not route.discriminates:
                 continue
             for signal in signals[unit]:
                 if signal.lens != lens or lens in seen:
@@ -491,8 +517,9 @@ def split_coverage_findings(
 ) -> Tuple[List[Any], List[Any]]:
     """Split the formal findings into findings and coverage.
 
-    A lens that never discriminates — the ledger's ``coverage`` route — and a
-    finding that reports no inconsistency is not a finding: the act does not
+    A lens on the ledger's ``coverage`` route — it never discriminates and no
+    judge family credits it — and a finding that reports no inconsistency is
+    not a finding: the act does not
     spend the reader's attention on « consistent, nothing further ». It goes
     to the coverage statement, which says what the lens examined.
 

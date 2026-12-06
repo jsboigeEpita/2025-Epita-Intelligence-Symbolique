@@ -76,10 +76,12 @@ LEDGER = {
                         "consistent_only": 0,
                         "unread": 0,
                     },
+                    # Uncredited here, so the coverage witnesses read the
+                    # coverage route; the credited case is its own witness.
                     "modal": {
                         "present": 3,
                         "discriminates": 0,
-                        "credited_passes": 3,
+                        "credited_passes": 0,
                         "consistent_only": 3,
                         "unread": 0,
                     },
@@ -226,11 +228,62 @@ def test_a_lens_the_panel_never_read_is_coverage(lc: Any) -> None:
     assert routes["bipolar"].route == lc.ROUTE_COVERAGE
 
 
-def test_the_last_cycle_and_family_are_read(lc: Any) -> None:
+def test_the_last_cycle_is_read(lc: Any) -> None:
     ledger = json.loads(json.dumps(LEDGER))
     ledger["tags"]["cYY"] = ledger["tags"]["cXX"]
     routes = lc.credit_routes(ledger)
     assert set(routes) >= {"bipolar", "jtms", "aspic", "dung", "fallacy", "modal"}
+
+
+def _credited(ledger: Dict[str, Any], lens: str, passes: int) -> Dict[str, Any]:
+    """A copy of ``ledger`` whose one family credits ``lens`` in ``passes``."""
+    copy = json.loads(json.dumps(ledger))
+    copy["tags"]["cXX"]["lX"]["lenses"][lens]["credited_passes"] = passes
+    return copy
+
+
+def test_a_credited_lens_that_discriminates_nothing_keeps_its_own_form(
+    lc: Any,
+) -> None:
+    """Measured on c23b: the modal lens discriminates on no document and the
+    judge still credits its Act II sentence as a formal surplus — moving it to
+    the coverage statement would spend that credit."""
+    routes = lc.credit_routes(_credited(LEDGER, "modal", 3))
+    assert routes["modal"].route == lc.ROUTE_OWN_FORM
+
+
+def _two_families(second_credits_bipolar: bool) -> Dict[str, Any]:
+    ledger = json.loads(json.dumps(LEDGER))
+    second = json.loads(json.dumps(ledger["tags"]["cXX"]["lX"]))
+    second["lenses"]["bipolar"]["credited_passes"] = 2 if second_credits_bipolar else 0
+    ledger["tags"]["cXX"]["lY"] = second
+    return ledger
+
+
+def test_the_cycle_s_families_are_read_together(lc: Any) -> None:
+    """#3882: a lens one family credits is credited; a lens every family
+    leaves latent travels in the convergence."""
+    routes = lc.credit_routes(_two_families(second_credits_bipolar=True))
+    assert routes["bipolar"].route == lc.ROUTE_OWN_FORM
+    assert routes["bipolar"].credited_passes == 2
+    assert routes["jtms"].route == lc.ROUTE_CONVERGENCE
+    assert routes["dung"].credited_passes == 8
+
+
+def test_the_order_the_families_were_written_in_decides_nothing(lc: Any) -> None:
+    ledger = _two_families(second_credits_bipolar=True)
+    families = ledger["tags"]["cXX"]
+    reversed_ledger = json.loads(json.dumps(ledger))
+    reversed_ledger["tags"]["cXX"] = {"lY": families["lY"], "lX": families["lX"]}
+    assert lc.credit_routes(ledger) == lc.credit_routes(reversed_ledger)
+
+
+def test_one_family_can_be_named(lc: Any) -> None:
+    ledger = _two_families(second_credits_bipolar=True)
+    assert lc.credit_routes(ledger, judge="lX")["bipolar"].route == (
+        lc.ROUTE_CONVERGENCE
+    )
+    assert lc.credit_routes(ledger, judge="lY")["bipolar"].route == lc.ROUTE_OWN_FORM
 
 
 # --- the resolver ------------------------------------------------------------
@@ -261,6 +314,20 @@ def test_a_coverage_lens_never_counts(lc: Any) -> None:
         discriminates=0,
         credited_passes=0,
     )
+    assert lc.resolve_convergences(state, routes) == []
+
+
+def test_a_credited_lens_that_discriminates_nothing_never_counts(lc: Any) -> None:
+    """Its own form is kept, and that is all: a lens that never told two
+    arguments apart is no part of a convergence on one."""
+    routes = dict(lc.credit_routes(LEDGER))
+    routes["aspic"] = lc.LensRoute(
+        lens="aspic",
+        route=lc.ROUTE_OWN_FORM,
+        discriminates=0,
+        credited_passes=2,
+    )
+    state = _state(**_bipolar(), **_jtms(), **_aspic())
     assert lc.resolve_convergences(state, routes) == []
 
 
@@ -394,6 +461,22 @@ def test_a_discriminating_finding_stays_a_finding(
     assert evidence.lens_coverage == []
 
 
+def test_a_credited_consistent_finding_stays_a_finding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The judge credits the modal sentence: the act keeps it where it is,
+    and the prompt carries no coverage statement."""
+    ledger = _credited(LEDGER, "modal", 3)
+    monkeypatch.setattr(
+        act2, "load_credit_ledger", lambda *args, **kwargs: ledger, raising=False
+    )
+    state = _state(modal_analysis_results=[{"valid": True, "message": "ok"}])
+    evidence = build_act2_evidence(state)
+    assert "modal" in [finding.kind for finding in evidence.formal_findings]
+    assert evidence.lens_coverage == []
+    assert "COUVERTURE DES AXES" not in build_act2_prompt(evidence)
+
+
 # --- the tracked ledger -----------------------------------------------------
 
 
@@ -410,6 +493,24 @@ def test_the_tracked_ledger_is_readable_and_reads_its_five_lenses(lc: Any) -> No
     ):
         assert lens in routes, lens
         assert routes[lens].route != lc.ROUTE_COVERAGE, lens
+
+
+def test_on_the_tracked_ledger_no_credited_lens_is_coverage(lc: Any) -> None:
+    """Whatever the last cycle holds: a lens some family credits is never
+    routed to the coverage statement."""
+    ledger = lc.load_credit_ledger()
+    last = next(reversed(list(ledger["tags"])))
+    credited = {
+        name
+        for payload in ledger["tags"][last].values()
+        for name, row in payload["lenses"].items()
+        if int(row.get("credited_passes") or 0)
+    }
+    assert credited, "the tracked ledger credits no lens: no measure at all"
+    routes = lc.credit_routes(ledger)
+    assert {
+        name for name in credited if routes[name].route != lc.ROUTE_OWN_FORM
+    } == set()
 
 
 def test_every_lens_name_carries_a_stem_the_credit_tracer_reads(lc: Any) -> None:
