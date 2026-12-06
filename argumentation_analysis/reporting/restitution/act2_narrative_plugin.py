@@ -2629,10 +2629,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         # formal-findings loop below, whose variable carries another type.
         for rep in evidence.reported_fallacies:
             party = rep.move_author_label.strip()
+            # #3748 — an empty label says the ANALYSIS did not establish the
+            # attribution; it does not say the text names nobody. The writer
+            # used to deny the text's own content from an empty field.
             chez = (
-                f"chez « {party} »"
-                if party
-                else "chez un tiers que le texte ne nomme pas"
+                f"chez « {party} »" if party else "dont l'attribution n'est pas établie"
             )
             rep_lines.append(
                 f"  • {fallacy_taxonomy_label(rep.type, rep.family, rep.taxonomy_path)} "
@@ -2651,7 +2652,9 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             "et attribue-les au tiers nommé ci-dessous — ne les présente "
             "jamais comme les siens."
             if _named_parties
-            else "le texte ne nomme aucun tiers : ne les attribue à aucune "
+            # #3748 — no absence claim about the text: the record is silent,
+            # the text may well name a party.
+            else "l'attribution n'est pas établie : ne les attribue à aucune "
             "voix citée, ne nomme personne, et ne les présente jamais comme "
             "les siens."
         )
