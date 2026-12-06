@@ -246,9 +246,13 @@ python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
     --ledger argumentation_analysis/evaluation/lens_credit_ledger.json --tag <tag>
 ```
 
+`--pass-dir` takes the passes of both families in one run, or one family per
+run: the ledger keeps the tag's other family either way.
+
 A lens that is present, discriminates, is printed in the judged text and is
 credited by no pass is **latent**: its finding reaches the reader in a form the
 judge does not credit. That is an orchestration defect (#3882), not a lens one.
+A lens that is latent under both families is not one judge's blind spot.
 
 **Would a change to the selection examine more of them?** Check out the
 change, then:
