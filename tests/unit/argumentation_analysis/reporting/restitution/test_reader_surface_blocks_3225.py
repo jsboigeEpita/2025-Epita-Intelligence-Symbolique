@@ -29,7 +29,6 @@ covered without being listed here.
 from __future__ import annotations
 
 import ast
-import glob
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,31 +51,14 @@ from argumentation_analysis.reporting.restitution.readability_gate import (
 from argumentation_analysis.reporting.restitution.reader_vocabulary_check import (
     check_reader_vocabulary,
 )
+from tests.support.stored_states import CAMPAIGN_STATES
 from argumentation_analysis.reporting.restitution.speaker_record import (
     build_speaker_record,
 )
 
 # The stored campaign states (gitignored, real corpus) — the measurement
 # surface; the witness skips cleanly where they are absent (CI).
-_STORED_STATES = sorted(
-    glob.glob(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "..",
-            "..",
-            "argumentation_analysis",
-            "evaluation",
-            "results",
-            "campaign_2841_lecture",
-            "04_annexes",
-            "states",
-            "state_full_*.json",
-        )
-    )
-)
+_STORED_STATES = sorted(CAMPAIGN_STATES.glob("state_full_*.json"))
 
 _PLUGIN_MODULES = (act1_framing_plugin, act2_narrative_plugin, act3_conclusion_plugin)
 

@@ -36,7 +36,6 @@ the same property on this seat's population.
 
 from __future__ import annotations
 
-import glob
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -55,6 +54,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 from argumentation_analysis.reporting.restitution.reader_vocabulary_check import (
     check_reader_vocabulary,
 )
+from tests.support.stored_states import CAMPAIGN_STATES
 
 
 def _standing_rule():
@@ -80,25 +80,7 @@ _LADDER_SENTENCES = (
     "degré de confiance du verdict suit la convergence des méthodes."
 )
 
-_STORED_STATES = sorted(
-    glob.glob(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "..",
-            "..",
-            "argumentation_analysis",
-            "evaluation",
-            "results",
-            "campaign_2841_lecture",
-            "04_annexes",
-            "states",
-            "state_full_*.json",
-        )
-    )
-)
+_STORED_STATES = sorted(CAMPAIGN_STATES.glob("state_full_*.json"))
 
 _ACT_KEYS = ("act1_framing", "act2_narrative", "act3_conclusion")
 

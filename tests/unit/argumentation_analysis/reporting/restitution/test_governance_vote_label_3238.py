@@ -42,7 +42,6 @@ coordinator's seat (#3243 precedent).
 from __future__ import annotations
 
 import ast
-import glob
 import os
 from pathlib import Path
 
@@ -60,6 +59,7 @@ from argumentation_analysis.reporting.restitution.cited_units import (
 from argumentation_analysis.reporting.restitution.reader_vocabulary_check import (
     check_reader_vocabulary,
 )
+from tests.support.stored_states import CAMPAIGN_STATES
 
 
 def _method_token_re():
@@ -84,25 +84,7 @@ _R1110C_SENTENCE = (
 _LLM_LABEL = "une recommandation de stratégie du modèle"
 _MEDIATION_LABEL = "une médiation de conflit"
 
-_STORED_STATES = sorted(
-    glob.glob(
-        os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "..",
-            "..",
-            "..",
-            "..",
-            "argumentation_analysis",
-            "evaluation",
-            "results",
-            "campaign_2841_lecture",
-            "04_annexes",
-            "states",
-            "state_full_*.json",
-        )
-    )
-)
+_STORED_STATES = sorted(CAMPAIGN_STATES.glob("state_full_*.json"))
 
 _ACT_KEYS = ("act1_framing", "act2_narrative", "act3_conclusion")
 

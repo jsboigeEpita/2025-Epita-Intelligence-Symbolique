@@ -15,7 +15,6 @@ vocabulary only (phare, fournil, bonde — no corpus content, privacy HARD).
 """
 
 import json
-import pathlib
 from types import SimpleNamespace
 
 import pytest
@@ -24,6 +23,7 @@ from argumentation_analysis.agents.core.synthesis.reading_license import (
     check_reading_license,
 )
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+from tests.support.stored_states import FULL_JUDGMENT_STATE
 
 _DESCRIPTION_A = "Le phare octogonal domine la baie."
 _DESCRIPTION_B = "Le fournil pétille dès l'aube."
@@ -32,14 +32,7 @@ _COUNTER_CONTENT = "La bonde océane reste ouverte."
 #: A stored state from a paid run, under the gitignored results tree. The
 #: real-state guard skips when the seat has none (this is not a fixture the
 #: repo carries — the state is gitignored by construction).
-_STORED_STATE = (
-    pathlib.Path(__file__).parent.parent.parent.parent
-    / "argumentation_analysis"
-    / "evaluation"
-    / "results"
-    / "full_judgment"
-    / "judge_A_po2023_state.json"
-)
+_STORED_STATE = FULL_JUDGMENT_STATE
 
 
 def _real_state():
