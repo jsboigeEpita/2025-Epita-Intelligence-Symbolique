@@ -4172,7 +4172,12 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 f"« {label} »" for label in _labels
             )
         else:
-            _who = "le texte ne nomme aucun tiers : ne les attribue à aucune voix citée"
+            # #3748 — an empty label is the record's silence, not the text's:
+            # never turn the absence of an attribution into a denial of the
+            # text ("le texte ne nomme aucun tiers").
+            _who = (
+                "l'attribution n'est pas établie : ne les attribue à aucune voix citée"
+            )
         reported_block = (
             "[SOPHISMES RAPPORTÉS — geste d'un tiers, non commis par le "
             "locuteur]\n"

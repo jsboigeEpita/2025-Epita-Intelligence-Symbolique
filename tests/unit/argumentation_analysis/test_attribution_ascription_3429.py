@@ -241,12 +241,18 @@ class TestTheThreeSyntheticUnitsReachTheRightAuthor:
 # ---------------------------------------------------------------------------
 
 
-class TestTheWriterNamesAPartyOnlyWhenTheTextDoes:
+class TestTheWriterNamesAPartyOnlyWhenTheRecordDoes:
+    """#3748 — le rédacteur nomme un tiers quand l'ENREGISTREMENT en porte un.
+
+    Pas quand le texte en porte un : un champ vide dit que l'analyse n'a pas
+    établi l'attribution, pas que le texte ne nomme personne.
+    """
+
     def test_act2_without_a_label_forbids_naming_a_quoted_voice(self) -> None:
         record = _fallacy_record(move_author="reported")
         prompt = build_act2_prompt(build_act2_evidence(_state({"f1": record})))
         block = _line(prompt, "SOPHISMES RAPPORTÉS")
-        assert "le texte ne nomme aucun tiers" in block
+        assert "l'attribution n'est pas établie" in block
         assert "voix citée" in block
         # L'instruction périmée qui envoyait le conducteur vers un tiers
         # inexistant est partie.
@@ -264,7 +270,7 @@ class TestTheWriterNamesAPartyOnlyWhenTheTextDoes:
         record = _fallacy_record(move_author="reported")
         prompt = build_act3_prompt(build_act3_evidence(_state({"f1": record})))
         block = _line(prompt, "SOPHISMES RAPPORTÉS")
-        assert "le texte ne nomme aucun tiers" in block
+        assert "l'attribution n'est pas établie" in block
         assert "voix citée" in block
         assert "le texte nomme le tiers" not in block
 
