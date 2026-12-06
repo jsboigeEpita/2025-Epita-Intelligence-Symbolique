@@ -14,8 +14,6 @@ L'objectif global de ces tests est de garantir que chaque composant individuel d
 
 -   **[core](./core/README.md)** : Contient les tests pour les composants et pipelines fondamentaux du système, comme les processus de configuration et de maintenance de l'environnement.
 
--   **[mocks](./mocks/README.md)** : Contient les tests pour les classes qui simulent des outils d'analyse complexes. Ces tests garantissent que les mocks sont fiables pour les tests des composants de plus haut niveau.
-
 -   **[nlp](./nlp/README.md)** : Contient les tests pour les utilitaires de traitement du langage naturel, notamment la génération et la sauvegarde des "embeddings".
 
 -   **[orchestration](./orchestration/README.md)** : Contient les tests pour les modules qui orchestrent des séquences d'analyse complexes, en s'assurant que le flux de données et la gestion des erreurs sont corrects.

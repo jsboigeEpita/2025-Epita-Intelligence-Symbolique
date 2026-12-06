@@ -11,7 +11,7 @@ L'objectif de ces tests est de s'assurer que les outils d'analyse fonctionnent d
 
 ## Sous-répertoires
 
-- **[`enhanced/`](enhanced/README.md)**: Contient les tests pour les analyseurs de sophismes améliorés, qui gèrent des détections complexes, contextuelles et basées sur la gravité.
+- **[`analysis_tools/logic/`](../../../unit/argumentation_analysis/plugins/analysis_tools/logic/)**: les tests des analyseurs de sophismes améliorés, qui gèrent des détections complexes, contextuelles et basées sur la gravité, ont quitté ce répertoire : ils suivent le plugin qui les héberge (`argumentation_analysis/plugins/analysis_tools/`).
 
 ## Structure des Tests
 
