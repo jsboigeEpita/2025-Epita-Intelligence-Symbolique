@@ -84,9 +84,9 @@ from .dung_reader import (  # #1908: one shared meaning for act2 and act3
 )
 from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     NamedConvergence,  # named convergence of the discriminating lenses
+    apply_convergence_sentences,
     credit_routes,
     load_credit_ledger,
-    render_convergence_block,
     resolve_convergences,
     split_coverage_findings,
 )
@@ -796,12 +796,11 @@ class Act2Evidence:
     # #3884 — the NAMED convergence of the discriminating lenses on one
     # passage: the lenses that tell two arguments apart and land on the same
     # passage, each with its name. Empty when fewer than three lenses land on
-    # the same passage (the issue's control) — the prompt then omits the block
-    # and says nothing about a convergence.
+    # the same passage (the issue's control) — nothing is then said about a
+    # convergence. The prompt does NOT carry them: the sentence is written by
+    # the code after the writer (``apply_convergence_sentences``), which is
+    # the only way it reaches the reader whatever the writer did.
     lens_convergences: List[NamedConvergence] = field(default_factory=list)
-    # #3884 — the same convergence, rendered by its one producer
-    # (``render_convergence_block``): the block the prompt carries.
-    lens_convergence_block: str = ""
     # #3884 — the findings moved to the coverage statement: what a lens that
     # discriminates nothing examined. Its « consistent » output is not
     # presented as a finding — it stays a coverage, and says so.
@@ -1792,8 +1791,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     formal_findings, lens_coverage = split_coverage_findings(
         formal_findings, credit_ledger_routes
     )
-    # #3884 — the passages several lenses discriminate on: the convergence the
-    # prose tells ONCE, naming each lens.
+    # #3884 — the passages several lenses discriminate on: the convergence
+    # the code writes into the act once the prose is woven, naming each lens.
     lens_convergences = resolve_convergences(state, credit_ledger_routes)
     virtuous_mode = detect_virtuous_mode(state)
     # SV (#1182): surface governance verdict + debate exchanges (debranched
@@ -1830,9 +1829,6 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         movements=ordered,
         formal_findings=formal_findings,
         lens_convergences=lens_convergences,
-        lens_convergence_block=render_convergence_block(
-            lens_convergences, credit_ledger_routes
-        ),
         lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
         quality_ranking=quality_ranking,
@@ -2980,33 +2976,14 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         )
     )
 
-    # #3884 — the NAMED convergence: the one place in the act where several
-    # methods are named on purpose. CONVERGENCES GLOBALES above weighs a
-    # confidence and says it without names; here the names ARE the proof (the
-    # grid credits a convergence only when three methods are named on one
-    # point). Empty when fewer than three lenses land on one passage: the
-    # prompt is then byte-identical to the pre-#3884 one.
-    convergence_block = ""
-    if evidence.lens_convergence_block:
-        convergence_block = (
-            "CONVERGENCE NOMMÉE (des lectures INDÉPENDANTES voient le MÊME "
-            "passage — à dire UNE fois, dans le battement de ce passage, en "
-            "NOMMANT chaque lecture comme ce bloc la nomme) :\n"
-            f"{evidence.lens_convergence_block}\n\n"
-        )
-    lens_convergence_consigne = ""
-    if evidence.lens_convergence_block:
-        lens_convergence_consigne = (
-            "- Le bloc CONVERGENCE NOMMÉE porte un passage que plusieurs "
-            "lectures voient : dis sa convergence en UNE phrase, dans le "
-            "battement de ce passage, en NOMMANT chaque lecture comme ce "
-            "bloc la nomme. C'est ce qui le distingue de CONVERGENCES "
-            "GLOBALES, qui se dit sans noms : là on pèse une confiance, ici "
-            "on donne une preuve — le nom est la preuve. Et dis ce que c'est : "
-            "un passage dont d'autres dépendent et qui est lui-même fissuré. "
-            "JAMAIS « l'analyse établit ». N'invente aucune convergence que ce "
-            "bloc ne porte pas.\n"
-        )
+    # #3884 — the axes that discriminate nothing are a coverage, and the
+    # consigne says so. The named convergence of the lenses has NO block and
+    # NO consigne here: the paired increment measured the block on the prompt
+    # 3/3 draws and nothing of it in the prose (one named lens out of three
+    # per passage), and a harder consigne is not the repair — the sentence is
+    # written by the code after the writer (``apply_convergence_sentences``).
+    # So the JARGON rule below keeps no exception: the prompt carries no
+    # method name for the writer to print.
     lens_coverage_consigne = ""
     if evidence.lens_coverage:
         lens_coverage_consigne = (
@@ -3014,14 +2991,6 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             "sans rien distinguer : relate-le comme une couverture, jamais "
             "comme un constat sur le texte.\n"
         )
-    # The JARGON rule loses one case, and only when the block exists: a
-    # prompt without the block names no method, as before.
-    lens_naming_exception = (
-        "Une seule exception : les lectures que le bloc CONVERGENCE NOMMÉE te "
-        "donne à nommer, et là seulement. "
-        if evidence.lens_convergence_block
-        else ""
-    )
 
     # #2295 — the text sequence: the order the TEXT brings the moves,
     # restored from anchors (the execution clock cannot give it — it
@@ -3277,7 +3246,6 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"indépendantes s'accordent sur un même argument, le récit le pèse en "
         f"français courant, sans énumérer les méthodes par leur nom technique) :\n"
         f"{global_block}\n\n"
-        f"{convergence_block}"
         f"{quality_note}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
         "- Pour chaque mouvement, écris un paragraphe qui tisse en UN battement : "
@@ -3357,14 +3325,6 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
         "extraits » pour la population du graphe — ce syntagme désigne "
         "l'inventaire complet de l'Acte I.\n"
-        # #3884 — la convergence nommée. La règle « jamais de nom de méthode »
-        # est ce qui enterrait les lectures discriminantes (0 passe créditée
-        # sur 6, c23b) : la grille ne crédite une convergence qu'à partir de
-        # trois méthodes NOMMÉES sur un même point. L'exception est bornée au
-        # bloc, et la règle JARGON ci-dessous perd ce cas au lieu de prendre
-        # un contrepoids. La consigne n'existe que si le bloc existe : sans
-        # lui, le prompt reste celui d'avant.
-        f"{lens_convergence_consigne}"
         f"{lens_coverage_consigne}"
         "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
         "spécialiste : un résultat décisif doit changer ce que le récit "
@@ -3390,7 +3350,6 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         "Ils sont opaques et illisibles pour le lecteur non-technicien à qui ce "
         "récit s'adresse. Décris-les par leur RÔLE en français courant "
         "(« l'argument arrivé en tête », « la méthode de vote employée »). "
-        f"{lens_naming_exception}"
         "L'opacité des sources (FB-34) reste préservée : décrire par rôle ne "
         "déanonymise aucune source.\n"
         "- Le récit doit VARIER selon le contenu réel ci-dessus : pas de prose\n"
@@ -3727,6 +3686,21 @@ async def build_act2_narrative(
     narrative, _render_contract_motif = apply_render_contract(
         narrative, evidence, state
     )
+    # #3884 — the named convergence is WRITTEN BY THE CODE, after the writer.
+    # Measured on the panel (c23b, d0): the convergence block reached the
+    # prompt on 3 of 3 draws and the writer carried none of it (1 named
+    # reading per passage, 0 « argumentation bipolaire », 0 « ASPIC », 0
+    # « clef de voûte ») — a consigne it ignores is not a guarantee. One
+    # deterministic sentence per convergent passage, placed in the beat that
+    # designates the passage when the act has one, else in a closing
+    # paragraph. After the render contract: its count line measures the
+    # writer's treatment, and a sentence placed before it would be counted
+    # as treatment it does not give. The sentence enters only where the act
+    # reads the same without it (gate and reader vocabulary), so the two
+    # checks below judge a prose the sentence left unchanged.
+    narrative, _convergence_motif = apply_convergence_sentences(
+        narrative, evidence, state
+    )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -3830,6 +3804,13 @@ async def build_act2_narrative(
     # note.
     if _render_contract_motif:
         degraded["act2_render_contract"] = _render_contract_motif
+    # #3884 — the convergence sentences were grafted here: act, counts and
+    # the paragraph that carries them, never a passage (#3249). Filed with
+    # the other seams under the #2046 fabrication-note keys, archived in the
+    # appendix. An empty motif files nothing: a document without a
+    # convergence keeps its degraded map as it was.
+    if _convergence_motif:
+        degraded["act2_lens_convergence"] = _convergence_motif
     vm = evidence.virtuous_mode
     # Positive outcome — reported by ``is_virtuous``, never filed under
     # ``degraded`` (see the note in ``act1_framing_plugin``): #1608 turned

@@ -151,6 +151,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         "act2_render_contract",
         # #3560 ask 3 — twin of the appendix set, Act III's count line.
         "act3_render_contract",
+        # #3884 — twin of the appendix set: the convergence sentence rides the
+        # act, the motif that says the code grafted it (counts, never a
+        # passage) is archived.
+        "act2_lens_convergence",
     }
 )
 

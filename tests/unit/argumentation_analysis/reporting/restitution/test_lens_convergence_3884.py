@@ -2,17 +2,23 @@
 """The named convergence of the discriminating lenses (#3884).
 
 The witnesses here are born-red on the pre-#3884 code. The consumer's
-witnesses read the Act II PROMPT, and they red on their own assertion there
-(the prompt carried no such block, and the ledger was never read), so the
-redness is the act's change and not only a new file's existence.
+witnesses drive the ASSEMBLED Act II with a stub writer that IGNORES its
+prompt: on that code the act named no lens and no figure, and the witnesses
+red on their own assertion — they do not even need the new module to exist.
 
-Two contracts are held:
+Three contracts are held:
 
-* a passage three lenses discriminate on reaches the Act II prompt, with each
-  lens named — the grid credits a convergence only when three methods are
-  named on one point;
-* a passage two lenses see carries nothing — the control, so the block never
-  inflates a coincidence of instruments into a convergence.
+* a passage three lenses discriminate on reaches the READER with each lens
+  named and the figure named, whatever the writer does — the convergence is
+  written by the code after him (measured: the block in the prompt moved
+  nothing over 3 of 3 draws);
+* a passage two lenses see carries nothing — the control, so the sentence
+  never inflates a coincidence of instruments into a convergence;
+* the passage is designated by its own words, taken from the document, and
+  only where the reading guards let the sentence through.
+
+The content of every passage here is invented: the witnesses carry no
+corpus text.
 
 The ledger is read through the loader the plugin calls, so the witnesses do
 not depend on a tracked file: they hand the plugin their own table.
@@ -21,7 +27,6 @@ not depend on a tracked file: they hand the plugin their own table.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any, Dict
 
 import pytest
@@ -29,7 +34,15 @@ import pytest
 from argumentation_analysis.reporting.restitution import act2_narrative_plugin as act2
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
+    build_act2_narrative,
     build_act2_prompt,
+)
+from argumentation_analysis.reporting.restitution.readability_gate import (
+    GateVerdict,
+    ReadabilityGate,
+)
+from argumentation_analysis.reporting.restitution.reader_vocabulary_check import (
+    check_reader_vocabulary,
 )
 
 LEDGER = {
@@ -368,53 +381,314 @@ def test_a_passage_nothing_leans_on_is_not_a_keystone(lc: Any) -> None:
     assert found[0].figure == lc.FIGURE_CRACKED
 
 
-# --- the consumer -----------------------------------------------------------
+# --- the sentence the code writes -------------------------------------------
+#
+# Invented document and passage: a herd crosses a clearing, a keeper counts,
+# the villagers dispute the count. Nothing here comes from the corpus.
+
+DOC = (
+    "La harde traverse la clairière au petit matin, et le garde note chaque "
+    "empreinte sur le registre communal avant que la cloche ne sonne. "
+    "Les villageois contestent le compte du garde.\n\n"
+    "Un second paragraphe parle de la fontaine et de son eau tiède."
+)
+PASSAGE = (
+    "La harde traverse la clairière au petit matin, et le garde note chaque "
+    "empreinte sur le registre communal avant que la cloche ne sonne. "
+    "Les villageois contestent le compte du garde."
+)
+# The extractor bounds its quote at one hundred characters and can stop
+# inside a word (measured on the panel: « … against the adm »).
+PARAPHRASE_WITH_QUOTE = (
+    "Le garde compte des traces sans que personne ne le vérifie. "
+    '[quote: "Les villageois contestent le compte du ga"]'
+)
+PARAPHRASE_ONLY = "L'auteur affirme sans preuve que le registre est complet."
+
+WRITER_IGNORES_THE_BLOCK = (
+    "Le mouvement soutiens : ce qui tient. Le texte pose une base, et le "
+    "reste du propos s'y appuie sans qu'aucune vérification ne vienne.\n\n"
+    "Le mouvement erreurs : ce qui flanche. Une affirmation reste sans "
+    "preuve, et le récit le dit sans en faire un procès.\n"
+)
+
+BEAT = (
+    "## Le mouvement soutiens\n\n"
+    "Ici le texte pose une base : la harde traverse la clairière au petit "
+    "matin, et le garde note chaque empreinte, et tout s'y appuie.\n\n"
+    "## Le mouvement erreurs\n\n"
+    "Un second battement parle d'autre chose.\n\n"
+    "(Compte du récit : 2 mouvements traités sur 2.)\n"
+)
+NO_BEAT = (
+    "## Le mouvement soutiens\n\n"
+    "Un battement qui ne désigne rien de ce passage.\n\n"
+    "(Compte du récit : 1 mouvement traité sur 1.)\n"
+)
 
 
-def test_the_prompt_carries_the_named_convergence(
+def _passage_state(**extra: Any) -> Dict[str, Any]:
+    """A state whose arg_1 is a passage of the invented document."""
+    state = _state(raw_text=DOC, **extra)
+    arguments = dict(state["identified_arguments"])
+    arguments["arg_1"] = PASSAGE
+    state["identified_arguments"] = arguments
+    return state
+
+
+class _Bag:
+    """Attribute bag — every restitution reader goes through ``getattr``."""
+
+
+def _bag(state: Dict[str, Any]) -> _Bag:
+    bag = _Bag()
+    for key, value in state.items():
+        setattr(bag, key, value)
+    for key, value in (
+        ("argument_quality_scores", {}),
+        ("counter_arguments", []),
+        ("dung_frameworks", None),
+        ("deanonymized", True),
+        ("workflow_results", None),
+        ("identified_fallacies_families", None),
+    ):
+        if not hasattr(bag, key):
+            setattr(bag, key, value)
+    return bag
+
+
+class _Evidence:
+    def __init__(self, convergences: Any) -> None:
+        self.lens_convergences = convergences
+
+
+async def _write(prompts: list[str], _prompt: str) -> str:
+    prompts.append(_prompt)
+    return WRITER_IGNORES_THE_BLOCK
+
+
+def test_a_writer_that_ignores_the_block_still_names_the_lenses(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
-    evidence = build_act2_evidence(state)
-    prompt = build_act2_prompt(evidence)
-    assert "CONVERGENCE NOMMÉE" in prompt
-    assert "argumentation bipolaire" in prompt
-    assert "maintenance des croyances (JTMS)" in prompt
-    assert "argumentation défaisable (ASPIC+)" in prompt
-    assert "clef de voûte fissurée" in prompt
+    """The DoD's witness: a stub writer carries none of the convergence, and
+    the reader receives it anyway — names, figure, and the passage's words."""
+    import asyncio
+
+    prompts: list[str] = []
+    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+
+    async def llm(prompt: str) -> str:
+        return await _write(prompts, prompt)
+
+    result = asyncio.run(build_act2_narrative(_bag(state), llm_callable=llm))
+    act = result.narrative
+    assert "argumentation bipolaire" in act
+    assert "maintenance des croyances (JTMS)" in act
+    assert "argumentation défaisable (ASPIC+)" in act
+    assert "clef de voûte fissurée" in act
+    assert "La harde traverse la clairière au petit matin" in act
+    # the writer is not asked: the prompt carries no convergence at all
+    assert prompts and all("CONVERGENCE NOMMÉE" not in p for p in prompts)
+    assert "act2_lens_convergence" in result.degraded
 
 
-def test_the_prompt_carries_no_convergence_on_two_lenses(
+def test_two_lenses_add_nothing_to_the_act(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
-    state = _state(**_bipolar(), **_jtms())
+    """The control: two instruments agreeing is not a convergence."""
+    import asyncio
+
+    prompts: list[str] = []
+    state = _passage_state(**_bipolar(), **_jtms())
+
+    async def llm(prompt: str) -> str:
+        return await _write(prompts, prompt)
+
+    result = asyncio.run(build_act2_narrative(_bag(state), llm_callable=llm))
+    assert "argumentation bipolaire" not in result.narrative
+    assert "Lectures convergentes" not in result.narrative
+    assert "act2_lens_convergence" not in result.degraded
+
+
+def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
+    synthetic_ledger: Dict[str, Any],
+) -> None:
+    """The retrait is pure: no block, no consigne, and the JARGON rule keeps
+    its bytes — the exception is gone, not counterweighed."""
+    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
     evidence = build_act2_evidence(state)
     prompt = build_act2_prompt(evidence)
     assert "CONVERGENCE NOMMÉE" not in prompt
-    assert evidence.lens_convergences == []
+    assert "Une seule exception" not in prompt
+    assert "« la méthode de vote employée »). L'opacité des sources" in prompt
+    # the passages are resolved all the same — the code, not the prompt,
+    # is what carries them
+    assert [item.unit_id for item in evidence.lens_convergences] == ["arg_1"]
 
 
-def test_the_block_names_the_lens_the_judge_credits(
+def test_the_sentence_alone_passes_the_reading_guards(lc: Any) -> None:
+    routes = lc.credit_routes(LEDGER)
+    convergence = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )[0]
+    anchor = lc.verbatim_anchor(PASSAGE, DOC)
+    sentence = lc.render_convergence_sentence(convergence, anchor)
+    assert ReadabilityGate().check_body(sentence).band == "PASS"
+    assert check_reader_vocabulary(sentence).band == "PASS"
+    # the passage is designated by its words only (#3296)
+    assert convergence.unit_id not in sentence
+    assert "arg_1" not in sentence
+
+
+def test_the_anchor_is_the_document_s_words_on_word_edges(lc: Any) -> None:
+    anchor = lc.verbatim_anchor(PASSAGE, DOC)
+    assert anchor
+    assert anchor in DOC
+    start, end = lc._located_on_word_edges(DOC, anchor)
+    before = DOC[start - 1] if start else ""
+    after = DOC[end] if end < len(DOC) else ""
+    assert not lc._continues_a_word(before)
+    assert not lc._continues_a_word(after)
+    # both ends of the passage text are word edges
+    assert DOC[start:end] == anchor
+
+
+def test_a_quote_cut_inside_a_word_costs_one_word_and_not_the_passage(
+    lc: Any,
+) -> None:
+    anchor = lc.verbatim_anchor(PARAPHRASE_WITH_QUOTE, DOC)
+    assert anchor
+    assert anchor in DOC
+    assert anchor.startswith("Les villageois contestent le compte")
+    assert not anchor.endswith("ga")
+
+
+def test_a_paraphrase_the_document_does_not_carry_designates_nothing(
+    lc: Any,
+) -> None:
+    assert lc.verbatim_anchor(PARAPHRASE_ONLY, DOC) == ""
+    routes = lc.credit_routes(LEDGER)
+    convergence = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )[0]
+    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state["identified_arguments"]["arg_1"] = PARAPHRASE_ONLY
+    out, motif = lc.apply_convergence_sentences(
+        NO_BEAT, _Evidence([convergence]), state
+    )
+    assert out == NO_BEAT
+    assert "aucune phrase" in motif
+
+
+def test_the_beat_that_designates_the_passage_receives_the_sentence(
+    lc: Any,
+) -> None:
+    """The passage's own words place the sentence: no closing paragraph, and
+    the sentence closes the beat, never a heading."""
+    routes = lc.credit_routes(LEDGER)
+    convergences = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )
+    out, motif = lc.apply_convergence_sentences(
+        BEAT,
+        _Evidence(convergences),
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+    )
+    assert "Lectures convergentes" not in out
+    assert "Trois lectures convergent" in out
+    assert "dans le battement" in motif
+    paragraph = out.split("\n\n")[1]
+    assert "Trois lectures convergent" in paragraph
+    assert not paragraph.startswith("#")
+
+
+def test_the_closing_paragraph_comes_after_the_count_line(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
-    """A lens the judge never credited says so: its finding must be told here."""
-    state = _state(**_bipolar(), **_jtms(), **_fallacy())
-    evidence = build_act2_evidence(state)
-    block = evidence.lens_convergence_block
-    # bipolar and jtms are credited by no pass: their finding has no other
-    # carrier. The fallacy lens is credited: it keeps its own form.
-    assert block.count("cette lecture n'a pas d'autre forme dans le rapport") == 2
-    assert "détection de sophismes" in block
+    """The placement is named: one closing paragraph, after the render
+    contract's count line (the #3858 precedent)."""
+    import asyncio
+
+    prompts: list[str] = []
+    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+
+    async def llm(prompt: str) -> str:
+        return await _write(prompts, prompt)
+
+    act = asyncio.run(build_act2_narrative(_bag(state), llm_callable=llm)).narrative
+    count_at = act.rfind("(Compte du récit")
+    heading_at = act.find("### Lectures convergentes")
+    assert count_at >= 0
+    assert heading_at > count_at
 
 
-def test_the_convergence_never_claims_the_analysis_established_something(
-    synthetic_ledger: Dict[str, Any],
+def test_the_graft_is_idempotent(lc: Any) -> None:
+    routes = lc.credit_routes(LEDGER)
+    convergences = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )
+    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    once, motif = lc.apply_convergence_sentences(
+        NO_BEAT, _Evidence(convergences), state
+    )
+    twice, motif_twice = lc.apply_convergence_sentences(
+        once, _Evidence(convergences), state
+    )
+    assert twice == once
+    assert motif_twice == motif
+    assert twice.count("Trois lectures convergent") == 1
+
+
+def test_a_sentence_the_act_would_not_read_the_same_without_is_refused(
+    lc: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
-    evidence = build_act2_evidence(state)
-    block = evidence.lens_convergence_block
-    assert "l'analyse établit" not in block
-    assert "établit" not in block
+    """The act's reading is the arbiter: a sentence that moves it is not
+    written, and the motif counts it under its class."""
+
+    class _Gate:
+        def check_body(self, text: str) -> GateVerdict:
+            if "Trois lectures convergent" in text and "Le mouvement" in text:
+                return GateVerdict(band="WARN", reasons=["la lecture change"])
+            return GateVerdict(band="PASS", reasons=[])
+
+    monkeypatch.setattr(lc, "ReadabilityGate", _Gate)
+    routes = lc.credit_routes(LEDGER)
+    convergences = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )
+    out, motif = lc.apply_convergence_sentences(
+        NO_BEAT,
+        _Evidence(convergences),
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+    )
+    assert out == NO_BEAT
+    assert "phrase refusée" in motif
+    assert "garde de l'acte" in motif
+
+
+def test_the_motif_carries_counts_and_never_the_passage(lc: Any) -> None:
+    routes = lc.credit_routes(LEDGER)
+    convergences = lc.resolve_convergences(
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+    )
+    _out, motif = lc.apply_convergence_sentences(
+        NO_BEAT,
+        _Evidence(convergences),
+        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+    )
+    assert "phrase de convergence écrite par le code" in motif
+    assert "clairière" not in motif
+    assert "harde" not in motif
+
+
+def test_the_new_motif_is_archived_with_the_fabrication_notes() -> None:
+    """A prose repair tells the reader nothing about the run (#2046): the
+    key is in both twins, file-disjoint by design."""
+    from argumentation_analysis.reporting.restitution import appendix
+    from argumentation_analysis.reporting.restitution import pipeline_adapter
+
+    assert "act2_lens_convergence" in pipeline_adapter._FABRICATION_NOTE_KEYS
+    assert "act2_lens_convergence" in appendix._FABRICATION_NOTE_KEYS
 
 
 def test_the_coverage_of_a_discriminating_nothing_lens_is_not_a_finding(
@@ -514,11 +788,16 @@ def test_on_the_tracked_ledger_no_credited_lens_is_coverage(lc: Any) -> None:
 
 
 def test_every_lens_name_carries_a_stem_the_credit_tracer_reads(lc: Any) -> None:
-    """The names the block prints are the names the judge credits (#3885)."""
+    """The names the sentence prints are the names the judge credits (#3885):
+    the article the sentence adds changes nothing to the stem."""
     from scripts.panel import _common as panel_common
     from scripts.panel.credit_items import LENSES, _PATTERNS
 
     for lens in lc.LENS_ORDER:
-        normalised = panel_common.normalized(lc.LENS_NAMES_FR[lens])[0]
-        assert any(pattern.search(normalised) for pattern in _PATTERNS[lens]), lens
+        for name in (lc.LENS_NAMES_FR[lens], lc.LENS_WITH_ARTICLE_FR[lens]):
+            normalised = panel_common.normalized(name)[0]
+            assert any(pattern.search(normalised) for pattern in _PATTERNS[lens]), (
+                lens,
+                name,
+            )
     assert {lens.name for lens in LENSES} >= set(lc.LENS_ORDER)
