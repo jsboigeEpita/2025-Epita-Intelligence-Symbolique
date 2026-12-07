@@ -26,7 +26,17 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
-from typing import Any, Collection, Dict, List, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Collection,
+    Dict,
+    FrozenSet,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from argumentation_analysis.core.shared_state import unit_extent
 
@@ -40,6 +50,12 @@ __all__ = [
     "stratified_position",
     "merged_population_units",
     "rests_on_unit_ids",
+    "speaker_target_unit_ids",
+    "formal_lens_selection",
+    "FORMAL_PRIORITY_ARMS",
+    "FORMAL_PRIORITY_OFF",
+    "FORMAL_PRIORITY_HALF_SEATS",
+    "FORMAL_PRIORITY_EVERY_TARGET",
     "named_move_residue",
     "named_moves_with_retained_finding",
     "state_text_length",
@@ -920,6 +936,153 @@ def merged_population_units(
     return []
 
 
+# ---------------------------------------------------------------------------
+# #3903 — the formal lenses' shared priority set
+# ---------------------------------------------------------------------------
+
+#: #3903 — the arms of the formal lenses' shared priority set: a closed
+#: vocabulary. ``FORMAL_PRIORITY_OFF`` is today's selection.
+FORMAL_PRIORITY_OFF = "off"
+FORMAL_PRIORITY_HALF_SEATS = "half_seats"
+FORMAL_PRIORITY_EVERY_TARGET = "every_target"
+FORMAL_PRIORITY_ARMS = (
+    FORMAL_PRIORITY_OFF,
+    FORMAL_PRIORITY_HALF_SEATS,
+    FORMAL_PRIORITY_EVERY_TARGET,
+)
+
+
+def speaker_target_unit_ids(
+    state: Any, population: Sequence[SelectableUnit]
+) -> FrozenSet[str]:
+    """#3903 — the units the speaker's OWN sophismes target: the priority set
+    the formal lenses share. One producer, no model call.
+
+    The measured fact this answers (the coordinator, cycle 24): the fallacy
+    lens flags 60 targeted units over the panel, and the JTMS population —
+    stratified by position — holds 17 of them. A convergence is named when
+    THREE lenses tell the same passage (``MIN_NAMED_LENSES``); on no unit did
+    more than three lenses meet. What the convergence lacked was not credit
+    but a third lens on the passage the fallacy lens already flags.
+
+    A detection names the unit it contests (``target_argument_id``) and whose
+    move it is (``is_speaker_move``, #3180's one predicate — the rule
+    ``lens_signals`` reads the fallacy lens with). The set keeps the targets
+    that are units of ``population``: a detection whose target is not an
+    identified unit names nothing a formal lens could examine. A reported,
+    character, audience or editorial move is not the speaker's, and the
+    convergence reader does not count it on the fallacy lens: its target
+    earns no seat here either.
+
+    Deterministic from the state: the production seam and the panel replay
+    re-derive the same set.
+    """
+    from argumentation_analysis.core.fallacy_attribution import is_speaker_move
+
+    fallacies = getattr(state, "identified_fallacies", None)
+    if not isinstance(fallacies, dict) or not fallacies:
+        return frozenset()
+    known = {str(u.unit_id) for u in population}
+    targets: Set[str] = set()
+    for record in fallacies.values():
+        if not isinstance(record, dict) or not is_speaker_move(record):
+            continue
+        target = record.get("target_argument_id")
+        if isinstance(target, str) and target in known:
+            targets.add(target)
+    return frozenset(str(t) for t in targets)
+
+
+def _selection_in_text_order(
+    selected: Sequence[SelectableUnit], units: Sequence[SelectableUnit]
+) -> List[SelectableUnit]:
+    """The selector's own return order over a union: positioned units by
+    offset, ties by the population's order, offset-less units last."""
+    rank = {str(u.unit_id): i for i, u in enumerate(units)}
+
+    def _key(unit: SelectableUnit) -> Tuple[int, int, int]:
+        if unit.offset is None:
+            return (1, 0, rank[str(unit.unit_id)])
+        return (0, int(unit.offset or 0), rank[str(unit.unit_id)])
+
+    return sorted(selected, key=_key)
+
+
+def formal_lens_selection(
+    state: Any,
+    units: Sequence[SelectableUnit],
+    n: int,
+    arm: str = FORMAL_PRIORITY_OFF,
+) -> SelectionResult:
+    """#3903 — the selection a formal lens makes at budget ``n``, under ``arm``.
+
+    The one seam of the JTMS, the ASPIC+ rule and the AF-frame selections.
+    The budget never moves: every arm returns at most ``n`` units.
+
+    - Unarmed (``""`` or ``FORMAL_PRIORITY_OFF`` — the default): the exact
+      call the three sites made before, so the selection, its order and its
+      coverage record are byte-identical to today's.
+    - ``every_target``: the speaker's targets go through the selector's
+      existing ``priority_unit_ids`` seam — each target the stratified pass
+      left out takes the seat of the picked non-target that comes FIRST in
+      the text (the seam's victim order when no span is given).
+    - ``half_seats``: at most half the seats go to the targets, themselves
+      stratified over the text; the rest go to the other units, stratified
+      too. A seat one family cannot fill returns to the other.
+
+    With no target among the units, every arm is today's selection.
+
+    An armed result's coverage is measured on the units it FINALLY holds
+    (``coverage_figure``): ``stratified_position`` counts a band as covered
+    from the picks it made BEFORE the priority swap, so a band whose only
+    pick was given away still read covered there. The unarmed result is
+    returned untouched — its figure is the recorded one.
+    """
+    text_length = state_text_length(state)
+    if not arm or arm == FORMAL_PRIORITY_OFF:
+        return select_for_budget(units, n, text_length=text_length)
+    if arm not in (FORMAL_PRIORITY_HALF_SEATS, FORMAL_PRIORITY_EVERY_TARGET):
+        raise ValueError(
+            f"formal_lens_selection: unknown arm {arm!r} — the arms are "
+            f"{list(FORMAL_PRIORITY_ARMS)}"
+        )
+    targets = speaker_target_unit_ids(state, units)
+    if not targets:
+        return select_for_budget(units, n, text_length=text_length)
+    if arm == FORMAL_PRIORITY_EVERY_TARGET:
+        result = select_for_budget(
+            units, n, text_length=text_length, priority_unit_ids=targets
+        )
+        selected = list(result.selected)
+    else:
+        targeted = [u for u in units if u.unit_id in targets]
+        other = [u for u in units if u.unit_id not in targets]
+        seat_targets = min(len(targeted), n // 2)
+        seat_other = min(len(other), n - seat_targets)
+        seat_targets = min(len(targeted), seat_targets + (n - seat_targets - seat_other))
+        first = select_for_budget(targeted, seat_targets, text_length=text_length)
+        second = select_for_budget(other, n - seat_targets, text_length=text_length)
+        selected = _selection_in_text_order(
+            list(first.selected) + list(second.selected), units
+        )
+        result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    if text_length is not None:
+        bands_covered, bands_total, span, stretch = coverage_figure(
+            selected, text_length
+        )
+        result = replace(
+            result,
+            bands_covered=bands_covered,
+            bands_total=bands_total,
+            span=span,
+            largest_uncovered_stretch=stretch,
+        )
+    return replace(
+        result,
+        priority_taken=sum(1 for u in selected if u.unit_id in targets),
+    )
+
+
 #: #3518 — the anchored units' id namespace, minted by the ONE producer below.
 #: Cannot collide with the extraction's ``arg_N``/``paragraph_N`` namespaces;
 #: ``reading_{index}`` names a move by its index in ``defining_moves`` order.
@@ -1251,7 +1414,7 @@ def named_move_residue(
     }
 
 
-def named_moves_with_retained_finding(state: Any) -> frozenset:
+def named_moves_with_retained_finding(state: Any) -> FrozenSet[str]:
     """#3511 (R1164 review §3) — the named moves a lens retained a finding on.
 
     The #3510 predicate, REUSED not copied: ``coverage_family_by_unit``

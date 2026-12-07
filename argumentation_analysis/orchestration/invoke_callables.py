@@ -89,6 +89,11 @@ from argumentation_analysis.orchestration.selection import (
     anchored_unit_record,
     anchored_units_for_named_moves,
     coverage_figure,
+    FORMAL_PRIORITY_ARMS,
+    FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_HALF_SEATS,
+    FORMAL_PRIORITY_OFF,
+    formal_lens_selection,
     merged_population_units,
     named_move_residue,
     rests_on_unit_ids,
@@ -4037,8 +4042,15 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     _jtms_state = context.get("_state_object")
     _jtms_units = merged_population_units(_jtms_state)
     if _jtms_units:
-        _jtms_selection = select_for_budget(
-            _jtms_units, 10, text_length=state_text_length(_jtms_state)
+        # #3903 — the formal lenses' one selection seam. Unarmed (the
+        # default) it makes the call this site always made; armed, the units
+        # the speaker's own sophismes target take seats first, at the same
+        # budget of 10.
+        _jtms_selection = formal_lens_selection(
+            _jtms_state,
+            _jtms_units,
+            10,
+            getattr(_jtms_state, "formal_priority_armed", "") or "",
         )
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
@@ -7312,6 +7324,9 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
         # every body atom is a node id (_node_id_for's idempotent arm) — a
         # selection over the uncapped population could name units beyond the
         # frame's 40-node budget, which _atom would rewrite (identity break).
+        # #3903 — the selection goes through the formal lenses' one seam:
+        # armed, the speaker's targets among the FRAME's units take the
+        # seats first. Still drawn from the frame, so still join-safe.
         _aspic_state = context.get("_state_object")
         _aspic_frame_units = [
             u
@@ -7324,10 +7339,11 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
             and _aspic_frame_units
             and hasattr(_aspic_state, "record_analysis_coverage")
         ):
-            _aspic_selection = select_for_budget(
+            _aspic_selection = formal_lens_selection(
+                _aspic_state,
                 _aspic_frame_units,
                 4,
-                text_length=state_text_length(_aspic_state),
+                getattr(_aspic_state, "formal_priority_armed", "") or "",
             )
             _aspic_targets = [str(u.unit_id) for u in _aspic_selection.selected]
             _aspic_state.record_analysis_coverage(
@@ -10950,6 +10966,73 @@ def rests_on_enabled(env_var: str = RESTS_ON_ENV_VAR) -> bool:
     return parse_rests_on_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
+#: #3903 — name of the environment variable that arms the formal lenses'
+#: shared priority set in PRODUCTION selection (``formal_lens_selection``):
+#: the units the speaker's own sophismes target. Same shape as
+#: ``ARGUMENTATION_RESTS_ON``: a RUN-TIME option with a closed vocabulary.
+#: Unset or blank keeps today's selection byte-identical.
+FORMAL_PRIORITY_ENV_VAR = "ARGUMENTATION_FORMAL_PRIORITY"
+
+#: The values that keep the selection unarmed, lowercased. A blank value is
+#: unarmed too.
+_FORMAL_PRIORITY_UNARMED = frozenset({"0", "false", "no", "off"})
+
+#: The arms and their accepted spellings, lowercased. A bare yes is NOT an
+#: accepted spelling: with two arms it names neither, and guessing one would
+#: run an arm nobody asked for.
+_FORMAL_PRIORITY_ARMS_BY_VALUE = {
+    FORMAL_PRIORITY_HALF_SEATS: FORMAL_PRIORITY_HALF_SEATS,
+    "half": FORMAL_PRIORITY_HALF_SEATS,
+    FORMAL_PRIORITY_EVERY_TARGET: FORMAL_PRIORITY_EVERY_TARGET,
+    "every": FORMAL_PRIORITY_EVERY_TARGET,
+}
+
+
+def parse_formal_priority_value(
+    raw: str, env_var: str = FORMAL_PRIORITY_ENV_VAR
+) -> str:
+    """Parse ONE candidate value of the formal-priority switch (#3903).
+
+    Pure parser — no environment read. ``_resolve_formal_priority``
+    (unified_pipeline) calls it once per run, at setup, for the context
+    override and (through :func:`formal_priority_from_env`) the environment.
+
+    :param raw: the candidate value (a context entry, or the variable's).
+    :return: the arm's name — ``FORMAL_PRIORITY_OFF`` for absent, blank and
+        the explicit no values, so the default arm is today's selection.
+    :raises ValueError: on a value that is neither a no nor an arm. Fail
+        loud at SETUP, before the DAG, for the reason of
+        ``parse_rests_on_value``: mid-phase the error would kill one formal
+        phase while the run still spent its cycle.
+    """
+    value = (raw or "").strip().lower()
+    if not value or value in _FORMAL_PRIORITY_UNARMED:
+        return FORMAL_PRIORITY_OFF
+    arm = _FORMAL_PRIORITY_ARMS_BY_VALUE.get(value)
+    if arm is None:
+        raise ValueError(
+            f"{env_var}={value!r} is not a recognised arm "
+            f"(arms: {sorted(FORMAL_PRIORITY_ARMS)}, no: "
+            f"{sorted(_FORMAL_PRIORITY_UNARMED)}) — refusing to run an "
+            "ambiguous arm of the paired draw"
+        )
+    return arm
+
+
+def formal_priority_from_env(env_var: str = FORMAL_PRIORITY_ENV_VAR) -> str:
+    """Read the formal-priority switch from the environment (#3903) — the
+    parser's environment half.
+
+    Called ONCE per run, at pipeline setup (``_resolve_formal_priority`` in
+    unified_pipeline). The selection seam does NOT call this: it reads the
+    resolved arm from the state (``formal_priority_armed``), never the
+    environment mid-phase.
+    """
+    return parse_formal_priority_value(
+        os.environ.get(env_var, ""), env_var=env_var
+    )
+
+
 def _extract_arguments_for_parallel(
     input_text: str, context: Dict[str, Any]
 ) -> List[tuple[str, str]]:
@@ -14526,6 +14609,13 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
     same deterministic frame, so the last writer records the same
     selection. A state without the recorder (no unit population of its
     own, or a bare context) is skipped, never crashed.
+
+    #3903 — over the budget, the cut goes through the formal lenses' one
+    selection seam: armed, the units the speaker's own sophismes target
+    take seats first (``selection.formal_lens_selection``); unarmed, the
+    call below is the one this frame always made. At or under the budget
+    the frame holds every unit, so every target is in it whatever the arm
+    — the insertion-order branch does not change.
     """
     if len(units) <= _AF_FRAME_NODE_BUDGET:
         kept = list(units)
@@ -14533,8 +14623,11 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
             kept, state_text_length(state)
         )
     else:
-        result = select_for_budget(
-            units, _AF_FRAME_NODE_BUDGET, text_length=state_text_length(state)
+        result = formal_lens_selection(
+            state,
+            units,
+            _AF_FRAME_NODE_BUDGET,
+            getattr(state, "formal_priority_armed", "") or "",
         )
         kept = list(result.selected)
         bands_covered = result.bands_covered

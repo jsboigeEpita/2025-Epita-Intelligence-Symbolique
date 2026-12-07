@@ -164,6 +164,25 @@ def docs_in(states_dir: Path) -> List[str]:
     )
 
 
+def doc_labels(docs: Sequence[str], panel: Optional[Sequence[str]]) -> Dict[str, str]:
+    """The label of each document an instrument prints (#3910).
+
+    With a panel, the label is the document's PANEL POSITION — ``d0``,
+    ``d1``, … — the convention the cycle's verdict tables are written in.
+    Without one the ids come in sorted file order, which is another order: a
+    ``d<N>`` written there puts a panel label on a different document (the
+    two orders differ on the current panel, and one label then names two
+    documents). Those labels are ``s<N>`` — a form no reader takes for a
+    panel position. A document the panel does not list keeps the ``s<N>``
+    form: an instrument never invents a position for it.
+    """
+    labels = {doc: f"s{rank}" for rank, doc in enumerate(sorted(docs))}
+    for position, doc in enumerate(panel or ()):
+        if doc in labels:
+            labels[doc] = f"d{position}"
+    return labels
+
+
 def iter_judge_items(
     dirs: Sequence[Path],
     codes: Sequence[str] = ("M1", "M2"),

@@ -110,6 +110,28 @@ def _resolve_rests_on(context: Optional[Dict[str, Any]]) -> bool:
     return rests_on_enabled()
 
 
+def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
+    """The formal-priority arm this run runs (#3903).
+
+    The caller's explicit value wins (``context["formal_priority"]`` — an
+    arm's name, or one of its accepted spellings); otherwise the environment
+    variable is read. Resolved ONCE, HERE, BEFORE the DAG, like
+    ``_resolve_rests_on``. The resolved name is recorded on the state
+    (``formal_priority_armed``); the three formal selection sites read it
+    there and never re-read the environment.
+    """
+    from argumentation_analysis.orchestration.invoke_callables import (
+        formal_priority_from_env,
+        parse_formal_priority_value,
+    )
+
+    if context:
+        raw = context.get("formal_priority")
+        if raw is not None:
+            return parse_formal_priority_value(str(raw))
+    return formal_priority_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -450,6 +472,20 @@ async def run_unified_analysis(
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning("Could not record the rests-on arm on the state: %s", e)
 
+    # #3903 — the formal lenses' priority arm, resolved ONCE here, before the
+    # DAG, for the same reasons: a typo raises at setup instead of killing
+    # one formal phase mid-run, and the resolved arm rides the state
+    # (``formal_priority_armed``) so the selection seam never re-reads the
+    # environment.
+    formal_priority = _resolve_formal_priority(context)
+    if state is not None:
+        try:
+            state.formal_priority_armed = formal_priority
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the formal-priority arm on the state: %s", e
+            )
+
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
     # phases call asyncio.to_thread() → TweetyInitializer concurrently
@@ -572,6 +608,9 @@ async def run_unified_analysis(
         # #3511 (2n) — the rests-on arm this run ran (PR #3621 review,
         # point 2): False on a control run, never absent.
         "rests_on_armed": rests_on,
+        # #3903 — the formal lenses' priority arm this run ran: "off" on a
+        # control run, never absent.
+        "formal_priority_armed": formal_priority,
         # #2095 item 5: the shield's verdict, read from the state instead of
         # being written and forgotten.
         "shield_verdict": _shield_verdict(state) if state is not None else None,
