@@ -24,6 +24,7 @@ import sys
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.utils.analysis_config import (
     UnifiedAnalysisPipeline,
     AnalysisConfig,
@@ -46,7 +47,8 @@ class TestAnalysisConfig:
         assert config.max_workers == 4
         assert config.require_real_llm is True
         assert config.llm_service == "openai"
-        assert config.llm_model == "gpt-4"
+        # The default follows the one constant, never a copied literal.
+        assert config.llm_model == DEFAULT_CHAT_MODEL_ID
 
     def test_init_custom_values(self):
         """Test initialisation avec valeurs personnalisées."""

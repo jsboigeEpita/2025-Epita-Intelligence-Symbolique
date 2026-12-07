@@ -18,6 +18,7 @@ import json
 import logging
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.metadata_prompt import metadata_prompt_value
 from argumentation_analysis.core.reading_window import (
     LLM_EXTRACTION_WINDOW,
@@ -96,7 +97,8 @@ class StakesExtractor:
             determinism_params: Optional temperature/seed for reproducibility.
             model_id: Resolved model id to send (threaded from
                       ``_get_openai_client`` by the orchestrator). Falls back to
-                      ``determinism_params["model"]`` then ``gpt-4o-mini``.
+                      ``determinism_params["model"]`` then
+                      ``settings.DEFAULT_CHAT_MODEL_ID``.
             llm_call: Async callable ``(client, **kwargs) -> response``. Defaults
                       to a direct ``await client.chat.completions.create``; the
                       orchestrator injects ``_guarded_chat_completion`` (#708
@@ -180,7 +182,7 @@ class StakesExtractor:
                 call_kwargs["seed"] = params["seed"]
             response = await call_fn(
                 llm_client,
-                model=model_id or params.get("model", "gpt-4o-mini"),
+                model=model_id or params.get("model", DEFAULT_CHAT_MODEL_ID),
                 messages=[{"role": "user", "content": prompt}],
                 **call_kwargs,
             )

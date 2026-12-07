@@ -16,6 +16,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any, List
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
 # Configuration UTF-8
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -69,7 +71,7 @@ def _resolved_demo_route():
 class SimpleSherlockAgent:
     """Agent Sherlock simplifié utilisant OpenAI directement"""
 
-    def __init__(self, api_key: str, model: str = "gpt-5.6-luna"):
+    def __init__(self, api_key: str, model: str = DEFAULT_CHAT_MODEL_ID):
         import openai
 
         self.client = openai.OpenAI(api_key=api_key)
@@ -125,7 +127,7 @@ Analysez ce cas et proposez vos premières déductions logiques."""
 class SimpleMoriartyAgent:
     """Agent Moriarty simplifié utilisant OpenAI directement"""
 
-    def __init__(self, api_key: str, model: str = "gpt-5.6-luna"):
+    def __init__(self, api_key: str, model: str = DEFAULT_CHAT_MODEL_ID):
         import openai
 
         self.client = openai.OpenAI(api_key=api_key)
@@ -187,7 +189,7 @@ Donne un indice cryptique qui aide sans révéler directement la solution."""
 class SimpleWatsonAgent:
     """Agent Watson simplifié en mode dégradé (sans Tweety)"""
 
-    def __init__(self, api_key: str, model: str = "gpt-5.6-luna"):
+    def __init__(self, api_key: str, model: str = DEFAULT_CHAT_MODEL_ID):
         import openai
 
         self.client = openai.OpenAI(api_key=api_key)
