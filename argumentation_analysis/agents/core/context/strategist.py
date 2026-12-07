@@ -130,19 +130,38 @@ Document excerpt:
 """
 
 
-def _name_in_text(name: str, raw_text: str) -> Optional[int]:
-    """Where ``raw_text`` carries ``name`` as a whole word, if it does.
+def _name_pattern(name: str) -> Optional[re.Pattern[str]]:
+    """The whole-word pattern for ``name``, or ``None`` for an empty one.
 
     Letter boundaries (``(?<!\\w)`` / ``(?!\\w)``), case-insensitive — the
     #2012 lesson, applied to names: a word boundary would let ``Nom`` hide
     inside ``nom_only``, and a plain substring match would hit ``PARTI``
-    inside ``PARTICIPATION``. Returns the offset of the first occurrence in
-    ``raw_text``, or ``None`` when the name is absent (or empty).
+    inside ``PARTICIPATION``.
+
+    #3556 (the 02/12 residual) — a run of whitespace in the name matches any
+    run in the text: one player in 101 is named by the document across a
+    double space, a line break or a non-breaking space, and a literal pattern
+    declares that player unnamed. Only the SEPARATOR is free: the letters of
+    every token are still copied character for character, and the match
+    starts at the document's own offset, so nothing here invents a span.
     """
     cleaned = str(name or "").strip()
-    if not cleaned or not raw_text:
+    if not cleaned:
         return None
-    pattern = re.compile(r"(?<!\w)" + re.escape(cleaned) + r"(?!\w)", re.IGNORECASE)
+    tokens = [re.escape(token) for token in re.split(r"\s+", cleaned)]
+    return re.compile(r"(?<!\w)" + r"\s+".join(tokens) + r"(?!\w)", re.IGNORECASE)
+
+
+def _name_in_text(name: str, raw_text: str) -> Optional[int]:
+    """Where ``raw_text`` carries ``name`` as a whole word, if it does.
+
+    Returns the offset of the first occurrence in ``raw_text``, or ``None``
+    when the name is absent (or empty). The pattern, its letter boundaries
+    and its tolerance to a different whitespace run: :func:`_name_pattern`.
+    """
+    pattern = _name_pattern(name)
+    if pattern is None or not raw_text:
+        return None
     match = pattern.search(raw_text)
     return match.start() if match else None
 
@@ -212,6 +231,33 @@ def _sentence_span(raw_text: str, start: int, end: int) -> Tuple[int, int]:
     return lo, hi
 
 
+def _conjunct_in_sentence(conjunct: str, sentence: str) -> bool:
+    """#3556 (c25) — a compound's conjunct is carried by ``sentence``.
+
+    Every DISTINCTIVE word of the conjunct occurs in the sentence, whole-word
+    — the generous direction the concern check already defines
+    (:func:`_distinctive_words`: ≥ 4 letters, function words out, elision
+    cut). The contiguous rule this replaces declared a player the document
+    names unnamed whenever the text inserts words inside a conjunct: the
+    measured c25 shape is a reply name « A et B de C » that the document
+    writes « les A et les B des D de C » — not one contiguous string, and
+    every one of its words there in one sentence.
+
+    A conjunct with no distinctive word (a single short or function word) has
+    nothing to read, so the contiguous rule stands, byte-identical to the
+    pre-c25 behaviour.
+
+    Declared misses: the whole sentence is the window, so a sentence that
+    carries the same words about ANOTHER party names this player too, and a
+    name made only of words below four letters is only ever read
+    contiguously.
+    """
+    distinctive = _distinctive_words(conjunct)
+    if not distinctive:
+        return _name_in_text(conjunct, sentence) is not None
+    return all(_name_in_text(word, sentence) is not None for word in distinctive)
+
+
 #: #3556 (c14) — the conjunctions a compound player name splits on.
 _NAME_CONJUNCTIONS = (" et ", " and ")
 
@@ -276,13 +322,18 @@ def _name_offset_in_text(name: str, raw_text: str) -> Optional[int]:
     tried without it (#3556, c16) — still a whole-word check on the name,
     one determiner shorter, never a word-bag of parts. Only then does a
     compound rule apply — a name built on a conjunction (`` et `` /
-    `` and ``) names the player when EVERY conjunct occurs contiguously
-    AND inside ONE sentence: the text's own conjunction of the two
-    parties, not a word-bag of parts scattered through the document. A
-    sentence must carry every conjunct after the first, around an
-    occurrence of the first — each occurrence of the first conjunct is
-    tried. One missing or reworded conjunct leaves the player unnamed,
-    exactly as the plain check would. Returns the first conjunct's offset
+    `` and ``) names the player when the FIRST conjunct occurs whole and
+    every later conjunct is carried by that SAME sentence: each of its
+    distinctive words (≥ 4 letters, function words out, elision cut —
+    :func:`_conjunct_in_sentence`), or the conjunct whole where it has no
+    distinctive word. The text's own conjunction of the two parties, not a
+    word-bag of parts scattered through the document. A sentence must carry
+    every conjunct after the first, around an occurrence of the first —
+    each occurrence of the first conjunct is tried. Since #3556's c25 item
+    the later conjuncts may be REWORDED inside (the measured shape: « B de
+    C » written « les B des D de C »), which the contiguous rule used to
+    declare unnamed; a control whose words are split across two sentences
+    still leaves the player unnamed. Returns the first conjunct's offset
     in that sentence.
 
     Declared: a compound named this way keeps ``named_offset`` only —
@@ -309,11 +360,13 @@ def _name_offset_in_text(name: str, raw_text: str) -> Optional[int]:
         if len(parts) < 2:
             continue
         first = parts[0]
-        pattern = re.compile(r"(?<!\w)" + re.escape(first) + r"(?!\w)", re.IGNORECASE)
-        for match in pattern.finditer(raw_text):
+        first_pattern = _name_pattern(first)
+        if first_pattern is None:
+            continue
+        for match in first_pattern.finditer(raw_text):
             lo, hi = _sentence_span(raw_text, match.start(), match.end())
             sentence = raw_text[lo:hi]
-            if all(_name_in_text(part, sentence) is not None for part in parts[1:]):
+            if all(_conjunct_in_sentence(part, sentence) for part in parts[1:]):
                 return match.start()
         return None
     return None
@@ -346,12 +399,12 @@ def _naming_sentence(
     )
     if not vocabulary:
         return None
-    patterns = [re.compile(r"(?<!\w)" + re.escape(name) + r"(?!\w)", re.IGNORECASE)]
     articleless = _name_without_leading_article(name)
-    if articleless is not None:
-        patterns.append(
-            re.compile(r"(?<!\w)" + re.escape(articleless) + r"(?!\w)", re.IGNORECASE)
-        )
+    patterns = [
+        pattern
+        for pattern in (_name_pattern(name), _name_pattern(articleless or ""))
+        if pattern is not None
+    ]
     for pattern in patterns:
         for match in pattern.finditer(raw_text):
             lo, hi = _sentence_span(raw_text, match.start(), match.end())
