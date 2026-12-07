@@ -35,29 +35,49 @@ verdict: most negations in a passage deny something other than the fact
 drawn from it. The reading sheet (``--sheet``) carries the argument texts
 and is written only where git cannot track it.
 
-Labels are ``d<N>`` by the alphabetical order of the state files, across all
-directories given, merged in the order the directories are passed. A label
-maps to no document outside this seat.
+Labels (#3910)
+-------------
+With ``--panel-file`` a label is the document's PANEL POSITION — ``d0``,
+``d1``, … — the convention the cycle's verdict tables are written in.
+Without one the ids come in sorted file order, which is another order: those
+labels are ``s<N>``, a form no reader takes for a panel position. A document
+the panel does not list keeps the ``s<N>`` form: an instrument never invents
+a position for it. Lines are printed by label, the panel's documents first.
+Several directories are each labelled on their own, and a line ``== <path>``
+opens the lines of each.
 
 Usage::
 
     python scripts/panel/delp_strict_verdicts_replay.py <states-dir> [<states-dir> ...]
+    python scripts/panel/delp_strict_verdicts_replay.py <states-dir> --panel-file <panel.txt>
     python scripts/panel/delp_strict_verdicts_replay.py <states-dir> --sheet <ignored-path>
 
-Exit codes: ``0`` the replay ran; ``2`` no state file was loaded — which is
-no measure at all, not a zero; ``3`` a leaf control failed on at least one
-document (the verdicts read are then not certified as the run's).
+Exit codes: ``0`` the replay ran; ``2`` no state file was loaded, or the panel
+file was refused — which is no measure at all, not a zero; ``3`` a leaf
+control failed on at least one document (the verdicts read are then not
+certified as the run's).
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -77,16 +97,22 @@ from argumentation_analysis.reporting.restitution import (  # noqa: E402
     act3_conclusion_plugin as plugin,
 )
 
-# One definition of "which files are states" (#2353), so two replays over one
-# directory never disagree on the panel.
+# The refusals and the header of the panel instruments (#2353), and the ONE
+# rule that labels a document (#3910), so two instruments cannot name one
+# document by two positions.
 from scripts.panel._common import (  # noqa: E402
     OutputRefused,
+    doc_labels,
     ensure_gitignored,
+    read_panel,
     render_provenance,
 )
-from scripts.panel.delp_derivation_census import load_states  # noqa: E402
+from scripts.panel.delp_derivation_census import state_files  # noqa: E402
 
 EXIT_OK, EXIT_NO_STATES, EXIT_CONTROL = 0, 2, 3
+
+#: The name a cycle directory gives its states; the rest of the stem is the id.
+_STATE_PREFIX = "state_full_"
 
 #: The answers that decide something. ``UNKNOWN`` decides nothing.
 _DECIDED = ("YES", "NO", "UNDECIDED")
@@ -282,9 +308,51 @@ def write_sheet(path: Path, rows: List[str]) -> str:
     return f"sheet written: {path} ({len(rows)} rows)"
 
 
+def load_documents(
+    directories: Sequence[Path],
+) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    """``(id, state)`` for every state the directories hold, in file order.
+
+    The file set is the derivation census's (``state_files``), so two replays
+    over one directory read the same states; the id is the one the file
+    names. An unreadable file is named and skipped, as the census does.
+    """
+    for directory in directories:
+        for path in state_files(directory):
+            try:
+                raw = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                print(f"unreadable state {path.name}: {type(exc).__name__}")
+                continue
+            if isinstance(raw, dict):
+                stem = path.stem
+                yield (
+                    (
+                        stem[len(_STATE_PREFIX) :]
+                        if stem.startswith(_STATE_PREFIX)
+                        else stem
+                    ),
+                    raw,
+                )
+
+
+def reading_order(
+    labels: Mapping[str, str],
+) -> Callable[[Tuple[str, Any]], Tuple[str, int]]:
+    """The sort key that prints a directory by label: the panel's documents in
+    the panel's order (``d``) come before the ones it does not list (``s``)."""
+    return lambda item: (labels[item[0]][0], int(labels[item[0]][1:]))
+
+
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", nargs="+", help="directories of recorded states")
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     parser.add_argument(
         "--sheet",
         type=Path,
@@ -299,16 +367,26 @@ def main(argv: List[str] | None = None) -> int:
     if missing:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
-    loaded = list(load_states(directories))
+    try:
+        panel = read_panel(args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATES
+    per_directory = [list(load_documents([path])) for path in directories]
+    loaded = sum(len(items) for items in per_directory)
     print(
-        render_provenance(
-            Path(__file__), shown, directories=directories, loaded=len(loaded)
-        )
+        render_provenance(Path(__file__), shown, directories=directories, loaded=loaded)
     )
     if not loaded:
         print("no state file loaded - this is not a zero, it is no measure")
         return EXIT_NO_STATES
-    print("labels: d<N> = alphabetical order of the state files")
+    if panel is not None:
+        print("labels: d<N> = position in the panel file")
+    else:
+        print(
+            "labels: s<N> = sorted state-file order (no --panel-file given) — "
+            "not a panel position"
+        )
     inert = filter_is_inert_without_program()
     print(f"control: filter inert without a program={inert}")
 
@@ -327,20 +405,26 @@ def main(argv: List[str] | None = None) -> int:
     census_totals = {key: 0 for key in census_keys}
     leaves_failed = 0
     sheet: List[str] = []
-    for index, raw in enumerate(loaded):
-        label = f"d{index}"
-        verdicts = verdict_counts(raw)
-        agree = leaves_agree(raw)
-        leaves_failed += not agree
-        census, rows = fact_census(raw)
-        legend = " ".join(f"{key}={value}" for key, value in verdicts.items())
-        print(f"{label}: {legend} | leaves={'ok' if agree else 'FAILED'}")
-        print(f"    " + " ".join(f"{key}={value}" for key, value in census.items()))
-        for key in verdict_keys:
-            verdict_totals[key] += verdicts[key]
-        for key in census_keys:
-            census_totals[key] += census[key]
-        sheet.extend(f"{label} {row}" for row in rows)
+    for directory, documents in zip(directories, per_directory):
+        if not documents:
+            continue
+        if len(directories) > 1:
+            print(f"== {directory}")
+        labels = doc_labels([doc for doc, _ in documents], panel)
+        for doc, raw in sorted(documents, key=reading_order(labels)):
+            label = labels[doc]
+            verdicts = verdict_counts(raw)
+            agree = leaves_agree(raw)
+            leaves_failed += not agree
+            census, rows = fact_census(raw)
+            legend = " ".join(f"{key}={value}" for key, value in verdicts.items())
+            print(f"{label}: {legend} | leaves={'ok' if agree else 'FAILED'}")
+            print(f"    " + " ".join(f"{key}={value}" for key, value in census.items()))
+            for key in verdict_keys:
+                verdict_totals[key] += verdicts[key]
+            for key in census_keys:
+                census_totals[key] += census[key]
+            sheet.extend(f"{label} {row}" for row in rows)
 
     legend = " ".join(f"{key}={value}" for key, value in verdict_totals.items())
     print(f"TOTAL verdicts: {legend} | leaves_failed={leaves_failed}")
