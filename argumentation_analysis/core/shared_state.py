@@ -1546,6 +1546,13 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection seam reads this flag, never the environment mid-phase
         # (PR #3621 review).
         self.rests_on_armed: bool = False
+        # #3903 — the arm of the formal lenses' shared priority set THIS run
+        # ran (the units the speaker's own sophismes target). Resolved once
+        # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
+        # and recorded here: a state that names no arm ran today's
+        # selection. The three formal selection sites read this field, never
+        # the environment mid-phase.
+        self.formal_priority_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3389,6 +3396,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # the same reason as the phases left out: an arm that is
                     # not named is indistinguishable from the control.
                     "rests_on_armed": bool(self.rests_on_armed),
+                    # #3903 — the formal lenses' priority arm in the summary
+                    # too: "" is the control arm, never absent.
+                    "formal_priority_armed": str(self.formal_priority_armed or ""),
                 }
             )
         else:

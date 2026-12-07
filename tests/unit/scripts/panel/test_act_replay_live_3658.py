@@ -689,7 +689,15 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
 
     row = _control(cycle, DOCS[0], base)
 
-    assert row["reverted"] == ["workflow_results", "phases_left_out"]
+    # ``formal_priority_armed`` joined the replay's own machinery with #3903:
+    # the pipeline resolves the switch at setup, so a live replay sets the key
+    # and the record — produced before the switch existed — has no opinion on
+    # it. The tag keeps the record's (its absence), like ``rests_on_armed``.
+    assert row["reverted"] == [
+        "workflow_results",
+        "phases_left_out",
+        "formal_priority_armed",
+    ]
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
 
 

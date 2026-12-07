@@ -170,6 +170,7 @@ WRITTEN_BACK: Tuple[str, ...] = (
 BOOKKEEPING: Tuple[str, ...] = (
     "phases_left_out",
     "rests_on_armed",
+    "formal_priority_armed",
     "deanonymized",
     "workflow_results",
     "errors",

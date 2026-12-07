@@ -706,6 +706,7 @@ def resolve_convergences(
     state: Any,
     routes: Mapping[str, LensRoute],
     minimum: int = MIN_NAMED_LENSES,
+    signals: Optional[Mapping[str, List[LensSignal]]] = None,
 ) -> List[NamedConvergence]:
     """The passages several lenses discriminate on, told once each.
 
@@ -713,10 +714,15 @@ def resolve_convergences(
     a lens that never told two arguments apart cannot be part of a
     convergence on one, even when the judge credits its own sentence (its
     route is then ``own_form``, not ``coverage``).
+
+    ``signals`` is for a caller that has already assembled the signal set —
+    the free replay of #3903 rebuilds some lens outputs and holds the others
+    to a replayed frame, which the record does not know about. Left out, the
+    signals are read off ``state``, as every act does.
     """
-    signals = lens_signals(state)
+    found_signals = lens_signals(state) if signals is None else signals
     found: List[NamedConvergence] = []
-    for unit in sorted(signals):
+    for unit in sorted(found_signals):
         kept: List[LensSignal] = []
         seen: Set[str] = set()
         for lens in LENS_ORDER:
@@ -725,7 +731,7 @@ def resolve_convergences(
                 continue
             if not route.discriminates:
                 continue
-            for signal in signals[unit]:
+            for signal in found_signals[unit]:
                 if signal.lens != lens or lens in seen:
                     continue
                 kept.append(signal)
