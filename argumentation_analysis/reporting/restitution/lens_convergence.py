@@ -706,13 +706,16 @@ def _anchor_candidates(unit_text: str) -> List[str]:
     opens a second level.
     """
     text = str(unit_text or "")
-    statement, quote = text, ""
-    at = text.rfind(_QUOTE_HEAD)
-    if at >= 0:
-        statement = text[:at]
-        quote = text[at + len(_QUOTE_HEAD) :]
-        if quote.endswith('"]'):
-            quote = quote[:-2]
+    # A split at the LAST quote head, not a head window: both halves are read
+    # (the statement and the quote are each candidate stretches), so nothing
+    # is dropped here — which is also why the #2850 census must not read it as
+    # a coverage site. ``rpartition`` says the operation; ``text[:at]`` made
+    # the AST look like a truncation.
+    statement, sep, quote = text.rpartition(_QUOTE_HEAD)
+    if not sep:
+        statement, quote = text, ""
+    elif quote.endswith('"]'):
+        quote = quote[:-2]
     whole = _segments(statement)
     sentences = [
         flat
@@ -723,7 +726,10 @@ def _anchor_candidates(unit_text: str) -> List[str]:
 
 
 def _drop_last_word(text: str) -> str:
-    return text[: text.rfind(" ")].rstrip() if " " in text else ""
+    # A one-word trim at a word edge, not a head window (same census reason as
+    # ``_anchor_candidates``): the whole stretch is kept except its last word.
+    head, sep, _tail = text.rpartition(" ")
+    return head.rstrip() if sep else ""
 
 
 def verbatim_anchor(
