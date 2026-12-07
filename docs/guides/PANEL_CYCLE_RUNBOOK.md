@@ -114,6 +114,16 @@ the change with `--declare-act-pin-change <PIN>` (repeatable) when the
 change is intended — the condition-2 counter then starts a new series
 instead of chaining the compared tag's reading.
 
+The **analysis** regime is compared too (#3907 ask 3). A replay tag re-ran
+the acts only: its analysis ran under its **source tag**, read from the
+replay's `pipeline.json` (`source_cycle`) and, for a plain cycle, from its
+own signatures' manifest. A certain difference stops the cycle the same way,
+and declaring it opens a new series. The acts are compared **effectively** —
+the thinking pin applied to each act phase through its scope — so giving a
+cycle the act scope (`LLM_ANTHROPIC_THINKING_PHASES=act1_framing,…`) is not
+read as a change to its acts against a tag that pinned them run-wide; what
+the acts do is unchanged, and the analysis is what the scope protects.
+
 **Where the thinking pin applies (#3907).** `LLM_ANTHROPIC_THINKING=disabled`
 was measured on the acts (R1224, #3658): under the default, Act II spends its
 cap on hidden reasoning. It was never measured on the analysis phases. Run

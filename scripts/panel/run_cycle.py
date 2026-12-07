@@ -858,9 +858,7 @@ def seat_environment() -> Dict[str, str]:
     never a passage, and never a secret.
     """
     env = {
-        name: os.environ[name]
-        for name in act_pins.ACTING_PINS
-        if name in os.environ
+        name: os.environ[name] for name in act_pins.ACTING_PINS if name in os.environ
     }
     try:
         from dotenv import dotenv_values
@@ -875,18 +873,24 @@ def seat_environment() -> Dict[str, str]:
 
 
 def act_pin_comparison(cfg: Config) -> Dict[str, Any]:
-    """What this seat's acts are sampled under, against the compared tag's.
+    """What this seat's acts and analysis are sampled under, against the tag's.
 
-    #3851. Read from this seat's environment and from the tag's own files —
-    never from a paid call — so the comparison is settled **before** the
-    first one. Three outcomes per pin and never two: ``equal``,
-    ``mismatch`` (a certain difference) and ``undecidable`` (a record that
-    names no value). Only a certain mismatch stops the cycle, and only when
-    the run does not declare the change.
+    #3851 read the acts. #3907 ask 3 adds the **analysis** regime, which a
+    replay tag does not own: a replay re-ran the acts only, so its analysis
+    ran under its **source tag** (:func:`act_pins.analysis_reading` follows
+    it). Both faces are read from this seat's environment and from the
+    tag's own files — never from a paid call — so the comparison is settled
+    **before** the first one. Three outcomes per face and never two:
+    ``equal``, ``mismatch`` (a certain difference) and ``undecidable`` (a
+    record that names no value). Only a certain mismatch stops the cycle,
+    and only when the run does not declare the change.
 
     The declaration is **this invocation's** word. The cycle's own record
     carries it forward to the stages that follow (the condition-2 counter),
     but a stale declaration must not refuse a later run whose pins agree.
+    A pin explains a declaration if **either** face differs on it: the
+    analysis regime is not visible in the act pins, so declaring it must
+    not read as a declaration that names no change.
     """
     ours = act_pins.env_pins(seat_environment())
     compared = cfg.previous_cycle_dir
@@ -897,23 +901,98 @@ def act_pin_comparison(cfg: Config) -> Dict[str, Any]:
     )
     declared = tuple(cfg.declared_pin_changes)
     outcome = act_pins.compare_maps(ours, theirs.pins)
-    mismatched = list(act_pins.mismatches(outcome))
+    # #3907 ask 3 — the thinking pair is read **effectively**: the pin applied
+    # to each act phase through its scope, never the raw pin alone (a scope
+    # that lists the acts pins them exactly as an unscoped pin does). The
+    # other pins apply to every call alike and are read raw.
+    ours_act = act_pins.act_regime(ours)
+    theirs_act = act_pins.act_regime(theirs.pins)
+    act_outcome, act_names = act_pins.compare_act_regimes(ours_act, theirs_act)
+    ours_regime = act_pins.regime_of(ours, source="this seat")
+    theirs_regime = (
+        act_pins.analysis_reading(compared, cfg.results_root)
+        if compared is not None
+        else act_pins.Regime(None, source="no compared tag")
+    )
+    analysis_outcome = act_pins.compare_regimes(ours_regime, theirs_regime)
+    faces = [
+        {
+            "name": "acts",
+            "outcome": act_outcome,
+            "declarable": act_names,
+            "clause": (
+                "the act phases' effective regime differs from the compared "
+                f"tag {cfg.compare_with_tag}: this seat "
+                f"{act_pins.describe_act_regime(ours_act)}; "
+                f"{cfg.compare_with_tag} "
+                f"{act_pins.describe_act_regime(theirs_act)}"
+            ),
+        }
+    ]
+    for name in act_pins.ACTING_PINS:
+        if name in act_pins.ANALYSIS_PINS:
+            continue
+        faces.append(
+            {
+                "name": name,
+                "outcome": outcome.get(name, act_pins.UNDECIDABLE),
+                "declarable": (name,),
+                "clause": (
+                    f"{name} (this seat: {ours[name].describe()}; "
+                    f"{cfg.compare_with_tag}: "
+                    f"{theirs.pins[name].describe() if name in theirs.pins else 'not recorded'})"
+                ),
+            }
+        )
+    faces.append(
+        {
+            "name": "analysis",
+            "outcome": analysis_outcome,
+            "declarable": (act_pins.THINKING_PIN,),
+            "clause": (
+                f"the ANALYSIS phases of {cfg.compare_with_tag} ran under "
+                f"{theirs_regime.describe()} ({theirs_regime.source}), and "
+                f"this seat's would run under {ours_regime.describe()} — a "
+                "replay tag's analysis belongs to its source tag, not to the "
+                "acts it re-ran"
+            ),
+        }
+    )
+    mismatched_faces = [face for face in faces if face["outcome"] == act_pins.MISMATCH]
+    undeclared_faces = [
+        face
+        for face in mismatched_faces
+        if not any(name in declared for name in face["declarable"])
+    ]
+    explained = {name for face in mismatched_faces for name in face["declarable"]}
+    agreed = {
+        name
+        for face in faces
+        if face["outcome"] == act_pins.EQUAL
+        for name in face["declarable"]
+    }
+    mismatched: List[str] = []
+    for face in mismatched_faces:
+        name = face["declarable"][0]
+        if name not in mismatched:
+            mismatched.append(name)
+    spurious = [name for name in declared if name not in explained and name in agreed]
     unknown = list(act_pins.undecidable(outcome))
-    undeclared = [name for name in mismatched if name not in declared]
-    spurious = [name for name in declared if outcome.get(name) == act_pins.EQUAL]
     refusal: Optional[str] = None
-    if undeclared:
+    if undeclared_faces:
+        names = []
+        for face in undeclared_faces:
+            name = face["declarable"][0]
+            if name not in names:
+                names.append(name)
         refusal = (
-            f"the act sampling pins differ from the compared tag "
-            f"{cfg.compare_with_tag}: "
-            + ", ".join(
-                f"{name} (this seat: {ours[name].describe()}; "
-                f"{cfg.compare_with_tag}: "
-                f"{theirs.pins[name].describe() if name in theirs.pins else 'not recorded'})"
-                for name in undeclared
-            )
+            "the sampling regime differs from the compared tag "
+            f"{cfg.compare_with_tag} on "
+            + ", ".join(names)
+            + ": "
+            + ". ".join(face["clause"] for face in undeclared_faces)
             + ". Declare the change with --declare-act-pin-change "
-            + ", ".join(undeclared)
+            + ", ".join(names)
             + " (a declared change starts a new condition-2 series), or "
             "compare with another tag."
         )
@@ -936,6 +1015,21 @@ def act_pin_comparison(cfg: Config) -> Dict[str, Any]:
         "theirs": {
             name: (theirs.pins[name].describe() if name in theirs.pins else "unknown")
             for name in act_pins.ACTING_PINS
+        },
+        # #3907 ask 3 — the two effective faces, beside the raw pin outcome:
+        # the acts' per-phase thinking, and where the analysis ran.
+        "faces": {face["name"]: face["outcome"] for face in faces},
+        "acts": {
+            "outcome": act_outcome,
+            "ours": act_pins.describe_act_regime(ours_act),
+            "theirs": act_pins.describe_act_regime(theirs_act),
+        },
+        "analysis": {
+            "outcome": analysis_outcome,
+            "ours": ours_regime.describe(),
+            "theirs": theirs_regime.describe(),
+            "read_from": theirs_regime.source,
+            "problems": list(theirs_regime.problems),
         },
         "refused": refusal,
     }
