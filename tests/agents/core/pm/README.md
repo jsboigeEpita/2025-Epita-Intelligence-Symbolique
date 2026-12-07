@@ -4,7 +4,7 @@ Ce répertoire contient les tests de l'agent d'enquête du paquet `agents/core/p
 
 ## Modules Testés
 
-- **`SherlockEnqueteAgent`** : testé dans [`test_sherlock_enquete_agent.py`](test_sherlock_enquete_agent.py:1). Cet agent hérite directement de `BaseAgent` (et non d'un PM — la classe `ProjectManagerAgent` qui cohabitait avec lui a été retirée en #2699) et mène des « enquêtes ». Les tests vérifient :
+- **`SherlockEnqueteAgent`** : testé dans [`test_sherlock_enquete_agent.py`](test_sherlock_enquete_agent.py). Cet agent hérite directement de `BaseAgent` (et non d'un PM — la classe `ProjectManagerAgent` qui cohabitait avec lui a été retirée en #2699) et mène des « enquêtes ». Les tests vérifient :
     - L'instanciation et l'héritage (`BaseAgent`).
     - Le prompt système par défaut et sa personnalisation.
     - Les interactions JTMS (ajout de croyance, formulation d'hypothèse).

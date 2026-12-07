@@ -14,15 +14,21 @@ déplacé, paquet supprimé, fichier renommé) sont réparés, et un paquet
 supprimé cesse d'être annoncé — **40 -> 32**. Les 32 qui restent sont nommés
 ici, un par un, et la base ne peut que décroître.
 
+Puis la tranche de #3878 a fini le travail : chaque cible qui portait encore
+``:N`` dans son URL a perdu son numéro (le fichier se résolvait déjà, seul
+``:N`` tuait le lien), et les cibles ABSENTES ont été corrigées à ce que
+l'arbre dit — **32 -> 0**. La base est **vide** : le premier lien mort de
+plus est rouge, il n'y a plus de liste à tenir.
+
 Deux règles, et la seconde est celle du lecteur :
 
 1. la cible se résout **telle qu'écrite** — ``:1`` n'est pas une ancre ;
 2. la résolution se fait sur l'**arbre suivi** (``git ls-files``), pas sur le
    disque : un résidu non suivi n'est pas une cible pour qui clone le dépôt.
 
-La base (32) est la mesure d'aujourd'hui. Un lien mort de plus est rouge ;
-un lien réparé l'est aussi, jusqu'à ce que la base soit écrite — c'est la
-discipline du recensement, appliquée aux liens.
+La base est vide depuis le 06/12/2026 (tranche de #3878). Un lien mort est
+rouge le jour où il est écrit ; un lien réparé ne fait plus rougir personne,
+puisqu'il n'y a plus de base à réécrire.
 """
 
 from __future__ import annotations
@@ -47,83 +53,11 @@ SKIP_SUFFIX = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico", ".pdf")
 # --- la base : les liens qui ne résolvent pas au 06/12/2026 ------------------
 # (document, cible). La clé est la CIBLE, pas le numéro de ligne : une
 # édition du document ne doit pas faire rougir le témoin.
-KNOWN_BROKEN: Set[Tuple[str, str]] = {
-    # la cible porte ``:1`` : elle ne résout nulle part, le fichier existe
-    ("tests/_archived/environment_checks/README.md", "test_core_dependencies.py:1"),
-    (
-        "tests/_archived/environment_checks/README.md",
-        "test_project_module_imports.py:1",
-    ),
-    ("tests/_archived/environment_checks/README.md", "test_pythonpath.py:1"),
-    ("tests/_archived/minimal_jpype_tweety_tests/README.md", "sample_theory.lp:1"),
-    (
-        "tests/_archived/minimal_jpype_tweety_tests/README.md",
-        "temp_minimal_jvm_test.py:1",
-    ),
-    ("tests/_archived/minimal_jpype_tweety_tests/README.md", "test_list_models.py:1"),
-    ("tests/_archived/minimal_jpype_tweety_tests/README.md", "test_load_theory.py:1"),
-    (
-        "tests/_archived/minimal_jpype_tweety_tests/README.md",
-        "test_reasoner_query.py:1",
-    ),
-    ("tests/agents/core/informal/README.md", "fixtures.py:1"),
-    ("tests/agents/core/informal/README.md", "test_informal_agent.py:1"),
-    ("tests/agents/core/informal/README.md", "test_informal_agent_creation.py:1"),
-    ("tests/agents/core/informal/README.md", "test_informal_analysis_methods.py:1"),
-    ("tests/agents/core/informal/README.md", "test_informal_definitions.py:1"),
-    ("tests/agents/core/informal/README.md", "test_informal_error_handling.py"),
-    ("tests/agents/core/logic/README.md", "test_belief_set.py:1"),
-    ("tests/agents/core/logic/README.md", "test_first_order_logic_agent.py:1"),
-    ("tests/agents/core/logic/README.md", "test_logic_factory.py:1"),
-    ("tests/agents/core/logic/README.md", "test_modal_logic_agent.py:1"),
-    ("tests/agents/core/logic/README.md", "test_propositional_logic_agent.py:1"),
-    ("tests/agents/core/logic/README.md", "test_tweety_bridge.py:1"),
-    ("tests/agents/core/pm/README.md", "test_sherlock_enquete_agent.py:1"),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_jvm_stability.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_minimal_jvm_startup.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_logic_operations.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_theory_operations.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_argumentation_syntax.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_qbf.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_argumentation_frameworks.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_advanced_reasoning.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_belief_revision.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_agent_integration.py:1",
-    ),
-    (
-        "tests/integration/jpype_tweety/README.md",
-        "tests/integration/jpype_tweety/test_dialogical_argumentation.py:1",
-    ),
-}
+#
+# La base est VIDE depuis la tranche de #3878 (06/12/2026) : les 32 liens
+# qu'elle listait sont réparés, et un lien mort de plus est rouge sans qu'il
+# faille écrire quoi que ce soit.
+KNOWN_BROKEN: Set[Tuple[str, str]] = set()
 
 # --- les liens réparés par cette PR, avec la preuve de leur cible ----------
 REPAIRED = (
@@ -163,12 +97,169 @@ REPAIRED = (
         "enhanced/README.md",
         "../../../unit/argumentation_analysis/plugins/analysis_tools/logic/",
     ),
+    # --- la tranche de #3878 : le numéro a quitté l'URL, la cible est celle
+    # --- qui existe déjà (le fichier se résolvait, seul ``:N`` tuait le lien)
+    (
+        "tests/_archived/environment_checks/README.md",
+        "test_core_dependencies.py:1",
+        "test_core_dependencies.py",
+    ),
+    (
+        "tests/_archived/environment_checks/README.md",
+        "test_project_module_imports.py:1",
+        "test_project_module_imports.py",
+    ),
+    (
+        "tests/_archived/environment_checks/README.md",
+        "test_pythonpath.py:1",
+        "test_pythonpath.py",
+    ),
+    (
+        "tests/_archived/minimal_jpype_tweety_tests/README.md",
+        "sample_theory.lp:1",
+        "sample_theory.lp",
+    ),
+    (
+        "tests/_archived/minimal_jpype_tweety_tests/README.md",
+        "test_list_models.py:1",
+        "test_list_models.py",
+    ),
+    (
+        "tests/_archived/minimal_jpype_tweety_tests/README.md",
+        "test_load_theory.py:1",
+        "test_load_theory.py",
+    ),
+    (
+        "tests/_archived/minimal_jpype_tweety_tests/README.md",
+        "test_reasoner_query.py:1",
+        "test_reasoner_query.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "test_informal_definitions.py:1",
+        "test_informal_definitions.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "test_informal_agent.py:1",
+        "test_informal_agent_authentic.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "fixtures.py:1",
+        "fixtures_authentic.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_propositional_logic_agent.py:1",
+        "test_propositional_logic_agent_authentic.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_first_order_logic_agent.py:1",
+        "test_first_order_logic_agent_authentic.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_modal_logic_agent.py:1",
+        "test_modal_logic_agent_authentic.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_logic_factory.py:1",
+        "test_logic_factory.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_belief_set.py:1",
+        "test_belief_set.py",
+    ),
+    (
+        "tests/agents/core/logic/README.md",
+        "test_tweety_bridge.py:1",
+        "test_tweety_bridge.py",
+    ),
+    (
+        "tests/agents/core/pm/README.md",
+        "test_sherlock_enquete_agent.py:1",
+        "test_sherlock_enquete_agent.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_jvm_stability.py:1",
+        "test_jvm_stability.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_minimal_jvm_startup.py:1",
+        "test_minimal_jvm_startup.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_logic_operations.py:1",
+        "test_logic_operations.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_theory_operations.py:1",
+        "test_theory_operations.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_argumentation_syntax.py:1",
+        "test_argumentation_syntax.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_qbf.py:1",
+        "test_qbf.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_advanced_reasoning.py:1",
+        "test_advanced_reasoning.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "tests/integration/jpype_tweety/test_dialogical_argumentation.py:1",
+        "test_dialogical_argumentation.py",
+    ),
 )
 
 # --- les liens SUPPRIMES : le paquet qu'ils annonçaient n'existe plus -------
 REMOVED = (
     # (document, cible qui ne doit plus y être)
     ("tests/unit/argumentation_analysis/README.md", "./mocks/README.md"),
+    # --- la tranche de #3878 : la cible n'existe nulle part dans l'arbre, le
+    # --- document dit ce qui est vrai (ou ne dit plus rien de faux)
+    (
+        "tests/_archived/minimal_jpype_tweety_tests/README.md",
+        "temp_minimal_jvm_test.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "test_informal_agent_creation.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "test_informal_analysis_methods.py",
+    ),
+    (
+        "tests/agents/core/informal/README.md",
+        "test_informal_error_handling.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "test_argumentation_frameworks.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "test_belief_revision.py",
+    ),
+    (
+        "tests/integration/jpype_tweety/README.md",
+        "test_agent_integration.py",
+    ),
 )
 
 

@@ -756,6 +756,106 @@ def test_another_opacifying_key_is_named_a_sanitiser_difference(
     assert row["ok"] is True
 
 
+def _projection_changed(runtime: live.Runtime) -> live.Runtime:
+    """Today's projection code is not the harvest's (#3871 on c23): the same
+    state projects to another surplus."""
+
+    def projection(state: Any) -> Any:
+        projected = runtime.surplus(state)
+        return {"projection": projected, "changed_since_the_harvest": True}
+
+    return dataclasses.replace(runtime, surplus=projection)
+
+
+def test_a_projection_changed_since_the_harvest_is_named_a_derivation_difference(
+    tmp_path: Path, base: live.Runtime
+) -> None:
+    """The state half holds and only the derived surplus differs: the
+    difference is the projection's code, not the instrument — the control
+    holds and says so. Before this, every cycle recorded before a projection
+    change was refused (c23 after #3871, measured on 06/12)."""
+    cycle = build_cycle(tmp_path)
+    doc = DOCS[0]
+
+    row = _control(cycle, doc, _projection_changed(base))
+
+    assert row["state"]["equal"] is True
+    assert row["signature"]["equal"] is False
+    assert row["signature"]["differing_keys"] == [live.DERIVED_KEY]
+    assert row["signature"]["cause"] == "derivation"
+    assert row["ok"] is True
+
+
+def test_a_derivation_with_a_moved_state_is_still_the_instrument(
+    tmp_path: Path, base: live.Runtime
+) -> None:
+    """The derivation reading needs the state half: with the state moved,
+    nothing proves the surplus was projected from the same snapshot."""
+    cycle = build_cycle(tmp_path)
+    doc = DOCS[0]
+
+    row = live.identity_control(
+        doc,
+        _record(cycle, doc),
+        _record(cycle, doc, "signature"),
+        _projection_changed(base),
+        _path(cycle, doc).read_bytes() + b" ",
+        (cycle / "signatures" / f"signature_{doc}.json").read_bytes(),
+    )
+
+    assert row["state"]["equal"] is False
+    assert row["signature"]["cause"] == "instrument"
+    assert row["ok"] is False
+
+
+def test_the_derived_key_with_another_key_is_not_a_derivation() -> None:
+    """Only the surplus (and the state) may differ: one more key and the
+    difference is no longer the projection's alone."""
+    record = {"state": {"a": 1}, live.DERIVED_KEY: {"n": 1}, "llm_usage": {"t": 1}}
+    control = {"state": {"a": 1}, live.DERIVED_KEY: {"n": 2}, "llm_usage": {"t": 2}}
+
+    divergence = live.signature_divergence(control, record)
+
+    assert divergence["differing_keys"] == sorted([live.DERIVED_KEY, "llm_usage"])
+    assert divergence["only_derived"] is False
+    alone = live.signature_divergence({**record, live.DERIVED_KEY: {"n": 2}}, record)
+    assert alone["only_derived"] is True and alone["only_state"] is False
+
+
+def test_a_refused_control_prints_its_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: Any
+) -> None:
+    """A refusal that says « did not give the record back » and never which
+    half, nor which key, cannot be diagnosed without re-running the control
+    by hand (06/12)."""
+    rows = [
+        {
+            "doc": "docA",
+            "ok": False,
+            "state": {"equal": True},
+            "signature": {"equal": False, "differing_keys": ["k_named_here"]},
+        }
+    ]
+
+    def refused(*args: Any, **kwargs: Any) -> Dict[str, Any]:
+        return {
+            "ok": False,
+            "stage": live.STAGE_CONTROL,
+            "refused": "the identity control did not give the record back",
+            "control": {"ok": False, "documents": 1, "rows": rows},
+        }
+
+    monkeypatch.setattr(live, "run", refused)
+
+    code = live.main(tmp_path / "cycle", tmp_path / "panel_cycles" / "never", None, [])
+
+    assert code == live.EXIT_REFUSED
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["control"]["rows"][0]["signature"]["differing_keys"] == [
+        "k_named_here"
+    ]
+
+
 # ---------------------------------------------------------------------------
 # 5. Hydration is deep: the record is not the object the run writes through
 # ---------------------------------------------------------------------------

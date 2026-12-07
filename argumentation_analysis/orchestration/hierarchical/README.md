@@ -73,8 +73,8 @@ sequenceDiagram
 
 Pour garantir un couplage faible entre les couches, des interfaces formelles sont définies dans ce répertoire. Elles agissent comme des contrats, spécifiant les données et les méthodes que chaque couche expose à ses voisines.
 
--   [`strategic_tactical.py`](./interfaces/strategic_tactical.py:0) : Définit la structure de communication entre la stratégie et la tactique.
--   [`tactical_operational.py`](./interfaces/tactical_operational.py:0) : Définit la structure de communication entre la tactique et l'opérationnel.
+-   [`strategic_tactical.py`](./interfaces/strategic_tactical.py) : Définit la structure de communication entre la stratégie et la tactique.
+-   [`tactical_operational.py`](./interfaces/tactical_operational.py) : Définit la structure de communication entre la tactique et l'opérationnel.
 
 ## Templates ([`templates/`](./templates/README.md))
 

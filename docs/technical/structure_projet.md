@@ -198,7 +198,7 @@ Avant que les textes ne soient soumis aux agents d'analyse principaux (comme `In
 
 ### 1. Normalisation de Base
 
-Des utilitaires de normalisation de texte sont disponibles dans [`argumentation_analysis/core/utils/text_utils.py`](../../argumentation_analysis/core/utils/text_utils.py:1). Ces fonctions permettent :
+Des utilitaires de normalisation de texte sont disponibles dans [`argumentation_analysis/core/utils/text_utils.py`](../../argumentation_analysis/core/utils/text_utils.py). Ces fonctions permettent :
 
 *   **Conversion en Minuscules :** Uniformisation de la casse du texte.
 *   **Suppression des Accents :** Remplacement des caractères accentués par leurs équivalents non accentués (par exemple, "é" devient "e").

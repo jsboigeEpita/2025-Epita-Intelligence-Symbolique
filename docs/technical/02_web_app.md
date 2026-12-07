@@ -44,7 +44,7 @@ Le composant central de l'architecture reste le `UnifiedWebOrchestrator`.
 
 Le backend est une application web standard basée sur Flask, dont le code source principal se trouve dans [`interface_web/app.py`](../../interface_web/app.py).
 
--   **Point d'Entrée d'Analyse :** La route `POST /analyze` ([`interface_web/app.py:174`](../../interface_web/app.py:174)) est le point d'entrée principal pour soumettre un texte et recevoir une analyse complète.
+-   **Point d'Entrée d'Analyse :** La route `POST /analyze` ([`interface_web/app.py`](../../interface_web/app.py)) est le point d'entrée principal pour soumettre un texte et recevoir une analyse complète.
 
 -   **Routes Principales :**
     -   `GET /`: Affiche la page d'accueil de l'application.
@@ -72,7 +72,7 @@ L'interface utilisateur est principalement rendue côté serveur, en utilisant l
 Le lien crucial entre l'interface web (la façade) et les algorithmes d'analyse (le cerveau) est le **`ServiceManager`**.
 
 -   **Le Pont `ServiceManager` :**
-    -   Dans [`interface_web/app.py`](../../interface_web/app.py:108), une instance de `ServiceManager` est créée au démarrage de l'application.
+    -   Dans [`interface_web/app.py`](../../interface_web/app.py), une instance de `ServiceManager` est créée au démarrage de l'application.
     -   La route `/analyze` utilise cette instance pour appeler la méthode `analyze_text()`.
     -   C'est cet appel qui déclenche les pipelines d'analyse complexes (stratégique, tactique, opérationnel), en passant le texte fourni par l'utilisateur.
 

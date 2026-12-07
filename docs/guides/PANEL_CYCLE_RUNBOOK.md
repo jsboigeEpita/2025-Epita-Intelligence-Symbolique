@@ -58,7 +58,16 @@ Before paying, in this order:
    runner launches every command with the interpreter that launched it.
 3. `python scripts/panel/openrouter_credit.py` — the key must have more left
    than the cycle costs. `--min-credit` makes the runner refuse otherwise.
-4. Print the plan and read it: every command, in order, with the paid ones
+4. The semantic lens has a route: the seat declares
+   `SEMANTIC_INDEX_EMBEDDING_API_KEY` and `SEMANTIC_INDEX_EMBEDDING_BASE_URL`
+   as a pair, with `SEMANTIC_INDEX_EMBEDDING_MODEL` when the endpoint does
+   not serve the default model (#3548). The named Anthropic chat route serves
+   no `/v1/embeddings`, so without the pair the phase reads
+   `skipped: no_embedding_route` on every document (c22: 9 of 9). The pair's
+   values stay in the seat's `.env`, never in a tracked file. Chunks are cut
+   at `MAX_CHUNK_CHARS` for the narrowest window served (#3876); a batch the
+   route still refuses names its longest input in `corpus_reason`.
+5. Print the plan and read it: every command, in order, with the paid ones
    marked.
 
 ```bash

@@ -8,14 +8,14 @@ Bienvenue dans le guide d'utilisation du système d'analyse argumentative. Ce do
 
 Avant toute chose, assurez-vous d'avoir correctement configuré votre environnement de développement. Des scripts sont fournis pour faciliter cette étape :
 
-*   Pour un environnement PowerShell : exécutez le script [`setup_project_env.ps1`](../../setup_project_env.ps1:0).
-*   Pour un environnement Bash (Linux/macOS) : exécutez le script [`setup_project_env.sh`](../../scripts/setup/setup_project_env.sh:0).
+*   Pour un environnement PowerShell : exécutez le script [`setup_project_env.ps1`](../../setup_project_env.ps1).
+*   Pour un environnement Bash (Linux/macOS) : exécutez le script [`setup_project_env.sh`](../../scripts/setup/setup_project_env.sh).
 
 Ces scripts installeront les dépendances nécessaires et configureront les variables d'environnement.
 
 ## 2. Utilisation du Service d'Analyse Argumentative via l'API
 
-Le moyen principal d'interagir avec le système pour analyser un texte est d'utiliser son API Web. Cette section décrit comment soumettre un texte et interpréter les résultats. Pour une documentation exhaustive de l'API, veuillez consulter le document [`docs/composants/api_web.md`](../technical/api_web.md:1).
+Le moyen principal d'interagir avec le système pour analyser un texte est d'utiliser son API Web. Cette section décrit comment soumettre un texte et interpréter les résultats. Pour une documentation exhaustive de l'API, veuillez consulter le document [`docs/composants/api_web.md`](../technical/api_web.md).
 
 ### Soumettre un Texte pour Analyse Complète
 
@@ -49,7 +49,7 @@ Le corps de la requête doit être au format JSON et contenir le texte à analys
     *   `evaluate_coherence` (boolean) : Activer ou désactiver l'évaluation de la cohérence.
     *   `include_context` (boolean) : Inclure plus de contexte pour les éléments détectés.
     *   `severity_threshold` (float) : Seuil de sévérité pour la détection (par exemple, pour les sophismes).
-    Pour une liste complète et détaillée des options, référez-vous à la section sur l'endpoint `/api/analyze` dans la [documentation de l'API Web](../technical/api_web.md:58).
+    Pour une liste complète et détaillée des options, référez-vous à la section sur l'endpoint `/api/analyze` dans la [documentation de l'API Web](../technical/api_web.md).
 
 #### Exemple avec `curl`
 
@@ -151,14 +151,14 @@ Le répertoire `scripts/execution/` contient des scripts plus avancés pour des 
 Il est crucial de pouvoir vérifier l'intégrité et le bon fonctionnement du code. Plusieurs niveaux de tests sont disponibles.
 
 *   **Scripts de test dédiés :** Le répertoire [`scripts/testing/`](../../scripts/testing/) contient des scripts pour lancer des suites de tests spécifiques ou des simulations.
-*   **Tests Unitaires :** Les tests unitaires, qui vérifient des composants isolés du code, sont situés dans [`tests/unit/`](../../tests/unit/). Un exemple typique est [`tests/unit/project_core/utils/test_file_utils.py`](../../tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py:0), qui teste les utilitaires de gestion de fichiers.
-*   **Tests d'Intégration :** Les tests d'intégration, qui vérifient l'interaction entre plusieurs composants, se trouvent dans [`tests/integration/`](../../tests/integration/). Vous pouvez consulter [`tests/integration/test_logic_agents_integration.py`](../../tests/integration/test_logic_agents_integration.py:0) pour un exemple d'intégration d'agents logiques, ou le répertoire [`tests/integration/jpype_tweety/`](../../tests/integration/jpype_tweety/) pour les tests spécifiques à l'intégration JPype/Tweety.
+*   **Tests Unitaires :** Les tests unitaires, qui vérifient des composants isolés du code, sont situés dans [`tests/unit/`](../../tests/unit/). Un exemple typique est [`tests/unit/project_core/utils/test_file_utils.py`](../../tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py), qui teste les utilitaires de gestion de fichiers.
+*   **Tests d'Intégration :** Les tests d'intégration, qui vérifient l'interaction entre plusieurs composants, se trouvent dans [`tests/integration/`](../../tests/integration/). Vous pouvez consulter [`tests/integration/test_logic_agents_integration.py`](../../tests/integration/test_logic_agents_integration.py) pour un exemple d'intégration d'agents logiques, ou le répertoire [`tests/integration/jpype_tweety/`](../../tests/integration/jpype_tweety/) pour les tests spécifiques à l'intégration JPype/Tweety.
 
 ## Conclusion
 
 Ce guide vous a présenté comment utiliser le service d'analyse argumentative via son API, ainsi que les principales façons d'explorer les ressources du projet pour les développeurs. Pour une utilisation directe du service d'analyse, référez-vous à la section sur l'API (Section 2). Pour approfondir votre compréhension des mécanismes internes ou développer des fonctionnalités, les exemples et scripts décrits dans les sections suivantes restent à votre disposition.
 
-N'hésitez pas à consulter la documentation complète de l'API ([`docs/composants/api_web.md`](../technical/api_web.md:1)) et les README spécifiques à chaque module pour plus de détails.
+N'hésitez pas à consulter la documentation complète de l'API ([`docs/composants/api_web.md`](../technical/api_web.md)) et les README spécifiques à chaque module pour plus de détails.
 
 Bonne exploration !
 

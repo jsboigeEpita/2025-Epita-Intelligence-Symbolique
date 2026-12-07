@@ -49,13 +49,13 @@ Lors du premier lancement, deux problèmes ont été identifiés et corrigés :
 
 1.  **Erreur `TypeError` sur `ServiceManager`**:
     -   **Symptôme**: Le script échouait avec une erreur `TypeError: OrchestrationServiceManager.__init__() got an unexpected keyword argument 'config'`.
-    -   **Cause**: L'instanciation de `ServiceManager` dans [`interface_web/app.py`](../../interface_web/app.py:165) utilisait un ancien format avec un paramètre `config`.
+    -   **Cause**: L'instanciation de `ServiceManager` dans [`interface_web/app.py`](../../interface_web/app.py) utilisait un ancien format avec un paramètre `config`.
     -   **Solution**: La ligne a été modifiée pour appeler `ServiceManager()` sans argument, conformément à sa nouvelle définition.
 
 2.  **Erreur `404 Not Found` sur le Health Check**:
     -   **Symptôme**: L'orchestrateur démarrait le backend puis l'arrêtait immédiatement car le health check sur `/api/health` échouait.
     -   **Cause**: L'application exposait un endpoint `/api/status` mais l'orchestrateur était configuré pour interroger `/api/health`.
-    -   **Solution**: Un alias a été ajouté dans [`interface_web/app.py`](../../interface_web/app.py:186) pour que la route `/api/health` pointe vers le même endpoint que `/api/status`.
+    -   **Solution**: Un alias a été ajouté dans [`interface_web/app.py`](../../interface_web/app.py) pour que la route `/api/health` pointe vers le même endpoint que `/api/status`.
 
 Avec ces deux corrections, l'application est désormais stable et peut être lancée de manière fiable.
 

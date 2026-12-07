@@ -128,7 +128,7 @@ Deux stratégies principales sont utilisées pour l'orchestration, définies dan
 #### Agents spécialisés et leurs rôles
 
 Le système utilise quatre agents spécialisés, dont les implémentations de base se trouvent dans [`argumentation_analysis/agents/core/`](../../argumentation_analysis/agents/core/):
-1. **[`ProjectManagerAgent`](../../argumentation_analysis/agents/core/pm/pm_agent.py)**: Coordonne l'analyse, définit les tâches et synthétise les résultats
+1. **`ProjectManagerAgent`** : retiré en #2699 — le rôle de PM est aujourd'hui porté par l'orchestrateur conversationnel ([`argumentation_analysis/orchestration/conversational_orchestrator.py`](../../argumentation_analysis/orchestration/conversational_orchestrator.py))
 2. **[`InformalAnalysisAgent`](../../argumentation_analysis/agents/core/informal/informal_agent.py)**: Identifie les arguments et sophismes informels
 3. **[`PropositionalLogicAgent`](../../argumentation_analysis/agents/core/logic/propositional_logic_agent.py)**: Effectue des analyses formelles en logique propositionnelle
 4. **[`ExtractAgent`](../../argumentation_analysis/agents/core/extract/extract_agent.py)**: Extrait et analyse des portions spécifiques du texte

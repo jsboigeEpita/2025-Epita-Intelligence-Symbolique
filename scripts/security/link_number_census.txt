@@ -1,0 +1,21 @@
+# Numbered link URLs in living documents (#3878).
+# Format: path<TAB>count -- the number of link URLs whose target ends with
+#   :N or :N-M
+# as measured with
+#   git grep --cached -o -E '\]\([^):]*:[0-9]+(-[0-9]+)?[^)]*\)' -- '*.md'
+# kept to living documents: every tracked markdown that is not a dated record.
+# Dated records (docs/reports, docs/archives) are out of scope: their numbers
+# recorded their date.
+# The census only shrinks: a count that fell is written down here in the same
+# commit, and a numbered URL added anywhere reddens the guard.
+# Sorted by path; one entry per line.
+#
+# The baseline is ZERO: the family was repaired in full on 2026-12-06 by the
+# tranche of #3878 (483 numbered URLs in 38 living documents, measured on
+# `main` 6b3fbd134; every one of them now resolves). The file holds no entry
+# because there is nothing left to hold -- the first numbered URL written in a
+# living document is red on the day it is written.
+#
+# Lowered on 2026-12-06 by the tranche of #3878: 483 -> 0 numbered URLs.
+# Same rule as above: the number is written down here in the same commit, so
+# the guard reads the outcome of the repair, not a wish.
