@@ -38,9 +38,13 @@ The threshold is three lenses on one passage. Two instruments agreeing is a
 coincidence of readings; three named methods on one point is what the grid's
 S3 credits.
 
-The DeLP lens is read but never counted: its answers name no unit, so no DeLP
-answer can be attached to a passage (measured on c23b's ten states). It is
-named here so the gap is a decision and not a silence.
+The DeLP lens (#3906) reaches a passage through the derivation join of #3855
+(``orchestration.delp_derivation``): each program line carries the inventory
+ids it was derived from (#3845), and the stricter quote join takes them to
+the units. A decided query settles a literal; the lines whose head unifies
+with it are its support, the lines whose head unifies with its complement are
+the side the dialectic overturns. A line whose join is ambiguous names no
+passage, and an ``UNKNOWN`` answer decides nothing.
 """
 
 from __future__ import annotations
@@ -52,6 +56,13 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move
+from argumentation_analysis.orchestration.delp_derivation import (
+    COVER_PARTIAL_JOIN,
+    derivation_view,
+    program_lines,
+    query_results,
+    read_delp_record,
+)
 from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
 from .fr_accord import accord
@@ -94,19 +105,24 @@ _FIGURE_PHRASES: Dict[str, Tuple[str, str]] = {
 }
 
 #: How a count of lenses is said at the head of the sentence.
-_COUNT_WORDS: Dict[int, str] = {3: "Trois", 4: "Quatre", 5: "Cinq"}
+_COUNT_WORDS: Dict[int, str] = {3: "Trois", 4: "Quatre", 5: "Cinq", 6: "Six"}
 
 #: The lenses this resolver reads, and the name the prose gives them.
 LENS_BIPOLAR = "bipolar"
 LENS_JTMS = "jtms"
 LENS_ASPIC = "aspic"
+LENS_DELP = "delp"
 LENS_DUNG = "dung"
 LENS_FALLACY = "fallacy"
 
+#: The DeLP name carries « DeLP » and never « argumentation défaisable »: that
+#: stem credits ASPIC+ in the credit tracer (#3885), so a DeLP sentence named
+#: that way would be credited to the wrong lens (#3906).
 LENS_NAMES_FR: Dict[str, str] = {
     LENS_BIPOLAR: "argumentation bipolaire",
     LENS_JTMS: "maintenance des croyances (JTMS)",
     LENS_ASPIC: "argumentation défaisable (ASPIC+)",
+    LENS_DELP: "logique défaisable (DeLP)",
     LENS_DUNG: "argumentation abstraite (Dung)",
     LENS_FALLACY: "détection de sophismes",
 }
@@ -118,6 +134,7 @@ LENS_WITH_ARTICLE_FR: Dict[str, str] = {
     LENS_BIPOLAR: "l'argumentation bipolaire",
     LENS_JTMS: "la maintenance des croyances (JTMS)",
     LENS_ASPIC: "l'argumentation défaisable (ASPIC+)",
+    LENS_DELP: "la logique défaisable (DeLP)",
     LENS_DUNG: "l'argumentation abstraite (Dung)",
     LENS_FALLACY: "la détection de sophismes",
 }
@@ -127,8 +144,30 @@ LENS_ORDER: Tuple[str, ...] = (
     LENS_BIPOLAR,
     LENS_JTMS,
     LENS_ASPIC,
+    LENS_DELP,
     LENS_DUNG,
     LENS_FALLACY,
+)
+
+#: What a DeLP signal says the dialectic did to the conclusion the passage's
+#: rule supports (``LensSignal.kind`` under the DeLP lens). ``mixed``: the
+#: passage feeds both camps; ``contested``: it feeds conclusions the dialectic
+#: overturns or leaves open, and none that holds.
+DELP_WARRANTED = "warranted"
+DELP_DEFEATED = "defeated"
+DELP_UNDECIDED = "undecided"
+DELP_MIXED = "mixed"
+DELP_CONTESTED = "contested"
+
+#: The answers that decide something. ``UNKNOWN`` (the literal is not in the
+#: program's language) decides nothing and yields no signal.
+_DELP_DECIDED = ("YES", "NO", "UNDECIDED")
+
+#: A literal as the translator writes it: an optional strong negation, an
+#: ASCII predicate, an optional argument list. Uppercase arguments are
+#: variables (DeLP syntax).
+_DELP_LITERAL = re.compile(
+    r"^\s*(?P<neg>~?)\s*(?P<pred>[a-z_][A-Za-z0-9_]*)\s*(?:\((?P<args>[^()]*)\))?"
 )
 
 #: How many lenses must land on the same passage for a convergence to be told.
@@ -160,8 +199,10 @@ class LensSignal:
     """One lens, one passage, and what it saw there.
 
     ``detail`` is the prompt register (never printed to the reader). ``kind``
-    is the fallacy's taxonomy name under the fallacy lens — the one datum the
-    sentence needs that the roles and the related units do not carry.
+    is the fallacy's taxonomy name under the fallacy lens, and what the
+    dialectic did to the supported conclusion under the DeLP lens
+    (``DELP_*``) — the one datum the sentence needs that the roles and the
+    related units do not carry.
     """
 
     lens: str
@@ -432,6 +473,121 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     return found
 
 
+def _delp_literal(text: str) -> Optional[Tuple[bool, str, Tuple[str, ...]]]:
+    """A literal's negation, predicate and arguments, or ``None``."""
+    match = _DELP_LITERAL.match(text or "")
+    if not match:
+        return None
+    args = match.group("args")
+    arguments = (
+        tuple(part.strip() for part in args.split(","))
+        if args is not None and args.strip()
+        else ()
+    )
+    return match.group("neg") == "~", match.group("pred"), arguments
+
+
+def _delp_unifies(
+    head: Tuple[bool, str, Tuple[str, ...]], query: Tuple[bool, str, Tuple[str, ...]]
+) -> bool:
+    """Same predicate, same arity, and every argument pair equal or a variable.
+
+    Polarity is NOT compared: a head on the complement of the query is the
+    other camp of the same question, and the caller reads it as such.
+    """
+    if head[1] != query[1] or len(head[2]) != len(query[2]):
+        return False
+    return all(
+        left == right or left[:1].isupper() or right[:1].isupper()
+        for left, right in zip(head[2], query[2])
+    )
+
+
+def _delp_head(line: str) -> Optional[Tuple[bool, str, Tuple[str, ...]]]:
+    """The head of a program line: before the arrow of a rule, the fact itself."""
+    head = re.split(r"<-|-<", line, maxsplit=1)[0]
+    return _delp_literal(head)
+
+
+def _delp_outcome(outcomes: Set[str]) -> str:
+    """One word for what the dialectic did to what the passage supports."""
+    if len(outcomes) == 1:
+        return next(iter(outcomes))
+    if DELP_WARRANTED in outcomes:
+        return DELP_MIXED
+    return DELP_CONTESTED
+
+
+def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
+    """The DeLP lens: the passages a decided query's rules come from (#3906).
+
+    A decided query settles a literal. ``YES``: the literal is warranted, so
+    the lines whose head unifies with it carry it (``porteur``) and the lines
+    on its complement are the overturned side (``fragile``). ``NO``: the
+    complement is warranted, the roles swap. ``UNDECIDED``: neither camp
+    holds, both sides are ``fragile``. ``UNKNOWN`` decides nothing.
+
+    The passages come through the STRICTER join of #3855 (``units_exact``: the
+    unit's own provenance quote equals the argument's). A line whose join is
+    ambiguous (``partial_join``: a source rejoins several units, or none)
+    names no passage and is skipped — the text join would attach it to every
+    unit that happens to contain the quote. Measured on c24, free: the exact
+    join lands DeLP on 4 of 10 documents' three-lens passages, the text join
+    on 3.
+
+    The program line is looked up by its RAW index (:func:`program_lines`),
+    blank lines included, the index the sources are aligned on.
+    """
+    view = derivation_view(state)
+    answers = query_results(view)
+    if not answers:
+        return {}
+    lines = program_lines(view)
+    record = read_delp_record(view)
+    roles_by_unit: Dict[str, Set[str]] = {}
+    outcomes_by_unit: Dict[str, Set[str]] = {}
+    for entry in answers:
+        answer = str(entry.get("answer") or "").strip().upper()
+        if answer not in _DELP_DECIDED:
+            continue
+        query = _delp_literal(str(entry.get("query") or ""))
+        if query is None:
+            continue
+        for derivation in record.derivations:
+            if derivation.coverage_exact == COVER_PARTIAL_JOIN:
+                continue
+            if not 0 <= derivation.line < len(lines):
+                continue
+            head = _delp_head(lines[derivation.line].strip())
+            if head is None or not _delp_unifies(head, query):
+                continue
+            if answer == "UNDECIDED":
+                role, outcome = ROLE_FRAGILE, DELP_UNDECIDED
+            elif (head[0] == query[0]) == (answer == "YES"):
+                role, outcome = ROLE_PORTEUR, DELP_WARRANTED
+            else:
+                role, outcome = ROLE_FRAGILE, DELP_DEFEATED
+            for unit in derivation.units_exact:
+                if unit not in units:
+                    continue
+                roles_by_unit.setdefault(unit, set()).add(role)
+                outcomes_by_unit.setdefault(unit, set()).add(outcome)
+    found: Dict[str, List[LensSignal]] = {}
+    for unit, roles in roles_by_unit.items():
+        outcome = _delp_outcome(outcomes_by_unit[unit])
+        found[unit] = [
+            LensSignal(
+                lens=LENS_DELP,
+                roles=tuple(
+                    role for role in (ROLE_PORTEUR, ROLE_FRAGILE) if role in roles
+                ),
+                detail=f"une règle tirée de ce passage soutient une conclusion ({outcome})",
+                kind=outcome,
+            )
+        ]
+    return found
+
+
 def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The Dung lens: the passages the grounded extension settles against."""
     found: Dict[str, List[LensSignal]] = {}
@@ -495,8 +651,9 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
 
     The readers are the ones the acts already use: the bipolar framework's
     articulation points and support cycles, the JTMS counterfactual
-    withdrawals, the ASPIC+ undercut decisions, the native Dung decoder, and
-    the speaker's own sophismes.
+    withdrawals, the ASPIC+ undercut decisions, the DeLP derivation joined to
+    the units (#3855, #3906), the native Dung decoder, and the speaker's own
+    sophismes.
     """
     view = _state_view(state)
     units = _identified_units(view)
@@ -506,6 +663,7 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
         _bipolar_signals(view, units),
         _jtms_signals(view, units),
         _aspic_signals(view, units),
+        _delp_signals(state, units),
         _dung_signals(view, units),
         _fallacy_signals(view, units),
     )
@@ -775,6 +933,33 @@ def _related_others(
     return tuple(unit for unit in signal.related if unit != convergence.unit_id)
 
 
+#: What the DeLP lens saw, by what the dialectic did to the conclusion the
+#: passage's rule supports. « recensées »: the objections are the program's,
+#: not every objection one could raise — never stronger than what was computed.
+_DELP_READINGS: Dict[str, str] = {
+    DELP_WARRANTED: (
+        "trouve une règle à l'appui d'une conclusion "
+        "qu'aucune objection recensée ne renverse"
+    ),
+    DELP_DEFEATED: (
+        "trouve une règle à l'appui d'une conclusion "
+        "que les objections recensées renversent"
+    ),
+    DELP_UNDECIDED: (
+        "trouve une règle à l'appui d'une conclusion "
+        "que les objections recensées laissent indécise"
+    ),
+    DELP_MIXED: (
+        "trouve des règles dans les deux camps : l'une appuie une "
+        "conclusion qui tient, l'autre une conclusion qui ne tient pas"
+    ),
+    DELP_CONTESTED: (
+        "trouve des règles à l'appui de conclusions que les "
+        "objections recensées renversent ou laissent indécises"
+    ),
+}
+
+
 def _reading(
     convergence: NamedConvergence, signal: LensSignal, *, name_kind: bool
 ) -> str:
@@ -817,6 +1002,8 @@ def _reading(
             "isole une objection qui attaque l'enchaînement du raisonnement "
             "à partir de ce passage"
         )
+    if signal.lens == LENS_DELP:
+        return _DELP_READINGS.get(signal.kind, _DELP_READINGS[DELP_CONTESTED])
     if signal.lens == LENS_DUNG:
         return "révèle un argument qui perd son assise dans le graphe, rien de plus"
     kind = generic_fallacy_name(signal.kind) if signal.kind else ""

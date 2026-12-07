@@ -166,6 +166,52 @@ def _population(raw: Mapping[str, Any]) -> List[Any]:
         return []
 
 
+def derivation_view(state: Any) -> Mapping[str, Any]:
+    """The four leaves :func:`read_delp_record` reads, from either form of a state.
+
+    The reader speaks the recorded state's own shape (a mapping). The
+    orchestrator hands its consumers a state object. The view takes exactly
+    the four leaves the reader consumes — no more, so a leaf the state does
+    not carry stays absent instead of reading as empty. The DeLP lens of the
+    convergence (#3906) reads through it. Act III keeps its own copy
+    (``_derivation_state_view``) on purpose: the reading-surfaces guard
+    (#1624) counts a prose module's state reads by their literal
+    ``getattr``, and a read moved here would vanish from its census.
+    """
+    if isinstance(state, Mapping):
+        return state
+    return {
+        "formal_synthesis_reports": getattr(state, "formal_synthesis_reports", None),
+        "identified_arguments": getattr(state, "identified_arguments", None),
+        "argument_provenance": getattr(state, "argument_provenance", None),
+        "fol_analysis_results": getattr(state, "fol_analysis_results", None),
+    }
+
+
+def program_lines(raw: Mapping[str, Any]) -> List[str]:
+    """The recorded DeLP program, one entry per RAW line.
+
+    :attr:`LineDerivation.line` is the line's index in ``program.splitlines()``,
+    blank lines included (the sources are aligned on it), so a reader that
+    looks a derivation's line up must index this list, never a stripped one.
+    """
+    delp = _phase_results(raw).get("delp_reasoning")
+    if not isinstance(delp, Mapping):
+        return []
+    return str(delp.get("program") or "").splitlines()
+
+
+def query_results(raw: Mapping[str, Any]) -> List[Mapping[str, Any]]:
+    """The recorded DeLP answers, as the phase payload carries them."""
+    delp = _phase_results(raw).get("delp_reasoning")
+    if not isinstance(delp, Mapping):
+        return []
+    results = delp.get("query_results")
+    if not isinstance(results, list):
+        return []
+    return [entry for entry in results if isinstance(entry, Mapping)]
+
+
 def _phase_results(raw: Mapping[str, Any]) -> Mapping[str, Any]:
     """The phase results of the recorded state, or an empty mapping."""
     reports = raw.get("formal_synthesis_reports")
