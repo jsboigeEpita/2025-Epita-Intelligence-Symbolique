@@ -12,6 +12,8 @@ import os
 
 import pytest
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
 
 def _clear_det_env():
     """Remove all determinism-related env vars."""
@@ -68,7 +70,7 @@ class TestResolveModelId:
             )
 
             assert _resolve_model_id() == resolve_chat_endpoint()[2]
-            assert _resolve_model_id() == "gpt-5.6-luna"
+            assert _resolve_model_id() == DEFAULT_CHAT_MODEL_ID
         finally:
             os.environ.pop("OPENAI_CHAT_MODEL_ID", None)
 
@@ -111,11 +113,14 @@ class TestIsReasoningModel:
             ("gpt-5-mini", True),
             ("gpt-5", True),
             ("gpt-5-turbo", True),
+            ("gpt-6-luna", True),
+            ("gpt-6", True),
             ("o1-preview", True),
             ("o1-mini", True),
             ("o3-mini", True),
             ("o3", True),
             ("openai/gpt-5-mini", True),
+            ("openai/gpt-6-luna", True),
             ("openai/o1-preview", True),
             ("openai/o3-mini", True),
             ("gpt-4o", False),

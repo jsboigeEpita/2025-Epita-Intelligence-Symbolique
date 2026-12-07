@@ -12,7 +12,8 @@ Ce module centralise tous les paramètres configurables pour permettre :
 - Source d'analyse (Simple/Encrypted/File)
 - Validation d'authenticité 100%
 
-Objectif : Système authentique par défaut avec gpt-5.6-luna et OpenAI.
+Objectif : Système authentique par défaut, modèle OpenAI `DEFAULT_CHAT_MODEL_ID`.
+(Le défaut vit dans `argumentation_analysis/config/settings.py`.)
 TOUT EST CONFIGURÉ POUR L'AUTHENTICITÉ : Aucun mock par défaut.
 """
 

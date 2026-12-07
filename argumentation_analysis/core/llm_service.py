@@ -71,6 +71,11 @@ def substitute_obsolete_model(
 
 # Sampling-params policy (#1936): reasoning-model families (gpt-5*, o1*, o3*)
 # reject temperature/seed (and the max_tokens spelling) with a 400 BadRequest.
+# Those 400s were measured on gpt-5*. `gpt-6` (the project default since step 2
+# of the id renewal) joins on what WAS measured for it: the route lists
+# `gpt-6-luna` carrying `reasoning.effort` (2026-12-07), the same reasoning
+# parameter family — a rejection by gpt-6* itself was not measured and
+# is not claimed here. It takes the path gpt-5* takes.
 # Routing was centralized in resolve_chat_endpoint; these helpers centralize
 # the sampling side so raw-SDK callers consult ONE policy instead of
 # hardcoding params at each call site. They live in core (not orchestration)
@@ -78,9 +83,11 @@ def substitute_obsolete_model(
 # adapter→orchestrator cycle.
 REASONING_MODEL_PREFIXES: Tuple[str, ...] = (
     "gpt-5",
+    "gpt-6",
     "o1",
     "o3",
     "openai/gpt-5",
+    "openai/gpt-6",
     "openai/o1",
     "openai/o3",
 )
@@ -118,7 +125,7 @@ def get_determinism_params(model_id: Optional[str] = None) -> Dict[str, Any]:
     - LLM_DETERMINISTIC_MODE=1: shorthand for temperature=0, seed=42
     - LLM_TEMPERATURE / LLM_SEED: fine-grained overrides (take precedence)
 
-    When the model is a known reasoning model (gpt-5*, o1*, o3*),
+    When the model is a known reasoning model (gpt-5*, gpt-6*, o1*, o3*),
     temperature/seed are suppressed unless ``LLM_FORCE_SAMPLING_PARAMS=1`` is set,
     because reasoning models typically reject those parameters with a 400 BadRequest.
 

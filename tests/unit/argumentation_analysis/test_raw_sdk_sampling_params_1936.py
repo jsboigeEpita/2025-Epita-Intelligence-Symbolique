@@ -1,8 +1,10 @@
 """#1936 — raw-SDK callers must consult the central sampling-params policy.
 
-Background: reasoning-model families (gpt-5*, o1*, o3* — including the
-production default gpt-5.6-luna) reject temperature/seed and the max_tokens
-spelling with a 400 BadRequest. The suppression lived only in
+Background: reasoning-model families (gpt-5*, o1*, o3*; gpt-6* joined with
+the step-2 id renewal) reject temperature/seed and the max_tokens spelling
+with a 400 BadRequest — measured on gpt-5.6-luna. The production default
+(``settings.DEFAULT_CHAT_MODEL_ID``) is one of them; the suppression test
+below runs on the default, so a default that leaves the family reddens. The suppression lived only in
 orchestration.invoke_callables._get_determinism_params; raw-SDK callers
 outside the orchestrator could not consult it without an adapter→orchestrator
 import cycle. The policy now lives in core.llm_service and this file guards
@@ -12,6 +14,8 @@ both the call-site behavior and the class-level invariant.
 import ast
 from pathlib import Path
 from types import SimpleNamespace
+
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SWEEP_ROOTS = (REPO_ROOT / "argumentation_analysis", REPO_ROOT / "project_core")
@@ -80,8 +84,8 @@ async def _capture_create_kwargs(monkeypatch):
 async def test_detect_async_suppresses_sampling_params_for_reasoning_model(
     monkeypatch,
 ):
-    """luna (reasoning) + LLM_TEMPERATURE asked → temperature/seed suppressed."""
-    _setup_env(monkeypatch, "gpt-5.6-luna")
+    """the default (a reasoning model) + LLM_TEMPERATURE asked → params suppressed."""
+    _setup_env(monkeypatch, DEFAULT_CHAT_MODEL_ID)
     captured = await _capture_create_kwargs(monkeypatch)
 
     assert (
@@ -92,7 +96,7 @@ async def test_detect_async_suppresses_sampling_params_for_reasoning_model(
         "max_tokens" not in captured
     ), "reasoning models reject the max_tokens spelling"
     assert captured.get("max_completion_tokens") == 1024
-    assert captured["model"] == "gpt-5.6-luna"
+    assert captured["model"] == DEFAULT_CHAT_MODEL_ID
 
 
 async def test_detect_async_keeps_sampling_params_for_non_reasoning_model(

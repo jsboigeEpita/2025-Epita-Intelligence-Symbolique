@@ -10,6 +10,8 @@ import pytest
 import os
 from unittest.mock import patch, MagicMock, PropertyMock
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
 
 class TestCreateLlmServiceMocking:
     """Tests for create_llm_service mock/authentic branching."""
@@ -75,7 +77,7 @@ class TestCreateLlmServiceModelSubstitution:
     """Tests for automatic model substitution."""
 
     def test_gpt4_32k_substituted(self):
-        """gpt-4-32k is automatically replaced by gpt-5.6-luna (#1930)."""
+        """gpt-4-32k is automatically replaced by DEFAULT_CHAT_MODEL_ID (#1930)."""
         from argumentation_analysis.core.llm_service import create_llm_service
 
         with patch.dict(
@@ -106,7 +108,7 @@ class TestCreateLlmServiceModelSubstitution:
                     )
             # Verify the substituted model was used
             call_kwargs = mock_oai.call_args
-            assert call_kwargs[1]["ai_model_id"] == "gpt-5.6-luna"
+            assert call_kwargs[1]["ai_model_id"] == DEFAULT_CHAT_MODEL_ID
 
     def test_default_model_from_env(self):
         """When model_id is None, reads from OPENAI_CHAT_MODEL_ID."""

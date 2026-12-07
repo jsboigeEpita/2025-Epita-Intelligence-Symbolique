@@ -9,6 +9,8 @@ import os
 import pytest
 from unittest.mock import patch
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
 
 class TestResolveChatEndpointHonesty:
     """The resolver must log its effective config and refuse empty strings."""
@@ -92,7 +94,7 @@ class TestResolveChatEndpointHonesty:
         assert "OPENAI_BASE_URL is set to an empty string" in caplog.text
 
     def test_obsolete_model_substituted_and_logged(self, caplog):
-        """gpt-5-mini → gpt-5.6-luna substitution must name the env var."""
+        """gpt-5-mini → DEFAULT_CHAT_MODEL_ID substitution must name the env var."""
         from argumentation_analysis.core.llm_service import resolve_chat_endpoint
 
         env = {
@@ -102,10 +104,10 @@ class TestResolveChatEndpointHonesty:
         with patch.dict(os.environ, env, clear=True):
             with caplog.at_level("WARNING"):
                 api_key, base_url, model_id = resolve_chat_endpoint()
-        assert model_id == "gpt-5.6-luna"
+        assert model_id == DEFAULT_CHAT_MODEL_ID
         assert "OPENAI_CHAT_MODEL_ID" in caplog.text
         assert "gpt-5-mini" in caplog.text
-        assert "gpt-5.6-luna" in caplog.text
+        assert DEFAULT_CHAT_MODEL_ID in caplog.text
 
 
 class TestGetOpenAIClientHonesty:
