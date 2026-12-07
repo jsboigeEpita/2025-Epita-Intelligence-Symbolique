@@ -1310,6 +1310,36 @@ async def call_judge_batch(
             await transport.aclose()
 
 
+#: The header the claudish hub reads to attribute a call to a seat. Without it,
+#: a judge pass sent through the seat's loopback sidecar reaches the hub as an
+#: anonymous hop (measured by the claudish lane on 06/12: 24 judge requests
+#: with no seat).
+CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
+CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def sidecar_headers(base_url: str) -> Dict[str, str]:
+    """Name the seat to the loopback sidecar, and to nothing else.
+
+    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
+    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). A route that
+    is not loopback is a provider's, and gets no header: a third party has no
+    use for the seat's name.
+    """
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(base_url or "").hostname or "").lower()
+    if host not in _LOOPBACK_HOSTS:
+        return {}
+    import socket
+
+    machine = (
+        (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
+    ).lower()
+    return {CLAUDISH_MACHINE_HEADER: machine} if machine else {}
+
+
 async def call_judge(
     endpoint: Dict[str, Any], prompt: str, timeout: int = 600
 ) -> Dict[str, Any]:
@@ -1337,6 +1367,7 @@ async def call_judge(
         }
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
+    headers.update(sidecar_headers(endpoint.get("base_url") or ""))
     # #3423 — the sampling temperature rides on the endpoint. ``None`` leaves
     # the provider's default, which is what every pass before #3423 ran on.
     if endpoint.get("temperature") is not None:
