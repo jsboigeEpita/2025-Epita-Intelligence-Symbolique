@@ -818,10 +818,22 @@ def _format_corpus_echo_block(refs: List[Dict[str, Any]]) -> str:
     similarity the retrieval measured, not a reading the model made. An
     empty or malformed record renders nothing — the echo is absent, never
     invented (honest absence).
+
+    #3900: only a ref that carries ``verified: True`` renders. A score above
+    the bar is a topic neighbour, not the same claim: on the c23a states
+    (R1269, free read on the seat's real embedding route), 5 of the 7
+    documents with a match above the bar got a passage that does not make
+    their claim, and invented generic political sentences scored as high as
+    the true matches. The sentence below says « la même thèse »; it is
+    printed only once a precision stage has said so. Until one writes the
+    field, the reader's candidates stay in the state and Act I says nothing
+    about the corpus.
     """
     lines: List[str] = []
     for ref in refs or []:
         if not isinstance(ref, dict):
+            continue
+        if ref.get("verified") is not True:
             continue
         doc = str(ref.get("document_id") or "").strip()
         start, end = ref.get("start"), ref.get("end")

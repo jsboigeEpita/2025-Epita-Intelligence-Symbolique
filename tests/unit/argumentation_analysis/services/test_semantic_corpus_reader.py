@@ -413,6 +413,9 @@ class TestActIReadsTheCorpusEcho:
                     "start": 79,
                     "end": 270,
                     "score": 0.5951,
+                    # #3900: the sentence says « la même thèse », so only a
+                    # match a precision stage verified renders it.
+                    "verified": True,
                 }
             ]
         )
