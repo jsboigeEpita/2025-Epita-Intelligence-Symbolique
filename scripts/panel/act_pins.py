@@ -54,6 +54,9 @@ ACTING_PINS: Tuple[str, ...] = (
     "LLM_REASONING_EFFORT",
     "LLM_ANTHROPIC_THINKING",
     "LLM_ANTHROPIC_THINKING_BUDGET",
+    # #3907 — the phases the thinking pin applies to: the same pin under
+    # two scopes samples the acts (or the analysis) differently.
+    "LLM_ANTHROPIC_THINKING_PHASES",
 )
 
 #: The three answers a comparison can give. Never two.

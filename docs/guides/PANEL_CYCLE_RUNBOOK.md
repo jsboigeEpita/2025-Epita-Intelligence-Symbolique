@@ -109,6 +109,19 @@ the change with `--declare-act-pin-change <PIN>` (repeatable) when the
 change is intended — the condition-2 counter then starts a new series
 instead of chaining the compared tag's reading.
 
+**Where the thinking pin applies (#3907).** `LLM_ANTHROPIC_THINKING=disabled`
+was measured on the acts (R1224, #3658): under the default, Act II spends its
+cap on hidden reasoning. It was never measured on the analysis phases. Run
+wide, it reached the extraction, which then classified the panel's header
+document as non-argumentative in 0 draws of 12, against 6 of 6 at the default
+(c24: a severe defect under both judge families). A full pipeline therefore sets the
+scope with the pin:
+`LLM_ANTHROPIC_THINKING_PHASES=act1_framing,act2_narrative,act3_conclusion`.
+The listed phases run under the pin; every other call runs at the endpoint
+default. A scope without the pin is refused at the first call. Moving the
+analysis phases under the pin is a series decision, taken on a paired
+measurement, never by a launcher's environment.
+
 **A route that substitutes models.** A judge served through a route with a
 failover cascade (the claudish sidecar) says so in the response header
 `x-claudish-failover-notice`, never in the text. The judge script reads it:
