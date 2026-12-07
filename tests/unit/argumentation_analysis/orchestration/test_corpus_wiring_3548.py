@@ -147,6 +147,17 @@ def wired_phase(monkeypatch):
     monkeypatch.setattr(
         sr, "_post_embeddings", lambda route, texts: [_vector(t) for t in texts]
     )
+    # #3900 — the precision stage resolves a MODEL route once a candidate is
+    # above the bar. None here: a seat with a key in its environment must not
+    # be called from a unit test, and the loader count this fixture hands out
+    # stays the one the R1204 witness measures (no route, nothing to check,
+    # so the stage decrypts nothing). The stage's own witnesses, with a stub
+    # verifier, live in test_corpus_precision_stage_3900.py.
+    monkeypatch.setattr(
+        ic,
+        "_build_persona_callable",
+        lambda site, max_completion_tokens=None: (None, "no LLM route resolved"),
+    )
     loader_calls: List[str] = []
     monkeypatch.setattr(
         "argumentation_analysis.core.io_manager.load_extract_definitions",

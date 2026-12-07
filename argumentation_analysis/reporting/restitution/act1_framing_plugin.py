@@ -825,9 +825,11 @@ def _format_corpus_echo_block(refs: List[Dict[str, Any]]) -> str:
     documents with a match above the bar got a passage that does not make
     their claim, and invented generic political sentences scored as high as
     the true matches. The sentence below says « la même thèse »; it is
-    printed only once a precision stage has said so. Until one writes the
-    field, the reader's candidates stay in the state and Act I says nothing
-    about the corpus.
+    printed only once a precision stage has said so. That stage is
+    ``services/corpus_match_verifier.py`` (one model check per candidate):
+    it writes ``verified`` true for its closed verdict ``same_claim`` and
+    for no other outcome, so a candidate left ``unverified``, ``no_route``
+    or ``refused`` stays in the state and Act I says nothing about it.
     """
     lines: List[str] = []
     for ref in refs or []:

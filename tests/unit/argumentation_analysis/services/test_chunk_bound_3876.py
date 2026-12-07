@@ -202,6 +202,15 @@ def narrow_route_phase(monkeypatch):
     monkeypatch.setenv(sr.EMBEDDING_MODEL_ENV, "fake-embed")
     monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "test-passphrase")
     monkeypatch.setenv("OPAQUE_ID_SALT", "test-salt")
+    # #3900 — the precision stage resolves a MODEL route once a candidate is
+    # above the bar. None here: this file measures the embedding route's
+    # window, and a seat with a key in its environment must not be called
+    # from a unit test.
+    monkeypatch.setattr(
+        ic,
+        "_build_persona_callable",
+        lambda site, max_completion_tokens=None: (None, "no LLM route resolved"),
+    )
     monkeypatch.setattr(
         "argumentation_analysis.core.io_manager.load_extract_definitions",
         lambda config_file, b64_derived_key, **kwargs: [

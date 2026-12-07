@@ -15,6 +15,8 @@ import os
 import re
 import time
 from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
 from typing import (
     Dict,
     Any,
@@ -5490,6 +5492,130 @@ _CORPUS_KB_HOLDER: Dict[Tuple[str, str, str, str], List[Any]] = {}
 _CORPUS_KB_FAILED: Dict[Tuple[str, str, str, str], str] = {}
 
 
+def _load_corpus_definitions(
+    config_file: Path, passphrase: str
+) -> List[Dict[str, Any]]:
+    """The decrypted corpus, each definition carrying its opaque ``id``.
+
+    In memory only. The one shape both ends of a corpus match consume:
+    ``build_corpus_kb`` (once per process, to embed the chunks) and
+    ``read_corpus_passages`` (when the precision stage reads a candidate's
+    passage, #3900). A definition without a name gets no id and stays out.
+    """
+    from argumentation_analysis.core.io_manager import load_extract_definitions
+    from argumentation_analysis.core.utils.crypto_utils import (
+        derive_encryption_key,
+    )
+
+    derived = derive_encryption_key(passphrase)
+    definitions = load_extract_definitions(
+        config_file,
+        derived.decode("utf-8") if isinstance(derived, bytes) else derived,
+    )
+    entries: List[Dict[str, Any]] = []
+    for definition in definitions or []:
+        if not isinstance(definition, dict):
+            continue
+        try:
+            from argumentation_analysis.evaluation.opaque_id import opaque_id
+
+            doc_id = opaque_id(str(definition.get("source_name") or ""))
+        except Exception:  # noqa: BLE001 — unnamed definition: no id, no KB
+            continue
+        entry = dict(definition)
+        entry["id"] = doc_id
+        entries.append(entry)
+    return entries
+
+
+def _corpus_candidate(match: Dict[str, Any]) -> Any:
+    """A ranked chunk as the precision stage's ``Candidate`` — no passage yet.
+
+    The reader's own record: an opaque id and the measured span and score,
+    never text. The passage is attached by :func:`_verify_corpus_matches`,
+    read in memory for its call alone.
+    """
+    from argumentation_analysis.services.corpus_match_verifier import Candidate
+
+    return Candidate(
+        doc=str(match.get("doc") or ""),
+        start=int(match.get("start", 0)),
+        end=int(match.get("end", 0)),
+        score=float(match.get("score") or 0.0),
+    )
+
+
+async def _verify_corpus_matches(
+    claim: str,
+    matches: List[Dict[str, Any]],
+    config_file: Path,
+    passphrase: str,
+) -> List[Dict[str, Any]]:
+    """The precision stage (#3900): one model check per candidate above the bar.
+
+    The candidates are the reader's — ranked chunks, offsets only. The route
+    is the persona seam (``_build_persona_callable``): the same client, the
+    same runaway guard and the same cassette recording as every other model
+    call of a phase. With no route nothing is checked AND nothing is
+    decrypted: every candidate is ``no_route``, carrying the route's reason.
+
+    The passages are read for this call alone. The corpus is decrypted a
+    second time in memory (0.19 s for the key and the file on the worker's
+    seat, measured 07/12), sliced at the recorded offsets and dropped here —
+    the KB keeps vectors, never text, so this is the only place a passage
+    exists. A candidate whose passage could not be read is ``unread``.
+    """
+    from argumentation_analysis.services import corpus_match_verifier as cmv
+    from argumentation_analysis.services import semantic_retrieval as sr
+
+    if not matches:
+        return []
+    verifier, route_reason = _build_persona_callable("corpus_match_verifier")
+    if verifier is None:
+        return [
+            cmv.to_record(
+                _corpus_candidate(match), cmv.NO_ROUTE, " ".join(route_reason.split())
+            )
+            for match in matches
+        ]
+    passages: Dict[Tuple[str, int, int], str] = {}
+    unread_reason = "the passage is not in the corpus read for the check"
+    try:
+        entries = await asyncio.to_thread(
+            _load_corpus_definitions, config_file, passphrase
+        )
+        passages = sr.read_corpus_passages(entries, matches)
+    except Exception as exc:  # noqa: BLE001 — a named absence, never a silent verdict
+        logger.warning(
+            "corpus match verifier: the passages could not be read (%s)",
+            type(exc).__name__,
+        )
+        unread_reason = (
+            f"the corpus could not be read for the check: {type(exc).__name__}"
+        )
+    candidates: List[Any] = []
+    for match in matches:
+        candidate = _corpus_candidate(match)
+        candidates.append(
+            replace(
+                candidate,
+                passage=passages.get(
+                    (candidate.doc, candidate.start, candidate.end), ""
+                ),
+            )
+        )
+    verification = await cmv.verify_corpus_matches(
+        claim, candidates, verifier, unread_reason=unread_reason
+    )
+    logger.info(
+        "corpus match verifier: %d candidate(s), %d call(s), by verdict: %s",
+        len(matches),
+        verification.calls,
+        verification.by_verdict,
+    )
+    return verification.records
+
+
 async def _corpus_second_reader(
     state: Any, context: Dict[str, Any], route: Any
 ) -> Dict[str, Any]:
@@ -5526,7 +5652,8 @@ async def _corpus_second_reader(
         }
     from argumentation_analysis.config.settings import settings as app_settings
 
-    definitions_path = str(app_settings.config_file_enc)
+    config_file = app_settings.config_file_enc
+    definitions_path = str(config_file)
     key = (route.base_url, route.model, route.source, definitions_path)
     kb = _CORPUS_KB_HOLDER.get(key)
     if kb is None and key in _CORPUS_KB_FAILED:
@@ -5537,29 +5664,10 @@ async def _corpus_second_reader(
             "reason": _CORPUS_KB_FAILED[key],
         }
     if kb is None:
-        from argumentation_analysis.core.io_manager import load_extract_definitions
-        from argumentation_analysis.core.utils.crypto_utils import (
-            derive_encryption_key,
-        )
-
-        derived = derive_encryption_key(passphrase)
-        definitions = load_extract_definitions(
-            app_settings.config_file_enc,
-            derived.decode("utf-8") if isinstance(derived, bytes) else derived,
-        )
-        entries = []
-        for definition in definitions or []:
-            if not isinstance(definition, dict):
-                continue
-            try:
-                from argumentation_analysis.evaluation.opaque_id import opaque_id
-
-                doc_id = opaque_id(str(definition.get("source_name") or ""))
-            except Exception:  # noqa: BLE001 — unnamed definition: no id, no KB
-                continue
-            entry = dict(definition)
-            entry["id"] = doc_id
-            entries.append(entry)
+        # The decrypt stays OUTSIDE the guard: a corpus that cannot be read
+        # fails the reader as it always did — only the EMBEDDING transport
+        # failure is caught, cached and named (#3548 item 35).
+        entries = _load_corpus_definitions(config_file, passphrase)
         try:
             built, reason = sr.build_corpus_kb(entries, route)
         except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
@@ -5594,8 +5702,15 @@ async def _corpus_second_reader(
             "status": "skipped: corpus_failed",
             "reason": f"{type(exc).__name__}: {exc}",
         }
+    # #3900 — the precision stage. The bar above is a pre-filter: every
+    # candidate it let through gets one model check, and the verdict rides
+    # next to the offsets. A stage that cannot check names it on each
+    # candidate; none of them is ever left `verified` by default.
+    matches = await _verify_corpus_matches(
+        claim, answer["matches"], config_file, passphrase
+    )
     return {
-        "corpus_matches": answer["matches"],
+        "corpus_matches": matches,
         "corpus_threshold": answer["threshold"],
         "corpus_chunks": answer["chunks"],
     }
@@ -5627,6 +5742,12 @@ async def _invoke_semantic_index(
     ``SEMANTIC_INDEX_EMBEDDING_*`` pair and no provider call is made; the
     phase records which source answered.
 
+    #3900 — the precision stage adds ONE MODEL CALL per corpus candidate (at
+    most ``DEFAULT_TOP_K`` per document, through the chat route and its
+    runaway guard). It is the price of « la même thèse figure déjà dans un
+    autre document »: without it a score above the bar is a topic neighbour.
+    With no chat route resolved the candidates are recorded ``no_route``.
+
     Honest absence (#1019): a missing route, a missing question, an empty
     chunk population and a transport failure each name themselves in
     ``status`` — the phase never answers ``ran`` over nothing.
@@ -5648,7 +5769,10 @@ async def _invoke_semantic_index(
     # elsewhere. Runs BEFORE the document's own spans so a skip of the latter
     # never costs the corpus its say. A named absence (no key, no claim, no
     # corpus) rides ``corpus_status``; a hit rides ``corpus_matches`` and the
-    # state writer stores the offsets-only refs (#3548 ask 7).
+    # state writer stores the offsets-only refs (#3548 ask 7). #3900: each
+    # candidate carries the precision stage's verdict — ``verified`` is true
+    # for ``same_claim`` only, so a run without a model route records its
+    # candidates as ``no_route`` and Act I stays silent about them.
     corpus = await _corpus_second_reader(context.get("_state_object"), context, route)
     corpus_fields = {
         "corpus_status": corpus.get("status", "ran"),

@@ -41,7 +41,8 @@ loopback fake):
 - the claim of doc_P returns doc_Q's paraphrase span and no doc_R span;
 - the analysed document never answers its own query (excluded by id);
 - the recorded state entry holds no string field other than the opaque
-  ids — no ``query``, no ``snippet`` (#3548 ask 7, assertion 2);
+  ids and, since #3900, the precision stage's declared ``verdict`` and
+  ``reason`` — no ``query``, no ``snippet`` (#3548 ask 7, assertion 2);
 - the persona: a strategist player's ``interests`` is the claim, the
   thesis is the fallback, the historian's note never qualifies;
 - the act reader renders the finding sentence and stays silent when the
@@ -321,9 +322,20 @@ class TestTheRecordIsOffsetsOnly:
         _write_semantic_index_to_state({"corpus_matches": matches}, state, {})
         return state
 
-    def test_the_entry_holds_no_string_field_other_than_the_opaque_id(
+    def test_the_entry_holds_no_string_field_other_than_the_declared_ones(
         self,
     ) -> None:
+        """#3548 ask 7, assertion 2: no ``query``, no ``snippet`` — no text of
+        the corpus in the record.
+
+        #3900: the entry now carries two DECLARED string fields, the
+        precision stage's closed ``verdict`` and its one-line ``reason``.
+        The protection is kept over everything else — any other string key
+        reddens this witness, and ``verdict`` must be one of the stage's
+        closed values (``unverified`` for an entry the stage never saw).
+        """
+        from argumentation_analysis.services import corpus_match_verifier as cmv
+
         state = self._written(
             [{"doc": "doc_q", "start": 79, "end": 270, "score": 0.5951}]
         )
@@ -333,12 +345,15 @@ class TestTheRecordIsOffsetsOnly:
         assert (
             "query" not in entry and "snippet" not in entry
         ), f"the refs record still carries text fields: {entry!r}"
-        for value in entry.values():
-            if isinstance(value, str):
-                assert value in ("doc_q",) or value.startswith("si_"), (
-                    f"a string other than the opaque ids entered the record: "
-                    f"{value!r} in {entry!r}"
+        declared = {"id", "document_id", "verdict", "reason"}
+        for key, value in entry.items():
+            if isinstance(value, str) and key not in declared:
+                raise AssertionError(
+                    f"a string field other than the declared ones entered the "
+                    f"record: {key!r} in {entry!r}"
                 )
+        assert entry["verdict"] in cmv.VERDICT_VALUES, entry
+        assert entry["verified"] is False
         assert (entry["document_id"], entry["start"], entry["end"]) == (
             "doc_q",
             79,

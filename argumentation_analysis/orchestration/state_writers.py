@@ -1565,6 +1565,12 @@ def _write_semantic_index_to_state(
     state stores them as offsets-only refs (no ``query``, no ``snippet`` —
     the two text fields the former producer-less arm used to write). Bad
     entries are dropped by the state, never repaired.
+
+    #3900 — each entry also carries what the precision stage concluded:
+    ``verified``, ``verdict`` and ``reason``. They pass through
+    ``corpus_match_verifier.state_record``, which keeps the one rule for
+    every producer: ``verified`` is true for the verdict ``same_claim`` and
+    an entry without the stage's fields is ``unverified``.
     """
     if not output or not isinstance(output, dict):
         return
@@ -1578,14 +1584,22 @@ def _write_semantic_index_to_state(
     matches = output.get("corpus_matches")
     if not isinstance(matches, list):
         return
+    from argumentation_analysis.services.corpus_match_verifier import (
+        state_record,
+    )
+
     for m in matches:
         if not isinstance(m, dict):
             continue
+        record = state_record(m)
         state.add_semantic_index_ref(
-            document_id=str(m.get("doc", "")),
-            start=m.get("start"),
-            end=m.get("end"),
-            score=float(m.get("score", 0.0)),
+            document_id=str(record["doc"]),
+            start=record["start"],
+            end=record["end"],
+            score=float(record["score"] or 0.0),
+            verified=record["verified"],
+            verdict=record["verdict"],
+            reason=record["reason"],
         )
 
 
