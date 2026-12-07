@@ -13,10 +13,13 @@ sophismes target are counted inside each population:
   half_seats    at most half the seats to the targets, themselves stratified
   every_target  every target first, the rest stratified
 
-Per document — labelled ``d<N>`` by panel position with ``--panel-file``,
-``s<N>`` by sorted file order without one (``_common.doc_labels``, #3910) —
-the units, the targets, and for each site and arm the targets inside the
-population, the bands covered and the largest uncovered stretch.
+Per document — labelled ``d<N>`` by panel position (``--panel-file``, or by
+default the panel the cycle recorded), ``s<N>`` by sorted file order without
+one (``_common.doc_labels``, #3910) — the units, the targets, and for each
+site and arm the targets inside the population, the bands covered and the
+largest uncovered stretch. A panel file that cannot be read refuses the run
+(exit ``2``): file-order labels under a panel that was asked for would name
+other documents.
 
 **Control of the population.** Unarmed, the replayed population of a site
 the state recorded (``analysis_coverage[site].unit_ids``) must equal the
@@ -632,7 +635,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("--states-dir", type=Path, required=True)
-    parser.add_argument("--panel-file", type=Path, default=None)
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     parser.add_argument(
         "--formal",
         action="store_true",
@@ -644,7 +652,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
     invoked = list(sys.argv[1:] if argv is None else argv)
 
-    panel = c.read_panel(args.panel_file)
+    try:
+        panel, panel_path = c.resolve_panel(args.states_dir, args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATE
     docs = panel or c.docs_in(args.states_dir)
     labels = c.doc_labels(docs, panel)
     routes = None
@@ -670,13 +682,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             loaded=len(lines),
         )
     )
-    if panel is not None:
-        print(f"labels: d<N> = position in the panel file")
-    else:
-        print(
-            "labels: s<N> = sorted state-file order (no --panel-file given) — "
-            "not a panel position"
-        )
+    print(c.labels_note(panel_path))
     for line in lines:
         print(
             f"{line['label']} units={line['units']} targets={line['targets']}"

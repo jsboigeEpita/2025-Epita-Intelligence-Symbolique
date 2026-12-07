@@ -7,7 +7,11 @@ what the recording said before is measured beside it — no model call.
     python scripts/panel/lens_convergence_replay.py \\
         argumentation_analysis/evaluation/results/panel_cycles/c23b/states
 
-Per document — labelled ``d<N>`` by position, never an identifier:
+Per document — labelled by ``_common.doc_labels`` (#3910): ``d<N>`` is the
+document's position in the panel file when ``--panel-file`` is given or the
+cycle recorded one, ``s<N>`` sorted file order otherwise, and never an
+identifier. The ``labels:`` line names the panel file, and one that cannot
+be read refuses the run (exit ``2``):
 
 * the convergences the resolver finds: the unit, the lenses that discriminate
   on it, the figure (what the passage IS), the movement the passage belongs to;
@@ -105,10 +109,23 @@ def _placement(out: str, sentence: str) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    invoked = list(sys.argv[1:] if argv is None else argv)
+    raw = list(sys.argv[1:] if argv is None else argv)
+    invoked: List[str] = []
+    panel_file: Optional[Path] = None
+    index = 0
+    while index < len(raw):
+        item = raw[index]
+        if item == "--panel-file" and index + 1 < len(raw):
+            panel_file = Path(raw[index + 1])
+            index += 2
+        else:
+            invoked.append(item)
+            index += 1
     directories = [Path(item) for item in invoked]
     if not directories:
-        print("usage: lens_convergence_replay.py <cycle>/states [...]")
+        print(
+            "usage: lens_convergence_replay.py <cycle>/states [...] [--panel-file <panel.txt>]"
+        )
         return EXIT_USAGE
     for directory in directories:
         if not directory.is_dir():
@@ -118,6 +135,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     from scripts.panel.credit_items import _PATTERNS  # type: ignore[import-untyped]
 
     loaded = sum(len(_states(directory)) for directory in directories)
+    try:
+        panel, panel_path = c.resolve_panel(directories[0], panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_USAGE
     documents = 0
     recorded_documents = 0
     with_convergence = 0
@@ -138,11 +160,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             model_calls="0 (the replay makes none)",
         )
     )
+    print(c.labels_note(panel_path))
 
     for directory in directories:
         paths = _states(directory)
+        docs = [c.doc_of_path(path) for path in paths]
+        labels = c.doc_labels(docs, panel)
         print(f"\n=== {directory.name}: {len(paths)} state(s)")
-        for index, path in enumerate(paths):
+        for path in paths:
             state = _read(path)
             evidence = build_act2_evidence(state)
             prompt = build_act2_prompt(evidence)
@@ -159,7 +184,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             band_before = gate.check_body(recorded).band if recorded else "-"
             band_after = gate.check_body(out).band if recorded else "-"
             print(
-                f"  d{index}: units={evidence.args_total} "
+                f"  {labels[c.doc_of_path(path)]}: units={evidence.args_total} "
                 f"convergences={len(convergences)} "
                 f"prompt_chars={len(prompt)} "
                 f"coverage_lines={len(evidence.lens_coverage)} "

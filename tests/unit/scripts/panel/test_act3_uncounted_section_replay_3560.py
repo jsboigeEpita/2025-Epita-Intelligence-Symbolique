@@ -109,7 +109,7 @@ def test_the_section_is_replayed_on_the_act_the_reader_received(
     result = _replay(states)
     assert result.returncode == 0, result.stdout[-800:]
     out = result.stdout
-    row = next(line for line in out.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in out.splitlines() if line.startswith("s0 |"))
     assert "fidelity ok" in row
     assert "uncounted 1" in row
     assert "carried 1 (bipolar_argumentation)" in row
@@ -132,7 +132,7 @@ def test_an_act_the_contract_never_visited_is_said_failed(tmp_path: Path) -> Non
     states = _write_state(tmp_path / "states", _state(act=_PROSE))
     result = _replay(states)
     assert result.returncode == 0, result.stdout[-800:]
-    row = next(line for line in result.stdout.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in result.stdout.splitlines() if line.startswith("s0 |"))
     assert "fidelity FAILED" in row
     assert "FAILED 1" in result.stdout
 
@@ -144,7 +144,7 @@ def test_a_statement_the_gate_refuses_is_counted_not_carried(tmp_path: Path) -> 
     result = _replay(states)
     assert result.returncode == 0, result.stdout[-800:]
     out = result.stdout
-    row = next(line for line in out.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in out.splitlines() if line.startswith("s0 |"))
     assert "carried 0 (none)" in row
     assert "refused 1 (identifiants internes : 1)" in row
     assert "statements in the act 0 -> 0" in row
@@ -227,7 +227,7 @@ def test_a_lens_the_writer_counted_carries_nothing(tmp_path: Path) -> None:
     result = _replay(states)
     assert result.returncode == 0, result.stdout[-800:]
     out = result.stdout
-    row = next(line for line in out.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in out.splitlines() if line.startswith("s0 |"))
     assert "fidelity counted by the writer" in row
     assert "uncounted 0" in row
     assert "carried 0 (none)" in row
@@ -242,7 +242,7 @@ def test_the_presence_before_is_read_not_assumed(tmp_path: Path) -> None:
     )
     result = _replay(states)
     assert result.returncode == 0, result.stdout[-800:]
-    row = next(line for line in result.stdout.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in result.stdout.splitlines() if line.startswith("s0 |"))
     assert "statements in the act 1 -> 1" in row
     assert "pairs 1/1 -> 1/1" in row
 
@@ -253,7 +253,7 @@ def test_a_cycle_without_an_act_is_not_a_measure(tmp_path: Path) -> None:
     )
     result = _replay(states)
     assert result.returncode == 2, result.stdout[-800:]
-    row = next(line for line in result.stdout.splitlines() if line.startswith("d0 |"))
+    row = next(line for line in result.stdout.splitlines() if line.startswith("s0 |"))
     assert "fidelity no act" in row
     assert "no act was loaded: this is not a measure" in result.stdout
 

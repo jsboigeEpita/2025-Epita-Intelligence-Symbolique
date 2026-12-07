@@ -6,7 +6,11 @@ call: the contract is applied again to each recorded act, with the evidence
 its own state carries. This is item 103's « rendered pairs before and
 after », on the c23a states.
 
-Per document — labelled ``d<N>`` by position, never an identifier:
+Per document — labelled by ``_common.doc_labels`` (#3910): ``d<N>`` is the
+document's position in the panel file when ``--panel-file`` is given or the
+cycle recorded one, ``s<N>`` sorted file order otherwise, never an
+identifier. The ``labels:`` line names the panel file, and one that cannot
+be read refuses the run (exit ``2``):
 
 * **fidelity** — the recorded act must end with the count line the contract
   renders today. Otherwise the replay does not start from the act the reader
@@ -45,7 +49,14 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.panel._common import docs_in, load_state, render_provenance  # noqa: E402
+from scripts.panel._common import (  # noqa: E402
+    doc_labels,
+    docs_in,
+    labels_note,
+    load_state,
+    render_provenance,
+    resolve_panel,
+)
 
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (  # noqa: E402
     build_act3_evidence,
@@ -344,14 +355,32 @@ def summarise(rows: List[Row]) -> List[str]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    args = list(sys.argv[1:] if argv is None else argv)
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    args: List[str] = []
+    panel_file: Optional[Path] = None
+    index = 0
+    while index < len(raw_args):
+        item = raw_args[index]
+        if item == "--panel-file" and index + 1 < len(raw_args):
+            panel_file = Path(raw_args[index + 1])
+            index += 2
+        else:
+            args.append(item)
+            index += 1
     if len(args) != 1:
         print(
-            "usage: python scripts/panel/act3_uncounted_section_replay.py <cycle>/states"
+            "usage: python scripts/panel/act3_uncounted_section_replay.py <cycle>/states "
+            "[--panel-file <panel.txt>]"
         )
         return 2
     states = Path(args[0])
+    try:
+        panel, panel_path = resolve_panel(states, panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return 2
     docs = docs_in(states) if states.is_dir() else []
+    labels = doc_labels(docs, panel)
     print(
         render_provenance(
             Path(__file__).resolve(),
@@ -360,13 +389,11 @@ def main(argv: Optional[List[str]] = None) -> int:
             loaded=len(docs),
         )
     )
+    print(labels_note(panel_path))
     if not states.is_dir():
         print(f"not a directory: {states} — nothing was measured")
         return 2
-    rows = [
-        replay_one(load_state(states, doc), f"d{index}")
-        for index, doc in enumerate(docs)
-    ]
+    rows = [replay_one(load_state(states, doc), labels[doc]) for doc in docs]
     for row in rows:
         print(render_row(row))
     for line in summarise(rows):

@@ -196,7 +196,7 @@ class TestCensusDirectoryReadsWhatItSaysItReads:
         assert totals["pairs after an identity exclusion"] == 1
         assert totals["units with an identity pair"] == 1
         assert totals["units whose only statement is themselves"] == 0
-        assert per_document == {"d0": 1}
+        assert per_document == {"s0": 1}
         # le contrôle du fixture : la seconde concession, qu'aucune unité
         # ordinaire ne recouvre, fournit une unité d'ancrage
         assert totals["anchored units"] == 1
@@ -247,7 +247,7 @@ class TestCensusDirectoryReadsWhatItSaysItReads:
         _, per_document = census_directory(
             [_STATE_EMPTY, _STATE_IDENTITY, _STATE_EMPTY]
         )
-        assert per_document == {"d1": 1}
+        assert per_document == {"s1": 1}
 
     def test_a_state_with_nothing_to_measure_counts_no_unit(self) -> None:
         totals, per_document = census_directory([_STATE_EMPTY])
@@ -261,7 +261,7 @@ class TestCensusDirectoryReadsWhatItSaysItReads:
         assert lines[0] == "  positioned ordinary units: 2"
         assert "identity=1" in lines[1]
         assert lines[2].endswith("the geometry leaves: 2")
-        assert "d0=1" in lines[4]
+        assert "s0=1" in lines[4]
         assert lines[6].startswith(
             "  anchored units: 2 (built from a concession: 2, with a provenance entry: 0)"
         )

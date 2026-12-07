@@ -290,8 +290,9 @@ class TestTheLabels:
         assert replay.main([str(directory)]) == 0
         out = capsys.readouterr().out
         assert (
-            "labels: s<N> = sorted state-file order (no --panel-file given) — "
-            "not a panel position"
+            "labels: s<N> = state-file order — not a panel position (no panel "
+            "file was read: none given, none recorded for these states, or the "
+            "recorded one is absent)"
         ) in out
         assert "s0: decided=2 strict=1 " in out
         assert "s1: decided=2 strict=0 " in out
@@ -341,3 +342,37 @@ class TestTheLabels:
         assert "unreadable state state_full_01.json: JSONDecodeError" in out
         assert _document_lines(out) == ["s0: "]
         assert "state files loaded=1" in out
+
+    def test_the_cycle_panel_is_taken_without_the_option(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        """#3910: a cycle records the panel it ran with; the instrument reads
+        it, so its lines follow the order of the cycle's own verdict tables."""
+        no_program = _state(program="", sources=[])
+        directory = _dir(tmp_path, "cycle", _state(), no_program)
+        panel = tmp_path / "panel.txt"
+        panel.write_text("01\n00\n", encoding="utf-8")
+        (directory.parent / "cycle.json").write_text(
+            json.dumps({"panel_file": str(panel)}), encoding="utf-8"
+        )
+        assert replay.main([str(directory)]) == 0
+        out = capsys.readouterr().out
+        assert "labels: d<N> = position in the panel file" in out
+        assert "panel.txt" in out.split("labels: ", 1)[1].splitlines()[0]
+        assert _document_lines(out) == ["d0: ", "d1: "]
+
+    def test_the_same_document_in_two_directories_is_d0_in_each(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        """Each directory is labelled on its own: the document holds the same
+        panel position in both readings, and the ``== <path>`` line says which
+        reading a line belongs to."""
+        first = _dir(tmp_path, "c1", _state())
+        second = _dir(tmp_path, "c2", _state())
+        panel = tmp_path / "panel.txt"
+        panel.write_text("00\n", encoding="utf-8")
+        assert replay.main([str(first), str(second), "--panel-file", str(panel)]) == 0
+        out = capsys.readouterr().out
+        assert f"== {first}" in out and f"== {second}" in out
+        assert _document_lines(out) == ["d0: ", "d0: "]
+        assert "state files loaded=2" in out

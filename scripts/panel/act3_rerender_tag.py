@@ -8,8 +8,11 @@ the production post-processing to each recorded act — **no model call, no
 new draw** — so that the same judge, on the same passes, reads the same acts
 with the section, and nothing else.
 
-Per document (labelled ``d<N>`` by position on the output — never an
-identifier):
+Per document (labelled by the father, #3910: ``d<N>`` is its panel position
+when ``--panel-file`` is given or the source cycle recorded one, ``s<N>``
+sorted file order otherwise — never an
+identifier. The ``labels:`` line names the panel file, and one that cannot
+be read refuses the run, exit ``2``):
 
 * **fidelity** — the recorded act must end with the count line the contract
   renders today from that state's own evidence, or carry the writer's own
@@ -76,7 +79,13 @@ if str(ROOT) not in sys.path:
 
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
-from scripts.panel._common import docs_in, render_provenance  # noqa: E402
+from scripts.panel._common import (  # noqa: E402
+    doc_labels,
+    docs_in,
+    labels_note,
+    render_provenance,
+    resolve_panel,
+)
 
 from argumentation_analysis.evaluation.sanitize_state import (
     sanitize_state,
@@ -844,24 +853,27 @@ def _summarise(rows: Sequence[Row]) -> List[str]:
 
 def _parse(
     argv: Sequence[str],
-) -> Tuple[Optional[Path], Optional[str], Path, bool, List[str]]:
-    """The source cycle, the tag, the results root, the dry-run flag, and the
-    faults of the command line."""
+) -> Tuple[Optional[Path], Optional[str], Path, bool, List[str], Optional[Path]]:
+    """The source cycle, the tag, the results root, the dry-run flag, the
+    faults of the command line, and the panel file it names (#3910)."""
     source: Optional[Path] = None
     tag: Optional[str] = None
     results_root = c.RESULTS_ROOT
     dry_run = False
+    panel_file: Optional[Path] = None
     faults: List[str] = []
     rest: List[str] = []
     index = 0
     while index < len(argv):
         item = argv[index]
-        if item in ("--tag", "--results-root"):
+        if item in ("--tag", "--results-root", "--panel-file"):
             if index + 1 >= len(argv):
                 faults.append(f"{item} needs a value")
                 break
             if item == "--tag":
                 tag = argv[index + 1]
+            elif item == "--panel-file":
+                panel_file = Path(argv[index + 1])
             else:
                 results_root = Path(argv[index + 1])
             index += 2
@@ -875,12 +887,13 @@ def _parse(
         faults.append("one source cycle directory is expected")
     elif source is None:
         source = Path(rest[0])
-    return source, tag, results_root, dry_run, faults
+    return source, tag, results_root, dry_run, faults, panel_file
 
 
 def _read_source(
     source: Path,
     docs: Sequence[str],
+    labels: Mapping[str, str],
     states_dir: Path,
     signatures_dir: Path,
     head: Optional[str],
@@ -900,8 +913,8 @@ def _read_source(
 
     rows: List[Row] = []
     pairs: List[Tuple[str, JSON, JSON, JSON, JSON]] = []
-    for index, doc in enumerate(docs):
-        label = f"d{index}"
+    for doc in docs:
+        label = labels[doc]
         state, _text, state_fmt = _read_json(states_dir / f"state_full_{doc}.json")
         signature_path = signatures_dir / f"signature_{doc}.json"
         if not signature_path.is_file():
@@ -945,6 +958,7 @@ def run(
     argv: Sequence[str],
     *,
     dry_run: bool = False,
+    panel_file: Optional[Path] = None,
 ) -> int:
     """Re-render the source cycle into a new tag, and read the tag back."""
     states_dir, signatures_dir = source / "states", source / "signatures"
@@ -955,6 +969,12 @@ def run(
     if not docs:
         print(f"no state to re-render under {states_dir}")
         return EXIT_USAGE
+    try:
+        panel, panel_path = resolve_panel(source, panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_USAGE
+    labels = doc_labels(docs, panel)
     destination = results_root / "panel_cycles" / tag
     if source.resolve() == destination.resolve():
         print("the tag would be the source cycle: refused")
@@ -973,6 +993,7 @@ def run(
             model_calls="0 (the re-render makes none)",
         )
     )
+    print(labels_note(panel_path))
     if dry_run:
         print("(dry run: nothing is written)")
 
@@ -982,7 +1003,7 @@ def run(
     pairs: List[Tuple[str, JSON, JSON, JSON, JSON]] = []
     try:
         rows, pairs = _read_source(
-            source, docs, states_dir, signatures_dir, head_before
+            source, docs, labels, states_dir, signatures_dir, head_before
         )
     except ControlUnavailable as exc:
         print(f"a control could not run on this seat — no tag is written: {exc}")
@@ -1149,7 +1170,7 @@ def run(
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     invoked = list(sys.argv[1:] if argv is None else argv)
-    source, tag, results_root, dry_run, faults = _parse(invoked)
+    source, tag, results_root, dry_run, faults, panel_file = _parse(invoked)
     if source is None or tag is None or faults:
         print(
             f"usage: python {INSTRUMENT} <source-cycle-dir> --tag <new-tag> [--dry-run]"
@@ -1157,7 +1178,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         for fault in faults:
             print(f"  {fault}")
         return EXIT_USAGE
-    return run(source, tag, results_root, invoked, dry_run=dry_run)
+    return run(
+        source, tag, results_root, invoked, dry_run=dry_run, panel_file=panel_file
+    )
 
 
 if __name__ == "__main__":

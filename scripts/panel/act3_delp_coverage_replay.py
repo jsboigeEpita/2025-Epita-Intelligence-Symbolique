@@ -17,16 +17,18 @@ therefore the whole effect of enabling the projector (its block, and whatever
 its absence changed in the ranking) — not the width of one line. A reader that
 only wanted the block's width can read the ``stated`` count.
 
-Labels are ``d<N>`` by the alphabetical order of the state files, across all
-directories given, merged in the order the directories are passed. A label
-maps to no document outside this seat.
+Labels are ``_common.doc_labels`` (#3910): ``d<N>`` is the document's
+position in the panel file when ``--panel-file`` is given or the cycle
+recorded one, ``s<N>`` the alphabetical order of the state files otherwise.
+The ``labels:`` line names the panel file, and one that cannot be read is
+refused (exit ``2``). A label maps to no document outside this seat.
 
 Usage::
 
-    python scripts/panel/act3_delp_coverage_replay.py <states-dir> [<states-dir> ...]
+    python scripts/panel/act3_delp_coverage_replay.py <states-dir> [<states-dir> ...]         [--panel-file <panel.txt>]
 
 Exit codes: ``0`` the replay ran; ``2`` no state file was loaded — which is no
-measure at all, not a zero.
+measure at all, not a zero — or the panel file could not be read.
 """
 
 from __future__ import annotations
@@ -49,7 +51,8 @@ from argumentation_analysis.reporting.restitution import (  # noqa: E402
 
 # The loader is the census's own (#2353): one definition of "which files are
 # states", so two replays over one directory never disagree on the panel.
-from scripts.panel.delp_derivation_census import load_states  # noqa: E402
+from scripts.panel import _common  # noqa: E402
+from scripts.panel.delp_derivation_census import load_named_states  # noqa: E402
 
 EXIT_OK, EXIT_NO_STATES = 0, 2
 
@@ -174,6 +177,12 @@ def measure(raw: Mapping[str, Any]) -> Dict[str, int]:
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", nargs="+", help="directories of recorded states")
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     args = parser.parse_args(argv)
     directories = [Path(item) for item in args.states]
     shown = list(sys.argv[1:]) if argv is None else list(argv)
@@ -182,8 +191,14 @@ def main(argv: List[str] | None = None) -> int:
     if missing:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
-    loaded = list(load_states(directories))
+    try:
+        panel, panel_file = _common.resolve_panel(directories[0], args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATES
+    loaded = list(load_named_states(directories))
     print(provenance(shown, directories, len(loaded)))
+    print(_common.labels_note(panel_file))
     if not loaded:
         print("no state file loaded - this is not a zero, it is no measure")
         return EXIT_NO_STATES
@@ -196,10 +211,10 @@ def main(argv: List[str] | None = None) -> int:
         "prompt_after": 0,
         "growth": 0,
     }
-    for index, raw in enumerate(loaded):
+    for label, _doc, raw in _common.labelled(loaded, panel):
         counts = measure(raw)
         legend = " ".join(f"{key}={value}" for key, value in counts.items())
-        print(f"d{index}: {legend}")
+        print(f"{label}: {legend}")
         for key in totals:
             totals[key] += counts[key]
     legend = " ".join(f"{key}={value}" for key, value in totals.items())

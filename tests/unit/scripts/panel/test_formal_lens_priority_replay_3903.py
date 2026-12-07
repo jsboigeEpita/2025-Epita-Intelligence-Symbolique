@@ -200,5 +200,42 @@ def test_without_a_panel_the_labels_say_they_are_file_order(
     code = replay.main(["--states-dir", str(tmp_path)])
     out = capsys.readouterr().out
     assert code == replay.EXIT_OK
-    assert "s<N> = sorted state-file order" in out
+    # the father's sentence (#3910): one wording for every instrument
+    assert "labels: s<N> = state-file order — not a panel position" in out
     assert "s0 units=3" in out
+
+
+def test_the_cycle_panel_is_taken_without_the_option(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#3910: a cycle records the panel it ran with, and this replay reads it —
+    a cycle's lines then follow the order of its own verdict tables."""
+    _write(tmp_path, "doc_b", _state())
+    _write(tmp_path, "doc_a", _state())
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\ndoc_b\n", encoding="utf-8")
+    (tmp_path / "cycle.json").write_text(
+        json.dumps({"panel_file": str(panel)}), encoding="utf-8"
+    )
+    code = replay.main(["--states-dir", str(tmp_path)])
+    out = capsys.readouterr().out
+    assert code == replay.EXIT_OK
+    assert "labels: d<N> = position in the panel file" in out
+    assert "d0 units=3" in out and "d1 units=3" in out
+    assert not [line for line in out.splitlines() if line.startswith("s")]
+
+
+def test_a_panel_file_that_cannot_be_read_is_no_measure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The instrument took ``--panel-file`` before #3910 and let the parser's
+    error end the run as a traceback: a file-order fallback would have been
+    the confusion #3910 closes."""
+    _write(tmp_path, "doc_a", _state())
+    panel = tmp_path / "panel.txt"
+    panel.write_text("# a comment and nothing else\n", encoding="utf-8")
+    code = replay.main(["--states-dir", str(tmp_path), "--panel-file", str(panel)])
+    out = capsys.readouterr().out
+    assert code == replay.EXIT_NO_STATE
+    assert "panel file refused: " in out and "panel.txt" in out
+    assert " units=" not in out
