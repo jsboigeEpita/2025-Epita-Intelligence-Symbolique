@@ -65,7 +65,10 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_UNJOINED,
     COVER_UNSOURCED,
     KIND_RULE,
+    program_lines,
     read_delp_record,
+    strict_knowledge_decides,
+    strict_program_heads,
 )
 
 from .figure_scales import score_with_scale  # #3394
@@ -2745,9 +2748,19 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     QUALIFIER — it only appears when a verdict does, and it never prints the
     raw token. Control: criterion alone (no YES, no NO) yields no finding.
 
-    Returns ``None`` when nothing was decided (no YES and no NO): an all-
-    UNDECIDED or empty run is an honest absence, never a fabricated verdict.
+    #3913: a query STRICT knowledge decides (its literal, or its complement,
+    heads a fact or a ``<-`` rule) is not the dialectic's and is left out —
+    the head says « la dialectique défaisable a tranché », and a literal
+    warranted by construction was never weighed. The test is the DeLP lens's
+    own (``delp_derivation.strict_knowledge_decides``, #3912), read on the
+    program the phase recorded beside the verdicts. Without a recorded
+    program there is no test to run and the verdicts stand as recorded.
+
+    Returns ``None`` when nothing DEFEASIBLE was decided (no YES and no NO
+    among the defeasible queries): an all-UNDECIDED, all-strict or empty run
+    is an honest absence, never a fabricated verdict.
     """
+    strict_heads = strict_program_heads(program_lines(_derivation_state_view(state)))
     warranted: List[str] = []
     defeated: List[str] = []
     undecided_atoms: List[str] = []
@@ -2757,7 +2770,10 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
         for r in results:
             if not isinstance(r, dict):
                 continue
-            q = _truncate(str(r.get("query", "")).strip(), _FORMALISM_NODE_CAP)
+            raw_query = str(r.get("query", "")).strip()
+            if strict_knowledge_decides(raw_query, strict_heads):
+                continue
+            q = _truncate(raw_query, _FORMALISM_NODE_CAP)
             answer = str(r.get("answer", "")).strip().upper()
             if not q:
                 continue

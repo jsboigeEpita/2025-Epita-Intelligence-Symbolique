@@ -44,7 +44,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any, Dict, Iterable, List, Mapping, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from argumentation_analysis.orchestration.selection import merged_population_units
 from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -73,6 +73,84 @@ COVER_PARTIAL_JOIN = "partial_join"
 KIND_RULE = "rule"
 KIND_FACT = "fact"
 KIND_OTHER = "other"
+
+#: The arrow of a defeasible rule. The other arrow, ``<-``, is strict; a fact
+#: carries none.
+DEFEASIBLE_ARROW = "-<"
+
+#: A literal as the translator writes it: an optional strong negation, an
+#: ASCII predicate, an optional argument list. Uppercase arguments are
+#: variables (DeLP syntax).
+DELP_LITERAL = re.compile(
+    r"^\s*(?P<neg>~?)\s*(?P<pred>[a-z_][A-Za-z0-9_]*)\s*(?:\((?P<args>[^()]*)\))?"
+)
+
+#: A parsed literal: its negation, its predicate, its arguments.
+DelpLiteral = Tuple[bool, str, Tuple[str, ...]]
+
+
+def delp_literal(text: str) -> Optional[DelpLiteral]:
+    """A literal's negation, predicate and arguments, or ``None``."""
+    match = DELP_LITERAL.match(text or "")
+    if not match:
+        return None
+    args = match.group("args")
+    arguments = (
+        tuple(part.strip() for part in args.split(","))
+        if args is not None and args.strip()
+        else ()
+    )
+    return match.group("neg") == "~", match.group("pred"), arguments
+
+
+def delp_unifies(head: DelpLiteral, query: DelpLiteral) -> bool:
+    """Same predicate, same arity, and every argument pair equal or a variable.
+
+    Polarity is NOT compared: a head on the complement of the query is the
+    other camp of the same question, and the caller reads it as such.
+    """
+    if head[1] != query[1] or len(head[2]) != len(query[2]):
+        return False
+    return all(
+        left == right or left[:1].isupper() or right[:1].isupper()
+        for left, right in zip(head[2], query[2])
+    )
+
+
+def delp_head(line: str) -> Optional[DelpLiteral]:
+    """The head of a program line: before the arrow of a rule, the fact itself."""
+    head = re.split(r"<-|-<", line, maxsplit=1)[0]
+    return delp_literal(head)
+
+
+def strict_program_heads(lines: Sequence[str]) -> List[DelpLiteral]:
+    """The heads of the program's FACTS and STRICT rules, in line order.
+
+    A literal that heads a fact or a ``<-`` rule is warranted by
+    construction: no defeasible argument can even form against it. A literal
+    that only heads a ``-<`` rule is the dialectic's to settle.
+    """
+    return [
+        head
+        for head in (
+            delp_head(line.strip()) for line in lines if DEFEASIBLE_ARROW not in line
+        )
+        if head is not None
+    ]
+
+
+def strict_knowledge_decides(query: str, strict_heads: Sequence[DelpLiteral]) -> bool:
+    """True when the query's literal — or its complement — heads a strict line.
+
+    Such a query names no dialectical decision, in either camp: nothing
+    defeasible was weighed. Readers that say what the DIALECTIC decided
+    (the convergence lens, Act III's verdicts) must leave it out; a query
+    that only unifies with a ``-<`` head stays theirs.
+    """
+    parsed = delp_literal(query)
+    return parsed is not None and any(
+        delp_unifies(head, parsed) for head in strict_heads
+    )
 
 
 def _norm(text: Any) -> str:
