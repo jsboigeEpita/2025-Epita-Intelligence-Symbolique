@@ -416,7 +416,82 @@ def trace_step(cfg: Config, judges: Sequence[Judge]) -> Step:
     return Step(name="trace", argv=argv, log=cfg.logs_dir / "trace.log")
 
 
-def condition2_step(cfg: Config, judges: Sequence[Judge]) -> Step:
+def recorded_families(cfg: Config) -> List[str]:
+    """The judge families whose consensus over every pass this cycle recorded
+    green, in any invocation (#3892): a ``consensus`` event of size
+    ``passes`` with exit 0 in the cycle's own ``status.jsonl``.
+
+    The disk alone cannot say it. A graft tag ``<tag>_g`` judged by ``l6``
+    writes the very directory names a family ``g_l6`` of ``<tag>`` would, so
+    a directory scan would count a graft as one of the cycle's families.
+    """
+    path = cfg.cycle_dir / "status.jsonl"
+    if not path.is_file():
+        return []
+    names: List[str] = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(event, dict) or event.get("event") != "consensus":
+            continue
+        if event.get("size") != cfg.passes or event.get("rc") != 0:
+            continue
+        name = event.get("judge")
+        if isinstance(name, str) and name not in names:
+            names.append(name)
+    return names
+
+
+def consensus_complete(out_dir: Path, panel: Sequence[str]) -> bool:
+    """A consensus directory holding its META and a readable record for every
+    panel document."""
+    from scripts.dataset import judge_panel as jp
+
+    if not panel or not (out_dir / jp.META_FILENAME).is_file():
+        return False
+    for doc in panel:
+        path = out_dir / f"{doc}.json"
+        if not path.is_file():
+            return False
+        try:
+            json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return False
+    return True
+
+
+def earlier_families(
+    cfg: Config, current: Sequence[str], panel: Sequence[str]
+) -> Tuple[List[str], Dict[str, str]]:
+    """The families condition 2 reads besides the current invocation's (#3892).
+
+    A family judged in an earlier invocation of the same cycle counts when its
+    consensus over every pass is still complete on disk. A family the current
+    invocation names never comes from an earlier one: if it failed now, its
+    older consensus does not stand in for it. Returns ``(counted, left_out)``,
+    ``left_out`` mapping each family set aside to the reason, for the log.
+    """
+    counted: List[str] = []
+    left_out: Dict[str, str] = {}
+    for name in recorded_families(cfg):
+        if name in current:
+            continue
+        if not _NAME.match(name):
+            left_out[name] = "not a judge name"
+            continue
+        directory = cfg.consensus_dir(Judge(name=name, model=""), cfg.passes)
+        if consensus_complete(directory, panel):
+            counted.append(name)
+        else:
+            left_out[name] = f"consensus incomplete: {directory.name}"
+    return counted, left_out
+
+
+def condition2_step(
+    cfg: Config, judges: Sequence[Judge], earlier: Sequence[str] = ()
+) -> Step:
     """#3543: the condition-2 counter as the cycle's own step — the two
     roles' consensus directories in (one ``--judge`` per family, tag mode
     resolves them under ``--results-root``), the reading written to the
@@ -424,7 +499,12 @@ def condition2_step(cfg: Config, judges: Sequence[Judge]) -> Step:
     classes of exit stop the cycle, never a green finish: the standalone
     command's provenance refusals (rc 1), and — under ``--refuse-holds``,
     the runner's mode — a held reading (rc 3: unproven, not independent,
-    or the same run in both roles)."""
+    or the same run in both roles).
+
+    #3892: ``earlier`` names the families an earlier invocation of the same
+    cycle judged (:func:`earlier_families`); they are read with the current
+    ones, so a family judged in its own ``--stage judges`` invocation does not
+    leave condition 2 a one-family reading."""
     argv = [
         cfg.python,
         "scripts/panel/condition2.py",
@@ -439,8 +519,8 @@ def condition2_step(cfg: Config, judges: Sequence[Judge]) -> Step:
         "--panel-file",
         str(cfg.panel_file),
     ]
-    for judge in judges:
-        argv += ["--judge", judge.name]
+    for name in [judge.name for judge in judges] + list(earlier):
+        argv += ["--judge", name]
     # #3851 — a declared pin change is a declared break of the series: the
     # counter restarts at 1 rather than chaining the compared tag's reading
     # (its acts were sampled under another regime — chaining it would file
@@ -477,7 +557,18 @@ def plan(cfg: Config) -> List[Step]:
             steps += [consensus_step(cfg, judge, k) for k in cfg.consensus_sizes()]
         if cfg.judges and cfg.passes >= 2:
             steps.append(trace_step(cfg, cfg.judges))
-            steps.append(condition2_step(cfg, cfg.judges))
+            # The plan prints before any run: a panel file not written yet
+            # leaves no earlier family complete, it does not stop the listing.
+            panel_file = cfg.panel_file
+            panel = (
+                c.read_panel(panel_file) or []
+                if panel_file is not None and Path(panel_file).is_file()
+                else []
+            )
+            earlier, _ = earlier_families(
+                cfg, [judge.name for judge in cfg.judges], panel
+            )
+            steps.append(condition2_step(cfg, cfg.judges, earlier))
     return steps
 
 
@@ -1201,10 +1292,19 @@ def run_cycle(
         # #3543: the condition-2 reading is part of the cycle — a refusal
         # (unproven provenance, reused directories, series break) stops the
         # cycle stopped-loud, never a green finish over an unread counter.
-        rc = dispatch(condition2_step(cfg, judged))
+        # #3892: a family judged in an earlier invocation of this cycle is
+        # read too; one whose consensus is no longer complete is named.
+        earlier, left_out = earlier_families(
+            cfg, [judge.name for judge in cfg.judges], panel
+        )
+        if earlier or left_out:
+            status.event(
+                "condition2_earlier_families", counted=earlier, left_out=left_out
+            )
+        rc = dispatch(condition2_step(cfg, judged, earlier))
         summary["condition2"] = {
             "rc": rc,
-            "families": [judge.name for judge in judged],
+            "families": [judge.name for judge in judged] + earlier,
         }
         status.event("condition2", **summary["condition2"])
         if rc != 0:

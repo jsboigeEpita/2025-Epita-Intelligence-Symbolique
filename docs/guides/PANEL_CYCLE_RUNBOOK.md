@@ -95,8 +95,13 @@ Such a judge also spends time: at c24 (07/12), `deepseek-v4-pro` answered in
 187 to 280 s and 3 of 10 calls were cut at the 600 s default, so give it
 `timeout=S` as well. Probe one document before launching six passes.
 
-Two families judged in one invocation (so condition 2 reads both, #3892) each
-need their own route: the judge script checks the model against one canonical
+The two families can be judged in one invocation or in two. Condition 2 reads
+every family whose consensus over every pass the cycle recorded green in
+`status.jsonl`, in any invocation, and still complete on disk (#3892). An
+earlier family set aside is named in the `condition2_earlier_families` status
+line, and a reading never replaces a `condition2.json` that names a family it
+lacks: it is written beside it, with a hold. Two families judged in one
+invocation each need their own route: the judge script checks the model against one canonical
 route (`OPENAI_CHAT_MODEL_ID`), so pin it per family, for instance
 `--judge l6=gpt-6-luna,env.OPENAI_CHAT_MODEL_ID=gpt-6-luna --judge
 z2=deepseek-v4-pro,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=deepseek-v4-pro`.
