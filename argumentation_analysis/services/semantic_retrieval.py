@@ -460,6 +460,24 @@ def query_corpus_for_claim(
     }
 
 
+def _thesis_part(state: Any) -> str:
+    """The FIRST READING's ``thesis`` move — its verified citation and its
+    reading, joined; ``""`` when the reading named none. The one place the
+    thesis is derived, so the query's fallback and the precision stage can
+    never read it two different ways."""
+    from argumentation_analysis.agents.core.reading import defining_moves as _moves
+
+    for move in _moves(state):
+        if str(move.get("kind") or "") != "thesis":
+            continue
+        quote = str(move.get("quote") or "").strip()
+        reading = str(move.get("reading") or "").strip()
+        part = " — ".join(p for p in (quote, reading) if p)
+        if part:
+            return part
+    return ""
+
+
 def corpus_claim_from_state(state: Any) -> Tuple[str, str]:
     """The claim the corpus is queried for (#3548 ask 2).
 
@@ -469,6 +487,12 @@ def corpus_claim_from_state(state: Any) -> Tuple[str, str]:
     ``context_note`` is NEVER a source — model knowledge about the world is
     not a claim the corpus makes. Returns ``(claim, reason)``; ``reason`` is
     ``""`` when a claim exists.
+
+    #3900 ask 5 — this is the QUERY's input, unchanged (form (b) of item
+    128b): an objective is a legitimate thing to rank passages against. What
+    the precision stage compares a passage to is the THESIS alone
+    (:func:`corpus_thesis_from_state`); an objective cannot be checked as
+    « the same thesis » (family #1019: a field read as what it is not).
     """
     if state is None:
         return "", "no state object — no claim to look up"
@@ -480,17 +504,32 @@ def corpus_claim_from_state(state: Any) -> Tuple[str, str]:
         claim = str(player.get("interests") or "").strip()
         if claim:
             return claim, ""
-    from argumentation_analysis.agents.core.reading import defining_moves as _moves
-
-    for move in _moves(state):
-        if str(move.get("kind") or "") != "thesis":
-            continue
-        quote = str(move.get("quote") or "").strip()
-        reading = str(move.get("reading") or "").strip()
-        part = " — ".join(p for p in (quote, reading) if p)
-        if part:
-            return part, ""
+    thesis = _thesis_part(state)
+    if thesis:
+        return thesis, ""
     return "", "no strategist claim and no thesis — nothing to look up"
+
+
+def corpus_thesis_from_state(state: Any) -> Tuple[str, str]:
+    """The thesis a corpus passage must match (#3900 ask 5, item 128b).
+
+    The FIRST READING's ``thesis`` move only — its verified citation and its
+    reading. ``strategic_read.players[].interests`` is deliberately NOT a
+    fallback: it states an OBJECTIVE (« Faire reconnaître que X, afin de
+    Y »), and an objective checked as a thesis either verifies nothing or
+    verifies too much. Returns ``(thesis, reason)``; ``reason`` names the
+    absence when there is no thesis, so the caller records it instead of
+    presenting an objective as one.
+    """
+    if state is None:
+        return "", "no state object — no thesis to compare"
+    thesis = _thesis_part(state)
+    if thesis:
+        return thesis, ""
+    return "", (
+        "the first reading named no thesis — the strategist's objective is "
+        "not a thesis and is not checked as one"
+    )
 
 
 def retrieve_priority_spans(

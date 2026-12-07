@@ -2,7 +2,7 @@
 import json
 import re
 from dataclasses import dataclass, field, asdict
-from typing import Dict, List, Any, Optional, Tuple, cast
+from typing import Dict, List, Any, Optional, Sequence, Tuple, cast
 import logging
 
 # #3390 — the closed ``move_author`` vocabulary lives in ONE place; both
@@ -2472,6 +2472,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         verified: bool = False,
         verdict: str = "",
         reason: str = "",
+        absence: str = "",
+        draws: Optional[Sequence[str]] = None,
     ) -> Optional[str]:
         """Add a corpus-match reference — offsets only (#3548 ask 7).
 
@@ -2487,12 +2489,15 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         ``sanitize_state`` keeps stripping them.
 
         #3900 — next to the offsets, what the precision stage concluded:
-        ``verified`` (true for the verdict ``same_claim`` only), the closed
-        ``verdict`` and the verifier's one-line ``reason``. No passage text:
-        the reason is the verifier's own words or the code's naming of an
-        absence — a reason that quoted the passage is refused before it
-        reaches this method. An entry written without them, as before this
-        change, is an unverified candidate.
+        ``verified`` (true for a unanimous ``same_claim`` only), the closed
+        ``verdict`` and the verifier's one-line ``reason``. Item 128b adds
+        ``absence`` (a named reason the verdict is not a stable conclusion —
+        ``unstable`` on a disagreement) and ``draws`` (what each of the three
+        attempts said): closed values, kept in the export as measured data.
+        No passage text: the reason is the verifier's own words or the
+        code's naming of an absence — a reason that quoted the passage is
+        refused before it reaches this method. An entry written without
+        them, as before this change, is an unverified candidate.
         """
         if (
             not str(document_id or "").strip()
@@ -2517,13 +2522,16 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "score": score,
             "verified": verified is True,
             "verdict": str(verdict or ""),
+            "absence": str(absence or ""),
+            "draws": [str(value) for value in (draws or [])],
             "reason": str(reason or ""),
         }
         self.semantic_index_refs.append(entry)
+        named_absence = f", absence: {entry['absence']}" if entry["absence"] else ""
         state_logger.info(
             f"Semantic index ref added: {si_id} (doc: {document_id}, "
             f"span {start}-{end}, score: {score:.2f}, "
-            f"verdict: {entry['verdict'] or 'unverified'})"
+            f"verdict: {entry['verdict'] or 'unverified'}{named_absence})"
         )
         return si_id
 
