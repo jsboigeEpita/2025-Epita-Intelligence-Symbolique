@@ -260,3 +260,48 @@ class TestTheCycleSpec:
             assert step.argv[index + 1] == str(REASONING_BUDGET)
         plain = run_cycle.parse_judge("l6=gpt-6-luna")
         assert "--judge-max-tokens" not in run_cycle.pass_step(cfg, plain, 1).argv
+
+
+class TestTheCycleSpecTimeout:
+    """R1269 — a judge that reasons spends time as well as tokens.
+
+    At c24 (07/12), ``deepseek-v4-pro`` answered in 187-280 s and 3 of 10
+    calls were cut at exactly judge_panel's 600 s default; the cycle's judge
+    spec had no way to pass ``--timeout``. Zero paid call.
+    """
+
+    def test_timeout_is_read_from_the_judge_spec(self) -> None:
+        judge = run_cycle.parse_judge(
+            "z2=deepseek-v4-pro,max_tokens=65536,timeout=1800"
+        )
+        assert judge.timeout == 1800
+        assert judge.max_tokens == REASONING_BUDGET
+        assert run_cycle.parse_judge("l6=gpt-6-luna").timeout is None
+
+    @pytest.mark.parametrize("value", ["0", "-5", "long", ""])
+    def test_a_bad_timeout_is_refused(self, value: str) -> None:
+        with pytest.raises(ValueError, match="timeout"):
+            run_cycle.parse_judge(f"z2=deepseek-v4-pro,timeout={value}")
+
+    def test_every_pass_and_the_dry_run_carry_the_timeout(self, tmp_path: Path) -> None:
+        panel_file = tmp_path / "panel.txt"
+        panel_file.write_text("\n".join(PANEL) + "\n", encoding="utf-8")
+        zeroshot = tmp_path / "zeroshot"
+        zeroshot.mkdir()
+        judge = run_cycle.parse_judge("z2=deepseek-v4-pro,timeout=1800")
+        cfg = run_cycle.Config(
+            tag="t1",
+            panel_file=panel_file,
+            zeroshot_dir=zeroshot,
+            judges=[judge],
+            results_root=tmp_path / "results",
+            kb_root=tmp_path / "kb",
+        )
+        for step in (
+            run_cycle.pass_step(cfg, judge, 1),
+            run_cycle.dry_run_step(cfg, judge),
+        ):
+            index = step.argv.index("--timeout")
+            assert step.argv[index + 1] == "1800"
+        plain = run_cycle.parse_judge("l6=gpt-6-luna")
+        assert "--timeout" not in run_cycle.pass_step(cfg, plain, 1).argv

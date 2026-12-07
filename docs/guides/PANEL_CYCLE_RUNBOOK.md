@@ -91,7 +91,16 @@ reasoning in the completion needs more: on 06/12, `glm-5.3` and
 `deepseek-v4-pro` were cut on every document at the default, and
 `deepseek-v4-pro` answered at `max_tokens=65536`. A cut answer is counted
 `UNPARSED`, never guessed into a verdict, so the symptom is a pass that exits 2.
-Probe one document before launching six passes.
+Such a judge also spends time: at c24 (07/12), `deepseek-v4-pro` answered in
+187 to 280 s and 3 of 10 calls were cut at the 600 s default, so give it
+`timeout=S` as well. Probe one document before launching six passes.
+
+Two families judged in one invocation (so condition 2 reads both, #3892) each
+need their own route: the judge script checks the model against one canonical
+route (`OPENAI_CHAT_MODEL_ID`), so pin it per family, for instance
+`--judge l6=gpt-6-luna,env.OPENAI_CHAT_MODEL_ID=gpt-6-luna --judge
+z2=deepseek-v4-pro,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=deepseek-v4-pro`.
+Without the pin, the second family's dry run refuses: « no named route exists ».
 
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose
