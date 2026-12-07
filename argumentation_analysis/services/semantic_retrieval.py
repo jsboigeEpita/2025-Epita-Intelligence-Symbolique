@@ -60,6 +60,25 @@ EMBED_BATCH_SIZE = 32
 #: stops being a hint.
 DEFAULT_TOP_K = 5
 
+#: Longest chunk, in characters, that :func:`chunk_spans` hands the embedder
+#: (#3876). Sized for the narrowest route served: the fleet's self-hosted
+#: endpoint has a 2,048-token window, and the refused corpus chunk measured on
+#: 06/12 was 9,072 characters for at least 2,049 tokens. 4,000 characters
+#: keeps a margin of about half the window. A chunk at or below the bound is
+#: left as it is.
+MAX_CHUNK_CHARS = 4000
+
+
+class EmbeddingBatchRefused(RuntimeError):
+    """A batch the embeddings route refused, named with its longest input.
+
+    Raised from the route's own failure (``__cause__``), never instead of it:
+    the reason a run records still carries the original type and message, and
+    the batch's longest input says whether the input window is the cause
+    without a probe (#3876 ask 2). Nothing is dropped: the whole build fails,
+    as it did before.
+    """
+
 
 @dataclass(frozen=True)
 class EmbeddingRoute:
@@ -171,12 +190,61 @@ def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[f
 
 
 def embed_texts(texts: Sequence[str], route: EmbeddingRoute) -> List[List[float]]:
-    """Embed every text, in bounded batches, preserving input order."""
+    """Embed every text, in bounded batches, preserving input order.
+
+    A refused batch is not dropped (a KB with a hole would still read
+    ``ran``): the failure propagates as :class:`EmbeddingBatchRefused`,
+    chained to the route's own exception, with the batch's position and its
+    longest input length in the message (#3876 ask 2).
+    """
     vectors: List[List[float]] = []
     for start in range(0, len(texts), EMBED_BATCH_SIZE):
         batch = list(texts[start : start + EMBED_BATCH_SIZE])
-        vectors.extend(_post_embeddings(route, batch))
+        try:
+            vectors.extend(_post_embeddings(route, batch))
+        except Exception as exc:
+            longest = max((len(text) for text in batch), default=0)
+            raise EmbeddingBatchRefused(
+                f"batch {start}-{start + len(batch)} of {len(texts)} inputs "
+                f"refused (longest input {longest} chars): "
+                f"{type(exc).__name__}: {exc}"
+            ) from exc
     return vectors
+
+
+def _bounded_pieces(text: str, start: int, end: int, limit: int) -> List[Chunk]:
+    """Cut ``text[start:end]`` into contiguous pieces of at most ``limit`` chars.
+
+    Each piece is cut at the last whitespace in the second half of its window
+    (a hard cut at ``limit`` when there is none), and its surrounding
+    whitespace is trimmed by moving the offsets, never by editing the text:
+    every piece satisfies ``text[piece.start:piece.end] == piece.text``. A
+    span at or below the bound comes back as one piece, unchanged.
+    """
+    if end - start <= limit:
+        return [Chunk(start=start, end=end, text=text[start:end])]
+    pieces: List[Chunk] = []
+    cursor = start
+    while cursor < end:
+        cut = min(cursor + limit, end)
+        if cut < end:
+            for index in range(cut, cursor + limit // 2, -1):
+                if text[index].isspace():
+                    cut = index
+                    break
+        piece_start, piece_end = cursor, cut
+        while piece_start < piece_end and text[piece_start].isspace():
+            piece_start += 1
+        while piece_end > piece_start and text[piece_end - 1].isspace():
+            piece_end -= 1
+        if piece_end > piece_start:
+            pieces.append(
+                Chunk(
+                    start=piece_start, end=piece_end, text=text[piece_start:piece_end]
+                )
+            )
+        cursor = cut
+    return pieces
 
 
 def chunk_spans(text: str) -> List[Chunk]:
@@ -188,6 +256,11 @@ def chunk_spans(text: str) -> List[Chunk]:
     the span is recovered by walking a cursor through the source: a chunk the
     text does not carry verbatim has no span and is dropped — an offset that
     does not point at the quote is worse than no offset.
+
+    A chunk longer than :data:`MAX_CHUNK_CHARS` is cut into contiguous
+    sub-chunks with exact spans (#3876): one oversized chunk refused by the
+    route used to fail its whole batch, and with it the corpus KB for the
+    whole cycle.
     """
     from argumentation_analysis.services.semantic_index_service import (
         SemanticIndexService,
@@ -206,7 +279,7 @@ def chunk_spans(text: str) -> List[Chunk]:
         if start < 0:
             continue
         end = start + len(chunk_text)
-        chunks.append(Chunk(start=start, end=end, text=chunk_text))
+        chunks.extend(_bounded_pieces(text, start, end, MAX_CHUNK_CHARS))
         cursor = max(cursor, end)
     return chunks
 
