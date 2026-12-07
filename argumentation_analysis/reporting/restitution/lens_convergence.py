@@ -43,8 +43,10 @@ The DeLP lens (#3906) reaches a passage through the derivation join of #3855
 ids it was derived from (#3845), and the stricter quote join takes them to
 the units. A decided query settles a literal; the lines whose head unifies
 with it are its support, the lines whose head unifies with its complement are
-the side the dialectic overturns. A line whose join is ambiguous names no
-passage, and an ``UNKNOWN`` answer decides nothing.
+the side the dialectic overturns. A query that strict knowledge decides (its
+literal or complement heads a fact or a strict rule) names no passage: the
+dialectic weighed nothing. A line whose join is ambiguous names no passage,
+and an ``UNKNOWN`` answer decides nothing.
 """
 
 from __future__ import annotations
@@ -162,6 +164,10 @@ DELP_CONTESTED = "contested"
 #: The answers that decide something. ``UNKNOWN`` (the literal is not in the
 #: program's language) decides nothing and yields no signal.
 _DELP_DECIDED = ("YES", "NO", "UNDECIDED")
+
+#: The arrow of a defeasible rule. A literal that heads a fact (no arrow) or a
+#: strict rule (``<-``) is warranted by construction: no dialectic decides it.
+_DELP_DEFEASIBLE = "-<"
 
 #: A literal as the translator writes it: an optional strong negation, an
 #: ASCII predicate, an optional argument list. Uppercase arguments are
@@ -531,18 +537,34 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     unit's own provenance quote equals the argument's). A line whose join is
     ambiguous (``partial_join``: a source rejoins several units, or none)
     names no passage and is skipped — the text join would attach it to every
-    unit that happens to contain the quote. Measured on c24, free: the exact
-    join lands DeLP on 4 of 10 documents' three-lens passages, the text join
-    on 3.
+    unit that happens to contain the quote.
 
     The program line is looked up by its RAW index (:func:`program_lines`),
     blank lines included, the index the sources are aligned on.
+
+    A query that STRICT knowledge decides names no passage, in either camp:
+    its literal, or its complement, heads a fact or a strict rule (``<-``).
+    Such a literal is warranted by construction, and no defeasible argument
+    can even form against it, so the dialectic weighed nothing: « qu'aucune
+    objection recensée ne renverse » or « que les objections recensées
+    renversent » would say more than was computed. Measured on c24's recorded
+    states, free: 5 of 16 decided queries are settled that way, and one of the
+    first form's two new convergences rested on a strict fact alone, drawn by
+    the translator from the very passage that denies it. Both judge families
+    credited that sentence.
     """
     view = derivation_view(state)
     answers = query_results(view)
     if not answers:
         return {}
     lines = program_lines(view)
+    strict_heads = [
+        head
+        for head in (
+            _delp_head(line.strip()) for line in lines if _DELP_DEFEASIBLE not in line
+        )
+        if head is not None
+    ]
     record = read_delp_record(view)
     roles_by_unit: Dict[str, Set[str]] = {}
     outcomes_by_unit: Dict[str, Set[str]] = {}
@@ -552,6 +574,8 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             continue
         query = _delp_literal(str(entry.get("query") or ""))
         if query is None:
+            continue
+        if any(_delp_unifies(head, query) for head in strict_heads):
             continue
         for derivation in record.derivations:
             if derivation.coverage_exact == COVER_PARTIAL_JOIN:

@@ -263,6 +263,33 @@ def test_a_passage_in_both_camps_is_mixed() -> None:
     assert signal.kind == lc.DELP_MIXED
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "compte_juste(registre).",
+        "compte_juste(registre) <- note(garde).",
+        "~compte_juste(registre).",
+    ],
+    ids=["fact", "strict_rule", "complement_fact"],
+)
+def test_a_query_strict_knowledge_decides_names_no_passage(line: str) -> None:
+    """The query's literal, or its complement, heads a strict line: it is
+    warranted by construction and no defeasible argument forms against it, so
+    the dialectic weighed nothing, in either camp. On c24 a strict fact, drawn
+    by the translator from the very passage that denies it, made a convergence
+    both judge families credited."""
+    program = PROGRAM + [line]
+    sources = SOURCES + [["arg1"]]
+    assert _delp(_state(program=program, sources=sources)) == {}
+
+
+def test_a_strict_line_on_another_literal_blocks_nothing() -> None:
+    """The fixture's own fact (``note(garde).``) heads another predicate: the
+    query stays the dialectic's, and both camps still speak."""
+    assert "note(garde)." in PROGRAM
+    assert set(_delp(_state())) == {"arg_1", "arg_2"}
+
+
 def test_the_state_object_reads_the_same() -> None:
     """The orchestrator hands the act a state OBJECT, not a mapping."""
     state = SimpleNamespace(**_state())
