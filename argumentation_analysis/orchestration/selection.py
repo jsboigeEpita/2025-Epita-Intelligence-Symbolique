@@ -1059,7 +1059,9 @@ def formal_lens_selection(
         other = [u for u in units if u.unit_id not in targets]
         seat_targets = min(len(targeted), n // 2)
         seat_other = min(len(other), n - seat_targets)
-        seat_targets = min(len(targeted), seat_targets + (n - seat_targets - seat_other))
+        seat_targets = min(
+            len(targeted), seat_targets + (n - seat_targets - seat_other)
+        )
         first = select_for_budget(targeted, seat_targets, text_length=text_length)
         second = select_for_budget(other, n - seat_targets, text_length=text_length)
         selected = _selection_in_text_order(
@@ -1414,7 +1416,7 @@ def named_move_residue(
     }
 
 
-def named_moves_with_retained_finding(state: Any) -> FrozenSet[str]:
+def named_moves_with_retained_finding(state: Any) -> FrozenSet[int]:
     """#3511 (R1164 review §3) — the named moves a lens retained a finding on.
 
     The #3510 predicate, REUSED not copied: ``coverage_family_by_unit``

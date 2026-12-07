@@ -34,13 +34,24 @@ outputs, per arm:
            through the production insight (articulation points, cycles);
   dung     the recorded attack edges whose both ends are in the new frame,
            through the production grounded labelling;
-  aspic    the recorded decisions, held: the rule selection the lever moves
-           runs only when the translator gave no genuine rule.
+  aspic    the recorded decisions, HELD: the rule selection the lever moves
+           runs only when the translator gave no genuine rule;
+  delp     the recorded program, unchanged: it is translated from the run's
+           unit inventory, not from the frame the lever moves (#3906), so the
+           arm cannot reach it — the control measures that, it does not
+           assume it.
+
+"Rebuilt" (recomputed here, untouched by the frame) and "held" (drawn from
+the frame in a paid run) cover the production order between them — the set is
+read off ``LENS_ORDER``, never copied: a lens added to production and
+forgotten here fails the replay's control rather than counting on the
+recorded frame.
 
 The production resolver (``resolve_convergences``, the tracked credit
 ledger's routes) is then asked for the convergences. **Its control**: on the
-unarmed replay every replayed output must equal the recorded one, and the
-resolver must count what it counts on the raw state.
+unarmed replay every replayed output must equal the recorded one, the
+resolver must count what it counts on the raw state, and the same count must
+come back whether the signals are read off the state or handed in.
 
 What the free replay cannot do is said, not hidden. A paid armed run would
 ask the translators again over the new frame's labels; the replay holds the
@@ -85,19 +96,19 @@ OK = "ok"
 FAILED = "FAILED"
 
 
-def _selection():
+def _selection() -> Any:
     from argumentation_analysis.orchestration import selection as sel
 
     return sel
 
 
-def _callables():
+def _callables() -> Any:
     from argumentation_analysis.orchestration import invoke_callables as ic
 
     return ic
 
 
-def _lenses():
+def _lenses() -> Tuple[Any, Any]:
     from argumentation_analysis.reporting.restitution import lens_convergence as lc
     from argumentation_analysis.reporting.restitution import native_dung as nd
 
@@ -203,7 +214,13 @@ class _ReplayState:
         self.__dict__.update(replaced)
 
     def record_analysis_coverage(
-        self, site: str, k: int, n: int, bands_covered: int, bands_total: int, **fields: Any
+        self,
+        site: str,
+        k: int,
+        n: int,
+        bands_covered: int,
+        bands_total: int,
+        **fields: Any,
     ) -> None:
         return None
 
@@ -308,7 +325,9 @@ async def formal_view(
             )
         else:
             dung[name] = framework
-    replay_state = _ReplayState(state, formal_priority_armed=arm, bipolar_results=bipolar)
+    replay_state = _ReplayState(
+        state, formal_priority_armed=arm, bipolar_results=bipolar
+    )
     context = _jtms_context(state)
     context["_state_object"] = replay_state
     result = await ic._invoke_jtms(str(state.get("raw_text") or ""), context)
@@ -360,21 +379,88 @@ def _rejections(state: Dict[str, Any]) -> Dict[str, str]:
     return dict(nd.decode_native_dung(SimpleNamespace(**state)).rejected_by_arg)
 
 
-def convergence_figure(state: Dict[str, Any], routes: Any) -> Dict[str, Any]:
-    """What the production resolver sees on ``state``."""
+def rebuilt_lenses() -> Tuple[str, ...]:
+    """The lenses the replay REBUILDS from recorded inputs — or that no
+    selection feeds: the fallacy lens reads the speaker's own detections, the
+    bipolar insight and the native Dung labelling are recomputed above, and
+    the DeLP program is translated from the run's own unit inventory
+    (``_invoke_delp`` reads the shared extract helper, ``_extract_arguments_
+    from_context``), never from the AF family frame the lever moves.
+
+    The control proved the last point rather than assuming it: restricting
+    DeLP to the replayed frame moved the resolver's count on three documents,
+    so some recorded DeLP passages lie outside the recorded frame — a program
+    drawn from it could not name them.
+
+    Every other lens of the production order IS drawn from the frame in a
+    paid run (the ASPIC+ rule selection) and is HELD by the replay: its
+    signals outside the replayed frame would name a passage the arm cannot
+    reach. The order is read, never copied, and the two halves must partition
+    it: a lens added to production and forgotten here would be neither
+    rebuilt nor held, and would silently count on the recorded frame.
+    """
     lc, _nd = _lenses()
-    signals = lc.lens_signals(state)
+    return (
+        lc.LENS_BIPOLAR,
+        lc.LENS_JTMS,
+        lc.LENS_DELP,
+        lc.LENS_DUNG,
+        lc.LENS_FALLACY,
+    )
+
+
+def held_lenses() -> Tuple[str, ...]:
+    """The lenses of the production order the replay neither rebuilds nor
+    feeds — held to the replayed frame."""
+    lc, _nd = _lenses()
+    rebuilt = set(rebuilt_lenses())
+    return tuple(lens for lens in lc.LENS_ORDER if lens not in rebuilt)
+
+
+def restrict_to_frame(
+    signals: Dict[str, List[Any]], frame: Set[str]
+) -> Dict[str, List[Any]]:
+    """A signal set the resolver can read as the replayed frame allows.
+
+    A rebuilt lens may name a unit outside the frame — the fallacy lens reads
+    the whole population, JTMS picks its own seats — and keeps it. A held
+    lens names only units of the frame: in a paid run it never saw the
+    others.
+    """
+    held = set(held_lenses())
+    out: Dict[str, List[Any]] = {}
+    for unit, found in signals.items():
+        kept = found if unit in frame else [s for s in found if s.lens not in held]
+        if kept:
+            out[unit] = kept
+    return out
+
+
+def convergence_figure(
+    state: Dict[str, Any],
+    routes: Any,
+    frame: Optional[Set[str]] = None,
+    signals: Optional[Dict[str, List[Any]]] = None,
+) -> Dict[str, Any]:
+    """What the production resolver sees on ``state`` — its signals read off
+    the state, or handed in by the caller, and restricted to ``frame`` when
+    one is given (the two arms' frames differ)."""
+    lc, _nd = _lenses()
+    read = lc.lens_signals(state) if signals is None else signals
+    if frame is not None:
+        read = restrict_to_frame(read, frame)
     lenses_per_unit = {
-        unit: len({signal.lens for signal in found})
-        for unit, found in signals.items()
+        unit: len({signal.lens for signal in found}) for unit, found in read.items()
     }
     return {
-        "convergences": len(lc.resolve_convergences(state, routes)),
+        "convergences": len(lc.resolve_convergences(state, routes, signals=read)),
         "max_lenses": max(lenses_per_unit.values(), default=0),
         "units_2": sum(1 for count in lenses_per_unit.values() if count >= 2),
         "units_3": sum(1 for count in lenses_per_unit.values() if count >= 3),
         "lens_units": {
-            lens: sum(1 for found in signals.values() if any(s.lens == lens for s in found))
+            lens: sum(
+                1 for found in read.values() if any(s.lens == lens for s in found)
+            )
             for lens in lc.LENS_ORDER
         },
     }
@@ -383,14 +469,18 @@ def convergence_figure(state: Dict[str, Any], routes: Any) -> Dict[str, Any]:
 def formal_control(state: Dict[str, Any], view: Dict[str, Any]) -> Dict[str, str]:
     """Does the UNARMED replay give back each recorded lens output?"""
     return {
-        "jtms": OK
-        if _withdrawal_keys(view.get("jtms_counterfactual_withdrawals"))
-        == _withdrawal_keys(state.get("jtms_counterfactual_withdrawals"))
-        else FAILED,
-        "bipolar": OK
-        if [_insight_keys(e) for e in view.get("bipolar_results") or []]
-        == [_insight_keys(e) for e in state.get("bipolar_results") or []]
-        else FAILED,
+        "jtms": (
+            OK
+            if _withdrawal_keys(view.get("jtms_counterfactual_withdrawals"))
+            == _withdrawal_keys(state.get("jtms_counterfactual_withdrawals"))
+            else FAILED
+        ),
+        "bipolar": (
+            OK
+            if [_insight_keys(e) for e in view.get("bipolar_results") or []]
+            == [_insight_keys(e) for e in state.get("bipolar_results") or []]
+            else FAILED
+        ),
         "dung": OK if _rejections(view) == _rejections(state) else FAILED,
     }
 
@@ -425,9 +515,7 @@ async def replay_document(
     unarmed: Optional[Dict[str, Dict[str, Any]]] = None
     for name, arm in arms():
         sites = populations(ns, units, arm)
-        nodes_by_arm[name] = {
-            str(u.unit_id) for u in sites["af_family_frame"].selected
-        }
+        nodes_by_arm[name] = {str(u.unit_id) for u in sites["af_family_frame"].selected}
         line["arms"][name] = {
             site: _site_line(result, targets) for site, result in sites.items()
         }
@@ -442,13 +530,22 @@ async def replay_document(
     unarmed_view: Optional[Dict[str, Any]] = None
     for name, arm in arms():
         view = await formal_view(state, arm, nodes_by_arm[name])
-        line["formal"][name] = convergence_figure(view, routes)
+        figure = convergence_figure(
+            view, routes, nodes_by_arm[name], lc.lens_signals(view)
+        )
+        line["formal"][name] = figure
         if name == "off":
             unarmed_view = view
     assert unarmed_view is not None
     line["formal_control"] = formal_control(state, unarmed_view)
     same = line["formal"]["off"] == convergence_figure(state, routes)
     line["formal_control"]["resolver"] = OK if same else FAILED
+    line["formal_control"]["handed"] = (
+        OK
+        if convergence_figure(state, routes, signals=lc.lens_signals(state))
+        == convergence_figure(state, routes)
+        else FAILED
+    )
     line["formal_control"]["minimum"] = str(lc.MIN_NAMED_LENSES)
     return line
 
@@ -474,9 +571,7 @@ def _controls(controls: Dict[str, str]) -> str:
 
 
 def _figure_cell(figure: Dict[str, Any]) -> str:
-    lenses = " ".join(
-        f"{lens}={count}" for lens, count in figure["lens_units"].items()
-    )
+    lenses = " ".join(f"{lens}={count}" for lens, count in figure["lens_units"].items())
     return (
         f"convergences={figure['convergences']} max-lenses={figure['max_lenses']} "
         f"units>=2={figure['units_2']} units>=3={figure['units_3']} | {lenses}"
@@ -506,7 +601,9 @@ def totals(lines: Sequence[Dict[str, Any]], formal: bool) -> Dict[str, Any]:
     if formal and any("formal" in line for line in lines):
         out["formal"] = {
             name: {
-                "documents": sum(1 for line in played if name in line.get("formal", {})),
+                "documents": sum(
+                    1 for line in played if name in line.get("formal", {})
+                ),
                 "with_convergence": sum(
                     1
                     for line in played
