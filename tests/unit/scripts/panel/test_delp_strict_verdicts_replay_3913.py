@@ -14,6 +14,7 @@ and their « texts » are invented.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -212,10 +213,10 @@ class TestExitCodesAndTheOutput:
         (directory / "state_full_01.json").write_text(
             json.dumps(_state()), encoding="utf-8"
         )
-        assert replay.main([str(directory)]) == 3  # d0's leaves disagree
+        assert replay.main([str(directory)]) == 3  # s0's leaves disagree
         out = capsys.readouterr().out
         assert "model calls: 0" in out
-        assert "d0: decided=2 strict=1 strict_yes_no=1" in out
+        assert "s0: decided=2 strict=1 strict_yes_no=1" in out
         assert "TOTAL verdicts: decided=4 strict=2 strict_yes_no=2" in out
         assert "TOTAL census: facts=2 A=1 A_broad=0 B=0 unsourced=0 agree=1" in out
         assert "CONTROL FAILED on 1 document(s)" in out
@@ -238,7 +239,7 @@ class TestExitCodesAndTheOutput:
         assert "sheet written" in capsys.readouterr().out
         rows = sheet.read_text(encoding="utf-8").splitlines()
         assert [row.split(" ", 1)[0] for row in rows] == [
-            "d0"
+            "s0"
         ]  # the fact, not the rule
         assert _NEGATED in rows[0]
 
@@ -256,3 +257,87 @@ class TestExitCodesAndTheOutput:
 class TestTheInertControl:
     def test_the_filter_decides_nothing_without_a_program(self) -> None:
         assert replay.filter_is_inert_without_program() is True
+
+
+def _document_lines(out: str) -> List[str]:
+    """The labels of the per-document lines, in the order they were printed."""
+    return re.findall(r"^(?:d|s)\d+: ", out, re.MULTILINE)
+
+
+class TestTheLabels:
+    """#3910: a ``d<N>`` is a panel position. By file order the same letter
+    would name another document — the two orders differ on the panel."""
+
+    def test_the_labels_follow_the_panel_position(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        no_program = _state(program="", sources=[])  # strict=0 tells it apart
+        directory = _dir(tmp_path, "cycle", _state(), no_program)
+        panel = tmp_path / "panel.txt"
+        panel.write_text("01\n00\n", encoding="utf-8")
+        assert replay.main([str(directory), "--panel-file", str(panel)]) == 0
+        out = capsys.readouterr().out
+        assert "labels: d<N> = position in the panel file" in out
+        assert "d0: decided=2 strict=0 " in out  # file 01, first in the panel
+        assert "d1: decided=2 strict=1 " in out
+        assert _document_lines(out) == ["d0: ", "d1: "]  # the panel's order
+
+    def test_without_a_panel_the_labels_say_they_are_file_order(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        no_program = _state(program="", sources=[])
+        directory = _dir(tmp_path, "cycle", _state(), no_program)
+        assert replay.main([str(directory)]) == 0
+        out = capsys.readouterr().out
+        assert (
+            "labels: s<N> = sorted state-file order (no --panel-file given) — "
+            "not a panel position"
+        ) in out
+        assert "s0: decided=2 strict=1 " in out
+        assert "s1: decided=2 strict=0 " in out
+        assert _document_lines(out) == ["s0: ", "s1: "]
+
+    def test_a_document_the_panel_does_not_list_keeps_the_file_order_label(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        """An instrument never invents a position for a document."""
+        directory = _dir(tmp_path, "cycle", _state(), _state())
+        panel = tmp_path / "panel.txt"
+        panel.write_text("01\n", encoding="utf-8")
+        assert replay.main([str(directory), "--panel-file", str(panel)]) == 0
+        out = capsys.readouterr().out
+        assert _document_lines(out) == ["d0: ", "s0: "]
+        assert "state files loaded=2" in out  # the unlisted one is still read
+
+    def test_a_refused_panel_file_is_no_measure(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        directory = _dir(tmp_path, "cycle", _state())
+        assert replay.main([str(directory), "--panel-file", str(tmp_path / "no")]) == 2
+        out = capsys.readouterr().out
+        assert "panel file refused: " in out
+        assert _document_lines(out) == []
+
+    def test_several_directories_are_told_apart(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        """Each directory is labelled on its own: the same ``s0`` names one
+        state per directory, so a line names the directory the lines belong to."""
+        first = _dir(tmp_path, "c1", _state())
+        second = _dir(tmp_path, "c2", _state())
+        assert replay.main([str(first), str(second)]) == 0
+        out = capsys.readouterr().out
+        assert f"== {first}" in out and f"== {second}" in out
+        assert _document_lines(out) == ["s0: ", "s0: "]
+        assert "state files loaded=2" in out
+
+    def test_an_unreadable_state_is_named_and_skipped(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        directory = _dir(tmp_path, "cycle", _state())
+        (directory / "state_full_01.json").write_text("{", encoding="utf-8")
+        assert replay.main([str(directory)]) == 0
+        out = capsys.readouterr().out
+        assert "unreadable state state_full_01.json: JSONDecodeError" in out
+        assert _document_lines(out) == ["s0: "]
+        assert "state files loaded=1" in out
