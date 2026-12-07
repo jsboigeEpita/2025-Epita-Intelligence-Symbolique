@@ -95,9 +95,10 @@ async def main():
     from argumentation_analysis.core.llm_service import create_llm_service
 
     kernel = sk.Kernel()
-    llm_service = create_llm_service(
-        service_id="default", model_id="gpt-5-mini", force_authentic=True
-    )
+    # No model of its own: the factory reads the route and the model from the
+    # environment and falls back to ``settings.DEFAULT_CHAT_MODEL_ID``. The
+    # literal that stood here named a retired id.
+    llm_service = create_llm_service(service_id="default", force_authentic=True)
     kernel.add_service(llm_service)
 
     try:

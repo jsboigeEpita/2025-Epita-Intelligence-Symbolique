@@ -1,7 +1,17 @@
 import os
+import sys
 from pathlib import Path
 from openai import OpenAI
 from dotenv import load_dotenv
+
+# Racine du dépôt sur le chemin d'import, ancrée à ce fichier (#2708) : le
+# défaut de modèle vient du paquet, et le script ne dépend d'aucun dossier
+# courant.
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 
 
 def validate_key():
@@ -23,7 +33,8 @@ def validate_key():
         models = client.models.list()
         print("✅ Connexion réussie à l'API OpenAI.")
         print(
-            f"🤖 Modèle gpt-5.6-luna trouvé : {'gpt-5.6-luna' in [m.id for m in models.data]}"
+            f"🤖 Modèle {DEFAULT_CHAT_MODEL_ID} trouvé : "
+            f"{DEFAULT_CHAT_MODEL_ID in [m.id for m in models.data]}"
         )
     except Exception as e:
         print(f"❌ ERREUR : Échec de la connexion à l'API OpenAI : {e}")

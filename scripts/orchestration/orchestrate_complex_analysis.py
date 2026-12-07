@@ -336,7 +336,6 @@ async def orchestrate_complex_analysis():
             enable_fallback=True,
             retry_count=2,
             mock_level="none",
-            llm_model="gpt-5.6-luna",
         )
 
         pipeline = UnifiedAnalysisPipeline(analysis_config)

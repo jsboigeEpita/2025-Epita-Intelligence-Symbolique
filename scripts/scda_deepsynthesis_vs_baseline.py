@@ -28,6 +28,7 @@ os.chdir(Path(__file__).parent.parent)
 _env_path = Path(__file__).parent.parent / ".env"
 load_dotenv(_env_path)
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key
 from argumentation_analysis.core.io_manager import load_extract_definitions
 
@@ -376,7 +377,7 @@ def analyze_report(text: str) -> dict:
     }
 
 
-async def run_baseline_0shot(text: str, model: str = "gpt-4o-mini") -> str:
+async def run_baseline_0shot(text: str, model: str = DEFAULT_CHAT_MODEL_ID) -> str:
     """Run a direct LLM 0-shot analysis."""
     import openai
 

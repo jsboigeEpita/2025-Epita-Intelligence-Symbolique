@@ -31,6 +31,17 @@ not carry is undecidable — never equal, never a mismatch. The callers
 decide what an undecidable pin means (the cycle runner names it, and
 stops only on a certain mismatch).
 
+A fourth question was added by #3907 ask 3: **what regime did a tag's
+ANALYSIS phases run under?** The acts are not the whole cycle. A replay
+tag re-ran the acts only, so its analysis ran under its **source tag**'s
+regime — while its act record names the replay seat's. Reading a replay
+tag as its own signals therefore compared two cycles whose analysis had
+been sampled differently without the comparison seeing it. The analysis
+regime is a *derived* setting (the thinking pin applied through its phase
+scope), not a pin read off the manifest: :func:`analysis_reading` follows
+the replay to its source tag, and :func:`compare_regimes` answers with the
+same three outcomes, refusing to invent a verdict it cannot make.
+
 The module is deliberately import-light: the standard library only, no
 project import, so the launcher and the cycle runner can both read it
 before anything else happens.
@@ -464,3 +475,361 @@ def declared_names(names: Sequence[str]) -> Tuple[str, ...]:
             + ", ".join(ACTING_PINS)
         )
     return tuple(name for name in ACTING_PINS if name in wanted)
+
+
+# ---------------------------------------------------------------------------
+# #3907 ask 3 — the ANALYSIS regime, and the source tag a replay inherits it
+# ---------------------------------------------------------------------------
+
+#: The thinking pin, and the scope that decides which phases it reaches.
+#: Together they are the whole of the analysis regime: every other
+#: ``ACTING_PINS`` entry applies to every call alike, so the act comparison
+#: already holds those equal.
+THINKING_PIN = "LLM_ANTHROPIC_THINKING"
+THINKING_SCOPE_PIN = "LLM_ANTHROPIC_THINKING_PHASES"
+ANALYSIS_PINS: Tuple[str, ...] = (THINKING_PIN, THINKING_SCOPE_PIN)
+
+#: The three phases a live act replay re-runs — the names ``llm_usage``
+#: attributes their calls to (measured on a recorded state). A scope that
+#: names only these leaves every analysis phase at the endpoint default,
+#: which is exactly the regime the R1224 act decision intends.
+ACT_PHASES: Tuple[str, ...] = (
+    "act1_framing",
+    "act2_narrative",
+    "act3_conclusion",
+)
+
+#: What the analysis phases run at when the pin does not reach them.
+DEFAULT_REGIME = "endpoint default"
+
+#: Where a replay names the tag its analysis ran under: the pipeline
+#: record first (``c23b`` carries ``source_cycle`` there), then the cycle
+#: record, then the replay block of a signature.
+PIPELINE = "pipeline.json"
+CYCLE = "cycle.json"
+SOURCE_FIELD = "source_cycle"
+
+#: The longest chain of replays :func:`analysis_reading` follows before it
+#: calls the source undecidable — a guard against a record that loops.
+MAX_REPLAY_HOPS = 4
+
+
+@dataclass(frozen=True)
+class Regime:
+    """What the analysis phases of a run were sampled under.
+
+    ``pinned`` is three-valued: ``True`` the thinking pin reached the
+    analysis phases, ``False`` they ran at the endpoint default, ``None``
+    the record does not say which. ``value`` is the pin's value when it
+    reached them, ``scope`` the recorded scope string (``None`` when the
+    pin applied run-wide), ``source`` where the reading came from.
+    """
+
+    pinned: Optional[bool]
+    value: Any = None
+    scope: Optional[str] = None
+    source: str = ""
+    problems: Tuple[str, ...] = ()
+
+    @property
+    def known(self) -> bool:
+        """Whether the record says anything about the analysis regime."""
+        return self.pinned is not None
+
+    def describe(self) -> str:
+        """The regime in words — for a refusal that has to name it."""
+        if self.pinned is None:
+            return "not recorded"
+        if not self.pinned:
+            return DEFAULT_REGIME
+        if self.scope:
+            return f"{self.value!r} on the listed phases only"
+        return f"{self.value!r} on every phase"
+
+
+def _not_applied(pin: Pin) -> bool:
+    """Whether the manifest's own verdict says the pin did not act.
+
+    A pin recorded with the verdict *not applied* (no Anthropic route, a
+    budget without ``enabled``) is not a regime: the analysis phases ran at
+    the endpoint default whatever value the pin carries.
+    """
+    return bool(pin.verdict) and "not applied" in str(pin.verdict)
+
+
+def _phase_names(scope: Optional[str]) -> Optional[frozenset]:
+    """The phases a recorded scope names, or ``None`` for a run-wide pin."""
+    if scope is None:
+        return None
+    return frozenset(part.strip() for part in str(scope).split(",") if part.strip())
+
+
+def regime_of(pins: Mapping[str, Pin], source: str = "") -> Regime:
+    """The analysis regime a set of pins commands (#3907 ask 3).
+
+    The pin reaches the analysis phases when it is set, accepted, and
+    either unscoped (the pre-#3907 run-wide behaviour) or scoped to at
+    least one phase that is not one of :data:`ACT_PHASES`. A scope that
+    names only the act phases is how the act decision is kept off the
+    analysis phases — it reads as :data:`DEFAULT_REGIME`, not as "unset":
+    the pin is set, it simply does not reach the analysis.
+
+    Everything the reading cannot establish is ``pinned=None`` with the
+    reason named: a presence-only record, a scope recorded without its
+    value, a pin the record does not name.
+    """
+    thinking = pins.get(THINKING_PIN)
+    scope_pin = pins.get(THINKING_SCOPE_PIN)
+    if thinking is None or thinking.set is None:
+        return Regime(
+            None, source=source, problems=("the thinking pin is not recorded",)
+        )
+    if not thinking.set:
+        # A scope with no pin commands nothing (the runtime refuses it at the
+        # first call), so the analysis phases run at the endpoint default.
+        return Regime(False, source=source)
+    if not thinking.recorded:
+        return Regime(
+            None,
+            source=source,
+            problems=("the thinking pin is recorded by presence only",),
+        )
+    if _not_applied(thinking):
+        return Regime(False, source=source)
+    if scope_pin is None or scope_pin.set is None:
+        return Regime(
+            None, source=source, problems=("the phase scope is not recorded",)
+        )
+    if scope_pin.set and not scope_pin.recorded:
+        return Regime(
+            None,
+            source=source,
+            problems=("the phase scope is recorded by presence only",),
+        )
+    if not scope_pin.set:
+        return Regime(True, value=thinking.value, source=source)
+    if _not_applied(scope_pin):
+        # The scope was refused by the manifest's own verdict: the pin, if it
+        # acted at all, acted run-wide.
+        return Regime(True, value=thinking.value, source=source)
+    raw = str(scope_pin.value if scope_pin.value is not None else "")
+    names = _phase_names(raw) or frozenset()
+    if not names:
+        # The runtime refuses a scope that names no phase at the first call,
+        # so such a record describes no run this reading can trust.
+        return Regime(
+            None,
+            source=source,
+            problems=("the phase scope names no phase",),
+        )
+    if names <= frozenset(ACT_PHASES):
+        return Regime(False, scope=raw, source=source)
+    return Regime(True, value=thinking.value, scope=raw, source=source)
+
+
+def compare_regimes(ours: Regime, theirs: Regime) -> str:
+    """Two analysis regimes: ``equal``, ``mismatch`` or ``undecidable``.
+
+    Only a **certain** difference is a mismatch: the pin reaches the
+    analysis on one side and not the other, or both reach it with
+    different values. The same value under two different scopes is
+    undecidable — each scope may pin a phase the other leaves at the
+    default, and the record alone cannot say whether that phase is one the
+    two cycles share. An undecidable regime is named, never a mismatch.
+    """
+    if ours.pinned is None or theirs.pinned is None:
+        return UNDECIDABLE
+    if not ours.pinned and not theirs.pinned:
+        return EQUAL
+    if ours.pinned != theirs.pinned:
+        return MISMATCH
+    if not _same_value(ours.value, theirs.value):
+        return MISMATCH
+    if _scope_names(ours) == _scope_names(theirs):
+        return EQUAL
+    return UNDECIDABLE
+
+
+def _scope_names(regime: Regime) -> Optional[frozenset]:
+    return _phase_names(regime.scope)
+
+
+def _thinking_for(pins: Mapping[str, Pin], phase: str) -> Pin:
+    """The thinking setting one phase runs under, as a derived reading.
+
+    The pin and its scope together decide it, so the act face is read the
+    same way the analysis face is: a scope that names only ``act2_narrative``
+    pins the acts there and leaves the other two at the endpoint default —
+    a difference the raw pin values cannot show. Presence-only and
+    not-recorded readings stay unknown (``set=None``), never "unset".
+    """
+    thinking = pins.get(THINKING_PIN)
+    scope_pin = pins.get(THINKING_SCOPE_PIN)
+    if thinking is None or thinking.set is None:
+        return Pin(set=None, source="derived")
+    if not thinking.set or _not_applied(thinking):
+        return Pin(set=False, recorded=True, source="derived")
+    if not thinking.recorded:
+        return Pin(set=True, recorded=False, source="derived")
+    if scope_pin is None or scope_pin.set is None:
+        return Pin(set=None, source="derived")
+    if scope_pin.set and not scope_pin.recorded:
+        return Pin(set=None, source="derived")
+    if scope_pin.set and not _not_applied(scope_pin):
+        names = _phase_names(
+            str(scope_pin.value if scope_pin.value is not None else "")
+        )
+        if not names:
+            return Pin(set=None, source="derived")
+        if phase not in names:
+            return Pin(set=False, recorded=True, source="derived")
+    return Pin(set=True, value=thinking.value, recorded=True, source="derived")
+
+
+def act_regime(pins: Mapping[str, Pin]) -> Dict[str, Pin]:
+    """The thinking setting each act phase runs under, one derived pin each.
+
+    #3907 ask 3 — the act face is compared **effectively**, not by raw pin
+    value: a scope that lists the three act phases pins the acts exactly as
+    an unscoped pin does, and the two must not be read as a change (the
+    scope is how the act decision is kept off the analysis phases). The
+    other ``ACTING_PINS`` apply to every call alike and are compared raw.
+    """
+    return {phase: _thinking_for(pins, phase) for phase in ACT_PHASES}
+
+
+def describe_act_regime(pins: Mapping[str, Pin]) -> str:
+    """The act regime in words: per phase, the setting or the default."""
+    parts = []
+    for phase in ACT_PHASES:
+        pin = pins.get(phase)
+        if pin is None or pin.set is None:
+            settings = "not recorded"
+        elif not pin.set:
+            settings = DEFAULT_REGIME
+        elif not pin.recorded:
+            settings = "set, value not recorded"
+        else:
+            settings = repr(pin.value)
+        parts.append(f"{phase}={settings}")
+    return ", ".join(parts)
+
+
+def compare_act_regimes(
+    ours: Mapping[str, Pin], theirs: Mapping[str, Pin]
+) -> Tuple[str, Tuple[str, ...]]:
+    """The acts' effective thinking regime: the outcome, and the pins that
+    explain a difference.
+
+    A mismatch names **both** pins of the pair as acceptable declarations:
+    the record cannot always say whether the value or the scope moved, and a
+    declaration that names one of them has named the setting that decides
+    the acts. An agreement names them too, so a declaration against an
+    agreeing regime is caught as naming no change.
+    """
+    outcomes = [compare(ours[phase], theirs[phase]) for phase in ACT_PHASES]
+    if any(outcome == MISMATCH for outcome in outcomes):
+        return MISMATCH, ANALYSIS_PINS
+    if any(outcome == UNDECIDABLE for outcome in outcomes):
+        return UNDECIDABLE, ()
+    return EQUAL, ANALYSIS_PINS
+
+
+def _is_replay(cycle: Path) -> bool:
+    """Whether the tag is a replay: its report, or a signature's block."""
+    if (cycle / REPORT).is_file():
+        return True
+    directory = cycle / SIGNATURES
+    if not directory.is_dir():
+        return False
+    for path in sorted(directory.glob("signature_*.json")):
+        data = _read_json(path)
+        if isinstance(data, Mapping) and isinstance(data.get("act_replay"), Mapping):
+            return True
+    return False
+
+
+def _source_tag(cycle: Path) -> Tuple[Optional[str], str]:
+    """The tag a replay's analysis ran under, and where the name was read."""
+    for name in (PIPELINE, CYCLE):
+        data = _read_json(cycle / name)
+        if not isinstance(data, Mapping):
+            continue
+        value = data.get(SOURCE_FIELD)
+        if not value and isinstance(data.get("pipeline"), Mapping):
+            value = data["pipeline"].get(SOURCE_FIELD)
+        if isinstance(value, str) and value.strip():
+            return value.strip(), f"{name}:{SOURCE_FIELD}"
+    directory = cycle / SIGNATURES
+    if directory.is_dir():
+        for path in sorted(directory.glob("signature_*.json")):
+            data = _read_json(path)
+            replay = data.get("act_replay") if isinstance(data, Mapping) else None
+            if isinstance(replay, Mapping):
+                value = replay.get(SOURCE_FIELD)
+                if isinstance(value, str) and value.strip():
+                    return value.strip(), f"{path.name}:act_replay.{SOURCE_FIELD}"
+    return None, ""
+
+
+def analysis_reading(cycle_dir: Path, results_root: Path) -> Regime:
+    """The regime a tag's analysis phases ran under (#3907 ask 3).
+
+    A **plain** cycle ran them itself: its own signatures' environment
+    manifest, the same reading :func:`tag_pins` makes. A **replay** tag
+    ran them under its **source tag** — the replay re-ran the acts only,
+    so the manifest its signatures carry describes the run it replayed,
+    not the seat that replayed it. Whoever the source names is followed
+    there in ``results_root/panel_cycles``; a chain of replays is followed
+    too, up to :data:`MAX_REPLAY_HOPS`.
+
+    A source tag that is absent from this seat, a replay that names none,
+    or a chain that loops are all ``pinned=None`` with the reason named —
+    never the replay's own act record, which would describe the acts.
+    """
+    root = Path(results_root) / "panel_cycles"
+    current = Path(cycle_dir)
+    seen: List[str] = []
+    inherited = False
+    while True:
+        if not current.is_dir():
+            return Regime(
+                None,
+                source="absent",
+                problems=(f"the tag {current.name} is not on this seat",),
+            )
+        if current.name in seen or len(seen) >= MAX_REPLAY_HOPS:
+            return Regime(
+                None,
+                source="replay chain",
+                problems=("the replay chain loops or is too deep",),
+            )
+        seen.append(current.name)
+        if not _is_replay(current):
+            reading = tag_pins(current)
+            regime = regime_of(reading.pins, source=reading.source)
+            where = (
+                f"source tag {current.name} ({reading.source})"
+                if inherited
+                else reading.source
+            )
+            problems = tuple(reading.problems) + tuple(regime.problems)
+            return Regime(
+                regime.pinned,
+                value=regime.value,
+                scope=regime.scope,
+                source=where,
+                problems=problems,
+            )
+        source, where = _source_tag(current)
+        if source is None:
+            return Regime(
+                None,
+                source="replay",
+                problems=(
+                    f"{current.name} is a replay and names no source cycle"
+                    " (pipeline.json, cycle.json or a signature's act_replay)",
+                ),
+            )
+        inherited = True
+        current = root / source

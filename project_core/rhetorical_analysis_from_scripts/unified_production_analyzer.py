@@ -46,6 +46,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Any, Optional, Tuple, Union
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.tweety_assembly import carries_tweety_classes
 from pydantic import BaseModel
 from dataclasses import field
@@ -121,7 +122,9 @@ class UnifiedProductionConfig(BaseModel):
 
     # === Configuration LLM Centralisée ===
     llm_service: str = "openai"
-    llm_model: str = "gpt-4"
+    # Le défaut unique du pipeline, par référence (#2377) — le champ portait un
+    # id retiré comme copie personnelle.
+    llm_model: str = DEFAULT_CHAT_MODEL_ID
     llm_temperature: float = 0.3
     llm_max_tokens: int = 2000
     llm_timeout: int = 60
@@ -1037,7 +1040,9 @@ def create_cli_parser() -> argparse.ArgumentParser:
         default="openai",
         help="Service LLM à utiliser",
     )
-    llm_group.add_argument("--llm-model", default="gpt-4", help="Modèle LLM spécifique")
+    llm_group.add_argument(
+        "--llm-model", default=DEFAULT_CHAT_MODEL_ID, help="Modèle LLM spécifique"
+    )
     llm_group.add_argument(
         "--llm-temperature", type=float, default=0.3, help="Température du modèle LLM"
     )
@@ -1290,7 +1295,9 @@ def create_config_from_args(args) -> UnifiedProductionConfig:
         "llm_service": getattr(
             args, "llm_service", file_config.get("llm_service", "openai")
         ),
-        "llm_model": getattr(args, "llm_model", file_config.get("llm_model", "gpt-4")),
+        "llm_model": getattr(
+            args, "llm_model", file_config.get("llm_model", DEFAULT_CHAT_MODEL_ID)
+        ),
         "llm_temperature": getattr(
             args, "llm_temperature", file_config.get("llm_temperature", 0.3)
         ),
