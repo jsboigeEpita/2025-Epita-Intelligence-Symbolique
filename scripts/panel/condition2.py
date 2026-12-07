@@ -673,6 +673,38 @@ def _parse_baseline(spec: str) -> Tuple[str, Path]:
     return name, Path(path)
 
 
+def keep_wider_reading(out: Path, result: Dict[str, Any]) -> Path:
+    """Where this reading may be written without losing a family (#3892).
+
+    A reading never replaces a recorded one that names a family it lacks: on
+    c23a and c23b a z2-only invocation overwrote the cycle's l6 record. The
+    recorded reading stays, this one goes beside it (``condition2.<names>.json``),
+    and a hold says so, so the cycle runner (``--refuse-holds``) stops rather
+    than finishing green over a narrower counter. Returns the path to write.
+    """
+    if not out.is_file():
+        return out
+    try:
+        recorded = json.loads(out.read_text(encoding="utf-8"))
+    except ValueError:
+        return out
+    families = recorded.get("families") if isinstance(recorded, dict) else None
+    if not isinstance(families, dict):
+        return out
+    lacking = sorted(set(families) - set(result.get("families") or {}))
+    if not lacking:
+        return out
+    names = "+".join(sorted(result.get("families") or {})) or "none"
+    side = out.with_name(f"{out.stem}.{names}{out.suffix}")
+    provenance = result.setdefault("provenance", {})
+    provenance.setdefault("holds", []).append(
+        f"the recorded {out.name} names families {lacking} this reading lacks: "
+        f"it is kept, this reading is written to {side.name}"
+    )
+    provenance["official"] = False
+    return side
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
@@ -792,6 +824,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     out = args.out
     if out is None and args.cycle_dir is not None:
         out = args.cycle_dir / "condition2.json"
+    if out is not None:
+        out = keep_wider_reading(out, result)
     if out is not None:
         c.ensure_gitignored(out)
         out.parent.mkdir(parents=True, exist_ok=True)
