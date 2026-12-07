@@ -16,7 +16,7 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, FrozenSet, List, Optional, cast
 
 from semantic_kernel.contents.chat_history import ChatHistory
 from semantic_kernel.contents.chat_message_content import ChatMessageContent
@@ -608,9 +608,23 @@ _ANTHROPIC_THINKING_TYPES = {
     "claude-sonnet-5-5": ("between_tools",),
     "claude-haiku-5-5": ("disabled", "enabled"),
 }
+# #3907 — the phases the pin applies to. The R1224 probe measured
+# ``disabled`` on the ACTS (Act II spent its cap on hidden reasoning before
+# its first word). The knob being run-wide, the c24 launcher carried that
+# decision to every analysis phase, where nothing had measured it: the
+# extraction then read the panel's header document as argumentative in 6
+# draws of 6, against 0 of 6 at the endpoint default (paired draws, R1269).
+# A comma-separated list of the phase names ``llm_usage`` attributes calls
+# to (``_current_phase``): when it is set, the pin applies inside a listed
+# phase and nowhere else — a call outside any phase included — and every
+# other call runs at the endpoint default, exactly as if the pin were unset.
+# Which phases a series pins stays the coordinator's decision: the scope
+# COMMANDS, like the knob, it does not decide.
+_ANTHROPIC_THINKING_PHASES_ENV = "LLM_ANTHROPIC_THINKING_PHASES"
 _thinking_unannounced = True
 _thinking_barren_types: List[str] = []
 _thinking_misrouted = False
+_thinking_scope_unannounced = True
 _effort_inert_warned = False
 
 
@@ -676,9 +690,19 @@ def anthropic_thinking_override(
     skipping a set control is the very defect this knob exists to repair.
     A missing or unmeasured model fails explicitly rather than assuming that
     a measurement on another model applies."""
-    global _thinking_unannounced, _thinking_misrouted
+    global _thinking_unannounced, _thinking_misrouted, _thinking_scope_unannounced
     raw = (os.environ.get(_ANTHROPIC_THINKING_ENV) or "").strip().lower()
+    scope = anthropic_thinking_scope()
     if not raw:
+        if scope is not None:
+            # #3907 — a scope names where a pin applies; with no pin it
+            # commands nothing, and a run launched that way believes its
+            # listed phases are pinned while every call runs at the default.
+            raise ValueError(
+                f"{_ANTHROPIC_THINKING_PHASES_ENV} is set but "
+                f"{_ANTHROPIC_THINKING_ENV} is not: a scope with no pin "
+                "commands nothing. Set the pin, or unset the scope."
+            )
         return None
     if model_id is not None and not anthropic_route(model_id):
         if not _thinking_misrouted:
@@ -715,7 +739,45 @@ def anthropic_thinking_override(
                 "LLM_ANTHROPIC_THINKING_BUDGET requires enabled and a positive integer"
             )
         payload["budget_tokens"] = int(budget)
+    if scope is not None:
+        # #3907 — checked AFTER every validation above: a typo'd value or
+        # budget must fail at the run's first call, not at the first call
+        # of a listed phase, after the unlisted ones have spent.
+        phase = _current_phase.get()
+        if phase not in scope:
+            if _thinking_scope_unannounced:
+                _thinking_scope_unannounced = False
+                logger.info(
+                    "#3907: %s=%s applies to phases %s only; phase %r and "
+                    "every other unlisted phase run at the endpoint default.",
+                    _ANTHROPIC_THINKING_ENV,
+                    raw,
+                    ",".join(sorted(scope)),
+                    phase if phase is not None else UNATTRIBUTED_PHASE,
+                )
+            return None
     return payload
+
+
+def anthropic_thinking_scope() -> Optional[FrozenSet[str]]:
+    """The phases ``LLM_ANTHROPIC_THINKING`` applies to, or ``None``.
+
+    #3907. ``None`` when ``LLM_ANTHROPIC_THINKING_PHASES`` is unset or
+    blank: the pin, when set, applies to every call (the run-wide behaviour
+    every cycle before the scope ran under). A value that names no phase
+    (``","``) fails loud: it would read as a scope and pin nothing.
+    """
+    raw = os.environ.get(_ANTHROPIC_THINKING_PHASES_ENV)
+    if raw is None or not raw.strip():
+        return None
+    names = frozenset(part.strip() for part in raw.split(",") if part.strip())
+    if not names:
+        raise ValueError(
+            f"{_ANTHROPIC_THINKING_PHASES_ENV}={raw!r} names no phase: a scope "
+            "is a comma-separated list of the phase names llm_usage "
+            "attributes calls to (e.g. act2_narrative)."
+        )
+    return names
 
 
 def _apply_thinking_to_settings(

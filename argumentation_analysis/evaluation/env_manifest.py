@@ -215,6 +215,10 @@ def _probe_overrides() -> Dict[str, Any]:
         # part of its record, exactly like the effort.
         "LLM_ANTHROPIC_THINKING",
         "LLM_ANTHROPIC_THINKING_BUDGET",
+        # #3907 — where the pin applies is part of what the run set: two
+        # runs with the same pin and different scopes sampled different
+        # phases differently.
+        "LLM_ANTHROPIC_THINKING_PHASES",
     ]:
         val = os.environ.get(var)
         if val is not None:
@@ -236,6 +240,7 @@ def _probe_overrides() -> Dict[str, Any]:
             "LLM_REASONING_EFFORT",
             "LLM_ANTHROPIC_THINKING",
             "LLM_ANTHROPIC_THINKING_BUDGET",
+            "LLM_ANTHROPIC_THINKING_PHASES",
         ):
             if var in overrides:
                 overrides[var] = {
@@ -273,6 +278,18 @@ def _probe_overrides() -> Dict[str, Any]:
             overrides["LLM_ANTHROPIC_THINKING_BUDGET"] = {
                 "value": overrides["LLM_ANTHROPIC_THINKING_BUDGET"],
                 "verdict": "not applied: requires an Anthropic route and enabled thinking",
+            }
+    if resolution_error is None and "LLM_ANTHROPIC_THINKING_PHASES" in overrides:
+        # #3907 — a scope with no pin, or off the Anthropic route, scopes
+        # nothing; a bare value would read as a pinned set of phases.
+        thinking = (os.environ.get("LLM_ANTHROPIC_THINKING") or "").strip()
+        if not on_anthropic or not thinking:
+            overrides["LLM_ANTHROPIC_THINKING_PHASES"] = {
+                "value": overrides["LLM_ANTHROPIC_THINKING_PHASES"],
+                "verdict": (
+                    "not applied: requires an Anthropic route and "
+                    "LLM_ANTHROPIC_THINKING set (#3907)"
+                ),
             }
     return {"pinned_overrides": overrides}
 
