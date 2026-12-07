@@ -118,6 +118,11 @@ class Judge:
     env: Mapping[str, str] = field(default_factory=dict)
     # #3887 — the judge's output budget, ``None`` for judge_panel's default.
     max_tokens: Optional[int] = None
+    # R1269 — the judge's per-call timeout in seconds, ``None`` for
+    # judge_panel's default (600). A judge that reasons spends its budget in
+    # time as well as tokens: at c24, deepseek-v4-pro answered in 187-280 s
+    # and 3 of 10 calls were cut at exactly 600 s.
+    timeout: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -135,15 +140,17 @@ Runner = Callable[[Step], int]
 
 
 def parse_judge(spec: str) -> Judge:
-    """``NAME=MODEL[,batch][,max_tokens=N][,env.KEY=VALUE ...]``"""
+    """``NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.KEY=VALUE ...]``"""
     head, _, rest = spec.partition(",")
     name, sep, model = head.partition("=")
     if not sep or not _NAME.match(name) or not model.strip():
         raise ValueError(
-            f"judge spec {spec!r}: expected NAME=MODEL[,batch][,max_tokens=N][,env.K=V]"
+            f"judge spec {spec!r}: expected "
+            "NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.K=V]"
         )
     batch = False
     max_tokens: Optional[int] = None
+    timeout: Optional[int] = None
     env: Dict[str, str] = {}
     for option in filter(None, (part.strip() for part in rest.split(","))):
         if option == "batch":
@@ -155,13 +162,26 @@ def parse_judge(spec: str) -> Judge:
                     f"judge spec {spec!r}: max_tokens must be a positive integer"
                 )
             max_tokens = int(value)
+        elif option.startswith("timeout="):
+            value = option[len("timeout=") :]
+            if not value.isdigit() or int(value) <= 0:
+                raise ValueError(
+                    f"judge spec {spec!r}: timeout must be a positive integer"
+                    " (seconds)"
+                )
+            timeout = int(value)
         elif option.startswith("env.") and "=" in option:
             key, _, value = option[len("env.") :].partition("=")
             env[key] = value
         else:
             raise ValueError(f"judge spec {spec!r}: unknown option {option!r}")
     return Judge(
-        name=name, model=model.strip(), batch=batch, env=env, max_tokens=max_tokens
+        name=name,
+        model=model.strip(),
+        batch=batch,
+        env=env,
+        max_tokens=max_tokens,
+        timeout=timeout,
     )
 
 
@@ -340,6 +360,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--anthropic-batch")
     if judge.max_tokens is not None:
         argv += ["--judge-max-tokens", str(judge.max_tokens)]
+    if judge.timeout is not None:
+        argv += ["--timeout", str(judge.timeout)]
     return argv
 
 
@@ -1215,11 +1237,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--judge",
         action="append",
         default=[],
-        metavar="NAME=MODEL[,batch][,max_tokens=N][,env.KEY=VALUE]",
+        metavar="NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.KEY=VALUE]",
         help="a judge family; repeat for several. 'batch' routes an Anthropic "
         "judge through Message Batches; max_tokens=N is the judge's output "
         "budget (#3887, for a judge that counts its reasoning in the "
-        "completion); env.KEY=VALUE is set for that judge's commands only",
+        "completion); timeout=S is its per-call timeout in seconds (default "
+        "600); env.KEY=VALUE is set for that judge's commands only",
     )
     parser.add_argument("--passes", type=int, default=DEFAULT_PASSES)
     parser.add_argument(
