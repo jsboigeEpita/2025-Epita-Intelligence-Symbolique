@@ -60,10 +60,15 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move
 from argumentation_analysis.orchestration.delp_derivation import (
     COVER_PARTIAL_JOIN,
+    delp_head,
+    delp_literal,
+    delp_unifies,
     derivation_view,
     program_lines,
     query_results,
     read_delp_record,
+    strict_knowledge_decides,
+    strict_program_heads,
 )
 from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
@@ -164,17 +169,6 @@ DELP_CONTESTED = "contested"
 #: The answers that decide something. ``UNKNOWN`` (the literal is not in the
 #: program's language) decides nothing and yields no signal.
 _DELP_DECIDED = ("YES", "NO", "UNDECIDED")
-
-#: The arrow of a defeasible rule. A literal that heads a fact (no arrow) or a
-#: strict rule (``<-``) is warranted by construction: no dialectic decides it.
-_DELP_DEFEASIBLE = "-<"
-
-#: A literal as the translator writes it: an optional strong negation, an
-#: ASCII predicate, an optional argument list. Uppercase arguments are
-#: variables (DeLP syntax).
-_DELP_LITERAL = re.compile(
-    r"^\s*(?P<neg>~?)\s*(?P<pred>[a-z_][A-Za-z0-9_]*)\s*(?:\((?P<args>[^()]*)\))?"
-)
 
 #: How many lenses must land on the same passage for a convergence to be told.
 #: Two instruments agreeing is a coincidence of readings; three named methods
@@ -479,42 +473,6 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     return found
 
 
-def _delp_literal(text: str) -> Optional[Tuple[bool, str, Tuple[str, ...]]]:
-    """A literal's negation, predicate and arguments, or ``None``."""
-    match = _DELP_LITERAL.match(text or "")
-    if not match:
-        return None
-    args = match.group("args")
-    arguments = (
-        tuple(part.strip() for part in args.split(","))
-        if args is not None and args.strip()
-        else ()
-    )
-    return match.group("neg") == "~", match.group("pred"), arguments
-
-
-def _delp_unifies(
-    head: Tuple[bool, str, Tuple[str, ...]], query: Tuple[bool, str, Tuple[str, ...]]
-) -> bool:
-    """Same predicate, same arity, and every argument pair equal or a variable.
-
-    Polarity is NOT compared: a head on the complement of the query is the
-    other camp of the same question, and the caller reads it as such.
-    """
-    if head[1] != query[1] or len(head[2]) != len(query[2]):
-        return False
-    return all(
-        left == right or left[:1].isupper() or right[:1].isupper()
-        for left, right in zip(head[2], query[2])
-    )
-
-
-def _delp_head(line: str) -> Optional[Tuple[bool, str, Tuple[str, ...]]]:
-    """The head of a program line: before the arrow of a rule, the fact itself."""
-    head = re.split(r"<-|-<", line, maxsplit=1)[0]
-    return _delp_literal(head)
-
-
 def _delp_outcome(outcomes: Set[str]) -> str:
     """One word for what the dialectic did to what the passage supports."""
     if len(outcomes) == 1:
@@ -558,13 +516,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     if not answers:
         return {}
     lines = program_lines(view)
-    strict_heads = [
-        head
-        for head in (
-            _delp_head(line.strip()) for line in lines if _DELP_DEFEASIBLE not in line
-        )
-        if head is not None
-    ]
+    strict_heads = strict_program_heads(lines)
     record = read_delp_record(view)
     roles_by_unit: Dict[str, Set[str]] = {}
     outcomes_by_unit: Dict[str, Set[str]] = {}
@@ -572,18 +524,18 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
         answer = str(entry.get("answer") or "").strip().upper()
         if answer not in _DELP_DECIDED:
             continue
-        query = _delp_literal(str(entry.get("query") or ""))
+        query = delp_literal(str(entry.get("query") or ""))
         if query is None:
             continue
-        if any(_delp_unifies(head, query) for head in strict_heads):
+        if strict_knowledge_decides(str(entry.get("query") or ""), strict_heads):
             continue
         for derivation in record.derivations:
             if derivation.coverage_exact == COVER_PARTIAL_JOIN:
                 continue
             if not 0 <= derivation.line < len(lines):
                 continue
-            head = _delp_head(lines[derivation.line].strip())
-            if head is None or not _delp_unifies(head, query):
+            head = delp_head(lines[derivation.line].strip())
+            if head is None or not delp_unifies(head, query):
                 continue
             if answer == "UNDECIDED":
                 role, outcome = ROLE_FRAGILE, DELP_UNDECIDED

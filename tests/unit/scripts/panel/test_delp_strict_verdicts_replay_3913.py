@@ -1,0 +1,258 @@
+"""#3913 — the free replay of Act III's DeLP verdicts and the fact census.
+
+The instrument reads recorded states and prints counts and opaque labels. It
+must (a) report the filter's whole effect — before is the same code with the
+strict test neutralised — (b) refuse to certify a state whose two DeLP leaves
+disagree, (c) never print an argument's text, and (d) write the reading sheet
+only where git cannot track it. Exit 2 on a directory with no state, which is
+no measure at all.
+
+Stub seat, no key, no network, no JVM, no corpus: the states are written here
+and their « texts » are invented.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+REPO_ROOT = Path(__file__).resolve().parents[4]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from scripts.panel import delp_strict_verdicts_replay as replay  # noqa: E402
+
+#: A strict fact and a defeasible rule over it.
+_PROGRAM = "definitive(a).\ncharge(b) -< definitive(a)."
+_QUERIES: List[Dict[str, Any]] = [
+    {"query": "definitive(a)", "answer": "YES"},
+    {"query": "charge(b)", "answer": "NO"},
+]
+_NEGATED = "la défaite n'est pas définitive"
+
+
+def _state(
+    *,
+    program: str = _PROGRAM,
+    sources: Optional[List[List[str]]] = None,
+    queries: List[Dict[str, Any]] = _QUERIES,
+    text: str = "alpha beta gamma",
+    native: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    """One recorded state, shaped like c23, with both DeLP leaves."""
+    sources = sources if sources is not None else [["arg1"], ["arg1"]]
+    return {
+        "identified_arguments": {"u1": "alpha beta gamma"},
+        "argument_provenance": {
+            "u1": {"producer": "llm_extract", "source_quote": "alpha beta"}
+        },
+        "formal_synthesis_reports": [
+            {
+                "phase_results": {
+                    "extract": {
+                        "arguments": [{"text": text, "source_quote": "alpha beta"}]
+                    },
+                    "delp_reasoning": {
+                        "program": program,
+                        "program_sources": sources,
+                        "query_results": queries,
+                    },
+                }
+            }
+        ],
+        "dung_frameworks": {
+            "fw1": {
+                "arguments": [],
+                "attacks": [],
+                "extensions": {
+                    "delp_query_results": queries if native is None else native
+                },
+            }
+        },
+        "fol_analysis_results": [],
+    }
+
+
+def _dir(tmp_path: Path, name: str, *states: Dict[str, Any]) -> Path:
+    directory = tmp_path / name
+    directory.mkdir()
+    for index, state in enumerate(states):
+        (directory / f"state_full_{index:02d}.json").write_text(
+            json.dumps(state), encoding="utf-8"
+        )
+    return directory
+
+
+class TestVerdictCounts:
+    def test_the_filter_leaves_out_the_strict_decision_only(self) -> None:
+        counts = replay.verdict_counts(_state())
+        assert counts == {
+            "decided": 2,
+            "strict": 1,
+            "strict_yes_no": 1,
+            "named_before": 2,
+            "named_after": 1,
+            "finding_before": True,
+            "finding_after": True,
+            "vanishing": False,
+        }
+
+    def test_a_document_whose_only_decision_is_strict_vanishes(self) -> None:
+        queries = [{"query": "definitive(a)", "answer": "YES"}]
+        counts = replay.verdict_counts(_state(queries=queries, native=queries))
+        assert counts["finding_before"] and not counts["finding_after"]
+        assert counts["vanishing"] is True
+        assert counts["named_before"] == 1 and counts["named_after"] == 0
+
+    def test_without_a_program_nothing_is_strict(self) -> None:
+        """The boundary: no recorded program, no test, no change."""
+        counts = replay.verdict_counts(_state(program="", sources=[]))
+        assert counts["strict"] == 0
+        assert counts["named_before"] == counts["named_after"] == 2
+
+    def test_the_filter_is_restored_after_a_measurement(self) -> None:
+        before = replay.plugin.strict_knowledge_decides
+        replay.verdict_counts(_state())
+        assert replay.plugin.strict_knowledge_decides is before
+
+
+class TestTheLeavesControl:
+    def test_agreeing_leaves(self) -> None:
+        assert replay.leaves_agree(_state())
+
+    def test_a_missing_native_leaf_is_a_failure(self) -> None:
+        state = _state(native=[])
+        assert not replay.leaves_agree(state)
+
+    def test_an_undecided_answer_counts_the_same_on_both_leaves(self) -> None:
+        queries = [{"query": "charge(b)", "answer": "UNDECIDED"}]
+        assert replay.leaves_agree(_state(queries=queries))
+
+
+class TestFactCensus:
+    def test_a_negated_source_behind_a_plain_fact_is_flagged(self) -> None:
+        counts, rows = replay.fact_census(
+            _state(program="definitive(a).", sources=[["arg1"]], text=_NEGATED)
+        )
+        assert counts == {
+            "facts": 1,
+            "A": 1,
+            "A_broad": 0,
+            "B": 0,
+            "unsourced": 0,
+            "agree": 0,
+        }
+        assert _NEGATED in rows[0]  # the sheet carries it; stdout never does
+
+    def test_a_negated_fact_over_a_negated_source_agrees(self) -> None:
+        counts, _ = replay.fact_census(
+            _state(program="~definitive(a).", sources=[["arg1"]], text=_NEGATED)
+        )
+        assert counts["agree"] == 1 and counts["A"] == 0
+
+    def test_a_negated_fact_over_a_plain_source_is_b(self) -> None:
+        counts, _ = replay.fact_census(
+            _state(program="~definitive(a).", sources=[["arg1"]])
+        )
+        assert counts["B"] == 1
+
+    def test_only_pas_or_sans_is_the_broad_class(self) -> None:
+        counts, _ = replay.fact_census(
+            _state(
+                program="definitive(a).",
+                sources=[["arg1"]],
+                text="rumeurs qu'il rapporte sans les vérifier",
+            )
+        )
+        assert counts["A_broad"] == 1 and counts["A"] == 0
+
+    def test_a_fact_with_no_source_is_counted_apart(self) -> None:
+        counts, rows = replay.fact_census(
+            _state(program="definitive(a).", sources=[[]], text=_NEGATED)
+        )
+        assert counts["unsourced"] == 1 and counts["facts"] == 1
+        assert rows == []
+
+    def test_the_boundaries_are_letters(self) -> None:
+        assert replay.fact_kind(False, "un pneu neuf") == "agree"
+        assert replay.fact_kind(False, "il ne vient pas") == "A"
+
+    def test_a_rule_whose_head_takes_two_arguments_is_not_a_fact(self) -> None:
+        """The derivation reader classes this rule ``other``: its rule pattern
+        stops the head at the space after the comma. The census reads the
+        line itself — an arrow makes a rule — so the rule is not a fact."""
+        counts, rows = replay.fact_census(
+            _state(program="p(a, b) -< q(c).", sources=[["arg1"]], text=_NEGATED)
+        )
+        assert counts["facts"] == 0 and rows == []
+        assert replay.fact_kind(False, _NEGATED) == "A"  # the control holds
+
+    def test_the_elision_is_a_strict_negation(self) -> None:
+        """Born red on the first form of the census: a shared end boundary
+        read the letter AFTER the apostrophe and never matched ``n'`` — the
+        passage fell to the broad class through « pas » alone."""
+        assert replay.fact_kind(False, "la défaite n'est définitive") == "A"
+        assert replay.fact_kind(False, "la défaite n’est définitive") == "A"
+        assert replay.fact_kind(False, "l'on ne sait rien") == "A"
+
+
+class TestExitCodesAndTheOutput:
+    def test_empty_directory_is_no_measure(self, tmp_path: Path) -> None:
+        empty = tmp_path / "empty"
+        empty.mkdir()
+        assert replay.main([str(empty)]) == 2
+
+    def test_a_directory_that_does_not_exist(self, tmp_path: Path) -> None:
+        assert replay.main([str(tmp_path / "nowhere")]) == 2
+
+    def test_a_hand_written_state_replays(self, tmp_path: Path, capsys: Any) -> None:
+        directory = _dir(tmp_path, "cycle", _state(text=_NEGATED, native=[]))
+        (directory / "state_full_01.json").write_text(
+            json.dumps(_state()), encoding="utf-8"
+        )
+        assert replay.main([str(directory)]) == 3  # d0's leaves disagree
+        out = capsys.readouterr().out
+        assert "model calls: 0" in out
+        assert "d0: decided=2 strict=1 strict_yes_no=1" in out
+        assert "TOTAL verdicts: decided=4 strict=2 strict_yes_no=2" in out
+        assert "TOTAL census: facts=2 A=1 A_broad=0 B=0 unsourced=0 agree=1" in out
+        assert "CONTROL FAILED on 1 document(s)" in out
+
+    def test_the_argument_text_never_reaches_stdout(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        directory = _dir(tmp_path, "cycle", _state(text=_NEGATED))
+        assert replay.main([str(directory)]) == 0
+        out = capsys.readouterr().out
+        assert _NEGATED not in out
+        assert "definitive" not in out  # not even the opaque atom
+
+    def test_the_sheet_is_written_outside_the_repository(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        directory = _dir(tmp_path, "cycle", _state(text=_NEGATED))
+        sheet = tmp_path / "out" / "sheet.txt"
+        assert replay.main([str(directory), "--sheet", str(sheet)]) == 0
+        assert "sheet written" in capsys.readouterr().out
+        rows = sheet.read_text(encoding="utf-8").splitlines()
+        assert [row.split(" ", 1)[0] for row in rows] == [
+            "d0"
+        ]  # the fact, not the rule
+        assert _NEGATED in rows[0]
+
+    def test_the_sheet_is_refused_where_git_would_track_it(
+        self, tmp_path: Path, capsys: Any
+    ) -> None:
+        directory = _dir(tmp_path, "cycle", _state(text=_NEGATED))
+        refused = REPO_ROOT / "docs" / "sheet_3913_must_not_exist.txt"
+        assert not refused.exists()
+        assert replay.main([str(directory), "--sheet", str(refused)]) == 0
+        assert "sheet refused" in capsys.readouterr().out
+        assert not refused.exists()
+
+
+class TestTheInertControl:
+    def test_the_filter_decides_nothing_without_a_program(self) -> None:
+        assert replay.filter_is_inert_without_program() is True
