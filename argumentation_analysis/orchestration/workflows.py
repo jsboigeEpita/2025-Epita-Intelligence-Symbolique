@@ -1371,7 +1371,12 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         .add_phase(
             "formal_synthesis",
             capability="formal_synthesis",
-            depends_on=["fol", "modal", "aspic_analysis"],
+            # #3906: delp_reasoning declared — the phase results this phase
+            # records are where the DeLP derivation is read (#3855: the
+            # program, its per-line sources, the answers), by Act III's
+            # coverage and by the convergence's DeLP lens. Before, DeLP was
+            # there by level order only (the #2969 class).
+            depends_on=["fol", "modal", "aspic_analysis", "delp_reasoning"],
             optional=True,
         )
         # NOTE (#1115): the template `narrative_synthesis` phase was REMOVED from
@@ -1477,7 +1482,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             # #3492 — declared read of the coverage review: the act renders
             # the named unexamined supports (``coverage_review_note``), so the
             # phase must have run (or skipped, named) before it weaves.
-            depends_on=["deep_synthesis", "coverage_review"],
+            # #3906 — declared read of the formal synthesis: the convergence's
+            # DeLP lens reads the derivation from its phase results.
+            depends_on=["deep_synthesis", "coverage_review", "formal_synthesis"],
             optional=False,
             timeout_seconds=180,
         )
