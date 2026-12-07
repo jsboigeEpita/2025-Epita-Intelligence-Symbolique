@@ -30,6 +30,7 @@ from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,
 )
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
+    author_pair_on_document,  # #3919
     is_reported_move,
     is_speaker_move,
     move_author_label_of,
@@ -2121,8 +2122,15 @@ class DeepSynthesisAgent(BaseAgent):
                 # #3390 — whose position the unit carries, when the
                 # extraction stated it: the writer cannot aggregate a
                 # reported position into the speaker's own moves. Absent =
-                # not stated, and prints nothing (#1019).
-                _unit_note = move_author_note(_prov.get(u.unit_id) or {})
+                # not stated, and prints nothing (#1019). #3919 — the pair is
+                # read on the document's own fact: a unit filed
+                # ``editorial`` outside every note prints nothing.
+                _unit_author, _unit_label = author_pair_on_document(
+                    state, _prov.get(u.unit_id) or {}, u.unit_id
+                )
+                _unit_note = move_author_note(
+                    {"move_author": _unit_author, "move_author_label": _unit_label}
+                )
                 _add(
                     "identified_arguments",
                     u.unit_id,
@@ -2220,7 +2228,13 @@ class DeepSynthesisAgent(BaseAgent):
                 # cycle-0 synthesis read a RAPPORTÉ detection as the
                 # speaker's own vulnerability. Absent from the line when the
                 # record is silent: the briefing invents no author (#1019).
-                _move_note = move_author_note(fdata)
+                # #3919 — the pair comes from the document, not from the
+                # stored token alone: a record filed ``editorial`` on a unit
+                # lying outside every note reads as its provenance author.
+                _move_author, _move_label = author_pair_on_document(state, fdata)
+                _move_note = move_author_note(
+                    {"move_author": _move_author, "move_author_label": _move_label}
+                )
                 _move_clause = f" — {_move_note}" if _move_note else ""
                 # #3391 — a register-family flag is not a bare anchor: the
                 # line carries the proportionality test that stands it, or

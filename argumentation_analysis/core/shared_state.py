@@ -8,7 +8,12 @@ import logging
 # #3390 — the closed ``move_author`` vocabulary lives in ONE place; both
 # gates below (arguments, fallacies) read it, so extending it (#3390 adds
 # ``character`` and ``audience``) cannot drift between the two.
-from .fallacy_attribution import MOVE_AUTHORS, normalize_register_test
+from .fallacy_attribution import (
+    MOVE_AUTHORS,
+    move_author_on_frame,
+    normalize_register_test,
+    unit_editorial_note,
+)
 
 # Logger spécifique pour l'état
 state_logger = logging.getLogger("RhetoricalAnalysisState")
@@ -1053,6 +1058,15 @@ class RhetoricalAnalysisState:
         vocabulaire fermé est stocké, via la même porte que ``move_author`` : une
         valeur inconnue est une absence, jamais une mesure (#3029), et les
         lecteurs impriment l'absence de test au lieu de supposer qu'il a eu lieu.
+
+        #3919 — ``move_author="editorial"`` exige un cadre éditorial : la note
+        de l'éditeur ou du traducteur doit exister dans le document à l'endroit
+        de l'unité. La règle est symétrique de #3741 (qui règle l'auteur SUR une
+        note) et s'applique ici, où tous les écrivains aboutissent ; quand
+        l'unité n'est pas entièrement dans une note, la valeur déclarée est
+        refusée, remplacée par l'auteur de la provenance de l'unité s'il est
+        déclaré, et ``move_author_refusal`` nomme ce qui a été fait. Le défaut
+        « locuteur » n'est jamais inventé pour combler le vide (#1019).
         """
         self._refuse_field_name_as_content("add_fallacy", justification)
         fallacy_id = self._generate_id("fallacy", self.identified_fallacies)
@@ -1075,11 +1089,38 @@ class RhetoricalAnalysisState:
         # #3180 — dont le geste est le sophisme, quand le détecteur l'a dit.
         # Seules les valeurs du vocabulaire fermé sont stockées : une valeur
         # inconnue n'est pas une mesure, et un lecteur ne doit pas la lire
-        # « locuteur ».
-        if move_author in MOVE_AUTHORS:
-            entry["move_author"] = str(move_author)
-            if move_author_label:
-                entry["move_author_label"] = str(move_author_label)
+        # « locuteur ». #3919 — ``editorial`` est un fait du CADRE, pas de la
+        # phrase du détecteur : sur un cadre qui ne nomme aucune note,
+        # l'appareil du texte ne peut pas commettre le geste, donc la valeur
+        # déclarée n'est pas stockable. Elle cède la place à l'extraction de
+        # l'unité quand celle-ci énonce un auteur, et le champ reste absent
+        # (raison nommée) sinon — jamais le défaut « locuteur ». Cadre non
+        # mesurable (pas de texte, pas d'offset) ⇒ la paire voyage inchangée.
+        _provenance_author = ""
+        _provenance = getattr(self, "argument_provenance", None)
+        _prov_entry = (
+            _provenance.get(target_arg_id)
+            if target_arg_id and isinstance(_provenance, dict)
+            else None
+        )
+        if isinstance(_prov_entry, dict):
+            _stated_prov = _prov_entry.get("move_author")
+            if isinstance(_stated_prov, str):
+                _provenance_author = _stated_prov
+        _author, _author_label, _author_refusal = move_author_on_frame(
+            move_author,
+            move_author_label,
+            _provenance_author,
+            unit_editorial_note(
+                self, target_arg_id if isinstance(target_arg_id, str) else ""
+            ),
+        )
+        if _author:
+            entry["move_author"] = _author
+            if _author_label:
+                entry["move_author_label"] = _author_label
+        if _author_refusal:
+            entry["move_author_refusal"] = _author_refusal
         # #3391 — the register test, through the closed vocabulary's own gate:
         # an unknown value is absence, never a measurement (#3029).
         _register_test = normalize_register_test(register_test)

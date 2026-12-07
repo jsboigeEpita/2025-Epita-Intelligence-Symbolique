@@ -58,12 +58,12 @@ from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
+    author_pair_on_document,  # #3919
     confidence_of,  # #3231
     detector_confidence_note,  # #3231
     DETECTION_STANDING_RULE,  # #3248
     is_reported_move,
     is_speaker_move,
-    move_author_label_of,
     move_author_note,
     move_author_of,
 )
@@ -1576,9 +1576,12 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             # surface it honestly instead of silently losing the detection.
             unattributed_fallacies += 1
             continue
-        move_author = move_author_of(fdata)
-        # Named "_ev" — a bare ``entry`` would collide (for mypy) with the
-        # formal-findings loop below, whose variable carries another type.
+        # #3919 — the pair is read on the document's own fact, not on the
+        # stored token alone: a record filed ``editorial`` on a unit lying
+        # outside every bracketed note reads as its provenance author (or as
+        # nothing), so the apparatus block cannot print a note the document
+        # does not carry.
+        _author, _author_label = author_pair_on_document(state, fdata, str(tid))
         _ev = FallacyEvidence(
             fallacy_id=str(_fid),
             family=_reconcile_family(fdata),
@@ -1589,8 +1592,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 _JUSTIFICATION_TAIL_CAP,
             ),
             target_arg_id=str(tid),
-            move_author=move_author,
-            move_author_label=move_author_label_of(fdata),
+            move_author=_author or move_author_of(fdata),
+            move_author_label=_author_label,
             taxonomy_path=(
                 str(fdata["taxonomy_path"])
                 if isinstance(fdata.get("taxonomy_path"), str)

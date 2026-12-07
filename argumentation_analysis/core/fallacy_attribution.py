@@ -247,6 +247,173 @@ def move_author_on_editorial_frame(author: Any, label: Any) -> Tuple[str, str]:
     return MOVE_AUTHOR_EDITORIAL, ""
 
 
+#: #3919 — what became of a stated ``editorial`` on a frame that names NO
+#: note. The value is a fact of the FRAME, not of the detector's sentence: a
+#: model that read a third-person description as the apparatus's gloss filed
+#: ``editorial`` on a unit lying in plain dialogue (measured, c25 doc_D, the
+#: NOTE below the speaker's own turn). These two reasons say what the door
+#: did with the stated value, so the render never has to guess.
+MOVE_AUTHOR_REFUSED_PROVENANCE_KEPT = "editorial_refused_provenance_kept"
+#: The unit's own provenance stated an author, and that author is what the
+#: record now carries — the record's own extraction beat the model's answer.
+MOVE_AUTHOR_REFUSED_AUTHOR_ABSENT = "editorial_refused_author_absent"
+#: Nothing stated an author either: the field stays absent and this says why
+#: (it never falls back to the legacy ``speaker`` default, #1019).
+MOVE_AUTHOR_REFUSALS = (
+    MOVE_AUTHOR_REFUSED_PROVENANCE_KEPT,
+    MOVE_AUTHOR_REFUSED_AUTHOR_ABSENT,
+)
+
+
+def normalize_move_author_refusal(value: Any) -> str:
+    """The closed vocabulary's value, or ``""`` for anything else."""
+    if isinstance(value, str):
+        value = value.strip()
+        if value in MOVE_AUTHOR_REFUSALS:
+            return value
+    return ""
+
+
+def move_author_refusal_of(entry: Any) -> str:
+    """The reason the door refused a stated ``editorial``, or ``""``."""
+    return normalize_move_author_refusal(_field(entry, "move_author_refusal"))
+
+
+def move_author_without_editorial_frame(
+    author: Any, label: Any, provenance_author: Any = ""
+) -> Tuple[str, str, str]:
+    """#3919 — the symmetric rule: ``editorial`` needs an editorial frame.
+
+    #3741's rule says what to do ON a note. Off it, the same definition reads
+    the other way: the document's apparatus cannot state a move it does not
+    carry, so a stated ``editorial`` is not storable. Measured (c25 doc_D,
+    judge z2): the record kept ``editorial`` with an empty label, the render
+    printed « NOTE : geste de l'appareil du texte », while the unit's own
+    offset lay in none of the document's three bracketed spans and the
+    speaker tag of its turn was a participant's.
+
+    * A different stated author (``reported``, ``character``, ``audience``,
+      ``speaker``) travels unchanged, label included: only ``editorial`` is a
+      claim about the frame.
+    * The unit's own extraction (``provenance_author``) is the replacement
+      when it states one — it is the record the pipeline measured on the
+      document, not the fallacy model's reading of a frame it was handed.
+    * Otherwise the field stays ABSENT with a named reason. Never the legacy
+      ``speaker`` default: that default exists for a silent record, not to
+      turn a refuted ``editorial`` into a charge against the speaker.
+
+    Returns ``(author, label, refusal)``; ``refusal`` is empty when nothing
+    was refused.
+    """
+    stated = author if isinstance(author, str) else ""
+    if stated != MOVE_AUTHOR_EDITORIAL:
+        if stated in MOVE_AUTHORS:
+            return stated, str(label or ""), ""
+        return "", "", ""
+    kept = provenance_author if isinstance(provenance_author, str) else ""
+    if kept in MOVE_AUTHORS and kept != MOVE_AUTHOR_EDITORIAL:
+        return kept, "", MOVE_AUTHOR_REFUSED_PROVENANCE_KEPT
+    return "", "", MOVE_AUTHOR_REFUSED_AUTHOR_ABSENT
+
+
+def move_author_on_frame(
+    author: Any,
+    label: Any,
+    provenance_author: Any = "",
+    editorial_frame: Optional[bool] = None,
+) -> Tuple[str, str, str]:
+    """#3919 — the door's ONE pair-and-reason read, on the document's fact.
+
+    ``editorial_frame`` is tri-state. ``None`` means the frame was never
+    measured (no raw text, no offset — a state built by hand, a conversational
+    run): the pair is returned unchanged, because a zero is not a measurement
+    (measured: the Act II witnesses build states with no ``raw_text`` and
+    expect the historical reading). ``True`` reads #3741's rule
+    (:func:`move_author_on_editorial_frame`); ``False`` reads #3919's
+    (:func:`move_author_without_editorial_frame`).
+    """
+    if editorial_frame is None:
+        if author in MOVE_AUTHORS:
+            return str(author), str(label or ""), ""
+        return "", "", ""
+    if editorial_frame:
+        author_out, label_out = move_author_on_editorial_frame(author, label)
+        return author_out, label_out, ""
+    return move_author_without_editorial_frame(author, label, provenance_author)
+
+
+def unit_editorial_note(state: Any, unit_id: Any) -> Optional[bool]:
+    """#3919 — does the document put ``unit_id`` entirely inside a note?
+
+    ``None`` when the fact is not measurable on this state: no raw text, no
+    provenance entry, no integer offset, or no identified unit text. The same
+    arithmetic the descent's frame uses (``first_reading.unit_editorial_span``,
+    imported locally because ``first_reading`` imports the state module this
+    one serves).
+    """
+    if not isinstance(unit_id, str) or not unit_id:
+        return None
+    provenance = getattr(state, "argument_provenance", None)
+    if not isinstance(provenance, dict):
+        return None
+    entry = provenance.get(unit_id)
+    if not isinstance(entry, dict):
+        return None
+    offset = entry.get("offset")
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        return None
+    raw = getattr(state, "raw_text", "")
+    if not isinstance(raw, str) or not raw:
+        return None
+    units = getattr(state, "identified_arguments", None)
+    if not isinstance(units, dict) or unit_id not in units:
+        return None
+    from argumentation_analysis.agents.core.reading.first_reading import (
+        unit_editorial_span,
+    )
+
+    span = unit_editorial_span(
+        raw,
+        offset,
+        str(units[unit_id]),
+        entry.get("source_quote"),
+    )
+    return span is not None
+
+
+def author_pair_on_document(
+    state: Any, entry: Any, unit_id: Any = ""
+) -> Tuple[str, str]:
+    """#3919 — the author pair a READER prints for one record, on the document.
+
+    The record's stored author (which may predate this rule, e.g. the c25
+    states), the unit's own provenance author, and the document's own fact
+    (:func:`unit_editorial_note`) through :func:`move_author_on_frame`. A
+    stored ``editorial`` the document refutes therefore reads as the unit's
+    provenance author — or as nothing at all — and the NOTE clause disappears
+    with it, because the clause is printed from the pair this returns.
+    """
+    target = (
+        unit_id
+        if isinstance(unit_id, str) and unit_id
+        else _field(entry, "target_argument_id")
+    )
+    provenance = getattr(state, "argument_provenance", None)
+    prov_entry = (
+        provenance.get(target)
+        if isinstance(provenance, dict) and isinstance(target, str) and target
+        else None
+    )
+    prov_author = prov_entry.get("move_author") if isinstance(prov_entry, dict) else ""
+    author_out, label_out, _ = move_author_on_frame(
+        _field(entry, "move_author"),
+        _field(entry, "move_author_label"),
+        prov_author if isinstance(prov_author, str) else "",
+        unit_editorial_note(state, target),
+    )
+    return author_out, label_out
+
+
 def move_author_label_of(entry: Any) -> str:
     """The opaque third-party label, empty when none was stated."""
     value = _field(entry, "move_author_label")
