@@ -42,6 +42,7 @@ from semantic_kernel import Kernel
 from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 
 # Imports spécifiques au projet
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.orchestration.cluedo_extended_orchestrator import (
     run_cluedo_oracle_game,
 )
@@ -121,7 +122,7 @@ class MasterTraceValidator:
 
         return validation_results
 
-    def create_kernel(self, model_name: str = "gpt-5.6-luna") -> Kernel:
+    def create_kernel(self, model_name: str = DEFAULT_CHAT_MODEL_ID) -> Kernel:
         """Création du kernel Semantic Kernel avec service OpenAI."""
         api_key = os.getenv("OPENAI_API_KEY")
         if not api_key:

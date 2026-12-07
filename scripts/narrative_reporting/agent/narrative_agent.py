@@ -5,6 +5,7 @@ Module contenant la classe NarrativeAgent pour interagir avec le Semantic Kernel
 import os
 import httpx
 import semantic_kernel as sk
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.utils.network_utils import build_async_openai_client
 from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion, OpenAIChatCompletion
 from semantic_kernel.functions import KernelArguments
@@ -59,7 +60,7 @@ class NarrativeAgent:
         self.kernel.add_service(
             OpenAIChatCompletion(
                 service_id="chat-gpt",
-                ai_model_id="gpt-4-turbo-preview",
+                ai_model_id=DEFAULT_CHAT_MODEL_ID,
                 async_client=async_openai_client,
             )
         )

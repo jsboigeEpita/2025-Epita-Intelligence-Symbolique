@@ -23,6 +23,7 @@ from typing import Dict, List, Any, Optional, Union
 from dataclasses import dataclass, field
 from enum import Enum
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.reading_window import selected_text
 
 # The pipeline informal agent's text excerpt ("Limite pour
@@ -85,7 +86,9 @@ class AnalysisConfig:
 
     # Configuration LLM
     llm_service: str = "openai"
-    llm_model: str = "gpt-4"
+    # The one pipeline default, by reference (#2377): the field used to carry a
+    # retired id as its own copy.
+    llm_model: str = DEFAULT_CHAT_MODEL_ID
     llm_temperature: float = 0.3
     llm_timeout: int = 60
 

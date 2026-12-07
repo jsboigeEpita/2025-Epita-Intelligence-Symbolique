@@ -1383,7 +1383,12 @@ class LLMFallacyDetector:
         """
         from argumentation_analysis.core.llm_service import resolve_chat_endpoint
 
-        api_key, base_url, model = resolve_chat_endpoint(default_model="gpt-4o-mini")
+        # No model of its own: the resolver's default is
+        # ``settings.DEFAULT_CHAT_MODEL_ID``, the one default every other
+        # phase reads. This call used to pass a retired id, so on a seat that
+        # sets no model id the tier fell back to another model than the rest
+        # of the pipeline.
+        api_key, base_url, model = resolve_chat_endpoint()
         if not api_key:
             return None, None
         try:

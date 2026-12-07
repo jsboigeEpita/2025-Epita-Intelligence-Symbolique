@@ -24,6 +24,7 @@ from project_core.utils.shell import run_in_activated_env, ShellCommandError
 # `ensure_env` vit dans le tronc. Importé ici, au niveau du module, pour qu'un
 # module manquant fasse échouer le script au lieu d'être compté comme un test raté.
 from argumentation_analysis.core.environment import ensure_env
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 
 # Ajouter le répertoire racine au path
 project_root = Path(__file__).resolve().parents[2]
@@ -139,8 +140,8 @@ def test_dotenv():
 
 
 def test_gpt4o():
-    """Test configuration gpt-5.6-luna"""
-    log_status("Test 4: Configuration gpt-5.6-luna")
+    """Test de configuration : le modèle attendu est ``DEFAULT_CHAT_MODEL_ID``."""
+    log_status(f"Test 4: Configuration {DEFAULT_CHAT_MODEL_ID}")
 
     api_key = os.environ.get("OPENAI_API_KEY")
     model_id = os.environ.get("OPENAI_CHAT_MODEL_ID")
@@ -150,10 +151,12 @@ def test_gpt4o():
         log_status("OPENAI_API_KEY manquante", "ERROR")
         return False
 
-    if model_id != "gpt-5.6-luna":
-        log_status(f"Modele configure: {model_id} (attendu: gpt-5.6-luna)", "WARN")
+    if model_id != DEFAULT_CHAT_MODEL_ID:
+        log_status(
+            f"Modele configure: {model_id} (attendu: {DEFAULT_CHAT_MODEL_ID})", "WARN"
+        )
     else:
-        log_status("Modele gpt-5.6-luna configure", "OK")
+        log_status(f"Modele {DEFAULT_CHAT_MODEL_ID} configure", "OK")
 
     if base_url:
         log_status(f"Base URL: {base_url}", "OK")
@@ -240,7 +243,7 @@ def main():
         ("Activation environnement", test_auto_env),
         ("Conda environment", test_conda),
         ("Variables .env", test_dotenv),
-        ("Configuration gpt-5.6-luna", test_gpt4o),
+        (f"Configuration {DEFAULT_CHAT_MODEL_ID}", test_gpt4o),
         ("Java JDK17", test_java),
         ("Repertoires", test_directories),
     ]
