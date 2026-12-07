@@ -5546,18 +5546,27 @@ def _corpus_candidate(match: Dict[str, Any]) -> Any:
 
 
 async def _verify_corpus_matches(
-    claim: str,
+    thesis: str,
     matches: List[Dict[str, Any]],
     config_file: Path,
     passphrase: str,
+    thesis_reason: str = "",
 ) -> List[Dict[str, Any]]:
-    """The precision stage (#3900): one model check per candidate above the bar.
+    """The precision stage (#3900, form (b) of item 128b): the THESIS is checked.
 
-    The candidates are the reader's — ranked chunks, offsets only. The route
-    is the persona seam (``_build_persona_callable``): the same client, the
-    same runaway guard and the same cassette recording as every other model
-    call of a phase. With no route nothing is checked AND nothing is
-    decrypted: every candidate is ``no_route``, carrying the route's reason.
+    The candidates are the reader's — ranked chunks, offsets only. What the
+    stage compares them to is the first reading's thesis, never the
+    strategist's objective: the query keeps its own form (``interests``
+    first), the verifier receives the thesis alone. An empty thesis makes
+    every candidate ``no_thesis`` — nothing is read and nothing is called,
+    because an objective is not checkable as a thesis.
+
+    The route is the persona seam (``_build_persona_callable``): the same
+    client, the same runaway guard and the same cassette recording as every
+    other model call of a phase. With no route nothing is checked AND
+    nothing is decrypted: every candidate is ``no_route``, carrying the
+    route's reason. With a route, the verifier is asked ``VERIFIER_DRAWS``
+    times per candidate and ``verified`` needs unanimity.
 
     The passages are read for this call alone. The corpus is decrypted a
     second time in memory (0.19 s for the key and the file on the worker's
@@ -5570,6 +5579,14 @@ async def _verify_corpus_matches(
 
     if not matches:
         return []
+    if not thesis.strip():
+        reason = thesis_reason or (
+            "the first reading named no thesis — an objective is not a thesis"
+        )
+        return [
+            cmv.to_record(_corpus_candidate(match), cmv.NO_THESIS, reason)
+            for match in matches
+        ]
     verifier, route_reason = _build_persona_callable("corpus_match_verifier")
     if verifier is None:
         return [
@@ -5605,7 +5622,11 @@ async def _verify_corpus_matches(
             )
         )
     verification = await cmv.verify_corpus_matches(
-        claim, candidates, verifier, unread_reason=unread_reason
+        thesis,
+        candidates,
+        verifier,
+        unread_reason=unread_reason,
+        thesis_reason=thesis_reason,
     )
     logger.info(
         "corpus match verifier: %d candidate(s), %d call(s), by verdict: %s",
@@ -5644,6 +5665,13 @@ async def _corpus_second_reader(
     claim, claim_reason = sr.corpus_claim_from_state(state)
     if not claim:
         return {"status": "skipped: no_corpus_claim", "reason": claim_reason}
+    # #3900 ask 5 (item 128b) — the query keeps its form above; the VERIFIER
+    # receives the first reading's thesis. No thesis means no checkable
+    # claim: the phase says so instead of ranking passages it can never
+    # verify, and nothing is decrypted for it.
+    thesis, thesis_reason = sr.corpus_thesis_from_state(state)
+    if not thesis:
+        return {"status": "skipped: no_thesis", "reason": thesis_reason}
     passphrase = (os.environ.get("TEXT_CONFIG_PASSPHRASE") or "").strip()
     if not passphrase:
         return {
@@ -5703,11 +5731,12 @@ async def _corpus_second_reader(
             "reason": f"{type(exc).__name__}: {exc}",
         }
     # #3900 — the precision stage. The bar above is a pre-filter: every
-    # candidate it let through gets one model check, and the verdict rides
+    # candidate it let through gets its model check, and the verdict rides
     # next to the offsets. A stage that cannot check names it on each
-    # candidate; none of them is ever left `verified` by default.
+    # candidate; none of them is ever left `verified` by default. Item 128b:
+    # the stage checks the THESIS, and `verified` needs three unanimous draws.
     matches = await _verify_corpus_matches(
-        claim, answer["matches"], config_file, passphrase
+        thesis, answer["matches"], config_file, passphrase, thesis_reason
     )
     return {
         "corpus_matches": matches,
@@ -5742,11 +5771,15 @@ async def _invoke_semantic_index(
     ``SEMANTIC_INDEX_EMBEDDING_*`` pair and no provider call is made; the
     phase records which source answered.
 
-    #3900 — the precision stage adds ONE MODEL CALL per corpus candidate (at
+    #3900 — the precision stage adds model calls per corpus candidate (at
     most ``DEFAULT_TOP_K`` per document, through the chat route and its
-    runaway guard). It is the price of « la même thèse figure déjà dans un
-    autre document »: without it a score above the bar is a topic neighbour.
-    With no chat route resolved the candidates are recorded ``no_route``.
+    runaway guard): one per draw, ``VERIFIER_DRAWS`` draws, since a single
+    draw does not decide (measured dispersion). It is the price of « la
+    même thèse figure déjà dans un autre document »: without it a score
+    above the bar is a topic neighbour. The stage checks the first reading's
+    THESIS, never the strategist's objective. With no chat route resolved
+    the candidates are recorded ``no_route``; with no thesis, ``no_thesis``
+    and no call at all.
 
     Honest absence (#1019): a missing route, a missing question, an empty
     chunk population and a transport failure each name themselves in

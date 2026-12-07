@@ -2,7 +2,9 @@
 
 A chunk above ``CORPUS_MATCH_THRESHOLD`` is a topic neighbour, not the same
 claim. The stage reads each candidate's passage and answers a closed
-verdict; ``verified`` is true for ``same_claim`` and for nothing else.
+verdict; ``verified`` is true for a unanimous ``same_claim`` and for nothing
+else (item 128b: three draws, unanimity demanded — measured dispersion makes
+one draw a coin).
 
 What is witnessed here, each on its own:
 
@@ -12,11 +14,15 @@ What is witnessed here, each on its own:
   spelled apart; two verdicts, or none, are no verdict;
 - ``conclude`` — a reason that quotes is refused; ``same_claim`` stands only
   with a reason of the verifier's own; a negative label stands regardless;
-- ``verify_corpus_matches`` — one call per candidate, the named absences
-  (no route, unread, refused, cut, unparsable), and no passage in a record;
+- ``combine_draws`` — unanimity, a stable negative, a disagreement named
+  ``unstable`` (verdict written ``same_topic``), a failed draw named for
+  itself;
+- ``verify_corpus_matches`` — three draws per candidate, the named absences
+  (no route, no thesis, unread, refused, cut, unparsable), and no passage in
+  a record;
 - ``state_record``, the state door, the sanitizer — the one rule (``verified``
-  only for ``same_claim``) holds for every producer, and an export drops the
-  reason and keeps the verdict;
+  only for a unanimous ``same_claim``) holds for every producer, and an
+  export drops the reason and keeps the verdict, the absence and the draws;
 - ``read_corpus_passages`` — a recorded span slices back the chunk the
   KB chunked, nothing else.
 
@@ -281,7 +287,7 @@ class TestTheConclusion:
 
 
 # ---------------------------------------------------------------------------
-# The stage — one call per candidate, every outcome named.
+# The stage — three draws per candidate, every outcome named.
 # ---------------------------------------------------------------------------
 
 
@@ -302,16 +308,105 @@ class TestTheStage:
         }
         assert not any(record["verified"] for record in result.records)
         assert result.by_verdict == {"no_route": 2}
+        assert result.draw_verdicts == [[], []]
 
-    async def test_one_call_per_candidate_in_the_order_given(self) -> None:
+    async def test_three_draws_per_candidate_in_the_order_given(self) -> None:
         stub = _stub(lambda prompt: _json("unrelated", "rien à voir"))
         first = _candidate("a", PASSAGE)
         second = _candidate("b", OTHER_PASSAGE)
         result = await cmv.verify_corpus_matches(CLAIM, [first, second], stub)
-        assert result.calls == 2
-        assert len(stub.calls) == 2
-        assert PASSAGE in stub.calls[0] and OTHER_PASSAGE not in stub.calls[0]
-        assert OTHER_PASSAGE in stub.calls[1] and PASSAGE not in stub.calls[1]
+        assert cmv.VERIFIER_DRAWS == 3
+        assert result.calls == 6
+        assert len(stub.calls) == 6
+        assert all(
+            PASSAGE in call and OTHER_PASSAGE not in call for call in stub.calls[:3]
+        )
+        assert all(
+            OTHER_PASSAGE in call and PASSAGE not in call for call in stub.calls[3:]
+        )
+        assert result.draw_verdicts == [["unrelated"] * 3, ["unrelated"] * 3]
+
+    async def test_three_unanimous_same_claims_are_verified(self) -> None:
+        stub = _stub(lambda prompt: _json("same_claim", OWN_REASON))
+        result = await cmv.verify_corpus_matches(CLAIM, [_candidate("a")], stub)
+        (record,) = result.records
+        assert record["verified"] is True
+        assert record["verdict"] == "same_claim"
+        assert record["absence"] == ""
+        assert record["draws"] == ["same_claim"] * 3
+        assert record["reason"] == OWN_REASON
+
+    async def test_one_dissenting_draw_writes_same_topic_and_unstable(self) -> None:
+        """The measured dispersion, made a rule: same_claim, same_topic,
+        same_claim is not a claim — the reader stays silent and the state
+        names the instability with every draw beside it."""
+        answers = iter(
+            [
+                _json("same_claim", OWN_REASON),
+                _json("same_topic", OWN_REASON),
+                _json("same_claim", OWN_REASON),
+            ]
+        )
+        stub = _stub(lambda prompt: next(answers))
+        result = await cmv.verify_corpus_matches(CLAIM, [_candidate("a")], stub)
+        (record,) = result.records
+        assert record["verified"] is False
+        assert record["verdict"] == "same_topic"
+        assert record["absence"] == cmv.UNSTABLE
+        assert record["draws"] == ["same_claim", "same_topic", "same_claim"]
+        assert "disagreed" in record["reason"]
+        assert result.draw_verdicts == [["same_claim", "same_topic", "same_claim"]]
+
+    async def test_a_stable_negative_stands_without_an_absence(self) -> None:
+        stub = _stub(lambda prompt: _json("same_topic", OWN_REASON))
+        result = await cmv.verify_corpus_matches(CLAIM, [_candidate("a")], stub)
+        (record,) = result.records
+        assert record["verdict"] == "same_topic"
+        assert record["absence"] == ""
+        assert record["draws"] == ["same_topic"] * 3
+        assert record["verified"] is False
+
+    async def test_a_failed_draw_is_named_for_itself_never_turned_into_a_verdict(
+        self,
+    ) -> None:
+        """Two same_topic draws and one refusal: no draw established
+        ``same_claim``, and none established a stable NO either — the stage
+        names the refusal instead of echoing ``same_topic``."""
+        answers = iter(
+            [
+                _json("same_topic", OWN_REASON),
+                RuntimeError("boom"),
+                _json("same_topic", OWN_REASON),
+            ]
+        )
+
+        def _answer(prompt: str) -> str:
+            value = next(answers)
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        stub = _stub(_answer)
+        result = await cmv.verify_corpus_matches(CLAIM, [_candidate("a")], stub)
+        (record,) = result.records
+        assert record["verdict"] == cmv.REFUSED
+        assert record["verified"] is False
+        assert record["draws"] == ["same_topic", "refused", "same_topic"]
+
+    async def test_no_thesis_is_named_and_nothing_is_called(self) -> None:
+        stub = _stub(lambda prompt: _json("same_claim", OWN_REASON))
+        result = await cmv.verify_corpus_matches(
+            "",
+            [_candidate("a")],
+            stub,
+            thesis_reason="the first reading named no thesis",
+        )
+        assert result.calls == 0
+        assert stub.calls == []
+        (record,) = result.records
+        assert record["verdict"] == cmv.NO_THESIS
+        assert record["reason"] == "the first reading named no thesis"
+        assert record["verified"] is False
 
     async def test_the_prompt_names_the_claim_the_passage_and_the_three_verdicts(
         self,
@@ -346,13 +441,14 @@ class TestTheStage:
             stub,
             unread_reason="the corpus could not be read for the check: OSError",
         )
-        assert len(stub.calls) == 1
+        assert len(stub.calls) == 3
         blank_record, read_record = result.records
         assert blank_record["verdict"] == cmv.UNREAD
         assert blank_record["reason"] == (
             "the corpus could not be read for the check: OSError"
         )
         assert blank_record["verified"] is False
+        assert blank_record["draws"] == []
         assert read_record["verdict"] == "same_claim"
 
     async def test_a_verifier_that_raises_is_refused_by_its_class_never_its_message(
@@ -369,6 +465,7 @@ class TestTheStage:
         assert record["reason"] == "the check could not run: RuntimeError"
         assert "message" not in json.dumps(result.records)
         assert result.calls == 0
+        assert record["draws"] == ["refused"] * 3
 
     async def test_a_cut_answer_is_cut_even_when_it_looks_complete(self) -> None:
         stub = _stub(lambda prompt: _json("same_claim", OWN_REASON), "length")
@@ -434,6 +531,8 @@ class TestTheStage:
             "score",
             "verified",
             "verdict",
+            "absence",
+            "draws",
             "reason",
         }
 
@@ -443,6 +542,31 @@ class TestTheStage:
             assert word not in printed
 
 
+class TestTheDraws:
+    def test_every_draw_the_same_claim_is_the_only_unanimous_yes(self) -> None:
+        verdict, reason, absence, unanimous = cmv.combine_draws(
+            [("same_claim", "r")] * 3
+        )
+        assert (verdict, reason, absence, unanimous) == ("same_claim", "r", "", True)
+
+    def test_a_dissent_writes_same_topic_and_names_unstable(self) -> None:
+        verdict, reason, absence, unanimous = cmv.combine_draws(
+            [("same_claim", "r"), ("unrelated", "r"), ("same_claim", "r")]
+        )
+        assert (verdict, absence, unanimous) == ("same_topic", cmv.UNSTABLE, False)
+        assert "same_claim / unrelated / same_claim" in reason
+
+    def test_three_identical_negatives_stand(self) -> None:
+        verdict, _, absence, unanimous = cmv.combine_draws([("same_topic", "r")] * 3)
+        assert (verdict, absence, unanimous) == ("same_topic", "", False)
+
+    def test_a_failed_draw_names_itself_before_any_label(self) -> None:
+        verdict, _, absence, unanimous = cmv.combine_draws(
+            [("same_topic", "r"), ("refused", "boom"), ("same_topic", "r")]
+        )
+        assert (verdict, absence, unanimous) == ("refused", "", False)
+
+
 # ---------------------------------------------------------------------------
 # The record — one rule for every producer.
 # ---------------------------------------------------------------------------
@@ -450,10 +574,12 @@ class TestTheStage:
 
 class TestTheRecord:
     @pytest.mark.parametrize("verdict", cmv.VERDICT_VALUES)
-    def test_verified_is_true_for_same_claim_and_for_nothing_else(
+    def test_verified_is_true_for_a_unanimous_same_claim_and_nothing_else(
         self, verdict: str
     ) -> None:
-        record = cmv.to_record(_candidate("a"), verdict, "r")
+        record = cmv.to_record(
+            _candidate("a"), verdict, "r", draws=[verdict] * cmv.VERIFIER_DRAWS
+        )
         assert record["verified"] is (verdict == "same_claim")
         assert set(record) == {
             "doc",
@@ -462,8 +588,26 @@ class TestTheRecord:
             "score",
             "verified",
             "verdict",
+            "absence",
+            "draws",
             "reason",
         }
+
+    def test_same_claim_without_its_draws_is_not_derived_verified(self) -> None:
+        """The stage always records its draws; a conclusion without them has
+        no evidence of unanimity and is not verified."""
+        record = cmv.to_record(_candidate("a"), cmv.SAME_CLAIM, "r")
+        assert record["verified"] is False
+
+    def test_a_named_absence_never_rides_a_same_claim(self) -> None:
+        record = cmv.to_record(
+            _candidate("a"),
+            cmv.SAME_CLAIM,
+            "r",
+            absence=cmv.UNSTABLE,
+            draws=[cmv.SAME_CLAIM] * cmv.VERIFIER_DRAWS,
+        )
+        assert record["verified"] is False
 
     def test_an_entry_without_the_stage_fields_is_unverified(self) -> None:
         record = cmv.state_record(
@@ -484,6 +628,36 @@ class TestTheRecord:
         assert cmv.state_record(stray)["verified"] is False
         stray["verdict"] = "same_claim"
         assert cmv.state_record(stray)["verified"] is True
+
+    def test_the_door_refuses_same_claim_over_a_dissenting_draw(self) -> None:
+        """Whatever a producer claims: three draws are three draws."""
+        entry = {
+            "doc": "d",
+            "start": 1,
+            "end": 2,
+            "score": 0.6,
+            "verified": True,
+            "verdict": "same_claim",
+            "draws": ["same_claim", "same_topic", "same_claim"],
+        }
+        record = cmv.state_record(entry)
+        assert record["verified"] is False
+        assert record["draws"] == ["same_claim", "same_topic", "same_claim"]
+        entry["draws"] = ["same_claim"] * 3
+        assert cmv.state_record(entry)["verified"] is True
+
+    def test_the_door_refuses_a_verified_carrying_a_named_absence(self) -> None:
+        entry = {
+            "doc": "d",
+            "start": 1,
+            "end": 2,
+            "score": 0.6,
+            "verified": True,
+            "verdict": "same_claim",
+            "absence": cmv.UNSTABLE,
+            "draws": ["same_claim"] * 3,
+        }
+        assert cmv.state_record(entry)["verified"] is False
 
     def test_the_state_door_stores_the_three_fields(self) -> None:
         state = UnifiedAnalysisState(initial_text="Un texte planté pour le témoin.")
@@ -542,8 +716,9 @@ class TestTheRecord:
 
     def test_an_export_drops_the_reason_and_keeps_the_verdict(self) -> None:
         """The reason is model text: it leaves with the legacy ``query`` and
-        ``snippet``. The closed verdict and the offsets stay — an export can
-        still count what the stage concluded."""
+        ``snippet``. The closed verdict, the named absence, the draws and
+        the offsets stay — an export can still count what the stage
+        concluded, and how stable it was."""
         state = UnifiedAnalysisState(initial_text="Un texte planté pour le témoin.")
         state.add_semantic_index_ref(
             "doc_q",
@@ -553,18 +728,33 @@ class TestTheRecord:
             verified=True,
             verdict="same_claim",
             reason=OWN_REASON,
+            draws=["same_claim"] * 3,
+        )
+        state.add_semantic_index_ref(
+            "doc_r",
+            5,
+            40,
+            0.52,
+            verdict="same_topic",
+            reason=OWN_REASON,
+            absence="unstable",
+            draws=["same_claim", "same_topic", "same_claim"],
         )
         exported = sanitize_state(state.get_state_snapshot(summarize=False))
         blob = json.dumps(exported, ensure_ascii=False)
         assert OWN_REASON not in blob
-        (ref,) = exported["semantic_index_refs"]
-        assert "reason" not in ref
-        assert (ref["verdict"], ref["verified"], ref["start"], ref["end"]) == (
+        first, second = exported["semantic_index_refs"]
+        assert "reason" not in first and "reason" not in second
+        assert (first["verdict"], first["verified"], first["start"], first["end"]) == (
             "same_claim",
             True,
             79,
             270,
         )
+        assert first["draws"] == ["same_claim"] * 3
+        assert (second["verdict"], second["verified"]) == ("same_topic", False)
+        assert second["absence"] == "unstable"
+        assert second["draws"] == ["same_claim", "same_topic", "same_claim"]
 
 
 # ---------------------------------------------------------------------------

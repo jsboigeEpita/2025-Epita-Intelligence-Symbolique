@@ -328,11 +328,14 @@ class TestTheRecordIsOffsetsOnly:
         """#3548 ask 7, assertion 2: no ``query``, no ``snippet`` — no text of
         the corpus in the record.
 
-        #3900: the entry now carries two DECLARED string fields, the
-        precision stage's closed ``verdict`` and its one-line ``reason``.
-        The protection is kept over everything else — any other string key
-        reddens this witness, and ``verdict`` must be one of the stage's
-        closed values (``unverified`` for an entry the stage never saw).
+        #3900: the entry now carries DECLARED string fields — the precision
+        stage's closed ``verdict`` and its one-line ``reason`` — and, with
+        item 128b, the closed ``absence`` and the ``draws`` list (closed
+        values too). The protection is kept over everything else — any
+        other string key reddens this witness; ``verdict`` must be one of
+        the stage's closed values (``unverified`` for an entry the stage
+        never saw), ``absence`` one of its named absences or empty, and
+        every draw a value of the same closed vocabulary.
         """
         from argumentation_analysis.services import corpus_match_verifier as cmv
 
@@ -345,14 +348,22 @@ class TestTheRecordIsOffsetsOnly:
         assert (
             "query" not in entry and "snippet" not in entry
         ), f"the refs record still carries text fields: {entry!r}"
-        declared = {"id", "document_id", "verdict", "reason"}
+        declared = {"id", "document_id", "verdict", "reason", "absence"}
         for key, value in entry.items():
-            if isinstance(value, str) and key not in declared:
+            if isinstance(value, list):
+                for item in value:
+                    assert isinstance(item, str) and item in cmv.VERDICT_VALUES, (
+                        f"a list field carries something else than a closed "
+                        f"value: {key!r}={value!r}"
+                    )
+            elif isinstance(value, str) and key not in declared:
                 raise AssertionError(
                     f"a string field other than the declared ones entered the "
                     f"record: {key!r} in {entry!r}"
                 )
         assert entry["verdict"] in cmv.VERDICT_VALUES, entry
+        assert entry["absence"] in ("", cmv.UNSTABLE), entry
+        assert entry["draws"] == []
         assert entry["verified"] is False
         assert (entry["document_id"], entry["start"], entry["end"]) == (
             "doc_q",

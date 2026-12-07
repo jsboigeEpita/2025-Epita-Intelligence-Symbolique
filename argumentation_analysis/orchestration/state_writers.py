@@ -1567,10 +1567,11 @@ def _write_semantic_index_to_state(
     entries are dropped by the state, never repaired.
 
     #3900 — each entry also carries what the precision stage concluded:
-    ``verified``, ``verdict`` and ``reason``. They pass through
-    ``corpus_match_verifier.state_record``, which keeps the one rule for
-    every producer: ``verified`` is true for the verdict ``same_claim`` and
-    an entry without the stage's fields is ``unverified``.
+    ``verified``, ``verdict``, ``absence``, ``draws`` and ``reason``. They
+    pass through ``corpus_match_verifier.state_record``, which keeps the one
+    rule for every producer: ``verified`` is true for a unanimous
+    ``same_claim`` only, and an entry without the stage's fields is
+    ``unverified``.
     """
     if not output or not isinstance(output, dict):
         return
@@ -1600,6 +1601,8 @@ def _write_semantic_index_to_state(
             verified=record["verified"],
             verdict=record["verdict"],
             reason=record["reason"],
+            absence=record["absence"],
+            draws=record["draws"],
         )
 
 

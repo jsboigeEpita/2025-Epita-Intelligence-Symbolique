@@ -25,7 +25,11 @@ What each witness pins:
 - the call's own finish reason ``length`` → ``cut`` even when the JSON looks
   complete;
 - a corpus that cannot be re-read → ``unread`` with a named reason;
-- no candidate above the bar → the route is never resolved at all.
+- no candidate above the bar → the route is never resolved at all;
+- item 128b — a state carrying both an objective and a thesis ⇒ the VERIFIER
+  receives the thesis and the QUERY keeps its form; an objective alone ⇒
+  ``skipped: no_thesis``, no decrypt, no call; a dissenting draw ⇒ verdict
+  ``same_topic``, absence ``unstable``, every draw in the state, Act I silent.
 """
 
 from __future__ import annotations
@@ -298,6 +302,111 @@ async def test_the_one_same_claim_renders_exactly_that_ref(
 
 
 # ---------------------------------------------------------------------------
+# Item 128b — the verifier receives the THESIS, and unanimity is required.
+# ---------------------------------------------------------------------------
+
+#: The strategist's objective: a legitimate query input, never a thesis.
+OBJECTIVE = "faire reconnaître que la gratuité est un droit, afin de gagner l'élection"
+
+#: An invented mechanism move — enough for the phase's own query, not a thesis.
+MECHANISM = "la gratuité financerait l'entretien des routes par l'économie de carburant"
+
+
+def _state_with_objective(text: str, thesis: Optional[str]) -> UnifiedAnalysisState:
+    """A state carrying BOTH an objective and — optionally — a thesis.
+
+    Without a thesis the reading still names a MECHANISM: the phase's own
+    query needs one (``_semantic_query_from_state``), and a mechanism-only
+    state is exactly the reachable case for ``skipped: no_thesis``.
+    """
+    state = UnifiedAnalysisState(initial_text=text)
+    state.set_source_metadata(dict(_RECORDED_METADATA))
+    state.strategic_read = {"players": [{"name": "le maire", "interests": OBJECTIVE}]}
+    if thesis is not None:
+        move = {"kind": "thesis", "quote": thesis, "reading": "", "offset": 0}
+    else:
+        move = {"kind": "mechanism", "quote": MECHANISM, "reading": "", "offset": 0}
+    state.defining_moves = {"moves": [move]}
+    return state
+
+
+async def test_the_verifier_receives_the_thesis_never_the_objective(
+    stage_phase: Stage,
+) -> None:
+    """Form (b): the QUERY keeps its form (it ranks against the objective)
+    and the VERIFIER receives the first reading's thesis — the objective
+    never reaches a « same thesis » check (#1019)."""
+    stage_phase.answer = _json("same_topic", SAME_TOPIC_REASON)
+    state = _state_with_objective(DOC_S_TEXT, CLAIM)
+    result = await ic._invoke_semantic_index(
+        DOC_S_TEXT, _phase_context(state, "planted_s")
+    )
+    assert result["corpus_status"] == "ran", result
+    assert stage_phase.prompts, "the verifier was never asked"
+    for prompt in stage_phase.prompts:
+        assert CLAIM in prompt
+        assert OBJECTIVE not in prompt
+    queried = [text for texts in stage_phase.embed_calls for text in texts]
+    assert any(
+        OBJECTIVE in text for text in queried
+    ), "form (b) keeps the query's input unchanged"
+
+
+async def test_no_thesis_is_named_and_decrypts_nothing(stage_phase: Stage) -> None:
+    """A mechanism-only state with an objective: the phase has its own query,
+    the corpus reader has no thesis to check against — it says so, ranks
+    nothing it could never verify, and pays no decrypt."""
+    stage_phase.answer = _json("same_claim", SAME_CLAIM_REASON)
+    state = _state_with_objective(DOC_S_TEXT, None)
+    result = await ic._invoke_semantic_index(
+        DOC_S_TEXT, _phase_context(state, "planted_s")
+    )
+    assert result["corpus_status"] == "skipped: no_thesis", result
+    assert "objective" in result["corpus_reason"]
+    assert "corpus_matches" not in result
+    assert stage_phase.loader_calls == []
+    assert stage_phase.resolutions == 0
+    assert stage_phase.prompts == []
+    assert state.semantic_index_refs == []
+
+
+async def test_a_dissenting_draw_keeps_the_reader_silent_and_names_unstable(
+    stage_phase: Stage,
+) -> None:
+    """same_claim, same_topic, same_claim for doc R's passage — the measured
+    dispersion. The verdict written is same_topic, the absence ``unstable``,
+    every draw stays in the state, and Act I says nothing."""
+    counts: Dict[str, int] = {"r": 0}
+
+    def _answer(prompt: str) -> str:
+        if "collectif d'usagers" in prompt:
+            counts["r"] += 1
+            verdict = "same_claim" if counts["r"] in (1, 3) else "same_topic"
+            return _json(
+                verdict,
+                SAME_CLAIM_REASON if verdict == "same_claim" else SAME_TOPIC_REASON,
+            )
+        return _json("same_topic", SAME_TOPIC_REASON)
+
+    stage_phase.answer = _answer
+    result, state = await _run(stage_phase, DOC_S_TEXT, "planted_s")
+    by_doc = {m["doc"]: m for m in result["corpus_matches"]}
+    unstable = by_doc[opaque_id("planted_r")]
+    assert unstable["verdict"] == "same_topic"
+    assert unstable["absence"] == "unstable"
+    assert unstable["verified"] is False
+    assert unstable["draws"] == ["same_claim", "same_topic", "same_claim"]
+    refs = {ref["document_id"]: ref for ref in state.semantic_index_refs}
+    assert refs[opaque_id("planted_r")]["absence"] == "unstable"
+    assert refs[opaque_id("planted_r")]["draws"] == [
+        "same_claim",
+        "same_topic",
+        "same_claim",
+    ]
+    assert _format_corpus_echo_block(state.semantic_index_refs) == ""
+
+
+# ---------------------------------------------------------------------------
 # A verifier that cannot answer.
 # ---------------------------------------------------------------------------
 
@@ -413,8 +522,12 @@ async def test_the_prompt_carries_the_exact_slice_the_reader_ranked(
     blocks = [_passage_block(prompt) for prompt in stage_phase.prompts]
     assert blocks == [
         DOC_R_TEXT.strip()[0 : len(DOC_R_TEXT)],
+        DOC_R_TEXT.strip()[0 : len(DOC_R_TEXT)],
+        DOC_R_TEXT.strip()[0 : len(DOC_R_TEXT)],
         DOC_Q_TEXT.strip()[44:184],
-    ]
+        DOC_Q_TEXT.strip()[44:184],
+        DOC_Q_TEXT.strip()[44:184],
+    ], "three draws per candidate, in the order ranked"
     assert CLAIM in stage_phase.prompts[0]
 
 
