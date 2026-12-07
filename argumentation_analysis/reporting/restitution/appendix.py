@@ -842,6 +842,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3560 ask 3 — same family, Act III: the count line rides the act,
         # the motif that says the pipeline added it is archived here.
         "act3_render_contract",
+        # #3884 — same family: the convergence sentence is the reader's (the
+        # code grafted it in the act); its motif, counts only, is archived.
+        "act2_lens_convergence",
     }
 )
 

@@ -82,6 +82,14 @@ from .dung_reader import (  # #1908: one shared meaning for act2 and act3
     citable_appendix_refs,
     reader_consequence,
 )
+from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
+    NamedConvergence,  # named convergence of the discriminating lenses
+    apply_convergence_sentences,
+    credit_routes,
+    load_credit_ledger,
+    resolve_convergences,
+    split_coverage_findings,
+)
 from .native_dung import (  # #1912: single shared decoder — see native_dung.py
     decode_accepted_members,
     decode_native_dung,
@@ -458,6 +466,65 @@ class FormalFinding:
     cause_kind: str = ""
 
 
+def _formal_finding_line(finding: FormalFinding) -> str:
+    """The line one formal finding takes, wherever it is stated.
+
+    #1914 (constat 1) : an anchor without its tested content reads as a
+    badge — the reader cannot tell WHAT was tested. Each line carries the
+    derivation material (or its honest absence). #3884 : the same renderer
+    serves the coverage statement, so a finding moved there loses nothing of
+    its content — only its place in the act changes.
+    """
+    label = _KIND_READABLE.get(finding.kind, finding.kind)
+    if finding.kind in ("pl", "fol", "modal"):
+        # the solver-count findings are the badge surface — they carry
+        # the derivation (or its honest absence). Dung findings are
+        # NOT counters: their verdict sentence already IS a
+        # derivation (graph shape + consequence) — no marker there.
+        if finding.tested:
+            derivation = f"testé : {finding.tested}"
+        elif finding.tested_absence == ABSENT_CONFLICT_NOT_LOCALISED:
+            # #3179 — the content IS in the state; what is missing is a
+            # localised conflict. Calling it "non disponible" told the
+            # reader the opposite of what the state holds. #2960 is
+            # untouched: no inference is singled out, so the decisive
+            # role still cannot fire against one.
+            derivation = (
+                "contenu testé présent "
+                f"({accord(finding.tested_n_formulas, 'formule testée', 'formules testées')}) "
+                "mais conflit non localisé : aucune paire de formules ne "
+                "porte la contradiction — le verdict porte sur la théorie "
+                "entière, jamais sur une inférence désignée"
+            )
+        else:
+            derivation = "contenu testé non disponible dans l'état (compteur seul)"
+        # #3146 : the recorded core's source units — the verdict binds
+        # to the batch's units (their movements), never « attached to
+        # no move » for a conflict the state localises exactly.
+        # #3199 rework: the qualifier follows the STATED cause. The
+        # batch sentence is true only of ``batch_attribution``; on an
+        # ``unattributed_side`` record only one flank carries units,
+        # and any other class (or no stated cause) has no business
+        # asserting a translation batch at all.
+        binding_note = {
+            "batch_attribution": " (le lot de traduction de ces unités, pas une seule)",
+            "unattributed_side": (
+                " (côté connu seulement — l'autre côté du conflit ne "
+                "porte aucune unité source)"
+            ),
+        }.get(finding.cause_kind, "")
+        binding = (
+            f" — rattachement : unités {', '.join(finding.units)}{binding_note}"
+            if finding.units
+            else ""
+        )
+        return (
+            f"  - {label} : {finding.verdict} — "
+            f"{derivation}{binding} — ancrage : {finding.detail}"
+        )
+    return f"  - {label} : {finding.verdict} — ancrage : {finding.detail}"
+
+
 @dataclass
 class DungSolverTrace:
     """Concrete Dung computation trace (opaque IDs) for honest framing.
@@ -726,6 +793,18 @@ class Act2Evidence:
     # the document declares nothing: the prompt omits the section and stays
     # byte-identical to the pre-#3590 one.
     document_declarations: str = ""
+    # #3884 — the NAMED convergence of the discriminating lenses on one
+    # passage: the lenses that tell two arguments apart and land on the same
+    # passage, each with its name. Empty when fewer than three lenses land on
+    # the same passage (the issue's control) — nothing is then said about a
+    # convergence. The prompt does NOT carry them: the sentence is written by
+    # the code after the writer (``apply_convergence_sentences``), which is
+    # the only way it reaches the reader whatever the writer did.
+    lens_convergences: List[NamedConvergence] = field(default_factory=list)
+    # #3884 — the findings moved to the coverage statement: what a lens that
+    # discriminates nothing examined. Its « consistent » output is not
+    # presented as a finding — it stays a coverage, and says so.
+    lens_coverage: List[FormalFinding] = field(default_factory=list)
 
 
 @dataclass
@@ -1703,6 +1782,18 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             ordered.append(movements_by_key[_trailing])
 
     formal_findings = _collect_formal_findings(state)
+    # #3884 — the credit ledger says, per lens, what the judge credited. A
+    # lens that never discriminates does not carry a finding: its « consistent »
+    # output goes to the coverage statement. The ledger is a tracked table
+    # (Track A, #3885); a checkout without it is a broken checkout, and the
+    # reader says so rather than deciding that no lens is credited.
+    credit_ledger_routes = credit_routes(load_credit_ledger())
+    formal_findings, lens_coverage = split_coverage_findings(
+        formal_findings, credit_ledger_routes
+    )
+    # #3884 — the passages several lenses discriminate on: the convergence
+    # the code writes into the act once the prose is woven, naming each lens.
+    lens_convergences = resolve_convergences(state, credit_ledger_routes)
     virtuous_mode = detect_virtuous_mode(state)
     # SV (#1182): surface governance verdict + debate exchanges (debranched
     # capabilities — same fix shape as G6 for counter-arg validity).
@@ -1737,6 +1828,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     return Act2Evidence(
         movements=ordered,
         formal_findings=formal_findings,
+        lens_convergences=lens_convergences,
+        lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
         quality_ranking=quality_ranking,
         args_total=len(args),
@@ -2721,64 +2814,17 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # binds the conductor to weave testé → établi → conséquence.
     formal_block = "AUCUN verdict formel vérifié dans le state."
     if evidence.formal_findings:
-        formal_lines = []
-        for f in evidence.formal_findings:
-            if f.kind in ("pl", "fol", "modal"):
-                # the solver-count findings are the badge surface — they carry
-                # the derivation (or its honest absence). Dung findings are
-                # NOT counters: their verdict sentence already IS a
-                # derivation (graph shape + consequence) — no marker there.
-                if f.tested:
-                    derivation = f"testé : {f.tested}"
-                elif f.tested_absence == ABSENT_CONFLICT_NOT_LOCALISED:
-                    # #3179 — the content IS in the state; what is missing is a
-                    # localised conflict. Calling it "non disponible" told the
-                    # reader the opposite of what the state holds. #2960 is
-                    # untouched: no inference is singled out, so the decisive
-                    # role still cannot fire against one.
-                    derivation = (
-                        "contenu testé présent "
-                        f"({accord(f.tested_n_formulas, 'formule testée', 'formules testées')}) "
-                        "mais conflit non localisé : aucune paire de formules ne "
-                        "porte la contradiction — le verdict porte sur la théorie "
-                        "entière, jamais sur une inférence désignée"
-                    )
-                else:
-                    derivation = (
-                        "contenu testé non disponible dans l'état (compteur seul)"
-                    )
-                # #3146 : the recorded core's source units — the verdict binds
-                # to the batch's units (their movements), never « attached to
-                # no move » for a conflict the state localises exactly.
-                # #3199 rework: the qualifier follows the STATED cause. The
-                # batch sentence is true only of ``batch_attribution``; on an
-                # ``unattributed_side`` record only one flank carries units,
-                # and any other class (or no stated cause) has no business
-                # asserting a translation batch at all.
-                binding_note = {
-                    "batch_attribution": (
-                        " (le lot de traduction de ces unités, pas une seule)"
-                    ),
-                    "unattributed_side": (
-                        " (côté connu seulement — l'autre côté du conflit ne "
-                        "porte aucune unité source)"
-                    ),
-                }.get(f.cause_kind, "")
-                binding = (
-                    f" — rattachement : unités {', '.join(f.units)}" f"{binding_note}"
-                    if f.units
-                    else ""
-                )
-                formal_lines.append(
-                    f"  - {_KIND_READABLE.get(f.kind, f.kind)} : {f.verdict} — "
-                    f"{derivation}{binding} — ancrage : {f.detail}"
-                )
-            else:
-                formal_lines.append(
-                    f"  - {_KIND_READABLE.get(f.kind, f.kind)} : {f.verdict} — "
-                    f"ancrage : {f.detail}"
-                )
-        formal_block = "\n".join(formal_lines)
+        formal_block = "\n".join(
+            _formal_finding_line(f) for f in evidence.formal_findings
+        )
+    elif evidence.lens_coverage:
+        # #3884 — every finding this state carried is a coverage: the act has
+        # no finding to weave, and the honest sentence says so — without
+        # denying the coverage below.
+        formal_block = (
+            "AUCUN verdict formel discriminant vérifié dans le state — ce qui "
+            "a été examiné sans rien distinguer est sous COUVERTURE DES AXES."
+        )
 
     # #1914 résidu b — the citation contract. The refs already ride the
     # anchor lines, but the anti-recopy rule dominated and no consigne ever
@@ -2930,6 +2976,22 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         )
     )
 
+    # #3884 — the axes that discriminate nothing are a coverage, and the
+    # consigne says so. The named convergence of the lenses has NO block and
+    # NO consigne here: the paired increment measured the block on the prompt
+    # 3/3 draws and nothing of it in the prose (one named lens out of three
+    # per passage), and a harder consigne is not the repair — the sentence is
+    # written by the code after the writer (``apply_convergence_sentences``).
+    # So the JARGON rule below keeps no exception: the prompt carries no
+    # method name for the writer to print.
+    lens_coverage_consigne = ""
+    if evidence.lens_coverage:
+        lens_coverage_consigne = (
+            "- Le bloc COUVERTURE DES AXES dit ce qu'une lecture a examiné "
+            "sans rien distinguer : relate-le comme une couverture, jamais "
+            "comme un constat sur le texte.\n"
+        )
+
     # #2295 — the text sequence: the order the TEXT brings the moves,
     # restored from anchors (the execution clock cannot give it — it
     # orders by phase DAG). Renders in both orders' states so the verdict
@@ -3045,6 +3107,20 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 "ont été examinées.\n\n"
             )
 
+    # #3884 — the axes that discriminate nothing: their « consistent » output
+    # left TENUE FORMELLE, where it read as a finding, and it comes back here
+    # as what it is — a coverage. Empty when every finding discriminates: the
+    # prompt is then byte-identical to the pre-#3884 one on that document.
+    lens_coverage_block = ""
+    if evidence.lens_coverage:
+        lens_coverage_block = (
+            "COUVERTURE DES AXES (ce qu'ont examiné les lectures qui ne "
+            "distinguent rien — à dire comme une couverture, jamais comme un "
+            "constat) :\n"
+            + "\n".join(_formal_finding_line(f) for f in evidence.lens_coverage)
+            + "\n\n"
+        )
+
     # #2850 lot 6 — the recorded reading bounds (empty when nothing was
     # recorded: the rule's absent case then forbids inventing one).
     reading_block = format_reading_block(evidence.readings)
@@ -3149,6 +3225,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         + f"{coverage_review_block}"
         f"{reading_block}"
         f"{coverage_note}"
+        f"{lens_coverage_block}"
         f"{unattributed_block}"
         f"{reported_block}"
         f"{other_voice_block}"
@@ -3248,6 +3325,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
         "extraits » pour la population du graphe — ce syntagme désigne "
         "l'inventaire complet de l'Acte I.\n"
+        f"{lens_coverage_consigne}"
         "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
         "spécialiste : un résultat décisif doit changer ce que le récit "
         "conclut sur sa cible ; un résultat corroborant appuie sans rien "
@@ -3608,6 +3686,21 @@ async def build_act2_narrative(
     narrative, _render_contract_motif = apply_render_contract(
         narrative, evidence, state
     )
+    # #3884 — the named convergence is WRITTEN BY THE CODE, after the writer.
+    # Measured on the panel (c23b, d0): the convergence block reached the
+    # prompt on 3 of 3 draws and the writer carried none of it (1 named
+    # reading per passage, 0 « argumentation bipolaire », 0 « ASPIC », 0
+    # « clef de voûte ») — a consigne it ignores is not a guarantee. One
+    # deterministic sentence per convergent passage, placed in the beat that
+    # designates the passage when the act has one, else in a closing
+    # paragraph. After the render contract: its count line measures the
+    # writer's treatment, and a sentence placed before it would be counted
+    # as treatment it does not give. The sentence enters only where the act
+    # reads the same without it (gate and reader vocabulary), so the two
+    # checks below judge a prose the sentence left unchanged.
+    narrative, _convergence_motif = apply_convergence_sentences(
+        narrative, evidence, state
+    )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -3711,6 +3804,13 @@ async def build_act2_narrative(
     # note.
     if _render_contract_motif:
         degraded["act2_render_contract"] = _render_contract_motif
+    # #3884 — the convergence sentences were grafted here: act, counts and
+    # the paragraph that carries them, never a passage (#3249). Filed with
+    # the other seams under the #2046 fabrication-note keys, archived in the
+    # appendix. An empty motif files nothing: a document without a
+    # convergence keeps its degraded map as it was.
+    if _convergence_motif:
+        degraded["act2_lens_convergence"] = _convergence_motif
     vm = evidence.virtuous_mode
     # Positive outcome — reported by ``is_virtuous``, never filed under
     # ``degraded`` (see the note in ``act1_framing_plugin``): #1608 turned
