@@ -2469,6 +2469,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         start: int,
         end: int,
         score: float,
+        verified: bool = False,
+        verdict: str = "",
+        reason: str = "",
     ) -> Optional[str]:
         """Add a corpus-match reference — offsets only (#3548 ask 7).
 
@@ -2482,6 +2485,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         :meth:`record_semantic_priority_spans`). Legacy entries with
         ``query``/``snippet`` still exist in recorded states on disk;
         ``sanitize_state`` keeps stripping them.
+
+        #3900 — next to the offsets, what the precision stage concluded:
+        ``verified`` (true for the verdict ``same_claim`` only), the closed
+        ``verdict`` and the verifier's one-line ``reason``. No passage text:
+        the reason is the verifier's own words or the code's naming of an
+        absence — a reason that quoted the passage is refused before it
+        reaches this method. An entry written without them, as before this
+        change, is an unverified candidate.
         """
         if (
             not str(document_id or "").strip()
@@ -2504,11 +2515,15 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "start": start,
             "end": end,
             "score": score,
+            "verified": verified is True,
+            "verdict": str(verdict or ""),
+            "reason": str(reason or ""),
         }
         self.semantic_index_refs.append(entry)
         state_logger.info(
             f"Semantic index ref added: {si_id} (doc: {document_id}, "
-            f"span {start}-{end}, score: {score:.2f})"
+            f"span {start}-{end}, score: {score:.2f}, "
+            f"verdict: {entry['verdict'] or 'unverified'})"
         )
         return si_id
 

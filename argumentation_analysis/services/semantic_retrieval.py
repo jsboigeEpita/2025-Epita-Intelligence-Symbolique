@@ -290,14 +290,21 @@ def _cosine(left: Sequence[float], right: Sequence[float]) -> float:
     return dot / norm if norm else 0.0
 
 
-#: Minimum cosine for a corpus chunk to be named a match (#3548 ask 4). The
-#: bar is MEASURED on the planted witness corpus (crc32 bag-of-words fake):
-#: the paraphrase chunk scores 0.5951 against the claim, the corpus with the
-#: paraphrase removed never exceeds 0.4281 (function-word overlap), and an
-#: off-topic document stays under 0.26 — 0.5 accepts the finding, rejects
-#: the mutated corpus AND the noise. A paid run re-reads it from the route's
-#: real model; the value rides in the answer so a run reports the bar it
-#: applied.
+#: Minimum cosine for a corpus chunk to become a CANDIDATE (#3548 ask 4). The
+#: bar is a PRE-FILTER, not a verdict (#3900): above it, a chunk is a topic
+#: neighbour until the precision stage says otherwise. Measured on 07/12
+#: (R1269, free read on the real embedding route, 10 states of c23a): 5 of
+#: the 7 documents with a match got a passage that does not make their claim,
+#: and invented generic political sentences scored as high as the true
+#: matches. No bar on the score alone separates them, so the value is not
+#: tuned: it decides what ``corpus_match_verifier`` reads, and only that
+#: stage's ``same_claim`` reaches the reader.
+#: On the planted witness corpus (crc32 bag-of-words fake) the bar is
+#: measured: the paraphrase chunk scores 0.5951 against the claim, the corpus
+#: with the paraphrase removed never exceeds 0.4281 (function-word overlap),
+#: and an off-topic document stays under 0.26 — 0.5 keeps the finding as a
+#: candidate and drops the noise. The value rides in the answer so a run
+#: reports the bar it applied.
 CORPUS_MATCH_THRESHOLD = 0.5
 
 
@@ -319,6 +326,54 @@ class CorpusEntry:
     vector: "array[float]"
 
 
+def corpus_text_of(item: Dict[str, Any]) -> str:
+    """The text a definition contributes to the corpus.
+
+    The ONE rule both ends of a corpus match address: ``build_corpus_kb``
+    chunks this text, so a recorded span is an offset into IT — stripped —
+    and :func:`read_corpus_passages` slices the same one.
+    """
+    return str(item.get("full_text") or item.get("text") or "").strip()
+
+
+def read_corpus_passages(
+    definitions: Sequence[Dict[str, Any]], matches: Sequence[Dict[str, Any]]
+) -> Dict[Tuple[str, int, int], str]:
+    """The passage behind each recorded match (#3900), in memory only.
+
+    ``definitions`` is the decrypted corpus as ``load_extract_definitions``
+    returns it, each item already carrying its opaque ``id`` — the shape
+    ``build_corpus_kb`` consumed. Returns ``{(doc, start, end): passage}``. A
+    match whose document or span is not in the corpus has no entry, and the
+    caller names the absence. Nothing here is written anywhere: the passages
+    live for the precision stage's call and are dropped with it.
+    """
+    texts = {
+        str(item.get("id") or ""): corpus_text_of(item)
+        for item in definitions or []
+        if isinstance(item, dict)
+    }
+    passages: Dict[Tuple[str, int, int], str] = {}
+    for match in matches or []:
+        if not isinstance(match, dict):
+            continue
+        doc = str(match.get("doc") or "")
+        start, end = match.get("start"), match.get("end")
+        text = texts.get(doc)
+        if (
+            text is None
+            or isinstance(start, bool)
+            or isinstance(end, bool)
+            or not isinstance(start, int)
+            or not isinstance(end, int)
+            or start < 0
+            or end <= start
+        ):
+            continue
+        passages[(doc, start, end)] = text[start:end]
+    return passages
+
+
 def build_corpus_kb(
     definitions: Sequence[Dict[str, Any]],
     route: EmbeddingRoute,
@@ -338,7 +393,7 @@ def build_corpus_kb(
         if not isinstance(item, dict):
             continue
         doc_id = str(item.get("id") or "").strip()
-        text = str(item.get("full_text") or item.get("text") or "").strip()
+        text = corpus_text_of(item)
         if not doc_id or not text or doc_id == exclude_doc_id:
             continue
         for chunk in chunk_spans(text):
@@ -365,7 +420,9 @@ def query_corpus_for_claim(
     The answer lists the other documents' chunks above ``threshold`` as
     ``{doc, start, end, score}`` (ask 4): offsets into texts the caller
     already holds, never the texts themselves. The threshold rides in the
-    answer — a run reports the bar it applied.
+    answer — a run reports the bar it applied. What it lists is CANDIDATES
+    for the precision stage (#3900), not verified matches: the stage reads
+    each passage and records its verdict next to these offsets.
     """
     if not kb:
         return {

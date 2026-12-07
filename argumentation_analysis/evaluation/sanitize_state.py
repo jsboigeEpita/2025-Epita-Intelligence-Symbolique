@@ -269,7 +269,12 @@ _TEXT_STRIP_LISTS = {
     "neural_fallacy_scores": {"text_segment"},
     "analysis_trace": {"summary"},
     "nl_to_logic_translations": {"original_text"},
-    "semantic_index_refs": {"query", "snippet"},
+    # #3900 — ``reason`` joins them: the precision stage's reason is MODEL
+    # text the state now carries on each corpus ref (the verifier's own
+    # line — a guard refuses one that quotes the passage — or the code's
+    # naming of an absence). ``verdict`` and ``verified`` are closed values
+    # and stay: an export can still count what the stage concluded.
+    "semantic_index_refs": {"query", "snippet", "reason"},
     # #3229: ``add_formal_synthesis_report`` stores ``phase_results`` verbatim,
     # republishing every formal phase's output — the Dung extensions (the same
     # claim texts 4c opacifies under ``dung_frameworks``), argument text, and
