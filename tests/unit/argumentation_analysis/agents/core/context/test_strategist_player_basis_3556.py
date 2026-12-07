@@ -781,12 +781,14 @@ class TestActOneQuotesTheNamingSentence:
 
 class TestACompoundNameNamesThePlayer:
     """#3556 (c14) — a compound name on its conjunction names the player
-    when EVERY conjunct occurs contiguously INSIDE ONE sentence: the
-    text's own conjunction of the parties, never a word-bag of parts
-    scattered through the document. The plain whole-name check runs first.
-    A single missing or reworded conjunct leaves the player unnamed,
-    byte-identically. Born red on ``e4eb7e74d``: the whole-string check
-    alone refuses the recorded c14 player the text does carry."""
+    when the conjuncts occur INSIDE ONE sentence: the text's own conjunction
+    of the parties, never a word-bag of parts scattered through the document.
+    The plain whole-name check runs first. Since #3556's c25 item a later
+    conjunct may be REWORDED AROUND (words inserted inside it, every
+    distinctive word surviving); a conjunct whose WORD is replaced still
+    leaves the player unnamed, byte-identically. Born red on ``e4eb7e74d``:
+    the whole-string check alone refuses the recorded c14 player the text
+    does carry."""
 
     async def test_every_conjunct_contiguous_names_the_player(self):
         players = [
@@ -838,8 +840,8 @@ class TestACompoundNameNamesThePlayer:
     async def test_one_reworded_conjunct_leaves_the_player_unnamed(self):
         players = [
             {
-                "name": "Archivistes et experts comptables",
-                "role": "corps de contrôle",
+                "name": "Archivistes et greffiers municipaux",
+                "role": "corps de greffe",
                 "stance": "uncommitted",
             }
         ]
@@ -1012,3 +1014,134 @@ class TestActOneQuotesTheArticlelessNaming:
         # The stance basis is unchanged — the naming quote is never the
         # position (#3461, #3389).
         assert "le texte n'a pas été vérifié pour cette position" in block
+
+
+#: #3556 (c25) — the measured shape, invented: the reply names the player
+#: « A et B de C », the document writes « les A … et les B des D de C ». Every
+#: word of the name sits in ONE sentence; the second conjunct is not
+#: contiguous, and none of its words is replaced — words are inserted inside.
+DOC_COMPOUND_REWORDED = (
+    "Les archivistes et les greffiers des registres municipaux ont signé "
+    "le relevé. Le secrétariat a diffusé la note."
+)
+
+#: #3556 (c25) control — the same words, split across two sentences: the
+#: distinctive-word rule must not read a word-bag either.
+DOC_COMPOUND_REWORDED_SPLIT = (
+    "Les archivistes se sont réunis lundi. "
+    "Les greffiers des registres municipaux ont signé mardi."
+)
+
+#: #3556 (c25, the 02/12 residual) — the document names the player across a
+#: double space and a line break; the letters are identical.
+DOC_SPACED = (
+    "Le comité  des\nusagers a publié son avis ce matin. "
+    "Le préfet l'a commenté sans attendre."
+)
+
+
+def _label_of(block: str, name: str) -> str:
+    """The one player line of Act I's block that carries ``name``.
+
+    Read per player: a peer the document ALSO names would satisfy a mere
+    substring search on the whole block.
+    """
+    for line in block.splitlines():
+        if line.lstrip().startswith("- ") and name in line:
+            return line
+    raise AssertionError(f"no label for {name!r} in:\n{block}")
+
+
+class TestARewordedConjunctStillNamesThePlayer:
+    """#3556 (c25) — the recorded c25 shape: the reply's name is a compound
+    the text REWRITES inside its second conjunct. The contiguous rule
+    declared the player unnamed; the distinctive-word rule reads every word
+    of the conjunct inside the one sentence that carries the first. The
+    stance stays an unverified reading (#3461) — only the naming is gained.
+    Born red on ``main``: no ``named_offset``, and Act I writes the plain
+    outside-knowledge label."""
+
+    async def test_every_word_of_the_second_conjunct_carries_the_naming(self):
+        players = [
+            {
+                "name": "Archivistes et greffiers municipaux",
+                "role": "corps de greffe",
+                "stance": "ambivalent",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_COMPOUND_REWORDED)
+        player = state["players"][0]
+
+        # The contiguous form of the second conjunct is NOT in the text: the
+        # rule that fired is the distinctive-word one.
+        assert "experts comptables" not in DOC_COMPOUND_REWORDED
+        assert player["named_offset"] == DOC_COMPOUND_REWORDED.find("archivistes")
+        # The stance itself is still a reading, never the text's words.
+        assert player["basis"] == MODEL_KNOWLEDGE_BASIS
+        assert "quote" not in player
+
+    async def test_act_one_stops_calling_that_player_outside_knowledge(self):
+        players = [
+            {
+                "name": "Archivistes et greffiers municipaux",
+                "role": "corps de greffe",
+                "stance": "ambivalent",
+            },
+            {"name": "Secrétariat", "role": "diffusion", "stance": "uncommitted"},
+        ]
+        _, state = await _read(_payload(players), DOC_COMPOUND_REWORDED)
+
+        label = _label_of(_format_strategic_block(state), "Archivistes et greffiers")
+        assert "le texte nomme ce joueur" in label
+        assert "savoir du modèle, sans citation" in label
+        assert "le texte dit :" not in label
+
+    async def test_the_same_words_across_two_sentences_name_nobody(self):
+        """The control: a word-bag of the document is not a naming — every
+        distinctive word is present, but no single sentence carries them."""
+        players = [
+            {
+                "name": "Archivistes et greffiers municipaux",
+                "role": "corps de greffe",
+                "stance": "ambivalent",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_COMPOUND_REWORDED_SPLIT)
+        player = state["players"][0]
+
+        assert "named_offset" not in player
+        label = _label_of(
+            _format_strategic_block(state), "Archivistes et greffiers municipaux"
+        )
+        assert "le texte nomme ce joueur" not in label
+
+
+class TestTheNameIsReadAcrossWhitespace:
+    """#3556 (c25, the 02/12 residual) — one player in 101 is named by the
+    document across a double space, a line break or a non-breaking space. The
+    whole-word check now matches any whitespace run; the letters are still
+    copied character for character. Born red on ``main``."""
+
+    async def test_a_double_space_and_a_line_break_do_not_hide_the_name(self):
+        players = [
+            {"name": "comité des usagers", "role": "association", "stance": "for"}
+        ]
+        _, state = await _read(_payload(players), DOC_SPACED)
+        player = state["players"][0]
+
+        assert player["named_offset"] == DOC_SPACED.find("comité")
+        label = _label_of(_format_strategic_block(state), "comité des usagers")
+        assert "le texte nomme ce joueur" in label
+
+    async def test_a_name_the_text_does_not_carry_stays_unnamed(self):
+        players = [
+            {
+                "name": "Commission des finances",
+                "role": "budget",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SPACED)
+        player = state["players"][0]
+
+        assert "named_offset" not in player
