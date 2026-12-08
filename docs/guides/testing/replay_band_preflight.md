@@ -11,7 +11,7 @@ cassette drift.
 The cache keys hash the model id verbatim (`compute_raw_cache_key`, `compute_cache_key`).
 A `.env` that sets `OPENROUTER_API_KEY` + `OPENROUTER_BASE_URL` takes the `use_openrouter`
 branch (`llm_service.py`), which rewrites the model to its provider slug:
-`gpt-5-mini` → `openai/gpt-5.6-luna`. CI has no `.env`, resolves the bare `gpt-5.6-luna`,
+`gpt-5-mini` → `openai/gpt-6-luna`. CI has no `.env`, resolves the bare `gpt-6-luna`,
 and therefore hashes a different key for the same request. Measured (#3411): one request
 hashes to `b7a81cc8…` on the seat (absent from the store) and `91192b98…` with the prefix
 stripped (present).

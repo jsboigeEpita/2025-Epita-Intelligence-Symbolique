@@ -72,8 +72,15 @@ REPORT_PATH = project_root / "docs" / "benchmarks" / "multi_model_comparison.md"
 RAW_CSV_PATH = RESULTS_DIR / "spectacular_benchmark_raw.csv"
 
 
-def _estimate_cost(model_id: str, input_tokens: int, output_tokens: int) -> float:
-    rates = COST_TABLE.get(model_id, {"input": 1.0, "output": 4.0})
+def _estimate_cost(model_id: str, input_tokens: int, output_tokens: int) -> Optional[float]:
+    """USD for one run, or ``None`` if the model is not in COST_TABLE.
+
+    Tri-state rule (#1019, #3934): None is "not priced", never 0 and never a
+    fabricated rate. The caller prints the model id instead of a price.
+    """
+    rates = COST_TABLE.get(model_id)
+    if rates is None:
+        return None
     return (input_tokens * rates["input"] + output_tokens * rates["output"]) / 1_000_000
 
 
@@ -144,13 +151,14 @@ async def run_single_benchmark(
         "phases_total": result.phases_total,
         "input_tokens": result.input_tokens if hasattr(result, "input_tokens") else 0,
         "output_tokens": result.output_tokens if hasattr(result, "output_tokens") else 0,
-        "estimated_cost_usd": round(
-            _estimate_cost(
+        "estimated_cost_usd": (
+            round(cost, 4)
+            if (cost := _estimate_cost(
                 model_config.model_id,
                 getattr(result, "input_tokens", 0),
                 getattr(result, "output_tokens", 0),
-            ),
-            4,
+            )) is not None
+            else None
         ),
         **metrics,
     }
@@ -251,14 +259,16 @@ def generate_report(results: Optional[List[Dict[str, Any]]] = None) -> str:
         total = len(cells)
         rate = f"{len(ok)/total*100:.0f}%" if total else "N/A"
         avg_dur = sum(c["duration_seconds"] for c in ok) / len(ok) if ok else 0
-        total_cost = sum(c["estimated_cost_usd"] for c in ok)
+        total_cost = sum(c["estimated_cost_usd"] for c in ok if c.get("estimated_cost_usd") is not None)
+        has_unpriced = any(c.get("estimated_cost_usd") is None for c in ok)
+        cost_str = f"${total_cost:.4f}" + (" (+unpriced)" if has_unpriced else "")
         avg_args = sum(c["arguments_extracted"] for c in ok) / len(ok) if ok else 0
         avg_fall = sum(c["fallacies_detected"] for c in ok) / len(ok) if ok else 0
         avg_fol = sum(c["fol_validated"] for c in ok) / len(ok) if ok else 0
         avg_ca = sum(c["counter_arguments"] for c in ok) / len(ok) if ok else 0
         lines.append(
             f"| {model} | {total} | {len(ok)} | {rate} | {avg_dur:.1f}s | "
-            f"${total_cost:.4f} | {avg_args:.1f} | {avg_fall:.1f} | {avg_fol:.1f} | {avg_ca:.1f} |"
+            f"{cost_str} | {avg_args:.1f} | {avg_fall:.1f} | {avg_fol:.1f} | {avg_ca:.1f} |"
         )
 
     lines.extend([
