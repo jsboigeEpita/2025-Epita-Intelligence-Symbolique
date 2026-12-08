@@ -137,6 +137,13 @@ the chunks' `model` and the `x-claudish-served-model` header are what the
 strict rule reads. Before a g5 pass, send one one-word streamed call: if it is
 not served by `glm-5.4`, the plan is exhausted and the pass waits.
 
+A streamed call's usage can arrive incomplete — on 08/12 its usage object
+carried `prompt_tokens: 0`. The pass then records `judge_cost: None` and
+`usage_incomplete` on the row, the table's header names the documents per
+case, and the judge's total line says how many documents it leaves out
+(#3946). Read that line with its count: the figure covers the measured
+documents only.
+
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose
 acts were sampled under another regime is refused, naming the pin. Declare
