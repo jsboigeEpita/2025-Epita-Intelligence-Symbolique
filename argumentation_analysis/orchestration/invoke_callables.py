@@ -714,13 +714,28 @@ async def call_with_cap_refusal(
     logger: Optional[logging.Logger] = None,
     flipped: Optional[Dict[str, Any]] = None,
 ) -> Any:
-    """Run ``call(settings)``; a cap-spelling refusal is retried ONCE (#3936).
+    """Run ``call(settings)``; a cap-spelling refusal is retried ONCE per call (#3936).
 
     ``flipped`` is the caller's per-instance record. Once a refusal has been
     answered it carries ``{"field": <the spelling the endpoint took>}``, and a
     workflow that builds a fresh settings object per call reads it back and
-    pins that spelling from the start — so one refusal per instance covers the
-    calls that follow, instead of one refusal per call.
+    pins that spelling from the start — so the calls that follow a settled
+    refusal do not pay it again.
+
+    The record says which spelling to land on; the retry belongs to the CALL.
+    Calls travel together (the wide net's chunks, Phase 2's branches sharing
+    one settings object), so the refusals sent before the first one was
+    answered arrive after it. A retry bounded per instance re-raised them as
+    they came: 1 call of 4 was answered (measured 08/12, #3947). Hence:
+
+    - nothing recorded: this call moves its own cap and records the spelling;
+    - a spelling recorded and this call's settings not on it: the cap is moved
+      onto the recorded spelling — or the call is retried as is, when a
+      concurrent call already moved the settings object they share.
+
+    Each call makes at most two requests: a refusal on the recorded spelling
+    travels to the caller, never a loop. A shared settings object needs a
+    shared record — without one, two concurrent calls can each flip it back.
 
     Any other exception, and a refusal this call cannot answer (no other
     declared spelling), traverses unchanged: the caller's own handler keeps
@@ -731,20 +746,25 @@ async def call_with_cap_refusal(
     except Exception as exc:
         if not names_rejected_cap(exc):
             raise
-        if flipped is not None and flipped.get("field"):
-            raise
-        other = flip_cap_spelling(settings)
-        if other is None:
-            raise
-        if flipped is not None:
-            flipped["field"] = other
+        target = (flipped or {}).get("field")
+        if target:
+            # Sent before the spelling was recorded: land this call on it.
+            if not getattr(settings, target, None):
+                if flip_cap_spelling(settings) != target:
+                    raise
+        else:
+            target = flip_cap_spelling(settings)
+            if target is None:
+                raise
+            if flipped is not None:
+                flipped["field"] = target
         if logger is not None:
             logger.info(
                 "%s: the endpoint refused the cap's spelling — retried once with %s (#3936)",
                 label or "llm call",
-                other,
+                target,
             )
-        return await call(settings)
+        return await call(settings)  # once; a second refusal travels to the caller
 
 
 def _expose_finish_reason(call: Any, result: Any, settings: Any) -> None:
