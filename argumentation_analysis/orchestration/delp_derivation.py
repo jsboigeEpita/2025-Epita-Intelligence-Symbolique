@@ -52,10 +52,14 @@ from argumentation_analysis.orchestration.structured_arg_translator import (
 )
 
 #: A strict rule (``head <- body.``) or a defeasible one (``head -< body.``).
-RULE_LINE = re.compile(r"^(?P<head>[^ ]+)\s+(?P<arrow><-|-<)\s+(?P<body>.+)\.$")
+#: The head is everything before the arrow, spaces included: the translator
+#: writes a head of two arguments as ``p(a, b)`` (#3921 — ``[^ ]+`` read such
+#: a rule as ``other``).
+RULE_LINE = re.compile(r"^(?P<head>.+?)\s+(?P<arrow><-|-<)\s+(?P<body>.+)\.$")
 
-#: A fact (``atom.``), with the flat-argument shape the translator writes.
-FACT_LINE = re.compile(r"^(?P<atom>[A-Za-z_][A-Za-z0-9_]*(?:\([^()]*\))?)\.$")
+#: A fact (``atom.``), with the flat-argument shape the translator writes and
+#: the strong negation its validator admits (``~p(a).``, #3921).
+FACT_LINE = re.compile(r"^(?P<atom>~?[A-Za-z_][A-Za-z0-9_]*(?:\([^()]*\))?)\.$")
 
 #: The coverage a line can carry, by the join of record (the quote found
 #: verbatim in a unit's text).

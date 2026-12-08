@@ -150,6 +150,39 @@ class TestLineShape:
         assert rule.sources == ("arg1", "arg2")
         assert rule.units == ("u1", "u2")
 
+    def test_a_rule_head_is_everything_before_the_arrow_3921(self) -> None:
+        """A head takes two arguments as the translator writes them, ``p(a, b)``.
+
+        #3921: the pattern ``[^ ]+`` stopped the head at the space after the
+        comma, so such a rule read ``other`` with an empty arrow — and Act III's
+        coverage block, which keeps the ``rule`` lines, stated 24 of c24's 30.
+        """
+        derivations = line_derivations(
+            _state(program="p(a, b) <- q(c).\nr(a, b, c) -< s(d).\n")
+        )
+        assert [d.kind for d in derivations] == ["rule", "rule"]
+        assert [d.arrow for d in derivations] == ["<-", "-<"]
+        report = census([_state(program="p(a, b) <- q(c).\n")])
+        assert report.pairs == 1
+        assert report.other == 0
+
+    def test_a_fact_admits_a_leading_negation_3921(self) -> None:
+        """``~p(a).`` is a fact; a negated head still makes its rule a rule.
+
+        Latent on c24/c25 (no instance); the translator's validator admits the
+        literal, so the reader must not class it ``other``.
+        """
+        derivations = line_derivations(_state(program="~p(a).\n~p(a, b) -< q(c).\n"))
+        assert [d.kind for d in derivations] == ["fact", "rule"]
+        assert [d.arrow for d in derivations] == ["", "-<"]
+        assert census([_state(program="~p(a).\n")]).facts == 1
+
+    def test_a_line_that_is_neither_stays_other(self) -> None:
+        """The repair names a head and a fact; prose still reads ``other``."""
+        derivations = line_derivations(_state(program="not a delp line.\n"))
+        assert [d.kind for d in derivations] == ["other"]
+        assert census([_state(program="not a delp line.\n")]).other == 1
+
     def test_the_kind_and_the_arrow_are_read(self) -> None:
         derivations = line_derivations(
             _state(program="p(a).\np(b) <- p(a).\np(c) -< p(b).\n")

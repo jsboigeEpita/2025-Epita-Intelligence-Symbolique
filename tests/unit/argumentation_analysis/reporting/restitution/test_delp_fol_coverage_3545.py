@@ -159,6 +159,21 @@ class TestTheSixNames:
         defeasible = finding.statement.count("(règle défaisable)")
         assert strict + defeasible == 6
 
+    def test_a_rule_whose_head_takes_two_arguments_is_stated_3921(self) -> None:
+        """The block states every rule line, a head of two arguments included.
+
+        #3921: the reader classed such a line ``other``, and the block — which
+        keeps the rule lines — stated 24 of c24's 30 (on its three concerned
+        documents: 3 rule lines with 2 stated, 5 with 1, 2 with 1).
+        """
+        program = "p(a, b) <- q(c).\np(a) -< q(c).\n"
+        finding = _delp_fol_coverage_finding(
+            _state(program=program, program_sources=[["arg1"], ["arg1"]])
+        )
+        assert finding is not None
+        assert finding.statement.count("(règle stricte)") == 1
+        assert finding.statement.count("(règle défaisable)") == 1
+
     def test_a_fact_is_not_a_pair(self) -> None:
         """A program of facts alone carries no rule line — honest absence."""
         program = "p(a).\nq(b).\n"
