@@ -653,6 +653,100 @@ def _with_phase_max_tokens(settings: Any, cap: Optional[int] = None) -> Any:
     return settings
 
 
+# The words a provider puts in a refusal that names the cap's spelling, rather
+# than in a failure about its VALUE (measured 08/12, #3936: ``Error code: 400 -
+# … "Unsupported parameter: 'max_tokens' is not supported with this model. Use
+# 'max_completion_tokens' instead."``). The word test only decides when the
+# exception carries no HTTP status of its own.
+_CAP_REFUSAL_WORDS = ("400", "unsupported", "not supported", "unknown", "unrecognized")
+
+
+def names_rejected_cap(exc: BaseException) -> bool:
+    """Does this call's refusal name the cap's spelling? (#3936)
+
+    Both spellings are read, because an endpoint may refuse either one. A
+    timeout message quoting the prompt, or a reply that happens to contain
+    "max_tokens", names neither condition: the status is 400 (or the words are
+    a 400's) AND the spelling is there, or the refusal is not this refusal.
+    """
+    message = str(exc).lower()
+    if "max_tokens" not in message and "max_completion_tokens" not in message:
+        return False
+    if getattr(exc, "status_code", None) == 400:
+        return True
+    return any(word in message for word in _CAP_REFUSAL_WORDS)
+
+
+def flip_cap_spelling(settings: Any) -> Optional[str]:
+    """Move the cap to the settings' other DECLARED spelling; None if it cannot.
+
+    ``None`` means nothing moved — a class that declares only ``max_tokens``
+    (SK's ``OpenAIPromptExecutionSettings``, measured 1.44) cannot carry the
+    other name at all, and an attribute added to it never serialises (#3658).
+    The caller must not count a flip it did not get: an unanswered refusal is
+    still a refusal (#1019).
+    """
+    if settings is None:
+        return None
+    carried = next(
+        (field for field in _CAP_FIELDS if getattr(settings, field, None)), None
+    )
+    if carried is None:
+        return None
+    other = next(field for field in _CAP_FIELDS if field != carried)
+    if not hasattr(settings, other):
+        return None
+    cap = getattr(settings, carried)
+    try:
+        setattr(settings, carried, None)
+        setattr(settings, other, cap)
+    except (ValueError, AttributeError) as exc:  # pragma: no cover - duck-typed
+        _name_cap_barren_type(type(settings).__name__, exc)
+        return None
+    return other
+
+
+async def call_with_cap_refusal(
+    call: Callable[[Any], Awaitable[Any]],
+    settings: Any,
+    *,
+    label: str = "",
+    logger: Optional[logging.Logger] = None,
+    flipped: Optional[Dict[str, Any]] = None,
+) -> Any:
+    """Run ``call(settings)``; a cap-spelling refusal is retried ONCE (#3936).
+
+    ``flipped`` is the caller's per-instance record. Once a refusal has been
+    answered it carries ``{"field": <the spelling the endpoint took>}``, and a
+    workflow that builds a fresh settings object per call reads it back and
+    pins that spelling from the start — so one refusal per instance covers the
+    calls that follow, instead of one refusal per call.
+
+    Any other exception, and a refusal this call cannot answer (no other
+    declared spelling), traverses unchanged: the caller's own handler keeps
+    deciding what a failed call means.
+    """
+    try:
+        return await call(settings)
+    except Exception as exc:
+        if not names_rejected_cap(exc):
+            raise
+        if flipped is not None and flipped.get("field"):
+            raise
+        other = flip_cap_spelling(settings)
+        if other is None:
+            raise
+        if flipped is not None:
+            flipped["field"] = other
+        if logger is not None:
+            logger.info(
+                "%s: the endpoint refused the cap's spelling — retried once with %s (#3936)",
+                label or "llm call",
+                other,
+            )
+        return await call(settings)
+
+
 def _expose_finish_reason(call: Any, result: Any, settings: Any) -> None:
     """Record the call's OWN finish reason on the callable (#3658 item 46a).
 

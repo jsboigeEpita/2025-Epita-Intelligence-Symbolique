@@ -17,12 +17,13 @@ import logging
 import os
 import time
 from pathlib import Path
-from typing import Annotated, Any, Dict, List, Optional, Set, Tuple
+from typing import Awaitable, Callable, Annotated, Any, Dict, List, Optional, Set, Tuple
 
 from semantic_kernel.kernel import Kernel
 from semantic_kernel.functions.kernel_function_decorator import kernel_function
 from semantic_kernel.connectors.ai.open_ai import (
     OpenAIChatCompletion,
+    OpenAIChatPromptExecutionSettings,
     OpenAIPromptExecutionSettings,
 )
 from semantic_kernel.connectors.ai.function_choice_behavior import (
@@ -70,7 +71,11 @@ from argumentation_analysis.core.reading_window import (
     selected_text,
 )
 from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
-from argumentation_analysis.orchestration.invoke_callables import _with_phase_max_tokens
+from argumentation_analysis.orchestration.invoke_callables import (
+    _with_phase_max_tokens,
+    call_with_cap_refusal,
+    flip_cap_spelling,
+)
 from argumentation_analysis.utils.taxonomy_local_overrides import purge_rows
 from argumentation_analysis.utils.taxonomy_name_lookup import (
     index_taxonomy_nodes,
@@ -717,6 +722,13 @@ class FallacyWorkflowPlugin:
         # status}. The #1737 table renders one line per site, so the per-branch
         # detail lives here and travels into the entry's ``extra``.
         self._descent_reads: List[Dict[str, Any]] = []
+        # #3936 — the spelling of the output cap an endpoint has accepted, once
+        # it refused the other. Empty on a fresh instance: the first call
+        # carries the class's own field, exactly as before. The settings
+        # builders read it, so a flip is paid once per instance, not once per
+        # call, and the wide net's per-chunk settings start on the name the
+        # endpoint took.
+        self._cap_state: Dict[str, Any] = {}
 
         # #2324: marche déterministe de la descente. En mode parallèle
         # (défaut, production inchangée), l'entrelacement des branches dans le
@@ -888,12 +900,18 @@ class FallacyWorkflowPlugin:
         slave_kernel.add_service(self.llm_service)
         slave_kernel.add_plugin(self.exploration_plugin, "Exploration")
 
-        slave_settings = OpenAIPromptExecutionSettings(
+        # #3936 — the CHAT class: it declares BOTH spellings of the cap
+        # (``max_tokens`` inherited, ``max_completion_tokens`` its own), so the
+        # refusal path below can move the cap to the name a reasoning-family
+        # model accepts. The base class declares only ``max_tokens`` and drops
+        # anything else (measured on SK 1.44), which is how this workflow ended
+        # mute with nothing left to try.
+        slave_settings = OpenAIChatPromptExecutionSettings(
             function_choice_behavior=FunctionChoiceBehavior.Auto(auto_invoke=False)
         )
         # #3658 item 36c — the shared ceiling rides the DECLARED SK field
         # (measured on the real settings class by #3670), not extension data.
-        slave_settings = _with_phase_max_tokens(slave_settings)
+        slave_settings = self._pinned_settings(slave_settings)
         return slave_kernel, slave_settings
 
     def _mark_fallback(self, result_json: str) -> str:
@@ -941,10 +959,46 @@ class FallacyWorkflowPlugin:
         """Create a kernel for one-shot fallback analysis."""
         kernel = Kernel()
         kernel.add_service(self.llm_service)
-        settings = OpenAIPromptExecutionSettings(
+        # #3936 — the chat class, for the same reason as the slave kernel: it
+        # is the one that can carry either spelling of the cap.
+        settings = OpenAIChatPromptExecutionSettings(
             function_choice_behavior=FunctionChoiceBehavior.NoneInvoke()
         )
-        return kernel, _with_phase_max_tokens(settings)
+        return kernel, self._pinned_settings(settings)
+
+    def _pinned_settings(self, settings: Any) -> Any:
+        """Pin the phase cap on the spelling this instance has settled on.
+
+        A fresh settings object spells the cap ``max_tokens``. Once an endpoint
+        has refused that name, ``self._cap_state`` carries the one it took, and
+        every settings built afterwards starts there (#3936) — so the wide
+        net's next chunk does not pay the same refusal again.
+        """
+        settings = _with_phase_max_tokens(settings)
+        if self._cap_state.get("field"):
+            flip_cap_spelling(settings)
+        return settings
+
+    async def _llm_call_with_cap_refusal(
+        self, call: Callable[[Any], Awaitable[Any]], settings: Any, label: str
+    ) -> Any:
+        """The workflow's ONE refusal path for a rejected output cap (#3936).
+
+        Measured on 08/12: a reasoning-family model answers ``400 Unsupported
+        parameter: 'max_tokens'``, and the one-shot inherits the wide-net's
+        request shape, so the phase had nothing left to try. The call is made
+        once more with the other spelling, logged once, and the spelling is
+        remembered for the calls that follow. Every other failure, and a
+        refusal this workflow cannot answer, travels to the caller's own
+        handler unchanged.
+        """
+        return await call_with_cap_refusal(
+            call,
+            settings,
+            label=label,
+            logger=self.logger,
+            flipped=self._cap_state,
+        )
 
     def _build_root_presentation(self) -> str:
         """Build a formatted presentation of root categories + their children."""
@@ -1363,8 +1417,12 @@ class FallacyWorkflowPlugin:
 
         try:
             response = await asyncio.wait_for(
-                self.llm_service.get_chat_message_content(
-                    chat_history=history, settings=settings, kernel=kernel
+                self._llm_call_with_cap_refusal(
+                    lambda pinned: self.llm_service.get_chat_message_content(
+                        chat_history=history, settings=pinned, kernel=kernel
+                    ),
+                    settings,
+                    "wide-net phase 1",
                 ),
                 timeout=self.WIDENET_PHASE1_TIMEOUT,
             )
@@ -1806,10 +1864,14 @@ class FallacyWorkflowPlugin:
 
                 try:
                     leaf_response = await asyncio.wait_for(
-                        self.llm_service.get_chat_message_contents(
-                            chat_history=leaf_history,
-                            settings=slave_settings,
-                            kernel=slave_kernel,
+                        self._llm_call_with_cap_refusal(
+                            lambda pinned: self.llm_service.get_chat_message_contents(
+                                chat_history=leaf_history,
+                                settings=pinned,
+                                kernel=slave_kernel,
+                            ),
+                            slave_settings,
+                            "leaf confirmation",
                         ),
                         timeout=30.0,
                     )
@@ -2109,10 +2171,14 @@ class FallacyWorkflowPlugin:
 
             try:
                 response = await asyncio.wait_for(
-                    self.llm_service.get_chat_message_contents(
-                        chat_history=history,
-                        settings=slave_settings,
-                        kernel=slave_kernel,
+                    self._llm_call_with_cap_refusal(
+                        lambda pinned: self.llm_service.get_chat_message_contents(
+                            chat_history=history,
+                            settings=pinned,
+                            kernel=slave_kernel,
+                        ),
+                        slave_settings,
+                        "branch exploration",
                     ),
                     timeout=30.0,
                 )
@@ -3243,8 +3309,12 @@ class FallacyWorkflowPlugin:
         history.add_user_message(prompt)
 
         try:
-            response = await self.llm_service.get_chat_message_content(
-                chat_history=history, settings=settings, kernel=kernel
+            response = await self._llm_call_with_cap_refusal(
+                lambda pinned: self.llm_service.get_chat_message_content(
+                    chat_history=history, settings=pinned, kernel=kernel
+                ),
+                settings,
+                "one-shot",
             )
             raw = str(response).strip()
 
