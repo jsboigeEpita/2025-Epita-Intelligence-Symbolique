@@ -496,3 +496,107 @@ class TestTheGateReportsTheCount:
         assert any(
             "1 citation(s) retirée(s) des guillemets" in r for r in verdict.reasons
         ), verdict.reasons
+
+
+class TestTheMotifIsArchived:
+    """#3902 — the quote-fidelity motif is archived, never rendered.
+
+    The three acts file ``act<N>_quote_fidelity`` in the state's degraded map.
+    Until #3902 the key sat outside both ``_FABRICATION_NOTE_KEYS`` twins: the
+    adapter, which drops only the keys of that family, joined the motif into
+    the reader's degradation line, and the appendix, which archives only that
+    family, kept nothing. The motif was produced and rendered, never archived.
+
+    The witnesses build the motif through the act itself (a span the document
+    does not carry), then read both ends of the seam: the motif must be gone
+    from the reader's flattened map (the act's other motifs legitimately stay
+    there), and the appendix must carry the note with its count. Both
+    assertions are red on the tree before the fix.
+    """
+
+    @staticmethod
+    def _state(act_key: str, degraded: dict) -> dict:
+        return {"restitution_acts_degraded": {act_key: dict(degraded)}}
+
+    @staticmethod
+    def _read_both_ends(state: dict):
+        from argumentation_analysis.reporting.restitution import appendix
+        from argumentation_analysis.reporting.restitution import pipeline_adapter
+
+        return (
+            pipeline_adapter._read_act_degraded(state),
+            appendix._fabrication_notes_section(state),
+        )
+
+    def test_act_one_quote_motif_is_archived_not_rendered(self):
+        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+            build_act1_framing,
+        )
+
+        woven = (
+            "### Le texte\n\n"
+            f"Le locuteur écrit : « {_ALTERED} » puis il conclut.\n\n"
+            "### Les enjeux\n\nCe qui se joue est une décision collective."
+        )
+        result = _run(build_act1_framing(_act_state(), llm_callable=_stub(woven)))
+        motif = result.degraded["act1_quote_fidelity"]
+        reader, notes = self._read_both_ends(
+            self._state("act1_framing", result.degraded)
+        )
+        assert motif.split(" — ")[0] not in " ".join(reader.values()), reader
+        assert any(
+            "act1_quote_fidelity" in n and "1 citation(s)" in n for n in notes
+        ), notes
+        assert any(motif in n for n in notes), notes
+
+    def test_act_two_quote_motif_is_archived_not_rendered(self):
+        from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+            build_act2_narrative,
+        )
+
+        woven = f"Le récit cite : « {_ALTERED} » et poursuit son mouvement."
+        result = _run(build_act2_narrative(_act2_state(), llm_callable=_stub(woven)))
+        motif = result.degraded["act2_quote_fidelity"]
+        reader, notes = self._read_both_ends(
+            self._state("act2_narrative", result.degraded)
+        )
+        assert motif.split(" — ")[0] not in " ".join(reader.values()), reader
+        assert any(
+            "act2_quote_fidelity" in n and "1 citation(s)" in n for n in notes
+        ), notes
+        assert any(motif in n for n in notes), notes
+
+    def test_act_three_quote_motif_is_archived_not_rendered(self):
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            build_act3_conclusion,
+        )
+
+        woven = (
+            "Le propos se conclut sur une invitation, et l'acte la cite : "
+            f"« {_ALTERED} »."
+        )
+        result = _run(build_act3_conclusion(_act3_state(), llm_callable=_stub(woven)))
+        motif = result.degraded["act3_quote_fidelity"]
+        reader, notes = self._read_both_ends(
+            self._state("act3_conclusion", result.degraded)
+        )
+        assert motif.split(" — ")[0] not in " ".join(reader.values()), reader
+        assert any(
+            "act3_quote_fidelity" in n and "1 citation(s)" in n for n in notes
+        ), notes
+        assert any(motif in n for n in notes), notes
+
+    def test_both_twins_carry_the_three_acts_keys(self):
+        from argumentation_analysis.reporting.restitution import appendix
+        from argumentation_analysis.reporting.restitution import pipeline_adapter
+
+        for key in (
+            "act1_quote_fidelity",
+            "act2_quote_fidelity",
+            "act3_quote_fidelity",
+        ):
+            assert key in pipeline_adapter._FABRICATION_NOTE_KEYS, key
+            assert key in appendix._FABRICATION_NOTE_KEYS, key
+        assert (
+            appendix._FABRICATION_NOTE_KEYS == pipeline_adapter._FABRICATION_NOTE_KEYS
+        )

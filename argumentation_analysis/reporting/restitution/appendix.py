@@ -845,6 +845,13 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3884 — same family: the convergence sentence is the reader's (the
         # code grafted it in the act); its motif, counts only, is archived.
         "act2_lens_convergence",
+        # #3902 — same family: the quote-fidelity motif (#3389) says the
+        # pipeline rewrote spans the document does not carry (labels and
+        # counts, never a span); the reader sees the paraphrase, the note is
+        # archived here. One entry per act.
+        "act1_quote_fidelity",
+        "act2_quote_fidelity",
+        "act3_quote_fidelity",
     }
 )
 
