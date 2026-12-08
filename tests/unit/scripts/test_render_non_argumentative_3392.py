@@ -84,11 +84,18 @@ class TestTheReaderGetsAFrenchParagraph:
 
     def test_the_paragraph_cites_the_recorded_metadata_under_reader_labels(self):
         out = _fiche()
-        assert "Le matériel enregistré le décrit ainsi" in out
+        # #3920 ask 1 — this fixture holds NO header element: nothing claims
+        # to be the document's self-description. The registry's fields print
+        # on their own sentence, as the corpus's classification.
+        assert "Le registre du corpus le classe ainsi" in out
+        assert "Le matériel enregistré le décrit ainsi" not in out
         # The recorded kind and venue, under the SAME reader labels the
-        # acts use (#3311) — never the raw state keys.
-        assert "type de discours : « note de service »" in out
-        assert "lieu : « Institution X »" in out
+        # acts use (#3311) — never the raw state keys, and never between
+        # « » (#3920: a registry value is not the document's words).
+        assert "type de discours : note de service" in out
+        assert "lieu : Institution X" in out
+        assert "« note de service »" not in out
+        assert "« Institution X »" not in out
         assert "discourse_type" not in out
         assert "venue :" not in out
 
@@ -116,6 +123,7 @@ class TestTheGapIsNamedNotInvented:
         out = _fiche(state=state)
         assert "n'a pas été lu comme une argumentation" in out
         assert "Le matériel enregistré" not in out
+        assert "Le registre du corpus" not in out
         assert "ce n'est pas un échec" in out
 
     def test_the_inputs_are_not_mutated(self):
@@ -183,7 +191,9 @@ class TestTheHeaderSElementsAreRecordedAndRead:
         recorded value, so a composed event and absent participants read as
         the document's own words — the exact class #3389 exists to close.
         A value goes between « » only if the in-memory document carries it
-        (``normalised_quote_in``); otherwise it prints as a description."""
+        (``normalised_quote_in``); otherwise it prints as a description.
+        #3920: the sentence that describes the document holds these header
+        elements only — the registry's fields have left it."""
         state = dict(_STATE)
         state["source_metadata"] = dict(self._HEADER_META)
         state["raw_text"] = self._HEADER_TEXT
@@ -193,6 +203,12 @@ class TestTheHeaderSElementsAreRecordedAndRead:
         assert "« Rapport sur un sujet inventé »" in line
         assert "« audition" not in line
         assert "« deux rapporteures" not in line
+        # #3920: the registry's kind is the corpus's, and never quoted.
+        registry_line = next(
+            ln for ln in out.splitlines() if "Le registre du corpus" in ln
+        )
+        assert "type de discours : compte rendu" in registry_line
+        assert "« compte rendu »" not in out
 
     def test_the_control_render_stays_byte_identical(self):
         """DoD: a render whose every recorded value the document carries
@@ -201,7 +217,10 @@ class TestTheHeaderSElementsAreRecordedAndRead:
         #3542 ask 1 — the ONE expected string changes: the document's own
         header elements (the event, the participants, the report's title)
         now come before the registry's fields. The values, their quoting
-        and their bytes are unchanged."""
+        and their bytes are unchanged.
+        #3920 — the registry's clause leaves that sentence: the document's
+        own header is unchanged, byte for byte, and the corpus's
+        classification is printed after it, unquoted, on its own line."""
         state = dict(_STATE)
         state["source_metadata"] = dict(self._HEADER_META)
         state["raw_text"] = (
@@ -211,11 +230,15 @@ class TestTheHeaderSElementsAreRecordedAndRead:
         )
         out = _fiche(state=state)
         assert (
+            "Le matériel enregistré le décrit ainsi — "
             "événement : « audition de la commission synthétique » ; "
             "participants : « deux rapporteures fictives » ; "
-            "titre du rapport : « Rapport sur un sujet inventé » ; "
-            "type de discours : « compte rendu »"
+            "titre du rapport : « Rapport sur un sujet inventé »."
         ) in out
+        assert (
+            "Le registre du corpus le classe ainsi — type de discours : compte rendu."
+            in out
+        )
 
     def test_expand_corpus_reads_extract_level_metadata(self, monkeypatch):
         """Born red on main: the per-document record carried only the

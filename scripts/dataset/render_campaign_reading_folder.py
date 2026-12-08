@@ -395,6 +395,47 @@ def notes_section(notes: Dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+#: #3920 ask 3 — below this length a non-argumentative document is QUOTED in
+#: full, so the reader sees what the classification read. The measured case
+#: (c25 panel d0) is a 320-character extract header: the classification rests
+#: on a text a paragraph cannot summarise without inventing, and the whole
+#: text is shorter than the paragraph that would describe it. The bound is
+#: 600 characters — twice the measured case, and still a text a reader reads
+#: in one glance. Above it the notice states facts only and says why: a long
+#: non-argumentative document is quoted nowhere, and pasting it would bury
+#: the classification under the material it refused to analyse.
+NOTICE_QUOTE_MAX_CHARS = 600
+
+#: What closes a sentence, for :func:`text_stops_without_terminator`. PURE
+#: TEXT (#3920 ask 2): no model, no vocabulary list, no language assumption —
+#: a text that ends on one of these characters is not said to be cut.
+_SENTENCE_TERMINATORS = ".!?…"
+
+#: Closing marks a document may carry AFTER the sentence's terminator — « la
+#: décision est prise. » ends on a quote, not on a cut. A closing bracket on
+#: its own is NOT one: a text ending on ``)`` without its sentence's
+#: terminator is a text that stopped.
+_TRAILING_CLOSERS = "»\"'’)]}…"
+
+
+def text_stops_without_terminator(text: Any) -> bool:
+    """#3920 ask 2 — the text's last mark is not a sentence terminator.
+
+    A pure text test: no model, no vocabulary list, no language assumption.
+    The last non-space character is read, after stripping the closing quotes
+    and brackets a closed sentence may carry. An empty text is NOT called a
+    cut — there is nothing to cut. The test cannot know whether the last word
+    is a whole word (a lone digit may be a legitimate ending), so the notice
+    states what it measures — no terminal punctuation — and hedges the cut.
+    """
+    tail = str(text or "").rstrip()
+    while (
+        tail and tail[-1] in _TRAILING_CLOSERS and tail[-1] not in _SENTENCE_TERMINATORS
+    ):
+        tail = tail[:-1].rstrip()
+    return bool(tail) and tail[-1] not in _SENTENCE_TERMINATORS
+
+
 def document_chars(state: Dict[str, Any]) -> int:
     """The document's length, read from the state — ONE measure (#3392).
 
@@ -430,12 +471,31 @@ def render_non_argumentative_reader_paragraph(state: Dict[str, Any], chars: int)
     ``chars`` is the length ``document_chars`` measured — passed in, never
     recomputed here (R1141).
 
-    #3389's rule rides every recorded value (#3408 rework): a value goes
-    between « » ONLY if the in-memory document carries it
-    (``normalised_quote_in``) — « » is a verbatim claim, and the recorded
-    event or participants of a header are often the record's own words
-    about the document, not the document's. An uncarried value prints as
-    what it is, a recorded description, with no quotes around it.
+    #3389's rule rides every HEADER value (#3408 rework): a value goes between
+    « » ONLY if the in-memory document carries it (``normalised_quote_in``) —
+    « » is a verbatim claim, and the recorded event or participants of a
+    header are often the record's own words about the document, not the
+    document's. An uncarried value prints as what it is, a recorded
+    description, with no quotes around it.
+
+    #3920 ask 1 — that sentence claims the document is described by what
+    follows, so it carries the document's OWN header elements ONLY. A registry
+    field is the corpus's bookkeeping, and on c25 panel d0 it named another
+    kind than the document's header does: printed beside them it read as the
+    document contradicting itself. The registry gets its own sentence, which
+    says the CORPUS classifies the document so — and never between « »: the
+    registry's word happens to occur in the text as another word, and quoting
+    it would claim the document said it.
+
+    #3920 ask 2 — a text that ends without a sentence terminator is said to
+    stop without one (``text_stops_without_terminator``: pure text, no model,
+    no vocabulary list). The notice states the measured fact and hedges the
+    cut: pure text cannot tell a whole last word from a half one.
+
+    #3920 ask 3 — below ``NOTICE_QUOTE_MAX_CHARS`` the document is quoted in
+    full, fenced, so the reader sees what the classification read and no
+    markdown the text carries is interpreted. Above the bound the notice says
+    why the text is not reproduced, instead of quoting a wall.
     """
     st = state.get("state") or state
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
@@ -461,14 +521,12 @@ def render_non_argumentative_reader_paragraph(state: Dict[str, Any], chars: int)
     # about, and the registry's fields are the corpus's bookkeeping. The
     # reader must meet the document before the bookkeeping. Each group
     # keeps the record's order; only the two groups are swapped.
+    # #3920 ask 1 — and the two groups are no longer one sentence: the
+    # registry's clauses are the corpus's classification, stated as such.
     header = {
         key: value for key, value in recorded.items() if key in HEADER_METADATA_KEYS
     }
     registry = {key: value for key, value in recorded.items() if key not in header}
-    metadata = {
-        **reader_metadata_view(header),
-        **reader_metadata_view(registry),
-    }
     text = st.get("raw_text") or ""
     subject = f"Ce document de {chars} caractères" if chars else "Ce document"
     parts = [
@@ -476,23 +534,52 @@ def render_non_argumentative_reader_paragraph(state: Dict[str, Any], chars: int)
         "argumentation : l'extraction n'y a identifié aucun argument — "
         "aucune thèse à examiner, aucun raisonnement à suivre."
     ]
-    if metadata:
+    if header:
         elements = [
             (
                 f"{label} : « {value} »"
                 if normalised_quote_in(text, value)
                 else f"{label} : {value}"
             )
-            for label, value in metadata.items()
+            for label, value in reader_metadata_view(header).items()
         ]
         parts.append(
             "Le matériel enregistré le décrit ainsi — " + " ; ".join(elements) + "."
+        )
+    if registry:
+        # The corpus's own words about the document, never its self-description
+        # and never a quote of the text (#3920): a value here is a
+        # classification the corpus holds, printed under its reader label.
+        clauses = [
+            f"{label} : {value}"
+            for label, value in reader_metadata_view(registry).items()
+        ]
+        parts.append(
+            "Le registre du corpus le classe ainsi — " + " ; ".join(clauses) + "."
+        )
+    if text_stops_without_terminator(text):
+        parts.append(
+            "Le texte s'arrête sans ponctuation finale : il est probablement "
+            "coupé. Ce que l'extraction a lu est donc peut-être un fragment — "
+            "l'absence d'argument ne se lit pas comme l'absence d'argument "
+            "dans la pièce entière."
         )
     parts.append(
         "Les phases qui lisent des arguments, des sophismes ou des inférences "
         "ont donc été écartées : la classification est terminale, et ce n'est "
         "pas un échec."
     )
+    if text and len(text) <= NOTICE_QUOTE_MAX_CHARS:
+        parts.append(
+            "Texte intégral du document, tel que l'extraction l'a lu "
+            f"({len(text)} caractères) :\n\n```text\n{text}\n```"
+        )
+    elif text:
+        parts.append(
+            f"Le texte ({len(text)} caractères) n'est pas reproduit ici : "
+            f"au-dessus de {NOTICE_QUOTE_MAX_CHARS} caractères, l'avis décrit "
+            "ce que la classification a lu sans recopier la pièce entière."
+        )
     return "\n\n".join(parts)
 
 
