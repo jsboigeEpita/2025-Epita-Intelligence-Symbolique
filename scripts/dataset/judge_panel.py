@@ -18,7 +18,10 @@ What it refuses, and why (each refusal is a witness in
   be found is DROPPED and COUNTED, never swallowed: that is what makes the
   judge falsifiable ("un item sans citation n'existe pas");
 - a silent fallback when a cost cannot be priced (``#1019`` tri-state: an
-  unpriced arm prints ``unpriced``, never 0.0000 $).
+  unpriced arm prints ``unpriced``, never 0.0000 $);
+- a streamed call priced on half its usage (#3946): a record whose prompt
+  was never counted costs ``None`` — never the output half of a paid call
+  read as a measured figure.
 
 The judge sees the SOURCE DOCUMENT as a third prompt block: an M2 is a claim
 the document contradicts, and without the document the single-pass reading
@@ -1528,6 +1531,33 @@ async def _call_judge_streamed(
     }
 
 
+#: #3946 — the two ways a streamed record under-reports the usage of its call.
+USAGE_PROMPT_ZERO = "prompt_tokens_zero"
+USAGE_ABSENT = "no_usage"
+
+
+def incomplete_stream_usage(record: Mapping[str, Any]) -> Optional[str]:
+    """``None`` when ``record`` reports the tokens its call used, else why it
+    cannot (#3946).
+
+    The token fields decide: an answered call read a prompt, so a prompt of
+    0 tokens is no measurement of one, whatever the completion half says.
+    The usage object only tells the two under-reported ways apart, because
+    they do not say the same thing of the route:
+
+    - ``USAGE_PROMPT_ZERO`` — the object arrived and its prompt half reads 0:
+      the shape the claudish stream had on 08/12;
+    - ``USAGE_ABSENT`` — no object at all: the stream carried none. A failed
+      stream carries none either, and nothing then says what it was billed.
+    """
+    prompt = record.get("prompt_tokens") or 0
+    if prompt > 0:
+        return None
+    if record.get("usage"):
+        return USAGE_PROMPT_ZERO
+    return USAGE_ABSENT
+
+
 async def call_judge(
     endpoint: Dict[str, Any], prompt: str, timeout: int = 600
 ) -> Dict[str, Any]:
@@ -1736,6 +1766,21 @@ def _answered_outside_family(
     return found
 
 
+def _usage_kinds(row: Mapping[str, Any]) -> Tuple[str, ...]:
+    """The ways this row's streamed usage was incomplete (#3946), if any.
+
+    A pass row carries the kind itself; a consensus row carries the kinds its
+    passes met, as a list. Absent on an unstreamed pass — read as measured,
+    which is what that path prices (DoD 3 of #3946 leaves its rows alone).
+    """
+    flag = row.get("usage_incomplete")
+    if not flag:
+        return ()
+    if isinstance(flag, str):
+        return (flag,)
+    return tuple(str(kind) for kind in flag if kind)
+
+
 def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
     lines.append("# Table de verdicts — juge à l'aveugle (#3375)")
@@ -1817,6 +1862,26 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
             "- Appel en flux : chaque réponse a été lue sur un flux et "
             "assemblée ; un flux inachevé est un appel échoué (#3942)"
         )
+    # #3946 — a streamed usage that arrived incomplete: the cost of those
+    # documents is not measured, and the two ways are not one fact (an object
+    # whose prompt half reads 0 is a shape the route had; no object at all
+    # also covers a failed stream, whose bill nothing reports). Named per
+    # document, like every other header fact the table carries.
+    unmeasured: Dict[str, List[str]] = {}
+    for row in rows:
+        for kind in _usage_kinds(row):
+            unmeasured.setdefault(kind, []).append(str(row["opaque_id"]))
+    for kind, label in (
+        (USAGE_PROMPT_ZERO, "objet d'usage arrivé avec `prompt_tokens` à 0"),
+        (USAGE_ABSENT, "aucun objet d'usage sur le flux"),
+    ):
+        if unmeasured.get(kind):
+            doc_ids = sorted(unmeasured[kind])
+            lines.append(
+                f"- **Coût du juge non mesuré** (#3946) — {label} : "
+                f"{len(doc_ids)} document(s) : "
+                + ", ".join(f"`{doc_id}`" for doc_id in doc_ids)
+            )
     if failover_models:
         lines.append(
             "- Failover : l'en-tête de route `"
@@ -2140,7 +2205,21 @@ def _append_body(
     judge_total = sum(row.get("judge_cost") or 0 for row in rows)
     lines.append(f"- pipeline : **{pipeline_total:.4f} $**")
     lines.append(f"- zero-shot : **{zeroshot_total:.4f} $**")
-    lines.append(f"- juge (mesuré, tokens rapportés) : **{judge_total:.4f} $**")
+    # #3946 — a document whose streamed usage was under-reported costs
+    # ``None`` and silently left the sum: the figure then read as measured
+    # while a document was missing from it. The line says what it covers in
+    # the same breath as the figure, so a reader cannot take the under-read
+    # for the pass's cost.
+    measured = [row for row in rows if not _usage_kinds(row)]
+    out_of_sum = len(rows) - len(measured)
+    judge_line = f"- juge (mesuré, tokens rapportés) : **{judge_total:.4f} $**"
+    if out_of_sum:
+        judge_line += (
+            f" — sur {len(measured)} document(s) mesuré(s) ; "
+            f"**{out_of_sum} document(s) hors de cette somme** : usage du flux "
+            "incomplet, coût non mesuré (#3946)"
+        )
+    lines.append(judge_line)
     lines.append("")
     for state in STATES:
         in_state = [
@@ -2683,6 +2762,9 @@ def consensus_row(
     reported = Counter(labels).most_common(1)[0][0] if labels else ""
     state = state_from_votes(votes)
     judge_costs = [row.get("judge_cost") for row in rows]
+    # #3946 — the cases this document's passes met, so a consensus table's
+    # header and total say what its cost leaves out, like a pass's do.
+    usage_kinds = sorted({kind for row in rows for kind in _usage_kinds(row)})
     return {
         "opaque_id": first["opaque_id"],
         "positions": first.get("positions"),
@@ -2732,6 +2814,7 @@ def consensus_row(
             )
             for kind in judge_failover.REFUSAL_KINDS
         },
+        "usage_incomplete": usage_kinds,
         "judge_cost": (
             round(sum(judge_costs), 6)
             if all(cost is not None for cost in judge_costs)
@@ -2746,6 +2829,8 @@ def consensus_row(
             "fragile": state != "UNPARSED" and votes_are_fragile(votes),
             "pass_states": [str(row.get("state")) for row in rows],
             "dropped_per_pass": [len(row.get("dropped") or []) for row in rows],
+            # #3946 — per pass, aligned with ``sources``.
+            "usage_incomplete_per_pass": [row.get("usage_incomplete") for row in rows],
         },
     }
 
@@ -3499,10 +3584,21 @@ async def run(
         row["answer"] = record.get("answer")
         from argumentation_analysis.services.model_prices import price_tokens
 
-        observed = price_tokens(
-            args.judge_model,
-            record.get("prompt_tokens", 0) or 0,
-            record.get("completion_tokens", 0) or 0,
+        # #3946 — a streamed call under-reports its usage two ways (its usage
+        # object's prompt half reads 0, or no object arrives at all). Priced
+        # as reported, the row read the output half of a paid call — a
+        # near-zero figure the table presented as measured. Such a record
+        # costs None (#1019: not measured, never 0) and its row says which
+        # way it was. The unstreamed path prices what it always priced.
+        incomplete = incomplete_stream_usage(record) if args.judge_stream else None
+        observed = (
+            None
+            if incomplete is not None
+            else price_tokens(
+                args.judge_model,
+                record.get("prompt_tokens", 0) or 0,
+                record.get("completion_tokens", 0) or 0,
+            )
         )
         # #3497 — the batch route bills input and output at half the
         # synchronous price; the table's number is what the pass costs.
@@ -3511,6 +3607,11 @@ async def run(
         if observed is not None and batch_route:
             observed *= ANTHROPIC_BATCH_FACTOR
         row["judge_cost"] = round(observed, 6) if observed is not None else None
+        if args.judge_stream:
+            # #3946 — on every streamed row, ``None`` meaning measured: a
+            # reader of a record then tells "checked, whole" from a pass that
+            # never recorded it (unstreamed, or earlier than #3946).
+            row["usage_incomplete"] = incomplete
         rows.append(row)
         (args.out_dir / f"{doc_id}.json").write_text(
             json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8"
