@@ -109,7 +109,7 @@ name column here would map each index to its source (CLAUDE.md privacy rules 4 a
 
 | Name | Model | Cost | Role |
 |------|-------|------|------|
-| default | gpt-5.6-luna | ~$0.01/call | Production |
+| default | gpt-6-luna | not priced in this table (#3934) | Production |
 | qwen-local | qwen3.5-35b-a3b | Free | Calibration |
 | openrouter | Claude Sonnet | Variable | SOTA |
 

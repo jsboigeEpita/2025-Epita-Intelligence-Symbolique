@@ -10,11 +10,13 @@ cassette drift.
 
 The cache keys hash the model id verbatim (`compute_raw_cache_key`, `compute_cache_key`).
 A `.env` that sets `OPENROUTER_API_KEY` + `OPENROUTER_BASE_URL` takes the `use_openrouter`
-branch (`llm_service.py`), which rewrites the model to its provider slug:
-`gpt-5-mini` → `openai/gpt-5.6-luna`. CI has no `.env`, resolves the bare `gpt-5.6-luna`,
-and therefore hashes a different key for the same request. Measured (#3411): one request
-hashes to `b7a81cc8…` on the seat (absent from the store) and `91192b98…` with the prefix
-stripped (present).
+branch (`llm_service.py`), which rewrites the model to its provider slug. Under the previous
+default that read `gpt-5-mini` → `openai/gpt-5.6-luna`, with CI resolving the bare
+`gpt-5.6-luna`; under the current default the same mechanism hashes `openai/gpt-6-luna` on the
+seat against the bare `gpt-6-luna` in CI — a different key for the same request. The measured
+case below (#3411) is the previous default's, not re-measured under `gpt-6-luna` (#3934): one
+request hashes to `b7a81cc8…` on the seat (absent from the store) and `91192b98…` with the
+prefix stripped (present).
 
 Since #3679 the band is on another route: the named Anthropic route
 (`ANTHROPIC_CHAT_MODEL_ID=claude-haiku-5-5`), where the model id hashed is that one, verbatim.
