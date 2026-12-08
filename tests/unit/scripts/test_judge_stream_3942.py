@@ -341,6 +341,7 @@ class TestTheRecord:
         assert record["answer"] == answer
         assert record["answered_model"] == "glm-5.4"
         assert record["failover_models"] == []
+        assert record["stream_served_models"] == []
         assert record["stop_reason"] == "stop"
         assert record["completion_tokens"] == 75
         assert record["stream_foreign_lines"] == 5
@@ -388,12 +389,40 @@ class TestTheRecord:
             ),
         )
         assert record["answered_model"] == "glm-5.4"
-        assert record["failover_models"] == ["glm-5.3"]
+        # The header named it, not a notice: it is kept apart (#3943 review).
+        assert record["failover_models"] == []
+        assert record["stream_served_models"] == ["glm-5.3"]
         verdict = judge_failover.assess(
             record, PIPELINE_MODEL, strict_model=SERIES_JUDGE
         )
         assert verdict["refused"] is not None
         assert verdict["refused_kind"] == judge_failover.REFUSED_FOR_STRICT
+        assert verdict["stream_models"] == ["glm-5.3"]
+
+    def test_a_swap_in_the_middle_of_the_stream_is_refused_under_strict(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # No header at all: only the chunks name the second model. The fold
+        # names both (TestTheFold); this pins the seam through the record and
+        # ``assess`` to the refusal.
+        lines = [
+            _chunk("glm-5.4", content="Blue"),
+            _chunk("k3.1-pro", content="."),
+            _chunk("k3.1-pro", finish="stop"),
+        ]
+        record = _call(monkeypatch, _StreamResponse(lines))
+        assert record["status_code"] == 200
+        assert record["answered_model"] == "glm-5.4"
+        assert record["stream_served_models"] == ["k3.1-pro"]
+        verdict = judge_failover.assess(
+            record, PIPELINE_MODEL, strict_model=SERIES_JUDGE
+        )
+        # Kimi's family is not established here, so the model rule refuses it
+        # before the strict one would: either way the record is not counted,
+        # and the reason names the model the stream swapped in.
+        assert verdict["refused"] is not None
+        assert "k3.1-pro" in verdict["refused"]
+        assert verdict["stream_models"] == ["k3.1-pro"]
 
     def test_an_error_object_is_a_failed_call(
         self, monkeypatch: pytest.MonkeyPatch
@@ -488,6 +517,38 @@ class TestThePass:
         assert "--judge-stream" in meta["command"]
         assert "Appel en flux" in table
         assert all(row["stream_foreign_lines"] == 5 for row in rows)
+
+    def test_a_substitution_the_stream_named_is_not_put_on_the_notice(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # #3943 review, point 2 — on a stream the notice header is absent by
+        # construction. A model the chunks or the served-model header named
+        # is attributed to the stream, never to ``x-claudish-failover-notice``.
+        class _SwappedJudge(_RecordingJudge):
+            async def __call__(
+                self, endpoint: Dict[str, Any], prompt: str, timeout: int = 600
+            ) -> Dict[str, Any]:
+                record = await super().__call__(endpoint, prompt, timeout)
+                record["failover_models"] = []
+                record["stream_served_models"] = ["k3.1-pro"]
+                return record
+
+        _open_route(monkeypatch)
+        world = _with_panel_file(make_world(tmp_path))
+        judge = _SwappedJudge()
+        argv = _argv(
+            world, judge_model=SERIES_JUDGE, extra=("--strict-judge", "--judge-stream")
+        )
+        asyncio.run(jp.run(argv, judge_call=judge))
+
+        table = (world["out"] / "TABLE.md").read_text(encoding="utf-8")
+        rows = [jp.load_json(world["out"] / f"{doc}.json") for doc in PANEL]
+        assert "Substitution lue sur le flux" in table
+        assert "`k3.1-pro`" in table
+        assert "a signalé une substitution" not in table
+        assert all(row["stream_served_models"] == ["k3.1-pro"] for row in rows)
+        assert all(row["failover_models"] == [] for row in rows)
+        assert all(row["failover_refused"] for row in rows)
 
     def test_without_the_option_the_pass_says_nothing_of_a_stream(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch

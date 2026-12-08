@@ -1486,14 +1486,16 @@ async def _call_judge_streamed(
     served_models = list(folded["models"])
     if served and str(served) not in served_models:
         served_models.append(str(served))
-    # The provider's own model first; any other model the chunks or the route
-    # header name rides with the notice's, so the family and strict rules
-    # read every model that served (``judge_failover.assess``).
+    # The provider's own model first. Any other model the chunks or the
+    # served-model header name is kept apart from the notice's: the family and
+    # strict rules read both (``judge_failover.assess``), and the table says
+    # which source named it — on a stream the notice is absent by
+    # construction, so a substitution it never signalled is not put on it.
     answered = served_models[0] if served_models else None
     failover_models = list(judge_failover.named_models(notice))
-    for model in served_models[1:]:
-        if model not in failover_models:
-            failover_models.append(model)
+    stream_served_models = [
+        model for model in served_models[1:] if model not in failover_models
+    ]
     failure: Optional[str] = None
     if folded["error"] is not None:
         failure = f"stream error (#3942): {str(folded['error'])[:400]}"
@@ -1520,6 +1522,7 @@ async def _call_judge_streamed(
         "failover_notice": notice,
         "failover_notice_problem": notice_problem,
         "failover_models": failover_models,
+        "stream_served_models": stream_served_models,
         "stop_reason": folded["finish_reason"],
         "stream_foreign_lines": folded["foreign_lines"],
     }
@@ -1820,6 +1823,19 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
             + judge_failover.NOTICE_HEADER
             + "` a signalé une substitution — modèle(s) nommé(s) : "
             + ", ".join(f"`{model}`" for model in failover_models)
+        )
+    # #3942 — a streamed call carries no notice: a substitution is read in the
+    # chunks' ``model`` or in the served-model header, and the line says so.
+    stream_served = sorted(
+        {model for row in rows for model in (row.get("stream_served_models") or [])}
+    )
+    if stream_served:
+        lines.append(
+            "- Substitution lue sur le flux : les fragments ou l'en-tête `"
+            + SERVED_MODEL_HEADER
+            + "` nomment un autre modèle que celui du fournisseur — "
+            + ", ".join(f"`{model}`" for model in stream_served)
+            + " (#3942)"
         )
     if nameless:
         lines.append(
@@ -2699,6 +2715,10 @@ def consensus_row(
         "failover_models": sorted(
             {model for row in rows for model in (row.get("failover_models") or [])}
         ),
+        # #3942 — the substitutions a streamed pass read in the stream itself.
+        "stream_served_models": sorted(
+            {model for row in rows for model in (row.get("stream_served_models") or [])}
+        ),
         "failover_refused": sorted(
             {row["opaque_id"] for row in rows if row.get("failover_refused")}
         ),
@@ -3458,6 +3478,9 @@ async def run(
         row["failover_notice"] = record.get("failover_notice")
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])
+        # #3942 — the models a streamed call's chunks or served-model header
+        # named beside the provider's own; empty on an unstreamed call.
+        row["stream_served_models"] = list(failover["stream_models"])
         row["failover_refused"] = failover["refused"]
         # #3859 — which rule refused, so the reader is told the model's or
         # the notice's, and the two are not read as one.
