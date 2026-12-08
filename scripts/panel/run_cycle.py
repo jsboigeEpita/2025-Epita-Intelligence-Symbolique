@@ -91,6 +91,7 @@ if __package__ in (None, ""):
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import trace_items  # noqa: E402
 
 PASS_PREFIX = "judge_panel_3375"
 PIPELINE_RECORD = "pipeline.json"
@@ -425,7 +426,12 @@ def trace_step(
     """#3938: ``earlier`` names the families an earlier invocation of the same
     cycle judged (:func:`earlier_families`); they are read with the current
     ones, so a family judged in its own ``--stage judges`` invocation does not
-    narrow the cycle's trace."""
+    narrow the cycle's trace.
+
+    ``--refuse-holds`` is the runner's mode of the tracer's own guard: a trace
+    that lacks a family the recorded one names is written beside the record
+    and exits ``trace_items.EXIT_HELD``, so the cycle stops instead of
+    finishing green over a narrower trace."""
     argv = [
         cfg.python,
         "scripts/panel/trace_items.py",
@@ -438,7 +444,7 @@ def trace_step(
         str(cfg.consensus_dir(Judge(name=name, model=""), cfg.passes))
         for name in earlier
     ]
-    argv += ["--out", str(cfg.cycle_dir / "trace.jsonl")]
+    argv += ["--out", str(cfg.cycle_dir / "trace.jsonl"), "--refuse-holds"]
     return Step(name="trace", argv=argv, log=cfg.logs_dir / "trace.log")
 
 
@@ -1429,6 +1435,15 @@ def run_cycle(
         trace_families = [judge.name for judge in judged] + list(earlier)
         summary["trace"] = {"rc": rc, "families": trace_families}
         status.event("trace", **summary["trace"])
+        # #3938: a trace that lacks a family the recorded one names never
+        # replaces it — the tracer keeps the record, writes this one beside
+        # and holds. The cycle stops there rather than finishing green over a
+        # trace that lost a family, as it does on a held condition-2 reading.
+        if rc == trace_items.EXIT_HELD:
+            return finish(
+                f"trace held the cycle (rc {rc}) — see {cfg.logs_dir / 'trace.log'}",
+                EXIT_STOPPED,
+            )
         # #3543: the condition-2 reading is part of the cycle — a refusal
         # (unproven provenance, reused directories, series break) stops the
         # cycle stopped-loud, never a green finish over an unread counter.
