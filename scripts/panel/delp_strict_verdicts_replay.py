@@ -37,14 +37,19 @@ and is written only where git cannot track it.
 
 Labels (#3910)
 -------------
-With ``--panel-file`` a label is the document's PANEL POSITION — ``d0``,
-``d1``, … — the convention the cycle's verdict tables are written in.
-Without one the ids come in sorted file order, which is another order: those
-labels are ``s<N>``, a form no reader takes for a panel position. A document
-the panel does not list keeps the ``s<N>`` form: an instrument never invents
-a position for it. Lines are printed by label, the panel's documents first.
-Several directories are each labelled on their own, and a line ``== <path>``
-opens the lines of each.
+A label comes from the one father, ``scripts/panel/_common.doc_labels``. With
+``--panel-file``, or when the cycle recorded its panel, a label is the
+document's PANEL POSITION — ``d0``, ``d1``, … — the convention the cycle's
+verdict tables are written in. Without a panel the ids come in sorted file
+order, which is another order: those labels are ``s<N>``, a form no reader
+takes for a panel position. A document the panel does not list keeps the
+``s<N>`` form: an instrument never invents a position for it. The line
+``labels:`` says which of the two orders the labels follow, and from which
+panel file.
+
+Lines are printed by label, the panel's documents first. Several directories
+are each labelled on their own, and a line ``== <path>`` opens the lines of
+each. A label maps to no document outside this seat.
 
 Usage::
 
@@ -61,23 +66,12 @@ certified as the run's).
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
-from typing import (
-    Any,
-    Callable,
-    Dict,
-    Iterator,
-    List,
-    Mapping,
-    Optional,
-    Sequence,
-    Tuple,
-)
+from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -100,19 +94,18 @@ from argumentation_analysis.reporting.restitution import (  # noqa: E402
 # The refusals and the header of the panel instruments (#2353), and the ONE
 # rule that labels a document (#3910), so two instruments cannot name one
 # document by two positions.
+from scripts.panel import _common  # noqa: E402
 from scripts.panel._common import (  # noqa: E402
     OutputRefused,
-    doc_labels,
     ensure_gitignored,
-    read_panel,
     render_provenance,
 )
-from scripts.panel.delp_derivation_census import state_files  # noqa: E402
+
+# One definition of "which files are states" (#2353), so two replays over one
+# directory never disagree on the panel; the document id travels with the state.
+from scripts.panel.delp_derivation_census import load_named_states  # noqa: E402
 
 EXIT_OK, EXIT_NO_STATES, EXIT_CONTROL = 0, 2, 3
-
-#: The name a cycle directory gives its states; the rest of the stem is the id.
-_STATE_PREFIX = "state_full_"
 
 #: The answers that decide something. ``UNKNOWN`` decides nothing.
 _DECIDED = ("YES", "NO", "UNDECIDED")
@@ -308,40 +301,11 @@ def write_sheet(path: Path, rows: List[str]) -> str:
     return f"sheet written: {path} ({len(rows)} rows)"
 
 
-def load_documents(
-    directories: Sequence[Path],
-) -> Iterator[Tuple[str, Dict[str, Any]]]:
-    """``(id, state)`` for every state the directories hold, in file order.
-
-    The file set is the derivation census's (``state_files``), so two replays
-    over one directory read the same states; the id is the one the file
-    names. An unreadable file is named and skipped, as the census does.
-    """
-    for directory in directories:
-        for path in state_files(directory):
-            try:
-                raw = json.loads(path.read_text(encoding="utf-8"))
-            except (OSError, ValueError) as exc:
-                print(f"unreadable state {path.name}: {type(exc).__name__}")
-                continue
-            if isinstance(raw, dict):
-                stem = path.stem
-                yield (
-                    (
-                        stem[len(_STATE_PREFIX) :]
-                        if stem.startswith(_STATE_PREFIX)
-                        else stem
-                    ),
-                    raw,
-                )
-
-
-def reading_order(
-    labels: Mapping[str, str],
-) -> Callable[[Tuple[str, Any]], Tuple[str, int]]:
+def reading_order(row: Tuple[str, str, Any]) -> Tuple[str, int]:
     """The sort key that prints a directory by label: the panel's documents in
     the panel's order (``d``) come before the ones it does not list (``s``)."""
-    return lambda item: (labels[item[0]][0], int(labels[item[0]][1:]))
+    label = row[0]
+    return label[0], int(label[1:])
 
 
 def main(argv: List[str] | None = None) -> int:
@@ -368,25 +332,19 @@ def main(argv: List[str] | None = None) -> int:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
     try:
-        panel = read_panel(args.panel_file)
+        panel, panel_file = _common.resolve_panel(directories[0], args.panel_file)
     except ValueError as exc:
         print(f"panel file refused: {exc}")
         return EXIT_NO_STATES
-    per_directory = [list(load_documents([path])) for path in directories]
+    per_directory = [list(load_named_states([path])) for path in directories]
     loaded = sum(len(items) for items in per_directory)
     print(
         render_provenance(Path(__file__), shown, directories=directories, loaded=loaded)
     )
+    print(_common.labels_note(panel_file))
     if not loaded:
         print("no state file loaded - this is not a zero, it is no measure")
         return EXIT_NO_STATES
-    if panel is not None:
-        print("labels: d<N> = position in the panel file")
-    else:
-        print(
-            "labels: s<N> = sorted state-file order (no --panel-file given) — "
-            "not a panel position"
-        )
     inert = filter_is_inert_without_program()
     print(f"control: filter inert without a program={inert}")
 
@@ -410,9 +368,9 @@ def main(argv: List[str] | None = None) -> int:
             continue
         if len(directories) > 1:
             print(f"== {directory}")
-        labels = doc_labels([doc for doc, _ in documents], panel)
-        for doc, raw in sorted(documents, key=reading_order(labels)):
-            label = labels[doc]
+        for label, _doc, raw in sorted(
+            _common.labelled(documents, panel), key=reading_order
+        ):
             verdicts = verdict_counts(raw)
             agree = leaves_agree(raw)
             leaves_failed += not agree

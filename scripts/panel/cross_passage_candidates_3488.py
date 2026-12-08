@@ -2,8 +2,9 @@
 """#3488 (item 113) — the pairs the cross-passage check had in front of it.
 
 Reads recorded states, makes no LLM call, prints counts and opaque labels
-only. A document is labelled ``d<N>`` by its position in the directory; the
-label maps to no document outside this seat. The output opens with its
+only. Label: ``_common.doc_labels`` (#3910) — ``d<N>`` is the document's position in the panel file when ``--panel-file`` is given or the cycle recorded one, ``s<N>`` sorted state-file order otherwise. The ``labels:`` line names the
+panel file; one that cannot be read is refused, exit ``2``. The label maps to
+no document outside this seat. The output opens with its
 provenance (#2353): which code, which command, how many states.
 
 The item's third ask, in full: *re-read on the c23a states how many documents
@@ -28,7 +29,7 @@ import argparse
 import hashlib
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -39,11 +40,12 @@ from argumentation_analysis.agents.core.reading.cross_passage import (  # noqa: 
     _positioned_pairs,
     _slot_entries,
 )
+from scripts.panel import _common  # noqa: E402
 from scripts.panel.delp_derivation_census import (  # noqa: E402
     EXIT_NO_STATES,
     EXIT_OK,
     _git,
-    load_states,
+    load_named_states,
 )
 
 
@@ -139,6 +141,12 @@ def provenance(argv: List[str], directories: List[Path], loaded: int) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", nargs="+", help="directories of recorded states")
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     args = parser.parse_args(argv)
     directories = [Path(item) for item in args.states]
     shown: List[str] = list(sys.argv[1:]) if argv is None else list(argv)
@@ -147,13 +155,21 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
 
-    loaded: List[Dict[str, Any]] = list(load_states(directories))
+    try:
+        panel, panel_file = _common.resolve_panel(directories[0], args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATES
+    loaded: List[Tuple[str, Dict[str, Any]]] = list(load_named_states(directories))
     print(provenance(shown, directories, len(loaded)))
+    print(_common.labels_note(panel_file))
     if not loaded:
         print("no state file loaded - this is not a zero, it is no measure")
         return EXIT_NO_STATES
 
-    rows = [per_document(raw, f"d{index}") for index, raw in enumerate(loaded)]
+    rows = [
+        per_document(raw, label) for label, _doc, raw in _common.labelled(loaded, panel)
+    ]
     for row in rows:
         print(render(row))
     for line in totals(rows):

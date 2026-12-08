@@ -2,8 +2,9 @@
 """#3560 (item 103) — the free census of the formal findings the writer did not count.
 
 Reads recorded states, makes no LLM call, prints counts and the repository's
-own frame labels only. A document is labelled ``d<N>`` by its position in the
-directory: the label maps to no document outside this seat. The output opens
+own frame labels only. Label: ``_common.doc_labels`` (#3910) — ``d<N>`` is the document's position in the panel file when ``--panel-file`` is given or the cycle recorded one, ``s<N>`` sorted state-file order otherwise. The ``labels:`` line names the
+panel file; one that cannot be read is refused, exit ``2``. The label maps
+to no document outside this seat. The output opens
 with its provenance (#2353): which code, which command, how many states — so
 that two replays from two seats can be compared, or seen not to compare.
 
@@ -41,7 +42,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Mapping, Sequence
+from typing import Any, Dict, List, Mapping, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -49,6 +50,9 @@ if str(ROOT) not in sys.path:
 
 from scripts.panel._common import (  # noqa: E402
     docs_in,
+    labelled,
+    labels_note,
+    resolve_panel,
     load_state,
     render_provenance,
 )
@@ -125,6 +129,12 @@ def per_state(measures: Mapping[str, Any], label: str) -> str:
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", nargs="+", help="directories of recorded states")
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     args = parser.parse_args(argv)
     directories = [Path(item) for item in args.states]
     shown: List[str] = list(sys.argv[1:]) if argv is None else list(argv)
@@ -133,15 +143,19 @@ def main(argv: List[str] | None = None) -> int:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
 
-    measured: List[Dict[str, Any]] = []
-    label = 0
+    try:
+        panel, panel_file = resolve_panel(directories[0], args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATES
+    named: List[Tuple[str, Dict[str, Any]]] = []
     for directory in directories:
         for doc in docs_in(directory):
             raw = load_state(directory, doc)
             if not isinstance(raw, dict):
                 continue
-            measured.append(measure(raw))
-            label += 1
+            named.append((doc, measure(raw)))
+    measured = [payload for _doc, payload in named]
 
     print(
         render_provenance(
@@ -151,12 +165,13 @@ def main(argv: List[str] | None = None) -> int:
             loaded=len(measured),
         )
     )
+    print(labels_note(panel_file))
     if not measured:
         print("no state file loaded - this is not a zero, it is no measure")
         return EXIT_NO_STATES
 
-    for index, one in enumerate(measured):
-        print(per_state(one, f"d{index}"))
+    for label, _doc, one in labelled(named, panel):
+        print(per_state(one, label))
 
     living = [one for one in measured if one["has_act"]]
     findings = sum(one["findings"] for one in measured)

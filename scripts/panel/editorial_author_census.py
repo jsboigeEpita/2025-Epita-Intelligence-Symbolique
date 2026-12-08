@@ -28,9 +28,10 @@ production code (`core.fallacy_attribution.unit_editorial_note`, which reads
 It also prints, for the ``outside`` records, what the door would store
 instead: the unit's provenance author, or ``absent``. No text, no document id,
 no corpus word is printed — labels and counts only; a document is labelled by
-`scripts.panel._common.doc_labels` (#3910), i.e. its panel position with
-``--panel-file``, and ``s<N>`` (an explicit non-panel form) without one.
-Zero model call, no JVM, no network.
+`scripts.panel._common.doc_labels` (#3910), i.e. its panel position in the
+panel file ``--panel-file`` names, else the one the first directory's cycle
+recorded (`resolve_panel`), and ``s<N>`` (an explicit non-panel form) without
+one — the ``labels:`` line says which. Zero model call, no JVM, no network.
 
 Usage::
 
@@ -38,7 +39,8 @@ Usage::
     python scripts/panel/editorial_author_census.py <states-dir> --panel-file <panel.txt>
 
 Exit codes: ``0`` the census was read; ``2`` no state file was loaded, or the
-panel file given is missing/empty — which is no measure at all, not a zero.
+panel file (given or recorded) cannot be read — which is no measure at all, not
+a zero.
 """
 
 from __future__ import annotations
@@ -63,9 +65,10 @@ from argumentation_analysis.core.fallacy_attribution import (  # noqa: E402
 from scripts.panel._common import (  # noqa: E402
     doc_labels,
     docs_in,
+    labels_note,
     load_state,
-    read_panel,
     render_provenance,
+    resolve_panel,
 )
 
 EXIT_OK = 0
@@ -156,7 +159,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--panel-file",
         default="",
-        help="the cycle's panel file: labels become the panel positions (d<N>)",
+        help=(
+            "the panel's ids, one per line: a label is then the panel position "
+            "(d<N>); without one, the panel the first directory's cycle recorded"
+        ),
     )
     args = parser.parse_args(argv)
     directories = [Path(item) for item in args.states]
@@ -165,16 +171,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     if missing:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
-    panel: Optional[List[str]] = None
-    if args.panel_file:
-        try:
-            panel = read_panel(Path(args.panel_file))
-        except ValueError as exc:
-            print(f"the panel file is refused ({exc}) — no label, no measure")
-            return EXIT_NO_STATES
-        if not panel:
-            print("the panel file given is missing or empty — no label, no measure")
-            return EXIT_NO_STATES
+    explicit = Path(args.panel_file) if args.panel_file else None
+    try:
+        panel, panel_file = resolve_panel(directories[0], explicit)
+    except ValueError as exc:
+        print(f"the panel file is refused ({exc}) — no label, no measure")
+        return EXIT_NO_STATES
+    print(labels_note(panel_file))
 
     measured: List[Dict[str, Any]] = []
     for directory in directories:

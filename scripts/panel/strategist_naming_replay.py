@@ -21,8 +21,11 @@ row per flip with the sentence that produced the offset, and it is refused
 outside a gitignored path — corpus text never reaches a tracked file (#2168,
 #2353).
 
-Labels are the panel's own positions (``d<N>``) when ``--panel-file`` is given,
-``s<N>`` otherwise (#3910). Exit 0 on a completed replay, 2 when no state was
+Labels are the panel's own positions (``d<N>``) — ``--panel-file``, or by
+default the panel the cycle recorded — and ``s<N>`` without one (#3910); each
+directory is labelled on its own behind its ``== <path>`` line. The
+``labels:`` line names the panel file; one that cannot be read is refused
+(exit ``2``). Exit 0 on a completed replay, 2 when no state was
 loaded — a zero over no state is not a measurement.
 """
 
@@ -42,9 +45,10 @@ from scripts.panel._common import (  # noqa: E402
     doc_labels,
     docs_in,
     ensure_gitignored,
+    labels_note,
     load_state,
-    read_panel,
     render_provenance,
+    resolve_panel,
 )
 
 from argumentation_analysis.agents.core.context import (
@@ -227,7 +231,11 @@ def _cause_line(causes: Dict[str, int]) -> str:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("states", nargs="+", help="cycle states directories")
-    parser.add_argument("--panel-file", default=None)
+    parser.add_argument(
+        "--panel-file",
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     parser.add_argument(
         "--sheet",
         default=None,
@@ -236,7 +244,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     directories = [Path(item) for item in args.states]
-    panel = read_panel(Path(args.panel_file) if args.panel_file else None)
+    try:
+        panel, panel_file = resolve_panel(directories[0], args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return 2
     sheet_rows: List[str] = []
     loaded = 0
     total_players = 0
@@ -303,6 +315,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             loaded=loaded,
         )
     )
+    print(labels_note(panel_file))
     if args.sheet and sheet_rows:
         sheet_path = Path(args.sheet)
         ensure_gitignored(sheet_path, REPO_ROOT)

@@ -410,6 +410,34 @@ The tracer's stage is the measure; the model's class is a reading of it.
 `RENDERED_UNSEEN` and `JUDGE_WRONG` are not pipeline defects and open no
 issue.
 
+### One label, one document (#3910)
+
+« `d<N>` » is a document's **panel position** — its line in
+`panel_v1/panel.txt`, the convention the verdict tables are written in. Every
+free instrument that prints a `d<N>` label takes it from one father,
+`_common.doc_labels`, and accepts `--panel-file`; when the states directory
+belongs to a cycle, the cycle's own panel is the default (`cycle.json`
+records `panel_file`). Each of them prints a `labels:` line that says which
+order its labels follow and names the panel file they come from — under
+another panel the same `d<N>` is another document.
+
+- **No panel** (none given, none recorded, or the recorded one is absent on
+  the seat): the labels are `s<N>`, sorted state-file order. The two orders
+  differ on the current panel, and an `s<N>` is never read as a panel
+  position. A document the panel does not list keeps the `s<N>` form.
+- **A panel file that cannot be read** — missing, or holding no id — is
+  named and refuses the run (exit `2`): file-order labels under a panel that
+  was asked for would put another document behind the same label.
+- **Several states directories**: an instrument either reads them into one
+  list — a second reading of a document is then `s<N>` — or labels each
+  directory on its own behind its own header line (`== <path>`, `--- <path>`
+  or `=== <name>`). The instrument's row in
+  [`RENDER_REPRODUCIBILITY.md`](RENDER_REPRODUCIBILITY.md) says which.
+
+`tests/unit/scripts/panel/test_panel_labels_3910.py` censuses the
+instruments that build a `d<N>` of their own: a new one reddens until it
+takes the father's label or is exempted with its reason.
+
 ## 6. From classes to the next batch
 
 One issue per class, never one per item, with the class's count and stage in
