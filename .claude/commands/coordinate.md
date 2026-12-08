@@ -291,13 +291,16 @@ registre suivi `argumentation_analysis/evaluation/lens_credit_ledger.json` reço
 et créditée par aucune passe est un défaut d'**orchestration** : il se classe sous l'Epic #3882,
 jamais comme un défaut de la lentille. Le panel se juge par **deux familles**, sinon la
 condition 2 n'est pas mesurable : l6 (`gpt-6-luna`) et g5 (`gc@glm-5.4`, spec
-`g5=gc@glm-5.4,strict,serial,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4` : un
+`g5=gc@glm-5.4,strict,serial,stream,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4` : un
 juge qui raisonne compte son raisonnement dans sa sortie, #3887). z2 (`deepseek-v4-pro`) a jugé
 jusqu'à c25 ; le user l'a retiré le 07/12 (#3929) : plus aucun appel. Les deux juges de série
 portent `strict` : un enregistrement servi par un autre modèle que celui demandé est refusé et
 la passe rejouée — sur cette route, `glm-5.3` a déjà été servi sous `deepseek-flash` sans notice.
 g5 porte `serial` (une passe à la fois : le hub refuse les appels simultanés, code 1302) ; arrêt à
 la première série de refus 1302 ou au mur « 5 hour ».
+g5 porte aussi `stream` (#3942) : le relais du sidecar abandonne les en-têtes d'une réponse non
+streamée à 360 s. Avant une passe g5, un appel streamé d'un mot : servi par autre chose que
+`glm-5.4`, le plan est épuisé et la passe attend.
 
 ## Phase 5b — Auditer la distillation CoursIA
 

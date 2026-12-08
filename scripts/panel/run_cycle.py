@@ -129,6 +129,10 @@ class Judge:
     # #3929 — passes one at a time: a route that refuses concurrent calls
     # (the claudish hub's z.ai models answer 1302) is never given two.
     serial: bool = False
+    # #3942 — the judge reads its answer on a stream (judge_panel
+    # ``--judge-stream``): the claudish relay gives up on an unstreamed
+    # answer's headers after 360 s, and a reasoning judge takes longer.
+    stream: bool = False
 
 
 @dataclass(frozen=True)
@@ -146,17 +150,18 @@ Runner = Callable[[Step], int]
 
 
 def parse_judge(spec: str) -> Judge:
-    """``NAME=MODEL[,batch][,strict][,serial][,max_tokens=N][,timeout=S][,env.K=V]``"""
+    """``NAME=MODEL[,batch][,strict][,serial][,stream][,max_tokens=N][,timeout=S][,env.K=V]``"""
     head, _, rest = spec.partition(",")
     name, sep, model = head.partition("=")
     if not sep or not _NAME.match(name) or not model.strip():
         raise ValueError(
             f"judge spec {spec!r}: expected NAME=MODEL[,batch][,strict]"
-            "[,serial][,max_tokens=N][,timeout=S][,env.K=V]"
+            "[,serial][,stream][,max_tokens=N][,timeout=S][,env.K=V]"
         )
     batch = False
     strict = False
     serial = False
+    stream = False
     max_tokens: Optional[int] = None
     timeout: Optional[int] = None
     env: Dict[str, str] = {}
@@ -167,6 +172,8 @@ def parse_judge(spec: str) -> Judge:
             strict = True
         elif option == "serial":
             serial = True
+        elif option == "stream":
+            stream = True
         elif option.startswith("max_tokens="):
             value = option[len("max_tokens=") :]
             if not value.isdigit() or int(value) <= 0:
@@ -196,6 +203,7 @@ def parse_judge(spec: str) -> Judge:
         timeout=timeout,
         strict=strict,
         serial=serial,
+        stream=stream,
     )
 
 
@@ -378,6 +386,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv += ["--timeout", str(judge.timeout)]
     if judge.strict:
         argv.append("--strict-judge")
+    if judge.stream:
+        argv.append("--judge-stream")
     return argv
 
 
@@ -1106,6 +1116,7 @@ def run_family(
         "max_tokens": judge.max_tokens,
         "strict": judge.strict,
         "serial": judge.serial,
+        "stream": judge.stream,
         "passes": {},
         "consensus": {},
         "ok": False,
@@ -1456,12 +1467,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--judge",
         action="append",
         default=[],
-        metavar="NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.KEY=VALUE]",
+        metavar=(
+            "NAME=MODEL[,batch][,strict][,serial][,stream][,max_tokens=N]"
+            "[,timeout=S][,env.KEY=VALUE]"
+        ),
         help="a judge family; repeat for several. 'batch' routes an Anthropic "
         "judge through Message Batches; max_tokens=N is the judge's output "
         "budget (#3887, for a judge that counts its reasoning in the "
         "completion); timeout=S is its per-call timeout in seconds (default "
-        "600); env.KEY=VALUE is set for that judge's commands only",
+        "600); 'stream' reads each answer on a stream (#3942, for a route "
+        "that holds an unstreamed answer behind a header deadline); "
+        "env.KEY=VALUE is set for that judge's commands only",
     )
     parser.add_argument("--passes", type=int, default=DEFAULT_PASSES)
     parser.add_argument(
