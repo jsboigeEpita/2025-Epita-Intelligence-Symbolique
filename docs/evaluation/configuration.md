@@ -101,8 +101,10 @@ default_config = ModelConfig(
     model_id="gpt-6-luna",
     base_url="https://api.openai.com/v1",
     api_key_env_var="OPENAI_API_KEY",
-    display_name="GPT-5 Mini",
-    cost_per_1k_tokens=0.0001,
+    display_name="GPT-6 Luna",
+    # gpt-6-luna is not priced (#3934); cost_per_1k_tokens is an unset float
+    # field (no reader in argumentation_analysis/evaluation), not a price.
+    cost_per_1k_tokens=0.0,
 )
 
 registry = ModelRegistry(default_config=default_config, models={})
@@ -159,13 +161,13 @@ registry.restore_env(saved_env)
 #### GPT Models
 
 ```python
-# GPT-5 Mini (fast, cost-effective)
+# GPT-6 Luna (project default; not priced, #3934)
 ModelConfig(
     model_id="gpt-6-luna",
     base_url="https://api.openai.com/v1",
     api_key_env_var="OPENAI_API_KEY",
-    display_name="GPT-5 Mini",
-    cost_per_1k_tokens=0.0001,
+    display_name="GPT-6 Luna",
+    cost_per_1k_tokens=0.0,
     max_tokens=128000,
 )
 
@@ -662,8 +664,8 @@ models:
     model_id: "gpt-6-luna"
     base_url: "https://api.openai.com/v1"
     api_key_env_var: "OPENAI_API_KEY"
-    display_name: "GPT-5 Mini"
-    cost_per_1k_tokens: 0.0001
+    display_name: "GPT-6 Luna"
+    cost_per_1k_tokens: 0.0  # unpriced (#3934); unset field, not a price
 
   gpt4:
     model_id: "gpt-4-turbo"

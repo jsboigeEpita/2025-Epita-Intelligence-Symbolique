@@ -37,8 +37,8 @@ config = ModelConfig(
     model_id="gpt-6-luna",
     base_url="https://api.openai.com/v1",
     api_key_env_var="OPENAI_API_KEY",
-    display_name="GPT-5.6 Luna",
-    cost_per_1k_tokens=0.0001,
+    display_name="GPT-6 Luna",
+    cost_per_1k_tokens=0.0,  # unpriced (#3934); unset field, not a price
     is_thinking_model=False,
     max_tokens=128000,
 )

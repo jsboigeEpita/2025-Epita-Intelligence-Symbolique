@@ -253,9 +253,12 @@ A fixture pipeline run with `LLM_MODEL_CHEAP=gpt-6-luna` and `LLM_MODEL_STRONG=g
 
 ### 4.1 Current (all-strong)
 
-Assuming `gpt-6-luna` (not priced in this table as of #3934; the previous default `gpt-5.6-luna` was catalogued at ~$0.20/1M input tokens, ~$1.20/1M output tokens per #1930):
+The figures below are the previous default's, not re-measured under the current one (#3934):
+`gpt-5.6-luna` at ~$0.20/1M input tokens, ~$1.20/1M output tokens (catalog pricing, #1930).
+`gpt-6-luna` is not priced in this table, nor in `argumentation_analysis/services/model_prices.py`
+— no cost per run is stated for it here:
 - Spectacular pipeline: ~20-29 LLM calls per run
-- Estimated cost per run: ~$0.08-0.25
+- Estimated cost per run under `gpt-5.6-luna`: ~$0.08-0.25
 
 ### 4.2 With Tiered Routing (estimation conceptuelle)
 

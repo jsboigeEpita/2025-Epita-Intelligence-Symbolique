@@ -15,6 +15,7 @@ Usage:
     # Override models to test
     python scripts/benchmark/multi_model_run.py --models default gpt-5-nano openrouter
 """
+
 import argparse
 import asyncio
 import csv
@@ -31,6 +32,7 @@ project_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 from dotenv import load_dotenv
+
 load_dotenv(project_root / ".env")
 
 logging.basicConfig(
@@ -48,9 +50,9 @@ SAMPLE_TEXTS = {
     "politics": (project_root / "examples" / "scenarios" / "politics.txt").read_text(
         encoding="utf-8"
     )[:3000],
-    "philosophy": (project_root / "examples" / "scenarios" / "philosophy.txt").read_text(
-        encoding="utf-8"
-    )[:3000],
+    "philosophy": (
+        project_root / "examples" / "scenarios" / "philosophy.txt"
+    ).read_text(encoding="utf-8")[:3000],
 }
 
 # Cost per 1M tokens (input/output) — approximate 2025 pricing
@@ -68,15 +70,19 @@ COST_TABLE = {
 }
 
 RESULTS_DIR = project_root / "argumentation_analysis" / "evaluation" / "results"
-REPORT_PATH = project_root / "docs" / "benchmarks" / "multi_model_comparison.md"
+# generate_report writes under RESULTS_DIR (gitignored downstream analysis,
+# #3934); it no longer rewrites docs/benchmarks/multi_model_comparison.md.
 RAW_CSV_PATH = RESULTS_DIR / "spectacular_benchmark_raw.csv"
 
 
-def _estimate_cost(model_id: str, input_tokens: int, output_tokens: int) -> Optional[float]:
+def _estimate_cost(
+    model_id: str, input_tokens: int, output_tokens: int
+) -> Optional[float]:
     """USD for one run, or ``None`` if the model is not in COST_TABLE.
 
     Tri-state rule (#1019, #3934): None is "not priced", never 0 and never a
-    fabricated rate. The caller prints the model id instead of a price.
+    fabricated rate. The report marks the model's line "unpriced" instead of
+    adding a made-up price to the total.
     """
     rates = COST_TABLE.get(model_id)
     if rates is None:
@@ -150,14 +156,19 @@ async def run_single_benchmark(
         "phases_completed": result.phases_completed,
         "phases_total": result.phases_total,
         "input_tokens": result.input_tokens if hasattr(result, "input_tokens") else 0,
-        "output_tokens": result.output_tokens if hasattr(result, "output_tokens") else 0,
+        "output_tokens": (
+            result.output_tokens if hasattr(result, "output_tokens") else 0
+        ),
         "estimated_cost_usd": (
             round(cost, 4)
-            if (cost := _estimate_cost(
-                model_config.model_id,
-                getattr(result, "input_tokens", 0),
-                getattr(result, "output_tokens", 0),
-            )) is not None
+            if (
+                cost := _estimate_cost(
+                    model_config.model_id,
+                    getattr(result, "input_tokens", 0),
+                    getattr(result, "output_tokens", 0),
+                )
+            )
+            is not None
             else None
         ),
         **metrics,
@@ -197,7 +208,9 @@ async def run_benchmark(
                 model_name, config, text_id, text, timeout=timeout
             )
             results.append(result)
-            status = "OK" if result["success"] else f"FAIL: {result.get('error', '?')[:60]}"
+            status = (
+                "OK" if result["success"] else f"FAIL: {result.get('error', '?')[:60]}"
+            )
             logger.info(f"  → {status} ({result['duration_seconds']:.1f}s)")
 
     return results
@@ -207,10 +220,20 @@ def save_raw_csv(results: List[Dict[str, Any]]) -> Path:
     """Save raw results as CSV (gitignored)."""
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     fieldnames = [
-        "model", "text_id", "success", "duration_seconds",
-        "phases_completed", "phases_total", "input_tokens", "output_tokens",
-        "estimated_cost_usd", "arguments_extracted", "fallacies_detected",
-        "fol_validated", "counter_arguments", "error",
+        "model",
+        "text_id",
+        "success",
+        "duration_seconds",
+        "phases_completed",
+        "phases_total",
+        "input_tokens",
+        "output_tokens",
+        "estimated_cost_usd",
+        "arguments_extracted",
+        "fallacies_detected",
+        "fol_validated",
+        "counter_arguments",
+        "error",
     ]
     with open(RAW_CSV_PATH, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
@@ -228,12 +251,23 @@ def generate_report(results: Optional[List[Dict[str, Any]]] = None) -> str:
         with open(RAW_CSV_PATH, encoding="utf-8") as f:
             reader = csv.DictReader(f)
             results = list(reader)
-        # Convert numeric strings
+        # Convert numeric strings. An unpriced model round-trips as '' (None
+        # was never a price): it must come back None, not 0.0 (#3934).
         for r in results:
-            for k in ("duration_seconds", "estimated_cost_usd", "arguments_extracted",
-                       "fallacies_detected", "fol_validated", "counter_arguments",
-                       "input_tokens", "output_tokens"):
-                r[k] = float(r.get(k, 0))
+            for k in (
+                "duration_seconds",
+                "estimated_cost_usd",
+                "arguments_extracted",
+                "fallacies_detected",
+                "fol_validated",
+                "counter_arguments",
+                "input_tokens",
+                "output_tokens",
+            ):
+                if k == "estimated_cost_usd" and r.get(k) in ("", None):
+                    r[k] = None
+                else:
+                    r[k] = float(r.get(k, 0) or 0)
 
     # Group by model
     by_model: Dict[str, List[Dict]] = {}
@@ -259,9 +293,21 @@ def generate_report(results: Optional[List[Dict[str, Any]]] = None) -> str:
         total = len(cells)
         rate = f"{len(ok)/total*100:.0f}%" if total else "N/A"
         avg_dur = sum(c["duration_seconds"] for c in ok) / len(ok) if ok else 0
-        total_cost = sum(c["estimated_cost_usd"] for c in ok if c.get("estimated_cost_usd") is not None)
+        # Priced and unpriced cells never add up to one number: an unpriced
+        # cell's cost is unknown, so the column says so instead of totalling
+        # the priced cells alone (#3934).
+        priced = [
+            c["estimated_cost_usd"]
+            for c in ok
+            if c.get("estimated_cost_usd") is not None
+        ]
         has_unpriced = any(c.get("estimated_cost_usd") is None for c in ok)
-        cost_str = f"${total_cost:.4f}" + (" (+unpriced)" if has_unpriced else "")
+        if has_unpriced:
+            cost_str = (
+                f"unpriced ({len(priced)}/{len(ok)} cells priced: ${sum(priced):.4f})"
+            )
+        else:
+            cost_str = f"${sum(priced):.4f}"
         avg_args = sum(c["arguments_extracted"] for c in ok) / len(ok) if ok else 0
         avg_fall = sum(c["fallacies_detected"] for c in ok) / len(ok) if ok else 0
         avg_fol = sum(c["fol_validated"] for c in ok) / len(ok) if ok else 0
@@ -271,13 +317,15 @@ def generate_report(results: Optional[List[Dict[str, Any]]] = None) -> str:
             f"{cost_str} | {avg_args:.1f} | {avg_fall:.1f} | {avg_fol:.1f} | {avg_ca:.1f} |"
         )
 
-    lines.extend([
-        "",
-        "## Per-Text Breakdown",
-        "",
-        "| Model | Text | Duration | Phases | Args | Fallacies | FOL | Counter-Args |",
-        "|-------|------|----------|--------|------|-----------|-----|-------------|",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Per-Text Breakdown",
+            "",
+            "| Model | Text | Duration | Phases | Args | Fallacies | FOL | Counter-Args |",
+            "|-------|------|----------|--------|------|-----------|-----|-------------|",
+        ]
+    )
     for model, cells in sorted(by_model.items()):
         for c in cells:
             lines.append(
@@ -287,32 +335,39 @@ def generate_report(results: Optional[List[Dict[str, Any]]] = None) -> str:
                 f"{c['fol_validated']} | {c['counter_arguments']} |"
             )
 
-    lines.extend([
-        "",
-        "---",
-        f"*Report generated by `scripts/benchmark/multi_model_run.py` on {datetime.now().strftime('%Y-%m-%d %H:%M')}*",
-        "",
-        "## Methodology",
-        "",
-        "Each model runs the `spectacular_analysis` workflow (full-chain: extraction → fallacy detection → FOL → counter-arguments → quality → governance → synthesis) on 3 French argumentative texts (science, politics, philosophy, ~3000 chars each). Metrics are extracted from the UnifiedAnalysisState snapshot.",
-        "",
-        "## Cost Estimation",
-        "",
-        "Costs are estimated from token counts × published per-token pricing. Actual costs may vary.",
-        "",
-        "## How to Reproduce",
-        "",
-        "```bash",
-        "# Ensure .env has OPENAI_API_KEY and optionally OPENROUTER_API_KEY",
-        "python scripts/benchmark/multi_model_run.py --run",
-        "python scripts/benchmark/multi_model_run.py --report",
-        "```",
-    ])
+    lines.extend(
+        [
+            "",
+            "---",
+            f"*Report generated by `scripts/benchmark/multi_model_run.py` on {datetime.now().strftime('%Y-%m-%d %H:%M')}*",
+            "",
+            "## Methodology",
+            "",
+            "Each model runs the `spectacular_analysis` workflow (full-chain: extraction → fallacy detection → FOL → counter-arguments → quality → governance → synthesis) on 3 French argumentative texts (science, politics, philosophy, ~3000 chars each). Metrics are extracted from the UnifiedAnalysisState snapshot.",
+            "",
+            "## Cost Estimation",
+            "",
+            "Costs are estimated from token counts × the per-token pricing in COST_TABLE. "
+            "A model absent from that table is unpriced: its cells carry no cost and the "
+            "summary line says so instead of inventing a rate. Actual costs may vary.",
+            "",
+            "## How to Reproduce",
+            "",
+            "```bash",
+            "# Ensure .env has OPENAI_API_KEY and optionally OPENROUTER_API_KEY",
+            "python scripts/benchmark/multi_model_run.py --run",
+            "python scripts/benchmark/multi_model_run.py --report",
+            "```",
+        ]
+    )
 
     report = "\n".join(lines)
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(report, encoding="utf-8")
-    logger.info(f"Report saved to {REPORT_PATH}")
+    # The report is downstream analysis: written under the gitignored results
+    # directory, never to a tracked path (#3934).
+    out_path = RESULTS_DIR / "multi_model_comparison.md"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(report, encoding="utf-8")
+    logger.info(f"Report saved to {out_path}")
     return report
 
 
@@ -321,10 +376,14 @@ def main():
         description="Multi-model spectacular workflow benchmark (#452)"
     )
     parser.add_argument("--run", action="store_true", help="Run benchmark")
-    parser.add_argument("--report", action="store_true", help="Generate report from results")
+    parser.add_argument(
+        "--report", action="store_true", help="Generate report from results"
+    )
     parser.add_argument("--models", nargs="+", default=None, help="Model names to test")
     parser.add_argument("--texts", nargs="+", default=None, help="Text IDs to test")
-    parser.add_argument("--timeout", type=float, default=600.0, help="Timeout per cell (s)")
+    parser.add_argument(
+        "--timeout", type=float, default=600.0, help="Timeout per cell (s)"
+    )
     args = parser.parse_args()
 
     if args.report:
@@ -332,11 +391,13 @@ def main():
         return
 
     if args.run:
-        results = asyncio.run(run_benchmark(
-            model_names=args.models,
-            text_ids=args.texts,
-            timeout=args.timeout,
-        ))
+        results = asyncio.run(
+            run_benchmark(
+                model_names=args.models,
+                text_ids=args.texts,
+                timeout=args.timeout,
+            )
+        )
         save_raw_csv(results)
         generate_report(results)
         return
