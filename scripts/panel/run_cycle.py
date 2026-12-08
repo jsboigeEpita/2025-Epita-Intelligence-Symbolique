@@ -91,6 +91,7 @@ if __package__ in (None, ""):
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import trace_items  # noqa: E402
 
 PASS_PREFIX = "judge_panel_3375"
 PIPELINE_RECORD = "pipeline.json"
@@ -419,7 +420,18 @@ def consensus_step(cfg: Config, judge: Judge, size: int) -> Step:
     )
 
 
-def trace_step(cfg: Config, judges: Sequence[Judge]) -> Step:
+def trace_step(
+    cfg: Config, judges: Sequence[Judge], earlier: Sequence[str] = ()
+) -> Step:
+    """#3938: ``earlier`` names the families an earlier invocation of the same
+    cycle judged (:func:`earlier_families`); they are read with the current
+    ones, so a family judged in its own ``--stage judges`` invocation does not
+    narrow the cycle's trace.
+
+    ``--refuse-holds`` is the runner's mode of the tracer's own guard: a trace
+    that lacks a family the recorded one names is written beside the record
+    and exits ``trace_items.EXIT_HELD``, so the cycle stops instead of
+    finishing green over a narrower trace."""
     argv = [
         cfg.python,
         "scripts/panel/trace_items.py",
@@ -428,7 +440,11 @@ def trace_step(cfg: Config, judges: Sequence[Judge]) -> Step:
         "--consensus-dir",
     ]
     argv += [str(cfg.consensus_dir(judge, cfg.passes)) for judge in judges]
-    argv += ["--out", str(cfg.cycle_dir / "trace.jsonl")]
+    argv += [
+        str(cfg.consensus_dir(Judge(name=name, model=""), cfg.passes))
+        for name in earlier
+    ]
+    argv += ["--out", str(cfg.cycle_dir / "trace.jsonl"), "--refuse-holds"]
     return Step(name="trace", argv=argv, log=cfg.logs_dir / "trace.log")
 
 
@@ -572,7 +588,6 @@ def plan(cfg: Config) -> List[Step]:
                 steps += [pass_step(cfg, judge, n) for n in range(1, cfg.passes + 1)]
             steps += [consensus_step(cfg, judge, k) for k in cfg.consensus_sizes()]
         if cfg.judges and cfg.passes >= 2:
-            steps.append(trace_step(cfg, cfg.judges))
             # The plan prints before any run: a panel file not written yet
             # leaves no earlier family complete, it does not stop the listing.
             panel_file = cfg.panel_file
@@ -584,6 +599,7 @@ def plan(cfg: Config) -> List[Step]:
             earlier, _ = earlier_families(
                 cfg, [judge.name for judge in cfg.judges], panel
             )
+            steps.append(trace_step(cfg, cfg.judges, earlier))
             steps.append(condition2_step(cfg, cfg.judges, earlier))
     return steps
 
@@ -1405,14 +1421,9 @@ def run_cycle(
     }
     judged = [judge for judge, result in zip(cfg.judges, results) if result["ok"]]
     if judged and cfg.passes >= 2:
-        rc = dispatch(trace_step(cfg, judged))
-        summary["trace"] = {"rc": rc, "families": [judge.name for judge in judged]}
-        status.event("trace", **summary["trace"])
-        # #3543: the condition-2 reading is part of the cycle — a refusal
-        # (unproven provenance, reused directories, series break) stops the
-        # cycle stopped-loud, never a green finish over an unread counter.
-        # #3892: a family judged in an earlier invocation of this cycle is
-        # read too; one whose consensus is no longer complete is named.
+        # #3938: read earlier_families before the trace, so the trace carries
+        # the same families as condition 2 — a family judged in its own
+        # --stage judges invocation does not narrow the cycle's trace.
         earlier, left_out = earlier_families(
             cfg, [judge.name for judge in cfg.judges], panel
         )
@@ -1420,6 +1431,24 @@ def run_cycle(
             status.event(
                 "condition2_earlier_families", counted=earlier, left_out=left_out
             )
+        rc = dispatch(trace_step(cfg, judged, earlier))
+        trace_families = [judge.name for judge in judged] + list(earlier)
+        summary["trace"] = {"rc": rc, "families": trace_families}
+        status.event("trace", **summary["trace"])
+        # #3938: a trace that lacks a family the recorded one names never
+        # replaces it — the tracer keeps the record, writes this one beside
+        # and holds. The cycle stops there rather than finishing green over a
+        # trace that lost a family, as it does on a held condition-2 reading.
+        if rc == trace_items.EXIT_HELD:
+            return finish(
+                f"trace held the cycle (rc {rc}) — see {cfg.logs_dir / 'trace.log'}",
+                EXIT_STOPPED,
+            )
+        # #3543: the condition-2 reading is part of the cycle — a refusal
+        # (unproven provenance, reused directories, series break) stops the
+        # cycle stopped-loud, never a green finish over an unread counter.
+        # #3892: a family judged in an earlier invocation of this cycle is
+        # read too; one whose consensus is no longer complete is named.
         rc = dispatch(condition2_step(cfg, judged, earlier))
         summary["condition2"] = {
             "rc": rc,
