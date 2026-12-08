@@ -205,10 +205,12 @@ What the runner does, and where it stops (each stop was paid for once):
 | per judge: dry-run | the dry-run fails: the route does not resolve, or an arm is degraded beyond the judge's threshold |
 | per judge: passes | a synchronous judge's first pass did not judge the whole panel — the other passes are not paid |
 | per judge: consensus | a pass is incomplete — no consensus of fewer passes than planned |
-| free tracer on the full consensus of the families that completed | — |
+| free tracer on the full consensus of the families that completed, in this invocation or an earlier one | the trace lacks a family the recorded `trace.jsonl` names: the record is kept and this trace is written beside it (#3938) |
+| condition-2 reading over the same families | the reading refuses the cycle or holds it (#3543, #3892) |
 
-Exit code 0: the cycle ran whole. 1: it stopped before any judge. 2: a judge
-family did not complete.
+Exit code 0: the cycle ran whole. 1: it stopped, before any judge or after
+them on a held trace or condition-2 reading. 2: a judge family did not
+complete.
 
 **Resuming.** `--stage judges` re-runs the judges on a harvested cycle and
 skips every pass whose stored rows already cover the panel: nothing is paid

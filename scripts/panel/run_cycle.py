@@ -64,8 +64,9 @@ same shape, written beside the paid record, never over it) and
 ``trace.jsonl``. The judge's own directories keep their names,
 ``<results>/judge_panel_3375_<tag>_<judge>_p<i>`` and ``..._cons<k>``.
 
-Exit code: 0 the cycle ran whole; 1 it stopped before any judge; 2 a judge
-family did not complete. The panel is passed by path and stays local: this
+Exit code: 0 the cycle ran whole; 1 it stopped, before any judge or after
+them on a held trace or condition-2 reading; 2 a judge family did not
+complete. The panel is passed by path and stays local: this
 file names no document.
 """
 
