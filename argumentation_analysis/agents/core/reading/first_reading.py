@@ -1314,10 +1314,21 @@ def document_statements_for_unit(
     coincidence of the two extents. The other geometries keep their
     statement, each decided on the same measure: a concession CONTAINING
     the unit (1 pair) is the sentence the fragment was cut from — #3416's
-    own defect; a concession INSIDE the unit's passage (48 pairs) or
-    crossing it (1 pair) stays carried as ``overlap`` — whether a statement
-    inside the unit is the document speaking ABOUT it is another question,
-    named on #3881.
+    own defect; a concession CROSSING the unit (1 pair) stays carried as
+    ``overlap``; whether a statement inside the unit is the document
+    speaking ABOUT it was #3881's question.
+
+    #3881 — a concession INSIDE the unit's passage is not the document
+    speaking ABOUT it « from outside ». It is a piece of the passage the
+    descent already reads as the unit, and this producer's label plus the
+    #3416 caveat armed on it made the unit answer itself (measured on the
+    same 50 states: 48 contained pairs over 44 units, in 8 of the 10
+    documents). Excluded by geometry — ``unit_start <= move_offset`` and
+    ``move_end <= unit_end`` — the identity case being the exact
+    coincidence #3875 had already taken. Nothing is lost: the words are in
+    the unit's text for 30 of the 34 recorded contained readings, the frame
+    (#3428) gives them for 3; one paraphrase-only unit loses them, a
+    provenance gap rather than a statement about the unit.
     """
     extent = unit_extent(entry, unit_text)
     if extent is None:
@@ -1338,6 +1349,13 @@ def document_statements_for_unit(
         move_end = move_offset + len(quote)
         if (move_offset, move_end) == extent:
             # #3875 — the unit is not a statement about itself.
+            continue
+        if unit_start <= move_offset and move_end <= unit_end:
+            # #3881 — nor is a concession held inside the unit's own passage:
+            # the descent already reads those words as the unit, and the
+            # reader renders every quote under « from outside the unit
+            # above ». Identity is the equal-extent case #3875 took; this is
+            # the strict containment beside it.
             continue
         if unit_start < move_end and move_offset < unit_end:
             relation = "overlap"

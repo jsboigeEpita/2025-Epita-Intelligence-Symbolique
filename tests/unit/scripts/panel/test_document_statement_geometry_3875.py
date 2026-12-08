@@ -40,6 +40,7 @@ from argumentation_analysis.agents.core.reading.first_reading import (
 )
 from scripts.panel.document_statement_geometry import (
     CLASSES,
+    EXCLUDED,
     agreement,
     census_directory,
     directory_lines,
@@ -93,6 +94,14 @@ _STATE_ANCHORED = _state(
     _SENTENCE_1,
     {"offset": 0, "source_quote": _SENTENCE_1, "producer": "llm_extract"},
 )
+#: l'unité ordinaire est le passage qui CONTIENT la concession enregistrée :
+#: la paire est contenue, et rien ne l'ancre (l'unité la recouvre).
+_CONTAINED_PASSAGE = " ".join((_SENTENCE_1, _UNIT_QUOTE))
+_STATE_CONTAINED = _state(
+    [_move(_UNIT_QUOTE, RAW.index(_UNIT_QUOTE))],
+    _CONTAINED_PASSAGE,
+    {"offset": 0, "source_quote": _CONTAINED_PASSAGE, "producer": "llm_extract"},
+)
 #: ni move, ni argument : un état sans rien à mesurer.
 _STATE_EMPTY: Dict[str, Any] = {"raw_text": "Le rapport est déposé."}
 
@@ -143,7 +152,8 @@ class TestGeometryIsTheProducersRule:
     def test_what_the_geometry_leaves_out_the_producer_does_not_carry(
         self, offset: int, length: int
     ) -> None:
-        """Sur toute la grille des décalages : « non portée » ou « identité »
+        """Sur toute la grille des décalages : « non portée » ou l'une des
+        géométries que le producteur exclut (identité #3875, contenue #3881)
         pour la géométrie ⇒ liste vide pour ``document_statements_for_unit`` ;
         sinon la relation est celle de la classe."""
         quote = "x" * length
@@ -154,7 +164,7 @@ class TestGeometryIsTheProducersRule:
         entry = {"offset": 20, "source_quote": "y" * 15}
         kind = geometry(20, 35, offset, offset + length)
         carried = document_statements_for_unit(state, entry, unit_text="y" * 15)
-        if kind in (None, "identity"):
+        if kind in (None, *EXCLUDED):
             assert carried == []
         else:
             assert [(s["relation"], s["quote"]) for s in carried] == [
@@ -243,6 +253,21 @@ class TestCensusDirectoryReadsWhatItSaysItReads:
         assert totals["anchored pairs the producer would carry"] == 1
         assert agreement(totals) == (3, 3)
 
+    def test_a_contained_pair_is_not_what_the_code_leaves(self) -> None:
+        """#3881 — la paire contenue n'est portée ni par le code ni par la
+        géométrie : l'accord tient sur zéro, et la ligne imprime encore le
+        chiffre de l'identité seule, à côté de celui de la règle."""
+        totals, _ = census_directory([_STATE_CONTAINED])
+        assert totals["contained"] == 1
+        assert totals["pairs the code carries"] == 0
+        assert totals["pairs after the exclusions"] == 0
+        assert totals["pairs after an identity exclusion"] == 1
+        assert totals["units with a statement after the exclusions"] == 0
+        assert totals["units with a statement after an identity exclusion"] == 1
+        assert agreement(totals) == (0, 0)
+        lines = directory_lines(totals, {})
+        assert "the geometry leaves: 0 (identity alone: 1)" in lines[2]
+
     def test_the_label_is_the_position_in_the_directory(self) -> None:
         _, per_document = census_directory(
             [_STATE_EMPTY, _STATE_IDENTITY, _STATE_EMPTY]
@@ -260,7 +285,8 @@ class TestCensusDirectoryReadsWhatItSaysItReads:
         lines = directory_lines(totals, per_document)
         assert lines[0] == "  positioned ordinary units: 2"
         assert "identity=1" in lines[1]
-        assert lines[2].endswith("the geometry leaves: 2")
+        assert lines[2].endswith("(identity alone: 2)")
+        assert "the geometry leaves: 2" in lines[2]
         assert "s0=1" in lines[4]
         assert lines[6].startswith(
             "  anchored units: 2 (built from a concession: 2, with a provenance entry: 0)"
