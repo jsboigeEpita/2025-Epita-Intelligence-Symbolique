@@ -4,7 +4,8 @@ import argumentation_analysis.core.environment
 """
 VALIDATION POINT 1/5 : DEMOS CLUEDO/EINSTEIN SHERLOCK-WATSON-MORIARTY AVEC VRAIS LLMS
 
-Script simplifié pour tester uniquement Sherlock + Moriarty avec gpt-5.6-luna
+Script simplifié pour tester uniquement Sherlock + Moriarty avec le modèle résolu
+(`_resolved_demo_route()`, repli `DEFAULT_CHAT_MODEL_ID`)
 Watson en mode dégradé sans Tweety pour éviter les problèmes Java
 """
 
@@ -471,7 +472,11 @@ def save_validation_traces(cluedo_results: Dict, einstein_results: Dict) -> str:
         },
         "demos": {"cluedo": cluedo_results, "einstein": einstein_results},
         "validation_criteria": {
-            "vrais_llms": "✅ gpt-5.6-luna utilisé",
+            "vrais_llms": (
+                f"✅ {_model} utilisé"
+                if _api_key
+                else "⚠️ aucun modèle résolu (pas de clé)"
+            ),
             "agents_authentiques": "✅ Sherlock + Moriarty + Watson(dégradé)",
             "conversations_interactives": "✅ Échanges multi-tours",
             "traces_complètes": "✅ Historiques sauvegardés",
@@ -520,9 +525,13 @@ async def main():
         print(f"📁 Traces sauvegardées: {trace_file}")
         print(f"📁 Logs détaillés: {log_file}")
         print("\n🎭 AGENTS TESTÉS AVEC SUCCÈS:")
-        print("  ✅ Sherlock Holmes (gpt-5.6-luna) - Déductions authentiques")
-        print("  ✅ Professeur Moriarty (gpt-5.6-luna) - Indices cryptiques")
-        print("  ✅ Dr. Watson (gpt-5.6-luna) - Raisonnement logique (mode dégradé)")
+        _report_model = cluedo_results.get("session_info", {}).get("model_used")
+        print(f"  ✅ Sherlock Holmes ({_report_model}) - Déductions authentiques")
+        print(f"  ✅ Professeur Moriarty ({_report_model}) - Indices cryptiques")
+        print(
+            f"  ✅ Dr. Watson ({_report_model}) - Raisonnement logique "
+            "(mode dégradé)"
+        )
         print("\n🎯 SCÉNARIOS VALIDÉS:")
         print("  ✅ Meurtre au Manoir EPITA 2025 (Cluedo complexe)")
         print("  ✅ Paradoxe de l'IA Consciente (Einstein logique)")

@@ -52,13 +52,23 @@ _PLACEHOLDERS = {
     "year_bucket": "unknown",
 }
 
-#: The paragraph's material sentence when no field holds a placeholder —
-#: the header's own elements first, then the registry's fields.
+#: The paragraph's material sentences when no field holds a placeholder —
+#: the header's own elements first, on the sentence that describes the
+#: document. #3920 ask 1 re-pins this constant: the registry's fields no
+#: longer ride that sentence (they are the corpus's classification, not the
+#: document's self-description); they are pinned by _REGISTRY_SENTENCE.
 _CONTROL_SENTENCE = (
     "Le matériel enregistré le décrit ainsi — événement : « audience de la "
     "commission synthetique » ; participants : « deux rapporteurs fictifs » ; "
-    "titre du rapport : « Rapport sur un sujet invente » ; type de discours : "
-    "« note de service » ; lieu : « Institution X »."
+    "titre du rapport : « Rapport sur un sujet invente »."
+)
+
+#: #3920 ask 1 — the registry's fields, on their OWN sentence: the corpus
+#: classifies the document, and a registry value is never between « » (a
+#: verbatim claim on the document's words, #3389).
+_REGISTRY_SENTENCE = (
+    "Le registre du corpus le classe ainsi — type de discours : "
+    "note de service ; lieu : Institution X."
 )
 
 #: The paragraph of a metadata that holds the header's elements and NO
@@ -143,17 +153,22 @@ class TestAFieldWithNoValueIsLeftOut:
             "run",
         )
         assert "non renseigné" not in out
-        assert "type de discours : « note de service »" in out
+        # #3920: a registry value is the corpus's classification, unquoted.
+        assert "type de discours : note de service" in out
+        assert _REGISTRY_SENTENCE in out
 
 
 class TestAFieldWithAValueStillRenders:
     def test_every_recorded_value_is_still_described(self):
+        """Every recorded value still reaches the reader — the header's on the
+        description sentence, the registry's on the corpus's own (#3920)."""
         out = _paragraph({**_VALUES, **_PLACEHOLDERS})
-        assert "type de discours : « note de service »" in out
-        assert "lieu : « Institution X »" in out
+        assert "type de discours : note de service" in out
+        assert "lieu : Institution X" in out
         assert "événement : « audience de la commission synthetique »" in out
         assert "participants : « deux rapporteurs fictifs »" in out
         assert "titre du rapport : « Rapport sur un sujet invente »" in out
+        assert _REGISTRY_SENTENCE in out
 
     def test_the_paragraph_still_explains_the_absence_of_analysis(self):
         out = _paragraph({**_VALUES, **_PLACEHOLDERS})
@@ -165,9 +180,11 @@ class TestAFieldWithAValueStillRenders:
 class TestTheControlRenderStaysByteIdentical:
     def test_a_metadata_without_placeholder_keeps_its_exact_bytes(self):
         """No placeholder: every field still renders, under its reader
-        label, with its value — the header first."""
+        label, with its value — the header first, then the registry on its
+        own sentence (#3920)."""
         out = _paragraph(_VALUES)
         assert _CONTROL_SENTENCE in out
+        assert _REGISTRY_SENTENCE in out
         assert "non renseigné" not in out
 
     def test_a_metadata_with_no_field_at_all_keeps_its_absence(self):
@@ -178,7 +195,10 @@ class TestTheControlRenderStaysByteIdentical:
     def test_a_header_only_metadata_gives_the_paragraph_main_prints(self):
         """Ask 4's control: a metadata with the header's elements and no
         registry field gives the paragraph main prints, byte for byte —
-        there is nothing to reorder."""
+        there is nothing to reorder, and #3920 moves no header clause.
+        #3920 ask 3 adds the document's full text after it (short document):
+        the paragraph's own sentences are unchanged, and the notice ends on
+        the quote the issue asks for."""
         out = _paragraph(
             {
                 "event": "audience de la commission synthetique",
@@ -186,7 +206,8 @@ class TestTheControlRenderStaysByteIdentical:
                 "report_title": "Rapport sur un sujet invente",
             }
         )
-        assert out == _HEADER_ONLY_PARAGRAPH
+        assert out.startswith(_HEADER_ONLY_PARAGRAPH + "\n\n")
+        assert out.endswith(f"```text\n{_TEXT}\n```")
 
 
 class TestTheHeaderElementsComeFirst:
@@ -196,9 +217,19 @@ class TestTheHeaderElementsComeFirst:
     the registry's bookkeeping."""
 
     def _labels(self, metadata):
+        """The labels of BOTH material sentences, in reading order — #3920
+        splits them: the header's clauses describe the document, the
+        registry's clauses classify it, and the reader still meets the
+        document first."""
         out = _paragraph(metadata)
-        line = next(ln for ln in out.splitlines() if "Le matériel enregistré" in ln)
-        clauses = line.split(" — ", 1)[1].rstrip(".").split(" ; ")
+        lines = [
+            ln
+            for ln in out.splitlines()
+            if "Le matériel enregistré" in ln or "Le registre du corpus" in ln
+        ]
+        clauses = []
+        for line in lines:
+            clauses += line.split(" — ", 1)[1].rstrip(".").split(" ; ")
         return [clause.split(" : ", 1)[0] for clause in clauses]
 
     def test_the_three_header_labels_precede_every_other_label(self):
@@ -206,9 +237,17 @@ class TestTheHeaderElementsComeFirst:
         registry's fields first."""
         labels = self._labels({**_VALUES, **_PLACEHOLDERS})
         assert labels[:3] == list(_HEADER_LABELS)
-        # ... and every other label comes after them.
+        # ... and every other label comes after them, on the corpus's sentence.
         for label in labels[3:]:
             assert labels.index(label) > 2
+
+    def test_the_two_groups_are_two_sentences(self):
+        """#3920 ask 1: the registry's labels are not on the sentence that
+        says the material describes the document."""
+        out = _paragraph({**_VALUES, **_PLACEHOLDERS})
+        line = next(ln for ln in out.splitlines() if "Le matériel enregistré" in ln)
+        for label in self._labels({**_VALUES, **_PLACEHOLDERS})[3:]:
+            assert f"{label} :" not in line
 
     def test_a_header_only_metadata_keeps_its_own_order(self):
         labels = self._labels(

@@ -54,6 +54,7 @@ from argumentation_analysis.core.llm_service import (
     resolve_active_model_id,
     resolve_chat_endpoint,
 )
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -169,7 +170,7 @@ async def test_measured_seat_agrees_with_the_canonical_resolver(monkeypatch):
     """
     _seat_without_openrouter_model(monkeypatch, model="gpt-5-mini")  # retired (#1930)
     canonical = resolve_chat_endpoint()[2]
-    assert canonical == "gpt-5.6-luna", "the canonical resolver must substitute it"
+    assert canonical == DEFAULT_CHAT_MODEL_ID, "the resolver must substitute it"
 
     models = await _all_site_models(monkeypatch)
 
@@ -973,7 +974,7 @@ async def test_fallacy_modes_agree_with_the_resolver_on_the_prescribed_seat(
     """
     _seat_without_openrouter_model(monkeypatch, model="gpt-5-mini")  # retired
     canonical = resolve_chat_endpoint()
-    assert canonical[2] == "gpt-5.6-luna", "the canonical resolver must substitute it"
+    assert canonical[2] == DEFAULT_CHAT_MODEL_ID, "the resolver must substitute it"
 
     routes = await _fallacy_mode_routes(monkeypatch)
 
@@ -1029,7 +1030,7 @@ def test_conversational_kernel_feeds_the_canonical_model_to_the_factory(
 
     _seat_without_openrouter_model(monkeypatch, model="gpt-5-mini")  # retired
     canonical = resolve_chat_endpoint()[2]
-    assert canonical == "gpt-5.6-luna"
+    assert canonical == DEFAULT_CHAT_MODEL_ID
 
     received: Dict[str, Any] = {}
 
@@ -1149,7 +1150,7 @@ def test_registry_default_and_provenance_label_agree_on_the_prescribed_seat(
     """
     _seat_without_openrouter_model(monkeypatch, model="gpt-5-mini")  # retired
     canonical = resolve_chat_endpoint()
-    assert canonical[2] == "gpt-5.6-luna", "the canonical resolver must substitute it"
+    assert canonical[2] == DEFAULT_CHAT_MODEL_ID, "the resolver must substitute it"
 
     default = _registry_default_entry(monkeypatch)
     assert default is not None, (

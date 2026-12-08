@@ -588,6 +588,8 @@ class TestGateServiceProvenance2840:
     modèle de production, sinon son verdict n'a pas de lecteur."""
 
     def test_retired_env_id_is_substituted_not_measured(self, monkeypatch):
+        from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
         # The substitution (#1930) lives on the OpenAI branch of the
         # resolver. Two declarations precede that branch: the named
         # Anthropic route (#3096 item 6), which the live band declares since
@@ -602,5 +604,5 @@ class TestGateServiceProvenance2840:
             "modèle doivent venir de resolve_chat_endpoint (#2352/#1930)"
         )
         assert (
-            "gpt-5.6-luna" in model_id
+            DEFAULT_CHAT_MODEL_ID in model_id
         ), f"la substitution du résolveur n'a pas joué : {model_id!r}"
