@@ -290,10 +290,14 @@ registre suivi `argumentation_analysis/evaluation/lens_credit_ledger.json` reço
 (commande : `docs/guides/PANEL_CYCLE_RUNBOOK.md` §5). Une lentille présente, qui tranche, imprimée
 et créditée par aucune passe est un défaut d'**orchestration** : il se classe sous l'Epic #3882,
 jamais comme un défaut de la lentille. Le panel se juge par **deux familles**, sinon la
-condition 2 n'est pas mesurable : l6 (`gpt-6-luna`) et z2 (`deepseek-v4-pro`, spec
-`z2=deepseek-v4-pro,max_tokens=65536` : un juge qui raisonne compte son raisonnement dans sa
-sortie, #3887). Chaque enregistrement est relu sur `answered_model` : une autre famille peut
-servir sans notice de failover, et l'en-tête de la table la nomme.
+condition 2 n'est pas mesurable : l6 (`gpt-6-luna`) et g5 (`gc@glm-5.4`, spec
+`g5=gc@glm-5.4,strict,serial,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4` : un
+juge qui raisonne compte son raisonnement dans sa sortie, #3887). z2 (`deepseek-v4-pro`) a jugé
+jusqu'à c25 ; le user l'a retiré le 07/12 (#3929) : plus aucun appel. Les deux juges de série
+portent `strict` : un enregistrement servi par un autre modèle que celui demandé est refusé et
+la passe rejouée — sur cette route, `glm-5.3` a déjà été servi sous `deepseek-flash` sans notice.
+g5 porte `serial` (une passe à la fois : le hub refuse les appels simultanés, code 1302) ; arrêt à
+la première série de refus 1302 ou au mur « 5 hour ».
 
 ## Phase 5b — Auditer la distillation CoursIA
 

@@ -1606,6 +1606,18 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
         for row in rows
         if judge_failover.REFUSED_FOR_NOTICE in _row_refusal_causes(row)
     )
+    refused_strict = sorted(
+        str(row["opaque_id"])
+        for row in rows
+        if judge_failover.REFUSED_FOR_STRICT in _row_refusal_causes(row)
+    )
+    if meta.get("judge_strict"):
+        # #3887 — printed only when recorded: a pass from before the flag was
+        # not strict, and saying so would be a claim the meta never made.
+        lines.append(
+            f"- Juge strict : un enregistrement servi par un autre modèle que "
+            f"`{meta['judge_model']}` est refusé, jamais compté (#3887)"
+        )
     if failover_models:
         lines.append(
             "- Failover : l'en-tête de route `"
@@ -1635,7 +1647,14 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
             f"- Failover : {len(refused_notice)} document(s) REFUSÉ(S) — l'en-tête de "
             "route était présent et n'a pas pu être lu : " + ", ".join(refused_notice)
         )
-    absent_refused = sorted(set(absent) & (set(refused_model) | set(refused_notice)))
+    if refused_strict:
+        lines.append(
+            f"- Juge strict : {len(refused_strict)} document(s) REFUSÉ(S) — servi(s) "
+            "par un autre modèle que le juge demandé : " + ", ".join(refused_strict)
+        )
+    absent_refused = sorted(
+        set(absent) & (set(refused_model) | set(refused_notice) | set(refused_strict))
+    )
     if absent_refused:
         lines.append(
             f"- Failover : en-tête de route `{judge_failover.NOTICE_HEADER}` absent — "
@@ -1739,6 +1758,8 @@ def _append_body(
                 )
             if judge_failover.REFUSED_FOR_NOTICE in causes:
                 reasons.append("l'en-tête de route n'a pas pu être lu")
+            if judge_failover.REFUSED_FOR_STRICT in causes:
+                reasons.append("servi par un autre modèle que le juge demandé")
             state_cell += " **(refusé : " + " ; ".join(reasons) + ")**"
         if row.get("pipeline_degraded"):
             # #3458 — the arm's health, on the row itself: a state read
@@ -2061,6 +2082,44 @@ def unjudged_documents(rows: Sequence[Dict[str, Any]]) -> Tuple[List[str], List[
         and row.get("stop_reason") in TRUNCATION_STOP_REASONS
     ]
     return failed, truncated
+
+
+def is_empty_length_stop(record: Mapping[str, Any]) -> bool:
+    """An answer that came back empty and stopped as a cut (#3887, c24).
+
+    Measured on c24, z2 pass 6: ``answer`` null, ``stop_reason`` ``length``,
+    51.8 s where the family's healthy answers took 131-219 s, usage 0/0. That
+    is an empty answer, not 65,536 tokens spent; it is retried once before it
+    counts as cut.
+    """
+    return (
+        record.get("status_code") == 200
+        and not str(record.get("answer") or "").strip()
+        and record.get("stop_reason") in TRUNCATION_STOP_REASONS
+    )
+
+
+def describe_cut(row: Mapping[str, Any], max_tokens: int) -> str:
+    """What a truncated record holds, for the pass's log line (#3887, c24).
+
+    « cut at N output tokens » only when the record's own completion count
+    reaches the budget. Otherwise the line names what the record holds: the
+    stop reason, empty or not, the elapsed time and the usage the provider
+    reported — a sidecar's usage counters were not a measure on c24, so a 0
+    is printed as reported, never read as a cap.
+    """
+    doc = str(row.get("opaque_id"))
+    completion = row.get("completion_tokens")
+    if isinstance(completion, int) and completion >= max_tokens:
+        return f"{doc}: cut at {max_tokens} output tokens"
+    answer = str(row.get("answer") or "")
+    body = "empty answer" if not answer.strip() else f"answer of {len(answer)} chars"
+    retried = " (after one retry)" if row.get("empty_length_retry") else ""
+    return (
+        f"{doc}: stop `{row.get('stop_reason')}`, {body}{retried}, "
+        f"{row.get('elapsed_seconds')} s, usage reported "
+        f"{row.get('prompt_tokens')}/{completion} tokens"
+    )
 
 
 def rederive_row_state(row: Dict[str, Any]) -> str:
@@ -2455,10 +2514,7 @@ def consensus_row(
                 for row in rows
                 if kind in _row_refusal_causes(row)
             )
-            for kind in (
-                judge_failover.REFUSED_FOR_MODEL,
-                judge_failover.REFUSED_FOR_NOTICE,
-            )
+            for kind in judge_failover.REFUSAL_KINDS
         },
         "judge_cost": (
             round(sum(judge_costs), 6)
@@ -2734,6 +2790,15 @@ async def run(
         "recorded in META.json, the table and the replay command. A reasoning "
         "judge counts its reasoning in the completion: glm-5.3 and "
         "deepseek-v4-pro were cut at the default (measured 2026-12-06)",
+    )
+    parser.add_argument(
+        "--strict-judge",
+        action="store_true",
+        help="#3887: a series judge — every record whose served model is not "
+        "the requested one (bare ids compared: gc@glm-5.4 and glm-5.4 match) "
+        "is refused, with or without a failover notice, across families and "
+        "within one; the pass then exits 2 and is replayed. Without it, a "
+        "third family is counted and flagged (#3852)",
     )
     parser.add_argument(
         "--consensus",
@@ -3098,11 +3163,35 @@ async def run(
                 "status_code": 0,
                 "error_body_head": "no record returned for this document",
             }
-        else:
+        empty_length_retry: Optional[Dict[str, Any]] = None
+        if batch_records is None:
             try:
                 record = await judge_call(endpoint, prompts[doc_id], args.timeout)
             except Exception as exc:  # network-level: named, never silent
                 record = {"status_code": 0, "error_body_head": repr(exc)}
+            if is_empty_length_stop(record):
+                # #3887 (c24) — an empty answer stopped as a cut is retried
+                # once, and the first attempt rides in the row. The batch
+                # route returns every record at once: it is not retried here.
+                empty_length_retry = {
+                    "stop_reason": record.get("stop_reason"),
+                    "empty": True,
+                    "elapsed_seconds": round(time.time() - t0, 1),
+                    "prompt_tokens": record.get("prompt_tokens"),
+                    "completion_tokens": record.get("completion_tokens"),
+                    "answered_model": record.get("answered_model"),
+                }
+                print(
+                    f"[{doc_id}] empty answer stopped as "
+                    f"`{record.get('stop_reason')}` after "
+                    f"{empty_length_retry['elapsed_seconds']}s — retried once (#3887)",
+                    flush=True,
+                )
+                t0 = time.time()
+                try:
+                    record = await judge_call(endpoint, prompts[doc_id], args.timeout)
+                except Exception as exc:  # network-level: named, never silent
+                    record = {"status_code": 0, "error_body_head": repr(exc)}
         elapsed = (
             batch_elapsed if batch_records is not None else round(time.time() - t0, 1)
         )
@@ -3134,6 +3223,8 @@ async def run(
         row["persona_failed"] = list(doc["health"]["persona_failed"])
         row["zeroshot_truncated"] = doc["zeroshot_truncated"]
         row["elapsed_seconds"] = elapsed
+        # #3887 (c24) — the empty first attempt, when one was retried.
+        row["empty_length_retry"] = empty_length_retry
         row["status_code"] = record.get("status_code")
         row["error_body_head"] = record.get("error_body_head")
         row["answered_model"] = record.get("answered_model")
@@ -3142,7 +3233,14 @@ async def run(
         # cannot be shown to differ from the pipeline (or from an arm) refuses
         # the record instead of counting it: the verdict of a model that may
         # be the pipeline's own family is not a blind judgement.
-        failover = judge_failover.assess(record, pipeline_model, arm_models=arm_models)
+        # #3887 — a strict judge also refuses a record any other model
+        # served, its own family included.
+        failover = judge_failover.assess(
+            record,
+            pipeline_model,
+            arm_models=arm_models,
+            strict_model=args.judge_model if args.strict_judge else None,
+        )
         row["failover_notice"] = record.get("failover_notice")
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])
@@ -3193,6 +3291,8 @@ async def run(
         # #3887 — the budget the pass asked for: a cut answer is read against
         # it, and a pass at another budget is a different instrument setting.
         "judge_max_tokens": args.judge_max_tokens,
+        # #3887 — a strict judge counted only the model it requested.
+        "judge_strict": bool(args.strict_judge),
         "run_head": run_head,
         # #3639 review v4 — which pipeline run was judged: the directories,
         # the code_shas read, and a fingerprint of the judged texts. Two
@@ -3221,6 +3321,7 @@ async def run(
                 else ""
             )
             + (" --allow-degraded-arm" if args.allow_degraded_arm else "")
+            + (" --strict-judge" if args.strict_judge else "")
             # #3497 — the recorded line re-runs the SAME route: the batch
             # flag and a non-default budget ride in the command; a resumed
             # run re-runs as a resume of the same batch.
@@ -3253,11 +3354,20 @@ async def run(
         # judge the whole panel is not a measurement of the panel: the exit
         # code says so, so no caller reads a 10/10 HTTP failure as a run.
         unanswered = [row["opaque_id"] for row in rows if row.get("status_code") != 200]
-        refused = [row["opaque_id"] for row in rows if row.get("failover_refused")]
+        refused = [
+            row["opaque_id"]
+            for row in rows
+            if judge_failover.REFUSED_FOR_MODEL in _row_refusal_causes(row)
+        ]
         refused_notice = [
             row["opaque_id"]
             for row in rows
             if judge_failover.REFUSED_FOR_NOTICE in _row_refusal_causes(row)
+        ]
+        refused_strict = [
+            row["opaque_id"]
+            for row in rows
+            if judge_failover.REFUSED_FOR_STRICT in _row_refusal_causes(row)
         ]
         if unanswered:
             print(
@@ -3284,10 +3394,24 @@ async def run(
                 f"{', '.join(refused_notice)}",
                 flush=True,
             )
+        if refused_strict:
+            # #3887 — a strict judge's own cause: another model served the
+            # record, whatever its family; the pass is replayed.
+            print(
+                f"{len(refused_strict)}/{len(rows)} record(s) refused by the "
+                f"strict judge: served by another model than "
+                f"{args.judge_model!r} (#3887) — {', '.join(refused_strict)}",
+                flush=True,
+            )
         if truncated:
             print(
-                f"{len(truncated)}/{len(rows)} answer(s) cut at "
-                f"{args.judge_max_tokens} output tokens: {', '.join(truncated)}",
+                f"{len(truncated)}/{len(rows)} answer(s) stopped at the output "
+                f"cap: "
+                + "; ".join(
+                    describe_cut(row, args.judge_max_tokens)
+                    for row in rows
+                    if row["opaque_id"] in truncated
+                ),
                 flush=True,
             )
         print("the panel was NOT judged in full", flush=True)
