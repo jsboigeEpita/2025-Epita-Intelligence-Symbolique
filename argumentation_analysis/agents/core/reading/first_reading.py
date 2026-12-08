@@ -1418,6 +1418,33 @@ def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, in
     return min(containing, key=lambda span: span[1] - span[0])
 
 
+def unit_editorial_span(
+    raw: str,
+    offset: object,
+    unit_text: object = "",
+    source_quote: object = None,
+) -> Optional[Tuple[int, int]]:
+    """#3919 — the editorial note a unit lies entirely inside, or ``None``.
+
+    The one statement of the document fact ``document_frame_for_unit``
+    reads (``editorial_annotation``) and that the state door and the
+    readers re-read from a recorded state: a unit made of nothing but a
+    bracketed note is the apparatus's voice. "Entirely" is judged on the
+    LONGEST span the caller gives — never on the quote-bounded end, which
+    would name a long unit inside a note its text overruns (measured: a
+    520-character unit inside a 354-character note). No offset, no raw
+    text, or an offset outside the text ⇒ ``None`` — an unmeasured frame
+    is not a frame without notes.
+    """
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        return None
+    text = str(raw or "")
+    if not text or not (0 <= offset < len(text)):
+        return None
+    end = offset + max(len(str(unit_text or "")), len(str(source_quote or "")))
+    return editorial_span_for(text, offset, min(end, len(text)))
+
+
 def _tag_reading_piece(piece: str) -> str:
     """The piece with any LEADING bracketed directions removed (#3559).
 
@@ -1592,15 +1619,10 @@ def document_frame_for_unit(
         parts["source_quote"] = quote
     # #3741 — a unit lying entirely inside a bracketed editorial note is the
     # apparatus's voice, not a participant's: name the span and hand over NO
-    # speaker tag (the nearest tag belongs to the note's own frame).
-    # "Entirely" must be read on the LONGEST span the caller gives us, never
-    # on ``unit_end``: that one is bounded by ``source_quote``, and a unit
-    # whose quote is short would be named inside a note its text overruns
-    # (measured: a 520-character unit named inside a 354-character note).
-    editorial_end = offset + max(
-        len(str(unit_text or "")), len(str(source_quote or ""))
-    )
-    editorial = editorial_span_for(raw, offset, min(editorial_end, len(raw)))
+    # speaker tag (the nearest tag belongs to the note's own frame). #3919 —
+    # the "entirely inside" test itself lives in ``unit_editorial_span``, so
+    # the state door and the readers judge a recorded unit on the same fact.
+    editorial = unit_editorial_span(raw, offset, unit_text, source_quote)
     if editorial is not None:
         parts["editorial_annotation"] = (
             "the unit sits inside a bracketed editorial annotation of the "
