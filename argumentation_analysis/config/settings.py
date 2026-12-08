@@ -22,7 +22,16 @@ EnvironmentManager(fill_only=True)
 # ici tous les deux.
 # Vit dans ce module (et non dans `core/llm_service.py`) parce que celui-ci
 # importe `settings` : la dépendance va dans un seul sens.
-DEFAULT_CHAT_MODEL_ID = "gpt-5.6-luna"
+# Valeur : « gpt-6-luna » (étape 2 du renouvellement des ids, étape 1 = #3926).
+# Mesuré le 2026-12-07 18:14Z : la route OpenAI du projet liste cet id.
+# Famille reasoning — la politique d'échantillonnage de
+# `core/llm_service.py` (`REASONING_MODEL_PREFIXES`) le reconnaît par préfixe,
+# les autres tables de famille (`model_family.py`) par « gpt- ». Les copies qui
+# suivent la constante portent la même valeur, un test d'accord les tient :
+# `.env.example`, `config/.env.template`, `Dockerfile`, `docker-compose.yml`.
+# Un siège dont le `.env` fixe `OPENAI_CHAT_MODEL_ID` garde SA valeur : la
+# constante n'est que le repli du résolveur.
+DEFAULT_CHAT_MODEL_ID = "gpt-6-luna"
 
 
 class OpenAISettings(BaseSettings):

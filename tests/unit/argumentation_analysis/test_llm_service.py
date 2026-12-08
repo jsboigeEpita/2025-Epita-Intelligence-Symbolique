@@ -19,6 +19,7 @@ from argumentation_analysis.core.llm_service import (
     create_llm_service,
     substitute_obsolete_model,
 )
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from openai import AsyncOpenAI, AuthenticationError
 
 
@@ -40,7 +41,7 @@ class TestLLMService:
         # Un .env encore sur un modèle retiré (ex: gpt-5-mini) est substitué par
         # la factory — l'attendu doit suivre la même règle (#1930).
         self.model_id = substitute_obsolete_model(
-            os.environ.get("OPENAI_CHAT_MODEL_ID", "gpt-5.6-luna")
+            os.environ.get("OPENAI_CHAT_MODEL_ID", DEFAULT_CHAT_MODEL_ID)
         )
 
         yield  # C'est ici que le test s'exécute

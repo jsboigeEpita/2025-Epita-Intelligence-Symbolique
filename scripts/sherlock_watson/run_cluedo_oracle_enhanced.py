@@ -15,7 +15,8 @@ dans un environnement contrôlé.
 
 Fonctionnalités clés :
 - Orchestration d'une partie de Cluedo via `CluedoExtendedOrchestrator`.
-- Utilisation de `gpt-5.6-luna` comme modèle de langage par défaut.
+- Modèle de langage : aucun id propre à ce script — la route que résout
+  `create_llm_service` (repli `DEFAULT_CHAT_MODEL_ID`).
 - Support de stratégies d'Oracle multiples (`enhanced_auto_reveal`, `enhanced_progressive`).
 - Journalisation détaillée des interactions pour analyse post-mortem.
 - Paramètres de ligne de commande pour la configuration de la partie.

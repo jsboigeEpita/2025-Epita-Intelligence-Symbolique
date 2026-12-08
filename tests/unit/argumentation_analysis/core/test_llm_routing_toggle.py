@@ -19,6 +19,8 @@ from unittest.mock import patch
 
 import pytest
 
+from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
+
 # ---------------------------------------------------------------------------
 # 1. Canonical resolver
 # ---------------------------------------------------------------------------
@@ -70,7 +72,7 @@ class TestResolveChatEndpoint:
             api_key, base_url, model_id = resolve_chat_endpoint()
         assert api_key == ""
         assert base_url == "https://api.openai.com/v1"
-        assert model_id == "gpt-5.6-luna"  # default (#1930)
+        assert model_id == DEFAULT_CHAT_MODEL_ID  # default (#1930)
 
     def test_partial_openrouter_falls_back_to_openai(self):
         """Key without base_url (or vice-versa) must NOT enable the toggle."""
@@ -106,7 +108,7 @@ class TestObsoleteModelSubstitution:
         env = {"OPENAI_API_KEY": "sk-test", "OPENAI_CHAT_MODEL_ID": "gpt-5-mini"}
         with patch.dict("os.environ", env, clear=True):
             _, _, model_id = resolve_chat_endpoint()
-        assert model_id == "gpt-5.6-luna"
+        assert model_id == DEFAULT_CHAT_MODEL_ID
 
     def test_env_prefixed_mini_is_substituted_on_openrouter_branch(self):
         from argumentation_analysis.core.llm_service import resolve_chat_endpoint
@@ -118,12 +120,12 @@ class TestObsoleteModelSubstitution:
         }
         with patch.dict("os.environ", env, clear=True):
             _, _, model_id = resolve_chat_endpoint()
-        assert model_id == "openai/gpt-5.6-luna"
+        assert model_id == f"openai/{DEFAULT_CHAT_MODEL_ID}"
 
     def test_legacy_gpt4_32k_still_substituted(self):
         from argumentation_analysis.core.llm_service import substitute_obsolete_model
 
-        assert substitute_obsolete_model("gpt-4-32k") == "gpt-5.6-luna"
+        assert substitute_obsolete_model("gpt-4-32k") == DEFAULT_CHAT_MODEL_ID
 
     def test_non_obsolete_model_passes_through(self):
         from argumentation_analysis.core.llm_service import substitute_obsolete_model
@@ -138,7 +140,8 @@ class TestObsoleteModelSubstitution:
         with caplog.at_level(logging.WARNING, logger="Orchestration.LLM"):
             substitute_obsolete_model("gpt-5-mini", "OPENROUTER_CHAT_MODEL_ID")
         assert any(
-            "OPENROUTER_CHAT_MODEL_ID=gpt-5.6-luna" in r.message for r in caplog.records
+            f"OPENROUTER_CHAT_MODEL_ID={DEFAULT_CHAT_MODEL_ID}" in r.message
+            for r in caplog.records
         )
 
 
