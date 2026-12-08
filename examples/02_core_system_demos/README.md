@@ -376,8 +376,8 @@ if __name__ == "__main__":
 - **[Logic & Riddles](../01_logic_and_riddles/)** : Exemples de logique
 - **[Integrations](../03_integrations/)** : Intégrations système
 - **[Plugins](../04_plugins/)** : Architecture extensible
-- **[Tutorials](../../tutorials/)** : Guides d'apprentissage
-- **[Demos](../../demos/)** : Autres démonstrations
+- **[Tutorials](../../docs/guides/tutorials/)** : Guides d'apprentissage
+- **[Demos](../03_demos_overflow/)** : Autres démonstrations
 
 ## Contribution
 

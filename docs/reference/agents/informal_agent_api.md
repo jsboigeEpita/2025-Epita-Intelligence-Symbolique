@@ -360,7 +360,7 @@ for fallacy in fallacies_result["fallacies"]:
 ## Voir aussi
 
 - [Vue d'ensemble des agents](./README.md)
-- [API de l'Agent PM](./pm_agent_api.md)
+- [Orchestration conversationnelle](../orchestration/analysis_runner.md) (le `ProjectManagerAgent` scripté est retiré, #2699)
 - [API de l'Agent PL](./pl_agent_api.md)
 - [API de l'Agent Extract](./extract_agent_api.md)
 - [API d'Orchestration](../orchestration/README.md)

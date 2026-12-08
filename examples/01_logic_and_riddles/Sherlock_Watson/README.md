@@ -434,9 +434,9 @@ except ImportError:
 ## 📚 **RÉFÉRENCES ET DOCUMENTATION COMPLÉMENTAIRE**
 
 ### 🔗 **Liens Documentation Technique**
-- **Architecture Complète** : [`docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md`](../../docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md)
-- **Guide Sécurité Oracle** : [`docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md`](../../docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md)
-- **Rapport Mission Complète** : [`docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md`](../../docs/sherlock_watson/../../docs/sherlock_watson/guide_unifie_sherlock_watson.md)
+- **Architecture Complète** : [`docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md`](../../../docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md)
+- **Guide Sécurité Oracle** : [`docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md`](../../../docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md)
+- **Rapport Mission Complète** : [`docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md`](../../../docs/archives/sherlock_watson/guide_unifie_sherlock_watson.md)
 
 ### 📖 **Documentation Externe**
 - **Semantic Kernel** : [Documentation Officielle Microsoft](https://learn.microsoft.com/en-us/semantic-kernel/)
@@ -445,8 +445,8 @@ except ImportError:
 - **JPype Bridge** : [Guide Java/Python](https://jpype.readthedocs.io/)
 
 ### 🎯 **Tests d'Intégration Associés**
-- **Tests finaux consolidés** : [`tests/finaux/validation_complete_sans_mocks.py`](../../tests/finaux/validation_complete_sans_mocks.py)
-- **Tests d'intégration TweetyProject** : [`tests/integration/test_einstein_tweetyproject_integration.py`](../../tests/integration/test_einstein_tweetyproject_integration.py)
+- **Tests finaux consolidés (archivés)** : [`tests/_archived/finaux/validation_complete_sans_mocks.py`](../../../tests/_archived/finaux/validation_complete_sans_mocks.py)
+- **Tests d'intégration TweetyProject** : [`tests/integration/triage/test_einstein_tweetyproject_integration.py`](../../../tests/integration/triage/test_einstein_tweetyproject_integration.py)
 
 ---
 

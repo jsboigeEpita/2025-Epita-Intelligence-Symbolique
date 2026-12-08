@@ -153,8 +153,8 @@ python demos/debugging/debug_single_fallacy.py
 
 - **[Debugging](../debugging/README.md)** : Outils de débogage ciblé
 - **[Integration](../integration/README.md)** : Tests d'intégration
-- **[Tests](../../tests/)** : Suite de tests automatisés complète
-- **[Documentation](../../docs/)** : Référence technique
+- **[Tests](../../../tests/)** : Suite de tests automatisés complète
+- **[Documentation](../../../docs/)** : Référence technique
 
 ---
 

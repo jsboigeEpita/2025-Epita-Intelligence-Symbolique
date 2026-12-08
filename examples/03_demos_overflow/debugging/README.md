@@ -254,7 +254,7 @@ git bisect good/bad
 - **[Validation](../validation/README.md)** : Tests de validation système
 - **[Integration](../integration/README.md)** : Tests d'intégration
 - **[Showcases](../showcases/README.md)** : Exemples d'usage simplifié
-- **[Documentation](../../docs/)** : Référence technique
+- **[Documentation](../../../docs/)** : Référence technique
 
 ## Notes
 

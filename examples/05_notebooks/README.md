@@ -153,7 +153,7 @@ jupyter notebook api_logic_tutorial.ipynb
 
 **Parcours recommandé** :
 
-1. **[Tutoriels Getting Started](../../tutorials/01_getting_started/)** (2h)
+1. **[Tutoriels Getting Started](../../docs/guides/tutorials/01_getting_started/)** (2h)
    - Comprendre les bases du système
 
 2. **[logic_agents_tutorial.ipynb](./logic_agents_tutorial.ipynb)** (1h30)
@@ -176,7 +176,7 @@ jupyter notebook api_logic_tutorial.ipynb
    - Maîtrise de l'API complète
    - Cas d'usage avancés
 
-3. **[Tutoriels Extending System](../../tutorials/02_extending_the_system/)** (3h)
+3. **[Tutoriels Extending System](../../docs/guides/tutorials/02_extending_the_system/)** (3h)
    - Développement d'extensions
 
 4. **[Plugins](../04_plugins/)** (1h)
@@ -432,9 +432,9 @@ nbdiff notebook1.ipynb notebook2.ipynb
 
 ### Apprentissage
 
-- **[Tutoriels](../../tutorials/)** : Guides structurés
+- **[Tutoriels](../../docs/guides/tutorials/)** : Guides structurés
 - **[Exemples](../)** : Code réutilisable
-- **[Demos](../../demos/)** : Cas d'usage complets
+- **[Demos](../03_demos_overflow/)** : Cas d'usage complets
 
 ### Jupyter
 

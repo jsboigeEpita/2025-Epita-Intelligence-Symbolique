@@ -37,7 +37,7 @@ cd plugins/mon_nouveau_plugin
 
 Pour plus d'informations sur le système de plugins :
 - Documentation principale : [`docs/`](../../../docs/)
-- Plugins opérationnels : [`plugins/`](../../../plugins/)
+- Plugins opérationnels : [`argumentation_analysis/plugins/`](../../../argumentation_analysis/plugins/)
 - Autres exemples : [`examples/`](../../)
 
 ## ⚠️ Note Importante

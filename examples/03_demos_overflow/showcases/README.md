@@ -273,10 +273,10 @@ ensure_env()
 
 ## Ressources Connexes
 
-- **[Tutoriels](../../tutorials/README.md)** : Guides détaillés pour apprendre
-- **[Exemples](../../examples/README.md)** : Code réutilisable
+- **[Tutoriels](../../../docs/guides/tutorials/README.md)** : Guides détaillés pour apprendre
+- **[Exemples](../../README.md)** : Code réutilisable
 - **[Validation](../validation/README.md)** : Tests de validation
-- **[Documentation](../../docs/)** : Référence complète
+- **[Documentation](../../../docs/)** : Référence complète
 
 ## Contribution
 
