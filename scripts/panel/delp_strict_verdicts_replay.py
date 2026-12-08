@@ -258,12 +258,11 @@ def fact_census(raw: Mapping[str, Any]) -> Tuple[Dict[str, int], List[str]]:
 def fact_lines(raw: Mapping[str, Any]) -> List[Tuple[Any, str, DelpLiteral]]:
     """The program's fact lines: no arrow, and a head that parses.
 
-    The reader's own ``kind`` is not used. Its rule pattern stops a rule's
-    head at the first space, so a rule whose head takes two arguments (as the
-    translator writes them, ``p(a, b)``) is classed ``other`` with an empty
-    arrow; and its fact pattern admits no ``~``. A census of facts that
-    trusted ``kind`` would see such a rule as a fact, and no negated fact at
-    all. A fact is a line without an arrow.
+    The reader's own ``kind`` is not used: the census reads the line itself.
+    It was written that way when the reader's rule pattern stopped a rule's
+    head at the first space and its fact pattern admitted no ``~`` — #3921
+    repaired both. The reading stays: a fact is a line without an arrow, the
+    definition the census of #3913 was measured with.
     """
     lines = program_lines(raw)
     found: List[Tuple[Any, str, DelpLiteral]] = []

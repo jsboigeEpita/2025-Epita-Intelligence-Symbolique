@@ -181,9 +181,10 @@ class TestFactCensus:
         assert replay.fact_kind(False, "il ne vient pas") == "A"
 
     def test_a_rule_whose_head_takes_two_arguments_is_not_a_fact(self) -> None:
-        """The derivation reader classes this rule ``other``: its rule pattern
-        stops the head at the space after the comma. The census reads the
-        line itself — an arrow makes a rule — so the rule is not a fact."""
+        """The census reads the line itself — an arrow makes a rule — so the
+        rule is not a fact. Written while the derivation reader classed this
+        rule ``other`` (#3921 repaired the reader); the census reads no
+        ``kind``, so the witness holds either way."""
         counts, rows = replay.fact_census(
             _state(program="p(a, b) -< q(c).", sources=[["arg1"]], text=_NEGATED)
         )
