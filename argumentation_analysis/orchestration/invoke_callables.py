@@ -4211,6 +4211,15 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     fallacy_beliefs = []
     _jtms_fallacy_head = detected_fallacies[:6]
     _jtms_fallacies_total = len(detected_fallacies)
+    # #3917 — the ranks, in the PHASE's own list, of the head entries this
+    # step turned into beliefs. ``detected_fallacies`` is the phase output's
+    # list; the state keeps a dict whose order is the writer's insertion
+    # order, not the phase's. Without the ranks a replay can only re-derive
+    # the head from the wrong order (measured on the c25 panel, d8: 1
+    # withdrawal replayed instead of 3). A rank is recorded per APPLIED
+    # fallacy — a non-dict entry or an unmeasured confidence (the two
+    # ``continue``s below) never reached the network, so it names no edge.
+    _jtms_applied_indexes: List[int] = []
     # #3434 — fallacies the descent declares UNMEASURED (#3029/#3034: the
     # key is present and None, the reason travels in ``confidence_note``).
     # They are excluded from the belief set and named in the phase output:
@@ -4246,6 +4255,8 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         )
         session.set_fact(fallacy_name, is_true=True)  # Fallacy is confirmed
         fallacy_beliefs.append(fallacy_name)
+        # #3917 — the phase rank of a fallacy that DID enter the network.
+        _jtms_applied_indexes.append(i)
 
         # Find which argument the fallacy undermines
         target_idx = -1
@@ -4504,6 +4515,11 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         "claims_without_recorded_support": _claims_without_support,
         "fallacies_considered": len(_jtms_fallacy_head),
         "fallacies_total": _jtms_fallacies_total,
+        # #3917 — the ranks in the phase's list of the fallacies that entered
+        # the network. The replay reads these instead of walking the state's
+        # dict order; absent (a state recorded before this key) means the
+        # head is not citable, and the instrument says so.
+        "applied_fallacy_indexes": _jtms_applied_indexes,
         "counter_arguments_considered": len(_jtms_counter_head),
         "counter_arguments_total": _jtms_counters_total,
         # #3226 — re-based on recorded edges (support pairs, claim source

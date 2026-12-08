@@ -1018,6 +1018,7 @@ class RhetoricalAnalysisState:
         move_author_label: Optional[str] = None,
         register_test: str = "",
         unreadable_fields: Optional[Dict[str, str]] = None,
+        phase_index: Optional[int] = None,
     ) -> str:
         """Ajoute un sophisme identifié et retourne son ID.
 
@@ -1067,10 +1068,19 @@ class RhetoricalAnalysisState:
         refusée, remplacée par l'auteur de la provenance de l'unité s'il est
         déclaré, et ``move_author_refusal`` nomme ce qui a été fait. Le défaut
         « locuteur » n'est jamais inventé pour combler le vide (#1019).
+
+        #3917 — ``phase_index`` est le rang du record dans la LISTE de la
+        phase qui l'a produit. Le state garde les sophismes dans un dict, dont
+        l'ordre n'est pas celui de la phase : sans ce rang, un rejeu libre ne
+        peut pas reconstruire la tête de six que la phase JTMS a réellement
+        appliquée (mesuré : un document c25 sur dix divergere). Absent =
+        producteur qui ne l'a pas déclaré ; aucun rang n'est inventé.
         """
         self._refuse_field_name_as_content("add_fallacy", justification)
         fallacy_id = self._generate_id("fallacy", self.identified_fallacies)
         entry: Dict[str, Any] = {"type": fallacy_type, "justification": justification}
+        if phase_index is not None:
+            entry["phase_index"] = int(phase_index)
         if family:
             entry["family"] = family
         if taxonomy_path:
@@ -1459,6 +1469,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # justification if a premise were withdrawn. Measured on a COPY of the
         # network by the jtms phase; the session's own labels never moved.
         self.jtms_counterfactual_withdrawals: List[Dict[str, Any]] = []
+        # #3917 — the ranks, in the phase's own list, of the fallacies the
+        # JTMS phase's head applied. The state stores fallacies in a dict whose
+        # order is not the phase's; a free replay reads these ranks instead of
+        # the dict order (absent on every state recorded before the fix, and
+        # the instrument then says its line is uncitable).
+        self.jtms_applied_fallacy_indexes: List[int] = []
         # Dung abstract argumentation frameworks (abs_arg_dung)
         self.dung_frameworks: Dict[str, Dict[str, Any]] = {}
         # Governance decisions and votes (2.1.6)

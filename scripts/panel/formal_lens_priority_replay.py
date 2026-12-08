@@ -74,7 +74,7 @@ from collections import Counter
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, cast
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -94,6 +94,10 @@ SITES: Tuple[str, ...] = ("jtms", "aspic", "af_family_frame")
 
 OK = "ok"
 FAILED = "FAILED"
+#: #3917 — the line cannot be cited: the fallacy head was not recorded in the
+#: phase's order, so nothing about the run was measured. Distinct from a
+#: control failure, which measures a divergent replay.
+UNCITABLE = "uncitable"
 
 
 def _selection() -> Any:
@@ -228,8 +232,46 @@ class _ReplayState:
         return None
 
 
-def _jtms_context(state: Dict[str, Any]) -> Dict[str, Any]:
-    """The upstream outputs ``_invoke_jtms`` reads, rebuilt from the state.
+def _phase_ordered_fallacies(
+    state: Dict[str, Any],
+) -> Tuple[List[Dict[str, Any]], Optional[str]]:
+    """The fallacies in the PHASE's own list order, or why they cannot be
+    put back in it (#3917).
+
+    ``identified_fallacies`` is a dict, so the state keeps the writer's
+    insertion order — not the phase's. The JTMS head is the first six of the
+    phase's list, and on the c25 panel the two orders disagree (d8: one
+    withdrawal replayed instead of three). Each record now carries
+    ``phase_index``, the rank it had in the phase list. A state recorded
+    before that key, or one whose ranks do not cover ``0..N-1``, cannot be
+    put back in the phase's order: the head read off the dict is a
+    different head, so the line is uncitable — never silently divergent.
+    """
+    records = [
+        dict(record)
+        for record in (state.get("identified_fallacies") or {}).values()
+        if isinstance(record, dict)
+    ]
+    ranks = [record.get("phase_index") for record in records]
+    if any(not isinstance(rank, int) or isinstance(rank, bool) for rank in ranks):
+        return [], "the state records no phase order (#3917)"
+    int_ranks = [cast(int, rank) for rank in ranks]
+    if sorted(int_ranks) != list(range(len(records))):
+        return [], "the recorded phase ranks do not cover 0..N-1"
+    ordered = [record for _rank, record in sorted(zip(int_ranks, records))]
+    for fallacy in ordered:
+        fallacy["explanation"] = str(fallacy.get("justification") or "")
+        target = fallacy.get("target_argument_id")
+        if isinstance(target, str) and target:
+            fallacy["target_argument"] = target
+    return ordered, None
+
+
+def _jtms_context(
+    state: Dict[str, Any],
+) -> Tuple[Dict[str, Any], Optional[str]]:
+    """The upstream outputs ``_invoke_jtms`` reads, rebuilt from the state,
+    and the reason the fallacy head is uncitable when it is.
 
     The state keeps what its writers kept of the phase outputs, under their
     own names; the phase's keys are put back here. A fallacy's target
@@ -238,16 +280,7 @@ def _jtms_context(state: Dict[str, Any]) -> Dict[str, Any]:
     recorded source unit, so each would be a belief no withdrawal reaches.
     ``formal_control`` says whether the rebuild is the run's.
     """
-    fallacies: List[Dict[str, Any]] = []
-    for record in (state.get("identified_fallacies") or {}).values():
-        if not isinstance(record, dict):
-            continue
-        fallacy = dict(record)
-        fallacy["explanation"] = str(record.get("justification") or "")
-        target = record.get("target_argument_id")
-        if isinstance(target, str) and target:
-            fallacy["target_argument"] = target
-        fallacies.append(fallacy)
+    fallacies, reason = _phase_ordered_fallacies(state)
     counters = [
         {
             "counter_argument": str(record.get("counter_content") or ""),
@@ -270,7 +303,7 @@ def _jtms_context(state: Dict[str, Any]) -> Dict[str, Any]:
         "phase_quality_output": {"per_argument_scores": scores},
         "phase_hierarchical_fallacy_output": {"fallacies": fallacies},
         "phase_counter_output": {"llm_counter_arguments": counters},
-    }
+    }, reason
 
 
 def _pairs_in(edges: Any, nodes: Set[str]) -> List[List[str]]:
@@ -287,9 +320,11 @@ def _pairs_in(edges: Any, nodes: Set[str]) -> List[List[str]]:
 
 async def formal_view(
     state: Dict[str, Any], arm: str, nodes: Set[str]
-) -> Dict[str, Any]:
+) -> Tuple[Dict[str, Any], Optional[str]]:
     """The recorded state with the outputs the lever moves, replayed under
-    ``arm`` on a frame whose nodes are ``nodes``."""
+    ``arm`` on a frame whose nodes are ``nodes`` — and, for the unarmed
+    order, the reason the JTMS head could not be cited when it could not
+    be (#3917)."""
     from argumentation_analysis.agents.core.logic.bipolar_insight import (
         detect_support_articulation_points,
         detect_support_cycles,
@@ -328,16 +363,31 @@ async def formal_view(
     replay_state = _ReplayState(
         state, formal_priority_armed=arm, bipolar_results=bipolar
     )
-    context = _jtms_context(state)
+    context, reason = _jtms_context(state)
     context["_state_object"] = replay_state
     result = await ic._invoke_jtms(str(state.get("raw_text") or ""), context)
-    return dict(
-        state,
-        bipolar_results=bipolar,
-        dung_frameworks=dung,
-        jtms_counterfactual_withdrawals=list(
-            result.get("counterfactual_withdrawals") or []
+    if reason is None:
+        # #3917 — the recorded ranks say which fallacies the run applied; the
+        # replay's head must name the same set, or the line is not this run's.
+        # An empty head needs no key: both orders hold nothing, so nothing is
+        # read off the wrong one.
+        recorded = state.get("jtms_applied_fallacy_indexes")
+        replayed = [int(index) for index in result.get("applied_fallacy_indexes") or []]
+        if isinstance(recorded, list):
+            if [int(index) for index in recorded] != replayed:
+                reason = "the replayed head is not the recorded one (#3917)"
+        elif state.get("identified_fallacies"):
+            reason = "the state records no applied fallacy ranks (#3917)"
+    return (
+        dict(
+            state,
+            bipolar_results=bipolar,
+            dung_frameworks=dung,
+            jtms_counterfactual_withdrawals=list(
+                result.get("counterfactual_withdrawals") or []
+            ),
         ),
+        reason,
     )
 
 
@@ -466,14 +516,25 @@ def convergence_figure(
     }
 
 
-def formal_control(state: Dict[str, Any], view: Dict[str, Any]) -> Dict[str, str]:
-    """Does the UNARMED replay give back each recorded lens output?"""
+def formal_control(
+    state: Dict[str, Any], view: Dict[str, Any], jtms_reason: Optional[str] = None
+) -> Dict[str, str]:
+    """Does the UNARMED replay give back each recorded lens output?
+
+    ``jtms_reason`` names why the fallacy head could not be put back in the
+    phase's order (#3917): the JTMS line is then uncitable — neither ``ok``
+    nor ``FAILED``, because nothing about the run was measured.
+    """
     return {
         "jtms": (
-            OK
-            if _withdrawal_keys(view.get("jtms_counterfactual_withdrawals"))
-            == _withdrawal_keys(state.get("jtms_counterfactual_withdrawals"))
-            else FAILED
+            f"{UNCITABLE}: {jtms_reason}"
+            if jtms_reason
+            else (
+                OK
+                if _withdrawal_keys(view.get("jtms_counterfactual_withdrawals"))
+                == _withdrawal_keys(state.get("jtms_counterfactual_withdrawals"))
+                else FAILED
+            )
         ),
         "bipolar": (
             OK
@@ -528,18 +589,27 @@ async def replay_document(
     lc, _nd = _lenses()
     line["formal"] = {}
     unarmed_view: Optional[Dict[str, Any]] = None
+    jtms_reason: Optional[str] = None
     for name, arm in arms():
-        view = await formal_view(state, arm, nodes_by_arm[name])
+        view, reason = await formal_view(state, arm, nodes_by_arm[name])
         figure = convergence_figure(
             view, routes, nodes_by_arm[name], lc.lens_signals(view)
         )
         line["formal"][name] = figure
         if name == "off":
             unarmed_view = view
+            jtms_reason = reason
     assert unarmed_view is not None
-    line["formal_control"] = formal_control(state, unarmed_view)
+    line["formal_control"] = formal_control(state, unarmed_view, jtms_reason)
     same = line["formal"]["off"] == convergence_figure(state, routes)
-    line["formal_control"]["resolver"] = OK if same else FAILED
+    # #3917 — an uncitable JTMS head leaves the replayed view without that
+    # lens's signal, so the resolver's self-control cannot hold. That is the
+    # refusal, not a divergence: it is named, never reported as FAILED.
+    line["formal_control"]["resolver"] = (
+        f"{UNCITABLE}: the JTMS signal is not replayed (#3917)"
+        if jtms_reason
+        else (OK if same else FAILED)
+    )
     line["formal_control"]["handed"] = (
         OK
         if convergence_figure(state, routes, signals=lc.lens_signals(state))
@@ -695,6 +765,20 @@ def main(argv: Optional[List[str]] = None) -> int:
                 print(f"    convergence {name}: {_figure_cell(line['formal'][name])}")
             print(f"    formal control: {_controls(line['formal_control'])}")
     total = totals(lines, args.formal)
+    # #3917 — a state recorded before the phase order was kept cannot have
+    # its JTMS head replayed; the panel says how many, by name, so the
+    # figure above is never read as the whole panel's.
+    uncitable = [
+        (line["label"], line["formal_control"]["jtms"])
+        for line in lines
+        if str(line.get("formal_control", {}).get("jtms", "")).startswith(UNCITABLE)
+    ]
+    if uncitable:
+        print(
+            f"JTMS head uncitable on {len(uncitable)}/{len(lines)} document(s) "
+            "— that lens is not cited there: "
+            + "; ".join(f"{label} ({verdict})" for label, verdict in uncitable)
+        )
     for site in SITES:
         cells = " | ".join(
             f"{name} {figure['inside']}/{total['targets']} "
