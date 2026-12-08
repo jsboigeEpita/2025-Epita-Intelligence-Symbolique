@@ -422,7 +422,7 @@ for query_info in queries_result["queries"]:
 ## Voir aussi
 
 - [Vue d'ensemble des agents](./README.md)
-- [API de l'Agent PM](./pm_agent_api.md)
+- [Orchestration conversationnelle](../orchestration/analysis_runner.md) (le `ProjectManagerAgent` scripté est retiré, #2699)
 - [API de l'Agent Informel](./informal_agent_api.md)
 - [API de l'Agent Extract](./extract_agent_api.md)
 - [Documentation de TweetyProject](https://tweetyproject.org/doc/)

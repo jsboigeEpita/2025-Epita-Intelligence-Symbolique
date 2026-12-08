@@ -29,7 +29,7 @@ L'API du système de communication définit les interfaces et les classes permet
 
 L'API des agents définit les interfaces et les classes pour l'implémentation des agents spécialistes. Elle inclut :
 
-- **[Agent Project Manager (PM)](./agents/pm_agent_api.md)** : Documentation de l'agent orchestrateur principal
+- **[Orchestration conversationnelle](./orchestration/analysis_runner.md)** : le `ProjectManagerAgent` scripté est retiré (#2699) ; le PM vivant est conversationnel
 - **[Agent d'Analyse Informelle](./agents/informal_agent_api.md)** : Documentation de l'agent d'analyse des arguments et sophismes
 - **[Agent de Logique Propositionnelle (PL)](./agents/pl_agent_api.md)** : Documentation de l'agent de formalisation logique
 - **[Agent d'Extraction](./agents/extract_agent_api.md)** : Documentation de l'agent d'extraction de segments pertinents
@@ -88,7 +88,6 @@ docs/reference/
 ├── reference_api.md                    # API du système de communication
 ├── agents/                             # Documentation des agents
 │   ├── README.md                       # Vue d'ensemble des agents
-│   ├── pm_agent_api.md                 # API de l'agent Project Manager
 │   ├── informal_agent_api.md           # API de l'agent d'analyse informelle
 │   ├── pl_agent_api.md                 # API de l'agent de logique propositionnelle
 │   └── extract_agent_api.md            # API de l'agent d'extraction

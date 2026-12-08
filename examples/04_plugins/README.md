@@ -440,7 +440,7 @@ def test_plugin_in_system():
 
 ## Ressources Connexes
 
-- **[Extending the System](../../tutorials/02_extending_the_system/)** : Tutoriels avancés
+- **[Extending the System](../../docs/guides/tutorials/02_extending_the_system/)** : Tutoriels avancés
 - **[Core System Demos](../02_core_system_demos/)** : Architecture du système
 - **[Integration Patterns](../03_integrations/)** : Patterns d'intégration
 - **[Documentation](../../docs/)** : Référence complète

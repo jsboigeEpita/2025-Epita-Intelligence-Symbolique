@@ -193,4 +193,4 @@ et ce projet adhère au [Versioning Sémantique](https://semver.org/lang/fr/).
 
 ---
 
-*Pour plus de détails sur chaque version, consultez les [commits du projet](.*)*
+*Pour plus de détails sur chaque version, consultez les [commits du projet](https://github.com/jsboigeEpita/2025-Epita-Intelligence-Symbolique/commits/main)*

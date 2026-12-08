@@ -8,9 +8,9 @@ Le système d'analyse argumentative repose sur plusieurs agents spécialisés qu
 
 ## Agents Principaux
 
-### 1. [Agent Project Manager (PM)](./pm_agent_api.md)
+### 1. Orchestration conversationnelle
 
-L'Agent PM est le chef d'orchestre du système. Il est responsable de :
+L'ancien `ProjectManagerAgent` scripté, qui imposait une séquence de cinq étapes, est retiré (#2699). L'orchestration vivante est décrite dans [l'API d'orchestration](../orchestration/README.md) : la conversation ne suit pas de séquence imposée et la fabrique `create_project_manager_agent()` construit un `ChatCompletionAgent`. Le rôle du PM conversationnel est de :
 - Analyser la demande initiale et l'état actuel de l'analyse
 - Planifier les étapes d'analyse
 - Définir et déléguer des tâches aux agents spécialistes

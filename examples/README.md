@@ -216,10 +216,10 @@ ensure_env()
 
 ## 🔗 Ressources Connexes
 
-- **[Tutoriels](../tutorials/README.md)** : Apprentissage guidé pas-à-pas
-- **[Démonstrations](../demos/README.md)** : Cas d'usage complets et fonctionnels
+- **[Tutoriels](../docs/guides/tutorials/README.md)** : Apprentissage guidé pas-à-pas
+- **[Démonstrations](./03_demos_overflow/README.md)** : Cas d'usage complets et fonctionnels
 - **[Documentation](../docs/)** : Référence technique et API
-- **[Plugins](../plugins/)** : Collection complète de plugins disponibles
+- **[Plugins](../argumentation_analysis/plugins/)** : Collection complète de plugins disponibles
 
 ## 💡 Contribuer
 

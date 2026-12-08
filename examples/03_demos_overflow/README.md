@@ -80,10 +80,10 @@ python examples/03_demos_overflow/validation/validation_complete_epita.py --inte
 
 ## 🔗 Ressources Connexes
 
-- **[Tutoriels](../tutorials/README.md)** : Guides pas-à-pas pour apprendre le système
-- **[Exemples](../examples/README.md)** : Code réutilisable et patterns d'implémentation
-- **[Documentation](../docs/)** : Documentation technique complète et référence API
-- **[Tests](../tests/)** : Suite de tests automatisés
+- **[Tutoriels](../../docs/guides/tutorials/README.md)** : Guides pas-à-pas pour apprendre le système
+- **[Exemples](../README.md)** : Code réutilisable et patterns d'implémentation
+- **[Documentation](../../docs/)** : Documentation technique complète et référence API
+- **[Tests](../../tests/)** : Suite de tests automatisés
 
 ## 🎯 Cas d'Usage
 

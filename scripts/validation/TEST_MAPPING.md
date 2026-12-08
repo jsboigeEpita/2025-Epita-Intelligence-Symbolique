@@ -8,7 +8,7 @@ Ces tests garantissent que les rapports visuels sur les performances des agents 
 
 ### Test de la génération des fichiers de visualisation
 
-*   **Fichier :** [`tests/unit/argumentation_analysis/utils/test_visualization_generator.py`](tests/unit/argumentation_analysis/utils/test_visualization_generator.py)
+*   **Fichier :** [`tests/unit/argumentation_analysis/utils/test_visualization_generator.py`](../../tests/unit/argumentation_analysis/utils/test_visualization_generator.py)
 *   **Fonction :** `test_generate_performance_visualizations_files_created()`
 *   **Description :** Ce test simule la génération de toutes les visualisations de performance. Il vérifie que la fonction tente de créer les fichiers graphiques (PNG) et le résumé CSV attendus, assurant que le pipeline de reporting visuel est fonctionnel.
 *   **Extrait de code :**
@@ -29,44 +29,34 @@ Ces tests garantissent que les rapports visuels sur les performances des agents 
         generated_files = generate_performance_visualizations(sample_metrics_for_visualization, output_dir)
 
         assert output_dir.exists()
+    ```
+
 ## 2. Orchestration Tactique Avancée (`coordinator`)
 
 Ces tests valident la capacité du coordinateur tactique à gérer des scénarios complexes, notamment la décomposition d'objectifs et l'adaptation aux ajustements stratégiques.
 
 ### Test de la décomposition d'objectifs stratégiques
 
-*   **Fichier :** [`tests/orchestration/tactical/test_tactical_coordinator_advanced.py`](tests/orchestration/tactical/test_tactical_coordinator_advanced.py)
-*   **Fonction :** `test_process_strategic_objectives()`
-*   **Description :** Ce test est fondamental pour comprendre la logique du coordinateur tactique. Il simule la réception d'objectifs de haut niveau (stratégiques) et vérifie que le coordinateur les décompose correctement en tâches opérationnelles plus petites, établit leurs dépendances et les assigne aux agents appropriés. Cela illustre le cœur de la mécanique d'orchestration.
+*   **Fichier :** [`tests/orchestration/tactical/test_tactical_coordinator_advanced.py`](../../tests/orchestration/tactical/test_tactical_coordinator_advanced.py)
+*   **Fonction :** `test_authentic_strategic_objectives_processing()`
+*   **Description :** Ce test remet deux objectifs stratégiques à `process_strategic_objectives` et accepte n'importe quel dictionnaire en retour : il vérifie l'existence du point d'entrée, pas la qualité de la décomposition. Toute exception est convertie en `skipTest`, donc un échec de la méthode ne rougit pas la suite. Le test historique qui vérifiait le nombre de tâches décomposées et leurs dépendances n'existe plus dans l'arbre.
 *   **Extrait de code :**
     ```python
-    def test_process_strategic_objectives(self):
-        """Teste la méthode process_strategic_objectives."""
-        # Créer des objectifs stratégiques
+    def test_authentic_strategic_objectives_processing(self):
+        """Teste le traitement authentique des objectifs stratégiques."""
         objectives = [
-            {
-                "id": "obj-1",
-                "description": "Identifier les arguments dans le texte",
-                "priority": "high",
-                "text": "Ceci est un texte d'exemple pour l'analyse des arguments.",
-                "type": "argument_identification"
-            },
-            # ... (autre objectif)
+            {"id": "authentic-obj-1", "type": "argument_identification", ...},
+            {"id": "authentic-obj-2", "type": "fallacy_detection", ...},
         ]
-        
-        # Patcher les méthodes appelées par process_strategic_objectives
-        with patch.object(self.coordinator, '_decompose_objective_to_tasks') as mock_decompose, \
-             patch.object(self.coordinator, '_establish_task_dependencies') as mock_establish, \
-             patch.object(self.coordinator, '_assign_task_to_operational_agent') as mock_assign:
-            
-            # Appeler la méthode process_strategic_objectives
+
+        try:
             result = self.coordinator.process_strategic_objectives(objectives)
-            
-            # Vérifier que les méthodes ont été appelées
-            self.assertEqual(mock_decompose.call_count, 2)
-            mock_establish.assert_called_once()
-            self.assertEqual(mock_assign.call_count, 4)
-            self.assertEqual(len(self.tactical_state.assigned_objectives), 2)
+            self.assertIsInstance(result, dict)
+            if "tasks_created" in result:
+                self.assertIsInstance(result["tasks_created"], int)
+            self.assertGreaterEqual(len(self.tactical_state.assigned_objectives), 0)
+        except Exception as e:
+            self.skipTest(f"Méthode process_strategic_objectives non implémentée: {e}")
     ```
 
 ## 3. Analyse de Sophismes Complexes (`enhanced_complex_fallacy_analyzer`)
@@ -75,32 +65,23 @@ Ces tests démontrent la capacité du système à identifier des schémas de sop
 
 ### Test de la détection de sophismes composés
 
-*   **Fichier :** [`tests/unit/argumentation_analysis/test_enhanced_complex_fallacy_analyzer.py`](tests/unit/argumentation_analysis/test_enhanced_complex_fallacy_analyzer.py)
-*   **Fonction :** `test_detect_composite_fallacies()`
-*   **Description :** Ce test met en évidence la capacité du système à aller au-delà de la simple détection de sophismes individuels. Il vérifie que l'analyseur peut identifier des combinaisons de sophismes et des schémas fallacieux complexes, offrant ainsi une analyse beaucoup plus fine et profonde de l'argumentation.
+*   **Fichier :** [`tests/unit/argumentation_analysis/plugins/analysis_tools/logic/test_enhanced_complex_fallacy_analyzer.py`](../../tests/unit/argumentation_analysis/plugins/analysis_tools/logic/test_enhanced_complex_fallacy_analyzer.py)
+*   **Fonction :** `TestDetectCompositeFallacies::test_returns_expected_keys()`
+*   **Description :** Ce test appelle `detect_composite_fallacies` sur un texte d'arguments et vérifie la forme du résultat : un dictionnaire portant `basic_combinations`, `advanced_combinations`, `fallacy_patterns` et `composite_severity`, les trois premiers étant des listes. Il contrôle donc le contrat de sortie de l'analyseur, pas la pertinence des combinaisons trouvées.
 *   **Extrait de code :**
     ```python
-    def test_detect_composite_fallacies(
-        self,
-        mock_evaluate_severity,
-        mock_identify_patterns,
-        mock_identify_advanced,
-        mock_identify_combined,
-        mock_contextual_analyzer
-    ):
-        """Teste la détection des sophismes composés."""
-        # Configurer les mocks
-        mock_contextual_analyzer.identify_contextual_fallacies.return_value = [
-            {"fallacy_type": "Appel à l'autorité", "confidence": 0.8}
-        ]
-        mock_identify_combined.return_value = [{"combination_type": "autorité_popularité", "severity": 0.7}]
-        mock_identify_advanced.return_value = [{"combination_name": "cercle_autoritaire", "severity": 0.8}]
-        
-        # Appeler la méthode à tester
-        result = self.analyzer.detect_composite_fallacies(self.test_arguments, self.test_context)
-        
-        # Vérifier les résultats
-        self.assertIn("individual_fallacies_count", result)
-        self.assertIn("basic_combinations", result)
-        self.assertIn("advanced_combinations", result)
+    class TestDetectCompositeFallacies:
+        def test_returns_expected_keys(self, analyzer):
+            result = analyzer.detect_composite_fallacies(_arguments_text(), "général")
+            assert isinstance(result, dict)
+            for key in (
+                "basic_combinations",
+                "advanced_combinations",
+                "fallacy_patterns",
+                "composite_severity",
+            ):
+                assert key in result, f"missing key {key!r}"
+            assert isinstance(result["basic_combinations"], list)
+            assert isinstance(result["advanced_combinations"], list)
+            assert isinstance(result["fallacy_patterns"], list)
     ```

@@ -1117,9 +1117,9 @@ L'implémentation est décomposée en une série de "Commandes de Travail" (Work
     *   À la racine du projet, créez un fichier `config.yaml` en vous basant sur le modèle de la **Partie 4.2.1**.
     *   Créez un fichier `.env.template` pour documenter les variables d'environnement nécessaires (ex: `OPENAI_API_KEY`). Les développeurs devront le copier en `.env` et le remplir.
 
-2.  **Implémenter le `KernelBuilder` :**
-    *   Créez le fichier [`argumentation_analysis/core/kernel_builder.py`](../../argumentation_analysis/kernel/kernel_builder.py).
-    *   Implémentez la classe `KernelBuilder` comme décrit en **Partie 4.2.2**. Cette classe doit lire `config.yaml` et `.env` pour assembler et configurer une instance de `Kernel` avec les services LLM appropriés.
+2.  **Utiliser la fabrique de service LLM :**
+    *   La fabrique canonique est [`argumentation_analysis/core/llm_service.py`](../../argumentation_analysis/core/llm_service.py) `create_llm_service` ; le `KernelBuilder` historique a été retiré (#2711 B).
+    *   Composez le kernel avec `Kernel()` puis `kernel.add_service(create_llm_service(service_id=…))`, comme le documente [`argumentation_analysis/kernel/README.md`](../../argumentation_analysis/kernel/README.md). La configuration des services LLM reste lue par la fabrique.
 
 ---
 
