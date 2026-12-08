@@ -58,7 +58,17 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    Optional,
+    Sequence,
+    Tuple,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -1340,6 +1350,184 @@ def sidecar_headers(base_url: str) -> Dict[str, str]:
     return {CLAUDISH_MACHINE_HEADER: machine} if machine else {}
 
 
+#: #3942 — the header in which the claudish route names the model that served.
+#: A streamed answer carries no failover notice (measured 08/12: the same
+#: one-word request carried it unstreamed and lacked it streamed), so this
+#: header and the chunks' ``model`` are the only witnesses of a swap there.
+SERVED_MODEL_HEADER = "x-claudish-served-model"
+
+
+def read_openai_stream(lines: Iterable[str]) -> Dict[str, Any]:
+    """Fold an OpenAI-compatible SSE stream into one answer (#3942).
+
+    Pure: the lines in, the answer's parts out, no I/O. ``answer`` is the
+    ``content`` deltas only — a reasoning delta stays out, as the unstreamed
+    ``message.content`` keeps it out. ``models`` are the distinct ``model``
+    values the chunks name, in order. ``usage`` is the last OpenAI usage
+    object a chunk carried.
+
+    A line that is not an OpenAI chunk is skipped and counted in
+    ``foreign_lines``, never read as one: the claudish route mixes SSE
+    ``event:`` lines and Anthropic-shaped objects (``ping``,
+    ``message_delta``) into the stream (measured 08/12). An ``error`` object
+    is kept in ``error``; the caller turns it into a failed call.
+    """
+    content: List[str] = []
+    models: List[str] = []
+    finish_reason: Optional[str] = None
+    usage: Dict[str, Any] = {}
+    error: Any = None
+    done = False
+    foreign = 0
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith(":"):  # blank separator, SSE comment
+            continue
+        if not line.startswith("data:"):
+            foreign += 1  # ``event:``, ``id:``, ``retry:``
+            continue
+        data = line[len("data:") :].strip()
+        if data == "[DONE]":
+            done = True
+            continue
+        try:
+            obj = json.loads(data)
+        except ValueError:
+            foreign += 1
+            continue
+        if not isinstance(obj, dict):
+            foreign += 1
+            continue
+        if obj.get("error") is not None:
+            error = obj["error"]
+            continue
+        choices = obj.get("choices")
+        if obj.get("object") != "chat.completion.chunk" or not isinstance(
+            choices, list
+        ):
+            foreign += 1  # an Anthropic-shaped object, or any other shape
+            continue
+        model = obj.get("model")
+        if model and str(model) not in models:
+            models.append(str(model))
+        chunk_usage = obj.get("usage")
+        if isinstance(chunk_usage, dict) and (
+            "prompt_tokens" in chunk_usage or "completion_tokens" in chunk_usage
+        ):
+            usage = chunk_usage
+        for choice in choices:
+            if not isinstance(choice, dict):
+                continue
+            delta = choice.get("delta") or {}
+            text = delta.get("content") if isinstance(delta, dict) else None
+            if isinstance(text, str):
+                content.append(text)
+            if choice.get("finish_reason"):
+                finish_reason = str(choice["finish_reason"])
+    return {
+        "answer": "".join(content),
+        "models": models,
+        "finish_reason": finish_reason,
+        "usage": usage,
+        "error": error,
+        "done": done,
+        "foreign_lines": foreign,
+    }
+
+
+async def _call_judge_streamed(
+    url: str, payload: Dict[str, Any], headers: Dict[str, str], timeout: int
+) -> Dict[str, Any]:
+    """One judging call over a stream (#3942), folded into ``call_judge``'s record.
+
+    The claudish hub holds an unstreamed answer until it is complete, and the
+    seat sidecar's relay gives up waiting for its headers after 360 s (600 s
+    at most): a judge that reasons longer cannot pass unstreamed. Streamed,
+    the headers come back with the first event (about 2 s, measured 08/12).
+
+    ``timeout`` bounds the WHOLE call: httpx's own timeout only bounds the
+    wait between two chunks, and a stream of reasoning deltas never pauses.
+    A stream that is not finished — overrun, an ``error`` object, no
+    ``finish_reason`` — is a failed call, never a verdict.
+    """
+    import httpx
+
+    async def _collect() -> Tuple[int, Any, str, List[str]]:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            async with client.stream(
+                "POST", url, json=payload, headers=headers
+            ) as response:
+                if response.status_code != 200:
+                    body = await response.aread()
+                    head = body.decode("utf-8", "replace")[:500]
+                    return response.status_code, response.headers, head, []
+                lines = [line async for line in response.aiter_lines()]
+                return 200, response.headers, "", lines
+
+    try:
+        status, response_headers, head, lines = await asyncio.wait_for(
+            _collect(), timeout
+        )
+    except asyncio.TimeoutError:
+        return {
+            "status_code": 0,
+            "error_body_head": (
+                f"streamed call overran its {timeout}s timeout (#3942): an "
+                "unfinished stream is not a verdict"
+            ),
+        }
+    if status != 200:
+        return {"status_code": status, "error_body_head": head}
+    folded = read_openai_stream(lines)
+    notice, notice_problem = judge_failover.decode_notice(
+        response_headers.get(judge_failover.NOTICE_HEADER)
+    )
+    served = response_headers.get(SERVED_MODEL_HEADER)
+    served_models = list(folded["models"])
+    if served and str(served) not in served_models:
+        served_models.append(str(served))
+    # The provider's own model first. Any other model the chunks or the
+    # served-model header name is kept apart from the notice's: the family and
+    # strict rules read both (``judge_failover.assess``), and the table says
+    # which source named it — on a stream the notice is absent by
+    # construction, so a substitution it never signalled is not put on it.
+    answered = served_models[0] if served_models else None
+    failover_models = list(judge_failover.named_models(notice))
+    stream_served_models = [
+        model for model in served_models[1:] if model not in failover_models
+    ]
+    failure: Optional[str] = None
+    if folded["error"] is not None:
+        failure = f"stream error (#3942): {str(folded['error'])[:400]}"
+    elif not folded["finish_reason"]:
+        failure = (
+            "stream ended without a finish_reason (#3942): an unfinished "
+            "stream is not a verdict"
+        )
+    if failure is not None:
+        return {
+            "status_code": 0,
+            "error_body_head": failure,
+            "answered_model": answered,
+            "stream_foreign_lines": folded["foreign_lines"],
+        }
+    usage = folded["usage"]
+    return {
+        "status_code": 200,
+        "answer": folded["answer"],
+        "prompt_tokens": usage.get("prompt_tokens", 0),
+        "completion_tokens": usage.get("completion_tokens", 0),
+        "usage": usage,
+        "answered_model": answered,
+        "failover_notice": notice,
+        "failover_notice_problem": notice_problem,
+        "failover_models": failover_models,
+        "stream_served_models": stream_served_models,
+        "stop_reason": folded["finish_reason"],
+        "stream_foreign_lines": folded["foreign_lines"],
+    }
+
+
 async def call_judge(
     endpoint: Dict[str, Any], prompt: str, timeout: int = 600
 ) -> Dict[str, Any]:
@@ -1372,6 +1560,11 @@ async def call_judge(
     # the provider's default, which is what every pass before #3423 ran on.
     if endpoint.get("temperature") is not None:
         payload["temperature"] = endpoint["temperature"]
+    # #3942 — opt-in: a judge without ``stream`` sends today's request bytes.
+    if endpoint.get("stream") and endpoint["family"] != "anthropic":
+        payload["stream"] = True
+        payload["stream_options"] = {"include_usage": True}
+        return await _call_judge_streamed(url, payload, headers, timeout)
 
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(url, json=payload, headers=headers)
@@ -1618,12 +1811,31 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
             f"- Juge strict : un enregistrement servi par un autre modèle que "
             f"`{meta['judge_model']}` est refusé, jamais compté (#3887)"
         )
+    if meta.get("judge_stream"):
+        # #3942 — printed only when recorded, like the strict line.
+        lines.append(
+            "- Appel en flux : chaque réponse a été lue sur un flux et "
+            "assemblée ; un flux inachevé est un appel échoué (#3942)"
+        )
     if failover_models:
         lines.append(
             "- Failover : l'en-tête de route `"
             + judge_failover.NOTICE_HEADER
             + "` a signalé une substitution — modèle(s) nommé(s) : "
             + ", ".join(f"`{model}`" for model in failover_models)
+        )
+    # #3942 — a streamed call carries no notice: a substitution is read in the
+    # chunks' ``model`` or in the served-model header, and the line says so.
+    stream_served = sorted(
+        {model for row in rows for model in (row.get("stream_served_models") or [])}
+    )
+    if stream_served:
+        lines.append(
+            "- Substitution lue sur le flux : les fragments ou l'en-tête `"
+            + SERVED_MODEL_HEADER
+            + "` nomment un autre modèle que celui du fournisseur — "
+            + ", ".join(f"`{model}`" for model in stream_served)
+            + " (#3942)"
         )
     if nameless:
         lines.append(
@@ -2503,6 +2715,10 @@ def consensus_row(
         "failover_models": sorted(
             {model for row in rows for model in (row.get("failover_models") or [])}
         ),
+        # #3942 — the substitutions a streamed pass read in the stream itself.
+        "stream_served_models": sorted(
+            {model for row in rows for model in (row.get("stream_served_models") or [])}
+        ),
         "failover_refused": sorted(
             {row["opaque_id"] for row in rows if row.get("failover_refused")}
         ),
@@ -2799,6 +3015,17 @@ async def run(
         "is refused, with or without a failover notice, across families and "
         "within one; the pass then exits 2 and is replayed. Without it, a "
         "third family is counted and flagged (#3852)",
+    )
+    parser.add_argument(
+        "--judge-stream",
+        action="store_true",
+        help="#3942: ask the OpenAI-compatible wire for a stream "
+        "(stream: true, usage included) and fold it into the same record. "
+        "For a route that holds an unstreamed answer until it is complete "
+        "behind a header deadline (the claudish relay: 360 s, 600 s at most). "
+        "--timeout then bounds the whole call; a stream left unfinished "
+        "(overrun, error object, no finish_reason) is a failed call. Refused "
+        "for an Anthropic judge and on the batch route",
     )
     parser.add_argument(
         "--consensus",
@@ -3118,7 +3345,14 @@ async def run(
         **resolve_judge_endpoint(args.judge_model),
         "temperature": args.judge_temperature,
         "max_tokens": args.judge_max_tokens,
+        "stream": bool(args.judge_stream),
     }
+    if args.judge_stream and (batch_route or endpoint["family"] == "anthropic"):
+        # #3942 — the stream reader folds the OpenAI-compatible wire only.
+        parser.error(
+            "--judge-stream folds an OpenAI-compatible stream: refused for the "
+            f"batch route and for a judge of family {endpoint['family']!r}"
+        )
     if batch_route:
         if endpoint["family"] != "anthropic":
             parser.error(
@@ -3244,6 +3478,9 @@ async def run(
         row["failover_notice"] = record.get("failover_notice")
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])
+        # #3942 — the models a streamed call's chunks or served-model header
+        # named beside the provider's own; empty on an unstreamed call.
+        row["stream_served_models"] = list(failover["stream_models"])
         row["failover_refused"] = failover["refused"]
         # #3859 — which rule refused, so the reader is told the model's or
         # the notice's, and the two are not read as one.
@@ -3251,6 +3488,9 @@ async def run(
         if failover["refused"]:
             row = _refused_row(row, str(failover["refused"]))
         row["stop_reason"] = record.get("stop_reason")
+        # #3942 — on a streamed call, the lines that were not OpenAI chunks
+        # (skipped, never parsed as one); ``None`` on an unstreamed call.
+        row["stream_foreign_lines"] = record.get("stream_foreign_lines")
         row["prompt_tokens"] = record.get("prompt_tokens")
         row["completion_tokens"] = record.get("completion_tokens")
         # The raw answer, as the module docstring promises: an UNPARSED row
@@ -3293,6 +3533,8 @@ async def run(
         "judge_max_tokens": args.judge_max_tokens,
         # #3887 — a strict judge counted only the model it requested.
         "judge_strict": bool(args.strict_judge),
+        # #3942 — the pass asked for a stream; its records are folded streams.
+        "judge_stream": bool(args.judge_stream),
         "run_head": run_head,
         # #3639 review v4 — which pipeline run was judged: the directories,
         # the code_shas read, and a fingerprint of the judged texts. Two
@@ -3322,6 +3564,7 @@ async def run(
             )
             + (" --allow-degraded-arm" if args.allow_degraded_arm else "")
             + (" --strict-judge" if args.strict_judge else "")
+            + (" --judge-stream" if args.judge_stream else "")
             # #3497 — the recorded line re-runs the SAME route: the batch
             # flag and a non-default budget ride in the command; a resumed
             # run re-runs as a resume of the same batch.

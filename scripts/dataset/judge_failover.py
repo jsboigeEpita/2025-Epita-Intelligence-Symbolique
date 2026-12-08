@@ -178,7 +178,7 @@ def strict_refusal(
     across one: ``glm-5.3`` served for ``glm-5.4`` is refused too.
 
     ``served`` are the models the record says answered — the provider's
-    field, then the models a notice names. A record that names none cannot be
+    field, then the models a notice names, then those a stream names (#3942). A record that names none cannot be
     shown to have been served by the requested model and is refused as well.
     A call that did not answer 200 is already a failed document: it gets no
     reason here.
@@ -236,13 +236,23 @@ def assess(
     and names no model is flagged through the record's ``failover_notice``
     and refuses nothing: no family was contradicted. The reader is not turned
     into a guess.
+
+    ``stream_models`` (#3942) are the models a streamed call's chunks or
+    served-model header named beside the provider's own (the record's
+    ``stream_served_models``). They go through the same rules as the notice's
+    and are reported apart: on a stream no notice named them.
     """
     text = record.get("failover_notice")
     notice_models = [
         str(model) for model in (record.get("failover_models") or named_models(text))
     ]
+    stream_models = [
+        str(model)
+        for model in (record.get("stream_served_models") or [])
+        if str(model) not in notice_models
+    ]
     answered = record.get("answered_model")
-    candidates = ([str(answered)] if answered else []) + notice_models
+    candidates = ([str(answered)] if answered else []) + notice_models + stream_models
     refused: Optional[str] = None
     refused_kind: Optional[str] = None
     for model in dict.fromkeys(candidates):
@@ -269,6 +279,7 @@ def assess(
     return {
         "notice": state in (NOTICE_READABLE, NOTICE_UNREADABLE),
         "models": notice_models,
+        "stream_models": stream_models,
         "refused": refused,
         "refused_kind": refused_kind,
     }

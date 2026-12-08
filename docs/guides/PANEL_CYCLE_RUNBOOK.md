@@ -114,7 +114,7 @@ invocation each need their own route: the judge script checks the model against 
 route (`OPENAI_CHAT_MODEL_ID`), so pin it per family. The two series judges
 since 07/12:
 `--judge l6=gpt-6-luna,strict,env.OPENAI_CHAT_MODEL_ID=gpt-6-luna --judge
-g5=gc@glm-5.4,strict,serial,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4`.
+g5=gc@glm-5.4,strict,serial,stream,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4`.
 Without the pin, the second family's dry run refuses: « no named route exists ».
 
 The second family was `z2` = `deepseek-v4-pro` up to c25. The user retired it
@@ -126,6 +126,16 @@ byte took 37–42 s under load, and the hub refuses concurrent calls (z.ai code
 after it. Stop at the first burst of 1302
 or at a « 5 hour » usage limit — past that wall the hub can serve another
 model, which the strict judge refuses anyway.
+
+g5 also carries `stream` (#3942). The hub holds an unstreamed answer until it
+is complete, and the seat sidecar's relay gives up waiting for its headers
+after 360 s (600 s at most, by design). A g5 judgement takes longer: on 08/12,
+5 of the first pass's 10 calls hit that deadline and were replayed locally, and
+2 of those met 1302. Streamed, the headers come back in about 2 s, and
+`timeout` bounds the whole call. A streamed answer carries no failover notice:
+the chunks' `model` and the `x-claudish-served-model` header are what the
+strict rule reads. Before a g5 pass, send one one-word streamed call: if it is
+not served by `glm-5.4`, the plan is exhausted and the pass waits.
 
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose
@@ -195,10 +205,12 @@ What the runner does, and where it stops (each stop was paid for once):
 | per judge: dry-run | the dry-run fails: the route does not resolve, or an arm is degraded beyond the judge's threshold |
 | per judge: passes | a synchronous judge's first pass did not judge the whole panel — the other passes are not paid |
 | per judge: consensus | a pass is incomplete — no consensus of fewer passes than planned |
-| free tracer on the full consensus of the families that completed | — |
+| free tracer on the full consensus of the families that completed, in this invocation or an earlier one | the trace lacks a family the recorded `trace.jsonl` names: the record is kept and this trace is written beside it (#3938) |
+| condition-2 reading over the same families | the reading refuses the cycle or holds it (#3543, #3892) |
 
-Exit code 0: the cycle ran whole. 1: it stopped before any judge. 2: a judge
-family did not complete.
+Exit code 0: the cycle ran whole. 1: it stopped, before any judge or after
+them on a held trace or condition-2 reading. 2: a judge family did not
+complete.
 
 **Resuming.** `--stage judges` re-runs the judges on a harvested cycle and
 skips every pass whose stored rows already cover the panel: nothing is paid
