@@ -48,7 +48,10 @@ import binascii
 import re
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from argumentation_analysis.evaluation.model_family import assert_judge_differs
+from argumentation_analysis.evaluation.model_family import (
+    assert_judge_differs,
+    named_model,
+)
 
 #: The header claudish sets the notice in (both the streaming and the JSON
 #: response; a relay passes it through).
@@ -67,9 +70,12 @@ NOTICE_UNREADABLE = "unreadable"
 NOTICE_READABLE = "readable"
 
 #: Why a record was refused (#3859): the model that served cannot be shown
-#: to differ, or the notice nobody could read.
+#: to differ, or the notice nobody could read. #3887 — or, for a judge
+#: declared strict, a model other than the requested one served it.
 REFUSED_FOR_MODEL = "model"
 REFUSED_FOR_NOTICE = "notice"
+REFUSED_FOR_STRICT = "strict"
+REFUSAL_KINDS = (REFUSED_FOR_MODEL, REFUSED_FOR_NOTICE, REFUSED_FOR_STRICT)
 
 #: The notice's own line, as claudish writes it:
 #:
@@ -159,10 +165,47 @@ def unreadable_refusal(record: Mapping[str, Any]) -> Optional[str]:
     )
 
 
+def strict_refusal(
+    record: Mapping[str, Any], served: Sequence[str], strict_model: str
+) -> Optional[str]:
+    """The refusal a strict judge gives a record another model served (#3887).
+
+    Decided on #3887 (State of 2026-12-07): a series judge measures the family
+    its label names only if every counted record was served by the requested
+    model. The comparison is between the models the ids name
+    (``named_model``), so a claudish route prefix does not count as a
+    difference. It holds with or without a notice, and within a family as
+    across one: ``glm-5.3`` served for ``glm-5.4`` is refused too.
+
+    ``served`` are the models the record says answered — the provider's
+    field, then the models a notice names. A record that names none cannot be
+    shown to have been served by the requested model and is refused as well.
+    A call that did not answer 200 is already a failed document: it gets no
+    reason here.
+    """
+    if record.get("status_code", 200) != 200:
+        return None
+    wanted = named_model(strict_model)
+    if not served:
+        return (
+            f"strict judge {strict_model!r}: the record names no served model, "
+            f"so it cannot be shown to have been served by {wanted!r} (#3887)"
+        )
+    for model in served:
+        if named_model(model) != wanted:
+            return (
+                f"strict judge {strict_model!r}: the record was served by "
+                f"{model!r}, not by {wanted!r} — a series judge counts only "
+                f"the model it requested (#3887)"
+            )
+    return None
+
+
 def assess(
     record: Dict[str, Any],
     pipeline_model: str,
     arm_models: Sequence[str] = (),
+    strict_model: Optional[str] = None,
 ) -> Dict[str, Any]:
     """What the record says served it: the models a notice names, and the refusal.
 
@@ -177,6 +220,11 @@ def assess(
     A notice nobody could read refuses the record as well (#3859), under its
     own reason. The notice's rule runs when no model was refused, so a
     refusal names the model when there is one, and the notice otherwise.
+
+    ``strict_model`` (#3887) — the judge's requested id, when the judge is
+    declared strict: a record served by any other model is refused
+    (``strict_refusal``), after the two rules above. Without it, a model of a
+    third family is counted and flagged, as #3852 decided.
 
     ``refused`` is ``None`` when the record may be counted. It carries the
     reason when it may not, and the reason names the model — a reader of the
@@ -210,6 +258,13 @@ def assess(
         refused = unreadable_refusal(record)
         if refused is not None:
             refused_kind = REFUSED_FOR_NOTICE
+    if refused is None and strict_model:
+        # #3887 — after the two rules above, so a model of the pipeline's
+        # family, or a notice nobody could read, keeps its own (stronger)
+        # reason.
+        refused = strict_refusal(record, list(dict.fromkeys(candidates)), strict_model)
+        if refused is not None:
+            refused_kind = REFUSED_FOR_STRICT
     state = notice_state(record)
     return {
         "notice": state in (NOTICE_READABLE, NOTICE_UNREADABLE),

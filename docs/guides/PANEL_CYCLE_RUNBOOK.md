@@ -94,6 +94,12 @@ reasoning in the completion needs more: on 06/12, `glm-5.3` and
 Such a judge also spends time: at c24 (07/12), `deepseek-v4-pro` answered in
 187 to 280 s and 3 of 10 calls were cut at the 600 s default, so give it
 `timeout=S` as well. Probe one document before launching six passes.
+`strict` declares a **series judge** (#3887): every record whose served model
+is not the requested one is refused, never counted, and the pass exits 2 so
+the runner stops before the consensus and the pass is replayed. The
+comparison is between the models the ids name, so `gc@glm-5.4` requested and
+`glm-5.4` served match; `glm-5.3` served for it does not. The two series
+judges carry it.
 
 The two families can be judged in one invocation or in two. Condition 2 reads
 every family whose consensus over every pass the cycle recorded green in
@@ -102,10 +108,21 @@ earlier family set aside is named in the `condition2_earlier_families` status
 line, and a reading never replaces a `condition2.json` that names a family it
 lacks: it is written beside it, with a hold. Two families judged in one
 invocation each need their own route: the judge script checks the model against one canonical
-route (`OPENAI_CHAT_MODEL_ID`), so pin it per family, for instance
-`--judge l6=gpt-6-luna,env.OPENAI_CHAT_MODEL_ID=gpt-6-luna --judge
-z2=deepseek-v4-pro,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=deepseek-v4-pro`.
+route (`OPENAI_CHAT_MODEL_ID`), so pin it per family. The two series judges
+since 07/12:
+`--judge l6=gpt-6-luna,strict,env.OPENAI_CHAT_MODEL_ID=gpt-6-luna --judge
+g5=gc@glm-5.4,strict,serial,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=gc@glm-5.4`.
 Without the pin, the second family's dry run refuses: « no named route exists ».
+
+The second family was `z2` = `deepseek-v4-pro` up to c25. The user retired it
+on 07/12 (#3929): it is the model `deepseek-v4-flash` was distilled from, and
+below every current model. No newer DeepSeek exists, so the second family is
+another one: `g5` = `gc@glm-5.4` (Zhipu, served by the claudish hub). Its first
+byte took 37–42 s under load, and the hub refuses concurrent calls (z.ai code
+1302): `serial` runs its passes one at a time, and a failed pass stops the ones
+after it. Stop at the first burst of 1302
+or at a « 5 hour » usage limit — past that wall the hub can serve another
+model, which the strict judge refuses anyway.
 
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose
@@ -148,7 +165,16 @@ flagged, never guessed into one. A model of another family than the requested
 judge's that answered **without** a notice is counted, as for any third
 family, and the header names it: « Servi par une autre famille que celle du
 juge » (#3887). On 06/12, `glm-5.3` was answered as `deepseek-flash`. When that line appears,
-the pass does not measure the family its label names.
+the pass does not measure the family its label names. That is why a series
+judge is declared `strict`: its table says « Juge strict », and every record
+another model served, with or without a notice, is refused and named
+(« servi(s) par un autre modèle que le juge demandé »).
+
+**An empty answer stopped as `length`** (c24, #3887) is retried once, and the
+first attempt rides in the row (`empty_length_retry`). The log line of a cut
+names what the record holds — stop reason, empty or not, elapsed time, usage
+as reported — and says « cut at N output tokens » only when the record's own
+completion count reaches the budget.
 
 ## 3. Launch
 

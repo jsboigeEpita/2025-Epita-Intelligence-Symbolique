@@ -123,6 +123,12 @@ class Judge:
     # time as well as tokens: at c24, deepseek-v4-pro answered in 187-280 s
     # and 3 of 10 calls were cut at exactly 600 s.
     timeout: Optional[int] = None
+    # #3887 — a series judge: a record another model served is refused and
+    # the pass replayed (judge_panel ``--strict-judge``).
+    strict: bool = False
+    # #3929 — passes one at a time: a route that refuses concurrent calls
+    # (the claudish hub's z.ai models answer 1302) is never given two.
+    serial: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,21 +146,27 @@ Runner = Callable[[Step], int]
 
 
 def parse_judge(spec: str) -> Judge:
-    """``NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.KEY=VALUE ...]``"""
+    """``NAME=MODEL[,batch][,strict][,serial][,max_tokens=N][,timeout=S][,env.K=V]``"""
     head, _, rest = spec.partition(",")
     name, sep, model = head.partition("=")
     if not sep or not _NAME.match(name) or not model.strip():
         raise ValueError(
-            f"judge spec {spec!r}: expected "
-            "NAME=MODEL[,batch][,max_tokens=N][,timeout=S][,env.K=V]"
+            f"judge spec {spec!r}: expected NAME=MODEL[,batch][,strict]"
+            "[,serial][,max_tokens=N][,timeout=S][,env.K=V]"
         )
     batch = False
+    strict = False
+    serial = False
     max_tokens: Optional[int] = None
     timeout: Optional[int] = None
     env: Dict[str, str] = {}
     for option in filter(None, (part.strip() for part in rest.split(","))):
         if option == "batch":
             batch = True
+        elif option == "strict":
+            strict = True
+        elif option == "serial":
+            serial = True
         elif option.startswith("max_tokens="):
             value = option[len("max_tokens=") :]
             if not value.isdigit() or int(value) <= 0:
@@ -182,6 +194,8 @@ def parse_judge(spec: str) -> Judge:
         env=env,
         max_tokens=max_tokens,
         timeout=timeout,
+        strict=strict,
+        serial=serial,
     )
 
 
@@ -362,6 +376,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv += ["--judge-max-tokens", str(judge.max_tokens)]
     if judge.timeout is not None:
         argv += ["--timeout", str(judge.timeout)]
+    if judge.strict:
+        argv.append("--strict-judge")
     return argv
 
 
@@ -1088,6 +1104,8 @@ def run_family(
         "model": judge.model,
         "batch": judge.batch,
         "max_tokens": judge.max_tokens,
+        "strict": judge.strict,
+        "serial": judge.serial,
         "passes": {},
         "consensus": {},
         "ok": False,
@@ -1113,7 +1131,14 @@ def run_family(
             return result
         # A batch family gains nothing by waiting on its first pass; a
         # synchronous one pays five more passes on whatever broke the first.
-        groups = [todo] if judge.batch else [todo[:1], todo[1:]]
+        # #3929 — a serial family runs every pass alone: its route refuses
+        # concurrent calls (z.ai 1302), and a failed pass stops the rest.
+        if judge.batch:
+            groups = [todo]
+        elif judge.serial:
+            groups = [[number] for number in todo]
+        else:
+            groups = [todo[:1], todo[1:]]
         for group in groups:
             steps = [pass_step(cfg, judge, number) for number in group]
             for number, rc in zip(group, run_parallel(runner, steps)):

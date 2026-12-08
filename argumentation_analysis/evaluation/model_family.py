@@ -78,6 +78,21 @@ def _routed_model(normalised: str) -> str:
     return tail if separator and tail else ""
 
 
+def named_model(model_id: str) -> str:
+    """The model an id names, as two served ids are compared (#3887).
+
+    The bare id (``bare_model_id``: lowercased, provider path dropped), read
+    past a claudish route when the whole does not resolve a family — the
+    rule ``model_family`` follows — so ``gc@glm-5.4`` requested and
+    ``glm-5.4`` served name the same model. A version suffix that resolves
+    whole (``claude-3-5-sonnet@20240620``) keeps its ``@``.
+    """
+    normalised = bare_model_id(model_id)
+    if not normalised or _family_of(normalised):
+        return normalised
+    return _routed_model(normalised) or normalised
+
+
 def model_family(model_id: str) -> str:
     """Return the family of ``model_id``, or raise ``UnknownModelFamily``.
 
