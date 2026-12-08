@@ -65,10 +65,15 @@ class _FakeState:
         # received; the real door stores them only when the dict is non-empty,
         # so an all-text reply stores nothing (shared_state.add_fallacy).
         unreadable_fields=None,
+        # #3917 — the rank in the phase's list, like the real door: stored
+        # only when the producer declared one.
+        phase_index=None,
     ) -> str:
         self._counter += 1
         fid = f"fallacy_{self._counter}"
         entry = {"type": fallacy_type, "justification": justification}
+        if phase_index is not None:
+            entry["phase_index"] = int(phase_index)
         if family:
             entry["family"] = family
         if taxonomy_path:

@@ -937,6 +937,17 @@ def _write_jtms_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     withdrawals = output.get("counterfactual_withdrawals", [])
     if isinstance(withdrawals, list):
         state.jtms_counterfactual_withdrawals = withdrawals
+    # #3917 — the ranks in the phase's list of the fallacies the JTMS step
+    # applied. Absent (a state recorded before this key) stays empty: the
+    # free replay then refuses the head line by name, instead of re-deriving
+    # it from the state dict's insertion order (measured wrong on c25 d8).
+    applied_indexes = output.get("applied_fallacy_indexes")
+    if isinstance(applied_indexes, list):
+        state.jtms_applied_fallacy_indexes = [
+            index
+            for index in applied_indexes
+            if isinstance(index, int) and not isinstance(index, bool)
+        ]
 
 
 def _write_atms_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
@@ -1303,7 +1314,11 @@ def _write_hierarchical_fallacy_to_state(
     fallacies = output.get("fallacies", [])
     if not isinstance(fallacies, list):
         return
-    for f in fallacies:
+    # #3917 — the rank in the PHASE's list travels with the record: the state
+    # is a dict, and its order is not the phase's. The JTMS phase reads the
+    # first six of the list, so a free replay needs these ranks to rebuild the
+    # head the run applied.
+    for phase_index, f in enumerate(fallacies):
         if not isinstance(f, dict):
             continue
         fallacy_type = f.get("type", f.get("fallacy_type", "unknown"))
@@ -1381,6 +1396,10 @@ def _write_hierarchical_fallacy_to_state(
             # #3789 — the reply fields that were not text, by type received;
             # absent stays absent (a reply that was all text has no note).
             unreadable_fields=unreadable_fields,
+            # #3917 — the rank in the PHASE's list, so the JTMS head the run
+            # applied can be replayed from the state (the dict keeps insertion
+            # order, the phase had its own).
+            phase_index=phase_index,
         )
 
     # #3391 — a branch that answered "legitimate in its register" is an
