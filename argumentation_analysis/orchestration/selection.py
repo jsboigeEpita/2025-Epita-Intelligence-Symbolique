@@ -609,15 +609,12 @@ def stratified_position(
                 remaining -= 1
         round_idx += 1
     picked: List[int] = []  # indices into `positioned`
-    chosen: Dict[int, bool] = {}
     for b, bl in enumerate(band_lists):
         q = grants[b]
         if q <= 0 or not bl:
             continue
         if q >= len(bl):
             picked.extend(bl)
-            for idx in bl:
-                chosen[idx] = True
             continue
         start, end = _band_extent(b, band_lists, positioned, text_length, bands)
         if end > start:
@@ -626,9 +623,7 @@ def stratified_position(
             # Degenerate extent (co-located units): no target geometry
             # exists — the rank spread is the stated fallback.
             picks = [bl[j] for j in _spread_indices(len(bl), q)]
-        for idx in picks:
-            picked.append(idx)
-            chosen[idx] = True
+        picked.extend(picks)
     # Leftover budget → absent-offset units, stable insertion order.
     absent_picked = 0
     while len(picked) + absent_picked < n and absent_picked < len(absent):
@@ -636,16 +631,19 @@ def stratified_position(
 
     # #3395 — the first reading's moves get the seats they earn: a unit the
     # report has already named is examined instead of one the stratified pass
-    # preferred. Recomputed coverage below then tells the truth about the
-    # final picks, not the pre-swap ones.
+    # preferred. The coverage below is read on THIS list, the units returned.
     picked, priority_taken = _prefer_priority(
         positioned, picked, n, priority_spans, priority_unit_ids
     )
 
     selected_positioned = [positioned[i][0] for i in picked if i < len(positioned)]
     selected_absent = [absent[j][0] for j in range(absent_picked)]
+    # The bands of the units RETURNED — read after the swap (#3915). A second
+    # book of the round-robin's own picks read a band as covered whose only
+    # pick the swap had just given away.
+    returned = set(picked)
     covered = len(
-        {b for b, bl in enumerate(band_lists) if any(i in chosen for i in bl)}
+        {b for b, bl in enumerate(band_lists) if any(i in returned for i in bl)}
     )
     # Text order ALWAYS (review nit): the round-robin interleaves bands,
     # the document does not.
@@ -1032,11 +1030,11 @@ def formal_lens_selection(
 
     With no target among the units, every arm is today's selection.
 
-    An armed result's coverage is measured on the units it FINALLY holds
-    (``coverage_figure``): ``stratified_position`` counts a band as covered
-    from the picks it made BEFORE the priority swap, so a band whose only
-    pick was given away still read covered there. The unarmed result is
-    returned untouched — its figure is the recorded one.
+    Both armed results report the coverage of the units they FINALLY hold:
+    ``every_target`` returns the selector's own figure — it counts the bands
+    of the picks after the swap (#3915) — and ``half_seats`` is measured with
+    ``coverage_figure`` on the union of its two selections. The unarmed
+    result is returned untouched — its figure is the recorded one.
     """
     text_length = state_text_length(state)
     if not arm or arm == FORMAL_PRIORITY_OFF:
@@ -1068,17 +1066,17 @@ def formal_lens_selection(
             list(first.selected) + list(second.selected), units
         )
         result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
-    if text_length is not None:
-        bands_covered, bands_total, span, stretch = coverage_figure(
-            selected, text_length
-        )
-        result = replace(
-            result,
-            bands_covered=bands_covered,
-            bands_total=bands_total,
-            span=span,
-            largest_uncovered_stretch=stretch,
-        )
+        if text_length is not None:
+            bands_covered, bands_total, span, stretch = coverage_figure(
+                selected, text_length
+            )
+            result = replace(
+                result,
+                bands_covered=bands_covered,
+                bands_total=bands_total,
+                span=span,
+                largest_uncovered_stretch=stretch,
+            )
     return replace(
         result,
         priority_taken=sum(1 for u in selected if u.unit_id in targets),

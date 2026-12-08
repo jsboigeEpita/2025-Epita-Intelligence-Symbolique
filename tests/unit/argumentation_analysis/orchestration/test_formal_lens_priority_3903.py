@@ -232,8 +232,11 @@ class TestEveryTarget:
     def test_the_coverage_is_measured_on_the_units_finally_held(self):
         """Eight targets in the first third take the seats of the earliest
         non-targets: the whole second band is given away. The record must
-        say so — ``stratified_position`` counts a band from the picks it
-        made BEFORE the priority swap."""
+        say so. Written while ``stratified_position`` counted a band from
+        the picks it made BEFORE the priority swap and this arm recomputed
+        the figure over its units: #3915 repaired the reader, the arm now
+        returns the selector's own figure, and the witness holds either
+        way."""
         state = _State()
         first_band = [
             u.unit_id for u in _units(state) if _bands_of([u]) == {0}
