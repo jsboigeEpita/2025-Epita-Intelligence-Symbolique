@@ -183,8 +183,8 @@ python demos/validation/validation_complete_epita.py
 
 - **[Validation](../validation/README.md)** : Tests de validation système
 - **[Debugging](../debugging/README.md)** : Outils de débogage
-- **[Examples Core System](../../examples/02_core_system_demos/)** : Exemples système central
-- **[Documentation Workflows](../../docs/)** : Guide des workflows
+- **[Examples Core System](../../02_core_system_demos/)** : Exemples système central
+- **[Documentation Workflows](../../../docs/architecture/ORCHESTRATION_MODES.md)** : Guide des workflows
 
 ## Métriques et Monitoring
 

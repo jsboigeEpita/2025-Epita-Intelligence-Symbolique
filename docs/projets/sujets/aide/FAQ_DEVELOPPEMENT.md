@@ -63,7 +63,7 @@ L'API sera alors disponible sur http://localhost:5000. Des exemples de tests et 
 **R:** Plusieurs options :
 - Utilisez l'endpoint `/api/endpoints` pour une documentation interactive des endpoints disponibles.
 - Utilisez des outils comme Postman ou `curl` pour envoyer des requêtes manuelles. Des exemples de commandes `curl` sont disponibles dans le guide [`services/README.md#vérification-du-fonctionnement`](../../../../services/README.md).
-- Exécutez les tests automatisés situés dans [`services/web_api/tests/`](../../../../argumentation_analysis/services/web_api/tests). Vous y trouverez des fichiers comme [`test_endpoints.py`](../../../../argumentation_analysis/services/web_api/tests/test_endpoints.py) et [`test_services.py`](../../../../argumentation_analysis/services/web_api/tests/test_services.py) qui couvrent différents aspects de l'API. Le guide [`services/README.md#tests-et-validation`](../../../../services/README.md) explique comment les exécuter.
+- Exécutez les tests automatisés situés dans [`services/web_api/tests/`](../../../../argumentation_analysis/services/web_api/tests). Le fichier [`test_endpoints.py`](../../../../docs/archives/flask_tests_249/test_endpoints.py) décrit l'ancienne suite Flask, désormais archivée ; [`test_services.py`](../../../../argumentation_analysis/services/web_api/tests/test_services.py) couvre les services encore présents dans ce package. Le guide [`services/README.md#tests-et-validation`](../../../../services/README.md) explique comment les exécuter.
 - Consultez l'exemple d'intégration `examples/logic_agents/api_integration_example.py` pour voir comment interagir avec l'API depuis un script Python.
 
 **Q: L'API retourne une erreur CORS, que faire ?**
@@ -511,7 +511,7 @@ Le fichier [`pytest.ini`](../../../../pytest.ini) s'applique également ici.
     -   Tests des utilitaires centraux : [`tests/project_core/`](../../../../tests/project_core)
 -   [`tests/integration/`](../../../../tests/integration) : Pour les tests vérifiant l'interaction entre plusieurs composants. Par exemple :
     -   Tests des endpoints de l'API (si l'API est structurée ainsi) : `services/web_api/tests/test_endpoints.py` (chemin hypothétique basé sur [`services/README.md`](../../../../services/README.md)) ou des tests d'intégration client API dans [`tests/integration/`](../../../../tests/integration).
-    -   Tests d'intégration des outils d'agents : [`tests/integration/test_agents_tools_integration.py`](../../../../tests/integration/test_agents_tools_integration.py)
+    -   Tests d'intégration des outils d'agents : [`tests/integration/triage/test_agents_tools_integration.py`](../../../../tests/integration/triage/test_agents_tools_integration.py)
 Parcourez ces dossiers pour trouver des tests pertinents pour la fonctionnalité que vous souhaitez tester.
 
 **Q: Comment ajouter un nouveau test ?**

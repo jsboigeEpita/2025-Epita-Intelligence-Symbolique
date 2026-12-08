@@ -484,7 +484,7 @@ spec:
 
 - **[Core System Demos](../02_core_system_demos/)** : Démos système central
 - **[Plugins](../04_plugins/)** : Architecture extensible
-- **[Integration Demos](../../demos/integration/)** : Tests d'intégration
+- **[Integration Demos](../03_demos_overflow/integration/)** : Tests d'intégration
 - **[Documentation](../../docs/)** : Référence complète
 
 ## Contribution
