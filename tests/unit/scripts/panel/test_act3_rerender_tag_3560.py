@@ -501,7 +501,7 @@ def test_a_fidelity_failed_act_is_refused_named_and_copied_as_recorded(
     assert cycle.run() == 0
 
     out = capsys.readouterr().out
-    assert "refused, copied as recorded: d1" in out
+    assert "refused, copied as recorded: s1" in out
     assert "fidelity FAILED" in out
     record = _json(cycle.tag_dir() / tag_mod.PIPELINE_RECORD)
     assert record["rerender"]["refused"] == 1

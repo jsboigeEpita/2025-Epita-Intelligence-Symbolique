@@ -29,9 +29,13 @@ WOULD hand over for them (``document_statements_for_unit`` on the unit's own
 record) and what the geometry leaves after the identity exclusion, so that
 wiring them is decided on a count. They count in the agreement line.
 
-A document is labelled ``d<N>`` by its position in its directory: the label
-maps to no document outside this seat. The output opens with its provenance
-(#2353).
+A document is labelled by ``_common.doc_labels`` (#3910): ``d<N>`` is its
+panel position when ``--panel-file`` is given or the cycle recorded one,
+``s<N>`` sorted file order otherwise: the label
+maps to no document outside this seat. The ``labels:`` line names the panel
+file; one that cannot be read is refused, exit ``2``. Each directory is
+labelled on its own, behind its ``--- <path>`` line. The output opens with
+its provenance (#2353).
 
 Usage::
 
@@ -74,7 +78,8 @@ from argumentation_analysis.orchestration.selection import (  # noqa: E402
 
 # The loader is the census's own (#2353): one definition of "which files are
 # states", so two census runs over one directory never disagree on the panel.
-from scripts.panel.delp_derivation_census import load_states  # noqa: E402
+from scripts.panel import _common  # noqa: E402
+from scripts.panel.delp_derivation_census import load_named_states  # noqa: E402
 
 EXIT_OK, EXIT_NO_STATES = 0, 2
 
@@ -152,8 +157,21 @@ def provenance(argv: List[str], directories: List[Path], loaded: int) -> str:
     )
 
 
-def census_directory(states: List[Dict[str, Any]]) -> Tuple[Counter[str], Counter[str]]:
-    """The (totals, per-document identity) counts of one directory."""
+def census_directory(
+    states: List[Dict[str, Any]], labels: Optional[List[str]] = None
+) -> Tuple[Counter[str], Counter[str]]:
+    """The (totals, per-document identity) counts of one directory.
+
+    ``labels`` names the documents the way the caller prints them (#3910): a
+    census that numbered them itself would put its own order on the panel's
+    labels. Without it the position in ``states`` is ``s<N>`` — the caller
+    told the counter nothing about the order, so the count cannot claim a
+    panel position.
+    """
+    if labels is not None:
+        labels = list(labels)
+    else:
+        labels = [f"s{index}" for index in range(len(states))]
     totals: Counter[str] = Counter()
     per_document: Counter[str] = Counter()
     for index, raw in enumerate(states):
@@ -234,7 +252,7 @@ def census_directory(states: List[Dict[str, Any]]) -> Tuple[Counter[str], Counte
                 totals["units whose only statement is inside them"] += 1
             if "identity" in kinds:
                 totals["units with an identity pair"] += 1
-                per_document[f"d{index}"] += 1
+                per_document[labels[index]] += 1
                 if len(kinds) == 1:
                     totals["units whose only statement is themselves"] += 1
     return totals, per_document
@@ -319,6 +337,12 @@ def summary_lines(grand: Counter[str]) -> List[str]:
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("states", nargs="+", help="directories of recorded states")
+    parser.add_argument(
+        "--panel-file",
+        type=Path,
+        default=None,
+        help="the panel's ids, one per line: a label is then the panel position (d<N>)",
+    )
     args = parser.parse_args(argv)
     directories = [Path(item) for item in args.states]
     shown: List[str] = list(sys.argv[1:]) if argv is None else list(argv)
@@ -326,14 +350,25 @@ def main(argv: List[str] | None = None) -> int:
     if missing:
         print("not a directory: " + ", ".join(missing))
         return EXIT_NO_STATES
-    loaded = sum(len(list(load_states([directory]))) for directory in directories)
+    try:
+        panel, panel_file = _common.resolve_panel(directories[0], args.panel_file)
+    except ValueError as exc:
+        print(f"panel file refused: {exc}")
+        return EXIT_NO_STATES
+    loaded = sum(len(list(load_named_states([directory]))) for directory in directories)
     print(provenance(shown, directories, loaded))
+    print(_common.labels_note(panel_file))
     if not loaded:
         print("no state file loaded: this is no measure at all")
         return EXIT_NO_STATES
     grand: Counter[str] = Counter()
     for directory in directories:
-        totals, per_document = census_directory(list(load_states([directory])))
+        named = list(load_named_states([directory]))
+        labelled = _common.labelled(named, panel)
+        totals, per_document = census_directory(
+            [raw for _label, _doc, raw in labelled],
+            [label for label, _doc, _raw in labelled],
+        )
         grand.update(totals)
         print(f"--- {directory}")
         for line in directory_lines(totals, per_document):

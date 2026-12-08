@@ -10,6 +10,9 @@ they share, so two instruments cannot answer the same question two ways:
   the production seams, with the **fidelity control** that makes a replay a
   measure: the replayed selection must equal the one the state recorded;
 - the two random controls an overlap count is read against;
+- the label of a document (#3910): ``d<N>`` is the document's **panel
+  position**, ``s<N>`` is sorted file order — the two differ, so only one
+  convention may write ``d<N>``, and every instrument takes it from here;
 - the refusal to write an artifact that carries corpus text to a tracked path.
 
 Privacy: nothing here names a document. Panels, states and judge rows are
@@ -21,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -164,6 +168,13 @@ def docs_in(states_dir: Path) -> List[str]:
     )
 
 
+def doc_of_path(path: Path) -> str:
+    """The document id a state file carries (``state_full_<id>.json``)."""
+    stem = Path(path).stem
+    prefix = "state_full_"
+    return stem[len(prefix) :] if stem.startswith(prefix) else stem
+
+
 def doc_labels(docs: Sequence[str], panel: Optional[Sequence[str]]) -> Dict[str, str]:
     """The label of each document an instrument prints (#3910).
 
@@ -175,12 +186,164 @@ def doc_labels(docs: Sequence[str], panel: Optional[Sequence[str]]) -> Dict[str,
     documents). Those labels are ``s<N>`` — a form no reader takes for a
     panel position. A document the panel does not list keeps the ``s<N>``
     form: an instrument never invents a position for it.
+
+    The ranks run over the DISTINCT ids: a list that reads one document
+    twice (several directories merged) gives it one rank, so no ``s<N>`` is
+    skipped and none is given twice.
     """
-    labels = {doc: f"s{rank}" for rank, doc in enumerate(sorted(docs))}
+    labels = {doc: f"s{rank}" for rank, doc in enumerate(sorted(set(docs)))}
     for position, doc in enumerate(panel or ()):
         if doc in labels:
             labels[doc] = f"d{position}"
     return labels
+
+
+PANEL_RECORD = "cycle.json"
+PANEL_FIELD = "panel_file"
+
+
+def cycle_panel_file(states_dir: Path, repo_root: Path = REPO_ROOT) -> Optional[Path]:
+    """The panel file a cycle recorded, when ``states_dir`` belongs to one.
+
+    A cycle's states live in ``<cycle>/states`` and ``cycle.json`` sits beside
+    them, holding the ``panel_file`` the cycle ran with (#3375). Two levels are
+    tried, so an instrument pointed at the cycle directory itself finds it too.
+    A recorded path is checkout-relative unless absolute.
+    """
+    for base in (Path(states_dir), Path(states_dir).parent):
+        record = base / PANEL_RECORD
+        if not record.is_file():
+            continue
+        try:
+            data = json.loads(record.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        raw = data.get(PANEL_FIELD) if isinstance(data, dict) else None
+        if isinstance(raw, str) and raw.strip():
+            path = Path(raw.strip())
+            return path if path.is_absolute() else Path(repo_root) / path
+    return None
+
+
+def _shown_path(path: Path) -> str:
+    """A path as its reader meets it: checkout-relative inside the checkout."""
+    try:
+        return path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _panel_of(path: Path) -> List[str]:
+    """The ids a panel file holds; a refusal names the file.
+
+    The campaign's parser (#3700) refuses a file that is not there or holds
+    no id, but its message does not always say which file. An instrument that
+    was pointed at a panel by a cycle's record has no other way to tell its
+    reader what it tried to read.
+    """
+    try:
+        ids = read_panel(path)
+    except ValueError as exc:
+        reason = str(exc)
+        if str(path) not in reason:
+            reason = f"{_shown_path(Path(path))}: {reason}"
+        raise ValueError(reason) from exc
+    if not ids:
+        raise ValueError(f"{_shown_path(Path(path))}: no document id in it")
+    return ids
+
+
+def resolve_panel(
+    states_dir: Path, explicit: Optional[Path]
+) -> Tuple[Optional[List[str]], Optional[Path]]:
+    """The panel to label by, and the file it came from (#3910).
+
+    An explicit ``--panel-file`` wins. Otherwise the cycle's own record is
+    used when ``states_dir`` belongs to a cycle: its verdict tables are
+    written in that order. Neither: ``(None, None)``, and the caller says its
+    labels are file order. With several states directories, the first one is
+    asked — a set of directories of different cycles has no one panel.
+
+    Raises ``ValueError``, naming the file, when the panel file cannot be
+    read (missing, or no id in it): the labels would then be file order under
+    a panel that was asked for, so the caller refuses the run instead.
+    """
+    if explicit is not None:
+        return _panel_of(Path(explicit)), Path(explicit)
+    recorded = cycle_panel_file(states_dir)
+    if recorded is None or not recorded.is_file():
+        return None, None
+    return _panel_of(recorded), recorded
+
+
+def labels_note(panel_file: Optional[Path]) -> str:
+    """The line an instrument prints about the order its labels follow (#3910).
+
+    With a panel file the labels are panel positions and the file is named:
+    under another panel the same ``d<N>`` is another document. Without one the
+    labels are file order; the parenthesis names every case in which no panel
+    was read, so the line stays true when a cycle recorded a panel the seat
+    does not hold. Either way the line says which documents are ``s<N>``: a
+    note that had to be completed from the instrument's docstring would not
+    be read at the moment it matters.
+    """
+    if panel_file is not None:
+        return (
+            "labels: d<N> = position in the panel file "
+            f"({_shown_path(Path(panel_file))}); a document the panel does not "
+            "list, or a second reading of one, is s<N>"
+        )
+    return (
+        "labels: s<N> = state-file order — not a panel position (no panel file "
+        "was read: none given, none recorded for these states, or the recorded "
+        "one is absent)"
+    )
+
+
+def labelled(
+    pairs: Sequence[Tuple[str, Any]], panel: Optional[Sequence[str]]
+) -> List[Tuple[str, str, Any]]:
+    """``(label, doc, payload)`` for a ``(doc, payload)`` sequence (#3910).
+
+    The label comes from :func:`doc_labels`, the one father. In ONE list two
+    lines cannot hold the same label: a doc id that occurs twice (an
+    instrument reading several directories into one list) gets the panel
+    position the first time, and the second time an ``s<N>`` numbered after
+    every first reading — its index in the sequence would be another
+    document's ``s<N>`` when the directories overlap in part. An instrument
+    that prints each directory behind its own line labels each directory on
+    its own.
+    """
+    labels = doc_labels([doc for doc, _payload in pairs], panel)
+    seen: Counter[str] = Counter()
+    after: int = len(labels)
+    out: List[Tuple[str, str, Any]] = []
+    for doc, payload in pairs:
+        seen[doc] += 1
+        if seen[doc] == 1:
+            out.append((labels[doc], doc, payload))
+            continue
+        out.append((f"s{after}", doc, payload))
+        after += 1
+    return out
+
+
+#: A ``d<N>`` label the instrument builds itself, from whatever order it
+#: enumerated in — an f-string or a ``"d{}".format(...)``: every form the tree
+#: held when the census was written. The census below is what keeps a new
+#: instrument from doing it again (#3910): a positional label is only a panel
+#: position when :func:`doc_labels` gave it.
+POSITIONAL_LABEL = re.compile(r"""["']d\{""")
+
+
+def positional_label_emitters(root: Optional[Path] = None) -> List[str]:
+    """The modules of ``root`` that write a ``d<N>`` label of their own."""
+    root = Path(__file__).parent if root is None else Path(root)
+    return sorted(
+        path.name
+        for path in root.glob("*.py")
+        if POSITIONAL_LABEL.search(path.read_text(encoding="utf-8"))
+    )
 
 
 def iter_judge_items(
