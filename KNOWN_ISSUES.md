@@ -175,10 +175,10 @@ Architectural hardening landed across several epics. Entries below are verified 
 - **Status**: Stable — skip count remains low and consistent across runs
 - **Related**: #28, #30, #94, #112
 
-### Reasoning-model API constraints (gpt-5*, o1*, o3* — includes gpt-5.6-luna)
-- No `temperature` parameter (hardcoded to 1.0). Enforced by prefix match: `_REASONING_MODEL_PREFIXES` (`orchestration/invoke_callables.py`) starts with `gpt-5`, so `gpt-5.6-luna` matches and `_get_determinism_params()` drops temperature/seed automatically (with a warning).
+### Reasoning-model API constraints (gpt-5*, gpt-6*, o1*, o3* — includes gpt-6-luna)
+- No `temperature` parameter (hardcoded to 1.0). Enforced by prefix match: `_REASONING_MODEL_PREFIXES` (aliased in `orchestration/invoke_callables.py` from `core/llm_service.py`'s `REASONING_MODEL_PREFIXES`) includes `gpt-5` and `gpt-6`, so both `gpt-5.6-luna` (previous default) and `gpt-6-luna` (current default) match, and `_get_determinism_params()` drops temperature/seed automatically (with a warning). Measured as a 400 rejection on gpt-5*; for gpt-6* the code applies the same constraints (#3931) on the strength of the route listing `reasoning.effort` — a rejection by gpt-6* itself was not measured.
 - No `max_tokens` (use `max_completion_tokens`, but omit entirely via SK 1.37 to avoid empty responses). Live call sites: `watson_logic_assistant.py` (200), `sherlock_enquete_agent.py` (2000); the fact-extraction retry funnel drops the param if the endpoint rejects it.
-- The empty-response trap behind the omit guidance (#1929) came from reasoning tokens consuming the output budget first; luna spends none (measured, #1930), but the omit-in-SK practice above remains what the code does.
+- The empty-response trap behind the omit guidance (#1929) came from reasoning tokens consuming the output budget first; luna spends none (measured on `gpt-5.6-luna`, #1930), but the omit-in-SK practice above remains what the code does.
 - **Related**: #22 (closed), #1929, #1930
 
 ### CI test suite silently skipped — green badge misleading

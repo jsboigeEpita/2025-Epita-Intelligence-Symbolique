@@ -21,7 +21,7 @@ Setup and configuration for the evaluation framework.
 # OpenAI-compatible API configuration
 OPENAI_API_KEY=sk-...
 OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_CHAT_MODEL_ID=gpt-5.6-luna
+OPENAI_CHAT_MODEL_ID=gpt-6-luna
 
 # Alternative: OpenRouter
 OPENROUTER_API_KEY=sk-or-...
@@ -57,7 +57,7 @@ Example `.env` file:
 # OpenAI (default provider)
 OPENAI_API_KEY=sk-proj-your-key-here
 OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_CHAT_MODEL_ID=gpt-5.6-luna
+OPENAI_CHAT_MODEL_ID=gpt-6-luna
 
 # Alternative: OpenRouter
 # OPENROUTER_API_KEY=sk-or-your-key-here
@@ -98,11 +98,13 @@ from argumentation_analysis.evaluation.model_registry import ModelRegistry, Mode
 
 # Create registry with default config
 default_config = ModelConfig(
-    model_id="gpt-5.6-luna",
+    model_id="gpt-6-luna",
     base_url="https://api.openai.com/v1",
     api_key_env_var="OPENAI_API_KEY",
-    display_name="GPT-5 Mini",
-    cost_per_1k_tokens=0.0001,
+    display_name="GPT-6 Luna",
+    # gpt-6-luna is not priced (#3934); cost_per_1k_tokens is an unset float
+    # field (no reader in argumentation_analysis/evaluation), not a price.
+    cost_per_1k_tokens=0.0,
 )
 
 registry = ModelRegistry(default_config=default_config, models={})
@@ -159,13 +161,13 @@ registry.restore_env(saved_env)
 #### GPT Models
 
 ```python
-# GPT-5 Mini (fast, cost-effective)
+# GPT-6 Luna (project default; not priced, #3934)
 ModelConfig(
-    model_id="gpt-5.6-luna",
+    model_id="gpt-6-luna",
     base_url="https://api.openai.com/v1",
     api_key_env_var="OPENAI_API_KEY",
-    display_name="GPT-5 Mini",
-    cost_per_1k_tokens=0.0001,
+    display_name="GPT-6 Luna",
+    cost_per_1k_tokens=0.0,
     max_tokens=128000,
 )
 
@@ -659,11 +661,11 @@ Create a configuration file for reproducible benchmarks:
 
 models:
   default:
-    model_id: "gpt-5.6-luna"
+    model_id: "gpt-6-luna"
     base_url: "https://api.openai.com/v1"
     api_key_env_var: "OPENAI_API_KEY"
-    display_name: "GPT-5 Mini"
-    cost_per_1k_tokens: 0.0001
+    display_name: "GPT-6 Luna"
+    cost_per_1k_tokens: 0.0  # unpriced (#3934); unset field, not a price
 
   gpt4:
     model_id: "gpt-4-turbo"

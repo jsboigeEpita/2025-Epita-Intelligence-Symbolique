@@ -106,7 +106,10 @@ every family whose consensus over every pass the cycle recorded green in
 `status.jsonl`, in any invocation, and still complete on disk (#3892). An
 earlier family set aside is named in the `condition2_earlier_families` status
 line, and a reading never replaces a `condition2.json` that names a family it
-lacks: it is written beside it, with a hold. Two families judged in one
+lacks: it is written beside it, with a hold. The trace reads the same families
+(#3938): a family judged in its own invocation keeps the cycle's trace whole,
+and a trace that lacks a family the recorded `trace.jsonl` names is written
+beside it (`trace.<families>.jsonl`) and stops the cycle. Two families judged in one
 invocation each need their own route: the judge script checks the model against one canonical
 route (`OPENAI_CHAT_MODEL_ID`), so pin it per family. The two series judges
 since 07/12:
@@ -315,6 +318,11 @@ python scripts/panel/trace_items.py --states-dir $R/panel_cycles/<tag>/states \
     --consensus-dir $R/judge_panel_3375_<tag>_g_cons6 $R/judge_panel_3375_<tag>_s_cons6 \
     --out $R/panel_cycles/<tag>/trace.jsonl
 ```
+
+Name every family of the cycle in `--consensus-dir`: one family alone gives a
+narrower trace, which is written beside the recorded one and leaves the
+command at exit 0. The runner adds `--refuse-holds`, which makes that case
+stop the cycle (#3938).
 
 For an observation the judge says the analysis misses (M1), the stage is the
 first hop that fails: the quote is not found in the document (`unlocated`);

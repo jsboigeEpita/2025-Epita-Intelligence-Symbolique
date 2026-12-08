@@ -32,16 +32,23 @@ reproduces is listed as ``unfaithful``: its ``named_no_unit`` and
 
 The jsonl carries quotes and stays under a gitignored path; stdout prints
 counts and the ids the judge rows carry.
+
+A trace never replaces a recorded one that names a family it lacks (#3938):
+the recorded trace stays, this one goes beside it (``trace.<families>.jsonl``)
+and a ``hold:`` line says so — the condition-2 reading's own rule (#3892).
+Under ``--refuse-holds``, the cycle runner's mode, that hold exits 3.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -65,6 +72,9 @@ STAGES = (
     STAGE_RENDERED_JUDGE_DISAGREES,
 )
 M2_STAGE_PREFIX = "m2_in_"
+# The cycle runner's wiring, the same code as condition2.EXIT_HELD: a held
+# trace stops the cycle instead of finishing green over a narrower record.
+EXIT_HELD = 3
 
 
 def m1_stage(row: Dict[str, Any]) -> str:
@@ -148,6 +158,59 @@ def summarise(rows: Sequence[Dict[str, Any]]) -> Dict[tuple, Dict[str, int]]:
     return {key: dict(counter) for key, counter in sorted(by.items())}
 
 
+def recorded_trace_families(out: Path) -> List[str]:
+    """The families a recorded trace's rows name: their consensus directory,
+    the ``family`` of each row. A line that does not read as a row names none."""
+    if not out.is_file():
+        return []
+    names = set()
+    for line in out.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("family"), str):
+            names.add(row["family"])
+    return sorted(names)
+
+
+def _side_name(recorded: Sequence[str], families: Sequence[str]) -> str:
+    """The family names that file the trace written beside the record.
+
+    Consensus directories of one cycle share their head (seed and tag):
+    ``judge_panel_3375_c25_l6_cons6`` and ``..._z2_cons6`` are ``l6`` and
+    ``z2``. The head is what the directories of both traces have in common,
+    taken back to its last ``_`` — so a trace of one family is still named by
+    that family, and a record of another cycle leaves its tag in the name.
+    The full directory names when two of the families would read alike.
+    """
+    new = sorted(set(families))
+    bare = {name: re.sub(r"_cons\d+$", "", name) for name in set(recorded) | set(new)}
+    prefix = os.path.commonprefix(list(bare.values()))
+    prefix = prefix[: prefix.rfind("_") + 1] if "_" in prefix else ""
+    names = [bare[name][len(prefix) :] for name in new]
+    if all(names) and len(set(names)) == len(names):
+        return "+".join(names)
+    return "+".join(new)
+
+
+def keep_wider_trace(out: Path, families: Sequence[str]) -> Tuple[Path, List[str]]:
+    """Where this trace may be written without losing a family (#3938).
+
+    A trace never replaces a recorded one that names a family it lacks: on
+    c25, an invocation judging g5 after l6 and z2 rewrote the cycle's trace
+    from the invocation's families alone. The recorded trace stays, this one
+    goes beside it (``trace.<families>.jsonl``). Returns the path to write
+    and the families the record names and this trace lacks.
+    """
+    recorded = recorded_trace_families(out)
+    lacking = sorted(set(recorded) - set(families))
+    if not lacking:
+        return out, []
+    names = _side_name(recorded, families) or "none"
+    return out.with_name(f"{out.stem}.{names}{out.suffix}"), lacking
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.split("\n\n", 1)[0],
@@ -164,16 +227,26 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--out", type=Path, required=True, help="jsonl of the traced rows (gitignored)"
     )
+    parser.add_argument(
+        "--refuse-holds",
+        action="store_true",
+        help="exit EXIT_HELD (3) when the recorded trace names a family this "
+        "trace lacks: the cycle runner's wiring, so the cycle stops over a "
+        "narrower trace. A standalone replay keeps rc 0.",
+    )
     args = parser.parse_args(argv)
     c.ensure_gitignored(args.out)
 
     rows, indexes = trace(args.states_dir, args.consensus_dir)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(
+    families = sorted({row["family"] for row in rows})
+    out, lacking = keep_wider_trace(args.out, families)
+    c.ensure_gitignored(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
         "\n".join(json.dumps(row, ensure_ascii=False) for row in rows),
         encoding="utf-8",
     )
-    print(f"items traced: {len(rows)} over {len(indexes)} document(s) -> {args.out}")
+    print(f"items traced: {len(rows)} over {len(indexes)} document(s) -> {out}")
     for key, stages in summarise(rows).items():
         print(" ", key, stages)
     kinds = Counter(index.population_kind for index in indexes.values())
@@ -189,6 +262,13 @@ def main(argv: Optional[List[str]] = None) -> int:
             "their unit stages describe today's code, not the recorded run"
         )
     print("k/N:", {doc: (index.k, index.n) for doc, index in sorted(indexes.items())})
+    if lacking:
+        print(
+            f"hold: the recorded {args.out.name} names families {lacking} this "
+            f"trace lacks: it is kept, this trace is written to {out.name}"
+        )
+        if args.refuse_holds:
+            return EXIT_HELD
     return 0
 
 

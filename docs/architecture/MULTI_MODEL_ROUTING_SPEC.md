@@ -40,9 +40,9 @@ All LLM calls in the spectacular pipeline funnel through two functions in `invok
 **Current model resolution** (`_resolve_model_id()`):
 ```
 If OPENROUTER_BASE_URL + OPENROUTER_API_KEY set:
-    model = OPENROUTER_CHAT_MODEL_ID || OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
+    model = OPENROUTER_CHAT_MODEL_ID || OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
 Else:
-    model = OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
+    model = OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
 ```
 
 **Key constraint**: `_resolve_model_id()` returns a **single** model id. Every phase in the pipeline uses this same model.
@@ -65,8 +65,8 @@ Introduce a **tier** abstraction over model ids:
 
 | Tier | Purpose | Default resolution | Example models |
 |------|---------|-------------------|----------------|
-| `cheap` | Mechanical phases (extraction, parsing, NL-to-logic) | Falls back to `OPENAI_CHAT_MODEL_ID` | `gpt-5.6-luna`, `gpt-4.1-mini` |
-| `strong` | Reasoning-heavy phases (synthesis, debate, governance) | Falls back to `OPENAI_CHAT_MODEL_ID` | `gpt-5.6-luna`, `gpt-4.1`, `o3-mini` |
+| `cheap` | Mechanical phases (extraction, parsing, NL-to-logic) | Falls back to `OPENAI_CHAT_MODEL_ID` | `gpt-6-luna`, `gpt-4.1-mini` |
+| `strong` | Reasoning-heavy phases (synthesis, debate, governance) | Falls back to `OPENAI_CHAT_MODEL_ID` | `gpt-6-luna`, `gpt-4.1`, `o3-mini` |
 
 **Default behaviour**: Both tiers resolve to `OPENAI_CHAT_MODEL_ID`. This means **zero breaking change** — if the user doesn't configure tier overrides, every phase uses the same model as today.
 
@@ -74,24 +74,24 @@ Introduce a **tier** abstraction over model ids:
 
 ```bash
 # Existing (unchanged):
-OPENAI_CHAT_MODEL_ID=gpt-5.6-luna          # Default model for all tiers
+OPENAI_CHAT_MODEL_ID=gpt-6-luna          # Default model for all tiers
 OPENAI_API_KEY=<key>
 
 # New (optional, both default to OPENAI_CHAT_MODEL_ID):
-LLM_MODEL_CHEAP=gpt-5.6-luna               # Model for "cheap" tier phases
-LLM_MODEL_STRONG=gpt-5.6-luna              # Model for "strong" tier phases
+LLM_MODEL_CHEAP=gpt-6-luna               # Model for "cheap" tier phases
+LLM_MODEL_STRONG=gpt-6-luna              # Model for "strong" tier phases
 ```
 
 **Resolution priority** (OpenAI path):
 ```
-cheap model  = LLM_MODEL_CHEAP  || OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
-strong model = LLM_MODEL_STRONG || OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
+cheap model  = LLM_MODEL_CHEAP  || OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
+strong model = LLM_MODEL_STRONG || OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
 ```
 
 **Resolution priority** (OpenRouter path — mirrors existing `_resolve_model_id()` precedence):
 ```
-cheap model  = OPENROUTER_MODEL_CHEAP  || OPENROUTER_CHAT_MODEL_ID || LLM_MODEL_CHEAP  || OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
-strong model = OPENROUTER_MODEL_STRONG || OPENROUTER_CHAT_MODEL_ID || LLM_MODEL_STRONG || OPENAI_CHAT_MODEL_ID || "gpt-5.6-luna"
+cheap model  = OPENROUTER_MODEL_CHEAP  || OPENROUTER_CHAT_MODEL_ID || LLM_MODEL_CHEAP  || OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
+strong model = OPENROUTER_MODEL_STRONG || OPENROUTER_CHAT_MODEL_ID || LLM_MODEL_STRONG || OPENAI_CHAT_MODEL_ID || "gpt-6-luna"
 ```
 
 > **Design rationale (Concern 3)**: The OpenRouter chain preserves the existing invariant that `OPENROUTER_CHAT_MODEL_ID` takes priority over `OPENAI_CHAT_MODEL_ID` when on the OpenRouter provider. The new `OPENROUTER_MODEL_CHEAP`/`OPENROUTER_MODEL_STRONG` vars sit above `OPENROUTER_CHAT_MODEL_ID` (per-provider overrides), while `LLM_MODEL_CHEAP`/`LLM_MODEL_STRONG` sit below (provider-agnostic fallbacks). This avoids the v1 asymmetry where `LLM_MODEL_CHEAP` would have silently overridden a user's `OPENROUTER_CHAT_MODEL_ID`.
@@ -242,7 +242,7 @@ def _get_determinism_params(model_id: str = None) -> Dict[str, Any]:
 
 ### 3.2 Integration Test
 
-A fixture pipeline run with `LLM_MODEL_CHEAP=gpt-5.6-luna` and `LLM_MODEL_STRONG=gpt-5.6-luna` (both same, to avoid actual cost) that verifies:
+A fixture pipeline run with `LLM_MODEL_CHEAP=gpt-6-luna` and `LLM_MODEL_STRONG=gpt-6-luna` (both same, to avoid actual cost) that verifies:
 - Each phase logs its resolved model id
 - The log shows tier labels per phase
 - Output is identical to current single-model run (behavioural parity)
@@ -253,15 +253,18 @@ A fixture pipeline run with `LLM_MODEL_CHEAP=gpt-5.6-luna` and `LLM_MODEL_STRONG
 
 ### 4.1 Current (all-strong)
 
-Assuming `gpt-5.6-luna` at ~$0.20/1M input tokens, ~$1.20/1M output tokens (catalog pricing, #1930):
+The figures below are the previous default's, not re-measured under the current one (#3934):
+`gpt-5.6-luna` at ~$0.20/1M input tokens, ~$1.20/1M output tokens (catalog pricing, #1930).
+`gpt-6-luna` is not priced in this table, nor in `argumentation_analysis/services/model_prices.py`
+— no cost per run is stated for it here:
 - Spectacular pipeline: ~20-29 LLM calls per run
-- Estimated cost per run: ~$0.08-0.25
+- Estimated cost per run under `gpt-5.6-luna`: ~$0.08-0.25
 
 ### 4.2 With Tiered Routing (estimation conceptuelle)
 
 > **Note (Concern 2)**: The following savings estimate uses real token-pricing ratios rather than an arbitrary 0.1 weight. It is still an estimation conceptuelle — actual savings depend on prompt/output token distribution per phase, which varies by source text.
 
-Cheap tier could use `gpt-4.1-mini` at ~$0.10/1M input tokens (half of `gpt-5.6-luna`'s input price):
+Cheap tier could use `gpt-4.1-mini` at ~$0.10/1M input tokens (half of `gpt-5.6-luna`'s input price, the previous default priced at $0.20/1M per #1930):
 
 - 19 cheap phases × ~0.5× cost + 10 strong phases × 1.0× cost
 - Estimated effective cost: (19 × 0.5 + 10 × 1.0) / 29 ≈ **0.67× current** (~33% reduction)
