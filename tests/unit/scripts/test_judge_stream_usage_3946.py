@@ -364,8 +364,12 @@ class TestTheConsensusCarriesTheFlag:
         assert zero.endswith(
             f"3 document(s) : `{PANEL[0]}`, `{PANEL[1]}`, `{PANEL[2]}`"
         )
-        total = next(line for line in table.splitlines() if "tokens rapportés" in line)
-        assert "3 document(s) hors de cette somme" in total
+        # #3950 — no row carries a figure, so the line prints none at all: the
+        # « mesuré » label would be a claim the table cannot back.
+        total = next(line for line in table.splitlines() if line.startswith("- juge"))
+        assert "**non mesuré**" in total
+        assert "$" not in total
+        assert "3 document(s) hors de toute somme" in total
 
 
 # ---------------------------------------------------------------------------
