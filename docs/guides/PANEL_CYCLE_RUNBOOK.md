@@ -142,7 +142,9 @@ carried `prompt_tokens: 0`. The pass then records `judge_cost: None` and
 `usage_incomplete` on the row, the table's header names the documents per
 case, and the judge's total line says how many documents it leaves out
 (#3946). Read that line with its count: the figure covers the measured
-documents only.
+documents only. A judge the price table does not know (`gc@glm-5.4` had no
+row) is named as unpriced on that same line, and a pass where nothing was
+measured prints no figure at all instead of `0.0000 $` (#3950).
 
 The sampling pins (`LLM_ANTHROPIC_THINKING` and the rest) are read from the
 compared tag before the pipeline's first paid call (#3851): a cycle whose

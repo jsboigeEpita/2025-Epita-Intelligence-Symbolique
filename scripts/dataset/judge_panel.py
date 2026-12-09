@@ -21,7 +21,11 @@ What it refuses, and why (each refusal is a witness in
   unpriced arm prints ``unpriced``, never 0.0000 $);
 - a streamed call priced on half its usage (#3946): a record whose prompt
   was never counted costs ``None`` — never the output half of a paid call
-  read as a measured figure.
+  read as a measured figure;
+- a total that folds ``None`` into a sum (#3950): the judge's line spans the
+  rows that carry a figure, says how many it spans and why, and prints no
+  figure at all when nothing was measured — an unpriced model is named as
+  such, not read as ``0.0000 $`` under a « mesuré » label.
 
 The judge sees the SOURCE DOCUMENT as a third prompt block: an M2 is a claim
 the document contradicts, and without the document the single-pass reading
@@ -1781,6 +1785,78 @@ def _usage_kinds(row: Mapping[str, Any]) -> Tuple[str, ...]:
     return tuple(str(kind) for kind in flag if kind)
 
 
+def _judge_is_unpriced(meta: Mapping[str, Any]) -> bool:
+    """#3950 — whether the price table has a row for the pass's judge.
+
+    Ground truth is the table itself, never the shape of the rows: a row with
+    no figure can also mean a stream whose usage never arrived (#3946), and
+    the two causes are not one fact.
+    """
+    from argumentation_analysis.services.model_prices import price_tokens
+
+    model = str(meta.get("judge_model") or "")
+    return bool(model) and price_tokens(model, 1, 1) is None
+
+
+def _judge_total_line(
+    rows: Sequence[Mapping[str, Any]], meta: Mapping[str, Any]
+) -> str:
+    """#3946, #3950 — the judge's total says what it covers, or prints none.
+
+    A row whose ``judge_cost`` is ``None`` is not a zero (#1019): the sum
+    spans the rows that carry a figure, the line says how many it spans and
+    why the others stand outside it, and a table where nothing was measured
+    prints no figure at all. The arms already read that way (``_money``: an
+    unpriced arm prints ``unpriced``); the judge's total was the one line
+    that folded the ``None`` into its sum and printed ``0.0000 $`` under
+    « mesuré ».
+    """
+    priced = [row for row in rows if row.get("judge_cost") is not None]
+    incomplete = [row for row in rows if _usage_kinds(row)]
+    missing = [
+        row for row in rows if row.get("judge_cost") is None and not _usage_kinds(row)
+    ]
+    causes: List[Tuple[int, str]] = []
+    if incomplete:
+        causes.append(
+            (len(incomplete), "usage du flux incomplet, coût non mesuré (#3946)")
+        )
+    if missing:
+        if _judge_is_unpriced(meta):
+            causes.append(
+                (
+                    len(missing),
+                    f"le modèle `{meta.get('judge_model')}` n'a pas de ligne dans "
+                    "la table de prix, son coût n'est pas un zéro (#3950)",
+                )
+            )
+        else:
+            causes.append((len(missing), "coût absent de l'enregistrement, non mesuré"))
+    if not rows:
+        return "- juge : **non mesuré** — aucune ligne dans ce tableau"
+    if not causes:
+        total = sum(row["judge_cost"] for row in priced)
+        return f"- juge (mesuré, tokens rapportés) : **{total:.4f} $**"
+    out_of_sum = sum(count for count, _ in causes)
+    if len(causes) == 1:
+        rendered = causes[0][1]
+    else:
+        rendered = " ; ".join(
+            f"{text} pour {count} document(s)" for count, text in causes
+        )
+    if priced:
+        total = sum(row["judge_cost"] for row in priced)
+        return (
+            f"- juge (mesuré, tokens rapportés) : **{total:.4f} $** — sur "
+            f"{len(priced)} document(s) mesuré(s) ; **{out_of_sum} document(s) "
+            f"hors de cette somme** : {rendered}"
+        )
+    return (
+        f"- juge : **non mesuré** — {out_of_sum} document(s) hors de toute "
+        f"somme : {rendered}"
+    )
+
+
 def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
     lines.append("# Table de verdicts — juge à l'aveugle (#3375)")
@@ -2202,24 +2278,12 @@ def _append_body(
         for row in rows
         if row["costs"].get("zeroshot")
     )
-    judge_total = sum(row.get("judge_cost") or 0 for row in rows)
     lines.append(f"- pipeline : **{pipeline_total:.4f} $**")
     lines.append(f"- zero-shot : **{zeroshot_total:.4f} $**")
-    # #3946 — a document whose streamed usage was under-reported costs
-    # ``None`` and silently left the sum: the figure then read as measured
-    # while a document was missing from it. The line says what it covers in
-    # the same breath as the figure, so a reader cannot take the under-read
-    # for the pass's cost.
-    measured = [row for row in rows if not _usage_kinds(row)]
-    out_of_sum = len(rows) - len(measured)
-    judge_line = f"- juge (mesuré, tokens rapportés) : **{judge_total:.4f} $**"
-    if out_of_sum:
-        judge_line += (
-            f" — sur {len(measured)} document(s) mesuré(s) ; "
-            f"**{out_of_sum} document(s) hors de cette somme** : usage du flux "
-            "incomplet, coût non mesuré (#3946)"
-        )
-    lines.append(judge_line)
+    # #3946, #3950 — a row whose cost is ``None`` is not a zero: the line says
+    # what its figure covers and why the others stand outside it, and prints
+    # no figure at all when nothing was measured.
+    lines.append(_judge_total_line(rows, meta))
     lines.append("")
     for state in STATES:
         in_state = [
