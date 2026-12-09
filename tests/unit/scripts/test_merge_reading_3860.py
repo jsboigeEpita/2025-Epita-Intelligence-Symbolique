@@ -347,6 +347,15 @@ class TestATruncatedConnectionIsSaid:
             "comments read" in reason for reason in merge_verdict(pr)["blocking"]
         )
 
+    def test_missing_total_blocks_the_reading(self):
+        pr = summarize_pr(
+            _recorded_with(lambda node: node["comments"].pop("totalCount"))
+        )
+        verdict = merge_verdict(pr)
+        assert "totalCount absent on comments" in verdict["blocking"]
+        assert not verdict["mergeable_to_read"]
+        assert "comments" not in verdict["truncated"]
+
     def test_the_pool_reading_says_the_truncation_too(self):
         """End to end: ``fetch_pool`` -> ``merge_verdict`` keeps the counts."""
         payload = copy.deepcopy(RECORDED)
@@ -357,6 +366,26 @@ class TestATruncatedConnectionIsSaid:
         prs, _points = fetch_pool("owner/repo", runner=runner)
         verdict = merge_verdict(prs[0])
         assert any("1 of 4 reviews read" in reason for reason in verdict["blocking"])
+
+
+class TestDraftReading:
+    def test_query_selects_draft(self):
+        assert "isDraft" in QUERY_WITH_CURSOR.split()
+
+    @pytest.mark.parametrize("draft", [True, False])
+    def test_draft_is_a_blocker_only_when_true(self, draft):
+        node = _recorded_with(lambda n: n.update(isDraft=draft))
+        node["reviews"]["nodes"][0]["state"] = "APPROVED"
+        node["reviewThreads"]["nodes"][0]["isResolved"] = True
+        node["statusCheckRollup"]["contexts"]["nodes"][1].update(
+            status="COMPLETED", conclusion="SUCCESS"
+        )
+        pr = summarize_pr(node)
+        verdict = merge_verdict(pr)
+        assert pr["is_draft"] is draft
+        assert ("draft PR" in verdict["blocking"]) is draft
+        assert verdict["mergeable_to_read"] is (not draft)
+        assert ("draft PR" in summary_line(pr, verdict)) is draft
 
 
 class TestTheQueryAsksForWhatItCompares:
