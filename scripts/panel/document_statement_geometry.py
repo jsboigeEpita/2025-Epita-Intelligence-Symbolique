@@ -12,9 +12,12 @@ producer's rule would carry is classed by geometry:
 * ``partial``    — the two extents cross, with no containment.
 
 Two counts are printed beside the geometry: what the CODE carries today
-(``document_statements_for_unit`` itself) and what the geometry says an
-identity exclusion leaves. They must agree once #3875 is repaired; a
-difference means the code and this census no longer read the same rule.
+(``document_statements_for_unit`` itself) and what the geometry says the
+producer's exclusions leave — the identity of #3875 and the containment of
+#3881, both read from :data:`EXCLUDED`. They must agree; a difference means
+the code and this census no longer read the same rule. The identity-only
+figure is kept beside the rule's one, so a report written before #3881 stays
+readable against this instrument.
 
 For the kept overlap pairs the census also says whether the concession's
 quote already sits, word for word, inside the unit TEXT the descent reads:
@@ -84,6 +87,12 @@ from scripts.panel.delp_derivation_census import load_named_states  # noqa: E402
 EXIT_OK, EXIT_NO_STATES = 0, 2
 
 CLASSES = ("adjacent", "identity", "containing", "contained", "partial")
+
+#: The geometries the producer excludes: the unit's own extent (#3875,
+#: identity) and any concession held inside it (#3881, contained). The
+#: agreement line reads them from here, so the census follows the rule
+#: instead of restating it.
+EXCLUDED = ("identity", "contained")
 
 
 def geometry(
@@ -198,7 +207,7 @@ def census_directory(
                 if kind is None:
                     continue
                 totals[f"anchored {kind}"] += 1
-                left += int(kind != "identity")
+                left += int(kind not in EXCLUDED)
                 if kind == "identity":
                     totals["anchored units built from a concession"] += 1
             totals["anchored units"] += 1
@@ -230,6 +239,8 @@ def census_directory(
                 totals[kind] += 1
                 if kind != "identity":
                     totals["pairs after an identity exclusion"] += 1
+                if kind not in EXCLUDED:
+                    totals["pairs after the exclusions"] += 1
                 if kind in ("containing", "contained", "partial"):
                     # #3875 follow-up (#3881) — what separates « the document
                     # speaking about the claim » from « the unit's own
@@ -248,6 +259,8 @@ def census_directory(
                 totals["units with a statement"] += 1
             if any(kind != "identity" for kind in kinds):
                 totals["units with a statement after an identity exclusion"] += 1
+            if any(kind not in EXCLUDED for kind in kinds):
+                totals["units with a statement after the exclusions"] += 1
             if kinds and all(kind in ("identity", "contained") for kind in kinds):
                 totals["units whose only statement is inside them"] += 1
             if "identity" in kinds:
@@ -262,16 +275,17 @@ def agreement(totals: Counter[str]) -> Tuple[int, int]:
     """``(what the code carries, what the geometry leaves)`` — both paths.
 
     Ordinary units: the producer's own output against the count of pairs
-    that are not an identity. Anchored units: what the producer hands over
-    on the unit's record against the same count. Equal totals mean the code
-    and this census read one rule; a difference means they no longer do.
+    that are not one of :data:`EXCLUDED`'s geometries. Anchored units: what
+    the producer hands over on the unit's record against the same count.
+    Equal totals mean the code and this census read one rule; a difference
+    means they no longer do.
     """
     code = (
         totals["pairs the code carries"]
         + totals["anchored pairs the producer would carry"]
     )
     left = (
-        totals["pairs after an identity exclusion"]
+        totals["pairs after the exclusions"]
         + totals["anchored pairs the geometry leaves"]
     )
     return code, left
@@ -286,11 +300,14 @@ def directory_lines(totals: Counter[str], per_document: Counter[str]) -> List[st
         f"  positioned ordinary units: {totals['positioned ordinary units']}",
         "  pairs by geometry: "
         + ", ".join(f"{name}={totals[name]}" for name in CLASSES),
-        f"  pairs the code carries: {totals['pairs the code carries']} | after an "
-        f"identity exclusion the geometry leaves: "
-        f"{totals['pairs after an identity exclusion']}",
-        f"  units with a statement: {totals['units with a statement']} | after an "
-        f"identity exclusion: {totals['units with a statement after an identity exclusion']}",
+        f"  pairs the code carries: {totals['pairs the code carries']} | after the "
+        f"producer's exclusions the geometry leaves: "
+        f"{totals['pairs after the exclusions']} (identity alone: "
+        f"{totals['pairs after an identity exclusion']})",
+        f"  units with a statement: {totals['units with a statement']} | after the "
+        "producer's exclusions: "
+        f"{totals['units with a statement after the exclusions']} (identity alone: "
+        f"{totals['units with a statement after an identity exclusion']})",
         f"  units with an identity pair: {totals['units with an identity pair']} "
         f"(only themselves: {totals['units whose only statement is themselves']}) "
         f"{identity}",
@@ -319,7 +336,7 @@ def summary_lines(grand: Counter[str]) -> List[str]:
         + ", ".join(f"{name}={grand[name]}" for name in CLASSES)
         + f" | positioned ordinary units={grand['positioned ordinary units']} | "
         f"units with a statement={grand['units with a statement']} -> "
-        f"{grand['units with a statement after an identity exclusion']}",
+        f"{grand['units with a statement after the exclusions']}",
         "--- all directories: anchored units="
         f"{grand['anchored units']} (built from a concession: "
         f"{grand['anchored units built from a concession']}, with a provenance "
