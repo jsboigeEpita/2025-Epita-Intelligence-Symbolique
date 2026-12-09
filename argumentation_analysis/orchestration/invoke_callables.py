@@ -772,6 +772,26 @@ async def call_with_cap_refusal(
         return await call(settings)  # once; a second refusal travels to the caller
 
 
+def pin_settled_cap_spelling(settings: Any, flipped: Optional[Dict[str, Any]]) -> Any:
+    """Land a FRESH settings object on the spelling a refusal settled on (#3936).
+
+    ``call_with_cap_refusal`` answers a refusal once per call. A site that
+    builds its settings anew on every call — the three acts, the
+    counter-argument agent — would otherwise pay the refused request again
+    each time: the record would name the spelling and nothing would start
+    on it. Called before the first request, this makes the cap start where
+    the endpoint took it.
+
+    Nothing recorded, or a settings object already on the record: nothing
+    moves. A class that cannot carry the other spelling stays as it is —
+    its refusals keep travelling to the caller, one extra request each.
+    """
+    target = (flipped or {}).get("field")
+    if target and not getattr(settings, target, None):
+        flip_cap_spelling(settings)
+    return settings
+
+
 def _expose_finish_reason(call: Any, result: Any, settings: Any) -> None:
     """Record the call's OWN finish reason on the callable (#3658 item 46a).
 
@@ -16652,6 +16672,11 @@ async def _invoke_act2_narrative(
     except Exception:
         llm_service_id = None
 
+    # #3936 item 4 — the settlings of a settled cap-spelling refusal, one per
+    # act invocation: the calls this act makes share it, and a spelling that
+    # was refused once is the one the next call starts on.
+    flipped: Dict[str, Any] = {}
+
     async def _llm(prompt: str) -> str:
         # Conducted LLM call bound to the resolved kernel/service.
         if not llm_service_id or kernel is None:
@@ -16660,11 +16685,25 @@ async def _invoke_act2_narrative(
             kernel.get_prompt_execution_settings_from_service_id(llm_service_id),
             cap=_ACT_MAX_TOKENS,
         )
-        result = await kernel.invoke_prompt(
-            function_name="act2_narrative_conducted",
-            plugin_name="restitution",
-            prompt=prompt,
-            settings=settings,
+        settings = pin_settled_cap_spelling(settings, flipped)
+
+        async def _ask(settings_obj: Any) -> Any:
+            return await kernel.invoke_prompt(
+                function_name="act2_narrative_conducted",
+                plugin_name="restitution",
+                prompt=prompt,
+                settings=settings_obj,
+            )
+
+        # A model that refuses the cap's SPELLING is retried once, per call
+        # (#3936): before this, the 400 travelled out and the act's own
+        # handler read it as a mute model.
+        result = await call_with_cap_refusal(
+            _ask,
+            settings,
+            label="act2_narrative_conducted",
+            logger=logger,
+            flipped=flipped,
         )
         # #3658 item 46a - Acte II records its OWN finish reason, so a
         # length stop names the cut instead of reading as a mute model.
@@ -17560,6 +17599,11 @@ async def _invoke_act1_framing(
     except Exception:
         llm_service_id = None
 
+    # #3936 item 4 — the settlings of a settled cap-spelling refusal, one per
+    # act invocation: the calls this act makes share it, and a spelling that
+    # was refused once is the one the next call starts on.
+    flipped: Dict[str, Any] = {}
+
     async def _llm(prompt: str) -> str:
         if not llm_service_id or kernel is None:
             return ""
@@ -17567,11 +17611,25 @@ async def _invoke_act1_framing(
             kernel.get_prompt_execution_settings_from_service_id(llm_service_id),
             cap=_ACT_MAX_TOKENS,
         )
-        result = await kernel.invoke_prompt(
-            function_name="act1_framing_conducted",
-            plugin_name="restitution",
-            prompt=prompt,
-            settings=settings,
+        settings = pin_settled_cap_spelling(settings, flipped)
+
+        async def _ask(settings_obj: Any) -> Any:
+            return await kernel.invoke_prompt(
+                function_name="act1_framing_conducted",
+                plugin_name="restitution",
+                prompt=prompt,
+                settings=settings_obj,
+            )
+
+        # A model that refuses the cap's SPELLING is retried once, per call
+        # (#3936): before this, the 400 travelled out and the act's own
+        # handler read it as a mute model.
+        result = await call_with_cap_refusal(
+            _ask,
+            settings,
+            label="act1_framing_conducted",
+            logger=logger,
+            flipped=flipped,
         )
         # #3658 item 46a - Acte I records its OWN finish reason, so a
         # length stop names the cut instead of reading as a mute model.
@@ -17678,6 +17736,11 @@ async def _invoke_act3_conclusion(
     except Exception:
         llm_service_id = None
 
+    # #3936 item 4 — the settlings of a settled cap-spelling refusal, one per
+    # act invocation: the calls this act makes share it, and a spelling that
+    # was refused once is the one the next call starts on.
+    flipped: Dict[str, Any] = {}
+
     async def _llm(prompt: str) -> str:
         if not llm_service_id or kernel is None:
             return ""
@@ -17685,11 +17748,25 @@ async def _invoke_act3_conclusion(
             kernel.get_prompt_execution_settings_from_service_id(llm_service_id),
             cap=_ACT_MAX_TOKENS,
         )
-        result = await kernel.invoke_prompt(
-            function_name="act3_conclusion_conducted",
-            plugin_name="restitution",
-            prompt=prompt,
-            settings=settings,
+        settings = pin_settled_cap_spelling(settings, flipped)
+
+        async def _ask(settings_obj: Any) -> Any:
+            return await kernel.invoke_prompt(
+                function_name="act3_conclusion_conducted",
+                plugin_name="restitution",
+                prompt=prompt,
+                settings=settings_obj,
+            )
+
+        # A model that refuses the cap's SPELLING is retried once, per call
+        # (#3936): before this, the 400 travelled out and the act's own
+        # handler read it as a mute model.
+        result = await call_with_cap_refusal(
+            _ask,
+            settings,
+            label="act3_conclusion_conducted",
+            logger=logger,
+            flipped=flipped,
         )
         # #3658 item 46a - Acte III records its OWN finish reason, so a
         # length stop names the cut instead of reading as a mute model.

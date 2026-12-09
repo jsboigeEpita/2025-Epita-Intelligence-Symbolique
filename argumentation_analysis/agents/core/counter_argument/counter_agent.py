@@ -102,6 +102,10 @@ class CounterArgumentAgent(BaseAgent):
     """
 
     _plugin: CounterArgumentPlugin = PrivateAttr(default=None)
+    # #3936 item 4 — the cap spelling a refusal settled on, kept per agent:
+    # every call builds fresh settings, so this record is what spares the
+    # following calls the same 400.
+    _cap_flipped: Dict[str, Any] = PrivateAttr(default_factory=dict)
 
     def __init__(
         self,
@@ -347,25 +351,44 @@ class CounterArgumentAgent(BaseAgent):
         history.add_system_message(self.instructions)
         history.add_user_message(prompt)
 
+        # Imported lazily: the helpers live in the orchestration layer, not
+        # this agent (a module-level import would be circular).
+        from argumentation_analysis.orchestration.invoke_callables import (
+            _with_phase_max_tokens,
+            call_with_cap_refusal,
+            pin_settled_cap_spelling,
+        )
+
         try:
             settings_class = service.get_prompt_execution_settings_class()
             settings = settings_class(service_id=service.service_id)
             # #3658 item 36c — the counter call sent no cap (it stopped at the
             # route's ingress default, measured R1206). The ONE shared ceiling
             # rides the DECLARED settings field; a cap the site already set
-            # wins, and PHASE_MAX_TOKENS=0 omits it. Imported lazily: the
-            # helper lives in the orchestration layer, not this agent.
-            from argumentation_analysis.orchestration.invoke_callables import (
-                _with_phase_max_tokens,
-            )
-
+            # wins, and PHASE_MAX_TOKENS=0 omits it.
             settings = _with_phase_max_tokens(settings)
         except Exception:
             settings = None
+        # Fresh settings on every call: start on the spelling a refusal
+        # settled on, instead of paying the refused request again.
+        settings = pin_settled_cap_spelling(settings, self._cap_flipped)
 
-        results = await service.get_chat_message_contents(
-            chat_history=history,
-            settings=settings,
+        async def _ask(settings_obj: Any) -> Any:
+            return await service.get_chat_message_contents(
+                chat_history=history,
+                settings=settings_obj,
+            )
+
+        # #3936 item 4 — a model that refuses the cap's SPELLING is retried
+        # once, per call: before this, the 400 was caught below as "LLM
+        # generation failed" and the counter-argument silently fell back to
+        # the template.
+        results = await call_with_cap_refusal(
+            _ask,
+            settings,
+            label="counter_argument",
+            logger=self.logger,
+            flipped=self._cap_flipped,
         )
 
         if results and results[0].content:
