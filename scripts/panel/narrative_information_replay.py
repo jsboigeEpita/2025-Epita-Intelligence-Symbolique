@@ -23,7 +23,8 @@ the state's findings, never a regex over a prose:
 then the pillars (the reading's named ones, then the graph's articulation
 points), then the units, then what defeats them. Within a tier the state's own
 recorded order — the moves list, the ``analysis_trace`` extraction rank, the
-fallacy key order — then the document offset, then the id. One passage can
+fallacies' record order (the order the walk identified them in, never the
+spelling of their ids) — then the document offset, then the id. One passage can
 carry two findings (a move and the unit it strikes): they are two atoms.
 
 **The restitution's order**: each atom's first appearance in act1 → act3. An
@@ -41,13 +42,25 @@ edit — its own witness is four single-token atoms. The negative one: the acts'
 paragraphs shuffled within each act leave the carried set — hence the coverage
 — unchanged. A failed control prints no score and the run exits 3.
 
-The acts-reversed figure (act1 ↔ act3) is printed beside each score as a
-READING, not asserted: on the twenty recorded panel states it rose on 8
-documents, fell on 5 and tied on 7. Reversing the acts is not the analogue of
-CoursIA's witness, because the restitution is a subsequence of the source in
-act-sized blocks — a levelled edit distance can shrink when blocks swap. The
-control that reads order is the source reversal above; the acts-reversed
-reading measures the record, not the instrument.
+**The same reversal on the recorded restitution is a reading, never a
+control.** The positive control reverses a list the instrument writes itself,
+so it holds or fails on the measure, whatever the record. Applied to the
+recorded acts, the same gesture reads the record: the acts swapped (act1 ↔
+act3, each act kept) print as ``reversed_acts``, the carried list reversed
+atom by atom as ``list_rev``. Neither is asserted. A record whose order term
+sits at the measure's floor has nothing left to lose — there the reversed
+reading ties or rises — so the summary counts how many documents read higher,
+lower or tied. On the twenty recorded panel states (c23b and c25) the acts
+swap rose on 8 documents, fell on 3 and tied on 9; the carried list reversed
+read higher on 3 of the 18 that carry two atoms or more, lower on 9 and tied
+on 6.
+
+Two more readings stand beside each score, because the order term depends on
+which list is called the source and the coverage on what counts as carried.
+``doc_order`` prints the order term again, with the source list following the
+document (the findings by the offset of their passage) instead of the trace's
+support order. ``carriers`` counts how many carried atoms a « quote » anchors
+where the acts first carry them, and how many a six-word run does.
 
 **What it does not measure.** Whether a passage renders a finding: no lexical
 measure of « rendered » is proven on this channel (64b's probes read 0 of 10
@@ -70,6 +83,7 @@ import argparse
 import json
 import random
 import re
+import statistics
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -103,6 +117,11 @@ QUOTE = re.compile(r"«([^»]{8,})»")
 #: The carrying run — the rule ``trace_items`` applies to a judge's passage.
 RUN_WORDS = 6
 _UNIT_ID = re.compile(r"\barg_\d+\b")
+#: What anchors a carried atom: a « quote » naming its span, or a run only.
+CARRIER_QUOTE = "quote"
+CARRIER_RUN = "run"
+#: Two scores closer than this are one reading, not a rise or a fall.
+EPS = 1e-12
 
 
 @dataclass(frozen=True)
@@ -209,8 +228,17 @@ def _trace_ranks(state: Dict[str, Any]) -> Dict[str, int]:
     return ranks
 
 
-def atoms_of(state: Dict[str, Any]) -> Tuple[List[Atom], Dict[str, int]]:
-    """The recorded findings as atoms, and the records left without a span."""
+def atoms_of(
+    state: Dict[str, Any],
+) -> Tuple[List[Atom], Dict[str, int], Dict[str, int]]:
+    """The recorded findings as atoms, plus the two denominators a reader needs.
+
+    ``unpositioned`` counts, by kind, the findings the instrument could not
+    place in the document (no evidence quoted, or a quote that does not occur
+    there) — they are counted, never scored. ``no_target`` counts the fallacy
+    records that name no examined unit, so a defeat total can be read against
+    the record's own total rather than against nothing.
+    """
     raw = state.get("raw_text") or ""
     if not isinstance(raw, str):
         raw = ""
@@ -220,6 +248,7 @@ def atoms_of(state: Dict[str, Any]) -> Tuple[List[Atom], Dict[str, int]]:
     units = state.get("identified_arguments") or {}
     atoms: List[Atom] = []
     unpositioned: Counter[str] = Counter()
+    no_target: Counter[str] = Counter()
     seen: Set[str] = set()
 
     def add(atom: Atom) -> None:
@@ -242,6 +271,7 @@ def atoms_of(state: Dict[str, Any]) -> Tuple[List[Atom], Dict[str, int]]:
             continue
         quote = move.get("quote")
         if not isinstance(quote, str) or not quote.strip():
+            unpositioned[move_kind] += 1
             continue
         span = _move_span(raw, norm, idx, move, quote)
         if span is None:
@@ -283,11 +313,16 @@ def atoms_of(state: Dict[str, Any]) -> Tuple[List[Atom], Dict[str, int]]:
             )
 
     fallacies = state.get("identified_fallacies") or {}
-    for position, (fallacy_id, fallacy) in enumerate(sorted(fallacies.items())):
+    # The record's own order — the order the walk identified them in. Sorting
+    # the keys would order the defeats by the spelling of their ids, and the
+    # lexicographic order of ``fallacy_10`` and ``fallacy_2`` is neither the
+    # walk's nor the document's.
+    for position, (fallacy_id, fallacy) in enumerate(fallacies.items()):
         if not isinstance(fallacy, dict):
             continue
         target = fallacy.get("target_argument_id")
         if not isinstance(target, str) or target not in units:
+            no_target[DEFEAT] += 1
             continue
         quote = fallacy.get("problematic_quote")
         if not isinstance(quote, str) or not quote.strip():
@@ -299,7 +334,7 @@ def atoms_of(state: Dict[str, Any]) -> Tuple[List[Atom], Dict[str, int]]:
             continue
         add(Atom(f"defeat:{fallacy_id}", DEFEAT, span, quote, position))
 
-    return atoms, dict(unpositioned)
+    return atoms, dict(unpositioned), dict(no_target)
 
 
 def _support_key(atom: Atom) -> Tuple[int, int, int, int, str]:
@@ -312,9 +347,22 @@ def _support_key(atom: Atom) -> Tuple[int, int, int, int, str]:
     )
 
 
+def _document_key(atom: Atom) -> Tuple[int, int, str]:
+    return (
+        atom.span[0] if atom.span else 0,
+        atom.span[1] if atom.span else 0,
+        atom.atom_id,
+    )
+
+
 def support_order(atoms: Sequence[Atom]) -> List[str]:
     """The findings in the trace's support order (the source list)."""
     return [atom.atom_id for atom in sorted(atoms, key=_support_key)]
+
+
+def document_order(atoms: Sequence[Atom]) -> List[str]:
+    """The same findings in the document's own order — the other source list."""
+    return [atom.atom_id for atom in sorted(atoms, key=_document_key)]
 
 
 # ---------------------------------------------------------------------------
@@ -350,6 +398,50 @@ def _act_indexes(
     return out
 
 
+def _anchors(
+    atom: Atom,
+    per_act: Sequence[Tuple[str, List[int], Set[str], List[Tuple[int, c.Span]]]],
+) -> List[Tuple[int, int, int]]:
+    """Every place the acts carry ``atom``: ``(act index, offset, carrier)``.
+
+    ``carrier`` is 0 when a « quote » names the atom's span there, 1 when only
+    a six-word run of its evidence does — the smallest tuple wins, so a quote
+    and a run at the same offset read as a quote.
+    """
+    runs = c.word_runs(atom.evidence, RUN_WORDS) if atom.evidence else set()
+    out: List[Tuple[int, int, int]] = []
+    for act_index, (norm, idx, act_runs, quotes) in enumerate(per_act):
+        if atom.span is not None:
+            for start, span in quotes:
+                if c.overlaps(span, atom.span):
+                    out.append((act_index, start, 0))
+        for run in runs & act_runs:
+            place = norm.find(run)
+            if place >= 0:
+                out.append((act_index, idx[place], 1))
+    return out
+
+
+def carried_anchors(
+    atoms: Sequence[Atom],
+    acts: Mapping[str, str],
+    doc_norm: str,
+    doc_idx: Sequence[int],
+) -> Tuple[Dict[str, Tuple[int, int]], Dict[str, str]]:
+    """Each carried atom's first anchor, and what anchors it (quote or run)."""
+    per_act = _act_indexes(acts, doc_norm, doc_idx)
+    positions: Dict[str, Tuple[int, int]] = {}
+    carriers: Dict[str, str] = {}
+    for atom in atoms:
+        anchors = _anchors(atom, per_act)
+        if not anchors:
+            continue
+        act_index, position, carrier = min(anchors)
+        positions[atom.atom_id] = (act_index, position)
+        carriers[atom.atom_id] = CARRIER_RUN if carrier else CARRIER_QUOTE
+    return positions, carriers
+
+
 def carried_positions(
     atoms: Sequence[Atom],
     acts: Mapping[str, str],
@@ -357,26 +449,7 @@ def carried_positions(
     doc_idx: Sequence[int],
 ) -> Dict[str, Tuple[int, int]]:
     """``atom id -> (act index, character offset in that act)`` of its first anchor."""
-    per_act = _act_indexes(acts, doc_norm, doc_idx)
-    positions: Dict[str, Tuple[int, int]] = {}
-    for atom in atoms:
-        runs = c.word_runs(atom.evidence, RUN_WORDS) if atom.evidence else set()
-        best: Optional[Tuple[int, int]] = None
-        for act_index, (norm, idx, act_runs, quotes) in enumerate(per_act):
-            found: List[int] = []
-            if atom.span is not None:
-                for start, span in quotes:
-                    if c.overlaps(span, atom.span):
-                        found.append(start)
-            for run in runs & act_runs:
-                place = norm.find(run)
-                if place >= 0:
-                    found.append(idx[place])
-            if found and (best is None or (act_index, min(found)) < best):
-                best = (act_index, min(found))
-        if best is not None:
-            positions[atom.atom_id] = best
-    return positions
+    return carried_anchors(atoms, acts, doc_norm, doc_idx)[0]
 
 
 def restitution_order(
@@ -423,7 +496,7 @@ def _acts_reversed(acts: Mapping[str, str]) -> Dict[str, str]:
 
 def controls(state: Dict[str, Any], seed: int = c.DEFAULT_SEED) -> Dict[str, Any]:
     """The two controls that must hold before a score is read."""
-    atoms, _ = atoms_of(state)
+    atoms, _unpositioned, _no_target = atoms_of(state)
     source = support_order(atoms)
     acts = act_texts(state)
     doc_norm, doc_idx = document_stream(state)
@@ -474,7 +547,7 @@ def document_row(
     state: Dict[str, Any], label: str, seed: int = c.DEFAULT_SEED
 ) -> Dict[str, Any]:
     """One document's reading: the atoms, the measure, the reading, the controls."""
-    atoms, unpositioned = atoms_of(state)
+    atoms, unpositioned, no_target = atoms_of(state)
     source = support_order(atoms)
     row: Dict[str, Any] = {
         "label": label,
@@ -482,6 +555,7 @@ def document_row(
         "n_atoms": len(atoms),
         "kinds": dict(Counter(atom.kind for atom in atoms)),
         "unpositioned": unpositioned,
+        "no_target": no_target,
     }
     if not source:
         row.update(n_source=0, n_restitution=0, n_carried=0, reason="no atom recorded")
@@ -489,20 +563,25 @@ def document_row(
 
     acts = act_texts(state)
     doc_norm, doc_idx = document_stream(state)
-    positions = carried_positions(atoms, acts, doc_norm, doc_idx)
+    positions, carriers = carried_anchors(atoms, acts, doc_norm, doc_idx)
     restitution = restitution_order(source, positions)
     report = ni.measure_preservation(label, source, restitution)
     carried = Counter(atom.kind for atom in atoms if atom.atom_id in positions)
+    by_document = document_order(atoms)
     row.update(
         n_source=report.n_source,
         n_restitution=report.n_restitution,
         n_carried=len(restitution),
         carried_kinds=dict(carried),
+        carriers=dict(Counter(carriers.values())),
         coverage=report.coverage,
         order_preservation=report.order_preservation,
         score=report.order_score,
         infonce_lower_bound=report.infonce_lower_bound,
         verdict=report.verdict,
+        document_order=ni.kendall_tau_on_shared(
+            by_document, restitution_order(by_document, positions)
+        ),
     )
 
     reversed_positions = carried_positions(
@@ -513,6 +592,13 @@ def document_row(
         ni.composite_preservation_score(source, reversed_order)
         if reversed_order
         else 0.0
+    )
+    # The same reversal applied to the recorded restitution, atom by atom: a
+    # reading of the record, never a control (see the module docstring).
+    row["reversed_restitution"] = (
+        ni.composite_preservation_score(source, list(reversed(restitution)))
+        if len(restitution) >= 2
+        else None
     )
     row["controls"] = controls(state, seed)
     return row
@@ -529,18 +615,119 @@ def format_row(row: Dict[str, Any]) -> str:
     carried_text = ", ".join(
         f"{kind} {carried[kind]}" for kind in KINDS if carried.get(kind)
     )
+    carriers = row.get("carriers") or {}
+    carriers_text = ", ".join(
+        f"{name} {carriers[name]}"
+        for name in (CARRIER_QUOTE, CARRIER_RUN)
+        if carriers.get(name)
+    )
+    list_rev = row.get("reversed_restitution")
     line = (
         f"  {row['label']}  atoms {row['n_atoms']} ({kinds})"
         f" | carried {row['n_carried']} ({carried_text or 'none'})"
+        f" | carriers {carriers_text or 'none'}"
         f" | coverage {row['coverage']:.3f} order {row['order_preservation']:.3f}"
         f" score {row['score']:.3f} {row['verdict']}"
+        f" | doc_order {row['document_order']:.3f}"
         f" | reversed_acts {row['reversed_acts']:.3f}"
+        f" | list_rev {'-' if list_rev is None else format(list_rev, '.3f')}"
     )
     if row.get("unpositioned"):
         line += " | unpositioned " + ", ".join(
             f"{kind} {count}" for kind, count in sorted(row["unpositioned"].items())
         )
+    if row.get("no_target"):
+        line += " | names no examined unit " + ", ".join(
+            f"{kind} {count}" for kind, count in sorted(row["no_target"].items())
+        )
     return line
+
+
+# ---------------------------------------------------------------------------
+# What a set of documents reads together
+# ---------------------------------------------------------------------------
+
+
+def _median(values: Sequence[float]) -> Optional[float]:
+    return statistics.median(values) if values else None
+
+
+def _tally(rows: Sequence[Dict[str, Any]], field: str) -> Dict[str, int]:
+    """How many documents a second reading reads higher, lower or tied."""
+    out = {"higher": 0, "lower": 0, "tied": 0}
+    for row in rows:
+        other = row.get(field)
+        if other is None:
+            continue
+        if other > row["score"] + EPS:
+            out["higher"] += 1
+        elif other < row["score"] - EPS:
+            out["lower"] += 1
+        else:
+            out["tied"] += 1
+    return out
+
+
+def summary_of(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """A block's medians and reversal tallies — the readings' shape.
+
+    The two order medians are taken over the documents carrying two or more
+    atoms: below that the measure's order term has no pair to disorder and
+    reads 1.0 by its own rule, which is a convention, not an order.
+    """
+    read = [row for row in rows if row["measure"] == "read"]
+    ordered = [row for row in read if row["n_carried"] >= 2]
+    carriers: Counter[str] = Counter()
+    kinds: Counter[str] = Counter()
+    for row in read:
+        carriers.update(row.get("carriers") or {})
+        kinds.update(row.get("kinds") or {})
+    return {
+        "documents": len(rows),
+        "measured": len(read),
+        "no_measure": len(rows) - len(read),
+        "atoms": sum(kinds.values()),
+        "kinds": dict(kinds),
+        "coverage_median": _median([row["coverage"] for row in read]),
+        "order_median": _median([row["order_preservation"] for row in ordered]),
+        "document_order_median": _median([row["document_order"] for row in ordered]),
+        "ordered_documents": len(ordered),
+        "acts_reversed": _tally(read, "reversed_acts"),
+        "list_reversed": _tally(ordered, "reversed_restitution"),
+        "carriers": dict(carriers),
+    }
+
+
+def format_summary(block: Mapping[str, Any], label: str = "summary") -> str:
+    """One line: the block's medians and tallies — counts and numbers only."""
+
+    def fmt(value: Optional[float]) -> str:
+        return "-" if value is None else f"{value:.3f}"
+
+    acts = block["acts_reversed"]
+    listed = block["list_reversed"]
+    carriers = block.get("carriers") or {}
+    carriers_text = ", ".join(
+        f"{name} {carriers[name]}"
+        for name in (CARRIER_QUOTE, CARRIER_RUN)
+        if carriers.get(name)
+    )
+    kinds = block.get("kinds") or {}
+    kinds_text = ", ".join(f"{kind} {kinds[kind]}" for kind in KINDS if kinds.get(kind))
+    return (
+        f"  {label}: documents {block['documents']} | measured {block['measured']}"
+        f" | no measure {block['no_measure']}"
+        f" | atoms {block['atoms']} ({kinds_text or 'none'})"
+        f" | coverage median {fmt(block['coverage_median'])}"
+        f" | order median {fmt(block['order_median'])}"
+        f" (document order {fmt(block['document_order_median'])},"
+        f" {block['ordered_documents']} documents with 2+ carried atoms)"
+        f" | carriers {carriers_text or 'none'}"
+        f" | acts reversed: higher {acts['higher']} lower {acts['lower']}"
+        f" tied {acts['tied']}"
+        f" | list reversed: higher {listed['higher']} lower {listed['lower']}"
+        f" tied {listed['tied']}"
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -617,11 +804,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(c.labels_note(panel_file))
         for row in rows:
             print(format_row(row))
-    measured = sum(
-        1 for _d, _p, rows in blocks for row in rows if row["measure"] == "read"
-    )
-    empty = loaded - measured
-    print(f"summary: documents {loaded} | measured {measured} | no measure {empty}")
+        print(format_summary(summary_of(rows), label="cycle"))
+    overall = [row for _directory, _panel_file, rows in blocks for row in rows]
+    print(format_summary(summary_of(overall)))
 
     if args.out:
         out_path = Path(args.out)
@@ -629,9 +814,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         payload = {
             "provenance": header,
             "directories": [
-                {"dir": c._shown_path(directory), "rows": rows}
+                {
+                    "dir": c._shown_path(directory),
+                    "summary": summary_of(rows),
+                    "rows": rows,
+                }
                 for directory, _panel_file, rows in blocks
             ],
+            "summary": summary_of(overall),
         }
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(
