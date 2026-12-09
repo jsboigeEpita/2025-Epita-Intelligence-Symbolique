@@ -103,6 +103,7 @@ from argumentation_analysis.orchestration.selection import (
 from argumentation_analysis.orchestration.walk_outcomes import (  # #3948
     PASS_PER_ARGUMENT,
     PASS_WINNER_READING,
+    UNMATCHED_CITATIONS_KEY,  # #3956
     WalkRecord,
 )
 from argumentation_analysis.services.argument_ids import (
@@ -10774,6 +10775,10 @@ async def _invoke_fallacy_winner_reading(
     if walk_record:
         output["branch_outcomes"] = walk_record.counts()
         output["branch_refutations"] = walk_record.refutations()
+        # #3956 — the refusals whose citation matched no handed statement,
+        # counted so the strict rule's cost is a figure.
+        if walk_record.unmatched_citations():
+            output[UNMATCHED_CITATIONS_KEY] = walk_record.unmatched_citations()
     if failures:
         output["degraded"] = True
         output["failed_walks"] = len(failures)
