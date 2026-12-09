@@ -15,6 +15,10 @@ from argumentation_analysis.plugins.identification_models import (
     unreadable_reply_fields,  # #3789
 )
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
+from argumentation_analysis.orchestration.walk_outcomes import (
+    WALK_REASON_CAP,  # #3948
+    WalkRecord,
+)
 
 logger = logging.getLogger("UnifiedPipeline")
 
@@ -782,7 +786,9 @@ _COUNTER_STRENGTH_SCORE = {"weak": 0.3, "moderate": 0.6, "strong": 0.9, "decisiv
 
 # #3391 — the model's register reason is capped before it enters a trace line:
 # the same bounded-render rule every other writer applies to free text.
-_REGISTER_REASON_CAP = 160
+# #3948 — one constant, one home: the per-unit walks' branch outcomes take
+# the same cap, so the trace line and that record cannot drift apart.
+_REGISTER_REASON_CAP = WALK_REASON_CAP
 
 
 def _write_counter_argument_to_state(
@@ -1468,8 +1474,19 @@ def _write_fallacy_winner_reading_to_state(
       ``examined_ids`` iff its walk got an answer — a failed walk never
       lands here, so the record can only tell the truth (#1019).
 
+    * **#3948 — the branches too**: how every branch of the walks this
+      reading answered ended (``branch_outcomes``, counted by unit, pass
+      and action) and the refusals that cite the document
+      (``branch_refutations``) are carried through the rebuild, merged with
+      the ones the entry already holds — the per-unit walks are the only
+      ones that read the document's statements (#3416), and their refusals
+      used to die in the plugin's answer.
+
     No new ids (everything already examined, or nothing walked) ⇒ no
-    coverage write at all: the record stays byte-identical.
+    coverage rebuild: every key the entry holds stays byte-identical. One
+    additive exception (#3948): the branches of an answered walk that is no
+    ``examined_id`` (a reply that stated no text label, #3789) still reach
+    the record, set directly on the entry.
     """
     if not output or not isinstance(output, dict):
         return
@@ -1481,7 +1498,11 @@ def _write_fallacy_winner_reading_to_state(
         _write_hierarchical_fallacy_to_state({"fallacies": fallacies}, state, ctx)
 
     examined_ids = [str(i) for i in output.get("examined_ids") or [] if str(i).strip()]
-    if not examined_ids:
+    # #3948 — a walk whose reply stated no text label answers and is no
+    # ``examined_id`` (#3789): its branches still reach the record, so only
+    # an output that holds neither ends the writer here.
+    arrived = WalkRecord.from_mapping(output)
+    if not examined_ids and not arrived:
         return
 
     from argumentation_analysis.orchestration.selection import (
@@ -1496,7 +1517,18 @@ def _write_fallacy_winner_reading_to_state(
     record = record if isinstance(record, dict) else {}
     old_ids = [str(u) for u in record.get("unit_ids") or []]
     fresh = [i for i in examined_ids if i not in old_ids]
+
+    # #3948 — how the branches of the walks this reading ANSWERED ended,
+    # merged with the ones the entry already holds (the per-argument pass's):
+    # this writer rebuilds the entry, so a key it does not carry forward is
+    # erased (R1164's measured defect, on ``named_unexamined``).
+    walk_record = WalkRecord.from_mapping(record)
+    walk_record.merge(arrived)
     if not fresh:
+        if arrived and record:
+            # No new id: no rebuild — the geometry stays byte-identical, and
+            # the record still reaches the entry (the invoker's own seam).
+            record.update(walk_record.fields())
         return
     merged_ids = old_ids + fresh
 
@@ -1555,6 +1587,8 @@ def _write_fallacy_winner_reading_to_state(
             **named_move_residue(state, selected, units),
             "added_by": added_by,
             **({"per_unit_outcomes": outcomes} if outcomes else {}),
+            # #3948 — carried through the rebuild; empty when nothing is held.
+            **walk_record.fields(),
         },
     )
     state.add_trace_entry(
