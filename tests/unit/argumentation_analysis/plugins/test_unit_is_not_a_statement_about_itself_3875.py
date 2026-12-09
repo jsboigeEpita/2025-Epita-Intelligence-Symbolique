@@ -20,9 +20,10 @@ mesure à l'appui (50 états) :
 
 * concession qui **contient** l'unité (1 paire) : portée — c'est la phrase
   dont le fragment a été coupé, le défaut même de #3416 ;
-* concession **contenue** dans l'unité (48 paires), chevauchement
-  **partiel** (1 paire) : portées, inchangées — autre question, autre
-  issue (#3881) ;
+* concession **contenue** dans l'unité (48 paires) : exclue depuis **#3881**
+  (la même règle, un cran plus large — la décision est écrite sur cette
+  issue, avec sa mesure) ;
+* chevauchement **partiel** (1 paire) : porté, inchangé ;
 * concession **adjacente** (72 paires) : portée, c'est le cas de #3416.
 
 Le lecteur du signal ne protège de rien (il rend toute citation qu'on lui
@@ -183,12 +184,16 @@ class TestTheOtherGeometriesKeepTheirStatement:
             ("overlap", _UNIT_QUOTE)
         ]
 
-    def test_a_concession_inside_the_unit_is_carried(self) -> None:
-        """Décision : inchangée — autre question, autre issue (#3881)."""
+    def test_a_concession_inside_the_unit_is_not_carried_3881(self) -> None:
+        """Décision de #3881 (a), prise sur la mesure du 08/12 : une
+        concession contenue dans le passage de l'unité n'est pas une
+        déclaration SUR l'unité — elle en est un morceau. Ce témoin épinglait
+        l'inverse jusqu'à cette décision ; le renversement est le fait de
+        #3881, pas un effet de bord."""
         passage = " ".join((_UNIT_QUOTE, _SENTENCE_3))
         entry = {"offset": UNIT_OFFSET, "source_quote": passage}
         state = _state([_move(_SENTENCE_3, RAW.index(_SENTENCE_3))])
-        assert _carried(state, entry, unit_text=UNIT_TEXT) == [("overlap", _SENTENCE_3)]
+        assert _carried(state, entry, unit_text=UNIT_TEXT) == []
 
     def test_a_crossing_concession_is_carried(self) -> None:
         """Chevauchement partiel : la concession commence dans le passage de
@@ -204,22 +209,26 @@ class TestTheOtherGeometriesKeepTheirStatement:
         state = _state([_move(crossing, raw.index(crossing))], raw_text=raw)
         assert _carried(state, entry, UNIT_TEXT) == [("overlap", crossing)]
 
-    @pytest.mark.parametrize(
-        "shift", ["one_char_longer", "one_char_earlier", "one_char_later"]
-    )
-    def test_near_identity_is_not_identity(self, shift: str) -> None:
+    @pytest.mark.parametrize("shift", ["one_char_longer", "one_char_earlier"])
+    def test_near_identity_from_outside_is_not_identity(self, shift: str) -> None:
         """La règle est la coïncidence EXACTE : un move qui déborde d'un
-        caractère n'est pas l'unité."""
+        caractère n'est pas l'unité, et il reste porté — il *traverse* alors
+        le passage au lieu d'y tenir (le containment est #3881)."""
         if shift == "one_char_longer":
             quote, offset = _UNIT_QUOTE + " ", UNIT_OFFSET
-        elif shift == "one_char_earlier":
-            quote, offset = " " + _UNIT_QUOTE, UNIT_OFFSET - 1
         else:
-            quote, offset = _UNIT_QUOTE[1:], UNIT_OFFSET + 1
+            quote, offset = " " + _UNIT_QUOTE, UNIT_OFFSET - 1
         state = _state([_move(quote, offset)])
         assert [
             relation for relation, _ in _carried(state, _QUOTED_ENTRY, UNIT_TEXT)
         ] == ["overlap"]
+
+    def test_a_near_identity_from_inside_is_excluded_by_containment(self) -> None:
+        """Un caractère de moins, décalé d'un : ce n'est plus l'identité, mais
+        c'est encore contenu dans le passage de l'unité — exclu depuis #3881,
+        pour la raison de #3881."""
+        state = _state([_move(_UNIT_QUOTE[1:], UNIT_OFFSET + 1)])
+        assert _carried(state, _QUOTED_ENTRY, UNIT_TEXT) == []
 
 
 # --- le lecteur du signal, mesuré ---------------------------------------------
