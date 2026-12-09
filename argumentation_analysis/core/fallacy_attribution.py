@@ -268,9 +268,9 @@ MOVE_AUTHOR_REFUSALS = (
 def normalize_move_author_refusal(value: Any) -> str:
     """The closed vocabulary's value, or ``""`` for anything else."""
     if isinstance(value, str):
-        value = value.strip()
-        if value in MOVE_AUTHOR_REFUSALS:
-            return value
+        stripped = value.strip()
+        if stripped in MOVE_AUTHOR_REFUSALS:
+            return stripped
     return ""
 
 
@@ -420,6 +420,63 @@ def move_author_label_of(entry: Any) -> str:
     if isinstance(value, str):
         return value.strip()
     return ""
+
+
+# --- #3747 — a stated author, and the two readings that differ ---------------
+
+#: #3747 — the field a fallacy record carries when the walk's STATED answer
+#: names another author than the unit's own extraction did. Its two keys are
+#: the pair :func:`move_author_disagreement` decided on.
+AUTHOR_DISAGREEMENT_KEY = "author_disagreement"
+
+
+def normalize_move_author(value: Any) -> str:
+    """The closed vocabulary's value, or ``""`` for anything else.
+
+    #3747 — the gate every producer of a STATED author reads: the walk's
+    door (``stated_author``) and the unit's provenance. Unlike
+    :func:`move_author_of` it has no default — an absent or unknown value is
+    « nothing stated », never the speaker (#1019). A reader that wants the
+    historical default calls :func:`move_author_of`.
+    """
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped in MOVE_AUTHORS:
+            return stripped
+    return ""
+
+
+def move_author_disagreement(
+    answered: Any, unit_stated: Any
+) -> Optional[Tuple[str, str]]:
+    """#3747 — ``(unit_stated, answered)`` when two stated authors differ.
+
+    The ONE rule both the record's field and the coverage count read, so the
+    two cannot disagree about what a disagreement is. Each side goes through
+    :func:`normalize_move_author`: silence, or a value outside the
+    vocabulary, on either side is no disagreement — an absence is not a
+    measurement (#3029), and a walk that was told nothing cannot disagree.
+    """
+    stated = normalize_move_author(unit_stated)
+    found = normalize_move_author(answered)
+    if not stated or not found or stated == found:
+        return None
+    return stated, found
+
+
+def move_author_disagreement_of(entry: Any) -> Optional[Tuple[str, str]]:
+    """#3747 — the disagreement a stored record says, or ``None``.
+
+    Reads the ``author_disagreement`` field and nothing else. The stored
+    ``move_author`` cannot give it back: a frame rule moves that pair (#3919
+    refuses a stated ``editorial`` off a note and keeps the unit's author),
+    where the field says what the walk ANSWERED. A malformed field is no
+    disagreement.
+    """
+    field = _field(entry, AUTHOR_DISAGREEMENT_KEY)
+    if not isinstance(field, dict):
+        return None
+    return move_author_disagreement(field.get("answered"), field.get("unit_stated"))
 
 
 #: #3513 — the qualifier a verdict line carries when the unit it names is a

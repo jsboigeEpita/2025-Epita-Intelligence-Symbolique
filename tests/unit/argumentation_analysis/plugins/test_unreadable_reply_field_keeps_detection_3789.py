@@ -377,6 +377,7 @@ async def test_the_per_argument_pass_names_the_refusal_in_its_status(monkeypatch
         taxonomy_path,
         document_statements=None,
         document_frame=None,
+        stated_author=None,
     ):
         if arg_id == "arg_2":
             # The one-shot answered; its label was not text, so nothing was
@@ -480,6 +481,7 @@ async def test_a_winner_walk_names_its_refusal_in_the_status(monkeypatch):
         taxonomy_path,
         document_statements=None,
         document_frame=None,
+        stated_author=None,
     ):
         return {
             "fallacies": [],

@@ -45,6 +45,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -111,12 +112,20 @@ class TestSelection:
         ]
 
     def test_a_guided_record_is_not(self) -> None:
-        # The walk's guided sites set taxonomy_path and family: not the one-shot.
+        # The walk's guided sites set taxonomy_path: not the one-shot.
         assert probe.select_units(_state(guided=True)) == []
 
-    def test_one_of_the_two_fields_is_enough_to_say_guided(self) -> None:
+    def test_a_one_shot_record_carrying_a_family_is_still_the_one_shot(self) -> None:
+        # #3962 — the signature used to require no ``family`` too, and #3786
+        # then gave the one-shot's records a family: on c25 the probe selected
+        # 0 of the 21 records. A family alone is not the guided mark.
         state = _state()
         state["identified_fallacies"]["fallacy_1"]["family"] = "Appel à l'autorité"
+        assert [p["record"] for p in probe.select_units(state)] == ["fallacy_1"]
+
+    def test_the_taxonomy_path_alone_says_guided(self) -> None:
+        state = _state()
+        state["identified_fallacies"]["fallacy_1"]["taxonomy_path"] = "appel > autorite"
         assert probe.select_units(state) == []
 
     def test_a_record_outside_the_walk_is_not(self) -> None:
@@ -153,6 +162,28 @@ class TestSelection:
             {"move_author": "reported", "target_argument_id": None}
         )
         assert [p["record"] for p in probe.select_units(state)] == ["fallacy_1"]
+
+
+class TestTheProbeHandsTheStatedAuthorWhenTheArmProvidesIt:
+    """#3747 — the arm's own wrapper reads the author; the probe retypes nothing."""
+
+    def test_an_arm_that_predates_the_lever_is_handed_nothing(self) -> None:
+        # Arm ``a``'s package holds no ``_stated_author_for_unit``: the probe
+        # must hand nothing, or it would ask a prompt the arm never builds.
+        assert (
+            probe.stated_author_of(SimpleNamespace(), SimpleNamespace(), "arg_1")
+            is None
+        )
+
+    def test_the_arms_own_wrapper_reads_the_recorded_author(self) -> None:
+        import argumentation_analysis.orchestration.invoke_callables as ic
+
+        state = SimpleNamespace(
+            argument_provenance={"arg_1": {"move_author": "speaker"}}
+        )
+        assert probe.stated_author_of(ic, state, "arg_1") == "speaker"
+        # No entry, no author: nothing handed, never a default (#1019).
+        assert probe.stated_author_of(ic, state, "arg_2") is None
 
 
 # ---------------------------------------------------------------------------

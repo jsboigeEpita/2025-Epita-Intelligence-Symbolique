@@ -55,6 +55,7 @@ from argumentation_analysis.plugins.identification_models import confidence_outr
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_value_definitions_fr,
     move_author_values,
+    normalize_move_author,  # #3747
 )
 
 # File-local window meanings (#2915): fallback excerpts used only by
@@ -103,7 +104,7 @@ from argumentation_analysis.orchestration.selection import (
 from argumentation_analysis.orchestration.walk_outcomes import (  # #3948
     PASS_PER_ARGUMENT,
     PASS_WINNER_READING,
-    UNMATCHED_CITATIONS_KEY,  # #3956
+    STATED_MOVE_AUTHOR_KEY,  # #3747
     WalkRecord,
 )
 from argumentation_analysis.services.argument_ids import (
@@ -10434,6 +10435,34 @@ def _document_frame_for_unit(
         return {}
 
 
+def _stated_author_for_unit(state: Any, unit_id: Any) -> Optional[str]:
+    """#3747 — whose move the unit's EXTRACTION says the unit is, or ``None``.
+
+    The per-unit fallacy walk attributes; the extraction pass had already read
+    whose move each unit is (``argument_provenance[unit]["move_author"]``,
+    #3754), and the walk was never told it. Measured on cycle 25: the two
+    readings diverged on 20 of 21 records, with nothing naming it. This hands
+    the walk that one reading — as #3416 and #3428 handed it the document's
+    statements and its frame — and the walk keeps the right to answer another
+    author (anti-pendule: the extraction is a reading too).
+
+    Read through the closed vocabulary's gate, and from the ONE place the
+    state's door reads it when it writes ``author_disagreement``
+    (``add_fallacy``): the field and the count must not decide on two
+    sources. An anchored unit (#3518) has no provenance entry and states no
+    author: it is told nothing and counted nowhere. No state, no entry, no
+    author or a value outside the table ⇒ ``None`` — the walk is then told
+    nothing, never a default, and its prompts do not move.
+    """
+    if state is None:
+        return None
+    provenance = getattr(state, "argument_provenance", None)
+    entry = provenance.get(unit_id) if isinstance(provenance, dict) else None
+    if not isinstance(entry, dict):
+        return None
+    return normalize_move_author(entry.get("move_author")) or None
+
+
 async def _walk_single_fallacy_unit(
     arg_text: str,
     arg_id: str,
@@ -10441,6 +10470,7 @@ async def _walk_single_fallacy_unit(
     taxonomy_path: str,
     document_statements: Any = None,
     document_frame: Any = None,
+    stated_author: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Walk ONE unit through the hierarchical fallacy plugin (#3310 #3326).
 
@@ -10474,6 +10504,16 @@ async def _walk_single_fallacy_unit(
     conditional frame, irony, a pronoun's antecedent. Same rule as the
     statements: the CALLER computes it (only the caller holds the state),
     and ``None`` keeps every prompt byte-identical to the pre-#3428 path.
+
+    #3747 — ``stated_author`` is whose move the unit's EXTRACTION says the
+    unit is (:func:`_stated_author_for_unit`). It rides both calls — the
+    guided one and the one-shot retry — as one reading, not a ruling: the
+    walk may answer another author, and says so by the ``move_author`` it
+    states. Given, it is stamped on the answer as
+    :data:`~argumentation_analysis.orchestration.walk_outcomes.STATED_MOVE_AUTHOR_KEY`,
+    so the pass folds the disagreement from the answer alone (the walk's
+    findings state the author they answered). ``None`` — untold — stamps
+    nothing and keeps every prompt byte-identical.
 
     D1a (#1167): enrich every emitted fallacy with the grounded arg link so
     the state writer (_write_hierarchical_fallacy_to_state) can attach it to
@@ -10556,11 +10596,17 @@ async def _walk_single_fallacy_unit(
                 # answer "none" (the document pass keeps its byte-identical
                 # pre-#3584 prompt).
                 allow_no_proposition=True,
+                # #3747 — the unit's stated author, as one reading.
+                stated_author=stated_author,
             ),
             timeout=120.0,
         )
         result: Dict[str, Any] = json.loads(result_json)
         result["source_arg_id"] = arg_id
+        if stated_author is not None:
+            # #3747 — what this walk was told, for the pass to fold against
+            # what the walk answered.
+            result[STATED_MOVE_AUTHOR_KEY] = stated_author
         _enrich_fallacies(result)
         return result
     except asyncio.TimeoutError:
@@ -10579,11 +10625,15 @@ async def _walk_single_fallacy_unit(
                         # #3584 — per-argument timeout fallback: same
                         # abstention offer as the guided call above.
                         allow_no_proposition=True,
+                        # #3747 — the same reading, on the fallback.
+                        stated_author=stated_author,
                     ),
                     timeout=45.0,
                 )
                 oneshot: Dict[str, Any] = json.loads(oneshot_json)
                 oneshot["source_arg_id"] = arg_id
+                if stated_author is not None:
+                    oneshot[STATED_MOVE_AUTHOR_KEY] = stated_author  # #3747
                 oneshot["timed_out_fallback"] = True
                 _enrich_fallacies(oneshot)
                 return oneshot
@@ -10721,6 +10771,9 @@ async def _invoke_fallacy_winner_reading(
                 document_frame=_document_frame_for_unit(
                     state, w, str(state.identified_arguments[w]).strip()
                 ),
+                # #3747 — the unit's stated author, as one reading: the
+                # winner reading is the same walk, so it is told the same.
+                stated_author=_stated_author_for_unit(state, w),
             )
             for w in walkable
         ),
@@ -10770,15 +10823,15 @@ async def _invoke_fallacy_winner_reading(
     output["fallacies"] = all_fallacies
     output["examined_ids"] = examined_now
     # #3948 — the branches of the answered walks, for the writer to merge
-    # into the coverage entry. Absent when no walk named an outcome: the
-    # output then reads exactly as before.
-    if walk_record:
-        output["branch_outcomes"] = walk_record.counts()
-        output["branch_refutations"] = walk_record.refutations()
-        # #3956 — the refusals whose citation matched no handed statement,
-        # counted so the strict rule's cost is a figure.
-        if walk_record.unmatched_citations():
-            output[UNMATCHED_CITATIONS_KEY] = walk_record.unmatched_citations()
+    # into the coverage entry. #3747 — written through the record's own
+    # ``fields()``, one key per measure actually held: gated on the record
+    # alone, a disagreement with no branch outcome would have written an
+    # EMPTY ``branch_outcomes`` beside it (the witness caught it). Each key
+    # is absent when nothing was measured: the output then reads exactly as
+    # before #3948, and a disagreement alone rides alone.
+    walk_fields = walk_record.fields()
+    if walk_fields:
+        output.update(walk_fields)
     if failures:
         output["degraded"] = True
         output["failed_walks"] = len(failures)
@@ -10902,6 +10955,9 @@ async def _invoke_hierarchical_fallacy_per_argument(
             # walk, from the same provenance (offset + source_quote): the
             # sentence before, the sentence after, the verbatim passage a
             # paraphrase restates. No offset ⇒ {}, pre-#3428 prompt.
+            # #3747 — and the unit's stated author rides the same walk, from
+            # the same provenance: the extraction's reading of whose move
+            # the unit is, told as one reading. None stated ⇒ untold.
             return await _walk_single_fallacy_unit(
                 arg_text,
                 arg_id,
@@ -10911,6 +10967,7 @@ async def _invoke_hierarchical_fallacy_per_argument(
                     state_obj, arg_id, arg_text
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
+                stated_author=_stated_author_for_unit(state_obj, arg_id),
             )
 
         # Parallel execution via asyncio.gather
@@ -17447,6 +17504,13 @@ async def _coverage_route_to_lens(item: Any, state: Any = None) -> Dict[str, Any
         service,
         taxonomy_path,
         document_frame=_coverage_document_frame(item, state),
+        # #3747 — the passage's unit carries its stated author like any
+        # walked unit. Handed, not folded: this route files no coverage
+        # record, so a disagreement here reaches the fallacy's own field
+        # (the door derives it) and no count.
+        stated_author=_stated_author_for_unit(
+            state, str(getattr(item, "unit_id", "") or "")
+        ),
     )
     if not isinstance(finding, dict):
         return {"status": "lens_no_finding", "reason": "walk returned no dict"}
