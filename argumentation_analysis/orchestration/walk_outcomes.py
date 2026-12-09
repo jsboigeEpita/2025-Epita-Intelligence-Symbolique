@@ -49,10 +49,13 @@ median: the price of a count that says how every branch ended.
 **What it does not hold.** A one-shot answer names no branch: its detections
 are ``per_unit_outcomes``, and only its named verdicts (refuted by the
 document, legitimate in its register, no proposition) are recorded, as one
-outcome each. And the citation is the model's: the plugin does not check it
-against the statements the walk was handed, so this record states what the
-walk cited, never that the document says it elsewhere than in those
-statements.
+outcome each. The citation is the model's: since #3956 the plugin hands a
+``refuted_by_document`` outcome only when the citation equals one of the
+statements the walk carried, so this record states what the walk cited, and
+it still does not say the document says it elsewhere than in those
+statements. A refusal whose citation matched none of them is counted under
+:data:`UNMATCHED_CITATIONS_KEY`, by unit and pass — the strict rule's cost,
+measured rather than guessed — and its text is not kept.
 
 **What does not move.** A walk that names no outcome adds nothing, and a
 record with nothing to hold writes no key: an entry without the keys stays
@@ -69,6 +72,7 @@ __all__ = [
     "PASS_PER_ARGUMENT",
     "PASS_WINNER_READING",
     "REFUTED_BY_DOCUMENT",
+    "UNMATCHED_CITATIONS_KEY",
     "WALK_REASON_CAP",
     "WALK_STATEMENT_CAP",
     "WalkRecord",
@@ -97,9 +101,13 @@ REFUTED_BY_DOCUMENT = "refuted_by_document"
 #: Where the record lives on the ``fallacy_per_argument`` coverage entry.
 BRANCH_OUTCOMES_KEY = "branch_outcomes"
 BRANCH_REFUTATIONS_KEY = "branch_refutations"
+#: #3956 — the refusals whose citation matched none of the handed statements,
+#: counted by unit and pass. The citation itself is not kept.
+UNMATCHED_CITATIONS_KEY = "unmatched_citations"
 
 _OutcomeCounts = Dict[str, Dict[str, Dict[str, int]]]
 _Refutations = List[Dict[str, str]]
+_UnmatchedCounts = Dict[str, Dict[str, int]]
 
 
 def cap_walk_text(value: Any, cap: int) -> str:
@@ -156,12 +164,29 @@ def _no_proposition(answer: Mapping[str, Any]) -> Dict[str, Any]:
     return {"action": "no_proposition", "reason": answer.get("no_proposition_reason")}
 
 
+def _refused_by_unmatched_citation(answer: Mapping[str, Any]) -> Dict[str, Any]:
+    """#3956 — the one-shot path's refusal when its citation matched nothing.
+
+    The reply refused a guarded attribution and offered a sentence that is
+    not one of the statements the prompt carried: no refutation is recorded,
+    the detection is not filed in its place, and the mismatch is flagged so
+    the record counts it.
+    """
+    return {
+        "action": "refused",
+        "reason": answer.get("reason"),
+        "citation_unmatched": True,
+    }
+
+
 #: The one-shot verdicts, by the ``exploration_method`` that carries them
 #: (``FallacyWorkflowPlugin``): each builds the one outcome it names.
 _ONE_SHOT_VERDICTS: Dict[str, Any] = {
     "one_shot_" + REFUTED_BY_DOCUMENT: _refuted_by_document,
     "one_shot_legitimate_in_register": _legitimate_in_register,
     "one_shot_no_proposition": _no_proposition,
+    # #3956 — a citation that matched no handed statement.
+    "one_shot_refused": _refused_by_unmatched_citation,
 }
 
 
@@ -178,6 +203,7 @@ class WalkRecord:
     def __init__(self) -> None:
         self._counts: _OutcomeCounts = {}
         self._refutations: _Refutations = []
+        self._unmatched: _UnmatchedCounts = {}
         self._cited: Set[Tuple[str, str, str]] = set()
 
     @classmethod
@@ -221,12 +247,30 @@ class WalkRecord:
                     ),
                 }
                 record._cite(entry)
+        unmatched = holder.get(UNMATCHED_CITATIONS_KEY)
+        if isinstance(unmatched, Mapping):
+            for unit, passes in unmatched.items():
+                if not isinstance(unit, str) or not isinstance(passes, Mapping):
+                    continue
+                for pass_name, count in passes.items():
+                    if (
+                        isinstance(pass_name, str)
+                        and pass_name
+                        and isinstance(count, int)
+                        and not isinstance(count, bool)
+                        and count > 0
+                    ):
+                        record._unmatched_count(unit, pass_name, count)
         return record
 
     def _count(self, unit: str, pass_name: str, action: str, count: int) -> None:
         per_pass = self._counts.setdefault(unit, {})
         per_action = per_pass.setdefault(pass_name, {})
         per_action[action] = per_action.get(action, 0) + count
+
+    def _unmatched_count(self, unit: str, pass_name: str, count: int) -> None:
+        per_pass = self._unmatched.setdefault(unit, {})
+        per_pass[pass_name] = per_pass.get(pass_name, 0) + count
 
     def _cite(self, entry: Dict[str, str]) -> None:
         key = (entry["unit"], entry["pass"], entry["document_statement"])
@@ -244,6 +288,10 @@ class WalkRecord:
         for outcome in walk_branch_outcomes(walk_result):
             action = str(outcome["action"])
             self._count(unit_id, pass_name, action, 1)
+            # #3956 — a refusal whose citation matched no handed statement:
+            # counted apart, its text never kept.
+            if outcome.get("citation_unmatched"):
+                self._unmatched_count(unit_id, pass_name, 1)
             if action == REFUTED_BY_DOCUMENT:
                 self._cite(
                     {
@@ -273,6 +321,9 @@ class WalkRecord:
                 for action, count in actions.items():
                     self._count(unit, pass_name, action, count)
                     arrived += count
+        for unit, counted_passes in other.unmatched_citations().items():
+            for pass_name, count in counted_passes.items():
+                self._unmatched_count(unit, pass_name, count)
         for entry in other.refutations():
             self._cite(dict(entry))
         return arrived
@@ -289,6 +340,10 @@ class WalkRecord:
                 if name != pass_name:
                     for action, count in actions.items():
                         kept._count(unit, name, action, count)
+        for unit, counted_passes in self._unmatched.items():
+            for name, count in counted_passes.items():
+                if name != pass_name:
+                    kept._unmatched_count(unit, name, count)
         for entry in self._refutations:
             if entry["pass"] != pass_name:
                 kept._cite(dict(entry))
@@ -305,14 +360,22 @@ class WalkRecord:
         """The cited refutations, as plain JSON-able mappings."""
         return [dict(entry) for entry in self._refutations]
 
+    def unmatched_citations(self) -> _UnmatchedCounts:
+        """#3956 — refusals whose citation matched no handed statement, by
+        unit and pass; the citation itself is not kept."""
+        return {unit: dict(passes) for unit, passes in self._unmatched.items()}
+
     def fields(self) -> Dict[str, Any]:
-        """The two keys to set on the entry — empty when nothing is held."""
+        """The keys to set on the entry — empty when nothing is held."""
         if not self:
             return {}
-        return {
+        fields: Dict[str, Any] = {
             BRANCH_OUTCOMES_KEY: self.counts(),
             BRANCH_REFUTATIONS_KEY: self.refutations(),
         }
+        if self._unmatched:
+            fields[UNMATCHED_CITATIONS_KEY] = self.unmatched_citations()
+        return fields
 
     def __bool__(self) -> bool:
         return bool(self._counts)
@@ -330,6 +393,7 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
             "by_unit":   {unit: {pass: {action: n}}},  # the record itself
             "refutations": [{unit, pass, start_pk, action, reason,
                              document_statement}],
+            "unmatched_citations": {unit: {pass: n}},  # #3956, text not kept
         }
 
     A state without the record counts nothing — which is « no branch
@@ -354,4 +418,5 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
         "by_action": by_action,
         "by_unit": by_unit,
         "refutations": record.refutations(),
+        "unmatched_citations": record.unmatched_citations(),
     }

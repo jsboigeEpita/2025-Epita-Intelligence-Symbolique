@@ -583,6 +583,44 @@ def normalize_document_statement(value: Any) -> str:
     return ""
 
 
+#: #3956 — the marks a citation may wrap its words in, dropped before two
+#: statements are compared. ``« »`` is what the prompt's own block uses; the
+#: rest are the spellings a reply reaches for, apostrophes included (French
+#: words carry them, so both sides drop them alike).
+_QUOTATION_MARKS = str.maketrans("", "", "«»‹›\"“”„‟‘’‚‛'")
+
+
+def document_statement_key(value: Any) -> str:
+    """#3956 — the form two statements are compared in.
+
+    Stripped, whitespace collapsed, quotation marks dropped, case folded.
+    Distinct from :func:`normalize_document_statement`, which is what the
+    PROMPT carries and stays ``strip`` only: the prompt must show a handed
+    statement as the document wrote it, and a comparison made in that form
+    would fail on the guillemets the prompt itself puts around each line.
+    """
+    if not isinstance(value, str):
+        return ""
+    text = value.translate(_QUOTATION_MARKS)
+    return " ".join(text.split()).casefold()
+
+
+def document_statement_matches(citation: Any, statements: Any) -> bool:
+    """#3956 — True when the citation equals one of the handed statements.
+
+    Strict equality on :func:`document_statement_key`: a paraphrase, a span
+    of the unit, or a sentence the document does not contain matches nothing,
+    and the caller keeps its historical ``refused`` outcome. Containment is
+    the looser rule #3956 leaves open for a recorded run; with no recorded
+    outcome to measure it, equality is the one that cannot attribute to the
+    document a word it did not hand over.
+    """
+    key = document_statement_key(citation)
+    if not key:
+        return False
+    return any(key == document_statement_key(entry) for entry in statements or ())
+
+
 def is_register_family_detection(name: str) -> bool:
     """#3391 — True when a detection's name belongs to the register family.
 

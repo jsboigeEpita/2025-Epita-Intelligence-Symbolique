@@ -43,6 +43,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3390
     MOVE_AUTHORS,
     PROPOSITION_TEST_NONE,  # #3784
     REGISTER_TEST_PROPORTIONATE,
+    document_statement_matches,  # #3956
     is_document_guarded_family,  # #3416
     move_author_definitions_fr,  # #3747
     move_author_on_editorial_frame,  # #3741
@@ -1951,7 +1952,16 @@ class FallacyWorkflowPlugin:
                             _cited = normalize_document_statement(
                                 lr.get("document_statement")
                             )
-                            if _cited and _statements:
+                            # #3956 — a citation speaks for the document only
+                            # when it IS one of the statements the prompt
+                            # handed over. Anything else (a paraphrase, a span
+                            # of the unit, a sentence the document does not
+                            # contain) stays a bare refusal — what it was
+                            # before #3416 — and the text does not travel.
+                            _matched = bool(_cited) and document_statement_matches(
+                                _cited, _statements
+                            )
+                            if _matched:
                                 outcome["action"] = "refuted_by_document"
                                 outcome["reason"] = str(
                                     lr.get("reason", lr.get("justification", ""))
@@ -1962,6 +1972,11 @@ class FallacyWorkflowPlugin:
                                 outcome["reason"] = str(
                                     lr.get("reason", lr.get("justification", ""))
                                 )
+                                if _cited:
+                                    # #3956 — counted, never carried: the
+                                    # strict rule's cost is a figure, not a
+                                    # guess.
+                                    outcome["citation_unmatched"] = True
                             return None
                         leaf_depth = int(current_node.get("depth", 0))
                         # Register leaf confirmation for supersession (RA-3 #1048).
@@ -2383,11 +2398,17 @@ class FallacyWorkflowPlugin:
                     _cited = normalize_document_statement(
                         refused_result.get("document_statement")
                     )
-                    if _cited and _statements:
+                    # #3956 — same rule as the leaf site: the citation must
+                    # be one of the statements the walk handed over. Any
+                    # other non-empty citation leaves the historical refusal
+                    # and does not travel; it is counted, never carried.
+                    if _cited and document_statement_matches(_cited, _statements):
                         outcome["action"] = "refuted_by_document"
                         outcome["document_statement"] = _cited
                     else:
                         outcome["action"] = "refused"
+                        if _cited:
+                            outcome["citation_unmatched"] = True
                 outcome["reason"] = str(reason)
                 return None
 
@@ -3171,6 +3192,10 @@ class FallacyWorkflowPlugin:
             "refuted_by_document",
             "legitimate_in_register",
             "no_proposition",
+            # #3956 — a refusal whose citation matched no handed statement:
+            # the reply's verdict about the text is kept, and no fallacy is
+            # filed in its place.
+            "refused",
         ):
             for out in outcomes:
                 if out.get("kind") == kind and isinstance(out.get("json"), str):
@@ -3461,9 +3486,44 @@ class FallacyWorkflowPlugin:
                         # fallacy. Outside the guarded families the field is
                         # not asked for and an accidental citation settles
                         # nothing, so the detection stands as before.
+                        # #3956 — and the citation must be one of the
+                        # statements the prompt handed over: any other
+                        # non-empty citation is no refutation.
                         _cited = normalize_document_statement(
                             parsed.get("document_statement")
                         )
+                        if (
+                            _cited
+                            and statements
+                            and is_document_guarded_family(fallacy_name)
+                        ):
+                            if not document_statement_matches(_cited, statements):
+                                # The reply's verdict was « the document
+                                # refutes », and the sentence it offered is not
+                                # the document's words the walk carried: the
+                                # refutation cannot be read, and the detection
+                                # it refused is not confirmed in its place. The
+                                # walk refuses, as before #3416, and the
+                                # mismatch is counted, never carried.
+                                self.logger.info(
+                                    "One-shot: citation matches no statement "
+                                    f"carried — refused, not refuted: "
+                                    f"{fallacy_name}"
+                                )
+                                return {
+                                    "kind": "refused",
+                                    "fallacy": None,
+                                    "json": json.dumps(
+                                        {
+                                            "fallacies": [],
+                                            "exploration_method": ("one_shot_refused"),
+                                            "fallacy_name_considered": (fallacy_name),
+                                            "reason": parsed.get("explanation", ""),
+                                            "citation_unmatched": True,
+                                        },
+                                        ensure_ascii=False,
+                                    ),
+                                }
                         if (
                             _cited
                             and statements
