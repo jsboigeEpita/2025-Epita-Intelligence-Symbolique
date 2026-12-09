@@ -1291,6 +1291,19 @@ REGISTRY = {
         "3000-char window from the selected offset",
         "record_reading_window; Acts silent — #2850",
     ),
+    # --- #3948: the per-unit walks' branch outcomes keep their model-written
+    # text capped ON THE RECORD (reason 160, citation 240) — an answer already
+    # given, so a display cap, and the ` […]` marker names the cut it leaves.
+    (
+        "argumentation_analysis/orchestration/walk_outcomes.py",
+        "text",
+        "expr",
+        1,
+    ): (
+        "display",
+        "the tail of an already-produced reason or citation past its cap",
+        "display only — the recorded string carries the ` […]` marker",
+    ),
     (
         "argumentation_analysis/plugins/analysis_tools/logic/rhetorical_result_analyzer.py",
         "fallacies_by_severity",

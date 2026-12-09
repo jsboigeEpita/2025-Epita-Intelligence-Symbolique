@@ -100,6 +100,11 @@ from argumentation_analysis.orchestration.selection import (
     select_for_budget,
     state_text_length,
 )
+from argumentation_analysis.orchestration.walk_outcomes import (  # #3948
+    PASS_PER_ARGUMENT,
+    PASS_WINNER_READING,
+    WalkRecord,
+)
 from argumentation_analysis.services.argument_ids import (
     ARG_ID_RE as _ARG_ID_RE,
     FALLACY_TARGET_KEYS as _FALLACY_TARGET_KEYS,
@@ -10191,6 +10196,37 @@ def _record_per_argument_outcomes(
     record["per_unit_outcomes"] = {str(k): int(v) for k, v in outcomes.items()}
 
 
+def _record_walk_outcomes(
+    context: Dict[str, Any], walk_record: WalkRecord, pass_name: str
+) -> None:
+    """#3948 — how the branches of the pass's walks ended, on the coverage entry.
+
+    The per-unit walks are the only ones that read the document's statements
+    (#3416), and a branch the document refutes ends as ``refuted_by_document``
+    with the cited sentence. That end used to stay in the plugin's answer.
+
+    The pass replaces its own measure and keeps the other pass's — the rule
+    of its sibling ``per_unit_outcomes`` — set directly on the entry for the
+    same reason: no geometry to recompute, and the one writer that rebuilds
+    the entry (#3326) carries both keys through its rebuild.
+
+    Silent when no state is reachable, the selection left no record, or no
+    walk named an outcome — the same rule as every reading site.
+    """
+    state: Any = context.get("_state_object")
+    if state is None:
+        return
+    coverage = getattr(state, "analysis_coverage", None)
+    record = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
+    )
+    if not isinstance(record, dict) or not walk_record:
+        return
+    merged = WalkRecord.from_mapping(record).without_pass(pass_name)
+    merged.merge(walk_record)
+    record.update(merged.fields())
+
+
 def _record_logic_units_reading(state_obj: Any, site: str, selection: Any) -> None:
     """#3136 — the logic arms' formulas come from k stratified UNITS.
 
@@ -10568,7 +10604,10 @@ async def _invoke_fallacy_winner_reading(
       surface (``capped_winners``), not a reading mandate;
     - a winner with no unit text is ``untracked`` — never fabricated;
     - no vote at all ⇒ a no-op output, not a degraded one: the phase is
-      optional and its absence of work is honest.
+      optional and its absence of work is honest;
+    - #3948 — every ANSWERED walk's branch outcomes ride the output
+      (``branch_outcomes``, ``branch_refutations``): a refusal that cites
+      the document reaches the state by this route, not by ``examined_ids``.
     """
     state = context.get("_state_object")
     output: Dict[str, Any] = {
@@ -10672,6 +10711,8 @@ async def _invoke_fallacy_winner_reading(
     all_fallacies: List[Dict[str, Any]] = []
     # #3789 — the walks whose reply stated no text label, by type received.
     label_refusals: Dict[str, int] = {}
+    # #3948 — how the branches of the answered walks ended.
+    walk_record = WalkRecord()
     for w, result in zip(walkable, walks):
         if isinstance(result, BaseException):
             failures.append(f"{w}: {type(result).__name__}: {result}")
@@ -10680,6 +10721,10 @@ async def _invoke_fallacy_winner_reading(
         if why:
             failures.append(f"{w}: {why}")
             continue
+        # #3948 — the walk answered: its branches' ends are recorded, the
+        # refusals that cite the document above all (#3416) — whether or not
+        # its reply filed a finding.
+        walk_record.fold(w, PASS_WINNER_READING, result)
         if _merge_label_refusals(label_refusals, result):
             # #3789 — the walk answered, and its reply stated no text label:
             # nothing was filed and nothing was concluded. Not ``failures``
@@ -10703,6 +10748,12 @@ async def _invoke_fallacy_winner_reading(
                 all_fallacies.append(f)
     output["fallacies"] = all_fallacies
     output["examined_ids"] = examined_now
+    # #3948 — the branches of the answered walks, for the writer to merge
+    # into the coverage entry. Absent when no walk named an outcome: the
+    # output then reads exactly as before.
+    if walk_record:
+        output["branch_outcomes"] = walk_record.counts()
+        output["branch_refutations"] = walk_record.refutations()
     if failures:
         output["degraded"] = True
         output["failed_walks"] = len(failures)
@@ -10925,9 +10976,16 @@ async def _invoke_hierarchical_fallacy_per_argument(
         # it was judged at all: the render could let a judgment of « propre »
         # read as « jamais examiné » (panel c7, the doc_E judge note).
         per_unit_outcomes: Dict[str, int] = {}
+        # #3948 — how every branch of those walks ended, folded in the same
+        # loop: the walks that answered are the walks whose branches were
+        # recorded, and the refusals that cite the document (#3416) reach a
+        # state here for the first time.
+        walk_record = WalkRecord()
         for result in per_arg_results:
             if isinstance(result, dict) and not _unanswered(result):
                 arg_id = str(result.get("source_arg_id") or "")
+                if arg_id:
+                    walk_record.fold(arg_id, PASS_PER_ARGUMENT, result)
                 # #3789 — a walk whose reply stated no text label answered,
                 # but concluded nothing: ``0`` here is a recorded judgment
                 # ("examined, clean", #3558) that the model did not make. The
@@ -10983,6 +11041,9 @@ async def _invoke_hierarchical_fallacy_per_argument(
         # record: both lanes (pipeline and conversational) reach the state
         # through this one seam.
         _record_per_argument_outcomes(context, per_unit_outcomes)
+        # #3948 — and how the branches of those walks ended: the cited
+        # refusals above all, the only place they reach a state.
+        _record_walk_outcomes(context, walk_record, PASS_PER_ARGUMENT)
         return per_arg_output
 
     except FallacyDetectionFailed:
