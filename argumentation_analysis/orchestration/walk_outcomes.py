@@ -23,7 +23,19 @@ This module is the ONE producer of that record, and its ONE reader:
     action: ``{unit: {pass: {action: n}}}``;
   * ``branch_refutations`` — the refutations that cite the document, one
     entry per distinct citation on a unit (``unit``, ``pass``, ``start_pk``,
-    ``action``, ``reason``, ``document_statement``).
+    ``action``, ``reason``, ``document_statement``);
+  * ``author_disagreements`` — #3747, below.
+
+**#3747 — the stated author.** The per-unit walks are told whose move the
+unit's extraction says it is, and keep the right to answer another author.
+The walk states the author it was handed on its answer
+(:data:`STATED_MOVE_AUTHOR_KEY`); a finding that answers another author is
+one disagreement, counted by unit and pass under
+:data:`AUTHOR_DISAGREEMENTS_KEY`. One rule decides it,
+``fallacy_attribution.move_author_disagreement`` — the same that decides the
+``author_disagreement`` field on the fallacy record, so the count and the
+field cannot disagree. A disagreement alone makes a record: a walk can
+disagree and name no branch outcome (the direct one-shot does).
 
 **Size, calibrated before the shape** (100 recorded states, 0 LLM call): the
 document pass persists 12.5 outcomes per state raw (p90 24, max 27 — one per
@@ -66,17 +78,24 @@ the 91 entries that hold the coverage carry either key.
 
 from typing import Any, Dict, List, Mapping, Set, Tuple
 
+from argumentation_analysis.core.fallacy_attribution import (
+    move_author_disagreement,  # #3747
+)
+
 __all__ = [
+    "AUTHOR_DISAGREEMENTS_KEY",
     "BRANCH_OUTCOMES_KEY",
     "BRANCH_REFUTATIONS_KEY",
     "PASS_PER_ARGUMENT",
     "PASS_WINNER_READING",
     "REFUTED_BY_DOCUMENT",
+    "STATED_MOVE_AUTHOR_KEY",
     "UNMATCHED_CITATIONS_KEY",
     "WALK_REASON_CAP",
     "WALK_STATEMENT_CAP",
     "WalkRecord",
     "cap_walk_text",
+    "walk_author_disagreements",
     "walk_branch_outcomes",
     "walk_outcome_census",
 ]
@@ -104,10 +123,31 @@ BRANCH_REFUTATIONS_KEY = "branch_refutations"
 #: #3956 — the refusals whose citation matched none of the handed statements,
 #: counted by unit and pass. The citation itself is not kept.
 UNMATCHED_CITATIONS_KEY = "unmatched_citations"
+#: #3747 — where the walk states, on its answer, the author it was handed.
+#: Written by the production wrapper (``_walk_single_fallacy_unit``), never
+#: by a model: the record can then tell « the walk answered another author
+#: than its unit states » from « the walk was told nothing ».
+STATED_MOVE_AUTHOR_KEY = "stated_move_author"
+#: #3747 — the findings that answered another author than their unit's
+#: extraction states, counted by unit and pass.
+AUTHOR_DISAGREEMENTS_KEY = "author_disagreements"
 
 _OutcomeCounts = Dict[str, Dict[str, Dict[str, int]]]
 _Refutations = List[Dict[str, str]]
-_UnmatchedCounts = Dict[str, Dict[str, int]]
+#: A count by unit and pass — the shape ``unmatched_citations`` (#3956) and
+#: ``author_disagreements`` (#3747) share.
+_PassCounts = Dict[str, Dict[str, int]]
+_UnmatchedCounts = _PassCounts
+_DisagreementCounts = _PassCounts
+
+
+def _measured_count(count: Any) -> bool:
+    """True for a count that is one: a positive integer, never a bool.
+
+    A bool, zero, a negative number or a string is not a measurement
+    (#3029): the entry that holds it is skipped, not repaired.
+    """
+    return isinstance(count, int) and not isinstance(count, bool) and count > 0
 
 
 def cap_walk_text(value: Any, cap: int) -> str:
@@ -190,14 +230,41 @@ _ONE_SHOT_VERDICTS: Dict[str, Any] = {
 }
 
 
+def walk_author_disagreements(walk_result: Any) -> List[Tuple[str, str]]:
+    """#3747 — the ``(unit_stated, answered)`` pairs ONE walk's answer names.
+
+    The walk states the author it was handed under
+    :data:`STATED_MOVE_AUTHOR_KEY`; each of its findings states the author it
+    answered. A finding whose author differs from the stated one is one
+    disagreement, decided by ``move_author_disagreement`` — the rule the
+    fallacy record's ``author_disagreement`` field reads too. A walk that
+    was told nothing, a finding that states no author, a value outside the
+    vocabulary: nothing.
+    """
+    if not isinstance(walk_result, Mapping):
+        return []
+    stated = walk_result.get(STATED_MOVE_AUTHOR_KEY)
+    pairs: List[Tuple[str, str]] = []
+    for finding in walk_result.get("fallacies") or []:
+        answered = finding.get("move_author") if isinstance(finding, Mapping) else None
+        pair = move_author_disagreement(answered, stated)
+        if pair is not None:
+            pairs.append(pair)
+    return pairs
+
+
 class WalkRecord:
     """The branch outcomes of walks, counted by unit, pass and action.
 
     Built empty (one pass's own walks) or read back from a mapping that
-    holds the two keys — the coverage entry on the state, or a phase output
+    holds the keys — the coverage entry on the state, or a phase output
     carrying them to a writer. A malformed entry (a count that is not one, a
     refutation that is not a mapping) is skipped, not repaired: it is not a
     measurement (#1019).
+
+    #3747 — the same record holds the stated-author disagreements, by unit
+    and pass: they are outcomes of the same walks, and a disagreement alone
+    is enough to make a record.
     """
 
     def __init__(self) -> None:
@@ -205,6 +272,7 @@ class WalkRecord:
         self._refutations: _Refutations = []
         self._unmatched: _UnmatchedCounts = {}
         self._cited: Set[Tuple[str, str, str]] = set()
+        self._disagreements: _DisagreementCounts = {}
 
     @classmethod
     def from_mapping(cls, holder: Any) -> "WalkRecord":
@@ -261,6 +329,14 @@ class WalkRecord:
                         and count > 0
                     ):
                         record._unmatched_count(unit, pass_name, count)
+        disagreements = holder.get(AUTHOR_DISAGREEMENTS_KEY)
+        if isinstance(disagreements, Mapping):
+            for unit, passes in disagreements.items():
+                if not isinstance(unit, str) or not isinstance(passes, Mapping):
+                    continue
+                for pass_name, count in passes.items():
+                    if isinstance(pass_name, str) and _measured_count(count):
+                        record._disagreement_count(unit, pass_name, count)
         return record
 
     def _count(self, unit: str, pass_name: str, action: str, count: int) -> None:
@@ -270,6 +346,10 @@ class WalkRecord:
 
     def _unmatched_count(self, unit: str, pass_name: str, count: int) -> None:
         per_pass = self._unmatched.setdefault(unit, {})
+        per_pass[pass_name] = per_pass.get(pass_name, 0) + count
+
+    def _disagreement_count(self, unit: str, pass_name: str, count: int) -> None:
+        per_pass = self._disagreements.setdefault(unit, {})
         per_pass[pass_name] = per_pass.get(pass_name, 0) + count
 
     def _cite(self, entry: Dict[str, str]) -> None:
@@ -306,6 +386,10 @@ class WalkRecord:
                     }
                 )
             recorded += 1
+        # #3747 — a finding that answered another author than its unit's
+        # extraction states: one disagreement each, whichever path answered.
+        for _pair in walk_author_disagreements(walk_result):
+            self._disagreement_count(unit_id, pass_name, 1)
         return recorded
 
     def merge(self, other: "WalkRecord") -> int:
@@ -324,6 +408,9 @@ class WalkRecord:
         for unit, counted_passes in other.unmatched_citations().items():
             for pass_name, count in counted_passes.items():
                 self._unmatched_count(unit, pass_name, count)
+        for unit, counted_passes in other.author_disagreements().items():
+            for pass_name, count in counted_passes.items():
+                self._disagreement_count(unit, pass_name, count)
         for entry in other.refutations():
             self._cite(dict(entry))
         return arrived
@@ -344,6 +431,10 @@ class WalkRecord:
             for name, count in counted_passes.items():
                 if name != pass_name:
                     kept._unmatched_count(unit, name, count)
+        for unit, counted_passes in self._disagreements.items():
+            for name, count in counted_passes.items():
+                if name != pass_name:
+                    kept._disagreement_count(unit, name, count)
         for entry in self._refutations:
             if entry["pass"] != pass_name:
                 kept._cite(dict(entry))
@@ -365,20 +456,31 @@ class WalkRecord:
         unit and pass; the citation itself is not kept."""
         return {unit: dict(passes) for unit, passes in self._unmatched.items()}
 
+    def author_disagreements(self) -> _DisagreementCounts:
+        """#3747 — the findings that answered another author than their
+        unit's extraction states, by unit and pass."""
+        return {unit: dict(passes) for unit, passes in self._disagreements.items()}
+
     def fields(self) -> Dict[str, Any]:
-        """The keys to set on the entry — empty when nothing is held."""
-        if not self:
-            return {}
-        fields: Dict[str, Any] = {
-            BRANCH_OUTCOMES_KEY: self.counts(),
-            BRANCH_REFUTATIONS_KEY: self.refutations(),
-        }
+        """The keys to set on the entry — empty when nothing is held.
+
+        Each key is written when it holds something and only then: a walk
+        that disagreed and named no branch outcome writes its count alone,
+        never an empty ``branch_outcomes`` that would read as « no branch
+        outcome recorded » (#3747).
+        """
+        fields: Dict[str, Any] = {}
+        if self._counts:
+            fields[BRANCH_OUTCOMES_KEY] = self.counts()
+            fields[BRANCH_REFUTATIONS_KEY] = self.refutations()
         if self._unmatched:
             fields[UNMATCHED_CITATIONS_KEY] = self.unmatched_citations()
+        if self._disagreements:
+            fields[AUTHOR_DISAGREEMENTS_KEY] = self.author_disagreements()
         return fields
 
     def __bool__(self) -> bool:
-        return bool(self._counts)
+        return bool(self._counts) or bool(self._disagreements)
 
 
 def walk_outcome_census(state: Any) -> Dict[str, Any]:
@@ -394,11 +496,14 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
             "refutations": [{unit, pass, start_pk, action, reason,
                              document_statement}],
             "unmatched_citations": {unit: {pass: n}},  # #3956, text not kept
+            "author_disagreements": {unit: {pass: n}},  # #3747
         }
 
     A state without the record counts nothing — which is « no branch
     outcome recorded », never « no refusal »: the two are told apart by the
-    presence of ``branch_outcomes`` on the entry, not by this census.
+    presence of ``branch_outcomes`` on the entry, not by this census. The
+    same holds for ``author_disagreements``: absent means no walk was
+    counted, never that no walk disagreed.
     """
     coverage = getattr(state, "analysis_coverage", None)
     if isinstance(state, Mapping):
@@ -419,4 +524,5 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
         "by_unit": by_unit,
         "refutations": record.refutations(),
         "unmatched_citations": record.unmatched_citations(),
+        "author_disagreements": record.author_disagreements(),
     }

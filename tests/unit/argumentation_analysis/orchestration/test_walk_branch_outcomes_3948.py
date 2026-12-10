@@ -65,8 +65,8 @@ def _ic():
 def _walk(args_by_id):
     """A walker double answering each unit with the canned walk result given.
 
-    The double keeps the walk's real signature (#3416/#3428): document
-    statements and frame ride the call.
+    The double keeps the walk's real signature (#3416/#3428/#3747): document
+    statements, frame and the unit's stated author ride the call.
     """
 
     async def _walk_result(
@@ -76,6 +76,7 @@ def _walk(args_by_id):
         taxonomy_path,
         document_statements=None,
         document_frame=None,
+        stated_author=None,
     ):
         return dict(args_by_id[arg_id], source_arg_id=arg_id)
 
@@ -336,14 +337,16 @@ class TestNothingMovesWithoutANamedOutcome:
         # The sibling record is written as before: nothing else moved.
         assert entry["per_unit_outcomes"] == {"arg_1": 0, "arg_2": 0}
         assert entry["unit_ids"] == ["arg_1", "arg_2"]
-        # #3956 — the census gains one key (the mismatched-citation count),
-        # and the three it already carried are unchanged: the measure is
-        # additive, and the entry itself still holds no branch key.
+        # #3956/#3747 — the census gains a key per measure (the
+        # mismatched-citation count, the disagreement count) and the keys it
+        # already carried are unchanged: the measure is additive, and the
+        # entry itself still holds no branch key.
         assert wo.walk_outcome_census(state) == {
             "by_action": {},
             "by_unit": {},
             "refutations": [],
             "unmatched_citations": {},
+            "author_disagreements": {},
         }
 
     async def test_a_refutation_free_record_holds_counts_and_an_empty_list(
