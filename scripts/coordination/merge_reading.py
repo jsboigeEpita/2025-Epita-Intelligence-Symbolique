@@ -114,7 +114,7 @@ query($owner:String!,$name:String!,$n:Int!,$after:String){
       nodes{
         number title body url createdAt
         headRefOid baseRefOid
-        mergeable mergeStateStatus
+        mergeable mergeStateStatus isDraft
         comments(last:50){ totalCount nodes{ author{login} body createdAt } }
         reviews(last:50){ totalCount nodes{ author{login} state body submittedAt } }
         reviewThreads(first:50){ totalCount nodes{
@@ -321,6 +321,7 @@ def summarize_pr(node: Dict[str, Any]) -> Dict[str, Any]:
         "created_at": node.get("createdAt"),
         "head_oid": node.get("headRefOid"),
         "base_oid": node.get("baseRefOid"),
+        "is_draft": node.get("isDraft"),
         "mergeable": node.get("mergeable"),
         "merge_state_status": node.get("mergeStateStatus"),
         "comments": comments,
@@ -360,6 +361,8 @@ def merge_verdict(pr: Dict[str, Any]) -> Dict[str, Any]:
     colours = {c.get("colour") for c in checks}
     checks_green = bool(checks) and colours == {"green"}
     blocking: List[str] = []
+    if pr.get("is_draft") is True:
+        blocking.append("draft PR")
     if changes_requested:
         blocking.append(f"{len(changes_requested)} review(s) CHANGES_REQUESTED")
     if unresolved:
@@ -381,6 +384,8 @@ def merge_verdict(pr: Dict[str, Any]) -> Dict[str, Any]:
         entry = counts.get(key) or {}
         read = entry.get("read")
         total = entry.get("total")
+        if total is None:
+            blocking.append(f"totalCount absent on {label}")
         if (
             isinstance(read, int)
             and not isinstance(read, bool)
