@@ -1762,6 +1762,18 @@ def _append_state_rule(lines: List[str], meta: Dict[str, Any]) -> None:
             f"`{meta['rerendered_from']}` : seuls l'état dérivé et cette table "
             "sont recalculés, les items et les coûts sont ceux du passage."
         )
+    # #3968 — the provenance of a re-verified table is printed in it: the
+    # citations AND the derived state were computed again, from the answers
+    # the rows store, under the rule the line names.
+    if meta.get("reverified_rule"):
+        lines.append(
+            f"- **Re-vérifié sans appel du juge** (#{meta['reverified_rule']}) "
+            "depuis les réponses stockées de chaque ligne : les citations et "
+            "l'état dérivé sont recalculés, chaque ligne porte "
+            "`reverification` (comptes et état avant/après), la table du "
+            "passage est conservée une fois sous `TABLE.before-reverify.md`. "
+            "Les coûts sont ceux du passage."
+        )
     if meta.get("consensus_of"):
         sources = meta["consensus_of"]
         need = meta.get("consensus_need", len(sources) // 2 + 1)
@@ -2729,11 +2741,26 @@ def reverify(
     table_path = out_dir / "TABLE.md"
     preserved = out_dir / "TABLE.before-reverify.md"
     meta_path = out_dir / META_FILENAME
-    meta = load_json(meta_path) if meta_path.exists() else {}
+    recorded_header: Optional[str] = None
+    if meta_path.exists():
+        meta = load_json(meta_path)
+    else:
+        # A pass from before #3417 stored no meta (#3968 takes the route
+        # ``rerender`` takes): its own header, verbatim, names the judge. A
+        # pass with neither carries nothing a table could say about its rows.
+        if not table_path.exists():
+            raise SystemExit(
+                f"{out_dir} carries neither {META_FILENAME} nor TABLE.md — the "
+                "re-verification cannot say which judge produced these rows"
+            )
+        recorded_header = table_path.read_text(encoding="utf-8").split(
+            "\n## Par document", 1
+        )[0]
+        meta = {}
     if table_path.exists() and not preserved.exists():
         preserved.write_text(table_path.read_text(encoding="utf-8"), encoding="utf-8")
     meta["reverified_rule"] = REVERIFY_RULE
-    table = render_table(rows, meta)
+    table = render_table(rows, meta, recorded_header=recorded_header)
     table_path.write_text(table, encoding="utf-8")
     return rows, table
 

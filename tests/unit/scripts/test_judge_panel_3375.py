@@ -642,6 +642,159 @@ class TestReverify3968:
         assert rewritten["state"] == "PARITY"
 
 
+class TestTheReverifyRouteCallsNoJudge:
+    """``judge_panel.py --reverify`` end to end, on the recorded shape."""
+
+    _MISFILED = {
+        "code": "S3",
+        "analysis_quote": "l'accepte dans la semantique preferee",
+        "reading_quote": "Le graphe rejette la these alpha",
+    }
+
+    def _pass_as_the_old_rule_left_it(self, tmp_path, with_meta):
+        """Rows and table as the pass wrote them: the item dropped as
+        fabricated, and — for a pass from before #3417 — no meta beside them."""
+        out = tmp_path / "out"
+        out.mkdir()
+        for doc in PANEL:
+            row = {
+                "opaque_id": doc,
+                "positions": jp.positions(doc, SEED),
+                "state": "PARITY",
+                "reported_state": "PIPELINE_SUPPLIES",
+                "kept": [],
+                "dropped": [
+                    {"index": 0, "code": "S3", "reason": "quote_not_in_zeroshot_text"}
+                ],
+                "style_notes": [],
+                "conclusion": "",
+                "costs": {"pipeline": 0.01, "zeroshot": 0.001},
+                "answer": _answer(items=[self._MISFILED]),
+            }
+            (out / f"{doc}.json").write_text(json.dumps(row), encoding="utf-8")
+        (out / "TABLE.md").write_text(
+            "# Table de verdicts — juge à l'aveugle (#3375)\n\n"
+            "- Juge : `claude-sonnet-5-5` (famille `anthropic`)\n"
+            "- Commande : `recorded`\n\n## Par document\n\nold body\n",
+            encoding="utf-8",
+        )
+        if with_meta:
+            _write_json(
+                out / jp.META_FILENAME,
+                {
+                    "judge_model": "claude-sonnet-5-5",
+                    "judge_family": "anthropic",
+                    "pipeline_model": "gpt-5.6-luna",
+                    "pipeline_family": "openai",
+                    "seed": SEED,
+                    "judge_temperature": None,
+                    "command": "recorded",
+                },
+            )
+        return out
+
+    def _reverify(self, world, out):
+        argv = [
+            "--reverify",
+            "--panel-file",
+            str(world["panel_file"]),
+            "--out-dir",
+            str(out),
+            "--states-dir",
+            str(world["states"]),
+            "--signatures-dir",
+            str(world["signatures"]),
+            "--zeroshot-dir",
+            str(world["zeroshots"]),
+        ]
+        # No judge: a re-verification that reached one would raise here.
+        return asyncio.run(jp.run(argv, judge_call=None))
+
+    @pytest.mark.parametrize("with_meta", [True, False])
+    def test_the_rows_are_reverified_and_the_old_table_kept(self, tmp_path, with_meta):
+        """A pass from before #3417 carries no meta: its own header, verbatim,
+        stands in for it — the same route ``--rerender`` takes."""
+        world = _with_panel_file(make_world(tmp_path))
+        out = self._pass_as_the_old_rule_left_it(tmp_path, with_meta)
+        assert self._reverify(world, out) == 0
+        for doc in PANEL:
+            row = json.loads((out / f"{doc}.json").read_text(encoding="utf-8"))
+            assert row["state"] == "PIPELINE_SUPPLIES"
+            assert len(row["kept"]) == 1
+            assert row["kept"][0]["zeroshot_quote"] == ""
+            assert row["reverification"]["state_before"] == "PARITY"
+            assert row["reverification"]["kept_before"] == 0
+            assert row["reverification"]["kept_after"] == 1
+        preserved = (out / "TABLE.before-reverify.md").read_text(encoding="utf-8")
+        assert "old body" in preserved
+        table = (out / "TABLE.md").read_text(encoding="utf-8")
+        assert "old body" not in table
+        assert table.startswith("# Table de verdicts — juge à l'aveugle (#3375)")
+        assert "- Commande : `recorded`" in table
+        assert "Re-vérifié sans appel du juge" in table
+        assert "**3** citation(s) verbatim" in table
+        assert "misplaced_quote_side" in table
+
+    def test_two_read_modes_are_refused_before_any_work(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        out = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        argv = [
+            "--reverify",
+            "--rerender",
+            "--panel-file",
+            str(world["panel_file"]),
+            "--out-dir",
+            str(out),
+        ]
+        with pytest.raises(SystemExit):
+            asyncio.run(jp.run(argv, judge_call=None))
+        # Nothing was rewritten: the refusal came before the rows were read.
+        row = json.loads((out / f"{PANEL[0]}.json").read_text(encoding="utf-8"))
+        assert row["state"] == "PARITY"
+        assert not (out / "TABLE.before-reverify.md").exists()
+
+
+class TestPanelTexts:
+    """The three texts a re-verification reads, and what it refuses."""
+
+    def test_the_three_texts_come_from_the_pass_own_inputs(self, tmp_path):
+        world = make_world(tmp_path)
+        texts = jp.panel_texts(
+            list(PANEL),
+            world["states"],
+            world["signatures"],
+            world["zeroshots"],
+        )
+        assert set(texts) == set(PANEL)
+        for pipeline_text, zeroshot_text, document_text in texts.values():
+            assert "Le graphe rejette la these alpha" in pipeline_text
+            assert zeroshot_text == ZEROSHOT_TEXT
+            assert document_text == DOCUMENT_TEXT
+
+    def test_a_document_the_corpus_does_not_carry_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        with pytest.raises(SystemExit) as refused:
+            jp.panel_texts(
+                list(PANEL) + ["zzzz9999"],
+                world["states"],
+                world["signatures"],
+                world["zeroshots"],
+            )
+        assert "zzzz9999" in str(refused.value)
+
+    def test_a_document_without_an_arm_output_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        (world["zeroshots"] / f"{PANEL[0]}.json").unlink()
+        with pytest.raises(SystemExit) as refused:
+            jp.panel_texts(
+                list(PANEL),
+                world["states"],
+                world["signatures"],
+                world["zeroshots"],
+            )
+        assert "no zero-shot answer" in str(refused.value)
+
+
 # ---------------------------------------------------------------------------
 # Severity is the runner's rule, not the judge's opinion
 # ---------------------------------------------------------------------------
