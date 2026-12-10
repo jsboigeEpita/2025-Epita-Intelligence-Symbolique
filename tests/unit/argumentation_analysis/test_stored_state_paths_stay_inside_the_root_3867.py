@@ -12,6 +12,7 @@ is, and it finds it by walking up to ``pytest.ini`` rather than by counting
 directories.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,8 @@ import pytest
 from tests.support.stored_states import (
     CAMPAIGN_STATES,
     FULL_JUDGMENT_STATE,
+    PANEL_CYCLES,
+    PANEL_V1,
     REAL_STATE,
     REPO_ROOT,
     inside_repository,
@@ -40,7 +43,14 @@ TESTS_ROOT = Path(__file__).resolve().parents[2]
 def _names_a_stored_state(source: str) -> bool:
     if any(marker in source for marker in FILE_MARKERS):
         return True
-    return CAMPAIGN in source and CAMPAIGN_CONTEXT in source
+    if CAMPAIGN in source and CAMPAIGN_CONTEXT in source:
+        return True
+    return bool(
+        re.search(
+            r"['\"]evaluation['\"]\s*/\s*['\"]results['\"]\s*/\s*['\"](?:panel_cycles|panel_v1)['\"]",
+            source,
+        )
+    )
 
 
 def _offenders(root: Path):
@@ -63,8 +73,8 @@ def test_the_anchor_is_the_repository_root():
 
 @pytest.mark.parametrize(
     "path",
-    [CAMPAIGN_STATES, REAL_STATE, FULL_JUDGMENT_STATE],
-    ids=["campaign", "real", "full_judgment"],
+    [CAMPAIGN_STATES, REAL_STATE, FULL_JUDGMENT_STATE, PANEL_CYCLES, PANEL_V1],
+    ids=["campaign", "real", "full_judgment", "panel_cycles", "panel_v1"],
 )
 def test_every_stored_state_location_resolves_inside_the_root(path):
     assert inside_repository(path), f"{path} escapes {REPO_ROOT}"
@@ -83,6 +93,24 @@ def test_the_scan_reddens_on_a_witness_that_builds_its_own_path(tmp_path):
         encoding="utf-8",
     )
     assert _offenders(tmp_path) == ["test_self_built_path.py"]
+
+
+@pytest.mark.parametrize("location", ["panel_cycles", "panel_v1"])
+def test_the_scan_reddens_on_self_built_panel_paths(tmp_path, location):
+    carrier = tmp_path / "test_self_built_panel.py"
+    carrier.write_text(
+        "from pathlib import Path\n"
+        "ROOT = Path(__file__).resolve().parents[6]\n"
+        f"PANEL = ROOT / 'argumentation_analysis' / 'evaluation' / 'results' / '{location}'\n",
+        encoding="utf-8",
+    )
+    assert _offenders(tmp_path) == ["test_self_built_panel.py"]
+
+
+def test_the_scan_spares_a_synthetic_panel_folder(tmp_path):
+    carrier = tmp_path / "test_synthetic_panel.py"
+    carrier.write_text("PANEL = tmp_path / 'panel_cycles' / 'c22'\n", encoding="utf-8")
+    assert _offenders(tmp_path) == []
 
 
 def test_the_scan_spares_a_synthetic_campaign_folder(tmp_path):
