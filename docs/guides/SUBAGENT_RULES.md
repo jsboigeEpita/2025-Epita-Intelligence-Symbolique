@@ -43,3 +43,8 @@ and `AGENTS.md` first if you have not.
    working notes, no emphasis words. Say what was measured, on what, with which command.
 10. **Final message.** It is read by a coordinator short on tokens: at most 25 lines. What was done, what was not, file
     paths and URLs, and anything that needs a decision. No narrative of how you got there.
+11. **No stop without commit and push** (user mandate 10/12, which names the `terra` agents). If you edited files,
+    commit them on your branch and push before you stop, even when the work is unfinished: a `wip(<scope>): …` message
+    says so. Commit and push early too, before long test runs, so an abrupt stop loses only the edits since the last
+    push. Your final message gives the branch, the pushed sha, and the output of `git -C <worktree> status --porcelain`
+    (empty). A final message without them reports a stop, not an end.
