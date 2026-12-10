@@ -137,6 +137,22 @@ the chunks' `model` and the `x-claudish-served-model` header are what the
 strict rule reads. Before a g5 pass, send one one-word streamed call: if it is
 not served by `glm-5.4`, the plan is exhausted and the pass waits.
 
+A third family, `mf` = `mmc@MiniMax-M3.1-Flash`, was added on 10/12 (user
+decision A9 (b), #3965): GLM stays the planned second family as soon as it
+answers, and `mf` covers the gap. MiniMax is the only family on the seat
+sidecar that is neither the pipeline's, `l6`'s, an arm's, retired nor GLM.
+Request it by its routed id: the nominal `MiniMax-M3` answers a one-word probe
+itself, but two judge-length requests of two were served by
+`MiniMax-M3.1-Flash` under a failover notice, which `strict` refuses. Spec:
+`mf=mmc@MiniMax-M3.1-Flash,strict,serial,stream,max_tokens=65536,timeout=1800,env.OPENAI_CHAT_MODEL_ID=mmc@MiniMax-M3.1-Flash`.
+On c25 its six passes took about 2 h 50 one at a time, 60 of 60 records served
+by the requested model; one stream ended without a `finish_reason` (a
+transport cut, `status_code` 0), so that pass was replayed whole. The model is
+also the fleet's haiku fallback: its plan is shared, so judge it serially and
+stop at the first refusal burst. It credits far more surplus than the other
+families (226 items on c25, against 144 for `z2` and 77 for `l6`), so its
+condition-2 reading needs a cycle judged by `mf` on each side.
+
 A streamed call's usage can arrive incomplete — on 08/12 its usage object
 carried `prompt_tokens: 0`. The pass then records `judge_cost: None` and
 `usage_incomplete` on the row, the table's header names the documents per
