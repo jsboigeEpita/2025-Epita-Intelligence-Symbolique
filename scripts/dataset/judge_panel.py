@@ -144,6 +144,20 @@ REQUIRED_SIDES: Dict[str, Tuple[str, ...]] = {
     "M2": ("pipeline", "zeroshot", "document"),
 }
 
+# #3968 — the three texts an item can quote, in the grid's own order.
+SIDE_NAMES: Tuple[str, ...] = ("pipeline", "zeroshot", "document")
+
+# #3968 — a verbatim quote filed under ANOTHER text's field. The judge fills
+# the optional ``reading_quote`` of an S item with a sentence it copied from
+# the ANALYSIS: the words exist, one field over, so the citation rule finds
+# them and the field — not the quote — is what is wrong. Measured on c25
+# (6 passes): l6 filed 22 of its 111 S items that way, z2 0 of 146 and mf 0
+# of 254, and dropping the whole item removed the surplus the judge had found
+# together with its verbatim evidence. The discarded side is named by this
+# reason and counted beside the drops; a quote found in NONE of the three
+# texts still drops the item, because an invented citation stays invented.
+MISPLACED_QUOTE_SIDE = "misplaced_quote_side"
+
 # §2's two M forms plus the coordinator's severity rule (R1139): severe = M2,
 # or M1 on the document's central thesis; moderate = M1 elsewhere. Form is NOT
 # an M (the grid says so): style notes are kept apart and never counted as a
@@ -288,12 +302,37 @@ def validate_items(
             "document": document_text,
         }
         reason = None
-        for side, quote in sides.items():
-            if quote and not is_cited(texts[side], quote):
-                # A FABRICATED quote drops the item even when that side was
-                # not required: an invented citation is an invented citation.
-                reason = f"quote_not_in_{side}_text"
-                break
+        misplaced: List[Dict[str, str]] = []
+        for side in SIDE_NAMES:
+            quote = sides[side]
+            if not quote or is_cited(texts[side], quote):
+                continue
+            # #3968 — a NON-REQUIRED side whose words are verbatim in another
+            # of the three texts is a misplaced field, not an invented
+            # citation. The item's required evidence still has to verify
+            # below, and only the misfiled side is discarded.
+            if side not in REQUIRED_SIDES[code]:
+                found_in = next(
+                    (
+                        other
+                        for other in SIDE_NAMES
+                        if other != side and is_cited(texts[other], quote)
+                    ),
+                    None,
+                )
+                if found_in is not None:
+                    misplaced.append(
+                        {
+                            "side": side,
+                            "found_in": found_in,
+                            "reason": MISPLACED_QUOTE_SIDE,
+                        }
+                    )
+                    continue
+            # A FABRICATED quote drops the item even when that side was
+            # not required: an invented citation is an invented citation.
+            reason = f"quote_not_in_{side}_text"
+            break
         if reason is None:
             for side in REQUIRED_SIDES[code]:
                 if not normalise(sides[side]):
@@ -302,14 +341,25 @@ def validate_items(
         if reason is not None:
             dropped.append({"index": index, "code": code, "reason": reason})
             continue
+        discarded = {entry["side"] for entry in misplaced}
         kept.append(
             {
                 "code": code,
                 "severity": severity_of(code, bool(raw.get("on_central_thesis"))),
                 "on_central_thesis": bool(raw.get("on_central_thesis")),
-                "pipeline_quote": normalise(sides["pipeline"]),
-                "zeroshot_quote": normalise(sides["zeroshot"]),
-                "document_quote": normalise(sides["document"]),
+                "pipeline_quote": (
+                    "" if "pipeline" in discarded else normalise(sides["pipeline"])
+                ),
+                "zeroshot_quote": (
+                    "" if "zeroshot" in discarded else normalise(sides["zeroshot"])
+                ),
+                "document_quote": (
+                    "" if "document" in discarded else normalise(sides["document"])
+                ),
+                # The misfiled sides travel WITH the item (#3968): the table
+                # counts them beside the drops, so a quote that was kept but
+                # re-filed is never silent.
+                "misplaced_sides": misplaced,
                 "note": str(raw.get("note") or "").strip(),
             }
         )
@@ -2258,12 +2308,34 @@ def _append_body(
         "pas un détail de forme : elle retire l'item, et elle est comptée ici."
     )
     lines.append("")
+    # #3968 — a quote that verifies in ANOTHER text than its field names is a
+    # misplaced field, not an invented citation: the item is kept, only the
+    # misfiled side is discarded, and the count sits beside the drops so a
+    # re-filed quote is never silent.
+    total_misplaced = sum(
+        len(item.get("misplaced_sides") or [])
+        for row in rows
+        for item in (row.get("kept") or [])
+    )
+    lines.append(
+        f"**{total_misplaced}** citation(s) verbatim rangées dans le mauvais "
+        "champ — les mots existent dans un autre des trois textes : le côté "
+        "fautif est écarté, l'item et son extrait requis sont conservés."
+    )
+    lines.append("")
     for row in rows:
         for drop in row.get("dropped") or []:
             lines.append(
                 f"- `{row['opaque_id']}` — code `{drop.get('code')}` : "
                 f"`{drop.get('reason')}`"
             )
+        for item in row.get("kept") or []:
+            for side in item.get("misplaced_sides") or []:
+                lines.append(
+                    f"- `{row['opaque_id']}` — code `{item.get('code')}` : "
+                    f"`{side.get('reason')}` (côté `{side.get('side')}` écarté, "
+                    f"verbatim dans `{side.get('found_in')}` ; item conservé)"
+                )
     lines.append("")
 
     lines.append("## Coût par arm, et coût par état")
@@ -2531,6 +2603,137 @@ def rerender(
     if table_path.exists() and not preserved.exists():
         preserved.write_text(table_path.read_text(encoding="utf-8"), encoding="utf-8")
     table = render_table(rows, meta, recorded_header=recorded_header)
+    table_path.write_text(table, encoding="utf-8")
+    return rows, table
+
+
+def panel_texts(
+    doc_ids: Sequence[str],
+    states_dir: Path,
+    signatures_dir: Path,
+    zeroshot_dir: Path,
+    document_loader: Optional[Callable[[Sequence[str]], Dict[str, str]]] = None,
+) -> Dict[str, Tuple[str, str, str]]:
+    """``{doc_id: (pipeline_text, zeroshot_text, document_text)}`` — no call.
+
+    The three texts a verification reads, rebuilt from what the pass itself
+    read: the state dump and its signature (the fiche's full-text section,
+    one producer), the stored zero-shot answer, and the source document
+    decrypted in memory. ``--reverify`` (#3968) needs them to re-run the
+    citation rule on stored answers, so no paid call — and no second corpus
+    reader — is involved.
+    """
+    loader = document_loader or load_document_texts
+    texts: Dict[str, Tuple[str, str, str]] = {}
+    documents = loader(list(doc_ids))
+    absent = [doc_id for doc_id in doc_ids if doc_id not in documents]
+    if absent:
+        raise SystemExit(
+            f"{len(absent)} document(s) the corpus does not carry: "
+            f"{', '.join(absent)} — a re-verification cannot read a text it "
+            "does not have"
+        )
+    missing: List[str] = []
+    for doc_id in doc_ids:
+        state_path = states_dir / f"state_full_{doc_id}.json"
+        zs_path = zeroshot_dir / f"{doc_id}.json"
+        if not state_path.exists():
+            missing.append(f"{doc_id} (no state dump)")
+            continue
+        if not zs_path.exists():
+            missing.append(f"{doc_id} (no zero-shot answer)")
+            continue
+        signature_path = signatures_dir / f"signature_{doc_id}.json"
+        signature = load_json(signature_path) if signature_path.exists() else {}
+        zeroshot = load_json(zs_path)
+        texts[doc_id] = (
+            pipeline_text_from_state(load_json(state_path), signature),
+            str(zeroshot.get("answer") or ""),
+            documents[doc_id],
+        )
+    if missing:
+        raise SystemExit(
+            f"{len(missing)} panel document(s) without an arm output: "
+            f"{', '.join(missing)} — a re-verification covers the panel or "
+            "nothing"
+        )
+    return texts
+
+
+#: The rule that re-derives stored rows (#3968). Rows re-verified under it
+#: carry it in ``reverification`` so a reader knows which rule kept an item.
+REVERIFY_RULE = "3968"
+
+
+def reverify_rows(
+    rows: Sequence[Dict[str, Any]],
+    texts: Mapping[str, Tuple[str, str, str]],
+) -> List[Dict[str, Any]]:
+    """Re-run the citation rule and the state rule on STORED answers (#3968).
+
+    Rows are rewritten in place and returned. A row with no ``reported_state``
+    was refused or unparsed when it was read — it carries no verified items
+    to re-derive — so it is left exactly as it was. Everything else is
+    recomputed from its own ``answer``, and ``reverification`` records what
+    moved, so a before/after claim cites the row instead of a memory.
+    """
+    for row in rows:
+        if "reported_state" not in row:
+            continue
+        doc_id = str(row.get("opaque_id") or "")
+        if doc_id not in texts:
+            continue
+        pipeline_text, zeroshot_text, document_text = texts[doc_id]
+        try:
+            parsed = parse_judge_answer(str(row.get("answer") or ""))
+        except JudgeUnparsed:
+            continue
+        kept, dropped = validate_items(
+            parsed.get("items") or [], pipeline_text, zeroshot_text, document_text
+        )
+        reported = str(parsed.get("state") or "").strip()
+        state = derive_state(kept, reported) if reported in STATES else "UNPARSED"
+        row["reverification"] = {
+            "rule": REVERIFY_RULE,
+            "kept_before": len(row.get("kept") or []),
+            "kept_after": len(kept),
+            "dropped_before": len(row.get("dropped") or []),
+            "dropped_after": len(dropped),
+            "misplaced_sides": sum(
+                len(item.get("misplaced_sides") or []) for item in kept
+            ),
+            "state_before": row.get("state"),
+            "state_after": state,
+        }
+        row["kept"] = kept
+        row["dropped"] = dropped
+        row["state"] = state
+    return rows
+
+
+def reverify(
+    out_dir: Path,
+    texts: Mapping[str, Tuple[str, str, str]],
+    panel: Optional[Sequence[str]] = None,
+) -> Tuple[List[Dict[str, Any]], str]:
+    """Rewrite a pass's rows and table from its STORED answers — no call.
+
+    The table the pass wrote is preserved once as ``TABLE.before-reverify.md``,
+    so the before/after is a file, not a claim.
+    """
+    rows = reverify_rows(load_rows(out_dir, panel), texts)
+    for row in rows:
+        (out_dir / f"{row['opaque_id']}.json").write_text(
+            json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+    table_path = out_dir / "TABLE.md"
+    preserved = out_dir / "TABLE.before-reverify.md"
+    meta_path = out_dir / META_FILENAME
+    meta = load_json(meta_path) if meta_path.exists() else {}
+    if table_path.exists() and not preserved.exists():
+        preserved.write_text(table_path.read_text(encoding="utf-8"), encoding="utf-8")
+    meta["reverified_rule"] = REVERIFY_RULE
+    table = render_table(rows, meta)
     table_path.write_text(table, encoding="utf-8")
     return rows, table
 
@@ -3205,6 +3408,15 @@ async def run(
         "its table — no judge call, no document read",
     )
     parser.add_argument(
+        "--reverify",
+        action="store_true",
+        help="#3968: re-run the CITATION rule on the rows of --out-dir from "
+        "the answers they store, rewrite the rows and the table — no judge "
+        "call. The three texts are rebuilt (state dump, stored zero-shot "
+        "answer, document decrypted in memory), so this is the free route a "
+        "rule change takes over every recorded pass",
+    )
+    parser.add_argument(
         "--compare-with",
         type=Path,
         default=None,
@@ -3217,10 +3429,41 @@ async def run(
     from scripts.dataset.run_corpus_batch import parse_doc_ids
 
     panel = parse_doc_ids(args.doc_ids, args.panel_file)
-    if args.rerender and args.consensus:
-        parser.error("--rerender and --consensus are two different reads: pick one")
-    if args.rerender or args.consensus:
-        if args.rerender:
+    modes = [
+        name
+        for name, on in (
+            ("--rerender", args.rerender),
+            ("--consensus", bool(args.consensus)),
+            ("--reverify", args.reverify),
+        )
+        if on
+    ]
+    if len(modes) > 1:
+        parser.error(
+            f"{' and '.join(modes)} are different reads of the same rows: pick one"
+        )
+    if args.rerender or args.consensus or args.reverify:
+        if args.reverify:
+            # #3968 — the citation rule changed, so every stored answer is
+            # re-verified from the three texts it was judged on. Free: no
+            # call, and the only I/O is the state dump, the zero-shot answer
+            # and the corpus decrypted in memory.
+            stored = load_rows(args.out_dir, panel)
+            doc_ids = [str(row.get("opaque_id") or "") for row in stored]
+            texts = panel_texts(
+                doc_ids,
+                args.states_dir,
+                args.signatures_dir,
+                args.zeroshot_dir,
+                document_loader=document_loader,
+            )
+            rows, _table = reverify(args.out_dir, texts, doc_ids)
+            print(
+                f"rows re-verified under #{REVERIFY_RULE}: "
+                f"{args.out_dir / 'TABLE.md'}",
+                flush=True,
+            )
+        elif args.rerender:
             rows, _table = rerender(args.out_dir, panel)
             print(f"table re-rendered: {args.out_dir / 'TABLE.md'}", flush=True)
         else:

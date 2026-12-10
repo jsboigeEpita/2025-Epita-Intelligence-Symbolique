@@ -435,6 +435,212 @@ class TestCitations:
         assert kept == []
         assert dropped[0]["reason"] == "unknown_code"
 
+    # --- #3968: a verbatim quote filed under the WRONG text ----------------
+    #
+    # The witness is the recorded shape, not an invented one: on c25 the
+    # judge l6 filed an exact sentence of the ANALYSIS in the optional
+    # ``reading_quote`` of an S item (22 of 111 S items; z2 0 of 146, mf 0 of
+    # 254). The words exist, one field over, so the old rule called them
+    # fabricated and threw away the surplus with its evidence.
+
+    def test_a_verbatim_analysis_quote_in_the_reading_field_keeps_the_item(self):
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "l'accepte dans la semantique preferee",
+                    "reading_quote": "Le graphe rejette la these alpha",
+                    "note": "convergence nommee, extrait mal range",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert dropped == []
+        assert len(kept) == 1
+        assert kept[0]["code"] == "S3"
+        # The misfiled side is DISCARDED, not published as the reading's
+        # words: the record cannot say the zero-shot wrote the analysis.
+        assert kept[0]["zeroshot_quote"] == ""
+        assert kept[0]["misplaced_sides"] == [
+            {
+                "side": "zeroshot",
+                "found_in": "pipeline",
+                "reason": jp.MISPLACED_QUOTE_SIDE,
+            }
+        ]
+
+    def test_a_quote_found_in_no_text_still_drops_the_item(self):
+        """The relaxation is about a MISFILED quote, never an invented one."""
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "l'accepte dans la semantique preferee",
+                    "reading_quote": "une phrase qui n'existe dans aucun des trois",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert kept == []
+        assert dropped[0]["reason"] == "quote_not_in_zeroshot_text"
+
+    def test_a_misplaced_quote_does_not_save_a_failing_required_side(self):
+        """The item is kept only when its REQUIRED evidence verifies."""
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "un argument que rien ne porte",
+                    "reading_quote": "Le graphe rejette la these alpha",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert kept == []
+        assert dropped[0]["reason"] == "quote_not_in_pipeline_text"
+
+    def test_the_table_counts_the_discarded_sides_beside_the_drops(self):
+        rows = [
+            {
+                "opaque_id": "aaaa1111",
+                "positions": {"pipeline": 1, "zeroshot": 2},
+                "state": "PIPELINE_SUPPLIES",
+                "reported_state": "PIPELINE_SUPPLIES",
+                "kept": [
+                    {
+                        "code": "S3",
+                        "severity": None,
+                        "on_central_thesis": False,
+                        "pipeline_quote": "l'accepte dans la semantique preferee",
+                        "zeroshot_quote": "",
+                        "document_quote": "",
+                        "misplaced_sides": [
+                            {
+                                "side": "zeroshot",
+                                "found_in": "pipeline",
+                                "reason": jp.MISPLACED_QUOTE_SIDE,
+                            }
+                        ],
+                        "note": "",
+                    }
+                ],
+                "dropped": [],
+                "style_notes": [],
+                "conclusion": "",
+                "costs": {},
+            }
+        ]
+        table = jp.render_table(
+            rows,
+            {
+                "judge_model": "claude-sonnet-5-5",
+                "judge_family": "anthropic",
+                "pipeline_model": "gpt-5.6-luna",
+                "pipeline_family": "openai",
+                "seed": SEED,
+                "judge_temperature": None,
+                "command": "cmd",
+            },
+        )
+        assert "**1** citation(s) verbatim" in table
+        assert "reading_quote" not in table  # no internal field name leaks
+        assert "misplaced_quote_side" in table
+
+
+class TestReverify3968:
+    """The free route a rule change takes over recorded passes.
+
+    A stored row carries its own ``answer``, so the citation rule can be run
+    again on it: no call, no new series, and the before/after is written on
+    the row instead of claimed in prose.
+    """
+
+    _TEXTS = {"aaaa1111": (PIPELINE_TEXT, ZEROSHOT_TEXT, DOCUMENT_TEXT)}
+
+    def _stored_row(self, answer, state="PARITY"):
+        """What the OLD rule left: the item dropped as fabricated."""
+        return {
+            "opaque_id": "aaaa1111",
+            "positions": {"pipeline": 1, "zeroshot": 2},
+            "state": state,
+            "reported_state": "PIPELINE_SUPPLIES",
+            "kept": [],
+            "dropped": [
+                {"index": 0, "code": "S3", "reason": "quote_not_in_zeroshot_text"}
+            ],
+            "style_notes": [],
+            "conclusion": "",
+            "answer": answer,
+        }
+
+    def test_a_stored_row_is_reverified_from_its_own_answer(self):
+        row = self._stored_row(
+            _answer(
+                items=[
+                    {
+                        "code": "S3",
+                        "analysis_quote": "l'accepte dans la semantique preferee",
+                        "reading_quote": "Le graphe rejette la these alpha",
+                    }
+                ]
+            )
+        )
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert len(rewritten["kept"]) == 1
+        assert rewritten["dropped"] == []
+        assert rewritten["state"] == "PIPELINE_SUPPLIES"
+        assert rewritten["reverification"] == {
+            "rule": "3968",
+            "kept_before": 0,
+            "kept_after": 1,
+            "dropped_before": 1,
+            "dropped_after": 0,
+            "misplaced_sides": 1,
+            "state_before": "PARITY",
+            "state_after": "PIPELINE_SUPPLIES",
+        }
+
+    def test_a_refused_row_is_left_exactly_as_it_was(self):
+        """A row refused for the model that served it has no verified items."""
+        row = {
+            "opaque_id": "aaaa1111",
+            "state": "UNPARSED",
+            "kept": [],
+            "dropped": [
+                {"index": None, "code": None, "reason": "served_by_other_family"}
+            ],
+            "answer": _answer(items=[{"code": "S1", "analysis_quote": PIPELINE_TEXT}]),
+        }
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert "reverification" not in rewritten
+        assert rewritten["state"] == "UNPARSED"
+        assert rewritten["kept"] == []
+
+    def test_an_invented_quote_is_still_dropped_on_reverification(self):
+        """The control: the free route is the same rule, not a looser one."""
+        row = self._stored_row(
+            _answer(
+                items=[
+                    {
+                        "code": "S3",
+                        "analysis_quote": "l'accepte dans la semantique preferee",
+                        "reading_quote": "une phrase qui n'existe dans aucun des trois",
+                    }
+                ]
+            ),
+            state="PARITY",
+        )
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert rewritten["kept"] == []
+        assert rewritten["dropped"][0]["reason"] == "quote_not_in_zeroshot_text"
+        assert rewritten["state"] == "PARITY"
+
 
 # ---------------------------------------------------------------------------
 # Severity is the runner's rule, not the judge's opinion
