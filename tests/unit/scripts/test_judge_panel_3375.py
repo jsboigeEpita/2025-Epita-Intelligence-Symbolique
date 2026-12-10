@@ -271,6 +271,17 @@ class TestTheJuryIsNotTheAuthor:
         with pytest.raises(ValueError):
             jp.model_family("a-model-nobody-priced")
 
+    def test_the_minimax_judge_has_its_own_family(self):
+        """The sidecar serves and echoes ``MiniMax-M3`` (mixed case). The id is
+        read case-folded, so the requested and the served forms land on one
+        row, and that family differs from the pipeline's and from l6's."""
+        assert jp.model_family("MiniMax-M3") == "minimax"
+        assert jp.model_family("minimax-m3") == "minimax"
+        assert jp.assert_judge_differs(
+            "MiniMax-M3", "claude-haiku-5-5", arm_models=("claude-haiku-5-5",)
+        ) == ("minimax", "anthropic")
+        assert jp.model_family("MiniMax-M3") != jp.model_family("gpt-6-luna")
+
     def test_a_longer_prefix_wins_over_its_own_shorter_prefix(self, monkeypatch):
         """Longest-first is the MATCH's rule, not the table's declaration order.
 
