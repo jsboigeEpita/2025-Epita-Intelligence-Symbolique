@@ -41,6 +41,7 @@ _FAMILY_PREFIXES: Tuple[Tuple[str, str], ...] = (
     ("qwen", "qwen"),
     ("glm-", "zhipu"),
     ("deepseek-", "deepseek"),
+    ("minimax-", "minimax"),
     ("llama-", "meta"),
     ("grok-", "xai"),
 )

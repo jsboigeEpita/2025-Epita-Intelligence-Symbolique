@@ -68,6 +68,7 @@ def _walk_double():
         taxonomy_path,
         document_statements=None,
         document_frame=None,
+        stated_author=None,
     ):
         calls.append(arg_id)
         if arg_id == "arg_1":
@@ -192,6 +193,7 @@ class TestTheRecordStatesWhatThePassConcluded:
             taxonomy_path,
             document_statements=None,
             document_frame=None,
+            stated_author=None,
         ):
             if arg_id == "arg_2":
                 # #2540 — a failed call comes back shaped, not raised.
@@ -270,6 +272,7 @@ class TestTheRenderCarriesTheVerdict:
             taxonomy_path,
             document_statements=None,
             document_frame=None,
+            stated_author=None,
         ):
             if arg_id == "arg_2":
                 return {

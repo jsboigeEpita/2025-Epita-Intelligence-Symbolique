@@ -9,7 +9,9 @@ import logging
 # gates below (arguments, fallacies) read it, so extending it (#3390 adds
 # ``character`` and ``audience``) cannot drift between the two.
 from .fallacy_attribution import (
+    AUTHOR_DISAGREEMENT_KEY,  # #3747
     MOVE_AUTHORS,
+    move_author_disagreement,  # #3747
     move_author_on_frame,
     normalize_register_test,
     unit_editorial_note,
@@ -1069,6 +1071,15 @@ class RhetoricalAnalysisState:
         déclaré, et ``move_author_refusal`` nomme ce qui a été fait. Le défaut
         « locuteur » n'est jamais inventé pour combler le vide (#1019).
 
+        #3747 — ``author_disagreement`` dit que la lecture de la walk DIVERGE
+        de celle de l'extraction : ``{"unit_stated": …, "answered": …}`` quand
+        l'auteur ÉNONCÉ par la walk (``move_author``, tel qu'il entre ici,
+        avant toute règle de cadre) diffère de l'auteur que la provenance de
+        l'unité déclare. La porte le DÉRIVE — aucun paramètre ne l'écrit, un
+        appelant qui en passe un est refusé comme tout mot-clé inconnu.
+        Silence, valeur hors vocabulaire ou même auteur ⇒ pas de champ : une
+        absence n'est pas un désaccord (#3029).
+
         #3917 — ``phase_index`` est le rang du record dans la LISTE de la
         phase qui l'a produit. Le state garde les sophismes dans un dict, dont
         l'ordre n'est pas celui de la phase : sans ce rang, un rejeu libre ne
@@ -1131,6 +1142,17 @@ class RhetoricalAnalysisState:
                 entry["move_author_label"] = _author_label
         if _author_refusal:
             entry["move_author_refusal"] = _author_refusal
+        # #3747 — la réponse ÉNONCÉE de la walk contre l'auteur déclaré par
+        # l'unité, lues toutes deux avant que la règle de cadre ne déplace
+        # la paire : hors note, un ``editorial`` énoncé cède la place à
+        # l'auteur de l'unité (#3919), et le désaccord est bien entre ce que
+        # la walk a répondu et ce que l'extraction a déclaré.
+        _disagreement = move_author_disagreement(move_author, _provenance_author)
+        if _disagreement is not None:
+            entry[AUTHOR_DISAGREEMENT_KEY] = {
+                "unit_stated": _disagreement[0],
+                "answered": _disagreement[1],
+            }
         # #3391 — the register test, through the closed vocabulary's own gate:
         # an unknown value is absence, never a measurement (#3029).
         _register_test = normalize_register_test(register_test)

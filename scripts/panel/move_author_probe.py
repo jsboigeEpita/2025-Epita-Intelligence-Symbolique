@@ -24,6 +24,14 @@ inputs are rebuilt by the arm's production wrappers from the recorded state,
 so nothing is retyped here. Nothing is checked out: the working tree is not
 touched.
 
+#3747 — the unit's stated author rides the same way: the arm's own
+``_stated_author_for_unit`` reads it, and it is handed only when that wrapper
+exists. An arm that predates the lever (``a``) is handed nothing and asks its
+own prompt; an arm that carries it (``b``) asks what production asks. The
+author is part of the ASK, not of the inputs: ``inputs_sha`` stays the
+statements and the frame, so the arms are still held to reading the same
+document.
+
 Modes:
 
   plan  no call. Each arm's one-shot runs with the model's seat held by a
@@ -116,10 +124,29 @@ def one_shot_signature(record: Dict[str, Any]) -> bool:
     """True when nothing says a guided call wrote ``record``.
 
     The walk's guided sites (leaf confirmation, interior confirm) set
-    ``taxonomy_path`` and ``family``; the one-shot sets neither. The state
-    writer stores what it is given.
+    ``taxonomy_path`` from the node; the one-shot sets none. #3962 — the
+    signature used to require no ``family`` too, and #3786 then gave the
+    one-shot's records a family: on c25 the probe selected 0 of the 21
+    records. ``taxonomy_path`` alone is the guided mark, measured there (3
+    records carry it, all three guided).
     """
-    return not record.get("taxonomy_path") and not record.get("family")
+    return not record.get("taxonomy_path")
+
+
+def stated_author_of(invoke_module: Any, state: Any, unit: str) -> Optional[str]:
+    """#3747 — the unit's stated author as the ARM's production wrapper reads it.
+
+    Read through the arm's own ``_stated_author_for_unit``, never retyped
+    here: arm ``a`` predates the lever and holds no wrapper, and then the
+    probe hands nothing — an arm whose prompt the probe built itself would no
+    longer be the arm's prompt. ``state`` is the namespace the arm's wrappers
+    read (its ``argument_provenance``).
+    """
+    wrapper = getattr(invoke_module, "_stated_author_for_unit", None)
+    if wrapper is None:
+        return None
+    author = wrapper(state, unit)
+    return author if isinstance(author, str) and author else None
 
 
 def select_units(state: Dict[str, Any]) -> List[Dict[str, str]]:
@@ -578,6 +605,10 @@ async def _run_arm(args: argparse.Namespace) -> Dict[str, Any]:
             # walk's caller computes both from the recorded state.
             statements = ic._document_statements_for_unit(namespace, unit, text)
             frame = ic._document_frame_for_unit(namespace, unit, text)
+            # #3747 — and the unit's stated author, when the arm's package
+            # carries the lever: handed exactly as production hands it, so
+            # arm b builds production's prompt; arm a is handed nothing.
+            stated = stated_author_of(ic, namespace, unit)
             key = f"{label}/{unit}"
             # The seam holds the typed seat of a chat service: the plugin
             # reads it through ``get_chat_message_content`` and ``str()`` only.
@@ -595,6 +626,9 @@ async def _run_arm(args: argparse.Namespace) -> Dict[str, Any]:
                 document_frame=frame,
                 use_one_shot=True,
                 allow_no_proposition=True,
+                # #3747 — only when the arm holds the lever: arm a's plugin
+                # takes no such keyword, and must be asked its own prompt.
+                **({"stated_author": stated} if stated else {}),
             )
             read = read_one_shot(raw)
             plan_units.append(
@@ -608,7 +642,11 @@ async def _run_arm(args: argparse.Namespace) -> Dict[str, Any]:
                     "calls": len(seam.prompts),
                     "prompt_chars": sum(len(p) for p in seam.prompts),
                     "prompt_sha": _sha("\n".join(seam.prompts)),
+                    # The inputs are what the arm read of the DOCUMENT; the
+                    # stated author (#3747) is part of the ask, and the two
+                    # arms' asks differ by design — not an input mismatch.
                     "inputs_sha": _sha([statements, frame]),
+                    "stated_author": stated,
                     "reader_control": read.get("move_author"),
                 }
             )
@@ -616,6 +654,7 @@ async def _run_arm(args: argparse.Namespace) -> Dict[str, Any]:
                 "text": text,
                 "statements": statements,
                 "frame": frame,
+                "stated": stated,
                 "picked": picked,
             }
     result: Dict[str, Any] = {
@@ -687,6 +726,12 @@ async def _run_arm(args: argparse.Namespace) -> Dict[str, Any]:
                             document_frame=inputs["frame"],
                             use_one_shot=True,
                             allow_no_proposition=True,
+                            # #3747 — the same ask the plan measured.
+                            **(
+                                {"stated_author": inputs["stated"]}
+                                if inputs["stated"]
+                                else {}
+                            ),
                         ),
                         timeout=CALL_TIMEOUT_S,
                     )

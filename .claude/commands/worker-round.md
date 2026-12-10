@@ -336,7 +336,25 @@ Après 3 IDLE consécutifs (cf. protocole idle) : **ne pas ré-armer**.
 
 ---
 
-## Fin de round — l'arbre se rend propre
+## Fin de round et tout arrêt — commit et push d'abord, l'arbre se rend propre
+
+Mandat user du 10/12 (Q-EPITA-A8, relayé par `myia-ai-01:CoursIA`), verbatim : « OK pour durcir
+les règles en termes de finalisation du travail car les agents po-2025:Sonnet, c'est à dire des
+agents Terra, ont le même défaut de s'arrêter tout seuls. »
+
+1. **Commit et push tôt.** Dès son premier lot d'édits, le round le commite sur **sa propre
+   branche** et le pousse, avant de lancer une suite de tests longue ou les voisins. Chaque lot
+   suivant fait de même. Un arrêt brutal (fin de contexte, quota, plantage) ne perd ainsi que les
+   édits faits depuis le dernier push.
+2. **Aucun arrêt sans commit et push.** Fin de round, suspension, blocage, budget épuisé, rapport
+   final d'un sous-agent (Terra ou autre) : le travail en cours est commité et poussé **avant**,
+   même inachevé, même « presque fini », même tests en cours.
+3. **Un arrêt ne vaut fin que si l'arbre est propre.** Le post qui clôt (`[DONE]`, `[CLAIMED]`,
+   suspension) donne la branche poussée et son sha, et dit `git status --porcelain` **vide** sur
+   `main`. Sans ces deux faits, c'est un arrêt, pas une fin, et le round suivant le traite comme tel.
+4. **Les sous-agents aussi.** Un sous-agent qui édite (agents `terra` compris) commite et pousse sur
+   sa branche avant son message final, et ce message donne la branche, le sha et « porcelain vide ».
+   L'agent principal vérifie `git -C <worktree> status --porcelain` avant d'accepter le rapport.
 
 Un round qui s'arrête **avant sa PR** — suspendu sur un diagnostic, à court de temps,
 bloqué — ne laisse jamais ses édits non commités, **fichiers non suivis compris** :
@@ -375,6 +393,8 @@ s'ouvrent sur une signature : un token noyé dans le texte lui est invisible.
 - **Privacy** : IDs opaques uniquement (corpus_A, pas de noms de sources)
 - **Anti-pendule** : Fix = suppression du problème, pas ajout d'un contrepoids
 - **Commit avant rapport** : Jamais annoncer un travail pas commité
+- **Commit et push avant tout arrêt** : un arrêt ne vaut fin que si la branche est poussée et
+  `git status --porcelain` vide sur `main` (mandat user 10/12, § « Fin de round et tout arrêt »)
 - **Rebase avant push** : Toujours `git rebase origin/main`
 - **Arbre sale à l'ARRIVÉE ⇒ pas de commit** : un round planifié qui trouve
   `git status --porcelain` non vide **à l'entrée du round** poste `CLAIMED` et s'arrête — jamais

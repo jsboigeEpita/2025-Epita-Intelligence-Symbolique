@@ -95,6 +95,7 @@ def _stub_walk(fallacy_type: str = "appel_a_la_peur"):
         taxonomy_path,
         document_statements=None,
         document_frame=None,
+        stated_author=None,
     ):
         calls.append(arg_id)
         statements.append(document_statements)
@@ -179,6 +180,7 @@ class TestTheWinnerIsReadAfterTheVote:
             taxonomy_path,
             document_statements=None,
             document_frame=None,
+            stated_author=None,
         ):
             raise RuntimeError("endpoint indisponible")
 

@@ -734,7 +734,9 @@ async def test_the_invoke_walks_a_statistical_item_with_its_document_frame(
     """The walk gets the #3428 frame around the passage, not the bare quote."""
     walked = []
 
-    async def walk(quote, unit_id, service, taxonomy_path, document_frame=None):
+    async def walk(
+        quote, unit_id, service, taxonomy_path, document_frame=None, stated_author=None
+    ):
         walked.append((unit_id, quote, document_frame))
         return {"fallacies": [{"fallacy_type": "synthetic", "family": "synthetic"}]}
 

@@ -49,6 +49,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3390
     move_author_on_editorial_frame,  # #3741
     move_author_values,  # #3747
     normalize_document_statement,  # #3416
+    normalize_move_author,  # #3747
     proposition_test_of,  # #3784
     register_test_of,
 )
@@ -297,6 +298,13 @@ def _document_frame_parts(frame: Any) -> Dict[str, str]:
     under the same rule: present when the producer's tag rule fired, absent
     when it did not. Anything else (None, a blank record) is ``{}``, and
     every prompt is then byte-identical to the pre-#3428 one.
+
+    #3747 — ``stated_author`` rides the same record and is NOT a verbatim
+    part: it is the extraction pass's READING of the unit (whose move it
+    is), and it travels on this record because every per-unit site
+    normalises the frame through here. The closed vocabulary gates it
+    (:func:`normalize_move_author`): a value outside it is nothing stated,
+    and the prompts do not move.
     """
     if not isinstance(frame, dict):
         return {}
@@ -312,6 +320,9 @@ def _document_frame_parts(frame: Any) -> Dict[str, str]:
         text = str(frame.get(key) or "").strip()
         if text:
             parts[key] = text
+    stated = normalize_move_author(frame.get("stated_author"))
+    if stated:
+        parts["stated_author"] = stated
     return parts
 
 
@@ -454,6 +465,47 @@ def _frame_instruction(parts: Optional[Dict[str, str]] = None) -> str:
     if parts.get("speaker") or parts.get("next_speaker"):
         text += _SPEAKER_ATTRIBUTION_INSTRUCTION
     return text
+
+
+#: #3747 — the stated-author instruction, appended ONLY when the unit's
+#: author was handed (``stated_author`` on the frame record). Measured on
+#: cycle 25: the extractor was right on 20 of 21 records by eye, and on
+#: those 20 the walk stored another author. The block hands the extraction's
+#: reading; this keeps the walk's right to answer another author — the
+#: extraction is a reading too (anti-pendule) — and says that a
+#: disagreement is kept on the record as one.
+_STATED_AUTHOR_INSTRUCTION = (
+    "STATED AUTHOR — the extraction pass read this unit as the move of the "
+    "author named above. That is one reading of the document, not a ruling: "
+    "judge whose move it is, from the unit and the frame, and state the "
+    "move_author you find. When it differs, say so in the justification — "
+    "the words that make the move another party's — and name that party in "
+    "move_author_label when a party is named. A disagreement is not an "
+    "error: it is kept on the record as one.\n"
+)
+
+
+def _stated_author_block(parts: Dict[str, str]) -> str:
+    """#3747 — the prompt block that hands the unit's stated author.
+
+    Empty string when none was stated — the caller then emits the pre-#3747
+    prompt byte for byte. A block of its own: the frame's block is headed
+    « verbatim », and the stated author is the extraction's reading, not
+    the document's word.
+    """
+    stated = parts.get("stated_author", "")
+    if not stated:
+        return ""
+    return (
+        "\nTHE UNIT'S STATED AUTHOR:\n"
+        "- the extraction pass read this unit as the move of: "
+        f"move_author='{stated}'\n"
+    )
+
+
+def _stated_author_instruction(parts: Dict[str, str]) -> str:
+    """#3747 — the stated author's instruction, only when the author rides."""
+    return _STATED_AUTHOR_INSTRUCTION if parts.get("stated_author") else ""
 
 
 def _pool_widenet_answers(
@@ -1700,9 +1752,16 @@ class FallacyWorkflowPlugin:
         # restates. Same rule as the statements: with no part both the block
         # and the frame instruction are empty strings, and every prompt this
         # function emits is byte-identical to the pre-#3428 path.
+        # #3747 — the unit's stated author rides the same record without
+        # being a verbatim part: a block of its own, an instruction of its
+        # own. With no author stated both are empty strings, and the prompts
+        # do not move.
         _frame = _document_frame_parts(document_frame)
-        frame_block = _document_frame_block(_frame)
-        frame_instruction = _frame_instruction(_frame) if _frame else ""
+        _verbatim = _document_frame_block(_frame)
+        frame_block = _verbatim + _stated_author_block(_frame)
+        frame_instruction = (_frame_instruction(_frame) if _verbatim else "") + (
+            _stated_author_instruction(_frame)
+        )
 
         # FB-30 (#1107): no depth cap — the LLM descends until it reaches a
         # leaf (the only natural cap, depth ≤ 10). Bounded only by a generous
@@ -2559,6 +2618,7 @@ class FallacyWorkflowPlugin:
         document_statements: Optional[Any] = None,
         document_frame: Optional[Any] = None,
         allow_no_proposition: bool = False,
+        stated_author: Optional[str] = None,
     ) -> Annotated[str, "JSON result with identified fallacies"]:
         """Execute hierarchical fallacy detection with one-shot fallback.
 
@@ -2601,6 +2661,14 @@ class FallacyWorkflowPlugin:
         filed at 0.98-0.99 whose own justification said the passage holds
         nothing. Unset keeps the document prompt byte-identical to the
         pre-#3584 one, so no recorded replay key moves (#3416/#3428 rule).
+
+        #3747 — ``stated_author`` is whose move the unit's EXTRACTION says
+        the unit is (``argument_provenance[unit]["move_author"]``, #3754). The
+        walk was never told it, and the two readings diverged with nothing
+        naming it. The three per-unit asks (leaf confirmation, navigation,
+        one-shot) carry it as one reading, not a ruling: the walk keeps the
+        right to answer another author. Unset, or outside the closed
+        vocabulary, keeps every prompt byte-identical to the pre-#3747 one.
         """
         file_handler = self._attach_trace_handler(trace_log_path)
 
@@ -2613,6 +2681,12 @@ class FallacyWorkflowPlugin:
             # #3428 — same rule for the frame: normalised once, carried by
             # every branch and the one-shot fallback alike.
             _frame = _document_frame_parts(document_frame)
+            # #3747 — the stated author rides that frame record to every
+            # per-unit ask; the wide net is not told (it selects candidate
+            # nodes over the text, it attributes nothing).
+            _stated = normalize_move_author(stated_author)
+            if _stated:
+                _frame["stated_author"] = _stated
 
             # Direct one-shot mode if requested
             if use_one_shot:
@@ -3036,8 +3110,14 @@ class FallacyWorkflowPlugin:
         statement_block = _document_statement_block(_statements)
         caveat = _document_caveat_instruction() if _statements else ""
         _frame = _document_frame_parts(document_frame)
-        frame_block = _document_frame_block(_frame)
-        frame_instruction = _frame_instruction(_frame) if _frame else ""
+        _verbatim = _document_frame_block(_frame)
+        # #3747 — same composition as the descent's: the stated author's
+        # block and instruction ride when an author was stated, and nothing
+        # moves otherwise.
+        frame_block = _verbatim + _stated_author_block(_frame)
+        frame_instruction = (_frame_instruction(_frame) if _verbatim else "") + (
+            _stated_author_instruction(_frame)
+        )
         document_json_key = (
             ', "document_statement": "the document\'s own words that refute '
             'this attribution, verbatim — omission if none"'
