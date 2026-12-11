@@ -8,8 +8,8 @@ like "this seat has no states" instead of "this witness cannot see any seat's
 states".
 
 ``REPO_ROOT`` is found by walking up to the directory that holds
-``pytest.ini`` — one anchor, not a depth. The three stored-state locations are
-constants here so no witness builds its own path.
+``pytest.ini`` — one anchor, not a depth. Recorded-state and panel locations
+are constants here so no witness builds its own path.
 """
 
 from pathlib import Path
@@ -38,6 +38,9 @@ CAMPAIGN_STATES = _RESULTS / "campaign_2841_lecture" / "04_annexes" / "states"
 REAL_STATE = _RESULTS / "real_analysis" / "real_A_pipeline_state.json"
 #: The stored state the units-index witness reads (seat-specific file name).
 FULL_JUDGMENT_STATE = _RESULTS / "full_judgment" / "judge_A_po2023_state.json"
+#: Recorded panel cycles and the panel definition (gitignored).
+PANEL_CYCLES = _RESULTS / "panel_cycles"
+PANEL_V1 = _RESULTS / "panel_v1"
 
 
 def inside_repository(path: PathLike) -> bool:

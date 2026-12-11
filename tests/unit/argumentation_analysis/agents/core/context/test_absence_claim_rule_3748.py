@@ -53,9 +53,7 @@ from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     build_act1_prompt,
 )
 
-#: The repository root — the recorded cycle lives under it. Six directories
-#: up: context, core, agents, argumentation_analysis, unit, tests.
-REPO = Path(__file__).resolve().parents[6]
+from tests.support.stored_states import PANEL_CYCLES, PANEL_V1
 
 #: The digest of the bullet Act I renders, measured on ``main`` ``9f1ecd05a``
 #: on the ten recorded c22 states (one digest) and on the empty evidence: the
@@ -352,23 +350,8 @@ class TestOnTheRecordedCycle:
     def test_every_recorded_document_asks_the_historian_with_the_rule(self) -> None:
         from argumentation_analysis.agents.core.context import ABSENCE_CLAIM_RULE
 
-        states_dir = (
-            REPO
-            / "argumentation_analysis"
-            / "evaluation"
-            / "results"
-            / "panel_cycles"
-            / "c22"
-            / "states"
-        )
-        panel_file = (
-            REPO
-            / "argumentation_analysis"
-            / "evaluation"
-            / "results"
-            / "panel_v1"
-            / "panel.txt"
-        )
+        states_dir = PANEL_CYCLES / "c22" / "states"
+        panel_file = PANEL_V1 / "panel.txt"
         if not (states_dir.is_dir() and panel_file.is_file()):
             pytest.skip(
                 "the recorded c22 cycle is gitignored: it is on the seats that "
