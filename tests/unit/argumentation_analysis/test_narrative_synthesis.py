@@ -101,6 +101,15 @@ class TestBuildNarrative:
         assert "1 retraction(s) en cascade" in result
         assert "affectant 0 croyance(s) dependante(s)" in result
 
+    def test_a_dependent_claim_is_still_counted_next_to_the_bookkeeping(self):
+        # #3971 — the filter removes the bookkeeping name only: a claim that
+        # fell in the cascade is still a dependent belief, counted as before.
+        state = _rich_state()
+        state.jtms_retraction_chain[0]["cascaded"] = ["claim_X", "_CONTRADICTION_"]
+        result = build_narrative(state)
+        assert "1 retraction(s) en cascade" in result
+        assert "affectant 1 croyance(s) dependante(s)" in result
+
     def test_references_atms(self):
         state = _rich_state()
         result = build_narrative(state)
