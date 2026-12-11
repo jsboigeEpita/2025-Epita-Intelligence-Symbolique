@@ -2727,7 +2727,7 @@ def reverify_rows(
         row["kept"] = kept
         row["dropped"] = dropped
         row["state"] = state
-    return rows
+    return list(rows)
 
 
 def reverify(
