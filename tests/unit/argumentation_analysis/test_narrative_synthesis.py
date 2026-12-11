@@ -94,6 +94,13 @@ class TestBuildNarrative:
         result = build_narrative(state)
         assert "jtms" in result.lower() or "croyance" in result.lower()
 
+    def test_bookkeeping_contradiction_is_not_a_dependent_belief(self):
+        state = _rich_state()
+        state.jtms_retraction_chain[0]["cascaded"] = ["_CONTRADICTION_"]
+        result = build_narrative(state)
+        assert "1 retraction(s) en cascade" in result
+        assert "affectant 0 croyance(s) dependante(s)" in result
+
     def test_references_atms(self):
         state = _rich_state()
         result = build_narrative(state)
