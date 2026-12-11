@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import random
@@ -2658,7 +2659,7 @@ def panel_texts(
         signature_path = signatures_dir / f"signature_{doc_id}.json"
         signature = load_json(signature_path) if signature_path.exists() else {}
         zeroshot = load_json(zs_path)
-        if not zeroshot.get("answer"):
+        if not str(zeroshot.get("answer") or "").strip():
             missing.append(f"{doc_id} (no zero-shot answer)")
             continue
         texts[doc_id] = (
@@ -2733,17 +2734,13 @@ def reverify(
     out_dir: Path,
     texts: Mapping[str, Tuple[str, str, str]],
     panel: Optional[Sequence[str]] = None,
+    *,
+    destination: Path,
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Rewrite a pass's rows and table from its STORED answers — no call.
-
-    The table the pass wrote is preserved once as ``TABLE.before-reverify.md``,
-    so the before/after is a file, not a claim.
-    """
-    rows = reverify_rows(load_rows(out_dir, panel), texts)
-    for row in rows:
-        (out_dir / f"{row['opaque_id']}.json").write_text(
-            json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8"
-        )
+    """Reverify stored answers into a new directory, leaving the pass untouched."""
+    if destination.exists():
+        raise SystemExit(f"destination already exists: {destination}")
+    rows = load_rows(out_dir, panel)
     table_path = out_dir / "TABLE.md"
     preserved = out_dir / "TABLE.before-reverify.md"
     meta_path = out_dir / META_FILENAME
@@ -2763,11 +2760,35 @@ def reverify(
             "\n## Par document", 1
         )[0]
         meta = {}
-    if table_path.exists() and not preserved.exists():
-        preserved.write_text(table_path.read_text(encoding="utf-8"), encoding="utf-8")
+    if meta.get("consensus_of"):
+        raise SystemExit("a consensus cannot be reverified; reverify its passes")
+    fingerprints = (meta.get("pipeline_run") or {}).get("input_fingerprint")
+    if not isinstance(fingerprints, dict):
+        raise SystemExit("the pass has no pipeline input fingerprint")
+    for row in rows:
+        doc_id = row["opaque_id"]
+        expected = fingerprints.get(doc_id)
+        actual = hashlib.sha256(texts[doc_id][0].encode("utf-8")).hexdigest()
+        if not expected or expected != actual:
+            raise SystemExit(
+                f"pipeline input fingerprint missing or mismatched: {doc_id}"
+            )
+    rows = reverify_rows(rows, texts)
     meta["reverified_rule"] = REVERIFY_RULE
     table = render_table(rows, meta, recorded_header=recorded_header)
-    table_path.write_text(table, encoding="utf-8")
+    outputs = {
+        f"{row['opaque_id']}.json": json.dumps(row, ensure_ascii=False, indent=1)
+        for row in rows
+    }
+    outputs[META_FILENAME] = json.dumps(meta, ensure_ascii=False, indent=1)
+    outputs["TABLE.md"] = table
+    if preserved.exists():
+        outputs["TABLE.before-reverify.md"] = preserved.read_text(encoding="utf-8")
+    elif table_path.exists():
+        outputs["TABLE.before-reverify.md"] = table_path.read_text(encoding="utf-8")
+    destination.mkdir(parents=True, exist_ok=False)
+    for name, content in outputs.items():
+        (destination / name).write_text(content, encoding="utf-8")
     return rows, table
 
 
@@ -3154,11 +3175,6 @@ def build_consensus(
         consensus_row([rows_of[i] for rows_of in passes], sources)
         for i in range(len(ids))
     ]
-    out_dir.mkdir(parents=True, exist_ok=True)
-    for row in rows:
-        (out_dir / f"{row['opaque_id']}.json").write_text(
-            json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8"
-        )
     meta_path = pass_dirs[0] / META_FILENAME
     recorded_header: Optional[str] = None
     if meta_path.exists():
@@ -3182,12 +3198,14 @@ def build_consensus(
     # — or over passes that never recorded one — cannot name a run: named
     # exit, not a partial agreement presented as one.
     pass_records: List[Optional[Any]] = []
+    pass_rules: List[Optional[Any]] = []
     for pass_dir in pass_dirs:
         pass_meta_path = pass_dir / META_FILENAME
-        if pass_meta_path.exists():
-            pass_records.append(load_json(pass_meta_path).get("pipeline_run"))
-        else:
-            pass_records.append(None)
+        pass_meta = load_json(pass_meta_path) if pass_meta_path.exists() else {}
+        pass_records.append(pass_meta.get("pipeline_run"))
+        pass_rules.append(pass_meta.get("reverified_rule"))
+    if len({json.dumps(rule, sort_keys=True) for rule in pass_rules}) != 1:
+        raise SystemExit("the consensus mixes re-verification rules")
     # #3543 item 2 — the refusal reads the PRESENCE of records, whichever
     # pass carries them: the old ``pass_records[0] is not None`` gate stayed
     # silent when the FIRST pass lacked the record and a later one had it,
@@ -3207,10 +3225,13 @@ def build_consensus(
         )
     else:
         meta["pipeline_run"] = pass_records[0]
-    (out_dir / META_FILENAME).write_text(
-        json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
     table = render_table(rows, meta, recorded_header=recorded_header)
+    serialized_rows = [json.dumps(row, ensure_ascii=False, indent=1) for row in rows]
+    serialized_meta = json.dumps(meta, ensure_ascii=False, indent=1)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for row, serialized in zip(rows, serialized_rows):
+        (out_dir / f"{row['opaque_id']}.json").write_text(serialized, encoding="utf-8")
+    (out_dir / META_FILENAME).write_text(serialized_meta, encoding="utf-8")
     (out_dir / "TABLE.md").write_text(table, encoding="utf-8")
     return rows, table
 
@@ -3443,11 +3464,15 @@ async def run(
     parser.add_argument(
         "--reverify",
         action="store_true",
-        help="#3968: re-run the CITATION rule on the rows of --out-dir from "
-        "the answers they store, rewrite the rows and the table — no judge "
-        "call. The three texts are rebuilt (state dump, stored zero-shot "
-        "answer, document decrypted in memory), so this is the free route a "
-        "rule change takes over every recorded pass",
+        help="#3968: re-run the citation rule on stored answers without a judge "
+        "call, writing a new --reverify-output directory. The reconstructed "
+        "pipeline texts must match the input pass's recorded fingerprints.",
+    )
+    parser.add_argument(
+        "--reverify-output",
+        type=Path,
+        default=None,
+        help="new destination for --reverify; the input pass is never modified",
     )
     parser.add_argument(
         "--compare-with",
@@ -3481,6 +3506,10 @@ async def run(
             # re-verified from the three texts it was judged on. Free: no
             # call, and the only I/O is the state dump, the zero-shot answer
             # and the corpus decrypted in memory.
+            if args.reverify_output is None:
+                parser.error("--reverify requires a new --reverify-output directory")
+            if args.compare_with is not None:
+                parser.error("--compare-with is not supported with --reverify")
             stored = load_rows(args.out_dir, panel)
             doc_ids = [str(row.get("opaque_id") or "") for row in stored]
             texts = panel_texts(
@@ -3490,10 +3519,12 @@ async def run(
                 args.zeroshot_dir,
                 document_loader=document_loader,
             )
-            rows, _table = reverify(args.out_dir, texts, doc_ids)
+            rows, _table = reverify(
+                args.out_dir, texts, doc_ids, destination=args.reverify_output
+            )
             print(
                 f"rows re-verified under #{REVERIFY_RULE}: "
-                f"{args.out_dir / 'TABLE.md'}",
+                f"{args.reverify_output / 'TABLE.md'}",
                 flush=True,
             )
         elif args.rerender:

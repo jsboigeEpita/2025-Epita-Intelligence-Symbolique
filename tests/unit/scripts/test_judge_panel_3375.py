@@ -27,6 +27,7 @@ No network, no dataset, no key: every call goes through the injected
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import random
 import sys
@@ -705,9 +706,26 @@ class TestTheReverifyRouteCallsNoJudge:
             )
         return out
 
-    def _reverify(self, world, out):
+    def _add_fingerprints(self, world, out):
+        path = out / jp.META_FILENAME
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        texts = jp.panel_texts(
+            PANEL, world["states"], world["signatures"], world["zeroshots"]
+        )
+        meta["pipeline_run"] = {
+            "input_fingerprint": {
+                doc: hashlib.sha256(texts[doc][0].encode("utf-8")).hexdigest()
+                for doc in PANEL
+            }
+        }
+        _write_json(path, meta)
+
+    def _reverify(self, world, out, destination=None):
+        destination = destination or out.parent / "verified"
         argv = [
             "--reverify",
+            "--reverify-output",
+            str(destination),
             "--panel-file",
             str(world["panel_file"]),
             "--out-dir",
@@ -722,13 +740,15 @@ class TestTheReverifyRouteCallsNoJudge:
         # No judge: a re-verification that reached one would raise here.
         return asyncio.run(jp.run(argv, judge_call=None))
 
-    @pytest.mark.parametrize("with_meta", [True, False])
-    def test_the_rows_are_reverified_and_the_old_table_kept(self, tmp_path, with_meta):
-        """A pass from before #3417 carries no meta: its own header, verbatim,
-        stands in for it — the same route ``--rerender`` takes."""
+    def test_the_rows_are_reverified_and_the_old_table_kept(self, tmp_path):
         world = _with_panel_file(make_world(tmp_path))
-        out = self._pass_as_the_old_rule_left_it(tmp_path, with_meta)
-        assert self._reverify(world, out) == 0
+        source = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        self._add_fingerprints(world, source)
+        before = {p.name: p.read_bytes() for p in source.iterdir()}
+        assert self._reverify(world, source) == 0
+        assert before == {p.name: p.read_bytes() for p in source.iterdir()}
+        out = tmp_path / "verified"
+        assert self._reverify(world, out, tmp_path / "verified_again") == 0
         for doc in PANEL:
             row = json.loads((out / f"{doc}.json").read_text(encoding="utf-8"))
             assert row["state"] == "PIPELINE_SUPPLIES"
@@ -746,6 +766,50 @@ class TestTheReverifyRouteCallsNoJudge:
         assert "Re-vérifié sans appel du juge" in table
         assert "**3** citation(s) verbatim" in table
         assert "misplaced_quote_side" in table
+        assert (
+            json.loads((out / jp.META_FILENAME).read_text())["reverified_rule"]
+            == jp.REVERIFY_RULE
+        )
+        for doc in PANEL:
+            first = json.loads((out / f"{doc}.json").read_text())
+            second = json.loads(
+                (tmp_path / "verified_again" / f"{doc}.json").read_text()
+            )
+            assert first["reverification"] == second["reverification"]
+
+    @pytest.mark.parametrize(
+        "problem",
+        [
+            "missing_meta",
+            "missing_fingerprint",
+            "wrong_fingerprint",
+            "consensus",
+            "no_meta_or_table",
+        ],
+    )
+    def test_unproven_input_is_refused_without_writes(self, tmp_path, problem):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        self._add_fingerprints(world, source)
+        meta_path = source / jp.META_FILENAME
+        meta = json.loads(meta_path.read_text())
+        if problem in ("missing_meta", "no_meta_or_table"):
+            meta_path.unlink()
+            if problem == "no_meta_or_table":
+                (source / "TABLE.md").unlink()
+        else:
+            if problem == "missing_fingerprint":
+                del meta["pipeline_run"]["input_fingerprint"]
+            elif problem == "wrong_fingerprint":
+                meta["pipeline_run"]["input_fingerprint"][PANEL[0]] = "bad"
+            else:
+                meta["consensus_of"] = ["a", "b"]
+            _write_json(meta_path, meta)
+        before = {p.name: p.read_bytes() for p in source.iterdir()}
+        with pytest.raises(SystemExit):
+            self._reverify(world, source)
+        assert before == {p.name: p.read_bytes() for p in source.iterdir()}
+        assert not (tmp_path / "verified").exists()
 
     def test_two_read_modes_are_refused_before_any_work(self, tmp_path):
         world = _with_panel_file(make_world(tmp_path))
@@ -2292,6 +2356,22 @@ class TestPipelineRunRecord:
             (tmp_path / "p1" / "META.json").read_text(encoding="utf-8")
         )["pipeline_run"]
         assert meta["pipeline_run"] == expected
+
+    def test_mixed_reverification_rules_are_refused_before_writing(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        passes = []
+        for i in (1, 2):
+            world["out"] = tmp_path / f"p{i}"
+            asyncio.run(jp.run(_argv(world), judge_call=FakeJudge()))
+            passes.append(world["out"])
+        meta_path = passes[1] / "META.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["reverified_rule"] = jp.REVERIFY_RULE
+        _write_json(meta_path, meta)
+        out = tmp_path / "consensus"
+        with pytest.raises(SystemExit, match="mixes re-verification rules"):
+            jp.build_consensus(passes, out, PANEL)
+        assert not out.exists()
 
     def test_a_consensus_over_two_pipeline_runs_is_refused(self, tmp_path):
         world = _with_panel_file(make_world(tmp_path))
