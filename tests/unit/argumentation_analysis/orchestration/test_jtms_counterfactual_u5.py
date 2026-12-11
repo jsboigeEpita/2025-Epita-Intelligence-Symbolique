@@ -23,6 +23,10 @@ Chain under witness:
   ``counterfactual_withdrawals`` (premises arg_1→[arg_2, arg_3],
   arg_2→[arg_3]) + ``counterfactual_premises_tested`` == 2;
 - mutation: a second support (arg_4 → arg_2) removes arg_1's entry;
+- supported premise (#3960): withdrawing arg_2 on a 5-unit chain drops
+  arg_3, arg_4 and arg_5 — a False fact stays out of the supported model;
+- order (#3959): on a chain whose alphabetical order differs from its
+  cascade order, the falls come in cascade order;
 - positive control: a fallacy on arg_2 still produces today's chain entry;
 - no side effect: ``JTMS.copy()`` mutations leave the original's labels,
   chain and trace untouched, and the counterfactual adds no chain entry;
@@ -177,6 +181,110 @@ class TestMutationControl:
         ]
         # B's own entry still falls C (withdrawing B kills C's only rule).
         assert _premise_entry(result, "arg_2") is not None
+
+
+# #3960 — a SUPPORTED premise's withdrawal. The pass forces the withdrawn
+# premise False on the copy; arg_2 keeps its rule (arg_1 → arg_2), so the
+# cascade runs through a False fact.
+HALL_TEXT = "So the traders will need a temporary hall"
+CHAIN_5 = UNITS + [("arg_5", HALL_TEXT)]
+SUPPORTS_5 = [
+    ["arg_1", "arg_2"],
+    ["arg_2", "arg_3"],
+    ["arg_3", "arg_4"],
+    ["arg_4", "arg_5"],
+]
+
+# #3959 — the cascade arg_1 → arg_3 → arg_2: the alphabetically LAST belief
+# falls first.
+BENT_UNITS = [("arg_1", A_TEXT), ("arg_3", C_TEXT), ("arg_2", B_TEXT)]
+BENT_SUPPORTS = [["arg_1", "arg_3"], ["arg_3", "arg_2"]]
+
+
+def _fall_ids(entry: dict | None) -> list[str]:
+    """The falls' unit ids, in the order the entry lists them."""
+    if not entry:
+        return []
+    return [f.get("unit_id") for f in entry.get("falls", [])]
+
+
+class TestASupportedPremiseCascadesToTheEnd:
+    """#3960 — withdrawing a SUPPORTED premise drops the rest of its chain.
+
+    A root's withdrawal always cascaded to the end. A supported premise
+    keeps its rule, and a False fact used to stay in the least supported
+    model: each dependant was re-derived True as soon as it was released, so
+    the cascade stopped after one step and ``rest_stands`` was read on the
+    truncated set. A False fact is OUT now (``jtms_core``, #3960).
+    """
+
+    async def test_withdrawing_the_second_drops_the_last_three(self) -> None:
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=CHAIN_5, supports=SUPPORTS_5)
+        )
+        entry = _premise_entry(result, "arg_2")
+        assert entry is not None, result.get("counterfactual_withdrawals")
+        assert _fall_ids(entry) == ["arg_3", "arg_4", "arg_5"], entry
+        # arg_1 is premised on nothing: it stands, so the rest exists.
+        assert entry["rest_stands"] is True, entry
+
+    async def test_withdrawing_the_fourth_drops_the_fifth_only(self) -> None:
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=CHAIN_5, supports=SUPPORTS_5)
+        )
+        entry = _premise_entry(result, "arg_4")
+        assert entry is not None, result.get("counterfactual_withdrawals")
+        assert _fall_ids(entry) == ["arg_5"], entry
+
+    async def test_the_root_still_drops_the_whole_chain(self) -> None:
+        """A root has no rule to stay in the model by: unchanged."""
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=CHAIN_5, supports=SUPPORTS_5)
+        )
+        entry = _premise_entry(result, "arg_1")
+        assert _fall_ids(entry) == ["arg_2", "arg_3", "arg_4", "arg_5"], entry
+
+    async def test_the_sessions_own_labels_never_move(self) -> None:
+        """The pass asks on a copy: every unit belief keeps its label and
+        the retraction chain stays empty."""
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=CHAIN_5, supports=SUPPORTS_5)
+        )
+        for uid, text in CHAIN_5:
+            name = f"{uid}:{text[:66]}"
+            assert result["beliefs"][name]["valid"] is True, name
+        assert result["retraction_chain"] == []
+
+
+class TestTheFallsComeInCascadeOrder:
+    """#3959 — the falls' order is the cascade's, not the alphabet's.
+
+    The 4-unit fixture names its beliefs ``arg_2:…`` then ``arg_3:…``:
+    alphabetical order and cascade order coincide there, so a producer that
+    sorted the falls by name passed the witness. Here arg_3 stands on arg_1
+    and arg_2 on arg_3: the alphabetically last belief falls FIRST.
+    """
+
+    async def test_the_alphabetically_last_belief_falls_first(self) -> None:
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=BENT_UNITS, supports=BENT_SUPPORTS)
+        )
+        entry = _premise_entry(result, "arg_1")
+        assert entry is not None, result.get("counterfactual_withdrawals")
+        assert _fall_ids(entry) == ["arg_3", "arg_2"], entry
+
+    async def test_a_belief_follows_the_supports_it_stood_on(self) -> None:
+        """The structural property, read off the entry: a fallen belief is
+        never listed before a fallen belief it stood on."""
+        result = await _invoke_jtms(
+            "texte synthetique", _context(units=BENT_UNITS, supports=BENT_SUPPORTS)
+        )
+        fallen = _fall_ids(_premise_entry(result, "arg_1"))
+        assert fallen, result.get("counterfactual_withdrawals")
+        for rank, unit_id in enumerate(fallen):
+            for source, target in BENT_SUPPORTS:
+                if target == unit_id and source in fallen:
+                    assert fallen.index(source) < rank, (source, target, fallen)
 
 
 class TestPositiveControlAndSideEffects:

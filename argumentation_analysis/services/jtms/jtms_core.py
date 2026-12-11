@@ -164,6 +164,15 @@ class JTMS:
         jtms.set_belief_validity("A", True)
         jtms.add_justification(["A"], [], "B")  # A justifies B
         assert jtms.beliefs["B"].valid is True
+
+    Semantics of a False fact (#3960): a belief set False
+    (``set_belief_validity(name, False)``, a fallacy's kill) is OUT whatever
+    its justifications — a fact wins over structure, both ways. Nothing is
+    derived through it: a conclusion whose every rule stands on it is
+    unknown (``None``), never True. It still counts as not-true where a rule
+    reads it in an OUT-list. Deriving from a False fact while its own label
+    read False let a killed unit go on holding up what stood on it, and
+    stopped a withdrawal's cascade after one step (#3547, #3960).
     """
 
     def __init__(self, strict: bool = False):
@@ -350,8 +359,9 @@ class JTMS:
         ``T`` is the least set of beliefs rule derivation supports, ``S``
         the greatest unfounded set — beliefs no rule can still support,
         where a belief's own loop does not count as support. Facts — direct
-        assignments — seed the iteration and are exempt from ``S``. At the
-        fixpoint:
+        assignments — seed the iteration and are exempt from ``S``, and a
+        False fact stays out of ``T`` whatever its justifications (#3960).
+        At the fixpoint:
         ``True`` for members of ``T``, ``False`` only for False facts, and
         ``None`` for the rest — one labeling, whatever the order the
         justifications were added in.
@@ -379,13 +389,20 @@ class JTMS:
     def _least_supported_model(self, seed: Set[str], s: Set[str]) -> Set[str]:
         """Least set containing ``seed`` closed under rule firing: a rule
         fires when every in-premise is in the set and every out-premise is
-        in ``s`` (assumed not-true)."""
+        in ``s`` (assumed not-true).
+
+        #3960 — a belief forced False never enters the set, whatever rule
+        fires for it: a False fact is OUT, so nothing is derived through it.
+        It used to enter the set whenever one of its rules fired; its own
+        label still read False (facts are labelled first), but whatever the
+        rule supported was derived from it.
+        """
         t = set(seed)
         changed = True
         while changed:
             changed = False
             for name, belief in self.beliefs.items():
-                if name in t:
+                if name in t or self._facts.get(name) is False:
                     continue
                 for justification in belief.justifications:
                     if all(p.name in t for p in justification.in_list) and all(
