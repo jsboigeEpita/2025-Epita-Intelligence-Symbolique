@@ -606,6 +606,18 @@ class TestReverify3968:
             "state_after": "PIPELINE_SUPPLIES",
         }
 
+    def test_second_reverification_preserves_original_before_values(self):
+        row = self._stored_row(
+            _answer(items=[{"code": "S3", "analysis_quote": PIPELINE_TEXT}])
+        )
+        jp.reverify_rows([row], self._TEXTS)
+        first = dict(row["reverification"])
+        jp.reverify_rows([row], self._TEXTS)
+        assert row["reverification"] == first
+        assert first["kept_before"] == 0
+        assert first["dropped_before"] == 1
+        assert first["state_before"] == "PARITY"
+
     def test_a_refused_row_is_left_exactly_as_it_was(self):
         """A row refused for the model that served it has no verified items."""
         row = {
@@ -781,6 +793,14 @@ class TestPanelTexts:
                 world["zeroshots"],
             )
         assert "zzzz9999" in str(refused.value)
+
+    def test_an_empty_zero_shot_answer_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        _write_json(world["zeroshots"] / f"{PANEL[0]}.json", {"answer": ""})
+        with pytest.raises(SystemExit, match="no zero-shot answer"):
+            jp.panel_texts(
+                list(PANEL), world["states"], world["signatures"], world["zeroshots"]
+            )
 
     def test_a_document_without_an_arm_output_is_refused(self, tmp_path):
         world = make_world(tmp_path)

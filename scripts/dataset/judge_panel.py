@@ -2658,6 +2658,9 @@ def panel_texts(
         signature_path = signatures_dir / f"signature_{doc_id}.json"
         signature = load_json(signature_path) if signature_path.exists() else {}
         zeroshot = load_json(zs_path)
+        if not zeroshot.get("answer"):
+            missing.append(f"{doc_id} (no zero-shot answer)")
+            continue
         texts[doc_id] = (
             pipeline_text_from_state(load_json(state_path), signature),
             str(zeroshot.get("answer") or ""),
@@ -2705,16 +2708,19 @@ def reverify_rows(
         )
         reported = str(parsed.get("state") or "").strip()
         state = derive_state(kept, reported) if reported in STATES else "UNPARSED"
+        previous = row.get("reverification") or {}
         row["reverification"] = {
             "rule": REVERIFY_RULE,
-            "kept_before": len(row.get("kept") or []),
+            "kept_before": previous.get("kept_before", len(row.get("kept") or [])),
             "kept_after": len(kept),
-            "dropped_before": len(row.get("dropped") or []),
+            "dropped_before": previous.get(
+                "dropped_before", len(row.get("dropped") or [])
+            ),
             "dropped_after": len(dropped),
             "misplaced_sides": sum(
                 len(item.get("misplaced_sides") or []) for item in kept
             ),
-            "state_before": row.get("state"),
+            "state_before": previous.get("state_before", row.get("state")),
             "state_after": state,
         }
         row["kept"] = kept
