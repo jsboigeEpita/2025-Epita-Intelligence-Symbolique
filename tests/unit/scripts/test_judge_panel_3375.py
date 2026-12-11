@@ -30,6 +30,7 @@ import asyncio
 import hashlib
 import json
 import random
+import shutil
 import sys
 from pathlib import Path
 
@@ -830,6 +831,282 @@ class TestTheReverifyRouteCallsNoJudge:
         assert not (out / "TABLE.before-reverify.md").exists()
 
 
+class TestADesignatedRenderingIsProvenByTheFingerprint:
+    """``--designated-pipeline-texts``: a rendering another renderer produced
+    is used where — and only where — it reproduces the recorded fingerprint
+    (#3968; #3932 re-rendered the non-argumentative notice)."""
+
+    #: What an earlier renderer printed after today's full-text section.
+    EARLIER_SUFFIX = "\n\nNotice d'un rendu anterieur."
+
+    def _pass(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        return world, self._source(tmp_path)
+
+    def _source(self, tmp_path, name="out"):
+        """The rows and table as the old rule left them, in ``<tmp>/<name>``."""
+        holder = TestTheReverifyRouteCallsNoJudge()
+        if name == "out":
+            return holder._pass_as_the_old_rule_left_it(tmp_path, True)
+        staging = tmp_path / f"_staging_{name}"
+        staging.mkdir()
+        built = holder._pass_as_the_old_rule_left_it(staging, True)
+        moved = tmp_path / name
+        shutil.move(str(built), str(moved))
+        staging.rmdir()
+        return moved
+
+    def _read(self, world, doc):
+        state = json.loads(
+            (world["states"] / f"state_full_{doc}.json").read_text(encoding="utf-8")
+        )
+        signature = json.loads(
+            (world["signatures"] / f"signature_{doc}.json").read_text(encoding="utf-8")
+        )
+        return state, signature
+
+    def _earlier_text(self, world, doc):
+        state, signature = self._read(world, doc)
+        state["state"]["act1_framing"] += self.EARLIER_SUFFIX
+        return jp.pipeline_text_from_state(state, signature)
+
+    def _todays_text(self, world, doc):
+        state, signature = self._read(world, doc)
+        return jp.pipeline_text_from_state(state, signature)
+
+    @staticmethod
+    def _fingerprint(text):
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def _judged(self, out, fingerprints):
+        meta_path = out / jp.META_FILENAME
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["pipeline_run"] = {"input_fingerprint": fingerprints}
+        _write_json(meta_path, meta)
+
+    def _fingerprints_of(self, world, earlier):
+        """The pass judged the EARLIER rendering on ``earlier``, today's on
+        the rest."""
+        return {
+            doc: self._fingerprint(
+                self._earlier_text(world, doc)
+                if doc in earlier
+                else self._todays_text(world, doc)
+            )
+            for doc in PANEL
+        }
+
+    def _designated(self, tmp_path, texts):
+        directory = tmp_path / "designated"
+        directory.mkdir()
+        for doc, text in texts.items():
+            # Bytes, as an operator dumps a rendering: no newline translation.
+            (directory / f"{doc}.txt").write_bytes(text.encode("utf-8"))
+        return directory
+
+    def _argv(self, world, out, destination, designated=None, extra=()):
+        argv = [
+            "--reverify",
+            "--reverify-output",
+            str(destination),
+            "--panel-file",
+            str(world["panel_file"]),
+            "--out-dir",
+            str(out),
+            "--states-dir",
+            str(world["states"]),
+            "--signatures-dir",
+            str(world["signatures"]),
+            "--zeroshot-dir",
+            str(world["zeroshots"]),
+        ]
+        if designated is not None:
+            argv += ["--designated-pipeline-texts", str(designated)]
+        return [*argv, *extra]
+
+    def _run(self, argv):
+        # No judge: a re-verification that reached one would raise here.
+        return asyncio.run(jp.run(argv, judge_call=None))
+
+    @staticmethod
+    def _bytes(out):
+        return {p.name: p.read_bytes() for p in out.iterdir() if p.is_file()}
+
+    def test_an_earlier_rendering_is_refused_today_and_proven_by_a_designated_text(
+        self, tmp_path
+    ):
+        world, source = self._pass(tmp_path)
+        self._judged(source, self._fingerprints_of(world, PANEL))
+        before = self._bytes(source)
+        destination = tmp_path / "verified"
+        # Today's renderer does not rebuild what this pass judged: refused,
+        # and the pass is never re-verified on today's text.
+        with pytest.raises(SystemExit) as refused:
+            self._run(self._argv(world, source, destination))
+        assert str(source) in str(refused.value)
+        assert f"{PANEL[0]} (fingerprint not reproduced by: rebuilt)" in str(
+            refused.value
+        )
+        assert not destination.exists()
+        assert self._bytes(source) == before
+        # The rendering the pass judged, designated: accepted, by fingerprint.
+        designated = self._designated(
+            tmp_path, {doc: self._earlier_text(world, doc) for doc in PANEL}
+        )
+        assert self._run(self._argv(world, source, destination, designated)) == 0
+        assert self._bytes(source) == before
+        meta = json.loads((destination / jp.META_FILENAME).read_text(encoding="utf-8"))
+        assert meta["reverification_input"]["pipeline_text_source"] == {
+            doc: jp.DESIGNATED_SOURCE for doc in PANEL
+        }
+        row = json.loads((destination / f"{PANEL[0]}.json").read_text(encoding="utf-8"))
+        assert row["state"] == "PIPELINE_SUPPLIES"
+        assert len(row["kept"]) == 1
+
+    def test_a_designated_text_is_used_only_where_it_reproduces_the_fingerprint(
+        self, tmp_path
+    ):
+        world, source = self._pass(tmp_path)
+        # Judged: the earlier rendering on the first document, today's on the
+        # other two. Designated: the earlier rendering on the first and the
+        # third, today's on the second.
+        self._judged(source, self._fingerprints_of(world, PANEL[:1]))
+        destination = tmp_path / "verified"
+        designated = self._designated(
+            tmp_path,
+            {
+                PANEL[0]: self._earlier_text(world, PANEL[0]),
+                PANEL[1]: self._todays_text(world, PANEL[1]),
+                PANEL[2]: self._earlier_text(world, PANEL[2]),
+            },
+        )
+        assert self._run(self._argv(world, source, destination, designated)) == 0
+        meta = json.loads((destination / jp.META_FILENAME).read_text(encoding="utf-8"))
+        # The third document was judged on today's rendering: the designated
+        # text does not reproduce it, and is not used for it. On the second
+        # the two renderings are the same text: the record says so.
+        assert meta["reverification_input"]["pipeline_text_source"] == {
+            PANEL[0]: jp.DESIGNATED_SOURCE,
+            PANEL[1]: jp.BOTH_SOURCES,
+            PANEL[2]: jp.REBUILT_SOURCE,
+        }
+
+    def test_a_document_no_text_reproduces_is_refused_and_named(self, tmp_path):
+        world, source = self._pass(tmp_path)
+        fingerprints = self._fingerprints_of(world, PANEL[:1])
+        # A third rendering, which neither side holds.
+        fingerprints[PANEL[0]] = hashlib.sha256(b"never rendered").hexdigest()
+        self._judged(source, fingerprints)
+        before = self._bytes(source)
+        destination = tmp_path / "verified"
+        designated = self._designated(
+            tmp_path, {doc: self._earlier_text(world, doc) for doc in PANEL}
+        )
+        with pytest.raises(SystemExit) as refused:
+            self._run(self._argv(world, source, destination, designated))
+        assert str(source) in str(refused.value)
+        assert f"{PANEL[0]} (fingerprint not reproduced by: designated, rebuilt)" in (
+            str(refused.value)
+        )
+        assert self._bytes(source) == before
+        # Nothing was left behind: no destination, no staging directory.
+        assert not destination.exists()
+        assert not [p for p in tmp_path.iterdir() if p.name.startswith(".verified")]
+
+    def test_a_missing_fingerprint_for_one_document_is_refused_by_name(self, tmp_path):
+        world, source = self._pass(tmp_path)
+        fingerprints = self._fingerprints_of(world, ())
+        del fingerprints[PANEL[1]]
+        self._judged(source, fingerprints)
+        with pytest.raises(SystemExit) as refused:
+            self._run(self._argv(world, source, tmp_path / "verified"))
+        assert f"{PANEL[1]} (no fingerprint recorded)" in str(refused.value)
+        assert not (tmp_path / "verified").exists()
+
+    def test_a_destination_inside_the_pass_is_refused_without_writes(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._source(tmp_path)
+        self._judged(source, self._fingerprints_of(world, ()))
+        before = {p.name for p in source.iterdir()}
+        with pytest.raises(SystemExit) as refused:
+            self._run(self._argv(world, source, source / "verified"))
+        assert "lies inside the pass" in str(refused.value)
+        assert {p.name for p in source.iterdir()} == before
+
+    def test_a_failed_write_leaves_no_destination(self, tmp_path, monkeypatch):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._source(tmp_path)
+        self._judged(source, self._fingerprints_of(world, ()))
+        real_write_text = Path.write_text
+
+        def failing_write_text(self, data, *args, **kwargs):
+            if self.name == "TABLE.md" and self.parent.name.startswith(".verified"):
+                raise OSError("disk full")
+            return real_write_text(self, data, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "write_text", failing_write_text)
+        destination = tmp_path / "verified"
+        with pytest.raises(OSError):
+            self._run(self._argv(world, source, destination))
+        assert not destination.exists()
+        assert not [p for p in tmp_path.iterdir() if p.name.startswith(".verified")]
+
+    def test_a_malformed_reverification_block_is_refused_without_writes(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._source(tmp_path)
+        self._judged(source, self._fingerprints_of(world, ()))
+        path = source / f"{PANEL[0]}.json"
+        row = json.loads(path.read_text(encoding="utf-8"))
+        row["reverification"] = ["not", "an", "object"]
+        path.write_text(json.dumps(row), encoding="utf-8")
+        before = self._bytes(source)
+        with pytest.raises(SystemExit) as refused:
+            self._run(self._argv(world, source, tmp_path / "verified"))
+        assert f"row {PANEL[0]}" in str(refused.value)
+        assert self._bytes(source) == before
+        assert not (tmp_path / "verified").exists()
+
+    def test_compare_with_writes_the_stability_report_into_the_destination(
+        self, tmp_path
+    ):
+        world, source = self._pass(tmp_path)
+        self._judged(source, self._fingerprints_of(world, ()))
+        other = self._source(tmp_path, name="other")
+        self._judged(other, self._fingerprints_of(world, ()))
+        before = self._bytes(source)
+        destination = tmp_path / "verified"
+        assert (
+            self._run(
+                self._argv(
+                    world, source, destination, extra=["--compare-with", str(other)]
+                )
+            )
+            == 0
+        )
+        report = json.loads(
+            (destination / "STABILITY.json").read_text(encoding="utf-8")
+        )
+        assert report["name_a"] == "verified"
+        assert report["name_b"] == "other"
+        assert (destination / "STABILITY.md").exists()
+        # The input pass is never written to: the report is the destination's.
+        assert self._bytes(source) == before
+        assert not (other / "STABILITY.md").exists()
+
+    def test_a_designated_directory_that_is_not_one_is_refused_before_any_work(
+        self, tmp_path
+    ):
+        world, source = self._pass(tmp_path)
+        self._judged(source, self._fingerprints_of(world, ()))
+        before = self._bytes(source)
+        with pytest.raises(SystemExit):
+            self._run(
+                self._argv(world, source, tmp_path / "verified", tmp_path / "absent")
+            )
+        assert self._bytes(source) == before
+        assert not (tmp_path / "verified").exists()
+
+
 class TestPanelTexts:
     """The three texts a re-verification reads, and what it refuses."""
 
@@ -865,6 +1142,35 @@ class TestPanelTexts:
             jp.panel_texts(
                 list(PANEL), world["states"], world["signatures"], world["zeroshots"]
             )
+
+    def test_a_failed_zero_shot_request_is_refused_as_such(self, tmp_path):
+        # #3968 — the arm's own record says the request did not succeed
+        # (run_zeroshot_arm writes ``status_code`` and no answer): a wrong arm
+        # output, named as the failure it is.
+        world = make_world(tmp_path)
+        _write_json(
+            world["zeroshots"] / f"{PANEL[1]}.json",
+            {"status_code": 503, "error_body_head": "upstream unavailable"},
+        )
+        with pytest.raises(SystemExit, match="zero-shot request failed: HTTP 503"):
+            jp.panel_texts(
+                list(PANEL), world["states"], world["signatures"], world["zeroshots"]
+            )
+
+    def test_a_zero_shot_record_that_says_it_succeeded_is_read(self, tmp_path):
+        # Control for the witness above: the status of a request that
+        # succeeded is not a failure.
+        world = make_world(tmp_path)
+        record = json.loads(
+            (world["zeroshots"] / f"{PANEL[1]}.json").read_text(encoding="utf-8")
+        )
+        record["status_code"] = 200
+        record["finish_reason"] = "stop"
+        _write_json(world["zeroshots"] / f"{PANEL[1]}.json", record)
+        texts = jp.panel_texts(
+            list(PANEL), world["states"], world["signatures"], world["zeroshots"]
+        )
+        assert texts[PANEL[1]][1] == ZEROSHOT_TEXT
 
     def test_a_document_without_an_arm_output_is_refused(self, tmp_path):
         world = make_world(tmp_path)

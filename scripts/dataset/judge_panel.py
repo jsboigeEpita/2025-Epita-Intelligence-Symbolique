@@ -62,7 +62,9 @@ import hashlib
 import json
 import os
 import random
+import shutil
 import sys
+import tempfile
 import time
 from collections import Counter
 from pathlib import Path
@@ -2659,6 +2661,14 @@ def panel_texts(
         signature_path = signatures_dir / f"signature_{doc_id}.json"
         signature = load_json(signature_path) if signature_path.exists() else {}
         zeroshot = load_json(zs_path)
+        # #3968 — a zero-shot arm that FAILED is a wrong arm output, not an
+        # empty one: the record says the request did not succeed. The live
+        # path refuses the same shape (no answer, HTTP failure), so the
+        # re-verification refuses it too rather than re-reading a failed arm.
+        status_code = zeroshot.get("status_code")
+        if status_code is not None and status_code != 200:
+            missing.append(f"{doc_id} (zero-shot request failed: HTTP {status_code})")
+            continue
         if not str(zeroshot.get("answer") or "").strip():
             missing.append(f"{doc_id} (no zero-shot answer)")
             continue
@@ -2709,7 +2719,17 @@ def reverify_rows(
         )
         reported = str(parsed.get("state") or "").strip()
         state = derive_state(kept, reported) if reported in STATES else "UNPARSED"
-        previous = row.get("reverification") or {}
+        previous = row.get("reverification")
+        if previous is None:
+            previous = {}
+        elif not isinstance(previous, dict):
+            # A block that is not an object carries no before values: the
+            # run's own first values would be lost, and the second run would
+            # record the first run's results as the original ones. Refused.
+            raise SystemExit(
+                f"row {doc_id}: `reverification` is not an object — the before "
+                "values of this row cannot be read, so it is not re-verified"
+            )
         row["reverification"] = {
             "rule": REVERIFY_RULE,
             "kept_before": previous.get("kept_before", len(row.get("kept") or [])),
@@ -2730,16 +2750,60 @@ def reverify_rows(
     return list(rows)
 
 
+#: The sources a proven pipeline text can come from (#3968). The
+#: fingerprint decides, never the name: a text is used only when its SHA-256
+#: equals the pass's recorded one. ``both`` is recorded when the designated
+#: and the rebuilt text are the same text for a document.
+DESIGNATED_SOURCE = "designated"
+REBUILT_SOURCE = "rebuilt"
+BOTH_SOURCES = "both"
+
+
+def load_designated_texts(directory: Path, doc_ids: Sequence[str]) -> Dict[str, str]:
+    """``{doc_id: text}`` read from ``<directory>/<doc_id>.txt``.
+
+    A designated text is one a renderer other than this checkout's produced:
+    #3932 re-rendered the non-argumentative notice, and measured on
+    2026-12-11, 24 of the 43 recorded passes of c23b, c24 and c25 judged a
+    text today's renderer does not rebuild. The bytes are read as bytes and
+    decoded — a newline translation would change the very bytes the
+    fingerprint is taken over.
+    """
+    texts: Dict[str, str] = {}
+    for doc_id in doc_ids:
+        path = directory / f"{doc_id}.txt"
+        if path.exists():
+            texts[doc_id] = path.read_bytes().decode("utf-8")
+    return texts
+
+
 def reverify(
     out_dir: Path,
     texts: Mapping[str, Tuple[str, str, str]],
     panel: Optional[Sequence[str]] = None,
     *,
     destination: Path,
+    designated: Optional[Mapping[str, str]] = None,
+    compare_with: Optional[Path] = None,
 ) -> Tuple[List[Dict[str, Any]], str]:
-    """Reverify stored answers into a new directory, leaving the pass untouched."""
+    """Reverify stored answers into a new directory, leaving the pass untouched.
+
+    The judged pipeline text is PROVEN before anything is written. The text
+    this checkout rebuilds is used only when its SHA-256 equals the pass's
+    recorded fingerprint; a designated text (another renderer — #3932 and
+    before) is used when IT equals it. A document neither reproduces is
+    refused, and the refusal names the pass: no pass is ever re-verified on
+    today's text.
+
+    Nothing is written before every check passes, and what is written lands
+    in one go: the destination appears whole or not at all.
+    """
     if destination.exists():
-        raise SystemExit(f"destination already exists: {destination}")
+        raise SystemExit(f"{out_dir}: the destination already exists: {destination}")
+    if destination.resolve().is_relative_to(out_dir.resolve()):
+        raise SystemExit(
+            f"{out_dir}: the destination lies inside the pass: {destination}"
+        )
     rows = load_rows(out_dir, panel)
     table_path = out_dir / "TABLE.md"
     preserved = out_dir / "TABLE.before-reverify.md"
@@ -2761,20 +2825,58 @@ def reverify(
         )[0]
         meta = {}
     if meta.get("consensus_of"):
-        raise SystemExit("a consensus cannot be reverified; reverify its passes")
+        raise SystemExit(
+            f"{out_dir}: a consensus cannot be reverified; reverify its passes"
+        )
     fingerprints = (meta.get("pipeline_run") or {}).get("input_fingerprint")
     if not isinstance(fingerprints, dict):
-        raise SystemExit("the pass has no pipeline input fingerprint")
+        raise SystemExit(f"{out_dir}: the pass has no pipeline input fingerprint")
+    # The proof, document by document. The designated text is tried first
+    # when there is one, the rebuilt text then; the source is recorded, so a
+    # reader knows which rendering each pass judged — and ``both`` when the
+    # two renderings are the same text for a document.
+    proven: Dict[str, Tuple[str, str, str]] = {}
+    sources: Dict[str, str] = {}
+    unproven: List[str] = []
     for row in rows:
         doc_id = row["opaque_id"]
         expected = fingerprints.get(doc_id)
-        actual = hashlib.sha256(texts[doc_id][0].encode("utf-8")).hexdigest()
-        if not expected or expected != actual:
-            raise SystemExit(
-                f"pipeline input fingerprint missing or mismatched: {doc_id}"
-            )
-    rows = reverify_rows(rows, texts)
+        candidates: List[Tuple[str, str]] = []
+        if designated is not None and doc_id in designated:
+            candidates.append((DESIGNATED_SOURCE, designated[doc_id]))
+        candidates.append((REBUILT_SOURCE, texts[doc_id][0]))
+        chosen: Optional[Tuple[str, str]] = None
+        reproduced: List[str] = []
+        for source, text in candidates:
+            if (
+                expected
+                and hashlib.sha256(text.encode("utf-8")).hexdigest() == expected
+            ):
+                reproduced.append(source)
+                if chosen is None:
+                    chosen = (source, text)
+        if chosen is None:
+            if not expected:
+                unproven.append(f"{doc_id} (no fingerprint recorded)")
+            else:
+                unproven.append(
+                    f"{doc_id} (fingerprint not reproduced by: "
+                    f"{', '.join(source for source, _ in candidates)})"
+                )
+            continue
+        sources[doc_id] = BOTH_SOURCES if len(reproduced) > 1 else reproduced[0]
+        proven[doc_id] = (chosen[1], texts[doc_id][1], texts[doc_id][2])
+    if unproven:
+        raise SystemExit(
+            f"{out_dir}: REFUSED — the pipeline text this pass judged cannot be "
+            f"proven for {len(unproven)} document(s): {'; '.join(unproven)}. "
+            "A designated rendering (--designated-pipeline-texts) is used only "
+            "when it reproduces the recorded fingerprint; a pass is never "
+            "re-verified on today's text."
+        )
+    rows = reverify_rows(rows, proven)
     meta["reverified_rule"] = REVERIFY_RULE
+    meta["reverification_input"] = {"pipeline_text_source": sources}
     table = render_table(rows, meta, recorded_header=recorded_header)
     outputs = {
         f"{row['opaque_id']}.json": json.dumps(row, ensure_ascii=False, indent=1)
@@ -2786,10 +2888,39 @@ def reverify(
         outputs["TABLE.before-reverify.md"] = preserved.read_text(encoding="utf-8")
     elif table_path.exists():
         outputs["TABLE.before-reverify.md"] = table_path.read_text(encoding="utf-8")
-    destination.mkdir(parents=True, exist_ok=False)
-    for name, content in outputs.items():
-        (destination / name).write_text(content, encoding="utf-8")
+    if compare_with is not None:
+        outputs.update(
+            stability_outputs(
+                destination.name,
+                rows,
+                compare_with.name,
+                load_rows(compare_with, panel),
+            )
+        )
+    _publish(destination, outputs)
     return rows, table
+
+
+def _publish(destination: Path, outputs: Mapping[str, str]) -> None:
+    """Write ``outputs`` into ``destination``, whole or not at all.
+
+    The directory is built beside the destination and moved onto it in one
+    step: a write that fails leaves no half-written destination for a later
+    reader to mistake for a complete re-verification.
+    """
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    staging = Path(
+        tempfile.mkdtemp(
+            prefix=f".{destination.name}.reverify-", dir=destination.parent
+        )
+    )
+    try:
+        for name, content in outputs.items():
+            (staging / name).write_text(content, encoding="utf-8")
+        os.rename(staging, destination)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
 
 
 def _item_anchor(item: Dict[str, Any]) -> str:
@@ -2921,30 +3052,38 @@ def render_stability(report: Sequence[Dict[str, Any]], name_a: str, name_b: str)
     return "\n".join(lines)
 
 
+def stability_outputs(
+    name_a: str,
+    rows: Sequence[Dict[str, Any]],
+    name_b: str,
+    other_rows: Sequence[Dict[str, Any]],
+) -> Dict[str, str]:
+    """The stability report of two sets of rows, as files to write.
+
+    #3543 — the same report as data: the condition-2 reader consumes states,
+    not markdown. STABILITY.md is byte-identical to before.
+    """
+    report = compare_passes(rows, other_rows)
+    return {
+        "STABILITY.md": render_stability(report, name_a, name_b),
+        "STABILITY.json": json.dumps(
+            {"name_a": name_a, "name_b": name_b, "report": report},
+            ensure_ascii=False,
+            indent=1,
+        ),
+    }
+
+
 def _write_stability(
     out_dir: Path,
     rows: Sequence[Dict[str, Any]],
     other_dir: Path,
     panel: Optional[Sequence[str]],
 ) -> None:
-    report = compare_passes(rows, load_rows(other_dir, panel))
-    (out_dir / "STABILITY.md").write_text(
-        render_stability(report, out_dir.name, other_dir.name), encoding="utf-8"
-    )
-    # #3543 — the same report as data: the condition-2 reader consumes
-    # states, not markdown. STABILITY.md is byte-identical to before.
-    (out_dir / "STABILITY.json").write_text(
-        json.dumps(
-            {
-                "name_a": out_dir.name,
-                "name_b": other_dir.name,
-                "report": report,
-            },
-            ensure_ascii=False,
-            indent=1,
-        ),
-        encoding="utf-8",
-    )
+    for name, content in stability_outputs(
+        out_dir.name, rows, other_dir.name, load_rows(other_dir, panel)
+    ).items():
+        (out_dir / name).write_text(content, encoding="utf-8")
     print(f"stability written: {out_dir / 'STABILITY.md'}", flush=True)
 
 
@@ -3465,8 +3604,10 @@ async def run(
         "--reverify",
         action="store_true",
         help="#3968: re-run the citation rule on stored answers without a judge "
-        "call, writing a new --reverify-output directory. The reconstructed "
-        "pipeline texts must match the input pass's recorded fingerprints.",
+        "call, writing a new --reverify-output directory. The pipeline text "
+        "each document was judged on must be proven by the pass's recorded "
+        "fingerprint — the rebuilt one, or a designated rendering "
+        "(--designated-pipeline-texts) that reproduces it.",
     )
     parser.add_argument(
         "--reverify-output",
@@ -3475,12 +3616,23 @@ async def run(
         help="new destination for --reverify; the input pass is never modified",
     )
     parser.add_argument(
+        "--designated-pipeline-texts",
+        type=Path,
+        default=None,
+        help="#3968: a directory of <opaque_id>.txt files holding a pipeline "
+        "text as another renderer produced it (#3932 re-rendered the "
+        "non-argumentative notice). A designated text is used only when its "
+        "SHA-256 equals the pass's recorded fingerprint; a document neither "
+        "reproduces is refused.",
+    )
+    parser.add_argument(
         "--compare-with",
         type=Path,
         default=None,
         help="#3417, with --rerender or --consensus: a second pass's (or "
         "consensus's) out-dir; writes STABILITY.md in --out-dir (items both "
-        "kept, per document)",
+        "kept, per document). With --reverify the report is written in the "
+        "--reverify-output directory, the input pass is never touched",
     )
     args = parser.parse_args(argv)
 
@@ -3508,8 +3660,13 @@ async def run(
             # and the corpus decrypted in memory.
             if args.reverify_output is None:
                 parser.error("--reverify requires a new --reverify-output directory")
-            if args.compare_with is not None:
-                parser.error("--compare-with is not supported with --reverify")
+            if args.designated_pipeline_texts is not None and not (
+                args.designated_pipeline_texts.is_dir()
+            ):
+                parser.error(
+                    "--designated-pipeline-texts is not a directory: "
+                    f"{args.designated_pipeline_texts}"
+                )
             stored = load_rows(args.out_dir, panel)
             doc_ids = [str(row.get("opaque_id") or "") for row in stored]
             texts = panel_texts(
@@ -3519,8 +3676,18 @@ async def run(
                 args.zeroshot_dir,
                 document_loader=document_loader,
             )
+            designated = (
+                load_designated_texts(args.designated_pipeline_texts, doc_ids)
+                if args.designated_pipeline_texts is not None
+                else None
+            )
             rows, _table = reverify(
-                args.out_dir, texts, doc_ids, destination=args.reverify_output
+                args.out_dir,
+                texts,
+                doc_ids,
+                destination=args.reverify_output,
+                designated=designated,
+                compare_with=args.compare_with,
             )
             print(
                 f"rows re-verified under #{REVERIFY_RULE}: "
@@ -3533,7 +3700,10 @@ async def run(
         else:
             rows, _table = build_consensus(args.consensus, args.out_dir, panel)
             print(f"consensus written: {args.out_dir / 'TABLE.md'}", flush=True)
-        if args.compare_with is not None:
+        # #3968 — a re-verification carries its stability report into the
+        # destination (``reverify`` wrote it there): the input pass is never
+        # written to, not even by a report about it.
+        if args.compare_with is not None and not args.reverify:
             _write_stability(args.out_dir, rows, args.compare_with, panel)
         return 0
     if args.compare_with is not None:
