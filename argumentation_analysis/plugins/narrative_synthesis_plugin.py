@@ -132,7 +132,13 @@ def build_narrative(state: Any) -> str:
         )
         retraction_chain = getattr(state, "jtms_retraction_chain", [])
         if retraction_chain:
-            cascade_count = sum(len(r.get("cascaded", [])) for r in retraction_chain)
+            # The engine's contradiction sentinel is bookkeeping, not a claim.
+            cascade_count = sum(
+                1
+                for r in retraction_chain
+                for belief in r.get("cascaded", [])
+                if belief != "_CONTRADICTION_"
+            )
             jtms_text += (
                 f" {len(retraction_chain)} retraction(s) en cascade ont ete observee(s), "
                 f"affectant {cascade_count} croyance(s) dependante(s)."

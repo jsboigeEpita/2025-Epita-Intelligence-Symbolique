@@ -259,6 +259,15 @@ class TestJtmsChainIsDerived:
         assert "b_downstream" in line
         assert "reason=directly set to False" in line
 
+    def test_bookkeeping_is_not_rendered_as_a_cascaded_belief(self):
+        chain = self._chain()
+        chain[0]["cascaded"].append("_CONTRADICTION_")
+        state = SimpleNamespace(jtms_retraction_chain=chain)
+        line = _briefing_lines(state, "jtms_retraction_chain")[0]
+        assert "b_downstream" in line
+        assert "_CONTRADICTION_" not in line
+        assert "_CONTRADICTION_" in chain[0]["cascaded"]
+
     def test_the_line_is_labelled_derived_from_fallacies(self):
         state = SimpleNamespace(jtms_retraction_chain=self._chain())
         line = _briefing_lines(state, "jtms_retraction_chain")[0]

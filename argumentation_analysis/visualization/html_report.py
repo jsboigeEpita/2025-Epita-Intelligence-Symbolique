@@ -235,7 +235,7 @@ tr:hover { background: rgba(88,166,255,0.05); }
       {% for belief in cascade.get('retracted', []) %}
         <br><span class="badge badge-red">retracted: {{ belief }}</span>
       {% endfor %}
-      {% for belief in cascade.get('cascaded', []) %}
+      {% for belief in cascade.get('cascaded', []) if belief != '_CONTRADICTION_' %}
         <br><span class="badge badge-orange">cascaded: {{ belief }}</span>
       {% endfor %}
     </div>
