@@ -1748,7 +1748,8 @@ class FallacyWorkflowPlugin:
         guarded_instruction = _document_caveat_instruction() if _statements else ""
 
         # #3428 — the document's frame around the unit, verbatim: the
-        # sentence before, the sentence after, and the passage a paraphrase
+        # whole sentences before it (up to the frame's cap — #3741), the
+        # sentence after, and the passage a paraphrase
         # restates. Same rule as the statements: with no part both the block
         # and the frame instruction are empty strings, and every prompt this
         # function emits is byte-identical to the pre-#3428 path.
@@ -2646,8 +2647,9 @@ class FallacyWorkflowPlugin:
         either way.
 
         #3428 — ``document_frame`` carries the document's frame AROUND the
-        unit (``first_reading.document_frame_for_unit``: the sentence
-        before, the sentence after, and the verbatim passage a paraphrase
+        unit (``first_reading.document_frame_for_unit``: the whole
+        sentences before the unit, up to the frame's cap (#3741), the
+        sentence after, and the verbatim passage a paraphrase
         restates). It is evidence, never a verdict: the descent reads it
         with the unit and judges the claim as stated — its modality, a
         conditional frame, irony, a pronoun's antecedent. Empty or None

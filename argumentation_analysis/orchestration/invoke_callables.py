@@ -10392,7 +10392,8 @@ def _document_frame_for_unit(
     modality). This wrapper reads the unit's PROVENANCE — offset AND
     ``source_quote``, the verbatim passage a paraphrase restates — and
     hands ``first_reading.document_frame_for_unit`` the local cut: the
-    sentence before, the sentence after, the verbatim quote. Deterministic
+    sentences before it (whole ones, up to the frame's cap — #3741), the
+    sentence after, the verbatim quote. Deterministic
     and local, no second call (#3428 anti-pendulum).
 
     No state, no provenance, no offset ⇒ ``{}``, and the descent then emits
@@ -10498,7 +10499,8 @@ async def _walk_single_fallacy_unit(
     prompt byte-identical to the pre-#3416 path.
 
     #3428 — ``document_frame`` carries the document's frame AROUND the unit
-    (the sentence before, the sentence after, and the verbatim passage a
+    (the whole sentences before the unit, up to the frame's cap (#3741),
+    the sentence after, and the verbatim passage a
     paraphrase restates, from the unit's provenance). The descent reads it
     with the unit and judges the claim AS STATED — its modality, a
     conditional frame, irony, a pronoun's antecedent. Same rule as the
@@ -10953,7 +10955,8 @@ async def _invoke_hierarchical_fallacy_per_argument(
             # [], and the prompt stays the pre-#3416 one.
             # #3428 — the document's frame AROUND the unit rides the same
             # walk, from the same provenance (offset + source_quote): the
-            # sentence before, the sentence after, the verbatim passage a
+            # whole sentences before the unit (up to the cap — #3741), the
+            # sentence after, the verbatim passage a
             # paraphrase restates. No offset ⇒ {}, pre-#3428 prompt.
             # #3747 — and the unit's stated author rides the same walk, from
             # the same provenance: the extraction's reading of whose move
@@ -17019,7 +17022,8 @@ def _coverage_document_frame(item: Any, state: Any) -> Any:
     """#3492 ask 5 — the #3428 frame around the PASSAGE the review named.
 
     The walk reads the unit's provenance (offset, the verbatim passage a
-    paraphrase restates) and gets the sentence before and after, so the
+    paraphrase restates) and gets the whole sentences before the passage
+    (up to the frame's cap — #3741) and the sentence after, so the
     descent judges the passage AS STATED. ``None`` when the passage maps to no
     unit: the pre-#3428 prompt, byte for byte, rather than a frame guessed
     around a passage the run cannot place.
