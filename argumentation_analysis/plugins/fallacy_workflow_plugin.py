@@ -15,6 +15,7 @@ import csv
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from typing import Awaitable, Callable, Annotated, Any, Dict, List, Optional, Set, Tuple
@@ -506,6 +507,42 @@ def _stated_author_block(parts: Dict[str, str]) -> str:
 def _stated_author_instruction(parts: Dict[str, str]) -> str:
     """#3747 — the stated author's instruction, only when the author rides."""
     return _STATED_AUTHOR_INSTRUCTION if parts.get("stated_author") else ""
+
+
+#: #3961 — the unit's own trailing ``[quote: "…"]``. The state writer stores
+#: every extracted unit as ``{text} [quote: "{quote[:100]}"]``
+#: (``orchestration/state_writers.py``): the tail is the pipeline's own copy
+#: of the document's words at that place — the same words the frame already
+#: hands over as « the document's own words where this unit was extracted ».
+#: Measured on cycle 25: 21 records store ``reported`` on a unit whose
+#: extraction states ``speaker``; read by eye against their documents, the
+#: extractor is right on 20, and on 9 of them the stored justification reads
+#: the tail as words quoted from a third party. Appended to the three
+#: per-unit asks (leaf, navigation, one-shot) ONLY when the unit's stored
+#: text ends on the notation: the document pass and the anchored units,
+#: which carry none, keep their prompts byte for byte (#3416/#3428/#3557/
+#: #3747 rule). It states the notation and nothing about the author: #3747's
+#: stated author is the other half, and neither forces the other.
+_QUOTE_TAIL_INSTRUCTION = (
+    'THE UNIT\'S [quote: "…"] TAIL — a bracketed [quote: "…"] at the end '
+    "of the unit is the extraction pass's copy of the document's own words "
+    "at that place, not a quotation by another party.\n"
+)
+
+#: The writer's tail, at the very end of the stored unit. The first 100
+#: characters of the document's quote land RAW between the marks (no escape),
+#: so the match runs from the notation's opening to the LAST ``"]`` of the
+#: text — and the tail must end it: a bracketed quote in the middle is not
+#: this notation.
+_QUOTE_TAIL_RE = re.compile(r'\[quote: ".*"\]\s*$', re.DOTALL)
+
+
+def _quote_tail_instruction(unit_text: Any) -> str:
+    """#3961 — the notation's sentence, only when the stored unit carries
+    the writer's ``[quote: "…"]`` tail."""
+    return (
+        _QUOTE_TAIL_INSTRUCTION if _QUOTE_TAIL_RE.search(str(unit_text or "")) else ""
+    )
 
 
 def _pool_widenet_answers(
@@ -1759,8 +1796,14 @@ class FallacyWorkflowPlugin:
         _frame = _document_frame_parts(document_frame)
         _verbatim = _document_frame_block(_frame)
         frame_block = _verbatim + _stated_author_block(_frame)
-        frame_instruction = (_frame_instruction(_frame) if _verbatim else "") + (
-            _stated_author_instruction(_frame)
+        # #3961 — the unit's own [quote: "…"] tail, when the stored text
+        # carries it: the extraction's copy of the document's words, not a
+        # third party's quotation. Gate on the unit text, never the window:
+        # the notation belongs to the unit the extraction stored.
+        frame_instruction = (
+            (_frame_instruction(_frame) if _verbatim else "")
+            + _stated_author_instruction(_frame)
+            + _quote_tail_instruction(source_text)
         )
 
         # FB-30 (#1107): no depth cap — the LLM descends until it reaches a
@@ -3115,8 +3158,12 @@ class FallacyWorkflowPlugin:
         # block and instruction ride when an author was stated, and nothing
         # moves otherwise.
         frame_block = _verbatim + _stated_author_block(_frame)
-        frame_instruction = (_frame_instruction(_frame) if _verbatim else "") + (
-            _stated_author_instruction(_frame)
+        # #3961 — same composition as the descent's: the unit's own
+        # [quote: "…"] tail, when the stored text carries it.
+        frame_instruction = (
+            (_frame_instruction(_frame) if _verbatim else "")
+            + _stated_author_instruction(_frame)
+            + _quote_tail_instruction(argument_text)
         )
         document_json_key = (
             ', "document_statement": "the document\'s own words that refute '
