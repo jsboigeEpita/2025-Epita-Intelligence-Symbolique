@@ -27,6 +27,7 @@ No network, no dataset, no key: every call goes through the injected
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import random
 import sys
@@ -434,6 +435,448 @@ class TestCitations:
         )
         assert kept == []
         assert dropped[0]["reason"] == "unknown_code"
+
+    # --- #3968: a verbatim quote filed under the WRONG text ----------------
+    #
+    # The witness is the recorded shape, not an invented one: on c25 the
+    # judge l6 filed an exact sentence of the ANALYSIS in the optional
+    # ``reading_quote`` of an S item (22 of 111 S items; z2 0 of 146, mf 0 of
+    # 254). The words exist, one field over, so the old rule called them
+    # fabricated and threw away the surplus with its evidence.
+
+    def test_a_verbatim_analysis_quote_in_the_reading_field_keeps_the_item(self):
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "l'accepte dans la semantique preferee",
+                    "reading_quote": "Le graphe rejette la these alpha",
+                    "note": "convergence nommee, extrait mal range",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert dropped == []
+        assert len(kept) == 1
+        assert kept[0]["code"] == "S3"
+        # The misfiled side is DISCARDED, not published as the reading's
+        # words: the record cannot say the zero-shot wrote the analysis.
+        assert kept[0]["zeroshot_quote"] == ""
+        assert kept[0]["misplaced_sides"] == [
+            {
+                "side": "zeroshot",
+                "found_in": "pipeline",
+                "reason": jp.MISPLACED_QUOTE_SIDE,
+            }
+        ]
+
+    def test_a_quote_found_in_no_text_still_drops_the_item(self):
+        """The relaxation is about a MISFILED quote, never an invented one."""
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "l'accepte dans la semantique preferee",
+                    "reading_quote": "une phrase qui n'existe dans aucun des trois",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert kept == []
+        assert dropped[0]["reason"] == "quote_not_in_zeroshot_text"
+
+    def test_a_misplaced_quote_does_not_save_a_failing_required_side(self):
+        """The item is kept only when its REQUIRED evidence verifies."""
+        kept, dropped = jp.validate_items(
+            [
+                {
+                    "code": "S3",
+                    "analysis_quote": "un argument que rien ne porte",
+                    "reading_quote": "Le graphe rejette la these alpha",
+                }
+            ],
+            PIPELINE_TEXT,
+            ZEROSHOT_TEXT,
+            DOCUMENT_TEXT,
+        )
+        assert kept == []
+        assert dropped[0]["reason"] == "quote_not_in_pipeline_text"
+
+    def test_the_table_counts_the_discarded_sides_beside_the_drops(self):
+        rows = [
+            {
+                "opaque_id": "aaaa1111",
+                "positions": {"pipeline": 1, "zeroshot": 2},
+                "state": "PIPELINE_SUPPLIES",
+                "reported_state": "PIPELINE_SUPPLIES",
+                "kept": [
+                    {
+                        "code": "S3",
+                        "severity": None,
+                        "on_central_thesis": False,
+                        "pipeline_quote": "l'accepte dans la semantique preferee",
+                        "zeroshot_quote": "",
+                        "document_quote": "",
+                        "misplaced_sides": [
+                            {
+                                "side": "zeroshot",
+                                "found_in": "pipeline",
+                                "reason": jp.MISPLACED_QUOTE_SIDE,
+                            }
+                        ],
+                        "note": "",
+                    }
+                ],
+                "dropped": [],
+                "style_notes": [],
+                "conclusion": "",
+                "costs": {},
+            }
+        ]
+        table = jp.render_table(
+            rows,
+            {
+                "judge_model": "claude-sonnet-5-5",
+                "judge_family": "anthropic",
+                "pipeline_model": "gpt-5.6-luna",
+                "pipeline_family": "openai",
+                "seed": SEED,
+                "judge_temperature": None,
+                "command": "cmd",
+            },
+        )
+        assert "**1** citation(s) verbatim" in table
+        assert "reading_quote" not in table  # no internal field name leaks
+        assert "misplaced_quote_side" in table
+
+
+class TestReverify3968:
+    """The free route a rule change takes over recorded passes.
+
+    A stored row carries its own ``answer``, so the citation rule can be run
+    again on it: no call, no new series, and the before/after is written on
+    the row instead of claimed in prose.
+    """
+
+    _TEXTS = {"aaaa1111": (PIPELINE_TEXT, ZEROSHOT_TEXT, DOCUMENT_TEXT)}
+
+    def _stored_row(self, answer, state="PARITY"):
+        """What the OLD rule left: the item dropped as fabricated."""
+        return {
+            "opaque_id": "aaaa1111",
+            "positions": {"pipeline": 1, "zeroshot": 2},
+            "state": state,
+            "reported_state": "PIPELINE_SUPPLIES",
+            "kept": [],
+            "dropped": [
+                {"index": 0, "code": "S3", "reason": "quote_not_in_zeroshot_text"}
+            ],
+            "style_notes": [],
+            "conclusion": "",
+            "answer": answer,
+        }
+
+    def test_a_stored_row_is_reverified_from_its_own_answer(self):
+        row = self._stored_row(
+            _answer(
+                items=[
+                    {
+                        "code": "S3",
+                        "analysis_quote": "l'accepte dans la semantique preferee",
+                        "reading_quote": "Le graphe rejette la these alpha",
+                    }
+                ]
+            )
+        )
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert len(rewritten["kept"]) == 1
+        assert rewritten["dropped"] == []
+        assert rewritten["state"] == "PIPELINE_SUPPLIES"
+        assert rewritten["reverification"] == {
+            "rule": "3968",
+            "kept_before": 0,
+            "kept_after": 1,
+            "dropped_before": 1,
+            "dropped_after": 0,
+            "misplaced_sides": 1,
+            "state_before": "PARITY",
+            "state_after": "PIPELINE_SUPPLIES",
+        }
+
+    def test_second_reverification_preserves_original_before_values(self):
+        row = self._stored_row(
+            _answer(items=[{"code": "S3", "analysis_quote": PIPELINE_TEXT}])
+        )
+        jp.reverify_rows([row], self._TEXTS)
+        first = dict(row["reverification"])
+        jp.reverify_rows([row], self._TEXTS)
+        assert row["reverification"] == first
+        assert first["kept_before"] == 0
+        assert first["dropped_before"] == 1
+        assert first["state_before"] == "PARITY"
+
+    def test_a_refused_row_is_left_exactly_as_it_was(self):
+        """A row refused for the model that served it has no verified items."""
+        row = {
+            "opaque_id": "aaaa1111",
+            "state": "UNPARSED",
+            "kept": [],
+            "dropped": [
+                {"index": None, "code": None, "reason": "served_by_other_family"}
+            ],
+            "answer": _answer(items=[{"code": "S1", "analysis_quote": PIPELINE_TEXT}]),
+        }
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert "reverification" not in rewritten
+        assert rewritten["state"] == "UNPARSED"
+        assert rewritten["kept"] == []
+
+    def test_an_invented_quote_is_still_dropped_on_reverification(self):
+        """The control: the free route is the same rule, not a looser one."""
+        row = self._stored_row(
+            _answer(
+                items=[
+                    {
+                        "code": "S3",
+                        "analysis_quote": "l'accepte dans la semantique preferee",
+                        "reading_quote": "une phrase qui n'existe dans aucun des trois",
+                    }
+                ]
+            ),
+            state="PARITY",
+        )
+        (rewritten,) = jp.reverify_rows([row], self._TEXTS)
+        assert rewritten["kept"] == []
+        assert rewritten["dropped"][0]["reason"] == "quote_not_in_zeroshot_text"
+        assert rewritten["state"] == "PARITY"
+
+
+class TestTheReverifyRouteCallsNoJudge:
+    """``judge_panel.py --reverify`` end to end, on the recorded shape."""
+
+    _MISFILED = {
+        "code": "S3",
+        "analysis_quote": "l'accepte dans la semantique preferee",
+        "reading_quote": "Le graphe rejette la these alpha",
+    }
+
+    def _pass_as_the_old_rule_left_it(self, tmp_path, with_meta):
+        """Rows and table as the pass wrote them: the item dropped as
+        fabricated, and — for a pass from before #3417 — no meta beside them."""
+        out = tmp_path / "out"
+        out.mkdir()
+        for doc in PANEL:
+            row = {
+                "opaque_id": doc,
+                "positions": jp.positions(doc, SEED),
+                "state": "PARITY",
+                "reported_state": "PIPELINE_SUPPLIES",
+                "kept": [],
+                "dropped": [
+                    {"index": 0, "code": "S3", "reason": "quote_not_in_zeroshot_text"}
+                ],
+                "style_notes": [],
+                "conclusion": "",
+                "costs": {"pipeline": 0.01, "zeroshot": 0.001},
+                "answer": _answer(items=[self._MISFILED]),
+            }
+            (out / f"{doc}.json").write_text(json.dumps(row), encoding="utf-8")
+        (out / "TABLE.md").write_text(
+            "# Table de verdicts — juge à l'aveugle (#3375)\n\n"
+            "- Juge : `claude-sonnet-5-5` (famille `anthropic`)\n"
+            "- Commande : `recorded`\n\n## Par document\n\nold body\n",
+            encoding="utf-8",
+        )
+        if with_meta:
+            _write_json(
+                out / jp.META_FILENAME,
+                {
+                    "judge_model": "claude-sonnet-5-5",
+                    "judge_family": "anthropic",
+                    "pipeline_model": "gpt-5.6-luna",
+                    "pipeline_family": "openai",
+                    "seed": SEED,
+                    "judge_temperature": None,
+                    "command": "recorded",
+                },
+            )
+        return out
+
+    def _add_fingerprints(self, world, out):
+        path = out / jp.META_FILENAME
+        meta = json.loads(path.read_text(encoding="utf-8"))
+        texts = jp.panel_texts(
+            PANEL, world["states"], world["signatures"], world["zeroshots"]
+        )
+        meta["pipeline_run"] = {
+            "input_fingerprint": {
+                doc: hashlib.sha256(texts[doc][0].encode("utf-8")).hexdigest()
+                for doc in PANEL
+            }
+        }
+        _write_json(path, meta)
+
+    def _reverify(self, world, out, destination=None):
+        destination = destination or out.parent / "verified"
+        argv = [
+            "--reverify",
+            "--reverify-output",
+            str(destination),
+            "--panel-file",
+            str(world["panel_file"]),
+            "--out-dir",
+            str(out),
+            "--states-dir",
+            str(world["states"]),
+            "--signatures-dir",
+            str(world["signatures"]),
+            "--zeroshot-dir",
+            str(world["zeroshots"]),
+        ]
+        # No judge: a re-verification that reached one would raise here.
+        return asyncio.run(jp.run(argv, judge_call=None))
+
+    def test_the_rows_are_reverified_and_the_old_table_kept(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        self._add_fingerprints(world, source)
+        before = {p.name: p.read_bytes() for p in source.iterdir()}
+        assert self._reverify(world, source) == 0
+        assert before == {p.name: p.read_bytes() for p in source.iterdir()}
+        out = tmp_path / "verified"
+        assert self._reverify(world, out, tmp_path / "verified_again") == 0
+        for doc in PANEL:
+            row = json.loads((out / f"{doc}.json").read_text(encoding="utf-8"))
+            assert row["state"] == "PIPELINE_SUPPLIES"
+            assert len(row["kept"]) == 1
+            assert row["kept"][0]["zeroshot_quote"] == ""
+            assert row["reverification"]["state_before"] == "PARITY"
+            assert row["reverification"]["kept_before"] == 0
+            assert row["reverification"]["kept_after"] == 1
+        preserved = (out / "TABLE.before-reverify.md").read_text(encoding="utf-8")
+        assert "old body" in preserved
+        table = (out / "TABLE.md").read_text(encoding="utf-8")
+        assert "old body" not in table
+        assert table.startswith("# Table de verdicts — juge à l'aveugle (#3375)")
+        assert "- Commande : `recorded`" in table
+        assert "Re-vérifié sans appel du juge" in table
+        assert "**3** citation(s) verbatim" in table
+        assert "misplaced_quote_side" in table
+        assert (
+            json.loads((out / jp.META_FILENAME).read_text())["reverified_rule"]
+            == jp.REVERIFY_RULE
+        )
+        for doc in PANEL:
+            first = json.loads((out / f"{doc}.json").read_text())
+            second = json.loads(
+                (tmp_path / "verified_again" / f"{doc}.json").read_text()
+            )
+            assert first["reverification"] == second["reverification"]
+
+    @pytest.mark.parametrize(
+        "problem",
+        [
+            "missing_meta",
+            "missing_fingerprint",
+            "wrong_fingerprint",
+            "consensus",
+            "no_meta_or_table",
+        ],
+    )
+    def test_unproven_input_is_refused_without_writes(self, tmp_path, problem):
+        world = _with_panel_file(make_world(tmp_path))
+        source = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        self._add_fingerprints(world, source)
+        meta_path = source / jp.META_FILENAME
+        meta = json.loads(meta_path.read_text())
+        if problem in ("missing_meta", "no_meta_or_table"):
+            meta_path.unlink()
+            if problem == "no_meta_or_table":
+                (source / "TABLE.md").unlink()
+        else:
+            if problem == "missing_fingerprint":
+                del meta["pipeline_run"]["input_fingerprint"]
+            elif problem == "wrong_fingerprint":
+                meta["pipeline_run"]["input_fingerprint"][PANEL[0]] = "bad"
+            else:
+                meta["consensus_of"] = ["a", "b"]
+            _write_json(meta_path, meta)
+        before = {p.name: p.read_bytes() for p in source.iterdir()}
+        with pytest.raises(SystemExit):
+            self._reverify(world, source)
+        assert before == {p.name: p.read_bytes() for p in source.iterdir()}
+        assert not (tmp_path / "verified").exists()
+
+    def test_two_read_modes_are_refused_before_any_work(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        out = self._pass_as_the_old_rule_left_it(tmp_path, True)
+        argv = [
+            "--reverify",
+            "--rerender",
+            "--panel-file",
+            str(world["panel_file"]),
+            "--out-dir",
+            str(out),
+        ]
+        with pytest.raises(SystemExit):
+            asyncio.run(jp.run(argv, judge_call=None))
+        # Nothing was rewritten: the refusal came before the rows were read.
+        row = json.loads((out / f"{PANEL[0]}.json").read_text(encoding="utf-8"))
+        assert row["state"] == "PARITY"
+        assert not (out / "TABLE.before-reverify.md").exists()
+
+
+class TestPanelTexts:
+    """The three texts a re-verification reads, and what it refuses."""
+
+    def test_the_three_texts_come_from_the_pass_own_inputs(self, tmp_path):
+        world = make_world(tmp_path)
+        texts = jp.panel_texts(
+            list(PANEL),
+            world["states"],
+            world["signatures"],
+            world["zeroshots"],
+        )
+        assert set(texts) == set(PANEL)
+        for pipeline_text, zeroshot_text, document_text in texts.values():
+            assert "Le graphe rejette la these alpha" in pipeline_text
+            assert zeroshot_text == ZEROSHOT_TEXT
+            assert document_text == DOCUMENT_TEXT
+
+    def test_a_document_the_corpus_does_not_carry_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        with pytest.raises(SystemExit) as refused:
+            jp.panel_texts(
+                list(PANEL) + ["zzzz9999"],
+                world["states"],
+                world["signatures"],
+                world["zeroshots"],
+            )
+        assert "zzzz9999" in str(refused.value)
+
+    def test_an_empty_zero_shot_answer_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        _write_json(world["zeroshots"] / f"{PANEL[0]}.json", {"answer": ""})
+        with pytest.raises(SystemExit, match="no zero-shot answer"):
+            jp.panel_texts(
+                list(PANEL), world["states"], world["signatures"], world["zeroshots"]
+            )
+
+    def test_a_document_without_an_arm_output_is_refused(self, tmp_path):
+        world = make_world(tmp_path)
+        (world["zeroshots"] / f"{PANEL[0]}.json").unlink()
+        with pytest.raises(SystemExit) as refused:
+            jp.panel_texts(
+                list(PANEL),
+                world["states"],
+                world["signatures"],
+                world["zeroshots"],
+            )
+        assert "no zero-shot answer" in str(refused.value)
 
 
 # ---------------------------------------------------------------------------
@@ -1913,6 +2356,22 @@ class TestPipelineRunRecord:
             (tmp_path / "p1" / "META.json").read_text(encoding="utf-8")
         )["pipeline_run"]
         assert meta["pipeline_run"] == expected
+
+    def test_mixed_reverification_rules_are_refused_before_writing(self, tmp_path):
+        world = _with_panel_file(make_world(tmp_path))
+        passes = []
+        for i in (1, 2):
+            world["out"] = tmp_path / f"p{i}"
+            asyncio.run(jp.run(_argv(world), judge_call=FakeJudge()))
+            passes.append(world["out"])
+        meta_path = passes[1] / "META.json"
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta["reverified_rule"] = jp.REVERIFY_RULE
+        _write_json(meta_path, meta)
+        out = tmp_path / "consensus"
+        with pytest.raises(SystemExit, match="mixes re-verification rules"):
+            jp.build_consensus(passes, out, PANEL)
+        assert not out.exists()
 
     def test_a_consensus_over_two_pipeline_runs_is_refused(self, tmp_path):
         world = _with_panel_file(make_world(tmp_path))
