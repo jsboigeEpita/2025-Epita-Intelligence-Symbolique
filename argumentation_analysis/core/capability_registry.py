@@ -379,6 +379,14 @@ class CapabilityRegistry:
 
         result = {}
         for req in registration.requires:
+            if req == "jvm":
+                try:
+                    from argumentation_analysis.core.jvm_setup import is_jvm_started
+
+                    result[req] = is_jvm_started()
+                except ImportError:
+                    result[req] = False
+                continue
             # Check if any component provides this capability
             available = (
                 req in self._capability_index and len(self._capability_index[req]) > 0
