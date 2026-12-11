@@ -980,12 +980,14 @@ def _declare_tweety_slots(
     slots_declared: List[str] = []
     skipped: List[Tuple[str, str]] = []
     for name, caps, desc, invoke_fn in tweety_handlers:
+        requirements = [] if name == "asp_reasoning_handler" else ["jvm"]
         try:
             registry.register_service(
                 name=name,
                 service_class=type(name, (), {}),  # placeholder class
                 capabilities=caps,
-                metadata={"description": desc, "requires": ["jvm"]},
+                metadata={"description": desc},
+                requires=requirements,
                 invoke=invoke_fn,
             )
             registered.append(name)
@@ -996,7 +998,7 @@ def _declare_tweety_slots(
             slot_error = None
             for cap in caps:
                 try:
-                    registry.declare_slot(cap, requires=["jvm"], description=desc)
+                    registry.declare_slot(cap, requires=requirements, description=desc)
                     slots_declared.append(cap)
                 except Exception as declare_err:
                     slot_error = declare_err

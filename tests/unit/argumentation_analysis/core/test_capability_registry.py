@@ -179,11 +179,11 @@ class TestCapabilityRegistry:
             "agent_a",
             type("A", (), {}),
             capabilities=["dung_semantics"],
-            requires=["jvm"],
+            requires=["missing_service"],
         )
 
         reqs = self.registry.check_requirements("agent_a")
-        assert reqs == {"jvm": False}
+        assert reqs == {"missing_service": False}
         assert self.registry.can_satisfy("agent_a") is False
 
     def test_summary(self):
