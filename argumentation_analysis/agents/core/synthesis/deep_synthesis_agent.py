@@ -2590,7 +2590,7 @@ class DeepSynthesisAgent(BaseAgent):
                 "DERIVED from detected fallacies (not an independent witness) — "
                 f"trigger={entry.get('trigger', '?')} "
                 f"retracted={entry.get('retracted') or []} "
-                f"cascaded={entry.get('cascaded') or []} "
+                f"cascaded={[name for name in (entry.get('cascaded') or []) if name != '_CONTRADICTION_']} "
                 f"reason={entry.get('reason', '?')}",
             )
 
