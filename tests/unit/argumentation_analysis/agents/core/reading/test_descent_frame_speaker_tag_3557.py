@@ -14,7 +14,12 @@ sentence that opens on a speaker tag (the #3623 form the splitter already
 reads — ``NOM:`` + its reply governs its own turn; a bare ``NOM.`` opens
 the FOLLOWING one), and FORWARD for the answering turn's tag. The two
 tags ride as their own short parts; the sentence window itself is NOT
-widened (#3428's own lesson: a wider cut only moves the problem). The
+widened (#3428's own lesson: a wider cut only moves the problem). #3741
+later widened the ``before`` reach on purpose — whole sentences up to the
+cap, for a ground 4 to 6 sentences back that a one-sentence window could
+not hold. That is the window's own rule now: the two window pins below read
+through it, and the tag still rides as a part wherever the window cannot
+reach it. The
 as-stated instruction gains the attribution case, appended only when a
 tag rides — a document no tag rule fires on keeps the pre-#3557 prompt
 byte for byte (#3416).
@@ -43,13 +48,21 @@ from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
 #: A four-sentence turn: the unit is the turn's FOURTH sentence, so the
 #: #3452 window (one sentence before) starts at the third — the tag that
 #: opened the turn is OUTSIDE it, the measured shape of the cycle-7 unit
-#: (tag 185 characters before the unit, window reaching 92 back).
+#: (tag 185 characters before the unit, window reaching 92 back). #3741
+#: widened the window to whole sentences up to the cap, so on this turn it
+#: now reaches the tag: the long turn below keeps the tag outside it.
 TAG_A = "PREMIER ORATEUR:"
 TAG_B = "SECOND ORATEUR:"
-DOC_DIALOGUE = (
+FIRST_SENTENCE = (
     "PREMIER ORATEUR: La première phrase de la réplique ouvre le tour et "
-    "annonce la couleur du débat. La deuxième phrase développe l'argument "
-    "en l'étayant d'un exemple que personne ne conteste. La troisième "
+    "annonce la couleur du débat."
+)
+SECOND_SENTENCE = (
+    "La deuxième phrase développe l'argument en l'étayant d'un exemple "
+    "que personne ne conteste."
+)
+DOC_DIALOGUE = (
+    f"{FIRST_SENTENCE} {SECOND_SENTENCE} La troisième "
     "phrase conclut la réplique en répétant l'accusation sans preuve. "
     "La quatrième phrase porte l'unité lue par la descente, collée au "
     "reste du tour. "
@@ -59,6 +72,23 @@ DOC_DIALOGUE = (
 UNIT_DIALOGUE = "La quatrième phrase porte l'unité lue par la descente"
 THIRD_SENTENCE = (
     "La troisième phrase conclut la réplique en répétant l'accusation sans preuve."
+)
+
+#: #3741 — the window reaches back by whole sentences, up to the cap, so a
+#: tag sits OUTSIDE it only when the turn is longer than the cap: seven
+#: filler sentences (~100 characters each) between the tagged opening and
+#: the unit's neighbourhood.
+FILLER_SENTENCES = [
+    f"Une phrase de développement numéro {rank} étaye l'argument d'un "
+    "exemple inventé que personne ne conteste."
+    for rank in range(1, 8)
+]
+DOC_LONG_TURN = (
+    f"{FIRST_SENTENCE} {' '.join(FILLER_SENTENCES)} {THIRD_SENTENCE} "
+    "La quatrième phrase porte l'unité lue par la descente, collée au "
+    "reste du tour. "
+    "SECOND ORATEUR: La réplique qui répond refuse l'accusation et en "
+    "nomme l'auteur par son titre dans la phrase même."
 )
 
 #: The byte-for-byte control: a document no tag rule fires on (#3416).
@@ -92,27 +122,46 @@ class TestTheFrameCarriesTheTurnTags:
 
     def test_the_units_own_speaker_tag_rides_outside_the_window(self):
         """Born red on ``main``: the tag sat outside the sentence window
-        and no part carried it — the measured defect."""
-        frame = _frame_for(DOC_DIALOGUE, UNIT_DIALOGUE)
+        and no part carried it — the measured defect.
+
+        #3741 — the window now reaches back by whole sentences, up to the
+        cap, so the turn here is longer than the cap: the tag sits outside
+        the window again, as on the cycle-7 unit."""
+        from argumentation_analysis.agents.core.reading.first_reading import (
+            FRAME_CONTEXT_MAX_CHARS,
+        )
+
+        frame = _frame_for(DOC_LONG_TURN, UNIT_DIALOGUE)
         assert frame.get("speaker") == TAG_A, (
             "the turn's speaker tag did not ride: the descent reads the "
             "unit with no idea who speaks it"
         )
-        # the window itself is NOT widened: the tag reached by the fix is
-        # still absent from the before part (it rode as its own part).
-        assert TAG_A not in frame.get("before", "")
+        # the window itself does not reach the tag (it is farther back than
+        # the cap): the tag rides as its own part, not through the before
+        # text.
+        assert frame.get("before"), "the long turn lost its before part"
+        assert len(frame["before"]) <= FRAME_CONTEXT_MAX_CHARS
+        assert TAG_A not in frame["before"]
 
     def test_the_answering_turns_tag_rides_too(self):
         frame = _frame_for(DOC_DIALOGUE, UNIT_DIALOGUE)
         assert frame.get("next_speaker") == TAG_B
 
-    def test_the_sentence_window_stands_as_it_was(self):
-        """The #3452 window keeps its rule — the fix did not widen the
-        cut (#3428's own lesson: a wider window only moves the problem)."""
+    def test_the_window_is_the_sentence_rule_s_and_the_tags_add_only_their_parts(self):
+        """#3557's pin, re-derived under #3741. The window is decided by the
+        sentence rule alone: every sentence before the unit fits under the
+        cap on this turn, so they ride whole and in order. The tag rule adds
+        its two parts and does not move the cut.
+
+        Until #3741 the pin read ``before == THIRD_SENTENCE`` — a window of
+        one sentence. The lever widened the reach in sentences on purpose
+        (a ground 4 to 6 sentences back lay outside it); it did not make
+        the window tag-aware, which is what this pin still refuses."""
         frame = _frame_for(DOC_DIALOGUE, UNIT_DIALOGUE)
         assert (
-            frame["before"] == THIRD_SENTENCE
-        ), "the before part changed: the window moved, not just the tags"
+            frame["before"] == f"{FIRST_SENTENCE} {SECOND_SENTENCE} {THIRD_SENTENCE}"
+        ), "the before part is not the whole sentences before the unit, in order"
+        assert set(frame) == {"before", "after", "speaker", "next_speaker"}
 
     def test_a_monologue_keeps_the_pre_3557_parts_byte_for_byte(self):
         """The #3416 convention: a document no tag rule fires on changes

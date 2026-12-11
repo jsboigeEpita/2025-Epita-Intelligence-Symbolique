@@ -1369,11 +1369,13 @@ def document_statements_for_unit(
     return statements
 
 
-#: #3428 — how much frame text rides on either side of the unit. The window
-#: is one sentence before and one sentence after, so it is bounded by
+#: #3428 — how much frame text rides on either side of the unit. On the
+#: ``after`` side the window is one sentence, so it is bounded by
 #: construction — the cap only tames a document whose "sentence" runs for
-#: pages without a full stop, and keeps the side ADJACENT to the unit (the
-#: tail of the before-window, the head of the after-window).
+#: pages without a full stop, and keeps the head of that side (adjacent to
+#: the unit). #3741 — on the ``before`` side the cap is the BUDGET the reach
+#: in sentences spends: whole sentences ride backward, nearest first, for as
+#: long as the side stays under it, and no sentence is cut to make it fit.
 FRAME_CONTEXT_MAX_CHARS = 600
 
 #: #3428 — a sentence ends at a run of terminal punctuation followed by
@@ -1566,10 +1568,18 @@ def document_frame_for_unit(
     producer hands the descent the LOCAL frame, verbatim, from the run's
     own memory — no second call:
 
-    * ``before`` — from the start of the sentence BEFORE the unit's
-      sentence up to the unit's start (so it carries the previous sentence
-      AND the opening of the unit's own sentence when the unit starts
-      mid-sentence);
+    * ``before`` — #3741: the WHOLE sentences before the unit's sentence,
+      nearest first, for as long as the side stays under
+      ``FRAME_CONTEXT_MAX_CHARS``, then the opening of the unit's own
+      sentence up to the unit's start (so a unit cut out of its sentence
+      keeps what precedes it in that sentence). Measured, panel cycle 25: a
+      claim's ground 4 to 6 sentences back (258 to 382 characters) lay
+      outside a window of one sentence (37 characters), and two findings
+      reported that ground as missing. The cap does not change and the cut
+      falls on a sentence start — no sentence is cut to fit. One case keeps
+      the #3428 cut: when even the nearest sentence is longer than the cap
+      (a "sentence" that runs for pages), the cap keeps the tail of the
+      side adjacent to the unit;
     * ``after`` — from the unit's end to the end of the sentence AFTER the
       unit's sentence (the unit's own completion plus the next sentence);
     * ``source_quote`` — the verbatim passage the provenance recorded,
@@ -1607,8 +1617,8 @@ def document_frame_for_unit(
     key = str(source_quote) if source_quote else str(unit_text or "")
     unit_end = min(offset + max(len(key), 0), len(raw))
     breaks = list(_SENTENCE_END_RE.finditer(raw))
-    # before: two sentence-start boundaries back from the unit's start
-    # (starts[0] = 0 — the opening of the document's first sentence).
+    # before: from a sentence start up to the unit's start (starts[0] = 0 —
+    # the opening of the document's first sentence).
     starts = [0] + [m.end() for m in breaks]
     idx = 0
     for i, s in enumerate(starts):
@@ -1617,7 +1627,21 @@ def document_frame_for_unit(
         else:
             break
     s_prev = starts[idx - 1] if idx >= 1 else 0
-    before = raw[s_prev:offset].strip()[-FRAME_CONTEXT_MAX_CHARS:].strip()
+    side = raw[s_prev:offset].strip()
+    if len(side) > FRAME_CONTEXT_MAX_CHARS:
+        # #3428 — not one sentence boundary lies within the cap (a « sentence »
+        # that runs for pages): the cap keeps the side ADJACENT to the unit.
+        before = side[-FRAME_CONTEXT_MAX_CHARS:].strip()
+    else:
+        # #3741 — the reach in sentences: one more whole sentence back while
+        # the side still fits under the same cap. A candidate only grows as
+        # its start moves back, so the first that overflows ends the walk.
+        first = idx
+        while first > 0:
+            if len(raw[starts[first - 1] : offset].strip()) > FRAME_CONTEXT_MAX_CHARS:
+                break
+            first -= 1
+        before = raw[starts[first] : offset].strip()
     if before:
         parts["before"] = before
     # after: from the unit's end past TWO sentence-end boundaries (the
