@@ -193,7 +193,19 @@ class TestTheAct3PromptCarriesTheMarker:
     def test_no_tag_document_keeps_prompt_byte_for_byte(self):
         """#3416: on a document no tag fires on, the head's assembled
         prompt EQUALS the base implementation's actual output — same
-        synthetic state, base pinned at the fixed SHA (not origin/main)."""
+        synthetic state, base pinned at the fixed SHA (not origin/main).
+
+        #3572 2e — ONE deliberate addition since that base: the writer-claim
+        bar (``writer_claim_contract.WRITER_CLAIM_RULE``) rides every act's
+        consigne. The base pin is NOT moved. The head's prompt with the bar
+        removed must still equal the pinned base output, byte for byte: the
+        bar is additive only, which is the very property this guard exists
+        for. A second change to the no-tag prompt fails here as before.
+        """
+        from argumentation_analysis.reporting.restitution.writer_claim_contract import (
+            WRITER_CLAIM_RULE,
+        )
+
         st = _state(
             raw_text="Une seule voix tient un propos suivi, sans étiquette. "
             "Elle avance une raison puis une autre.",
@@ -207,6 +219,10 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
+        assert (
+            prompt.count(WRITER_CLAIM_RULE) == 1
+        ), "the #3572 bar must ride the no-tag prompt exactly once"
+        prompt = prompt.replace(WRITER_CLAIM_RULE, "", 1)
         assert len(prompt) == _BASE_NO_TAG_PROMPT_LEN
         digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
         assert digest == _BASE_NO_TAG_PROMPT_SHA256, (

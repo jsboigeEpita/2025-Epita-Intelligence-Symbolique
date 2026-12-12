@@ -94,6 +94,7 @@ from .reading_record import (  # #2850 lot 6: recorded reading bounds
     build_reading_record,
     format_reading_block,
 )
+from .writer_claim_contract import WRITER_CLAIM_RULE
 from .dung_reader import (  # #1908: shared meaning with act2
     REJECTED_MEANS,
     appendix_ref,
@@ -4730,6 +4731,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # écrire, tel quel.
         f"{SPEAKER_NAMING_RULE}\n"
         f"{READING_BASIS_RULE}\n"
+        # #3572 2e — la stance d'une partie et une égalité se lisent dans les
+        # champs, jamais dans la lecture du rédacteur ; même constante que les
+        # Actes I et II, un seul foyer.
+        f"{WRITER_CLAIM_RULE}"
         f"{setaf_side_rule}"
         f"{speaker_rule}"
         # #3237 — the cause rule is now the shared constant from fol_cause
