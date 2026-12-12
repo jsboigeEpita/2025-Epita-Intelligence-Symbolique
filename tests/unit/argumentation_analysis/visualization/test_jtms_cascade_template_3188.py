@@ -65,11 +65,24 @@ class TestTheCascadeSectionReadsTheProducer:
         assert "b_arg_c2" in _cascade_section(html)
 
     def test_bookkeeping_is_not_shown_as_a_cascaded_claim(self):
-        chain = [{"trigger": "a", "retracted": ["a"],
-                  "cascaded": ["_CONTRADICTION_", "claim_b"], "reason": "test"}]
+        chain = [
+            {
+                "trigger": "a",
+                "retracted": ["a"],
+                "cascaded": [
+                    "_CONTRADICTION_",
+                    "defeat:synthetic",
+                    "FALLACY:synthetic",
+                    "claim_b",
+                ],
+                "reason": "test",
+            }
+        ]
         section = _cascade_section(render_html_report(_state(chain)))
         assert "claim_b" in section
         assert "_CONTRADICTION_" not in section
+        assert "defeat:synthetic" not in section
+        assert "FALLACY:synthetic" not in section
 
     def test_trigger_and_reason_still_appear(self):
         # They always did — that is what made the phantom shape look

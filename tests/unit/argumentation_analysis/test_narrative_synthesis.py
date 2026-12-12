@@ -105,7 +105,12 @@ class TestBuildNarrative:
         # #3971 — the filter removes the bookkeeping name only: a claim that
         # fell in the cascade is still a dependent belief, counted as before.
         state = _rich_state()
-        state.jtms_retraction_chain[0]["cascaded"] = ["claim_X", "_CONTRADICTION_"]
+        state.jtms_retraction_chain[0]["cascaded"] = [
+            "claim_X",
+            "_CONTRADICTION_",
+            "defeat:synthetic",
+            "FALLACY:synthetic",
+        ]
         result = build_narrative(state)
         assert "1 retraction(s) en cascade" in result
         assert "affectant 1 croyance(s) dependante(s)" in result

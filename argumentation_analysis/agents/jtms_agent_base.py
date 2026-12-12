@@ -16,6 +16,7 @@ from semantic_kernel.functions import KernelArguments
 
 # Import du système JTMS canonique (services/jtms/)
 from argumentation_analysis.services.jtms import JTMS, Belief, Justification
+from argumentation_analysis.services.jtms.belief_names import CONTRADICTION_BELIEF
 
 
 class ExtendedBelief:
@@ -167,7 +168,7 @@ class JTMSSession:
         # Pour une règle A & ~B -> C, on crée une règle de conflit A & B & C -> _CONTRADICTION_
         # Simplifié : si la conclusion C est vraie et une prémisse négative B est vraie, c'est un conflit.
         if out_list:
-            contradiction_belief = "_CONTRADICTION_"
+            contradiction_belief = CONTRADICTION_BELIEF
             if contradiction_belief not in self.extended_beliefs:
                 self.add_belief(contradiction_belief, "system", {"auto_created": True})
 
@@ -238,7 +239,7 @@ Modifications: {len(extended_belief.modification_history)}
         self.jtms.update_non_monotonic_beliefs()
 
         conflicts = []
-        contradiction_belief_name = "_CONTRADICTION_"
+        contradiction_belief_name = CONTRADICTION_BELIEF
         if (
             contradiction_belief_name in self.jtms.beliefs
             and self.jtms.beliefs[contradiction_belief_name].valid
