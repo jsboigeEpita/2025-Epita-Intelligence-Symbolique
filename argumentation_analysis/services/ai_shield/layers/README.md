@@ -47,7 +47,7 @@ exécution par `_invoke_ai_shield`
 - **Aval** : résultats agrégés dans `state.ai_shield_results`
   (`core/shared_state.py:613`, append `invoke_callables.py:10439-10440`).
   Depuis #2095 ce champ a un **lecteur de production** :
-  `unified_pipeline._shield_verdict` (`unified_pipeline.py:56`) le relit sans
+  `unified_pipeline._shield_verdict` (`unified_pipeline.py`) le relit sans
   jamais y ajouter, et le verdict sort du pipeline sous la clé
   `shield_verdict` (`:437`).
 
@@ -56,7 +56,7 @@ exécution par `_invoke_ai_shield`
 | Famille | Statut | Preuve |
 |---|---|---|
 | `HeuristicLayer` | **actif** (opt-in) | composé dans les 3 presets le mobilisant (`presets.py:38,48-49,69-70`), exécution production `_invoke_ai_shield` (`invoke_callables.py`) |
-| `LLMValidatorLayer` | **actif** (opt-in) | composé dans `advanced` et `strict` (`presets.py:49,70`) ; sans `api_key` il **lève** au lieu de rendre un score (`llm_validator.py:87-91`) — c'est la politique `fail_open` du `Shield` qui décide ensuite (#2095) |
+| `LLMValidatorLayer` | **actif** (opt-in) | composé dans `advanced` et `strict` (`presets.py:49,70`) ; sans `api_key` il **lève** au lieu de rendre un score (`llm_validator.py`) — c'est la politique `fail_open` du `Shield` qui décide ensuite (#2095) |
 | `OutputFilterLayer` | **actif** (opt-in) | composé dans `advanced`, `output_only` et `strict` (`presets.py:50,58,71`) |
 
 « Actif » signifie câblé et exécutable en production via `--shield-preset` ;
@@ -68,7 +68,7 @@ le défaut `off` fait qu'aucun run standard n'exécute ces couches.
 `Shield` qui agrège ; trace et résultats poussés dans
 `state.ai_shield_results` et l'entrée de trace du pipeline
 (`invoke_callables.py:10439-10449`). Ces mêmes `LayerResult` sont ensuite
-relus par `unified_pipeline._shield_verdict` (`unified_pipeline.py:56`) —
+relus par `unified_pipeline._shield_verdict` (`unified_pipeline.py`) —
 en lecture seule.
 
 ## Tests représentatifs
@@ -95,7 +95,7 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
 >   `LLMValidatorUnavailable` (`llm_validator.py`) ; panne du provider →
 >   l'exception d'origine remonte avec son type (aucun `except` dans la couche).
 >   C'est `Shield.validate_input` qui décide selon `fail_open`, et le nom de
->   l'erreur est porté par `LayerResult.error_type` (`shield.py:32`).
+>   l'erreur est porté par `LayerResult.error_type` (`shield.py`).
 > - **Sans `api_key`** : plus de score silencieux — même exception nommée.
 > - **Appel synchrone** : `_invoke_ai_shield` déporte l'appel hors de la boucle
 >   d'événements (`invoke_callables.py:10416`). L'ABC `ShieldLayer.validate`

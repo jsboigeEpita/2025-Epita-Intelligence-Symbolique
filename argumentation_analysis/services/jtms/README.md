@@ -42,7 +42,7 @@ fournit que la logique que ces consommateurs orchestrent.
 
 - **Amont (consommateurs prouvés)** : `orchestration/registry_setup.py`
   (services), `orchestration/invoke_callables.py` (invokers +
-  `ExtendedBelief`), `plugins/atms_plugin.py:31` (4 `@kernel_function`),
+  `ExtendedBelief`), `plugins/atms_plugin.py` (4 `@kernel_function`),
   `agents/sherlock_jtms_agent.py:17`
   (`agents/watson_jtms/agent.py` et `agents/jtms_communication_hub.py`
   consommateurs retirés avec le bras mort, #2122 A4),

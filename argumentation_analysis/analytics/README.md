@@ -8,8 +8,8 @@ N'est **pas** le moteur d'analyse lui-même : `text_analyzer` est une façade fi
 
 ## Composants publics
 
-- `calculate_average_scores(grouped_results)` (`stats_calculator.py:15`) — moyennes par corpus de toute métrique numérique, préfixées `average_` (:98) ;
-- `perform_text_analysis(text, services, analysis_type)` (`text_analyzer.py:24`, async) — délègue à `AnalysisRunnerV2.run_analysis()` (:52, :70) ; `ValueError` si `llm_service` absent (:44-49) ;
+- `calculate_average_scores(grouped_results)` (`stats_calculator.py`) — moyennes par corpus de toute métrique numérique, préfixées `average_` (:98) ;
+- `perform_text_analysis(text, services, analysis_type)` (`text_analyzer.py`, async) — délègue à `AnalysisRunnerV2.run_analysis()` (:52, :70) ; `ValueError` si `llm_service` absent (:44-49) ;
 
 ## Points d'entrée valides
 

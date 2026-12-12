@@ -29,7 +29,7 @@ qui définit les outils en closures sous `@mcp.tool()` :
 ## Points d'entrée valides
 
 Unique importateur production : `../main.py` (`_register_v2_tools`,
-main.py:686), appelé depuis `MCPService.__init__` (main.py:130).
+main.py), appelé depuis `MCPService.__init__` (main.py).
 L'enregistrement est **fail-silent par design** : main.py:714-715 avale toute
 exception (« V2 tools not registered ») pour préserver les 10 outils v1.
 Lancement du serveur : script direct `../main.py:734-738` (affiche

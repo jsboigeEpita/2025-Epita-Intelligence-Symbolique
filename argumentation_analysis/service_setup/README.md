@@ -8,7 +8,7 @@ N'est **pas** le montage de services réel de l'orchestration moderne (`orchestr
 
 ## Composants publics
 
-`initialize_analysis_services(config: Dict | None = None) -> Dict[str, Any]` (`analysis_services.py:28`) — `load_dotenv(find_dotenv())` (:32), puis :
+`initialize_analysis_services(config: Dict | None = None) -> Dict[str, Any]` (`analysis_services.py`) — `load_dotenv(find_dotenv())` (:32), puis :
 
 1. JVM (`settings.enable_jvm`, priorité config passée, :44+) — `services["jvm_ready"]` ;
 2. service LLM : `create_llm_service(service_id="default_llm_service", force_mock=settings.use_mock_llm)` — pas de `model_id`, la fabrique résout (#2728) ; `services["llm_service"]`.

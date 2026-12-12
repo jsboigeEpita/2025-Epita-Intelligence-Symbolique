@@ -18,6 +18,10 @@ documents the census holds.
 Lowered on 2026-12-04 by the (d) tranche of the README family (#3794 item
 91d): 711 lines over 98 files, and the ceiling with it.
 
+Lowered on 2026-12-12 by the (d) tranche of the README family under
+``argumentation_analysis/`` (#3794 item 171): 487 lines over 65 files, and
+the ceiling with it.
+
 The witnesses below build real commits in a temporary repository, so the
 reader is exercised on what git actually stores rather than on a hand-made
 table.
