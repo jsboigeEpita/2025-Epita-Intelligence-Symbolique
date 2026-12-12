@@ -104,10 +104,10 @@ from .formal_derivation import (
     read_tested_content,
 )
 from .speaker_record import (
-    SPEAKER_NAMING_RULE,
     SpeakerRecord,
     build_speaker_record,
     format_speaker_line,
+    speaker_naming_rule,  # #3572 — the contract of the record this act quotes
 )
 from .arena_record import (  # #3390 — the arena joins the speaker's record
     ArenaRecord,
@@ -3264,7 +3264,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         # #3082 — la règle de nommage que l'Acte III porte déjà, mot pour mot :
         # un seul contrat, une seule constante. L'Acte II récitait « le
         # locuteur » sans jamais lire la donnée qui dit qui il est.
-        f"{SPEAKER_NAMING_RULE}\n"
+        # #3572 — la règle de l'enregistrement cité ci-dessus, pas la
+        # constante : un locuteur documenté ne reçoit jamais la phrase du cas
+        # absent, et une ligne à deux noms a la branche du conflit.
+        f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{READING_BASIS_RULE}\n"
         # #3237 — the cause rule Act III already carried, from the same
         # father (fol_cause): Act II receives the recorded causes on its
