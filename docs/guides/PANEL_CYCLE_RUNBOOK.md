@@ -272,7 +272,19 @@ wrote down, not something the cycle can prove.
   resume the two commits differ, and the one that counts is the pipeline's.
   An unread credit is reported as unread, not as zero. Its `paid_steps` names
   the steps that spent.
-  - The spend is `openrouter_spent`: the fall of the provider's
+  - `pipeline.computed_spend` (also in `pipeline.json` and the `pipeline`
+    event) sums the harvested states' token costs from the price table, not a
+    provider bill. `states_summed`, `states_expected`, `states_without_cost`,
+    `unpriced_calls` and `unverified_price_calls` name its scope and limits;
+    an absent state cost makes `computed_spent_usd` null. Unpriced calls mean
+    the sum excludes those calls even when every state contributed. For an
+    older record without the block, `current_states_computed_spend` reports
+    current files separately, with attribution to the historical pipeline
+    explicitly unverified; a free re-consolidation writes `cycle_free.json`.
+    `judge_spend.stored_records_cost_usd` sums surviving judge rows only when
+    all are priced. Overwritten attempts are absent, so actual judge spend
+    remains `unmeasured`, not zero, even when all surviving rows are priced.
+  - The provider credit reading `openrouter_spent` is the fall of the provider's
     `limit_remaining` over the cycle, and `openrouter_spent_field` says which
     field it reads. The change of each provider field is recorded under its
     own name — `openrouter_usage_delta` (the `usage` counter) and
