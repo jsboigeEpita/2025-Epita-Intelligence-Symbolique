@@ -140,7 +140,7 @@ class TestTheJudgeReadsTheEngineOwnRecord:
 class TestTheHarnessHandsTheJudgeAState:
     """The panel sweep captures what the run recorded — never invents."""
 
-    def test_panel_mode_returns_the_recorded_state(self):
+    def test_panel_mode_returns_the_recorded_state(self, monkeypatch):
         """Born red on main: the runner exposes no ``panel_state``.
 
         A fake orchestrator (patched at its home module — the runner imports
@@ -190,6 +190,7 @@ class TestTheHarnessHandsTheJudgeAState:
 
         import argumentation_analysis.orchestration.conversation_orchestrator as home
 
+        monkeypatch.setenv("OPENAI_API_KEY", "")
         original = home.ConversationOrchestrator
         home.ConversationOrchestrator = _FakeOrchestrator
         try:
@@ -198,6 +199,7 @@ class TestTheHarnessHandsTheJudgeAState:
                     "Texte synthétique.",
                     "corpus_3470",
                     panel_mode=True,
+                    kernel_factory=object,
                 )
             )
         finally:
