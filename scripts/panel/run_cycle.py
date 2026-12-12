@@ -74,6 +74,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import shutil
@@ -1198,6 +1199,103 @@ def run_family(
     return result
 
 
+def computed_pipeline_spend(
+    states_dir: Path,
+    documents: Sequence[str],
+    harvested: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """Sum priced state usage; incomplete inputs cannot become a cycle total."""
+    missing: List[str] = []
+    priced: List[float] = []
+    unpriced: Dict[str, int] = {}
+    unverified: Dict[str, int] = {}
+    for doc in documents:
+        if harvested is not None and doc not in harvested:
+            missing.append(doc)
+            continue
+        try:
+            state = json.loads(
+                (states_dir / f"state_full_{doc}.json").read_text(encoding="utf-8")
+            )
+            usage = state.get("llm_usage") or {}
+            value = usage.get("computed_cost_usd")
+        except (OSError, ValueError, AttributeError):
+            usage, value = {}, None
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and value >= 0
+        ):
+            priced.append(value)
+        else:
+            missing.append(doc)
+        if not isinstance(usage, dict):
+            usage = {}
+        for key, counts in (
+            ("unpriced_calls", unpriced),
+            ("unverified_price_calls", unverified),
+        ):
+            values = usage.get(key) or {}
+            if isinstance(values, dict):
+                for model, count in values.items():
+                    if (
+                        isinstance(count, int)
+                        and not isinstance(count, bool)
+                        and count >= 0
+                    ):
+                        counts[model] = counts.get(model, 0) + count
+    return {
+        "source": "computed from tokens and price table, not provider credit",
+        "computed_spent_usd": (
+            round(sum(priced), 6) if documents and not missing else None
+        ),
+        "states_summed": len(priced),
+        "states_expected": len(documents),
+        "states_without_cost": missing,
+        "unpriced_calls": unpriced,
+        "unverified_price_calls": unverified,
+    }
+
+
+def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """Price the stored pass records, not an inferred provider bill."""
+    priced: List[float] = []
+    unpriced = 0
+    for judge in cfg.judges:
+        for number in range(1, cfg.passes + 1):
+            for doc in panel:
+                try:
+                    row = json.loads(
+                        (cfg.pass_dir(judge, number) / f"{doc}.json").read_text(
+                            encoding="utf-8"
+                        )
+                    )
+                    cost = row.get("judge_cost")
+                except (OSError, ValueError, AttributeError):
+                    cost = None
+                if (
+                    isinstance(cost, (int, float))
+                    and not isinstance(cost, bool)
+                    and math.isfinite(cost)
+                    and cost >= 0
+                ):
+                    priced.append(cost)
+                else:
+                    unpriced += 1
+    return {
+        "source": "sum of surviving judge records; excludes overwritten attempts",
+        "stored_records_cost_usd": (
+            round(sum(priced), 6) if priced and not unpriced else None
+        ),
+        "computed_spent_usd": None,
+        "priced_records": len(priced),
+        "unpriced_records": unpriced,
+        "status": "unmeasured",
+        "reason": "actual spend cannot be reconstructed from surviving rows",
+    }
+
+
 def run_cycle(
     cfg: Config,
     runner: Runner = subprocess_runner,
@@ -1368,6 +1466,9 @@ def run_cycle(
             "verdict": pipeline_verdict(step.log),
             "native_watch": native,
             "skipped_phases": skipped,
+            "computed_spend": computed_pipeline_spend(
+                cfg.states_dir, panel, report["copied"]
+            ),
             "seconds": seconds,
             "harvest": {key: len(value) for key, value in report.items()},
             # #3851 — the comparison that was made before the run, and the
@@ -1401,6 +1502,16 @@ def run_cycle(
         # A resumed cycle is judged on states an earlier invocation produced:
         # their commit is the pipeline's record, never this invocation's HEAD.
         summary["pipeline"] = recorded_pipeline(cfg)
+        if (
+            summary["pipeline"] is not None
+            and "computed_spend" not in summary["pipeline"]
+        ):
+            summary["current_states_computed_spend"] = computed_pipeline_spend(
+                cfg.states_dir, panel
+            )
+            summary["current_states_computed_spend"][
+                "provenance"
+            ] = "current files; attribution to recorded pipeline unverified"
         if summary["pipeline"] is None:
             status.event("pipeline_unrecorded")
         elif cfg.stage == "judges":
@@ -1431,6 +1542,8 @@ def run_cycle(
     summary["judges"] = {
         judge.name: result for judge, result in zip(cfg.judges, results)
     }
+    summary["judge_spend"] = judge_stage_spend(cfg, panel)
+    status.event("judge_spend", **summary["judge_spend"])
     judged = [judge for judge, result in zip(cfg.judges, results) if result["ok"]]
     if judged and cfg.passes >= 2:
         # #3938: read earlier_families before the trace, so the trace carries
