@@ -65,7 +65,7 @@ Outils MCP v1 exposant la surface : `analyze_text` (:254), `validate_argument`
 
 Instances Pydantic de [../models/](../models/) sérialisées (`model_dump()`)
 dans les réponses d'outils MCP (main.py:256,292,353,501,543,585). Seul état :
-`LogicService.belief_sets` en mémoire (logic_service.py:71), perdu au
+`LogicService.belief_sets` en mémoire (logic_service.py), perdu au
 restart. Lecteurs : clients MCP, suites de tests.
 
 ## Tests représentatifs

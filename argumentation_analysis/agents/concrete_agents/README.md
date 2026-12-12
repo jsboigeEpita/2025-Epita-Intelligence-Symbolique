@@ -11,7 +11,7 @@ Un seul module : `informal_fallacy_agent.py` (143 lignes) — `InformalFallacyAg
 ## Points d'entrée valides
 
 1. **Web API** : `api/dependencies.py:217` → `services/web_api/services/analysis_service.py:205-207` — `create_agent(AgentType.INFORMAL_FALLACY, config_name="full")` (auparavant `"default_with_plugins"`, qui ne correspondait à aucune config et ne montait aucun plugin — réparé en #2121).
-2. **Hiérarchique** : `orchestration/hierarchical/operational/agent_registry.py:68` → `informal_agent_adapter.py:76-78` → `factory.create_informal_fallacy_agent` (`agents/factory.py:324-345`).
+2. **Hiérarchique** : `orchestration/hierarchical/operational/agent_registry.py:68` → `informal_agent_adapter.py:76-78` → `factory.create_informal_fallacy_agent` (`agents/factory.py`).
 3. Démos : `examples/02_core_system_demos/.../demo_analyse_argumentation.py:61`, `examples/03_demos_overflow/validation/validation_complete_epita.py` (`validate_informal_analysis_scenarios`, à travers `TracedAgent.invoke_single`).
 
 ## Amont / aval
@@ -21,7 +21,7 @@ Un seul module : `informal_fallacy_agent.py` (143 lignes) — `InformalFallacyAg
 
 ## Statut d'intégration
 
-**actif** — deux chaînes production mesurées (web API `analysis_service.py:205-207` ; hiérarchique `informal_agent_adapter.py:77`), instantié dans `agents/factory.py:328` via `create_agent` (:344-345, `AgentType.INFORMAL_FALLACY`).
+**actif** — deux chaînes production mesurées (web API `analysis_service.py:205-207` ; hiérarchique `informal_agent_adapter.py:77`), instantié dans `agents/factory.py` via `create_agent` (:344-345, `AgentType.INFORMAL_FALLACY`).
 
 ## Artefacts et lecteurs
 

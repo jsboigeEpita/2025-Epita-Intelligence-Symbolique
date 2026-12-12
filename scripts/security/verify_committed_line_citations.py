@@ -43,6 +43,13 @@ The 105 cited lines that left the documents were the ones the URL carried;
 the sibling guard ``verify_committed_link_numbers.py`` now reads the same
 documents for the other form of the same defect.
 
+Lowered on 2026-12-12 by the (d) tranche of the README family under
+``argumentation_analysis/`` (#3794 item 171): **487 lines over 65 files** --
+74 citations, on 31 lines of 21 documents, lost their number: each line
+already named an identifier defined in the cited file. Same rule as in the
+five tranches above; the numbers that were left are the ones whose line
+names no identifier of the cited file.
+
 The rule
 --------
 **No living document cites a code file by line number, outside the census of
@@ -112,8 +119,10 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # Lowered on 2026-12-06 (#3878): 518 after the link-URL family -- a link URL
 # that carries a line number is a broken path, so the number left the URL
 # and the citation with it.
+# Lowered on 2026-12-12 (#3794 item 171): 487 after the (d) tranche of the
+# README family under ``argumentation_analysis/``.
 # The census never grows past this number.
-CENSUS_CEILING = 518
+CENSUS_CEILING = 487
 
 
 class GuardError(RuntimeError):

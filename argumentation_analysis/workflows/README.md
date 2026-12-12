@@ -23,7 +23,7 @@ Bibliothèque de **définitions** : chaque fichier expose `build_X_workflow() ->
 
 ## Points d'entrée valides
 
-- [`orchestration/workflows.py:1222-1267`](../orchestration/workflows.py) — enregistre 8 clés catalogue (`democratech`, `debate_tournament`, `fact_check`, `formal_debate`, `belief_dynamics`, `argument_strength`, `formal_verification`, `comprehensive`), chaque bloc sous `try/except` (warning si échec :1230-1231) ; via `get_workflow_catalog()`, atteignables depuis le CLI `run_orchestration.py --workflow <clé>` (résolution `unified_pipeline.py:259-265`) ;
+- [`orchestration/workflows.py`](../orchestration/workflows.py) — enregistre 8 clés catalogue (`democratech`, `debate_tournament`, `fact_check`, `formal_debate`, `belief_dynamics`, `argument_strength`, `formal_verification`, `comprehensive`), chaque bloc sous `try/except` (warning si échec :1230-1231) ; via `get_workflow_catalog()`, atteignables depuis le CLI `run_orchestration.py --workflow <clé>` (résolution `unified_pipeline.py:259-265`) ;
 - [`examples/democratech_deliberation/run_democratech_demo.py:91`](../../examples/democratech_deliberation/run_democratech_demo.py) — `run_deliberation` ;
 - [`scripts/extract_belief_trajectories.py:730`](../../scripts/extract_belief_trajectories.py) — `build_democratech_workflow`.
 

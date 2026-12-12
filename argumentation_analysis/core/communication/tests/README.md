@@ -30,7 +30,7 @@ Amont : les modules du package parent (`message`, `channel_interface`, `middlewa
 
 **résiduel** — doublon pré-migration, partiellement supérieuré par `tests/unit/` (le jumeau collecté de `test_channel_interface` compte ~50 tests contre 10 ici). L'audit de tests le qualifie d'« artefact de la période pré-migration vers `tests/unit/` » (`docs/reports/test_audit/B-05_core_services.md:268`, avec recommandation d'archivage).
 
-Il reste **la seule couverture** d'une quirk réelle : `message.py:337` construit `content = {"info_type": info_type, DATA_DIR: data}` où `DATA_DIR` est un `pathlib.Path` (pas la chaîne `"data"`) — clé non-JSON-sérialisable via `to_dict`, `content["data"]` lève `KeyError` chez tout lecteur. Le test in-source asserte la quirk telle quelle (`test_message.py:333-336`), le jumeau collecté ne teste que `info_type` → quirk invisible en CI.
+Il reste **la seule couverture** d'une quirk réelle : `message.py` construit `content = {"info_type": info_type, DATA_DIR: data}` où `DATA_DIR` est un `pathlib.Path` (pas la chaîne `"data"`) — clé non-JSON-sérialisable via `to_dict`, `content["data"]` lève `KeyError` chez tout lecteur. Le test in-source asserte la quirk telle quelle (`test_message.py:333-336`), le jumeau collecté ne teste que `info_type` → quirk invisible en CI.
 
 ## Artefacts et lecteurs
 

@@ -14,7 +14,7 @@ Les trois classes ci-dessus. Aucun export `__init__` (vide).
 ## Points d'entrée valides
 
 - `TaxonomyDisplayPlugin` : instancié dans `informal_fallacy_agent.py:68-70` — **uniquement** pour `config_name ∈ {explore_only, workflow_only, full}` (le chemin web API passe une config qui ne matche aucune porte, cf. [`../concrete_agents/README.md`](../concrete_agents/README.md)) ;
-- `ProjectManagementPlugin` : instancié uniquement dans `agents/factory.py:368` (`create_project_manager_agent` :365), dont les appelants production sont **zéro** (grep plein dépôt : seuls les tests `tests/agents/factories/test_agent_factory.py:325,341`).
+- `ProjectManagementPlugin` : instancié uniquement dans `agents/factory.py` (`create_project_manager_agent` :365), dont les appelants production sont **zéro** (grep plein dépôt : seuls les tests `tests/agents/factories/test_agent_factory.py:325,341`).
 
 ## Amont / aval
 

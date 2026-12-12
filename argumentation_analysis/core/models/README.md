@@ -32,7 +32,7 @@ N'est **pas** (quatre autres familles « models » dans le dépôt, à ne pas co
 Deux familles distinctes :
 
 - **le contrat de données : `actif`** — il façonne la réponse d'une route API réelle (`response_model`) et le retour de l'analyseur sémantique ;
-- **le moteur d'analyse Toulmin : `expérimental` (squelette)** — `toulmin_plugin.py:43-45` lève `NotImplementedError` (« The core logic of Toulmin analysis is not yet implemented »), et `SemanticArgumentAnalyzer` cible par défaut un LLM **local** (`api_base_url="http://localhost:8000/v1"`, `model_name="Qwen3-1.7B-Toulmin-Analyzer"`, `semantic_argument_analyzer.py:13-15`).
+- **le moteur d'analyse Toulmin : `expérimental` (squelette)** — `toulmin_plugin.py:43-45` lève `NotImplementedError` (« The core logic of Toulmin analysis is not yet implemented »), et `SemanticArgumentAnalyzer` cible par défaut un LLM **local** (`api_base_url="http://localhost:8000/v1"`, `model_name="Qwen3-1.7B-Toulmin-Analyzer"`, `semantic_argument_analyzer.py`).
 
 ## Artefacts et lecteurs
 

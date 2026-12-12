@@ -9,7 +9,7 @@ N'est **pas** la couche NLP d'analyse (tokenisation/sophismes vivent dans [`adap
 ## Composants publics
 
 - `get_embeddings_for_chunks(...)` (`embedding_utils.py`) — embeddings par chunk de texte ;
-- `save_embeddings_data(embeddings_data, output_path)` (`embedding_utils.py:168`) — persistance vers un fichier (retour booléen).
+- `save_embeddings_data(embeddings_data, output_path)` (`embedding_utils.py`) — persistance vers un fichier (retour booléen).
 
 L'`__init__.py` documente `embedding_utils` (:14) mais son export est commenté (:18 `# from .embedding_utils import generate_embeddings`, :21 `# "generate_embeddings",`) — **le nom exporté n'existe pas** dans le module (les fonctions réelles sont celles ci-dessus) : le commentaire est un fossile d'une API renommée.
 

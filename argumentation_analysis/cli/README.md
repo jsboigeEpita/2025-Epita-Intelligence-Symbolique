@@ -8,8 +8,8 @@ N'est **pas** le CLI d'orchestration (`run_orchestration.py` est le runner ; ce 
 
 ## Composants publics
 
-- `render_spectacular_result(result, console=None)` (`output_formatter.py:67`) — rendu Rich complet du résultat spectacular ;
-- `render_state_snapshot(state, console=None)` (`output_formatter.py:319`) — rendu d'un state snapshot de pipeline ;
+- `render_spectacular_result(result, console=None)` (`output_formatter.py`) — rendu Rich complet du résultat spectacular ;
+- `render_state_snapshot(state, console=None)` (`output_formatter.py`) — rendu d'un state snapshot de pipeline ;
 - `SECTIONS` (:35-46) — numérotation des 10 sections (Extraction :36 … Narrative :45), `_section_ref` :51 génère les cross-references « see Section N » ;
 - helpers : `_truncate` :59, `_count_non_empty` :63.
 

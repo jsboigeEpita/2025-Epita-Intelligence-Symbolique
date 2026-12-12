@@ -21,7 +21,7 @@ N'est **pas** l'initialisation système du pipeline (`core/bootstrap.py`) ni le 
 ## Points d'entrée valides
 
 - `python -m argumentation_analysis.core.setup.manage_portable_tools --install-prover9` — **seul point d'entrée réel** pour Prover9 (`Prover9Manager` n'est importé que par le CLI de son frère, :454) ;
-- `project_core/environment/tool_installer.py:10,16` (`setup_tools`, avec repli sys.path) — mais son `ensure_tools_are_installed` n'est appelé que par son propre `__main__` de démo ;
+- `project_core/environment/tool_installer.py` (`setup_tools`, avec repli sys.path) — mais son `ensure_tools_are_installed` n'est appelé que par son propre `__main__` de démo ;
 - `scripts/utils/provision_tools.py:22,30` (`setup_tools`).
 
 ## Amont / aval

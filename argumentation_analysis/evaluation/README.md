@@ -12,7 +12,7 @@ N'est **pas** consommé par le pipeline d'analyse : c'est une couche a posterior
 - **Benchmarks** : `benchmark_runner.py` (BenchmarkRunner), `multi_model_benchmark.py`, `fallacy_benchmark.py`, `plugin_benchmark.py`, `conversational_benchmark.py` ;
 - **Juge & analyse** : `judge.py` (juge LLM), `capability_eval.py`, `synergy_analyzer.py`, `pattern_mining.py`, `encompassment.py`, `designate_contract.py` ;
 - **Socle** : `model_registry.py` (ModelRegistry), `result_collector.py` ;
-- **Privacy (load-bearing)** : `opaque_id(source_name, salt=None)` (`opaque_id.py:34`) — IDs opaques des sources ; `sanitize_state(state)` (`sanitize_state.py:411`) — retire les champs nominatifs en gardant les agrégats quantitatifs ; `leak_patterns.py` — motifs de fuite chargés par le gate CI privacy **via importlib** (`scripts/security/scan_indexed_surfaces.py:51,64` — chargement sans exécuter le `__init__` du package pour éviter de tirer la stack LLM) ;
+- **Privacy (load-bearing)** : `opaque_id(source_name, salt=None)` (`opaque_id.py`) — IDs opaques des sources ; `sanitize_state(state)` (`sanitize_state.py`) — retire les champs nominatifs en gardant les agrégats quantitatifs ; `leak_patterns.py` — motifs de fuite chargés par le gate CI privacy **via importlib** (`scripts/security/scan_indexed_surfaces.py:51,64` — chargement sans exécuter le `__init__` du package pour éviter de tirer la stack LLM) ;
 - `corpus/` — fixtures de corpus ; `results/` — sorties locales (gitignoré).
 
 ## Points d'entrée valides
