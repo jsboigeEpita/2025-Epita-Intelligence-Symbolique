@@ -56,6 +56,13 @@ from argumentation_analysis.reporting.restitution.arena_record import (  # #3390
     build_arena_record,
     is_fiction_arena,
 )
+
+# #3989 — the arena's place, confronted with the document: the synthesis
+# states the place the document holds, in its arena line and in its parties.
+from argumentation_analysis.agents.core.context.arena_place import (
+    confront_state_places,
+    confronted_stakeholders,
+)
 from argumentation_analysis.reporting.restitution.cited_units import (  # #2967
     CITED_UNIT_TEXT_CAP,
     CUT_MARKER,
@@ -562,6 +569,12 @@ class DeepSynthesisAgent(BaseAgent):
         # read, and attach it: the 6-section synthesis designates the same
         # person, with the same provenance tag, by construction.
         report._speaker_record = build_speaker_record(state)
+
+        # #3989 — the arena record and the confrontation's record, resolved
+        # once from the same state: the 6-section synthesis states the place
+        # the document holds, like the acts do.
+        report._arena_record = build_arena_record(state)
+        report._arena_place_check = confront_state_places(state)
 
         # Section 9 — final synthesis (FB-31 #1108: fail-loud, NO template fallback).
         # Mirrors the FB-18 grounded-transversal standard just below: when the
@@ -2977,10 +2990,18 @@ class DeepSynthesisAgent(BaseAgent):
             # -- Section 2 data: Enjeux soulevés (from TT stakes) --
             stakes_section = "\n[SECTION 2 DATA — Enjeux soulevés]\n"
             stakes_data = getattr(report, "_raw_stakes", {})
+            # #3989 — the arena is read through the confrontation's record, and
+            # the parties through the same check: a place the document
+            # contradicts is not stated here either.
+            arena_record = getattr(report, "_arena_record", None)
+            arena = (
+                arena_record.value
+                if arena_record is not None and arena_record.value
+                else stakes_data.get("discursive_arena", "")
+            )
             if stakes_data:
                 stakes_list = stakes_data.get("stakes", [])
                 register = stakes_data.get("rhetorical_register", "")
-                arena = stakes_data.get("discursive_arena", "")
                 if stakes_list:
                     for s in stakes_list[:5]:
                         stakes_section += (
@@ -2999,7 +3020,8 @@ class DeepSynthesisAgent(BaseAgent):
             # -- Section 3 data: Parties engagées (from TT stakeholders) --
             parties_section = "\n[SECTION 3 DATA — Parties engagées]\n"
             if stakes_data:
-                sh_list = stakes_data.get("stakeholders", [])
+                place_check = getattr(report, "_arena_place_check", None)
+                sh_list = confronted_stakeholders(stakes_data, place_check)
                 if sh_list:
                     for sh in sh_list[:5]:
                         parties_section += (

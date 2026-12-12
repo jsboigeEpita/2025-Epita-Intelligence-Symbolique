@@ -14,6 +14,13 @@ from argumentation_analysis.plugins.identification_models import (
     fallacy_measured_fields,
     unreadable_reply_fields,  # #3789
 )
+
+# #3989 — the arena's place, confronted with the document: the writer records
+# the outcome beside the arena.
+from argumentation_analysis.agents.core.context.arena_place import (
+    ARENA_PLACE_CHECK_KEY,
+    confront_arena_place,
+)
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -3804,20 +3811,27 @@ def _write_stakes_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
         return
     stakes = output.get("stakes", [])
     stakeholders = output.get("stakeholders", [])
+    record: Dict[str, Any] = {
+        "stakes": stakes,
+        "stakeholders": stakeholders,
+        "rhetorical_register": output.get("rhetorical_register", ""),
+        "discursive_arena": output.get("discursive_arena", ""),
+    }
+    # #3989 — the confrontation's record, BESIDE the arena and only when it
+    # ran: the same convention as ``historical_context.place`` (the key exists
+    # only when it carries something). The four keys above keep their shape.
+    raw_text = (
+        str(state.get("raw_text") or "")
+        if isinstance(state, dict)
+        else str(getattr(state, "raw_text", "") or "")
+    )
+    check = confront_arena_place(raw_text, str(record["discursive_arena"] or ""))
+    if check is not None:
+        record[ARENA_PLACE_CHECK_KEY] = check.to_state()
     if isinstance(state, dict):
-        state["stakes_and_stakeholders"] = {
-            "stakes": stakes,
-            "stakeholders": stakeholders,
-            "rhetorical_register": output.get("rhetorical_register", ""),
-            "discursive_arena": output.get("discursive_arena", ""),
-        }
+        state["stakes_and_stakeholders"] = record
     elif hasattr(state, "stakes_and_stakeholders"):
-        state.stakes_and_stakeholders = {
-            "stakes": stakes,
-            "stakeholders": stakeholders,
-            "rhetorical_register": output.get("rhetorical_register", ""),
-            "discursive_arena": output.get("discursive_arena", ""),
-        }
+        state.stakes_and_stakeholders = record
 
 
 def _persisted_status(output: dict[str, Any]) -> str:
