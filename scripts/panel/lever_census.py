@@ -43,10 +43,17 @@ Absence is not zero
 Two of the five levers can be **absent** on a cycle, and the difference
 matters:
 
-* ``analysis_coverage.fallacy_per_argument`` absent ⇒ **no walk was
-  counted**, never « no walk disagreed » (the production census says so
-  itself). The lever is named, with the count of states that carry no
-  record;
+* a state on which the walk left no record — no
+  ``analysis_coverage.fallacy_per_argument`` entry, or one from which the
+  production's ``WalkRecord`` reads nothing ⇒ **no walk left a record**,
+  never « no walk disagreed » (the production census says so itself). The
+  lever is named, with the count of such states. The record is read through
+  the production's own reader, never by one key's name (#3995): the record
+  writes ``author_disagreements`` only when a walk disagreed, so a state
+  whose walks were counted and disagreed zero carries ``branch_outcomes``
+  and not that key — a **measured zero**, not an absent record. On an entry
+  that holds neither, the state cannot tell « no walk » from « a walk that
+  named nothing »: it stays without the record;
 * a state with no ``raw_text``, no offset, or no provenance ⇒ the frame
   cannot be built: the unit is **unmeasured**, not « a frame without a
   ``before`` ».
@@ -94,6 +101,8 @@ from scripts.panel import editorial_author_census as editorial  # noqa: E402
 from argumentation_analysis.agents.core.reading import first_reading  # noqa: E402
 from argumentation_analysis.orchestration.walk_outcomes import (  # noqa: E402
     AUTHOR_DISAGREEMENTS_KEY,
+    BRANCH_OUTCOMES_KEY,
+    WalkRecord,
     walk_outcome_census,
 )
 
@@ -117,9 +126,9 @@ FRAME_CAP = first_reading.FRAME_CONTEXT_MAX_CHARS
 ABSENCE_RULES = {
     "#3747 author disagreements": (
         "states_with_the_record",
-        "no state carries the walk record (analysis_coverage."
-        "fallacy_per_argument.author_disagreements) — absent means no walk "
-        "was counted, never that no walk disagreed",
+        "no state carries the walk record (analysis_coverage.fallacy_per_argument."
+        f"{BRANCH_OUTCOMES_KEY} / .{AUTHOR_DISAGREEMENTS_KEY}) — "
+        "absent means no walk left a record, never that no walk disagreed",
     ),
 }
 
@@ -181,16 +190,19 @@ def lever_delp_verdicts(state: Dict[str, Any]) -> Dict[str, int]:
 def lever_author_disagreements(state: Dict[str, Any]) -> Dict[str, int]:
     """#3747 — the findings that answered another author than their unit.
 
-    The count is the production census'. A state that carries no walk
-    record counts **nothing**, and says so: the record is the entry's own
-    ``author_disagreements`` key, and a state whose coverage entry holds
-    only the review's bands has none. ``states_without_the_record`` is the
-    number of such states, and the disagreements they hold are **not**
-    zero.
+    The count is the production census', and so is the test of its
+    presence (#3995): the lever was measured when the production's
+    ``WalkRecord`` reads something off the coverage entry — either key it
+    writes. The record writes ``author_disagreements`` only when a walk
+    disagreed, so an entry that carries ``branch_outcomes`` and not that key
+    is a state whose walks were counted and disagreed zero: **measured, 0**.
+    A state from which the record reads nothing counts **nothing**, and says
+    so. ``states_without_the_record`` is the number of such states, and the
+    disagreements they hold are **not** zero.
     """
     coverage = state.get("analysis_coverage")
     entry = coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
-    if not isinstance(entry, dict) or AUTHOR_DISAGREEMENTS_KEY not in entry:
+    if not isinstance(entry, dict) or not WalkRecord.from_mapping(entry):
         return {
             "states_with_the_record": 0,
             "states_without_the_record": 1,
@@ -440,8 +452,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             if absent:
                 print(
                     "  note: the record is ABSENT on "
-                    f"{absent} state(s) — absent means no walk was counted, "
-                    "never that no walk disagreed."
+                    f"{absent} state(s) — no walk left its record there: "
+                    "neither « no walk ran » nor « no walk disagreed » can be "
+                    "read from it."
                 )
 
     for note in before_notes + after_notes:
