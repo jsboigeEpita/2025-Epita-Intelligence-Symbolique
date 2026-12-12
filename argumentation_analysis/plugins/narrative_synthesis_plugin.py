@@ -29,6 +29,8 @@ constants travel with it.
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
+
 from argumentation_analysis.reporting.restitution.native_dung import (
     decode_native_dung,  # #1912: single shared native-Dung decoder (re-exported
 )  # for traceability — same object the two act plugins delegate to)
@@ -137,7 +139,7 @@ def build_narrative(state: Any) -> str:
                 1
                 for r in retraction_chain
                 for belief in r.get("cascaded", [])
-                if belief != "_CONTRADICTION_"
+                if is_discourse_belief(belief)
             )
             jtms_text += (
                 f" {len(retraction_chain)} retraction(s) en cascade ont ete observee(s), "

@@ -21,6 +21,8 @@ from typing import Any, ClassVar, Dict, List, Optional, Tuple
 from semantic_kernel import Kernel
 from pydantic import PrivateAttr
 
+from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
+
 from types import SimpleNamespace
 
 from ..abc.agent_bases import BaseAgent
@@ -2590,7 +2592,7 @@ class DeepSynthesisAgent(BaseAgent):
                 "DERIVED from detected fallacies (not an independent witness) — "
                 f"trigger={entry.get('trigger', '?')} "
                 f"retracted={entry.get('retracted') or []} "
-                f"cascaded={[name for name in (entry.get('cascaded') or []) if name != '_CONTRADICTION_']} "
+                f"cascaded={[name for name in (entry.get('cascaded') or []) if is_discourse_belief(name)]} "
                 f"reason={entry.get('reason', '?')}",
             )
 

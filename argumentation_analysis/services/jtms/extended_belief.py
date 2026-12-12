@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from argumentation_analysis.services.jtms.jtms_core import JTMS, Belief, Justification
+from argumentation_analysis.services.jtms.belief_names import CONTRADICTION_BELIEF
 
 logger = logging.getLogger("ExtendedBelief")
 
@@ -155,7 +156,7 @@ class JTMSSession:
 
         # Contradiction detection for rules with OUT-list
         if out_list:
-            contradiction_belief = "_CONTRADICTION_"
+            contradiction_belief = CONTRADICTION_BELIEF
             if contradiction_belief not in self.extended_beliefs:
                 self.add_belief(contradiction_belief, "system", {"auto_created": True})
             for out_item in out_list:
@@ -190,7 +191,7 @@ class JTMSSession:
         conflicts = []
         non_monotonic = []
 
-        contradiction = "_CONTRADICTION_"
+        contradiction = CONTRADICTION_BELIEF
         if contradiction in self.jtms.beliefs:
             if self.jtms.beliefs[contradiction].valid:
                 conflicts.append(

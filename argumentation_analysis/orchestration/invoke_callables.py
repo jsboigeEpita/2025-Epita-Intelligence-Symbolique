@@ -33,6 +33,7 @@ from typing import (
     TypeVar,
 )
 
+from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
 from argumentation_analysis.core.reading_window import (
     LLM_EXTRACTION_WINDOW,
     LOGIC_ARGUMENT_WINDOW,
@@ -4059,7 +4060,10 @@ def _jtms_counterfactual_withdrawals(
     candidates = [
         name
         for name, valid in original.items()
-        if valid is True and name in premised and name in unit_id_by_name
+        if valid is True
+        and name in premised
+        and name in unit_id_by_name
+        and is_discourse_belief(name)
     ]
     withdrawals: List[Dict[str, Any]] = []
     tested = 0
@@ -4088,7 +4092,7 @@ def _jtms_counterfactual_withdrawals(
                 net.set_belief_validity(name, None)
                 released.add(name)
                 uid = unit_id_by_name.get(name)
-                if uid is not None:  # bookkeeping beliefs never render (#3570)
+                if uid is not None and is_discourse_belief(name):
                     falls.append(
                         {"name": name, "unit_id": uid, "text": _text_of(name, uid)}
                     )
@@ -4101,6 +4105,7 @@ def _jtms_counterfactual_withdrawals(
                 name != premise
                 and name not in released
                 and name in unit_id_by_name
+                and is_discourse_belief(name)
                 and original.get(name) is True
                 for name in original
             )

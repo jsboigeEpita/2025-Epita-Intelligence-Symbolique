@@ -17,6 +17,8 @@ from jinja2 import Environment, BaseLoader
 from jinja2.utils import htmlsafe_json_dumps
 from markupsafe import Markup, escape
 
+from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
+
 logger = logging.getLogger(__name__)
 
 # State values (argument text, justifications, LLM output) are printed as
@@ -235,7 +237,7 @@ tr:hover { background: rgba(88,166,255,0.05); }
       {% for belief in cascade.get('retracted', []) %}
         <br><span class="badge badge-red">retracted: {{ belief }}</span>
       {% endfor %}
-      {% for belief in cascade.get('cascaded', []) if belief != '_CONTRADICTION_' %}
+      {% for belief in cascade.get('cascaded', []) if is_discourse_belief(belief) %}
         <br><span class="badge badge-orange">cascaded: {{ belief }}</span>
       {% endfor %}
     </div>
@@ -620,6 +622,7 @@ def render_html_report(
 
     template = JINJA_ENV.from_string(TEMPLATE)
     html = template.render(
+        is_discourse_belief=is_discourse_belief,
         source_id=state.get("source_id", "unknown"),
         workflow_name=state.get("workflow_name", "unknown"),
         summary=state.get(
