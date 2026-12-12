@@ -62,6 +62,7 @@ import hashlib
 import json
 import os
 import random
+import shlex
 import shutil
 import sys
 import tempfile
@@ -3616,6 +3617,20 @@ def zeroshot_input_record(
     }
 
 
+def _atomic_text(path: Path, text: str) -> None:
+    """Publish a complete file with an atomic same-directory replacement."""
+    with tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        prefix=f".judge-atomic-{path.name}-",
+        delete=False,
+    ) as handle:
+        handle.write(text)
+        temporary = handle.name
+    os.replace(temporary, path)
+
+
 async def run(
     argv: Optional[List[str]] = None,
     judge_call: Callable[..., Any] = call_judge,
@@ -3633,6 +3648,9 @@ async def run(
     parser.add_argument("--signatures-dir", type=Path, default=DEFAULT_SIGNATURES_DIR)
     parser.add_argument("--zeroshot-dir", type=Path, default=DEFAULT_ZEROSHOT_DIR)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
+    parser.add_argument(
+        "--resume", action="store_true", help="resume a compatible partial pass"
+    )
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument(
         "--anthropic-batch",
@@ -3762,6 +3780,14 @@ async def run(
         "--reverify-output directory, the input pass is never touched",
     )
     args = parser.parse_args(argv)
+    if args.resume and (
+        args.anthropic_batch
+        or args.batch_id
+        or args.rerender
+        or args.reverify
+        or args.consensus
+    ):
+        parser.error("--resume is only supported for synchronous judging passes")
 
     from scripts.dataset.run_corpus_batch import parse_doc_ids
 
@@ -3959,6 +3985,89 @@ async def run(
     # R1162 — one derivation of the batch route, read everywhere: a resume
     # (--batch-id) implies it exactly like --anthropic-batch does.
     batch_route = args.anthropic_batch or bool(args.batch_id)
+    resolved_endpoint = resolve_judge_endpoint(args.judge_model)
+    # Hash the actual prompt and signature bytes, not just paths or model names.
+    # The identity rides in each row, so a crash between row and META writes
+    # cannot attribute a new row to an old invocation.
+    identity = {
+        "judge_model": args.judge_model,
+        "judge_host": resolved_endpoint.get("host"),
+        "judge_route": resolved_endpoint.get("route"),
+        "seed": args.seed,
+        "temperature": args.judge_temperature,
+        "max_tokens": args.judge_max_tokens,
+        "strict": bool(args.strict_judge),
+        "stream": bool(args.judge_stream),
+        "states_dir": str(args.states_dir.resolve()),
+        "signatures_dir": str(args.signatures_dir.resolve()),
+        "zeroshot_dir": str(args.zeroshot_dir.resolve()),
+        # Health, costs and truncation can change without changing the prompt.
+        "input_files": {
+            str(doc["opaque_id"]): {
+                "state": hashlib.sha256(
+                    (
+                        args.states_dir / f"state_full_{doc['opaque_id']}.json"
+                    ).read_bytes()
+                ).hexdigest(),
+                "zeroshot": hashlib.sha256(
+                    (args.zeroshot_dir / f"{doc['opaque_id']}.json").read_bytes()
+                ).hexdigest(),
+            }
+            for doc in documents
+        },
+        "prompts": {
+            str(k): hashlib.sha256(v.encode("utf-8")).hexdigest()
+            for k, v in prompts.items()
+        },
+        "signatures": {
+            str(doc["opaque_id"]): hashlib.sha256(
+                json.dumps(doc["signature"], sort_keys=True, ensure_ascii=False).encode(
+                    "utf-8"
+                )
+            ).hexdigest()
+            for doc in documents
+        },
+    }
+    started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    invocation = {
+        "started_at": started_at,
+        "command": shlex.join(
+            [
+                "python",
+                "scripts/dataset/judge_panel.py",
+                *(argv if argv is not None else sys.argv[1:]),
+            ]
+        ),
+        "identity": identity,
+    }
+    stored_rows: Dict[str, Dict[str, Any]] = {}
+    if args.resume:
+        meta_path = args.out_dir / META_FILENAME
+        if not meta_path.is_file():
+            raise SystemExit("resume refused: pass META is missing")
+        previous_meta = load_json(meta_path)
+        if (
+            "resume_identity" not in previous_meta
+            and "zeroshot_input" not in previous_meta
+        ):
+            raise SystemExit(
+                "resume refused: pass predates zero-shot provenance; start a new pass"
+            )
+        if previous_meta.get("resume_identity") != identity:
+            raise SystemExit("resume refused: input provenance differs or is unproven")
+        for doc in documents:
+            doc_id = str(doc["opaque_id"])
+            path = args.out_dir / f"{doc_id}.json"
+            if path.exists():
+                row = load_json(path)
+                if (
+                    row.get("opaque_id") != doc_id
+                    or row.get("record_run", {}).get("identity") != identity
+                ):
+                    raise SystemExit(
+                        "resume refused: record provenance differs or is unproven"
+                    )
+                stored_rows[doc_id] = row
 
     if args.dry_run:
         print(f"judge: {args.judge_model} ({judge_family})", flush=True)
@@ -4095,7 +4204,7 @@ async def run(
             return 3
 
     endpoint = {
-        **resolve_judge_endpoint(args.judge_model),
+        **resolved_endpoint,
         "temperature": args.judge_temperature,
         "max_tokens": args.judge_max_tokens,
         "stream": bool(args.judge_stream),
@@ -4117,6 +4226,9 @@ async def run(
         # and the gates stay the synchronous ones.
         endpoint["route"] = "anthropic-batch"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    meta_path = args.out_dir / META_FILENAME
+    # Invalidate any previous finalization before changing any row.
+    _atomic_text(meta_path, json.dumps({"resume_identity": identity}, indent=1))
 
     # #3497 — the whole panel through ONE batch when the flag is set: one
     # submit (or a resume via --batch-id), one waiter, one retrieval; every
@@ -4142,8 +4254,17 @@ async def run(
             }
 
     rows: List[Dict[str, Any]] = []
+    quota_exhausted = False
     for doc in documents:
         doc_id = doc["opaque_id"]
+        previous = stored_rows.get(doc_id)
+        if previous is not None and not any(unjudged_documents([previous])):
+            rows.append(previous)
+            continue
+        if quota_exhausted:
+            if previous is not None:
+                rows.append(previous)
+            continue
         t0 = time.time()
         if batch_records is not None:
             record = batch_records.get(doc_id) or {
@@ -4280,9 +4401,16 @@ async def run(
             # reader of a record then tells "checked, whole" from a pass that
             # never recorded it (unstreamed, or earlier than #3946).
             row["usage_incomplete"] = incomplete
+        row["record_run"] = invocation
+        quota_exhausted = quota_exhausted or (
+            record.get("status_code") == 429
+            and "usage limit reached"
+            in str(record.get("error_body_head") or "").lower()
+        )
         rows.append(row)
-        (args.out_dir / f"{doc_id}.json").write_text(
-            json.dumps(row, ensure_ascii=False, indent=1), encoding="utf-8"
+        _atomic_text(
+            args.out_dir / f"{doc_id}.json",
+            json.dumps(row, ensure_ascii=False, indent=1),
         )
         print(
             f"[{doc_id}] {row['state']} — kept {len(row['kept'])}, "
@@ -4291,6 +4419,8 @@ async def run(
         )
 
     meta = {
+        "resume_identity": identity,
+        "record_runs": {row["opaque_id"]: row["record_run"] for row in rows},
         "judge_model": args.judge_model,
         "judge_family": judge_family,
         "pipeline_model": pipeline_model,
@@ -4366,14 +4496,23 @@ async def run(
             meta["resumed_batch_id"] = args.batch_id
     # #3417 — the meta rides beside the rows, so a re-render names this pass's
     # judge, route and command without reading them back out of a table.
-    (args.out_dir / META_FILENAME).write_text(
-        json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
     table = render_table(rows, meta)
-    (args.out_dir / "TABLE.md").write_text(table, encoding="utf-8")
+    present = {row["opaque_id"] for row in rows}
+    missing = [
+        str(doc["opaque_id"]) for doc in documents if doc["opaque_id"] not in present
+    ]
+    if missing:
+        table += "\n## Documents not called\n\n" + "".join(
+            f"- {doc_id}: not called after quota exhaustion\n" for doc_id in missing
+        )
+    _atomic_text(args.out_dir / "TABLE.md", table)
+    meta["finalized"] = True
+    _atomic_text(
+        args.out_dir / META_FILENAME, json.dumps(meta, ensure_ascii=False, indent=1)
+    )
     print(f"table written: {args.out_dir / 'TABLE.md'}", flush=True)
     failed, truncated = unjudged_documents(rows)
-    if failed or truncated:
+    if failed or truncated or quota_exhausted or len(rows) != len(documents):
         # The table is kept (it names each failure), but a pass that did not
         # judge the whole panel is not a measurement of the panel: the exit
         # code says so, so no caller reads a 10/10 HTTP failure as a run.

@@ -403,9 +403,19 @@ def dry_run_step(cfg: Config, judge: Judge, number: int = 1) -> Step:
 
 
 def pass_step(cfg: Config, judge: Judge, number: int) -> Step:
+    argv = _judge_argv(cfg, judge, number)
+    out_dir = cfg.pass_dir(judge, number)
+    # A crash while first publishing META can leave only its temporary file;
+    # no judgment has been written in that case. Other files fail closed.
+    if judge.serial and not judge.batch and out_dir.is_dir():
+        from scripts.dataset.judge_panel import META_FILENAME
+
+        initial_temp = f".judge-atomic-{META_FILENAME}-"
+        if any(not p.name.startswith(initial_temp) for p in out_dir.iterdir()):
+            argv.append("--resume")
     return Step(
         name=f"{judge.name}.p{number}",
-        argv=_judge_argv(cfg, judge, number),
+        argv=argv,
         log=cfg.logs_dir / f"judge_{judge.name}_p{number}.log",
         env=dict(judge.env),
         paid=True,
@@ -1082,7 +1092,16 @@ def pass_complete(out_dir: Path, panel: Sequence[str]) -> bool:
     """A pass that judged the whole panel, by the judge's own rule."""
     from scripts.dataset import judge_panel as jp
 
-    if not (out_dir / jp.META_FILENAME).is_file():
+    meta_path = out_dir / jp.META_FILENAME
+    if not meta_path.is_file():
+        return False
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return False
+    if "resume_identity" in meta and (
+        meta.get("finalized") is not True or not (out_dir / "TABLE.md").is_file()
+    ):
         return False
     rows = []
     for doc in panel:
@@ -1090,9 +1109,16 @@ def pass_complete(out_dir: Path, panel: Sequence[str]) -> bool:
         if not path.is_file():
             return False
         try:
-            rows.append(json.loads(path.read_text(encoding="utf-8")))
+            row = json.loads(path.read_text(encoding="utf-8"))
         except ValueError:
             return False
+        if "resume_identity" in meta and (
+            row.get("opaque_id") != doc
+            or row.get("record_run", {}).get("identity") != meta["resume_identity"]
+            or meta.get("record_runs", {}).get(doc) != row.get("record_run")
+        ):
+            return False
+        rows.append(row)
     failed, truncated = jp.unjudged_documents(rows)
     return not failed and not truncated
 
