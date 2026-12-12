@@ -2094,6 +2094,215 @@
           "S5": 3
         }
       }
+    },
+    "c26": {
+      "l6": {
+        "documents": 10,
+        "items_by_act": {
+          "act2_narrative": 48,
+          "act3_conclusion": 14,
+          "judged_text_outside_acts": 52,
+          "not_located": 3
+        },
+        "items_by_code": {
+          "S1": 18,
+          "S2": 35,
+          "S3": 28,
+          "S4": 30,
+          "S5": 6
+        },
+        "lenses": {
+          "aspic": {
+            "consistent_only": 1,
+            "credited_docs": 2,
+            "credited_passes": 11,
+            "discriminates": 8,
+            "in_acts": 8,
+            "latent": 7,
+            "latent_discriminating": 6,
+            "latent_rendered": 6,
+            "present": 9,
+            "rendered": 8,
+            "undecided": 0,
+            "unread": 0
+          },
+          "belief_revision": {
+            "consistent_only": 0,
+            "credited_docs": 0,
+            "credited_passes": 0,
+            "discriminates": 0,
+            "in_acts": 9,
+            "latent": 9,
+            "latent_discriminating": 0,
+            "latent_rendered": 9,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 9
+          },
+          "bipolar": {
+            "consistent_only": 0,
+            "credited_docs": 3,
+            "credited_passes": 17,
+            "discriminates": 9,
+            "in_acts": 9,
+            "latent": 6,
+            "latent_discriminating": 6,
+            "latent_rendered": 6,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "delp": {
+            "consistent_only": 0,
+            "credited_docs": 1,
+            "credited_passes": 6,
+            "discriminates": 5,
+            "in_acts": 4,
+            "latent": 8,
+            "latent_discriminating": 5,
+            "latent_rendered": 3,
+            "present": 9,
+            "rendered": 4,
+            "undecided": 4,
+            "unread": 0
+          },
+          "dung": {
+            "consistent_only": 0,
+            "credited_docs": 9,
+            "credited_passes": 37,
+            "discriminates": 9,
+            "in_acts": 8,
+            "latent": 0,
+            "latent_discriminating": 0,
+            "latent_rendered": 0,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "fallacy": {
+            "consistent_only": 0,
+            "credited_docs": 6,
+            "credited_passes": 30,
+            "discriminates": 9,
+            "in_acts": 9,
+            "latent": 3,
+            "latent_discriminating": 3,
+            "latent_rendered": 3,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "fol": {
+            "consistent_only": 6,
+            "credited_docs": 4,
+            "credited_passes": 11,
+            "discriminates": 3,
+            "in_acts": 9,
+            "latent": 5,
+            "latent_discriminating": 1,
+            "latent_rendered": 5,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "jtms": {
+            "consistent_only": 2,
+            "credited_docs": 0,
+            "credited_passes": 0,
+            "discriminates": 7,
+            "in_acts": 3,
+            "latent": 9,
+            "latent_discriminating": 7,
+            "latent_rendered": 7,
+            "present": 9,
+            "rendered": 7,
+            "undecided": 0,
+            "unread": 0
+          },
+          "modal": {
+            "consistent_only": 9,
+            "credited_docs": 4,
+            "credited_passes": 10,
+            "discriminates": 0,
+            "in_acts": 4,
+            "latent": 5,
+            "latent_discriminating": 0,
+            "latent_rendered": 5,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "probabilistic": {
+            "consistent_only": 0,
+            "credited_docs": 0,
+            "credited_passes": 0,
+            "discriminates": 0,
+            "in_acts": 8,
+            "latent": 9,
+            "latent_discriminating": 0,
+            "latent_rendered": 8,
+            "present": 9,
+            "rendered": 8,
+            "undecided": 0,
+            "unread": 9
+          },
+          "propositional": {
+            "consistent_only": 5,
+            "credited_docs": 6,
+            "credited_passes": 15,
+            "discriminates": 4,
+            "in_acts": 9,
+            "latent": 3,
+            "latent_discriminating": 0,
+            "latent_rendered": 3,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 0
+          },
+          "quality": {
+            "consistent_only": 0,
+            "credited_docs": 3,
+            "credited_passes": 7,
+            "discriminates": 0,
+            "in_acts": 7,
+            "latent": 6,
+            "latent_discriminating": 0,
+            "latent_rendered": 6,
+            "present": 9,
+            "rendered": 9,
+            "undecided": 0,
+            "unread": 9
+          },
+          "ranking": {
+            "consistent_only": 0,
+            "credited_docs": 1,
+            "credited_passes": 1,
+            "discriminates": 0,
+            "in_acts": 8,
+            "latent": 8,
+            "latent_discriminating": 0,
+            "latent_rendered": 7,
+            "present": 9,
+            "rendered": 8,
+            "undecided": 0,
+            "unread": 9
+          }
+        },
+        "passes": 6,
+        "surplus_items": 117,
+        "unnamed_by_code": {
+          "S1": 3,
+          "S4": 21,
+          "S5": 1
+        }
+      }
     }
   }
 }
