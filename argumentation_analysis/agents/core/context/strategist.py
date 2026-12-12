@@ -44,6 +44,13 @@ from argumentation_analysis.agents.core.context import (
     TEXT_BASIS,
 )
 
+# #3989 — the arena's place, confronted with the document: the reading this
+# persona is handed must not carry a place the document contradicts.
+from argumentation_analysis.agents.core.context.arena_place import (
+    confront_state_places,
+    confronted_stakeholders,
+)
+
 # #3576 — one father for the call → strip fence → parse → retry logic the two
 # context personas share; the historian imports the same helper.
 from argumentation_analysis.agents.core.context._json_reply import (
@@ -1134,12 +1141,15 @@ def compute_manipulability(
 
 def _stakes_block(state: Any) -> str:
     stakes = getattr(state, "stakes_and_stakeholders", {}) or {}
+    # #3989 — the reading the strategist is handed must not carry a place the
+    # document contradicts: the check replaces it by the document's own.
+    check = confront_state_places(state)
     lines = []
     for stake in (stakes.get("stakes") or [])[:4]:
         if isinstance(stake, dict) and stake.get("description"):
             lines.append(f"- enjeu : {stake['description']}")
-    for holder in (stakes.get("stakeholders") or [])[:6]:
-        if isinstance(holder, dict) and holder.get("name"):
+    for holder in confronted_stakeholders(stakes, check)[:6]:
+        if holder.get("name"):
             lines.append(
                 f"- partie : {holder['name']} ({holder.get('role', '?')}, "
                 f"{holder.get('stance', '?')})"

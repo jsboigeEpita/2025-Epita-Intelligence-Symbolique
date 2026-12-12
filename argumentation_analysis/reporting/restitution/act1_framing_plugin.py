@@ -53,6 +53,17 @@ from argumentation_analysis.agents.core.context import (
     ABSENCE_CLAIM_RULE,
     TEXT_BASIS,
 )
+
+# #3989 — the arena's place, confronted with the document: Act I states the
+# place the document holds, in the arena line and in what the reading
+# carried into the prompt.
+from argumentation_analysis.agents.core.context.arena_place import (
+    ArenaPlaceCheck,
+    apply_place_check,
+    confront_state_places,
+    confronted_stakeholders,
+    confronted_strategic_read,
+)
 from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNANCHORED,
     ANCHOR_UNRELATED,
@@ -322,6 +333,10 @@ class Act1Evidence:
     # nothing above its stated threshold; the prompt then carries no echo
     # block rather than an invented one.
     semantic_index_refs: List[Dict[str, Any]] = field(default_factory=list)
+    # #3989 — the confrontation's record, when it ran: the strategic block is
+    # rendered through it, so no place the document contradicts reaches the
+    # prompt — not in the players' names, nor in the engine's lines.
+    arena_place_check: Optional[ArenaPlaceCheck] = None
 
 
 @dataclass
@@ -540,7 +555,9 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _borda_lines(game: Dict[str, Any]) -> List[str]:
+def _borda_lines(
+    game: Dict[str, Any], place_check: Optional[ArenaPlaceCheck] = None
+) -> List[str]:
     """The points (Borda) block, whatever the Condorcet status (#3530 suite).
 
     The engine computes ``borda`` on EVERY usable profile (strategist
@@ -549,6 +566,10 @@ def _borda_lines(game: Dict[str, Any]) -> List[str]:
     ``no_condorcet_winner`` documents, 12 points witnesses that never reached
     the prompt. The head states the disagreement when Condorcet concluded,
     and says the points rule is the only one with a winner when it did not.
+
+    #3989 — the players' names travel through the engine's own lines (a
+    pivot, a coalition, a ballot): they are stated through the check, so a
+    place the document contradicts never reaches the prompt.
     """
     borda = game.get("borda") or {}
     if not isinstance(borda, dict):
@@ -563,13 +584,17 @@ def _borda_lines(game: Dict[str, Any]) -> List[str]:
         ]
     if not borda.get("winner"):
         return []
+
+    def _stated(text: Any) -> str:
+        return apply_place_check(str(text if text is not None else ""), place_check)
+
     head = (
         "  Si l'issue se réglait aux points (Borda) — gagnant CALCULÉ : "
-        f"« {borda['winner']} »"
+        f"« {_stated(borda['winner'])} »"
     )
     condorcet = game.get("winner")
     if condorcet and condorcet != borda["winner"]:
-        head += f" ; le gagnant de Condorcet est « {condorcet} »"
+        head += f" ; le gagnant de Condorcet est « {_stated(condorcet)} »"
     elif not condorcet:
         head += (
             f" ; sans gagnant sous Condorcet ({game.get('status')}) — les "
@@ -577,24 +602,24 @@ def _borda_lines(game: Dict[str, Any]) -> List[str]:
         )
     lines = [head]
     for pivot in (borda.get("single_player") or [])[:_PIVOT_LINES]:
-        ballot = " > ".join(str(name) for name in pivot.get("ballot") or [])
+        ballot = " > ".join(_stated(name) for name in pivot.get("ballot") or [])
         lines.append(
-            f"  Pivot aux points (Borda) : {pivot.get('player')} "
+            f"  Pivot aux points (Borda) : {_stated(pivot.get('player'))} "
             f"pourrait reporter « {ballot} » et faire gagner "
-            f"« {pivot.get('winner')} », que son bulletin classe devant "
-            f"« {borda['winner']} »"
+            f"« {_stated(pivot.get('winner'))} », que son bulletin classe devant "
+            f"« {_stated(borda['winner'])} »"
         )
     for coalition in (borda.get("coalitions") or [])[:_COALITION_LINES]:
-        pair = " + ".join(str(name) for name in coalition.get("players") or [])
+        pair = " + ".join(_stated(name) for name in coalition.get("players") or [])
         ballots = " et ".join(
-            "« " + " > ".join(str(name) for name in ballot) + " »"
+            "« " + " > ".join(_stated(name) for name in ballot) + " »"
             for ballot in (coalition.get("ballots") or [])
         )
         lines.append(
             f"  Coalition aux points (Borda) : {pair} pourraient "
             f"reporter {ballots} et faire gagner "
-            f"« {coalition.get('winner')} », que leurs bulletins "
-            f"classent devant « {borda['winner']} »"
+            f"« {_stated(coalition.get('winner'))} », que leurs bulletins "
+            f"classent devant « {_stated(borda['winner'])} »"
         )
     if borda.get("cut") == "pair_search":
         # #3563 review (fix 1) — the pair search can stop on its trial
@@ -629,7 +654,9 @@ def _naming_quote(player: Dict[str, Any]) -> str:
     return f" — en le nommant, le texte dit : « {sentence} »"
 
 
-def _format_strategic_block(read: Dict[str, Any]) -> str:
+def _format_strategic_block(
+    read: Dict[str, Any], place_check: Optional[ArenaPlaceCheck] = None
+) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
 
     The computed lines are labelled as computed: a winner the engine derived
@@ -637,10 +664,18 @@ def _format_strategic_block(read: Dict[str, Any]) -> str:
     writer is told which is which. A non-``ok`` computation is stated, never
     papered over with an invented winner — and a winner computed on a
     COMPLETED profile (#3385) is named as such, next to the winner itself.
+
+    #3989 — the names and the prose travel through the check: a place the
+    document contradicts is stated as the document's own. A quote is never
+    touched: it is the document's words.
     """
     read = read or {}
+
+    def _stated(text: Any) -> str:
+        return apply_place_check(str(text if text is not None else ""), place_check)
+
     lines: List[str] = []
-    reading = _truncate(read.get("reading", ""), _STRATEGIC_READ_CAP)
+    reading = _truncate(_stated(read.get("reading", "")), _STRATEGIC_READ_CAP)
     if reading:
         lines.append(f"  Lecture : {reading}")
 
@@ -648,13 +683,13 @@ def _format_strategic_block(read: Dict[str, Any]) -> str:
     for player in read.get("players") or []:
         if not isinstance(player, dict):
             continue
-        name = _truncate(player.get("name", ""), _MODEL_READ_CAP)
+        name = _truncate(_stated(player.get("name", "")), _MODEL_READ_CAP)
         if not name:
             continue
         qualifiers = ", ".join(
-            str(player.get(key) or "").strip()
+            _stated(player.get(key, "")).strip()
             for key in ("role", "stance")
-            if str(player.get(key) or "").strip()
+            if _stated(player.get(key, "")).strip()
         )
         label = f"{name} ({qualifiers})" if qualifiers else name
         # #3430 — each player says WHERE its stance comes from. The panel
@@ -727,21 +762,21 @@ def _format_strategic_block(read: Dict[str, Any]) -> str:
     if players:
         lines.append("  Joueurs :\n    - " + "\n    - ".join(players))
 
-    options = [str(option) for option in (read.get("options") or []) if str(option)]
+    options = [_stated(option) for option in (read.get("options") or []) if str(option)]
     if options:
         lines.append("  Options : " + " | ".join(options))
 
     game = read.get("game") or {}
     status = game.get("status")
     if status in ("ok", "ok_completed"):
-        winner_line = f"  Gagnant CALCULÉ (Condorcet) : {game.get('winner')}"
+        winner_line = f"  Gagnant CALCULÉ (Condorcet) : {_stated(game.get('winner'))}"
         completed = game.get("completed") or {}
         if status == "ok_completed":
             # #3385 — the profile was completed (options the players never
             # ranked, appended in declaration order): the winner is computed
             # on ballots partly built by us, and the writer must not present
             # it as a clean computation.
-            who = ", ".join(sorted(completed))
+            who = ", ".join(sorted(_stated(name) for name in completed))
             winner_line += f" — profil complété pour {who}"
         lines.append(winner_line)
         # #3524 — a witness is only rendered as a MANIPULATION when its movers
@@ -752,18 +787,18 @@ def _format_strategic_block(read: Dict[str, Any]) -> str:
         # players' stance on the subject.
         for pivot in (game.get("single_player") or [])[:_PIVOT_LINES]:
             lines.append(
-                f"  Pivot d'un joueur : {pivot.get('player')} pourrait porter "
-                f"« {pivot.get('reports')} » en tête et faire gagner "
-                f"« {pivot.get('winner')} », que son bulletin classe devant "
-                f"« {game.get('winner')} »"
+                f"  Pivot d'un joueur : {_stated(pivot.get('player'))} pourrait porter "
+                f"« {_stated(pivot.get('reports'))} » en tête et faire gagner "
+                f"« {_stated(pivot.get('winner'))} », que son bulletin classe devant "
+                f"« {_stated(game.get('winner'))} »"
             )
         for coalition in (game.get("coalitions") or [])[:_COALITION_LINES]:
-            pair = " + ".join(str(p) for p in coalition.get("players") or [])
+            pair = " + ".join(_stated(p) for p in coalition.get("players") or [])
             lines.append(
                 f"  Coalition : {pair} pourraient porter "
-                f"« {coalition.get('report')} » en tête et faire gagner "
-                f"« {coalition.get('winner')} », que leurs bulletins classent "
-                f"devant « {game.get('winner')} »"
+                f"« {_stated(coalition.get('report'))} » en tête et faire gagner "
+                f"« {_stated(coalition.get('winner'))} », que leurs bulletins classent "
+                f"devant « {_stated(game.get('winner'))} »"
             )
         dropped = int(game.get("dropped_against_interest") or 0)
         if not game.get("single_player") and not game.get("coalitions"):
@@ -797,7 +832,7 @@ def _format_strategic_block(read: Dict[str, Any]) -> str:
     # the engine computes it on every usable profile, and burying it inside
     # the winner branch left 12 measured witnesses off the prompt on the
     # ``no_condorcet_winner`` documents.
-    lines.extend(_borda_lines(game))
+    lines.extend(_borda_lines(game, place_check))
 
     if not lines:
         return (
@@ -967,6 +1002,9 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     has_stakes = isinstance(stakes_obj, dict) and bool(
         stakes_obj.get("stakes") or stakes_obj.get("stakeholders")
     )
+    # #3989 — the confrontation runs ONCE here: the record the acts state is
+    # built from the same check (the arena's record carries it too).
+    place_check = confront_state_places(state)
     register = ""
     stakes_list: List[str] = []
     stakeholders: List[StakeholderInfo] = []
@@ -983,7 +1021,9 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         # EXTRACTION_PROMPT asks for ``name`` / ``role`` / ``stance`` /
         # ``evidence_indices`` and nothing else; ``interest`` stay supported as
         # the optional detail of an older record, never as the party's label.
-        for sh in stakes_obj.get("stakeholders", []) or []:
+        # #3989 — the list the acts read passes through the check: a place the
+        # document contradicts leaves the audience's name.
+        for sh in confronted_stakeholders(stakes_obj, place_check):
             if isinstance(sh, dict):
                 name = str(sh.get("name") or "").strip()
                 role = str(sh.get("role") or "").strip()
@@ -1060,11 +1100,21 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         # #3377 — the two persona reads, taken as they are. Never merged into
         # the text-derived fields above: a model's deduction and the record's
         # reading keep separate containers, and the prompt labels them apart.
+        # #3989 — the strategic read passes through the check: the audience's
+        # player and the prose that dated the speech to the wrong address
+        # carry the document's place.
         historical_context=dict(getattr(state, "historical_context", {}) or {}),
-        strategic_read=dict(getattr(state, "strategic_read", {}) or {}),
+        strategic_read=dict(
+            confronted_strategic_read(
+                getattr(state, "strategic_read", {}) or {}, place_check
+            )
+            or {}
+        ),
         # #3548 — the corpus reader's offsets-only record, read as it is.
         # ``list(...)`` copies: the evidence never aliases the state's list.
         semantic_index_refs=list(getattr(state, "semantic_index_refs", None) or []),
+        # #3989 — the confrontation's record, for the strategic block below.
+        arena_place_check=place_check,
     )
 
 
@@ -1659,7 +1709,12 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # use: a reader of the prompt (and, through the render, of the report) must
     # never mistake them for what the text says.
     historical_block = _format_historical_block(evidence.historical_context)
-    strategic_block = _format_strategic_block(evidence.strategic_read)
+    # #3989 — the block is rendered through the confrontation's record: no
+    # place the document contradicts reaches the prompt, not in the players'
+    # names nor in the engine's lines.
+    strategic_block = _format_strategic_block(
+        evidence.strategic_read, evidence.arena_place_check
+    )
     # #3548 — the corpus echo: present only when the reader measured a match.
     corpus_block = _format_corpus_echo_block(evidence.semantic_index_refs)
     corpus_section = (
