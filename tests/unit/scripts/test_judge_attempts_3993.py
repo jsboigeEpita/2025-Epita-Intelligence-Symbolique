@@ -36,3 +36,12 @@ def test_quota_then_resume_keeps_both_attempts(tmp_path):
     assert (
         json.loads((world["out"] / f"{IDS[0]}.json").read_text())["status_code"] == 200
     )
+
+
+def test_fresh_rerun_cannot_erase_pending_history(tmp_path):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    assert _run(world, Judge()) == 0
+    path = world["out"] / "attempts-state.json"
+    path.write_text(json.dumps({"complete": True, "pending": True}), encoding="utf-8")
+    assert _run(world, Judge()) == 0
+    assert json.loads(path.read_text(encoding="utf-8"))["complete"] is False

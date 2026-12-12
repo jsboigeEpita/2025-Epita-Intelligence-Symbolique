@@ -4282,6 +4282,9 @@ async def run(
         # and the gates stay the synchronous ones.
         endpoint["route"] = "anthropic-batch"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    # A non-resume invocation may not certify an existing, possibly interrupted
+    # or pre-ledger history merely by replacing its rows and metadata.
+    prior_output = any(args.out_dir.iterdir())
     meta_path = args.out_dir / META_FILENAME
     # Invalidate any previous finalization before changing any row.
     _atomic_text(meta_path, json.dumps({"resume_identity": identity}, indent=1))
@@ -4289,7 +4292,7 @@ async def run(
     # A pending marker makes an interruption between send and append visible.
     # A pre-ledger resume or a batch route cannot prove its complete history.
     ledger_state_path = args.out_dir / "attempts-state.json"
-    ledger_complete = not args.resume and not batch_route
+    ledger_complete = not args.resume and not batch_route and not prior_output
     if args.resume and ledger_state_path.is_file():
         try:
             old_state = load_json(ledger_state_path)
