@@ -1759,6 +1759,32 @@ def _append_state_rule(lines: List[str], meta: Dict[str, Any]) -> None:
         "refus de juger : le seuil `DEGRADED_ARM_REFUSAL_THRESHOLD` est "
         "inchangé."
     )
+    # #3980 — the provenance of the ZERO-SHOT text is printed with the
+    # citations: the rule reads that text too, and a table that says
+    # "re-verified" without saying which text was re-read claims a proof it
+    # may not hold.
+    reverification_input = meta.get("reverification_input")
+    if not isinstance(reverification_input, dict):
+        reverification_input = {}
+    zeroshot_sources = reverification_input.get("zeroshot_text_source")
+    if isinstance(zeroshot_sources, dict) and zeroshot_sources:
+        proven = sum(
+            1 for source in zeroshot_sources.values() if source == ZEROSHOT_PROVEN
+        )
+        total = len(zeroshot_sources)
+        if proven == total:
+            lines.append(
+                f"- Textes zero-shot **prouvés par empreinte** pour les {proven} "
+                "document(s) (#3980) : ce sont ceux que le juge a lus."
+            )
+        else:
+            lines.append(
+                f"- Textes zero-shot **non prouvés** pour {total - proven} "
+                f"document(s) sur {total} (#3980) : la passe n'a pas "
+                "enregistré leur empreinte ; les citations zero-shot sont "
+                "relues contre le texte du répertoire donné, sans preuve que "
+                "ce soit celui que le juge a lu."
+            )
     if meta.get("rerendered_from"):
         lines.append(
             f"- **Re-rendu sans appel du juge** depuis les lignes de "
@@ -2131,6 +2157,21 @@ def parse_temperature(text: str) -> Optional[float]:
 
 def _temperature_arg(value: Optional[float]) -> str:
     return "provider" if value is None else f"{value:g}"
+
+
+def _directory_arg(flag: str, path: Path) -> str:
+    """A directory for the recorded command (#3980).
+
+    The command is replayed as typed, so a directory it does not carry is
+    resolved against a default that may move: the i139 passes recorded no
+    ``--zeroshot-dir`` and were re-run against an empty default directory.
+    The three directories a pass read therefore ride in the command. A path
+    with a space is quoted, so the recorded line parses back.
+    """
+    text = str(path)
+    if any(character.isspace() for character in text):
+        return f' {flag} "{text}"'
+    return f" {flag} {text}"
 
 
 def _append_body(
@@ -2758,6 +2799,16 @@ DESIGNATED_SOURCE = "designated"
 REBUILT_SOURCE = "rebuilt"
 BOTH_SOURCES = "both"
 
+#: The state of a zero-shot text in a re-verification (#3980). The zero-shot
+#: arm has one source — the directory the pass was given — so the record says
+#: whether the text read there is the one the judge read (``proven``), or
+#: whether the pass recorded no fingerprint to prove it with (``unproven``).
+#: ``unproven`` is never read as a proof and never refuses a pass: a pass
+#: recorded before #3980 carries no fingerprint, and refusing it would punish
+#: the record's age.
+ZEROSHOT_PROVEN = "proven"
+ZEROSHOT_UNPROVEN = "unproven"
+
 
 def load_designated_texts(directory: Path, doc_ids: Sequence[str]) -> Dict[str, str]:
     """``{doc_id: text}`` read from ``<directory>/<doc_id>.txt``.
@@ -2794,6 +2845,13 @@ def reverify(
     before) is used when IT equals it. A document neither reproduces is
     refused, and the refusal names the pass: no pass is ever re-verified on
     today's text.
+
+    The ZERO-SHOT text the judge read is proven the same way (#3980): the
+    citation rule reads that text too, so a directory holding another
+    campaign's answer for the same id would have the rule checked against a
+    text the judge never read. A recorded fingerprint the directory given
+    does not reproduce is refused; a pass that recorded none is marked
+    ``unproven`` — never reported proven, never refused.
 
     Nothing is written before every check passes, and what is written lands
     in one go: the destination appears whole or not at all.
@@ -2874,9 +2932,49 @@ def reverify(
             "when it reproduces the recorded fingerprint; a pass is never "
             "re-verified on today's text."
         )
+    # #3980 — the ZERO-SHOT text is proven the way the pipeline text is. The
+    # citation rule reads that text too (``zeroshot_quote``, the misplaced
+    # sides), so a directory holding another campaign's answer for the same
+    # id would have the rule checked against a text the judge never read.
+    # A recorded fingerprint that the directory does not reproduce is
+    # refused, as loudly as the pipeline text. A pass recorded before #3980
+    # carries no fingerprint: its text is marked ``unproven`` — never
+    # reported proven, and never refused for a record it could not write.
+    zeroshot_record = meta.get("zeroshot_input")
+    if not isinstance(zeroshot_record, dict):
+        zeroshot_record = {}
+    zeroshot_fingerprints = zeroshot_record.get("fingerprint")
+    if not isinstance(zeroshot_fingerprints, dict):
+        zeroshot_fingerprints = {}
+    zeroshot_sources: Dict[str, str] = {}
+    zeroshot_mismatch: List[str] = []
+    for row in rows:
+        doc_id = row["opaque_id"]
+        expected = zeroshot_fingerprints.get(doc_id)
+        if not expected:
+            zeroshot_sources[doc_id] = ZEROSHOT_UNPROVEN
+            continue
+        read = texts.get(doc_id)
+        read_text = str(read[1]) if read is not None else ""
+        if hashlib.sha256(read_text.encode("utf-8")).hexdigest() != expected:
+            zeroshot_mismatch.append(doc_id)
+            continue
+        zeroshot_sources[doc_id] = ZEROSHOT_PROVEN
+    if zeroshot_mismatch:
+        raise SystemExit(
+            f"{out_dir}: REFUSED — the zero-shot text this pass compared "
+            f"against cannot be proven for {len(zeroshot_mismatch)} document(s): "
+            f"{', '.join(zeroshot_mismatch)}. The directory given holds another "
+            "answer for these ids than the one the judge read (the pass "
+            "recorded it in `zeroshot_input`): give the directory the pass was "
+            "given — it rides in its recorded command (#3980)."
+        )
     rows = reverify_rows(rows, proven)
     meta["reverified_rule"] = REVERIFY_RULE
-    meta["reverification_input"] = {"pipeline_text_source": sources}
+    meta["reverification_input"] = {
+        "pipeline_text_source": sources,
+        "zeroshot_text_source": zeroshot_sources,
+    }
     table = render_table(rows, meta, recorded_header=recorded_header)
     outputs = {
         f"{row['opaque_id']}.json": json.dumps(row, ensure_ascii=False, indent=1)
@@ -3485,6 +3583,35 @@ def pipeline_run_record(
         "signatures_dir": str(signatures_dir),
         "code_shas": code_shas,
         "input_fingerprint": fingerprint,
+        "inputs_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+    }
+
+
+def zeroshot_input_record(
+    documents: Sequence[Mapping[str, Any]],
+    zeroshot_dir: Path,
+) -> Dict[str, Any]:
+    """#3980 — WHICH zero-shot text the judge read, per document.
+
+    ``pipeline_run`` proves the judged PIPELINE text and is compared as a
+    whole by ``build_consensus`` (a consensus of passes that do not record
+    one run refuses); it is left untouched. The zero-shot arm gets its own
+    record: the directory the pass was given, and the SHA-256 of each
+    document's zero-shot answer as the prompt carried it — the very string
+    ``panel_texts`` reads back for a re-verification, so the two sides
+    fingerprint the same bytes. The text itself stays out of the record; the
+    ids are the panel's.
+    """
+    fingerprint = {
+        str(doc["opaque_id"]): hashlib.sha256(
+            str(doc.get("zeroshot_text") or "").encode("utf-8")
+        ).hexdigest()
+        for doc in documents
+    }
+    canonical = json.dumps(fingerprint, sort_keys=True)
+    return {
+        "dir": str(zeroshot_dir),
+        "fingerprint": fingerprint,
         "inputs_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
     }
 
@@ -4188,16 +4315,28 @@ async def run(
             args.signatures_dir,
             {str(d["opaque_id"]): d["signature"] for d in documents},
         ),
+        # #3980 — WHICH zero-shot text the judge read, per document: the
+        # directory the pass was given and the fingerprint of each answer as
+        # the prompt carried it. Its own record, apart from ``pipeline_run``,
+        # which the consensus compares whole.
+        "zeroshot_input": zeroshot_input_record(documents, args.zeroshot_dir),
         "judge_host": endpoint.get("host"),
         "judge_route": endpoint.get("route"),
         # Replayable as typed (#2353): the panel selectors ride in the
         # command, so the recorded line re-runs the same ten documents.
+        # #3980 — the three directories the pass read ride in it too: a
+        # directory it does not carry is resolved against a default that may
+        # move, which is how the i139 passes were replayed against an empty
+        # zero-shot directory.
         "command": (
             "PYTHONPATH=. python scripts/dataset/judge_panel.py "
             f"--judge-model {args.judge_model}"
             + (f" --doc-ids {args.doc_ids}" if args.doc_ids else "")
             + (f" --panel-file {args.panel_file}" if args.panel_file else "")
             + f" --seed {args.seed}"
+            + _directory_arg("--states-dir", args.states_dir)
+            + _directory_arg("--signatures-dir", args.signatures_dir)
+            + _directory_arg("--zeroshot-dir", args.zeroshot_dir)
             + f" --judge-temperature {_temperature_arg(args.judge_temperature)}"
             + (
                 f" --judge-max-tokens {args.judge_max_tokens}"
