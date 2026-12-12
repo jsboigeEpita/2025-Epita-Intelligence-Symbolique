@@ -62,10 +62,10 @@ from .arena_record import ArenaRecord, build_arena_record, format_arena_line
 from .figure_scales import score_with_scale  # #3394 — scales ride the figures
 from .fr_accord import accord
 from .speaker_record import (
-    SPEAKER_NAMING_RULE,
     SpeakerRecord,
     build_speaker_record,
     format_speaker_line,
+    speaker_naming_rule,  # #3572 — the contract of the record this act quotes
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .quote_fidelity import sanitize_act_quotes
@@ -1715,7 +1715,10 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  jamais comme vérifiée. Un lecteur doit situer immédiatement QUI\n"
         "  parle, OÙ et dans quel CONTEXTE avant toute analyse. Ne reporte pas\n"
         "  l'identification aux actes suivants.\n"
-        f"{SPEAKER_NAMING_RULE}\n"
+        # #3572 — the rule of the record quoted above, not the constant: a
+        # documented speaker never receives the absent case's sentence, and
+        # a line carrying two names gets the conflict's branch.
+        f"{speaker_naming_rule(evidence.speaker)}\n"
         "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
         "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
         "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
