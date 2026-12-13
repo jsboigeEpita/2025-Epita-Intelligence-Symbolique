@@ -218,7 +218,11 @@ class Lens:
 # ``_ABSENT_DIMENSION_LABELS``, and the finding phrases of the structured
 # readers, e.g. « point d'articulation » for the bipolar one). A stem the
 # render never prints makes a lens look unrendered: the census on c23b's
-# judged texts is the positive control (``tests/unit/scripts/panel``).
+# judged texts is the positive control (``tests/unit/scripts/panel``). The
+# reverse holds too (#4008): a finding the render prints without a stem makes
+# a credit look unnamed — ``PRINTED_FINDINGS`` in
+# ``tests/unit/scripts/panel/test_credit_items_4008.py`` reads each finding
+# statement against its lens and names the ones no stem names.
 LENSES: Tuple[Lens, ...] = (
     Lens(
         "propositional",
@@ -239,7 +243,18 @@ LENSES: Tuple[Lens, ...] = (
         ("dung", "argumentation abstraite", "extension", "préféré", "preferred"),
         _dung,
     ),
-    Lens("delp", "S2", ("delp", "décision dialectique", "requêtes défaisables"), _delp),
+    Lens(
+        "delp",
+        "S2",
+        # The axis label, then the verdict statement's head (#4008).
+        (
+            "delp",
+            "décision dialectique",
+            "requêtes défaisables",
+            "dialectique défaisable",
+        ),
+        _delp,
+    ),
     Lens(
         "aspic", "S2", ("aspic", "argumentation défaisable", "règles strictes"), _aspic
     ),
