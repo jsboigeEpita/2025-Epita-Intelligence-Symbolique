@@ -79,6 +79,9 @@ ROOTS_BY_WALK = {
     "unit/scripts/panel/test_act3_rerender_tag_3560.py": [
         "self.dir (tmp_path synthetic cycle)"
     ],
+    "unit/scripts/panel/test_credit_items_4008.py": [
+        "REPO_ROOT/argumentation_analysis/reporting (production renderer)"
+    ],
     "unit/scripts/test_extract_promising_versions_3827.py": ["out (tmp_path output)"],
     "unit/test_probe_walk_race_2607.py": ["tmp_path (stable synthetic tree)"],
 }
