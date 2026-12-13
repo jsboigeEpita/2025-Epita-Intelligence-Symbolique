@@ -221,7 +221,10 @@ tout appel `gh`), et un sous-agent reçoit la page `docs/guides/SUBAGENT_RULES.m
 
 - Un dispatch part de la file : le premier item de la lane, ni barré (`~~…~~`) ni revendiqué.
 - Après les merges (Phase 3), barrer les items livrés.
-- Une lane à moins de trois items ouverts se recharge depuis le tracker.
+- Une lane à moins de cinq items ouverts se recharge depuis le tracker (règle 4 de la file) : elle
+  doit tenir jusqu'au round suivant. Chaque round confronte aussi les issues ouvertes à la file :
+  une issue sans ligne de lane reçoit une ligne, une pause datée avec sa condition de reprise, ou
+  sa fermeture.
 - Le message de dispatch pointe vers la file et ne nomme que ses premiers items, sans recopier
   la liste.
 - Une décision qui change le périmètre d'une issue s'écrit en commentaire sur cette issue, titré
@@ -349,13 +352,15 @@ roosync_dashboard(
 
 ## Phase 7 — Re-arm cron
 
-**`CronList` d'abord.** Un job récurrent `/coordinate` existe déjà → ne rien créer. Aucun → en créer **exactement un**, à la cadence fixée par le user : elle se lit dans la dernière consigne user ou la passation, jamais dans ce fichier. Minute hors `:00`.
+**`CronList` d'abord.** La cadence est fixée par le user : elle se lit dans la dernière consigne user ou la passation, jamais dans ce fichier. Les jobs récurrents `/coordinate` attendus pour cette cadence existent déjà → ne rien créer. Aucun → créer **le jeu de jobs de la cadence, une fois**. Minute hors `:00`.
+
+Une cadence qui ne divise pas 24 h (16 h, par exemple) ne tient pas dans une seule expression cron : elle se porte par **plusieurs jobs complémentaires**, chacun sur des jours distincts. Ce jeu n'est pas un doublon. Un doublon, c'est deux jobs qui tirent au même créneau. La passation nomme les expressions du jeu : s'il en manque une, la recréer seule.
 
 ```
 CronCreate(cron: "<minute> */<N> * * *", prompt: "/coordinate", recurring: true)
 ```
 
-Publier l'ID du cron sur le dashboard workspace.
+Publier sur le dashboard workspace l'ID et l'expression de chaque job.
 
 ## Phase 8 — Présenter à l'utilisateur
 
