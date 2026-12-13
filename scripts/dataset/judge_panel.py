@@ -3632,6 +3632,14 @@ def _atomic_text(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:
+    """Fingerprint exact journal bytes; an absent journal represents no entries."""
+    data = path.read_bytes() if path.is_file() else b""
+    if data and not data.endswith(b"\n"):
+        raise ValueError("attempt journal has an incomplete line")
+    return {"sha256": hashlib.sha256(data).hexdigest(), "lines": data.count(b"\n")}
+
+
 def _append_judge_attempt(
     path: Path,
     document_id: str,
@@ -4292,6 +4300,7 @@ async def run(
     # A pending marker makes an interruption between send and append visible.
     # A pre-ledger resume or a batch route cannot prove its complete history.
     ledger_state_path = args.out_dir / "attempts-state.json"
+    ledger_path = args.out_dir / "attempts.jsonl"
     ledger_complete = not args.resume and not batch_route and not prior_output
     if args.resume and ledger_state_path.is_file():
         try:
@@ -4299,6 +4308,8 @@ async def run(
             ledger_complete = (
                 bool(old_state.get("complete"))
                 and not old_state.get("pending")
+                and old_state.get("journal")
+                == _attempt_journal_fingerprint(ledger_path)
                 and not batch_route
             )
         except (OSError, ValueError, AttributeError):
@@ -4307,8 +4318,17 @@ async def run(
     def ledger_state(pending: bool) -> None:
         _atomic_text(
             ledger_state_path,
-            json.dumps({"complete": ledger_complete, "pending": pending}),
+            json.dumps(
+                {
+                    "complete": ledger_complete,
+                    "pending": pending,
+                    "journal": _attempt_journal_fingerprint(ledger_path),
+                }
+            ),
         )
+
+    # Persist a failed validation even when every final row is reused.
+    ledger_state(False)
 
     async def recorded_call(doc_id: str) -> Tuple[Dict[str, Any], str, float]:
         ledger_state(True)

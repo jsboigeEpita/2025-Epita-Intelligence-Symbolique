@@ -49,6 +49,18 @@ def test_quota_then_resume_keeps_both_attempts(tmp_path):
     )
 
 
+def test_deleted_attempt_makes_resumed_history_incomplete(tmp_path):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    assert _run(world, Judge()) == 0
+    journal = world["out"] / "attempts.jsonl"
+    lines = journal.read_text(encoding="utf-8").splitlines(keepends=True)
+    assert len(lines) >= 2
+    journal.write_text("".join(lines[1:]), encoding="utf-8")
+    assert _run(world, Judge(), ("--resume",)) == 0
+    state = json.loads((world["out"] / "attempts-state.json").read_text())
+    assert state["complete"] is False
+
+
 def test_fresh_rerun_cannot_erase_pending_history(tmp_path):
     world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
     assert _run(world, Judge()) == 0

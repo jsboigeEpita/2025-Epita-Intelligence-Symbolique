@@ -1302,8 +1302,8 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     for judge in cfg.judges:
         entries: List[Dict[str, Any]] = []
         kept = 0
-        # The prototype does not yet exclude concurrent writers or detect a
-        # whole deleted line: never present these counts as complete (#3993).
+        # Concurrent writers and batch attempts are not yet accounted for:
+        # never present these counts as complete (#3993).
         measured = False
         for number in range(1, cfg.passes + 1):
             directory = cfg.pass_dir(judge, number)
@@ -1322,6 +1322,8 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 if (
                     not state.get("complete")
                     or state.get("pending")
+                    or state.get("journal")
+                    != jp._attempt_journal_fingerprint(directory / "attempts.jsonl")
                     or not ids
                     or len(ids) != len(set(ids))
                 ):
