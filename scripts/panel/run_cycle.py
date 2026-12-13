@@ -1284,6 +1284,16 @@ def computed_pipeline_spend(
     }
 
 
+def _attempt_matches_document(
+    attempts: Sequence[Dict[str, Any]], attempt_id: Any, document_id: str
+) -> bool:
+    return bool(attempt_id) and any(
+        attempt.get("attempt_id") == attempt_id
+        and attempt.get("document_id") == document_id
+        for attempt in attempts
+    )
+
+
 def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     """Count recorded attempts, refusing incomplete or malformed histories."""
     from scripts.dataset import judge_panel as jp
@@ -1327,8 +1337,12 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                     row_path = directory / f"{doc}.json"
                     if row_path.is_file():
                         final = json.loads(row_path.read_text(encoding="utf-8"))
-                        if final.get("attempt_id") not in ids:
-                            raise ValueError("final row is not linked to ledger")
+                        if not _attempt_matches_document(
+                            rows, final.get("attempt_id"), doc
+                        ):
+                            raise ValueError(
+                                "final row is not linked to its document's attempt"
+                            )
                         if not any(jp.unjudged_documents([final])):
                             kept += 1
                 entries.extend(rows)

@@ -10,6 +10,17 @@ from tests.unit.scripts.test_judge_panel_resume_3981 import (
     _synthetic_documents,  # noqa: F401
 )
 from tests.unit.scripts.test_judge_panel_3375 import _with_panel_file, make_world
+from scripts.panel.run_cycle import _attempt_matches_document
+
+
+def test_final_attempt_must_belong_to_same_document():
+    attempts = [
+        {"attempt_id": "first", "document_id": "doc_A"},
+        {"attempt_id": "second", "document_id": "doc_B"},
+    ]
+    assert _attempt_matches_document(attempts, "first", "doc_A")
+    assert not _attempt_matches_document(attempts, "second", "doc_A")
+    assert not _attempt_matches_document(attempts, "missing", "doc_A")
 
 
 def test_quota_then_resume_keeps_both_attempts(tmp_path):
