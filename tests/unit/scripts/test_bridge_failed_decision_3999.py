@@ -12,7 +12,10 @@ from scripts import compare_orchestration_modes as compare
 
 @pytest.mark.asyncio
 async def test_real_bridge_required_phase_failure_does_not_decide(monkeypatch):
+    attempted = []
+
     def no_network(*args, **kwargs):
+        attempted.append(True)
         raise AssertionError("network forbidden in this witness")
 
     monkeypatch.setattr(socket.socket, "connect", no_network)
@@ -46,6 +49,7 @@ async def test_real_bridge_required_phase_failure_does_not_decide(monkeypatch):
         "synthetic",
         max_wall_seconds=None,
     )
+    assert not attempted, "the engine attempted a network connection"
     assert injected == [False]
     assert captured["summary"]["failed"] == 1
     assert captured["summary"]["completed"] == 0
