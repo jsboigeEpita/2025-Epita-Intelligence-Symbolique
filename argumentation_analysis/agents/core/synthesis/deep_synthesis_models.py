@@ -209,6 +209,11 @@ class DeepSynthesisReport:
     total_state_fields: int = 0
     sections_populated: int = 0
     report_version: str = "1.0.0"
+    # #3989 — the arena's record and the confrontation's record, resolved ONCE
+    # from the state the acts read: the 6-section synthesis states the place
+    # the document holds, like the acts do. None = the check did not run.
+    _arena_record: Optional[Any] = None
+    _arena_place_check: Optional[Any] = None
 
     def to_dict(self) -> Dict[str, Any]:
         return {

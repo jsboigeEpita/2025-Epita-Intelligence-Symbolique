@@ -23,7 +23,16 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Optional
+
+# #3989 — the arena's place, confronted with the document. The confrontation
+# is a read of the state, not of the arena's producer: the acts state the
+# place the document itself names.
+from argumentation_analysis.agents.core.context.arena_place import (
+    ArenaPlaceCheck,
+    apply_place_check,
+    confront_state_places,
+)
 
 # Provenance classes. The labels the prompts render come from these, so the two
 # acts cannot drift into two contracts.
@@ -80,6 +89,10 @@ class ArenaRecord:
     value: str = ""
     provenance: str = ""  # PROVENANCE_METADATA | PROVENANCE_INFERRED | ""
     source_key: str = ""
+    # #3989 — the confrontation's record, when it ran against THIS arena. The
+    # check is the state's, and a documented arena (#3073) is not confronted:
+    # the corpus record is stated as recorded.
+    place_check: Optional[ArenaPlaceCheck] = None
 
 
 def _cap(text: str) -> str:
@@ -167,10 +180,16 @@ def build_arena_record(state: Any) -> ArenaRecord:
     if isinstance(stakes, dict):
         value = str(stakes.get("discursive_arena", "") or "").strip()
         if value:
+            # #3989 — the extractor's reading is confronted with the document
+            # before it is stated: a place the document does not contain is
+            # replaced by the one the document states. The record carries the
+            # check, so the line below can say which place it is speaking of.
+            check = confront_state_places(state)
             return ArenaRecord(
-                value=_cap(value),
+                value=_cap(apply_place_check(value, check)),
                 provenance=PROVENANCE_INFERRED,
                 source_key="discursive_arena",
+                place_check=check,
             )
     return ArenaRecord()
 
@@ -187,4 +206,18 @@ def format_arena_line(record: ArenaRecord) -> str:
         # inférée), never the internal dotted path that carried it;
         # ``source_key`` stays on the record for tests and debugging.
         return f"Arène discursive : {record.value} " f"(provenance : {_LABEL_METADATA})"
-    return f"Arène discursive : {record.value} " f"(provenance : {_LABEL_INFERRED})"
+    line = f"Arène discursive : {record.value} " f"(provenance : {_LABEL_INFERRED})"
+    check = record.place_check
+    if check is not None and check.contradicted:
+        # #3989 — the confrontation is stated, and the place the document does
+        # NOT hold is NOT named: the line the writer reads carries the
+        # document's place and nothing else (the rejected name stays in the
+        # state's record, where the run's consumers read it).
+        line += (
+            " ; Lieu CONFRONTÉ (contrôle déterministe) : le document situe "
+            f"lui-même la prise de parole à {check.document_place} — "
+            f"« {check.document_quote} » (position {check.document_offset}) : "
+            "l'arène nommait un lieu que le document ne contient pas, il est "
+            "remplacé par celui du document. Le document fait foi sur le lieu."
+        )
+    return line

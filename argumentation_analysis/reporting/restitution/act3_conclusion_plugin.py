@@ -79,10 +79,10 @@ from .arena_record import (  # #3073: shared arena record with act1
     format_arena_line,
 )
 from .speaker_record import (  # #3082: shared speaker record with act1/act2
-    SPEAKER_NAMING_RULE,
     SpeakerRecord,
     build_speaker_record,
     format_speaker_line,
+    speaker_naming_rule,  # #3572 — the contract of the record this act quotes
 )
 from .reading_record import (  # #2850 lot 6: recorded reading bounds
     READING_BASIS_RULE,
@@ -4728,7 +4728,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # phrase : le writer la recopiait comme règle au lecteur. La règle
         # partagée (celle des Actes I et II) donne maintenant la phrase à
         # écrire, tel quel.
-        f"{SPEAKER_NAMING_RULE}\n"
+        # #3572 — the rule of the record quoted above, not the constant: a
+        # documented speaker never receives the absent case's sentence, and
+        # a line carrying two names gets the conflict's branch.
+        f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{READING_BASIS_RULE}\n"
         f"{setaf_side_rule}"
         f"{speaker_rule}"
