@@ -236,6 +236,26 @@ class Lens:
 # a credit look unnamed — ``PRINTED_FINDINGS`` in
 # ``tests/unit/scripts/panel/test_credit_items_4008.py`` reads each finding
 # statement against its lens and names the ones no stem names.
+#
+# #4010, the rules on the stems:
+# - A statement stem names a phrase one producer prints, never ordinary prose:
+#   « autorité circulaire » (the support cycle), « seule justification » (the
+#   JTMS counterfactual), « excluent mutuellement » (the ASPIC+ contested
+#   sets) and « rétractation minimale » (the minimal retraction) were added
+#   that way. The support pairs (« A » appuie « B ») stay deliberately
+#   unnamed — the census says so — because « appuie » is an ordinary verb,
+#   which the plugin's own prompt also uses.
+# - « solveur sat », « eprover », « prover9 » and « paralogisme » are kept by
+#   design: they are ``_AXIS_CLAIM_MARKERS``, the lexicon by which a
+#   conclusion ASSERTS an axis, so a credit quoting that assertion is
+#   attributed. No producer prints them.
+# - Dropped: the three stems of the render's absence tables (no producer
+#   prints them), « ranking » (it only ever names identifiers) and « maintien
+#   de la vérité » (no producer at all).
+# - Accepted gaps, rendered findings credited to no lens until one is given
+#   (a separate issue, opened when a judge credit names one):
+#   ``delp_fol_coverage``, ``aba_reasoning``, ``setaf_reasoning``,
+#   ``weighted_argumentation``, ``eaf_reasoning``, ``adf_reasoning``.
 LENSES: Tuple[Lens, ...] = (
     Lens(
         "propositional",
@@ -269,7 +289,11 @@ LENSES: Tuple[Lens, ...] = (
         _delp,
     ),
     Lens(
-        "aspic", "S2", ("aspic", "argumentation défaisable", "règles strictes"), _aspic
+        "aspic",
+        "S2",
+        # The axis label, then the contested-sets statement (#4010).
+        ("aspic", "argumentation défaisable", "excluent mutuellement"),
+        _aspic,
     ),
     Lens(
         "bipolar",
@@ -279,14 +303,16 @@ LENSES: Tuple[Lens, ...] = (
             "relations de soutien",
             "point d'articulation",
             "perdre tout soutien",
-            "appui mutuel",
+            # The support cycle's named figure (#4010).
+            "autorité circulaire",
         ),
         _bipolar,
     ),
     Lens(
         "jtms",
         "S3",
-        ("jtms", "maintenance des croyances", "maintien de la vérité"),
+        # « seule justification » is the counterfactual statement (#4010).
+        ("jtms", "maintenance des croyances", "seule justification"),
         _jtms,
     ),
     Lens(
@@ -304,12 +330,13 @@ LENSES: Tuple[Lens, ...] = (
         ),
         _present("argument_quality_scores"),
     ),
-    Lens("ranking", "S3", ("classement", "ranking"), _present("ranking_results")),
+    Lens("ranking", "S3", ("classement",), _present("ranking_results")),
     Lens("probabilistic", "S3", ("probabilis",), _present("probabilistic_results")),
+    # « rétractation minimale » is the minimal-retraction statement (#4010).
     Lens(
         "belief_revision",
         "S3",
-        ("révision des croyances", "point de rupture minimal", "belief revision"),
+        ("révision des croyances", "belief revision", "rétractation minimale"),
         _present("belief_revision_results"),
     ),
 )
