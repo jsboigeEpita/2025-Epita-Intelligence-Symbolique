@@ -58,6 +58,8 @@ from argumentation_analysis.agents.core.context.strategist import (  # noqa: E40
     _NAME_CONJUNCTIONS,
     _name_in_text,
     _name_without_leading_article,
+    _proper_noun_offset,
+    _surname_form,
     anchor_player,
 )
 
@@ -66,7 +68,15 @@ INSTRUMENT = Path(__file__).resolve()
 #: The causes a flip can have, in the priority order the producer applies.
 #: ``none`` is "no step finds this name": it cannot be the cause of a flip,
 #: and naming it keeps an unrelated name from being reported as a compound.
-CAUSES = ("plain", "articleless", "whitespace", "conjunct", "no_name", "none")
+CAUSES = (
+    "plain",
+    "articleless",
+    "whitespace",
+    "surname",
+    "conjunct",
+    "no_name",
+    "none",
+)
 
 
 def _literal_pattern(name: str) -> Optional["re.Pattern[str]"]:
@@ -82,10 +92,13 @@ def _literal_pattern(name: str) -> Optional["re.Pattern[str]"]:
 def cause_of(name: str, raw_text: str) -> str:
     """Which step of the checked-out name check finds ``name`` in the text.
 
-    ``whitespace`` and ``conjunct`` are this item's two additions; ``plain``,
-    ``articleless`` and ``no_name`` are the pre-existing steps. The literal
-    pattern separates a whitespace match from a literal one at the same step,
-    so the count says WHICH rule fired rather than only that one did.
+    ``whitespace``, ``conjunct`` and ``surname`` are steps added by this
+    issue's items; ``plain``, ``articleless`` and ``no_name`` are the
+    pre-existing steps. The literal pattern separates a whitespace match
+    from a literal one at the same step, so the count says WHICH rule fired
+    rather than only that one did. ``surname`` names the step that finds
+    the name; the producer's peer guard is not re-run here, and a flip is
+    only reported where the producer passed it.
     """
     cleaned = str(name or "").strip()
     if not cleaned:
@@ -101,6 +114,9 @@ def cause_of(name: str, raw_text: str) -> str:
         if literal is not None and literal.search(raw_text) is None:
             return "whitespace"
         return "articleless"
+    surname = _surname_form(cleaned)
+    if surname is not None and _proper_noun_offset(surname, raw_text) is not None:
+        return "surname"
     lowered = cleaned.casefold()
     if not any(separator in lowered for separator in _NAME_CONJUNCTIONS):
         return "none"
