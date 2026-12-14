@@ -19,7 +19,8 @@ For each document and lens it records three things:
   verdict   what the lens's recorded output says, read by a closed rule:
             ``discriminates`` (an inconsistency, a non-valid modal base, an
             excluded or eliminated argument, an attack, a decided DeLP query,
-            a JTMS belief out or withdrawn), ``consistent_only`` (it ran and
+            a JTMS belief out or withdrawn — the ATMS nodes stored beside them
+            are not JTMS beliefs, #4007), ``consistent_only`` (it ran and
             found nothing that tells arguments apart), ``undecided`` (it ran
             and decided nothing), ``unread`` (present, no rule yet), or
             ``absent`` (no output)
@@ -63,6 +64,13 @@ VERDICTS = (DISCRIMINATES, CONSISTENT_ONLY, UNDECIDED, UNREAD, ABSENT)
 
 SURPLUS_CODES = ("S1", "S2", "S3", "S4", "S5")
 UNNAMED = "unnamed"
+
+# ``_write_atms_to_state`` (orchestration/state_writers.py) stores each ATMS
+# node as a belief named ``ATMS:{node}`` "for compatibility" (#292); its
+# ``valid`` means "has at least one consistent environment", not that a JTMS
+# belief holds. ``add_jtms_belief`` keys ``jtms_beliefs`` by a generated id and
+# keeps that name inside the entry (#4007).
+ATMS_PREFIX = "ATMS:"
 
 PASS_DIR = re.compile(
     r"^judge_panel_(?P<seed>\d+)_(?P<tag>.+)_(?P<family>[a-z0-9]+)_p(?P<n>\d+)$"
@@ -183,8 +191,13 @@ def _bipolar(state: Dict[str, Any]) -> str:
 
 
 def _jtms(state: Dict[str, Any]) -> str:
+    # The ATMS writer's nodes ride ``jtms_beliefs`` (#292) but are not the JTMS
+    # phase's beliefs: a node without a consistent environment is not a
+    # withdrawn or killed JTMS unit. An entry without a name is read as before.
     beliefs = [
-        b for b in (state.get("jtms_beliefs") or {}).values() if isinstance(b, dict)
+        b
+        for b in (state.get("jtms_beliefs") or {}).values()
+        if isinstance(b, dict) and not str(b.get("name") or "").startswith(ATMS_PREFIX)
     ]
     withdrawals = state.get("jtms_counterfactual_withdrawals") or []
     if not beliefs and not withdrawals:
