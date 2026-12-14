@@ -517,18 +517,18 @@ def _stated_author_instruction(parts: Dict[str, str]) -> str:
 #: Measured on cycle 25: 21 records store ``reported`` on a unit whose
 #: extraction states ``speaker``; read by eye against their documents, the
 #: extractor is right on 20, and on 9 of them the stored justification reads
-#: the tail as words quoted from a third party. Appended to the three
-#: per-unit asks (leaf, navigation, one-shot) ONLY when the unit's stored
-#: text ends on the notation: the document pass and the anchored units,
-#: which carry none, keep their prompts byte for byte (#3416/#3428/#3557/
-#: #3747 rule). It states the notation and nothing about the author: #3747's
-#: stated author is the other half, and neither forces the other.
-_QUOTE_TAIL_INSTRUCTION = (
-    'THE UNIT\'S [quote: "…"] TAIL — a bracketed [quote: "…"] at the end '
-    "of the unit is the extraction pass's copy of the document's own words "
-    "at that place, not a quotation by another party.\n"
-)
-
+#: the tail as words quoted from a third party.
+#:
+#: #3978 told the per-unit asks what the tail was (one sentence, gated on the
+#: notation). #3741 (item 197) measured the residue on cycle 26: on d4
+#: ``fallacy_13`` the justification still reads the SAME tail as the support
+#: the speaker offered — the sentence denied a third party's quotation and
+#: said nothing about the evidential role. The suppression replaces the
+#: sentence: the walk reads the unit WITHOUT the notation, and the sentence
+#: loses its object, so it is removed with its gate (anti-pendulum: a
+#: workaround does not outlive its repair). The document pass and the
+#: anchored units carry no notation; their prompts move not at all.
+#:
 #: The writer's tail, at the very end of the stored unit. The first 100
 #: characters of the document's quote land RAW between the marks (no escape),
 #: so the match runs from the notation's opening to the LAST ``"]`` of the
@@ -537,12 +537,22 @@ _QUOTE_TAIL_INSTRUCTION = (
 _QUOTE_TAIL_RE = re.compile(r'\[quote: ".*"\]\s*$', re.DOTALL)
 
 
-def _quote_tail_instruction(unit_text: Any) -> str:
-    """#3961 — the notation's sentence, only when the stored unit carries
-    the writer's ``[quote: "…"]`` tail."""
-    return (
-        _QUOTE_TAIL_INSTRUCTION if _QUOTE_TAIL_RE.search(str(unit_text or "")) else ""
-    )
+def strip_quote_tail(unit_text: Any) -> str:
+    """#3741 (item 197) — the stored unit without the writer's tail notation.
+
+    The state writer appends ``[quote: "…"]`` to every extracted unit: the
+    pipeline's own truncated copy of the document's words at that place.
+    Handed to the walk, the copy was read as evidence (a third party's words
+    before #3978, the speaker's own support after it). The frame already
+    hands the document's own words where the unit was extracted, so the walk
+    loses nothing: it reads the unit's text alone. Text without the notation
+    is returned unchanged, byte for byte.
+    """
+    text = str(unit_text or "")
+    match = _QUOTE_TAIL_RE.search(text)
+    if match is None:
+        return text
+    return text[: match.start()].rstrip()
 
 
 def _pool_widenet_answers(
@@ -1797,15 +1807,12 @@ class FallacyWorkflowPlugin:
         _frame = _document_frame_parts(document_frame)
         _verbatim = _document_frame_block(_frame)
         frame_block = _verbatim + _stated_author_block(_frame)
-        # #3961 — the unit's own [quote: "…"] tail, when the stored text
-        # carries it: the extraction's copy of the document's words, not a
-        # third party's quotation. Gate on the unit text, never the window:
-        # the notation belongs to the unit the extraction stored.
+        # #3741 (item 197) — the notation is gone before any ask is built
+        # (see ``strip_quote_tail``): the unit is read without the pipeline's
+        # copy of the document's words at that place.
         frame_instruction = (
-            (_frame_instruction(_frame) if _verbatim else "")
-            + _stated_author_instruction(_frame)
-            + _quote_tail_instruction(source_text)
-        )
+            _frame_instruction(_frame) if _verbatim else ""
+        ) + _stated_author_instruction(_frame)
 
         # FB-30 (#1107): no depth cap — the LLM descends until it reaches a
         # leaf (the only natural cap, depth ≤ 10). Bounded only by a generous
@@ -2714,7 +2721,19 @@ class FallacyWorkflowPlugin:
         one-shot) carry it as one reading, not a ruling: the walk keeps the
         right to answer another author. Unset, or outside the closed
         vocabulary, keeps every prompt byte-identical to the pre-#3747 one.
+
+        #3741 (item 197) — the stored unit's trailing ``[quote: "…"]`` is the
+        extraction pass's own copy of the document's words at that place, and
+        the walk reads the unit WITHOUT it: handed to the asks, the copy was
+        read as evidence — first as a third party's quotation (measured,
+        c25), then, once #3978 denied that, as the support the speaker
+        offered (measured, c26 d4). The frame already hands the document's
+        own words where the unit was extracted; a text without the notation
+        is returned unchanged, so the document pass and the anchored units
+        keep their prompts byte for byte (#3416/#3428/#3557/#3747 rule).
         """
+        # #3741 (item 197) — the unit is read without the pipeline's copy.
+        argument_text = strip_quote_tail(argument_text)
         file_handler = self._attach_trace_handler(trace_log_path)
 
         try:
@@ -3160,13 +3179,10 @@ class FallacyWorkflowPlugin:
         # block and instruction ride when an author was stated, and nothing
         # moves otherwise.
         frame_block = _verbatim + _stated_author_block(_frame)
-        # #3961 — same composition as the descent's: the unit's own
-        # [quote: "…"] tail, when the stored text carries it.
+        # #3741 (item 197) — the notation is gone before any ask is built.
         frame_instruction = (
-            (_frame_instruction(_frame) if _verbatim else "")
-            + _stated_author_instruction(_frame)
-            + _quote_tail_instruction(argument_text)
-        )
+            _frame_instruction(_frame) if _verbatim else ""
+        ) + _stated_author_instruction(_frame)
         document_json_key = (
             ', "document_statement": "the document\'s own words that refute '
             'this attribution, verbatim — omission if none"'
