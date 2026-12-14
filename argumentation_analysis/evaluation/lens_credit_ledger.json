@@ -2156,13 +2156,13 @@
           },
           "delp": {
             "consistent_only": 0,
-            "credited_docs": 1,
-            "credited_passes": 6,
+            "credited_docs": 2,
+            "credited_passes": 9,
             "discriminates": 5,
             "in_acts": 4,
-            "latent": 8,
-            "latent_discriminating": 5,
-            "latent_rendered": 3,
+            "latent": 7,
+            "latent_discriminating": 4,
+            "latent_rendered": 2,
             "present": 9,
             "rendered": 4,
             "undecided": 4,
@@ -2298,7 +2298,6 @@
         "passes": 6,
         "surplus_items": 117,
         "unnamed_by_code": {
-          "S1": 3,
           "S4": 21,
           "S5": 1
         }
