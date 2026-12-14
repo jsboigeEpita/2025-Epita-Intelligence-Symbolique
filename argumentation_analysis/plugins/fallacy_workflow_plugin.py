@@ -549,10 +549,12 @@ def strip_quote_tail(unit_text: Any) -> str:
     is returned unchanged, byte for byte.
     """
     text = str(unit_text or "")
-    match = _QUOTE_TAIL_RE.search(text)
-    if match is None:
+    if _QUOTE_TAIL_RE.search(text) is None:
         return text
-    return text[: match.start()].rstrip()
+    # The notation is REMOVED, not a head of the unit read: ``re.sub`` is the
+    # exact operation, and a ``text[:x]`` head slice would enter the coverage
+    # census as a bounded read to register (#2850) — this is not one.
+    return _QUOTE_TAIL_RE.sub("", text, count=1).rstrip()
 
 
 def _pool_widenet_answers(
