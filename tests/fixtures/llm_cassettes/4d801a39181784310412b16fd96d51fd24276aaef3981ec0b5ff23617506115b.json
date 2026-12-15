@@ -1,0 +1,36 @@
+{
+  "key": "4d801a39181784310412b16fd96d51fd24276aaef3981ec0b5ff23617506115b",
+  "value": {
+    "id": "msg_011Ci3pMqaJqcXXQr99RvVTL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Les industries pharmaceutiques dissimulent les effets secondaires de leurs produits, et les vaccins sont dangereux.\", \"main_thesis\": \"L'idée que les industries pharmaceutiques dissimulent les effets secondaires est une théorie du complot sans fondement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351664,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 397,
+      "prompt_tokens": 527,
+      "total_tokens": 924,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

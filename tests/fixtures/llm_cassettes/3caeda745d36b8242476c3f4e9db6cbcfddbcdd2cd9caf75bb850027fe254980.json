@@ -1,0 +1,36 @@
+{
+  "key": "3caeda745d36b8242476c3f4e9db6cbcfddbcdd2cd9caf75bb850027fe254980",
+  "value": {
+    "id": "msg_011Ci3oiPfoGYwy66Sx4att1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\n  \"formulas\": [\n    \"Unanimous(expert_consensus)\",\n    \"Unanimous(expert_consensus) => IsTrue(expert_consensus)\",\n    \"!Expert(speaker) => !CountsOpinion(speaker)\"\n  ]\n}\n```\n\nThe first two formulas represent Argument 1: the premise that the experts are unanimous, and the inference from that unanimity to the claim being true. The third formula represents Argument 2: if the addressee is not an expert, their opinion does not count.\n\nThe signature has no direct way to express \"Argument 1 concludes that the claim is true,\" since `Concludes` takes a Claim as its second argument, so I left that relation out.",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351162,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1827,
+      "prompt_tokens": 577,
+      "total_tokens": 2404,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

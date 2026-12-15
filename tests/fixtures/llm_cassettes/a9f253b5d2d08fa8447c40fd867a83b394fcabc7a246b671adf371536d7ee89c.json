@@ -1,0 +1,36 @@
+{
+  "key": "a9f253b5d2d08fa8447c40fd867a83b394fcabc7a246b671adf371536d7ee89c",
+  "value": {
+    "id": "msg_011Ci3pZCSEfyqNuYsaUk4q9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le climat a toujours changé : cette thèse sceptique suppose que le changement climatique actuel ne présente rien d'exceptionnel.\", \"main_thesis\": \"Le changement climatique actuel se distingue par sa vitesse sans précédent et résulte des activités humaines, ce que la thèse sceptique omet.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351819,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 483,
+      "prompt_tokens": 521,
+      "total_tokens": 1004,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

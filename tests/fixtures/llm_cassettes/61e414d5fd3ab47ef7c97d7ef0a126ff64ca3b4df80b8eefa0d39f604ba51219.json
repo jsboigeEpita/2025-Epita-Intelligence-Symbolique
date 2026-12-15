@@ -1,0 +1,36 @@
+{
+  "key": "61e414d5fd3ab47ef7c97d7ef0a126ff64ca3b4df80b8eefa0d39f604ba51219",
+  "value": {
+    "id": "msg_011Ci3paUdbRG71nGKSTX3ja",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Les points 1 et 2 se répètent en substance : le point 1 affirme que la thèse sceptique est incomplète parce qu'elle omet la vitesse, et le point 2 ne fait que poser cette vitesse comme inédite, ce qui est le contenu déjà utilisé par le point 1. La phrase 'Les sceptiques affirment que le climat a toujours changé, mais ils omettent la vitesse sans précédent du changement actuel' apparaît deux fois dans l'argument, dans la citation et dans le corps du texte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351838,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 911,
+      "prompt_tokens": 706,
+      "total_tokens": 1617,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

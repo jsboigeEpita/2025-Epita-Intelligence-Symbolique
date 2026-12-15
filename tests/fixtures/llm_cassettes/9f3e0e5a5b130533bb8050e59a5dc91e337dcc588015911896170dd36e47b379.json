@@ -1,0 +1,36 @@
+{
+  "key": "9f3e0e5a5b130533bb8050e59a5dc91e337dcc588015911896170dd36e47b379",
+  "value": {
+    "id": "msg_011Ci3oSgWNzEzRdg9XoneeR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le terme « sophisme naturaliste » est immédiatement rattaché à l'expression citée « dans l'ordre des choses » et à la thèse que la légitimité d'une position découle de sa prétendue naturalité, ce que le lecteur peut inférer du contexte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350943,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 342,
+      "prompt_tokens": 700,
+      "total_tokens": 1042,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

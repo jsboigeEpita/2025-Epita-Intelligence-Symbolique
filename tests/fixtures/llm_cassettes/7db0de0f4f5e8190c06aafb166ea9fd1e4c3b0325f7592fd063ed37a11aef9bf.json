@@ -1,0 +1,36 @@
+{
+  "key": "7db0de0f4f5e8190c06aafb166ea9fd1e4c3b0325f7592fd063ed37a11aef9bf",
+  "value": {
+    "id": "msg_011Ci3oc4GKqjyXybDKTLFQ3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Le soleil brille. » → conclusion « Il fait beau. ». Verdict de structure : progression_logique. La conclusion découle de la prémisse par une inférence réelle, bien que non strictement déductive (un soleil éclatant suggère généralement du beau temps).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351071,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 560,
+      "prompt_tokens": 380,
+      "total_tokens": 940,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

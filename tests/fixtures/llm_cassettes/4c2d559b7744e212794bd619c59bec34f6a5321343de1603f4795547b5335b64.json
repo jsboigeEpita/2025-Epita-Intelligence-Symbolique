@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\"fallacy_name\": \"Preuve par assertion\", \"taxonomy_pk\": \"1297\", \"explanation\": \"Le texte présente le succès de la politique économique comme « incontestable » sans aucun argument ni donnée à l'appui. La force de la thèse repose uniquement sur l'affirmation, rapportée comme celle du président, et non sur une démonstration.\", \"confidence\": 0.5, \"move_author\": \"reported\", \"move_author_label\": \"Le président\", \"register_test\": \"proportionate\"}\n```",
+      "content": "```json\n{\"fallacy_name\": \"Ipse dixit\", \"taxonomy_pk\": \"93\", \"explanation\": \"Le texte rapporte qu'un président affirme, sans argument ni preuve, que la politique économique est un succès « incontestable ». La seule justification donnée est l'autorité de celui qui parle, ce qui correspond à un ipse dixit. Le texte ne fournit aucun fait pour étayer l'affirmation, et le qualificatif « incontestable » ferme le débat au lieu de l'argumenter. Attribution faible : le texte ne fait que relayer la position du président, sans l'endosser.\", \"confidence\": 0.4, \"move_author\": \"reported\", \"move_author_label\": \"Le président\"}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Chkm2AwfQTgPj9vzhayVz",
-        "created": 1796573232,
+        "id": "msg_011Ci3oe28e3rbo72mNeSNmh",
+        "created": 1797351098,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 29730,
           "prompt_tokens_details": null,
-          "completion_tokens": 568,
+          "completion_tokens": 680,
           "completion_tokens_details": null
         }
       }

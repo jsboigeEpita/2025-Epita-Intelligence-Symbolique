@@ -1,0 +1,36 @@
+{
+  "key": "65df68b361ba56aea765ba6617d21117cfe4b7c52d664865fb70d2db700c7a48",
+  "value": {
+    "id": "msg_011Ci3pNJBxUKdKUKvvkZSAY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Une couverture vaccinale élevée protège aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective (affirmé deux fois, reformulation d'un même point). 2. L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351670,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 336,
+      "prompt_tokens": 425,
+      "total_tokens": 761,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

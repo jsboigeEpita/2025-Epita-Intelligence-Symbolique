@@ -1,0 +1,36 @@
+{
+  "key": "ba4ccb70b4759b0a1d552afd0c37a0affb1e94d7635d0c3c9ec91d735d38273a",
+  "value": {
+    "id": "msg_011Ci3pNRK5Z9BX8LYs2yPdH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (une couverture vaccinale élevée protège aussi les personnes non vaccinables grâce à l'immunité collective) apparaît deux fois avec le même contenu : en première phrase de l'argument, puis à nouveau en dernière phrase, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351673,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 611,
+      "prompt_tokens": 699,
+      "total_tokens": 1310,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "20218130540576e52ccaab5fe1f8650253909e1db22d0dcd35827befb01cc304",
+  "value": {
+    "id": "msg_011Ci3pZ89GoxDAhm2kU59vB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation nie directement la composante « la transition n'est pas nécessaire » de la position adverse, sans la déformer, même si elle n'apporte pas de preuve contre l'idée que la crise serait exagérée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351819,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 687,
+      "prompt_tokens": 542,
+      "total_tokens": 1229,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

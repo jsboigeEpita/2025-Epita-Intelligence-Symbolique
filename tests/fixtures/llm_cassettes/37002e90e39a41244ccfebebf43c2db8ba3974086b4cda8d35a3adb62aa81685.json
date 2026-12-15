@@ -1,0 +1,36 @@
+{
+  "key": "37002e90e39a41244ccfebebf43c2db8ba3974086b4cda8d35a3adb62aa81685",
+  "value": {
+    "id": "msg_011Ci3pNe81qhFudPnqAxnue",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.2, \"exhibit\": \"Point 1 : une couverture vaccinale élevée protège aussi les personnes non vaccinables via l'immunité collective. Ce point est affirmé deux fois sous des formulations différentes, sans apport nouveau à la seconde occurrence (redondance sémantique localisée). Point 2 : l'argument selon lequel les produits pharmaceutiques cachent les effets indésirables, texte tronqué dans l'entrée, donc non évaluable quant à une éventuelle reprise. Seule une répétition substantielle est démontrée, et elle ne clarifie pas l'argument ; le score 0.2 reflète une couverture effective faible, sous réserve de la troncature.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351677,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 727,
+      "prompt_tokens": 443,
+      "total_tokens": 1170,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

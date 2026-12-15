@@ -1,0 +1,36 @@
+{
+  "key": "e22361e1f1cced90010d6171bb8bdc9c5510219aefc9b5a6d619403ee09b3454",
+  "value": {
+    "id": "msg_011Ci3pZhHpLA3fCHDn8MvQR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La nécessité de la transition, appuyée par son avantage économique à long terme, justifie raisonnablement de la mener, même si la conclusion reprend en partie la prémisse de nécessité et que le passage de « nécessaire » à « il faut la mener » suppose implicitement que la nécessité implique une obligation d'action.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351825,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 412,
+      "prompt_tokens": 621,
+      "total_tokens": 1033,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "6e8fdea26e13c9dcb748de8b5858a39a2b0e9af0912b460505f648a54ecde2b1",
+  "value": {
+    "id": "msg_011Ci3paAo3TeXDRc2BPfGTE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) le changement climatique est un fait scientifique établi et incontestable ; (2) la crise climatique est réelle, thèse présentée comme découlant de (1) ; (3) ce fait est étayé par les mesures de température et les modèles (point tronqué dans l'entrée). Redondance localisée : le point 2 reprend en substance le point 1, qui est sa seule prémisse, sans apporter d'idée nouvelle. Le point 3 apporte un contenu distinct (la base empirique). Une seule reprise est visible, qui explicite une conséquence sans beaucoup la faire progresser, d'où un score intermédiaire. L'argument étant tronqué, l'évaluation ne porte que sur les points présents.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351834,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 807,
+      "prompt_tokens": 430,
+      "total_tokens": 1237,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

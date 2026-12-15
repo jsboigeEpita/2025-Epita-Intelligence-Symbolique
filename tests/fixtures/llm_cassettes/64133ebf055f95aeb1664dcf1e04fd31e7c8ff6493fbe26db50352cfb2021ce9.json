@@ -1,0 +1,36 @@
+{
+  "key": "64133ebf055f95aeb1664dcf1e04fd31e7c8ff6493fbe26db50352cfb2021ce9",
+  "value": {
+    "id": "msg_011Ci3oV3n77fBBfquGsERXr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse affirme seulement que personne n'a proposé de supprimer les retraites, sans identifier de position attribuée à l'opposition ni d'argument qui serait déformé, donc elle ne permet pas de conclure que l'argument de l'opposition relève de l'homme de paille (la conclusion inverse en fait le sujet de la critique).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350977,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 727,
+      "prompt_tokens": 765,
+      "total_tokens": 1492,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

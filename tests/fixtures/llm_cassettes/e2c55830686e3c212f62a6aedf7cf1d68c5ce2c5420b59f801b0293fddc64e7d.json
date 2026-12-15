@@ -1,0 +1,21 @@
+{
+  "key": "e2c55830686e3c212f62a6aedf7cf1d68c5ce2c5420b59f801b0293fddc64e7d",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n[\n  {\"fallacy_name\": \"Ad hominem (attaque de la motivation)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.7, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n  {\"fallacy_name\": \"Généralisation hâtive\", \"root_category\": \"Insuffisance\", \"confidence\": 0.4, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n  {\"fallacy_name\": \"Langage chargé (connotation émotionnelle de « méprisent »)\", \"root_category\": \"Influence\", \"confidence\": 0.3, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"}\n]\n```",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Ci3okYsW16dGvm4Q8phaY",
+        "created": 1797351189,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 418,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1152,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

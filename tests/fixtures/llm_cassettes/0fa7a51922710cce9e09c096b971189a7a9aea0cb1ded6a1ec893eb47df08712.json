@@ -1,0 +1,36 @@
+{
+  "key": "0fa7a51922710cce9e09c096b971189a7a9aea0cb1ded6a1ec893eb47df08712",
+  "value": {
+    "id": "msg_011Ci3ovEB8nnKfSYotG2iRM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La proposition de l'option C (répartition moitié-moitié entre fonds livre et espace numérique, pour servir les deux publics sans en favoriser un) apparaît deux fois dans l'argument complet, sous une formulation quasi identique. Les points 1 (option C) et 2 (option B) restent distincts entre eux ; la redondance porte sur la répétition de l'option C.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351319,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 761,
+      "prompt_tokens": 688,
+      "total_tokens": 1449,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

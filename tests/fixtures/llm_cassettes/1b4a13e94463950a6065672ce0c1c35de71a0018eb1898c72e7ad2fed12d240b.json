@@ -1,0 +1,36 @@
+{
+  "key": "1b4a13e94463950a6065672ce0c1c35de71a0018eb1898c72e7ad2fed12d240b",
+  "value": {
+    "id": "msg_011Ci3pZh6f5aRbLeJgTvgRZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse selon laquelle les modèles prédictifs sont unanimes sur l'impact des activités humaines appuie directement la conclusion sur leur responsabilité, même si l'argument d'autorité reste un raisonnement inductif et que la prémisse sur les sceptiques ne contribue pas à l'inférence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351826,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 605,
+      "prompt_tokens": 707,
+      "total_tokens": 1312,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

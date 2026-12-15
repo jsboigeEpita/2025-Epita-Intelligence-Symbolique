@@ -1,0 +1,36 @@
+{
+  "key": "9c0318f29e50223e314e1baec9b0d59fb1dd10e9ca6afc7ad17d62cbe77f2fbe",
+  "value": {
+    "id": "msg_011Ci3oTjxGsRkER9UqfS6rE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"La comparaison avec les autres pays européens (« tous les pays européens l'ont déjà faite ») relève d'un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes de retraite ; l'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur.\", \"conclusion\": \"Les arguments avancés par le Premier ministre pour justifier la réforme des retraites ne sont pas valables.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350958,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 620,
+      "prompt_tokens": 528,
+      "total_tokens": 1148,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

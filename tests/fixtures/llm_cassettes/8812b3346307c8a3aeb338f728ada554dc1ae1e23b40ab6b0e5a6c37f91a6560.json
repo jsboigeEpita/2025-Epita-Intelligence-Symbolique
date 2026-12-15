@@ -1,0 +1,36 @@
+{
+  "key": "8812b3346307c8a3aeb338f728ada554dc1ae1e23b40ab6b0e5a6c37f91a6560",
+  "value": {
+    "id": "msg_011Ci3oTWFWwawkawGbyKkGX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise l'inférence réelle du Premier ministre (la nécessité déduite de l'exemple des autres pays européens) et en critique la validité en invoquant les différences structurelles, sans déformer sa thèse, même si elle n'établit pas directement que la réforme n'est pas nécessaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350956,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 712,
+      "prompt_tokens": 586,
+      "total_tokens": 1298,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

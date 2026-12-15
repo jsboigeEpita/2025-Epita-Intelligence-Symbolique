@@ -1,14 +1,14 @@
 {
   "key": "31b83c37414727e4ec4ee65ac32b00a6a9bf01c2c38869bc924c33abdb724fcb",
   "value": {
-    "id": "msg_011ChkmErNKypMeAjtvt5xB8",
+    "id": "msg_011Ci3oi3FUE2HS7Z2gVEPRc",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"vous\"],\n    \"Opinion\": [\"avis_vous\"],\n    \"Proposition\": [\"affirmation\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"HasOpinion\": [\"Person\", \"Opinion\"],\n    \"Counts\": [\"Opinion\"],\n    \"Unanimous\": [\"Proposition\"],\n    \"True\": [\"Proposition\"]\n  },\n  \"constants\": {\n    \"vous\": \"the addressee, 'you' (the person being told their opinion does not count)\",\n    \"avis_vous\": \"the addressee's opinion\",\n    \"affirmation\": \"the claim that the experts are unanimous, so the claim is true\"\n  }\n}\n```",
+          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"speaker\"],\n    \"Claim\": [\"expert_consensus\"],\n    \"Argument\": [\"argument_1\", \"argument_2\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"Unanimous\": [\"Claim\"],\n    \"IsTrue\": [\"Claim\"],\n    \"CountsOpinion\": [\"Person\"],\n    \"Concludes\": [\"Argument\", \"Claim\"]\n  },\n  \"constants\": {\n    \"speaker\": \"the addressee 'vous' (you) to whom Argument 2 is directed\",\n    \"expert_consensus\": \"the claim that the experts are unanimous, which the text takes to establish that something is true\",\n    \"argument_1\": \"Argument 1: the experts are unanimous, so it is true\",\n    \"argument_2\": \"Argument 2: if you are not an expert, your opinion does not count\"\n  }\n}\n```",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796573406,
+    "created": 1797351154,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 994,
+      "completion_tokens": 1117,
       "prompt_tokens": 316,
-      "total_tokens": 1310,
+      "total_tokens": 1433,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

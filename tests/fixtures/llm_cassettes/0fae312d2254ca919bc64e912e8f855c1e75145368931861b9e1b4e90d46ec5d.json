@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"Le texte source comporte trois phrases. La dénomination « Déclaration sur la création d'emplois » ne correspond qu'à la deuxième : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » La première phrase porte sur le niveau de chômage, qui est un sujet voisin mais distinct, et la troisième phrase (« C'est un progrès économique réel. ») est une appréciation générale. Le marqueur de début « Nous avons créé plus d'emplois » commence exactement à la déclaration sur la création d'emplois, et le marqueur de fin « en quatre. » ferme la phrase au point final, ce qui évite d'inclure la conclusion évaluative. Les deux marqueurs figurent mot pour mot dans le texte source, avec les mêmes apostrophes et la même ponctuation. Si l'on souhaite un extrait plus large, incluant le contexte, on pourrait partir du début du texte, mais cela introduirait le sujet du chômage, qui ne relève pas de la dénomination.\"\n}\n```",
+      "content": "**Analyse du texte source**\n\nLe texte comporte trois phrases :\n1. « Le chômage a atteint son niveau le plus bas en 50 ans. » : constat sur le chômage, qui relève de l'emploi mais ne parle pas de création d'emplois.\n2. « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » : affirmation directe sur la création d'emplois, qui correspond exactement à la dénomination.\n3. « C'est un progrès économique réel. » : appréciation générale, qui ne décrit pas la création d'emplois elle-même.\n\nLa deuxième phrase est donc la seule qui couvre entièrement la dénomination « Déclaration sur la création d'emplois ».\n\n```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La dénomination porte sur la création d'emplois. Seule la deuxième phrase l'exprime directement : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » Le marqueur de début « Nous avons créé plus d'emplois » ouvre cette affirmation, et le marqueur de fin « en quatre. » en referme la comparaison, point final inclus. La première phrase, consacrée au chômage, est exclue car elle décrit un indicateur de l'emploi plutôt que la création d'emplois. La troisième phrase, qui qualifie le résultat de « progrès économique réel », est exclue car elle relève de l'appréciation et non du fait de création. Les deux marqueurs sont des sous-chaînes exactes du texte source. Aucun template de début n'est nécessaire, car le marqueur de début est suffisamment distinctif.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmjXkwyaxt2pASXWDLc",
-        "created": 1796573794,
+        "id": "msg_011Ci3pDLFixWiMEc8fVNqke",
+        "created": 1797351552,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 389,
           "prompt_tokens_details": null,
-          "completion_tokens": 767,
+          "completion_tokens": 1112,
           "completion_tokens_details": null
         }
       }

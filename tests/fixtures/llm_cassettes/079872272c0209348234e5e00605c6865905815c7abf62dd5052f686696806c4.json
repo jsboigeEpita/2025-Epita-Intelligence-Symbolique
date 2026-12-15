@@ -1,0 +1,36 @@
+{
+  "key": "079872272c0209348234e5e00605c6865905815c7abf62dd5052f686696806c4",
+  "value": {
+    "id": "msg_011Ci3onuzoEqvAGXd2r12wv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le sens de la phrase reste accessible à partir des deux options présentées (A et B), et l'écart entre « trois » et deux options relève d'une incohérence ou d'une omission dans le texte, non d'un sens inaccessible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351220,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 809,
+      "prompt_tokens": 614,
+      "total_tokens": 1423,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

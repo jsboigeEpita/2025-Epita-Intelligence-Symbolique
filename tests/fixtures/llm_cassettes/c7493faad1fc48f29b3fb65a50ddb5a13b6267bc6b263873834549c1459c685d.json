@@ -1,0 +1,36 @@
+{
+  "key": "c7493faad1fc48f29b3fb65a50ddb5a13b6267bc6b263873834549c1459c685d",
+  "value": {
+    "id": "msg_011Ci3pTAy1vAFw2VWBjbzqJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La conclusion affirme que la peine de mort est *nécessaire*, alors que les prémisses ne démontrent qu'un effet dissuasif supposé (non établi empiriquement) et une réduction du risque d'erreur judiciaire, sans exclure que d'autres sanctions, comme la détention à perpétuité, produisent un effet dissuasif équivalent.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351737,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 511,
+      "prompt_tokens": 689,
+      "total_tokens": 1200,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

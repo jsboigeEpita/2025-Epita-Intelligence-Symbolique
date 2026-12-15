@@ -1,0 +1,36 @@
+{
+  "key": "f379b3a8db7fdfbb701dc84f325ab4e91eb44155d6924211d0b5808b8b31a318",
+  "value": {
+    "id": "msg_011Ci3otWhW7hjzfKQQbveA2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : retenir l'option B (créer un espace numérique avec des ordinateurs en libre accès) pour l'usage de la subvention, car elle réduit (fin de phrase tronquée). Digressions localisées : l'option A (élargir le fonds de livres jeunesse, le fonds actuel vieillissant et les plus jeunes lecteurs étant les plus nombreux) et l'option C (répartir la somme, moitié fonds livre, moitié espace numérique). L'argumentaire reste centré sur la thèse, les digressions étant limitées à la présentation d'alternatives.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351294,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 508,
+      "prompt_tokens": 486,
+      "total_tokens": 994,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

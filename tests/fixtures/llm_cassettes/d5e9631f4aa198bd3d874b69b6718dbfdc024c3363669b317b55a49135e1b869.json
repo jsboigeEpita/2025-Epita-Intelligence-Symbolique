@@ -1,0 +1,36 @@
+{
+  "key": "d5e9631f4aa198bd3d874b69b6718dbfdc024c3363669b317b55a49135e1b869",
+  "value": {
+    "id": "msg_011Ci3pRx94hheT3iym279Po",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": false, \"obstacles\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351719,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 256,
+      "prompt_tokens": 507,
+      "total_tokens": 763,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

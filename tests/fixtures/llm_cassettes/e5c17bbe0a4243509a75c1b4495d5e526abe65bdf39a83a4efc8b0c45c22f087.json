@@ -1,0 +1,36 @@
+{
+  "key": "e5c17bbe0a4243509a75c1b4495d5e526abe65bdf39a83a4efc8b0c45c22f087",
+  "value": {
+    "id": "msg_011Ci3pa35wZ5cGMG4w7FvN8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse 1 : les sceptiques affirment que le climat a toujours changé, mais omettent la vitesse sans précédent du changement actuel ; prémisse 2 : les mesures de température (texte tronqué) ; conclusion : la thèse sceptique selon laquelle le climat a toujours changé est incomplète. Verdict de structure : progression_logique. La conclusion découle de la prémisse 1 par une inférence réelle : si la thèse sceptique omet un élément pertinent (la vitesse du changement actuel), elle est incomplète. Les prémisses sont reliées à la conclusion, et le verdict confirme une progression logique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351830,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 557,
+      "prompt_tokens": 453,
+      "total_tokens": 1010,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

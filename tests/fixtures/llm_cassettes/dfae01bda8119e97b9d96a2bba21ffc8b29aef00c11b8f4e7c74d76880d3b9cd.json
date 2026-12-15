@@ -1,0 +1,36 @@
+{
+  "key": "dfae01bda8119e97b9d96a2bba21ffc8b29aef00c11b8f4e7c74d76880d3b9cd",
+  "value": {
+    "id": "msg_011Ci3oTMm2tJM7RNWZ83AZj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La critique porte directement sur la prémisse comparative (« tous les pays européens l'ont fait ») et montre que les différences structurelles affaiblissent l'inférence vers la nécessité, mais la qualification d'« appel à la peur » ne réfute pas la prédiction d'effondrement en cinq ans et reste une étiquette sans contre-argument factuel.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350954,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 628,
+      "prompt_tokens": 642,
+      "total_tokens": 1270,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

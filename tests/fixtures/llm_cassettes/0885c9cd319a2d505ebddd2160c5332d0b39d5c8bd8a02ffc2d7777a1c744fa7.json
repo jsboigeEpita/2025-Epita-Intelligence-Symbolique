@@ -1,0 +1,36 @@
+{
+  "key": "0885c9cd319a2d505ebddd2160c5332d0b39d5c8bd8a02ffc2d7777a1c744fa7",
+  "value": {
+    "id": "msg_011Ci3oSkB92F4GzGNyREE4V",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le sens de « sophisme naturaliste » est éclairé par la phrase suivante (appel à ce qui serait « dans l'ordre des choses »), et l'anaphore « C'est un argument d'autorité » se rattache clairement à l'affirmation du gouvernement qui précède, sans ambiguïté sémantique réelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350945,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 558,
+      "prompt_tokens": 650,
+      "total_tokens": 1208,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

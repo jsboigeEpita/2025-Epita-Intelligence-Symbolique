@@ -1,0 +1,36 @@
+{
+  "key": "9771829ebd32285efb1f560a6340294ea63bc5846ad0d433331c608da363437f",
+  "value": {
+    "id": "msg_011Ci3oUgRj6B3GBnU3GEvTh",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses = « L'annonce d'un effondrement à cinq ans relève d'un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes ; l'af… » (prémisse tronquée) ; conclusion = « L'annonce d'un effondrement à cinq ans n'établit pas la nécessité de la réforme. » Verdict d'étape 2 : progression_logique. Une inférence réelle relie la première prémisse à la conclusion : un argument d'autorité qui ignore les différences structurelles ne peut pas établir la nécessité de la réforme. Le score reste partiel car la seconde prémisse est tronquée dans la reconstruction, ce qui empêche de vérifier entièrement la chaîne.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350972,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 866,
+      "prompt_tokens": 459,
+      "total_tokens": 1325,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

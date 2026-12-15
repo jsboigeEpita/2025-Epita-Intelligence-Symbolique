@@ -1,0 +1,36 @@
+{
+  "key": "9aa50b00bf742af636517feff9472e65574f09998c3205ec7293a6399e9d9362",
+  "value": {
+    "id": "msg_011Ci3pMxaVcYvf2AK4QhhQR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement la thèse centrale (dissimulation des effets secondaires) et mentionne la dangerosité des vaccins, sans la déformer, même si elle se contente d'affirmer l'absence de fondement sans argument probant et que le point sur l'immunité collective est hors sujet.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351667,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 584,
+      "prompt_tokens": 611,
+      "total_tokens": 1195,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

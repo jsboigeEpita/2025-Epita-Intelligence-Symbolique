@@ -1,0 +1,36 @@
+{
+  "key": "1fef548ff10ca5361dbcf71bcdf455197e9e870d1981e1363d3ad27657b74e2d",
+  "value": {
+    "id": "msg_011Ci3oTzyQui4sWSDyR3gg4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que tous les pays européens aient déjà réformé leurs retraites ne suffit pas à établir que la réforme est nécessaire en France : la conclusion repose sur une prémisse implicite non démontrée (la comparabilité des systèmes) et sur un argument d'autorité ou de conformité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350960,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 286,
+      "prompt_tokens": 624,
+      "total_tokens": 910,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

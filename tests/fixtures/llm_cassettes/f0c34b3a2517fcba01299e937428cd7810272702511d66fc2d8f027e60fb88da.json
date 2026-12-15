@@ -1,0 +1,36 @@
+{
+  "key": "f0c34b3a2517fcba01299e937428cd7810272702511d66fc2d8f027e60fb88da",
+  "value": {
+    "id": "msg_011Ci3oW8TvFeswsQ2FEgHni",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) l'opposition ne propose ni suppression des retraites ni autre réforme, c'est-à-dire une position sans proposition alternative ; (2) l'opposition dénonce une caricature de sa position ; (3) annonce du ministre des finances, tronquée dans l'entrée et non évaluable. Redondance localisée : les points 1 et 2 portent tous deux sur la représentation de la position de l'opposition, ce qui crée un chevauchement thématique, mais le point 2 ajoute une dimension de contestation qui fait progresser l'argument. Le verdict de redondance sémantique est donc partiel plutôt que systématique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350992,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 919,
+      "prompt_tokens": 436,
+      "total_tokens": 1355,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

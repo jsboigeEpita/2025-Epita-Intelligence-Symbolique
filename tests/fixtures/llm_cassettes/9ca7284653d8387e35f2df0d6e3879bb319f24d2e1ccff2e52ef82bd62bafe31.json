@@ -1,0 +1,36 @@
+{
+  "key": "9ca7284653d8387e35f2df0d6e3879bb319f24d2e1ccff2e52ef82bd62bafe31",
+  "value": {
+    "id": "msg_011Ci3pNHUYG1nzReph8PNt4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : les vaccins sont dangereux et les personnes qui le soutiennent ont raison de le penser, y compris l'idée que les produits pharmaceutiques cachent leurs effets secondaires. Verdict d'engagement : engagement réel avec cette thèse adverse (étape 2), ce qui satisfait le critère de réfutation constructive pleinement démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351671,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 474,
+      "prompt_tokens": 437,
+      "total_tokens": 911,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

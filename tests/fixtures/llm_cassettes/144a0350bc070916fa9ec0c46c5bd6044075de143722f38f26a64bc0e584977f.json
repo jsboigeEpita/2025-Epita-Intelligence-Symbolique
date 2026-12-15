@@ -1,0 +1,36 @@
+{
+  "key": "144a0350bc070916fa9ec0c46c5bd6044075de143722f38f26a64bc0e584977f",
+  "value": {
+    "id": "msg_011Ci3oVV4PJVKgQQgWqb7E9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) le gouvernement présente le report de l'âge de départ à la retraite comme relevant de l'ordre naturel des choses ; (2) l'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est qualifiée d'appel à la peur. Ces deux points portent sur des idées différentes. Le point 3 (justification du gouvernement) est tronqué dans l'entrée, donc sa relation avec les points 1 et 2 ne peut pas être vérifiée. Le verdict « redondance_sémantique » indique une reprise en substance, mais les reprises précises ne sont pas localisables dans l'extrait fourni. Score intermédiaire : quelques recouvrements possibles, sans martèlement avéré de la même idée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350983,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 801,
+      "prompt_tokens": 442,
+      "total_tokens": 1243,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

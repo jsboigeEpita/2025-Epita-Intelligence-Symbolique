@@ -1,0 +1,36 @@
+{
+  "key": "9de2e1c3cea3268ce998825ef40193636e34ae41197da99c6661b3d0e8a4538a",
+  "value": {
+    "id": "msg_011Ci3pSf6R4DwCcuQ4NEkZy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort pose une objection réelle, car son caractère irréversible rend fatale toute erreur judiciaire. Digression localisée : une seule proposition (« certains criminels sont irrécupérables et représentent un danger permanent pour la société ») introduit un argument en faveur de la peine de mort, sans être développée. L'argumentation reste centrée sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 354,
+      "prompt_tokens": 450,
+      "total_tokens": 804,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

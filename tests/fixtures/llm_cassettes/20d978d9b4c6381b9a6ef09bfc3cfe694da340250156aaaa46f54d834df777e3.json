@@ -1,0 +1,36 @@
+{
+  "key": "20d978d9b4c6381b9a6ef09bfc3cfe694da340250156aaaa46f54d834df777e3",
+  "value": {
+    "id": "msg_011Ci3oV2B7pvHweUtHEchCD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'annonce d'un effondrement à cinq ans relève de l'appel à la peur et n'établit pas la nécessité de la réforme.\\n2. L'annonce constitue un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes.\\n3. Le gouvernement use d'un sophisme naturaliste en présentant le travail plus long comme « dans l'ordre des choses » (point avancé par les syndicats).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350976,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 594,
+      "prompt_tokens": 452,
+      "total_tokens": 1046,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

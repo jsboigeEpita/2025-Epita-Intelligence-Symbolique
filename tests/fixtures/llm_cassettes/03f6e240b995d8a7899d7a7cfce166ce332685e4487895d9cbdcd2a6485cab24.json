@@ -1,0 +1,36 @@
+{
+  "key": "03f6e240b995d8a7899d7a7cfce166ce332685e4487895d9cbdcd2a6485cab24",
+  "value": {
+    "id": "msg_011Ci3paHB2Dnkvt1gqZch3S",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La thèse sceptique selon laquelle le climat a toujours changé est incomplète.\\n2. La vitesse du changement climatique actuel est inédite (sans précédent).\\n3. Les mesures de température globale montrent une hausse de 1,1 degré depuis l'ère préindustrielle.\\n4. Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351834,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 539,
+      "prompt_tokens": 437,
+      "total_tokens": 976,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

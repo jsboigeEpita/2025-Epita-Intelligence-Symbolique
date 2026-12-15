@@ -1,0 +1,36 @@
+{
+  "key": "be3250a0a34dfc688de83d57401aa6331e27c80e820f58ac1a949bd161524d16",
+  "value": {
+    "id": "msg_011Ci3ojMhWf6Na4J8iSZs4J",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : une affirmation est vraie parce que les experts sont unanimes à son sujet. Aucune digression identifiée ; toutes les propositions retenues servent directement la thèse (verdict de l'étape 2 : toutes_pertinentes).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351169,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 323,
+      "prompt_tokens": 376,
+      "total_tokens": 699,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

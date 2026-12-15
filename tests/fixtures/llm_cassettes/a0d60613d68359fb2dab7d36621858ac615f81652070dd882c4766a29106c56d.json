@@ -1,0 +1,36 @@
+{
+  "key": "a0d60613d68359fb2dab7d36621858ac615f81652070dd882c4766a29106c56d",
+  "value": {
+    "id": "msg_011Ci3pZboB9EohtJtW2wY6h",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le changement climatique est un fait scientifique établi et incontestable.\\n2. La crise climatique est réelle (thèse qui découle du caractère scientifiquement établi du phénomène).\\n3. Ce fait est étayé par les mesures de température et par les modèles climatiques.\\n4. Les mesures de température globale montrent une hausse de 1,1 degré depuis l'ère préindustrielle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351825,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 687,
+      "prompt_tokens": 379,
+      "total_tokens": 1066,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

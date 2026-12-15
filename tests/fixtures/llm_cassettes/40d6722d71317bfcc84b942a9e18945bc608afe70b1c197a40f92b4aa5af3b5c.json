@@ -1,0 +1,36 @@
+{
+  "key": "40d6722d71317bfcc84b942a9e18945bc608afe70b1c197a40f92b4aa5af3b5c",
+  "value": {
+    "id": "msg_011Ci3oWHEWfxdjDu9Lm1KDs",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"L'argument « pensez à vos enfants », invoqué pour justifier la réforme, constitue un appel à l'émotion.\", \"conclusion\": \"L'argument « pensez à vos enfants » détourne le débat des questions techniques de financement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350994,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 847,
+      "prompt_tokens": 515,
+      "total_tokens": 1362,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

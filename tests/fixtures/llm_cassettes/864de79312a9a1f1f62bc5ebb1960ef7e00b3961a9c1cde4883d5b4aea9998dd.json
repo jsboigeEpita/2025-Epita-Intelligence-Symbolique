@@ -1,0 +1,36 @@
+{
+  "key": "864de79312a9a1f1f62bc5ebb1960ef7e00b3961a9c1cde4883d5b4aea9998dd",
+  "value": {
+    "id": "msg_011Ci3pNmx456kUwhd6AkXqt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Les personnes qui jugent les vaccins dangereux ne tiennent pas compte des décennies de recherche clinique ; les études scientifiques montrent que la v[accination]… » ; conclusion = « La critique selon laquelle les vaccins sont dangereux est mal fondée ». Verdict de structure : saut_logique. La conclusion ne découle pas des prémisses retenues, donc aucune inférence valide n'est démontrée (score 0.0).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351677,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 421,
+      "prompt_tokens": 446,
+      "total_tokens": 867,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

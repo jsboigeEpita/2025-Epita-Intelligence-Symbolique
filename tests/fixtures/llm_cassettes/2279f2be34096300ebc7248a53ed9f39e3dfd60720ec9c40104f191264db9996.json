@@ -1,0 +1,36 @@
+{
+  "key": "2279f2be34096300ebc7248a53ed9f39e3dfd60720ec9c40104f191264db9996",
+  "value": {
+    "id": "msg_011Ci3p4dNcg9fFkHx7FdUPC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : les prémisses indiquent que l'option C répartit le budget de 2000 € en 1000 € pour un tournoi réduit (visibilité) et 1000 € pour le matériel pédagogique (pédagogie). La conclusion est que l'option C constitue un compromis équilibré entre visibilité et pédagogie. Verdict de structure : progression_logique. La répartition égale implique l'équilibre entre les deux objectifs, donc une inférence directe des prémisses vers la conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351432,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 574,
+      "prompt_tokens": 458,
+      "total_tokens": 1032,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
