@@ -17,6 +17,14 @@ The plugin is read as source, never imported: these tests run without the
 pipeline's dependencies. Stub seat, no key, no network, no JVM, no corpus —
 the state, the judge rows and the judged text are hand-written here, with the
 producer's own phrases and synthetic atoms.
+
+#4010 decides, per gap, how it closes: the four statement rows one producer
+prints are named by a stem and witnessed below (each statement, and a credit
+on it, red on ``main``); the support pairs stay deliberately unnamed (the
+phrase is an ordinary verb); the six no-lens capabilities are the accepted
+gaps ``LENSES``'s comment lists; the silent stems are either claim markers
+kept by design or stems dropped, and both classes are read back from the
+plugin's own tables.
 """
 
 from __future__ import annotations
@@ -44,6 +52,7 @@ PLUGIN = (
     / "restitution"
     / "act3_conclusion_plugin.py"
 )
+CREDIT_ITEMS = REPO_ROOT / "scripts" / "panel" / "credit_items.py"
 
 # The render's capability keys, and the ledger lens each one's credits go to.
 LENS_OF_CAPABILITY = {
@@ -150,6 +159,9 @@ def test_a_credit_on_the_verdict_statement_is_credited_to_delp(verdicts):
 
 NO_STEM = "a lens, and no stem for what the statement says"
 NO_LENS = "an axis of the render with no lens in the ledger"
+UNNAMED_BY_DESIGN = (
+    "deliberately unnamed: the phrase is ordinary prose, no stem reads it"
+)
 
 
 class PrintedFinding(NamedTuple):
@@ -179,31 +191,33 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     PrintedFinding(
         "bipolar_argumentation", "_articulation_phrase", "point d'articulation"
     ),
-    # — named gaps: no stem for what the statement says —
+    # — the lens's statement stems read the finding (#4010) —
     PrintedFinding(
         "bipolar_argumentation",
         "_cycle_phrase",
         "sans ancrage externe (autorité circulaire)",
-        NO_STEM,
     ),
-    PrintedFinding("bipolar_argumentation", "_bipolar_finding", "» appuie «", NO_STEM),
     PrintedFinding(
         "belief_maintenance",
         "_jtms_counterfactual_finding",
         "perd sa seule justification",
-        NO_STEM,
     ),
     PrintedFinding(
         "aspic_plus_reasoning",
         "_aspic_finding",
         "des enchaînements de raisonnement s'excluent mutuellement",
-        NO_STEM,
     ),
     PrintedFinding(
         "belief_revision",
         "_belief_revision_finding",
         "pas de rétractation minimale unique",
-        NO_STEM,
+    ),
+    # — deliberately unnamed: « appuie » is an ordinary verb —
+    PrintedFinding(
+        "bipolar_argumentation",
+        "_bipolar_finding",
+        "» appuie «",
+        UNNAMED_BY_DESIGN,
     ),
     # — named gaps: an axis of the render with no lens in the ledger —
     PrintedFinding(
@@ -310,6 +324,29 @@ def _literal_table(
     raise AssertionError(f"{name} is no longer a module-level table of the plugin")
 
 
+def _tuple_table(
+    tree: ast.Module, name: str, constants: Dict[str, str]
+) -> Dict[str, Tuple[str, ...]]:
+    """A module-level ``name: Dict[str, Tuple[str, ...]] = {...}`` of the
+    plugin, its keys literals or module constants."""
+    for node in tree.body:
+        if (
+            not isinstance(node, ast.AnnAssign)
+            or getattr(node.target, "id", None) != name
+        ):
+            continue
+        assert isinstance(node.value, ast.Dict), name
+        out: Dict[str, Tuple[str, ...]] = {}
+        for key, value in zip(node.value.keys, node.value.values):
+            assert isinstance(key, (ast.Constant, ast.Name)), name
+            label = key.value if isinstance(key, ast.Constant) else constants[key.id]
+            assert isinstance(label, str), name
+            assert isinstance(value, (ast.Tuple, ast.List)), name
+            out[label] = tuple(elt.value for elt in value.elts)
+        return out
+    raise AssertionError(f"{name} is no longer a module-level table of the plugin")
+
+
 def _finding_capabilities(tree: ast.Module, constants: Dict[str, str]) -> List[str]:
     """The capability of every ``StructuredArgFinding(...)`` the plugin builds."""
     out: List[str] = []
@@ -383,9 +420,9 @@ def test_each_printed_finding_is_named_by_its_lens_or_its_gap_is_named():
                 named == [] and row.gap == NO_LENS
             ), f"{row.capability}: « {row.head} » names {named}, gap « {row.gap} »"
         elif row.gap:
-            assert row.gap == NO_STEM and lens not in named, (
+            assert row.gap in (NO_STEM, UNNAMED_BY_DESIGN) and lens not in named, (
                 f"the gap of {row.capability} closed: « {row.head} » now names "
-                f"{lens} — drop the row's gap"
+                f"{lens} — revisit the row's gap"
             )
         else:
             assert (
@@ -422,3 +459,227 @@ def test_the_reporting_package_builds_no_finding_outside_the_plugin():
     assert (
         elsewhere == []
     ), f"findings built where the census does not read: {elsewhere}"
+
+
+# --- #4010: the decision on each gap -----------------------------------------
+
+# The four statement stems the decision adds, one per lens. Each names the
+# sentence its producer prints; ``test_each_added_stem_is_printed_by_one...``
+# reads that back from the plugin's source.
+STATEMENT_STEMS = {
+    "bipolar": "autorité circulaire",
+    "jtms": "seule justification",
+    "aspic": "excluent mutuellement",
+    "belief_revision": "rétractation minimale",
+}
+
+# Each witness is the statement as its producer builds it; the atoms are
+# synthetic. On main every one of these read no lens of its own.
+WITNESS_STATEMENTS = {
+    "bipolar": (
+        "« une_these » et « une_suite » se soutiennent mutuellement, "
+        "sans ancrage externe (autorité circulaire)"
+    ),
+    "jtms": (
+        "si « une_premisse » est retiré, « une_suite » perd sa seule "
+        "justification ; le reste tient"
+    ),
+    "aspic": (
+        "des enchaînements de raisonnement s'excluent mutuellement — "
+        "le corpus ne permet pas de les tenir tous ensemble : "
+        "une_these | une_suite"
+    ),
+    "belief_revision": (
+        "pas de rétractation minimale unique — 4 retraits de cardinal 2 "
+        "restaurent également la cohérence : plusieurs mondes consistants "
+        "incompatibles, également minimaux ; le point de rupture porte sur : "
+        "une_these | une_suite"
+    ),
+}
+
+# The output key that makes each lens present: the credit rows count only
+# documents where the lens produced something.
+WITNESS_OUTPUT = {
+    "bipolar": {
+        "bipolar_results": [
+            {
+                "supports": [["une_these", "une_suite"]],
+                "support_cycles": [["une_these", "une_suite"]],
+            }
+        ]
+    },
+    "jtms": {"jtms_beliefs": {"b1": {"name": "une_premisse", "valid": True}}},
+    "aspic": {"aspic_results": [{"extensions": [["une_these"], ["une_suite"]]}]},
+    "belief_revision": {
+        "belief_revision_results": [
+            {
+                "minimal_retraction": {
+                    "cardinality": 2,
+                    "options": [["une_these", "une_suite"]],
+                }
+            }
+        ]
+    },
+}
+WITNESS_CODE = {"bipolar": "S2", "jtms": "S3", "aspic": "S2", "belief_revision": "S3"}
+
+
+def _witness_dirs(tmp_path: Path, lens: str) -> Tuple[Path, List[Path], Dict[str, str]]:
+    """One document whose Act III carries the lens's statement; three passes
+    each keep one S item quoting it."""
+    statement = WITNESS_STATEMENTS[lens]
+    state = dict(WITNESS_OUTPUT[lens])
+    state.update(
+        {
+            "act1_framing": "Le cadrage du texte.",
+            "act2_narrative": "Le récit des échanges.",
+            "act3_conclusion": {"sections": [statement]},
+        }
+    )
+    states = tmp_path / "states"
+    states.mkdir()
+    (states / f"state_full_{DOC}.json").write_text(json.dumps(state), encoding="utf-8")
+    passes = []
+    for n in (1, 2, 3):
+        directory = tmp_path / lens / f"judge_panel_3375_cX_l6_p{n}"
+        directory.mkdir(parents=True)
+        row = {
+            "opaque_id": DOC,
+            "state": "PIPELINE_SUPPLIES",
+            "kept": [{"code": WITNESS_CODE[lens], "pipeline_quote": statement}],
+        }
+        (directory / f"{DOC}.json").write_text(json.dumps(row), encoding="utf-8")
+        passes.append(directory)
+    return states, passes, {DOC: " ".join(ci.act_texts(state).values())}
+
+
+@pytest.mark.parametrize("lens", sorted(WITNESS_STATEMENTS))
+def test_a_statement_stem_names_its_witness(lens):
+    assert ci.lenses_named(WITNESS_STATEMENTS[lens]) == [lens]
+
+
+@pytest.mark.parametrize("lens", sorted(WITNESS_STATEMENTS))
+def test_a_credit_on_the_statement_is_credited_to_its_lens(tmp_path: Path, lens: str):
+    states, passes, judged = _witness_dirs(tmp_path, lens)
+    items, lens_rows, passes_n = ci.trace(states, passes, judged=judged)
+    code = WITNESS_CODE[lens]
+    kept = [i for i in items if i["code"] == code]
+    # On main every row read ["unnamed:S2"] or ["unnamed:S3"].
+    assert [i["lenses"] for i in kept] == [[lens]] * 3
+    assert {i["act"] for i in kept} == {"act3_conclusion"}
+
+    row = {(r["doc"], r["lens"]): r for r in lens_rows}[(DOC, lens)]
+    assert row["verdict"] != ci.ABSENT
+    assert row["rendered"] is True and row["in_acts"] is True
+
+    block = ci.ledger(items, lens_rows, passes_n)["l6"]
+    # On main: {"S2": 3} or {"S3": 3}.
+    assert block["unnamed_by_code"] == {}
+    assert block["lenses"][lens]["credited_docs"] == 1
+    assert block["lenses"][lens]["credited_passes"] == 3
+
+
+def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
+    tree = _plugin()
+    printed = _printed(tree)
+    for lens, stem in STATEMENT_STEMS.items():
+        assert stem in next(l.stems for l in ci.LENSES if l.name == lens), lens
+        holders = {
+            row.holder
+            for row in PRINTED_FINDINGS
+            if LENS_OF_CAPABILITY.get(row.capability) == lens
+        }
+        pattern = ci._stem_pattern(stem)
+        carriers = sorted(
+            name
+            for name, texts in printed.items()
+            if any(pattern.search(ci.c.normalized(text)[0]) for text in texts)
+        )
+        assert len(carriers) == 1 and carriers[0] in holders, (
+            f"« {stem} » is printed by {carriers}, not by one producer of {lens} "
+            f"({sorted(holders)})"
+        )
+
+
+DROPPED_ABSENCE = ("règles strictes", "appui mutuel", "point de rupture minimal")
+DROPPED_NO_PRODUCER = ("ranking", "maintien de la vérité")
+
+
+def test_the_dropped_stems_are_gone_and_their_class_is_read_from_the_plugin():
+    stems = {stem for lens in ci.LENSES for stem in lens.stems}
+    assert not stems & set(DROPPED_ABSENCE + DROPPED_NO_PRODUCER)
+
+    tree = _plugin()
+    constants = _module_constants(tree)
+    printed = _printed(tree)
+    absence: List[str] = list(
+        _literal_table(tree, "_ABSENT_DIMENSION_LABELS", constants).values()
+    )
+    for keywords in _tuple_table(tree, "_ABSENCE_KEYWORDS", constants).values():
+        absence.extend(keywords)
+
+    def carriers(stem: str) -> List[str]:
+        pattern = ci._stem_pattern(stem)
+        return sorted(
+            name
+            for name, texts in printed.items()
+            if any(pattern.search(ci.c.normalized(text)[0]) for text in texts)
+        )
+
+    for stem in DROPPED_ABSENCE:
+        pattern = ci._stem_pattern(stem)
+        assert any(
+            pattern.search(ci.c.normalized(text)[0]) for text in absence
+        ), f"« {stem} » is no longer an entry of the render's absence tables"
+    for stem in DROPPED_ABSENCE + DROPPED_NO_PRODUCER:
+        assert carriers(stem) == [], f"« {stem} » is printed by {carriers(stem)}"
+
+
+KEPT_CLAIM_MARKERS = (
+    ("solveur sat", "_AXIS_FORMAL_PL"),
+    ("eprover", "_AXIS_FORMAL_FOL"),
+    ("prover9", "_AXIS_FORMAL_FOL"),
+    ("paralogisme", "_AXIS_FALLACIES"),
+)
+
+
+def test_the_kept_silent_stems_are_the_claim_marker_lexicon():
+    tree = _plugin()
+    constants = _module_constants(tree)
+    markers = _tuple_table(tree, "_AXIS_CLAIM_MARKERS", constants)
+    printed = _printed(tree)
+    for stem, axis in KEPT_CLAIM_MARKERS:
+        axis_key = constants[axis]
+        assert stem in markers[axis_key], (stem, axis_key)
+        lens = LENS_OF_CAPABILITY[axis_key]
+        assert stem in next(l.stems for l in ci.LENSES if l.name == lens), (stem, lens)
+        pattern = ci._stem_pattern(stem)
+        carriers = [
+            name
+            for name, texts in printed.items()
+            if any(pattern.search(ci.c.normalized(text)[0]) for text in texts)
+        ]
+        assert carriers == [], f"« {stem} » is printed by {carriers}"
+
+
+ACCEPTED_GAP_AXES = {
+    "delp_fol_coverage",
+    "aba_reasoning",
+    "setaf_reasoning",
+    "weighted_argumentation",
+    "eaf_reasoning",
+    "adf_reasoning",
+}
+
+
+def test_the_lenses_comment_lists_the_accepted_gap_axes():
+    assert ACCEPTED_GAP_AXES == {
+        row.capability for row in PRINTED_FINDINGS if row.gap == NO_LENS
+    }
+    source = CREDIT_ITEMS.read_text(encoding="utf-8")
+    anchor = "LENSES: Tuple[Lens, ...] = ("
+    assert anchor in source
+    comment = "\n".join(source[: source.index(anchor)].splitlines()[-40:])
+    assert "#4010" in comment
+    for capability in ACCEPTED_GAP_AXES:
+        assert f"``{capability}``" in comment, capability
