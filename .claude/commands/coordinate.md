@@ -53,7 +53,7 @@ Adressage : toujours `machine-id:workspace-id` (ex `myia-po-2025:2025-Epita-Inte
 
 | Action | Lecture obligatoire |
 |--------|---------------------|
-| `gh pr merge N` | body + tous comments + toutes reviews (`gh pr view N --json body,comments,reviews,statusCheckRollup`) + diff (`gh pr diff N`) |
+| `gh pr merge N` | body + tous comments + toutes reviews (`gh pr view N --json body,comments,reviews,statusCheckRollup,closingIssuesReferences`) + diff (`gh pr diff N`) |
 | `gh pr review N` (post comment) | body + comments + reviews existantes + diff |
 | Dispatch worker | body issue cible + comments + PRs liées |
 | Bundle / capstone | toutes PRs récentes mergées + état des Epics |
@@ -79,6 +79,7 @@ Adressage : toujours `machine-id:workspace-id` (ex `myia-po-2025:2025-Epita-Inte
 - [ ] Pas de plaintext dataset (`grep -iE "(raw_text|full_text|full_text_segment|raw_text_snippet)"` dans le diff)
 - [ ] Pas de modification de `.github/CODEOWNERS`, `.github/workflows/`, ou de fichiers de discipline (`.claude/rules/*`)
 - [ ] PR rebasé sur main récent (vérifier `mergeStateStatus` ; si `BEHIND`, demander rebase au worker)
+- [ ] `closingIssuesReferences` ne liste **que** les issues que la fusion doit fermer. GitHub lit `close #N`, `fix #N`, `resolve #N` quels que soient les mots autour : « This PR does not close #N » ferme #N (#4018 a fermé #3556 le 15/12, rouverte à la main). Le champ met quelques secondes à suivre un `gh pr edit` : le relire avant la fusion. Le corps du squash (`--body-file`) ferme aussi : même lecture
 
 ### Contrôle d'autorat — provenance LOCALE d'abord, email en corroboration
 
