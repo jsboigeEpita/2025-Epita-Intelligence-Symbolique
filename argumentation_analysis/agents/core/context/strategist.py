@@ -319,16 +319,108 @@ def _name_without_leading_article(name: str) -> Optional[str]:
     return stripped
 
 
-def _name_offset_in_text(name: str, raw_text: str) -> Optional[int]:
-    """#3556 (c14, c16) — where the text names ``name``, compounds and a
-    leading article included.
+def _surname_form(name: str) -> Optional[str]:
+    """#3556 (c26) — the surname of a two-token name, or ``None``.
+
+    A given name and a surname (« A B »), or a title and one: the SECOND of
+    exactly two tokens. The recorded c26 shape is a reply name of that form
+    where the document writes the surname alone (« B »): the whole-name
+    check, the articleless one and the conjunct rule all need letters the
+    text does not carry. ``None`` when the name is not that shape — one
+    token, three or more (a middle initial is not read), a conjunction
+    compound — or when the second token cannot carry a player's identity by
+    the module's own rule (:func:`_distinctive_words`: four letters at
+    least, function words out). Below that the bare token is one letter away
+    from a pronoun or an article, and nothing tells a naming from a
+    collision.
+    """
+    cleaned = str(name or "").strip()
+    tokens = cleaned.split()
+    if len(tokens) != 2:
+        return None
+    if any(separator in cleaned.casefold() for separator in _NAME_CONJUNCTIONS):
+        return None
+    surname = tokens[1]
+    return surname if _distinctive_words(surname) else None
+
+
+def _proper_noun_offset(token: str, raw_text: str) -> Optional[int]:
+    """#3556 (c26) — where ``raw_text`` spells ``token`` as a proper noun.
+
+    Every other check here is case-insensitive; this one reads the case,
+    because in a text with no dictionary the case is what separates a
+    surname from an ordinary word. The rule refuses on doubt:
+
+    * one occurrence spelt from a lowercase letter → the text uses these
+      letters as an ordinary word: ``None``, whatever else it carries;
+    * else the first occurrence with an initial capital and a lowercase
+      letter after it (``Brennot``, not ``BRENNOT``), or ``None`` when
+      there is none.
+
+    An all-capital occurrence (a heading, an emphasised word) is neither
+    evidence nor a refusal: in a document written in capitals the case says
+    nothing, and no occurrence qualifies. Declared: an ordinary word the
+    text happens to capitalise everywhere reads as a surname.
+    """
+    pattern = _name_pattern(token)
+    if pattern is None or not raw_text:
+        return None
+    found: Optional[int] = None
+    for match in pattern.finditer(raw_text):
+        piece = match.group(0)
+        if piece[:1].islower():
+            return None
+        if found is None and piece[:1].isupper() and any(ch.islower() for ch in piece):
+            found = match.start()
+    return found
+
+
+def _shares_surname_with_peer(name: str, peers: Optional[List[Dict[str, Any]]]) -> bool:
+    """#3556 (c26) — does another player of the same read end in the same
+    surname?
+
+    Two players of one reply whose names end in the same word (« A B » and
+    « C B »): the document's bare « B » cannot say which of them it names,
+    so neither is named on it. A peer whose name only CONTAINS the word
+    (a possessive: « B's party ») does not block — its last word is not
+    the surname.
+    """
+    words = str(name or "").split()
+    if len(words) != 2 or not peers:
+        return False
+    surname = re.sub(r"[^\w]", "", words[1]).casefold()
+    if not surname:
+        return False
+    for peer in peers:
+        if not isinstance(peer, dict):
+            continue
+        peer_name = str(peer.get("name") or "")
+        if peer_name.strip() == str(name or "").strip():
+            continue
+        peer_words = peer_name.split()
+        if peer_words and re.sub(r"[^\w]", "", peer_words[-1]).casefold() == surname:
+            return True
+    return False
+
+
+def _name_offset_in_text(
+    name: str, raw_text: str, peers: Optional[List[Dict[str, Any]]] = None
+) -> Optional[int]:
+    """#3556 (c14, c16, c26) — where the text names ``name``, compounds, a
+    leading article and a bare surname included.
 
     The plain check runs FIRST: a name the text carries whole keeps the
     plain check's offset, wherever its first conjunct occurs alone. When
     the whole string is absent, ONE leading article of the reply's name is
     tried without it (#3556, c16) — still a whole-word check on the name,
-    one determiner shorter, never a word-bag of parts. Only then does a
-    compound rule apply — a name built on a conjunction (`` et `` /
+    one determiner shorter, never a word-bag of parts. A two-token name
+    is then read by its surname alone (#3556, c26 — :func:`_surname_form`),
+    on two guards: the text spells it as a proper noun and never as a
+    lowercase word (:func:`_proper_noun_offset` — an ordinary word is not a
+    naming), and no other player of the same reply ends in that surname
+    (:func:`_shares_surname_with_peer` — a bare surname cannot say which of
+    two it names). Only then does a compound rule apply — a name built on a
+    conjunction (`` et `` /
     `` and ``) names the player when the FIRST conjunct occurs whole and
     every later conjunct is carried by that SAME sentence: each of its
     distinctive words (≥ 4 letters, function words out, elision cut —
@@ -347,7 +439,7 @@ def _name_offset_in_text(name: str, raw_text: str) -> Optional[int]:
     ``_naming_sentence`` compiles the whole name, so no naming sentence is
     recorded for a conjunct-by-conjunct match (#3556, c13/c14). An
     articleless match DOES get its naming sentence, on the same
-    articleless form.
+    articleless form — and so does a surname match, on the surname.
     """
     cleaned = str(name or "").strip()
     if not cleaned or not raw_text:
@@ -358,6 +450,12 @@ def _name_offset_in_text(name: str, raw_text: str) -> Optional[int]:
     articleless = _name_without_leading_article(cleaned)
     if articleless is not None:
         found = _name_in_text(articleless, raw_text)
+        if found is not None:
+            return found
+    # #3556 (c26) — the surname alone, behind its two guards.
+    surname = _surname_form(cleaned)
+    if surname is not None and not _shares_surname_with_peer(cleaned, peers):
+        found = _proper_noun_offset(surname, raw_text)
         if found is not None:
             return found
     lowered = cleaned.casefold()
@@ -394,9 +492,10 @@ def _naming_sentence(
     occurrence — family forms included, so a text noun rides the reply's
     matching adjective. The whole name's sentences are read first; when
     the text never carries the whole name, the articleless form's are read
-    (#3556, c16 — the reply's article is not the document's). Returns
-    ``(lo, hi, sentence)`` computed from the text, never relayed from the
-    reply, or ``None``.
+    (#3556, c16 — the reply's article is not the document's), or the
+    surname's for a surname match (#3556, c26). Returns ``(lo, hi,
+    sentence)`` computed from the text, never relayed from the reply, or
+    ``None``.
     """
     name = str(player.get("name") or "").strip()
     if not name or not raw_text:
@@ -412,6 +511,13 @@ def _naming_sentence(
         for pattern in (_name_pattern(name), _name_pattern(articleless or ""))
         if pattern is not None
     ]
+    # #3556 (c26) — a surname match reads the surname's own sentences, and
+    # only then: a name the text carries whole, or without its article,
+    # keeps its whole-name sentences and reads no other.
+    if not any(pattern.search(raw_text) for pattern in patterns):
+        surname_pattern = _name_pattern(_surname_form(name) or "")
+        if surname_pattern is not None:
+            patterns = [surname_pattern]
     for pattern in patterns:
         for match in pattern.finditer(raw_text):
             lo, hi = _sentence_span(raw_text, match.start(), match.end())
@@ -536,7 +642,8 @@ def anchor_player(
     ``named_offset``, ``naming_span`` and ``naming_sentence`` are removed
     from the incoming dict and only the producer writes them back. The
     name check reads compound names conjunct by conjunct (#3556, c14), and
-    wherever it sets ``named_offset`` it also looks for the naming
+    a two-token name by its surname alone when the text spells it as a
+    proper noun and no peer ends in it (#3556, c26), and wherever it sets ``named_offset`` it also looks for the naming
     sentence that carries the reply's own role/interests vocabulary
     (#3556, c13) — recorded as the span and string of what the text says
     where it names the player, never as the stance.
@@ -553,7 +660,7 @@ def anchor_player(
         # #3556 (c13) — a naming sentence that carries the reply's own
         # role/interests vocabulary is recorded as what the text says
         # where it names the player.
-        named = _name_offset_in_text(str(item.get("name") or ""), raw_text or "")
+        named = _name_offset_in_text(str(item.get("name") or ""), raw_text or "", peers)
         if named is not None:
             item["named_offset"] = named
             naming = _naming_sentence(item, raw_text or "")
@@ -579,7 +686,7 @@ def anchor_player(
     # carries, is not "known only from outside the text". The control that
     # ran says the citation was not found verbatim — never that the text
     # lacks the passage or the player.
-    named = _name_offset_in_text(str(item.get("name") or ""), raw_text or "")
+    named = _name_offset_in_text(str(item.get("name") or ""), raw_text or "", peers)
     if named is not None:
         item["named_offset"] = named
         # #3556 (c13) — the same naming-sentence record as the no-quote
