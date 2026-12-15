@@ -319,28 +319,59 @@ def _name_without_leading_article(name: str) -> Optional[str]:
     return stripped
 
 
+def _personal_name_shape(tokens: List[str]) -> bool:
+    """#3556 (c26, item 199) — the shape of a personal name: every token is a
+    capitalised name token (an initial with its full stop included) and no
+    token opens the name with a leading article.
+
+    A descriptive label — a sentence-case token, a lowercase function word, a
+    leading article — is refused rather than read on its last word (#3556,
+    item 199, the anti-pendulum guard of the surname try). Declared: an
+    all-capital label has that shape; the proper-noun guard still decides it,
+    and where the text writes its last word as a proper noun the rule reads
+    it, as the two-token rule does for a descriptor whose last token is a
+    surname.
+    """
+    if not tokens:
+        return False
+    if _name_without_leading_article(" ".join(tokens)) is not None:
+        return False
+    for token in tokens:
+        core = token.rstrip(".")
+        if not core or not core[0].isupper():
+            return False
+        if not all(ch.isalpha() or ch in "-'’" for ch in core):
+            return False
+    return True
+
+
 def _surname_form(name: str) -> Optional[str]:
-    """#3556 (c26) — the surname of a two-token name, or ``None``.
+    """#3556 (c26, item 199) — the surname of a personal name of two tokens or
+    more, or ``None``.
 
     A given name and a surname (« A B »), or a title and one: the SECOND of
     exactly two tokens. The recorded c26 shape is a reply name of that form
     where the document writes the surname alone (« B »): the whole-name
     check, the articleless one and the conjunct rule all need letters the
-    text does not carry. ``None`` when the name is not that shape — one
-    token, three or more (a middle initial is not read), a conjunction
-    compound — or when the second token cannot carry a player's identity by
-    the module's own rule (:func:`_distinctive_words`: four letters at
-    least, function words out). Below that the bare token is one letter away
-    from a pronoun or an article, and nothing tells a naming from a
-    collision.
+    text does not carry. A name of three tokens or more (a middle initial, a
+    compound given name) is read the same way — its LAST token — behind one
+    more guard: :func:`_personal_name_shape` refuses a descriptive label
+    rather than read it. ``None`` when the name is not that shape — one
+    token, a conjunction compound, a longer label that is not personal-name
+    shaped — or when the surname cannot carry a player's identity by the
+    module's own rule (:func:`_distinctive_words`: four letters at least,
+    function words out). Below that the bare token is one letter away from a
+    pronoun or an article, and nothing tells a naming from a collision.
     """
     cleaned = str(name or "").strip()
     tokens = cleaned.split()
-    if len(tokens) != 2:
+    if len(tokens) < 2:
         return None
     if any(separator in cleaned.casefold() for separator in _NAME_CONJUNCTIONS):
         return None
-    surname = tokens[1]
+    if len(tokens) > 2 and not _personal_name_shape(tokens):
+        return None
+    surname = tokens[-1]
     return surname if _distinctive_words(surname) else None
 
 
@@ -376,19 +407,19 @@ def _proper_noun_offset(token: str, raw_text: str) -> Optional[int]:
 
 
 def _shares_surname_with_peer(name: str, peers: Optional[List[Dict[str, Any]]]) -> bool:
-    """#3556 (c26) — does another player of the same read end in the same
-    surname?
+    """#3556 (c26, item 199) — does another player of the same read end in the
+    same surname?
 
     Two players of one reply whose names end in the same word (« A B » and
-    « C B »): the document's bare « B » cannot say which of them it names,
-    so neither is named on it. A peer whose name only CONTAINS the word
-    (a possessive: « B's party ») does not block — its last word is not
-    the surname.
+    « C B », or a longer personal name read on its last token): the
+    document's bare « B » cannot say which of them it names, so neither is
+    named on it. A peer whose name only CONTAINS the word (a possessive:
+    « B's party ») does not block — its last word is not the surname.
     """
     words = str(name or "").split()
-    if len(words) != 2 or not peers:
+    if len(words) < 2 or not peers:
         return False
-    surname = re.sub(r"[^\w]", "", words[1]).casefold()
+    surname = re.sub(r"[^\w]", "", words[-1]).casefold()
     if not surname:
         return False
     for peer in peers:
@@ -413,9 +444,10 @@ def _name_offset_in_text(
     plain check's offset, wherever its first conjunct occurs alone. When
     the whole string is absent, ONE leading article of the reply's name is
     tried without it (#3556, c16) — still a whole-word check on the name,
-    one determiner shorter, never a word-bag of parts. A two-token name
-    is then read by its surname alone (#3556, c26 — :func:`_surname_form`),
-    on two guards: the text spells it as a proper noun and never as a
+    one determiner shorter, never a word-bag of parts. A name of two tokens
+    or more is then read by its surname alone (#3556, c26 — :func:`_surname_form`,
+    a longer personal name behind the name-shape guard), on two guards: the
+    text spells it as a proper noun and never as a
     lowercase word (:func:`_proper_noun_offset` — an ordinary word is not a
     naming), and no other player of the same reply ends in that surname
     (:func:`_shares_surname_with_peer` — a bare surname cannot say which of
@@ -642,8 +674,8 @@ def anchor_player(
     ``named_offset``, ``naming_span`` and ``naming_sentence`` are removed
     from the incoming dict and only the producer writes them back. The
     name check reads compound names conjunct by conjunct (#3556, c14), and
-    a two-token name by its surname alone when the text spells it as a
-    proper noun and no peer ends in it (#3556, c26), and wherever it sets ``named_offset`` it also looks for the naming
+    a personal name of two tokens or more by its surname alone when the text
+    spells it as a proper noun and no peer ends in it (#3556, c26), and wherever it sets ``named_offset`` it also looks for the naming
     sentence that carries the reply's own role/interests vocabulary
     (#3556, c13) — recorded as the span and string of what the text says
     where it names the player, never as the stance.
