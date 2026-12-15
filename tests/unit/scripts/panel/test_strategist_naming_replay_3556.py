@@ -82,6 +82,21 @@ class TestTheInstrumentFollowsTheProducer:
         assert summary["flips_up"][0]["offset_after"] == TEXT_SURNAME.find("Brennot")
         assert rows_by_doc["alpha"][0]["named_after"] is True
 
+    def test_a_three_token_personal_name_flips_with_the_surname_cause(self, tmp_path):
+        """#3556 (c26, item 199) — the instrument follows the producer's
+        shape guard: a personal name of three tokens or more flips on the
+        same ``surname`` cause, and a descriptive label does not flip."""
+        players = [{"name": "Camille A. Brennot", "role": "élue municipale"}]
+        summary, rows_by_doc = replay.measure(
+            _states_dir(tmp_path, players, TEXT_SURNAME)
+        )
+
+        assert summary["causes"]["surname"] == 1
+        assert summary["flips_up"][0]["offset_after"] == TEXT_SURNAME.find("Brennot")
+        assert rows_by_doc["alpha"][0]["named_after"] is True
+        assert replay.cause_of("Camille A. Brennot", TEXT_SURNAME) == "surname"
+        assert replay.cause_of("Auditoire de Brennot", TEXT_SURNAME) == "none"
+
     def test_a_quoted_player_is_not_part_of_the_no_quote_population(self, tmp_path):
         players = [
             {"name": "secrétariat", "quote": "a diffusé la note"},
