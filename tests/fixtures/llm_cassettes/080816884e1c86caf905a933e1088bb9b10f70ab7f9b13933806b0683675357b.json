@@ -1,0 +1,36 @@
+{
+  "key": "080816884e1c86caf905a933e1088bb9b10f70ab7f9b13933806b0683675357b",
+  "value": {
+    "id": "msg_011Ci3oWbMSB96CvPp41a36J",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse qualifie l'argument comme appel à l'émotion, mais la conclusion ajoute un effet précis (détournement du débat sur le financement) qui ne découle pas de cette seule qualification sans une prémisse-pont non énoncée, selon laquelle les appels à l'émotion remplacent nécessairement la discussion technique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350998,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 730,
+      "prompt_tokens": 704,
+      "total_tokens": 1434,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

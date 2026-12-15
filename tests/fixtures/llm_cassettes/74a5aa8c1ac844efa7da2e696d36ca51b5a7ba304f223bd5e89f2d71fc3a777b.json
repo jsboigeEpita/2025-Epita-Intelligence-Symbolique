@@ -1,0 +1,36 @@
+{
+  "key": "74a5aa8c1ac844efa7da2e696d36ca51b5a7ba304f223bd5e89f2d71fc3a777b",
+  "value": {
+    "id": "msg_011Ci3pSLDrNqFLz39YWaAkg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La peine de mort est une sanction nécessaire dans certains cas extrêmes ; elle sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 258,
+      "prompt_tokens": 449,
+      "total_tokens": 707,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

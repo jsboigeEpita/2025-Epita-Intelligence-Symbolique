@@ -1,0 +1,36 @@
+{
+  "key": "afb5a98095b76d3e1a4bd1fe9f9cbe500c040abfb5a9caac23aef57c81615cb9",
+  "value": {
+    "id": "msg_011Ci3pNk7vXLQBAMNQ72cVm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (les industries pharmaceutiques dissimulent les effets secondaires, ce qui relève d'une théorie du complot sans fondement) apparaît deux fois dans l'argument : en première phrase, puis à nouveau au milieu du troisième segment, sous la forme « L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement ». Même affirmation, formulation différente.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351676,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 415,
+      "prompt_tokens": 713,
+      "total_tokens": 1128,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

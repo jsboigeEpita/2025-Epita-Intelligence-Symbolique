@@ -1,0 +1,36 @@
+{
+  "key": "c221896a1a116fa82f8d65126d3e91b2a9691a14da1e2c188359674182c5327e",
+  "value": {
+    "id": "msg_011Ci3pYmRqN7JQWXSUJQbXX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351813,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 401,
+      "prompt_tokens": 660,
+      "total_tokens": 1061,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

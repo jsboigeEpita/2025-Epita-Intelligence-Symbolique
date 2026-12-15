@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"query_ideas\": [\n    \"rue_mouillee\",\n    \"pluie\"\n  ]\n}\n```",
+      "content": "{\n  \"query_ideas\": [\n    \"rue_mouillee\",\n    \"pluie\"\n  ]\n}",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmrJYQcnrxXEX3Cnf94",
-        "created": 1796573883,
+        "id": "msg_011Ci3pKnxFRLfaYBM1cXNme",
+        "created": 1797351636,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 778,
           "prompt_tokens_details": null,
-          "completion_tokens": 122,
+          "completion_tokens": 153,
           "completion_tokens_details": null
         }
       }

@@ -1,0 +1,36 @@
+{
+  "key": "da1d17b20efa5fead10f62c68df7e2f03715eb10464b8d0262f7831ed9c017ba",
+  "value": {
+    "id": "msg_011Ci3oT4yEnT2Rravhuikac",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le gouvernement justifie sa réforme (travailler plus longtemps) par des arguments fallacieux : un argument naturaliste (« dans l'ordre des choses ») et un appel à la peur (« le système s'effondrera dans cinq ans »).\", \"digressions\": \"La dernière phrase, sur le déficit prévu à 2,3 % du PIB d'ici 2030 et sur les hypothèses de croissance optimistes de 1,8 % par an, introduit un nouveau sujet (la validité des projections budgétaires du ministre des finances) qui ne porte pas sur les deux fallacies visées par la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350951,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 847,
+      "prompt_tokens": 537,
+      "total_tokens": 1384,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

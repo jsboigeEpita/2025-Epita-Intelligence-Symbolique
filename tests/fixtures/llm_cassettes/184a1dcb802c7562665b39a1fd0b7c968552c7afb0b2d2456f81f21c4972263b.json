@@ -1,0 +1,36 @@
+{
+  "key": "184a1dcb802c7562665b39a1fd0b7c968552c7afb0b2d2456f81f21c4972263b",
+  "value": {
+    "id": "msg_011Ci3pSTSgiCkEpAifGqwMA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore dans « Elle sert de dissuasion contre les crimes les plus graves… », où le pronom « Elle » ne possède pas d'antécédent clair à la lecture initiale. Le seul candidat grammatical, « Position opposée » (féminin), ne suffit pas à lever l'ambiguïté. Verdict d'opacité : résolvable_contexte. L'obstacle est donc résolvable par le contexte, et le sens global reste accessible, ce qui correspond à une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 430,
+      "total_tokens": 924,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

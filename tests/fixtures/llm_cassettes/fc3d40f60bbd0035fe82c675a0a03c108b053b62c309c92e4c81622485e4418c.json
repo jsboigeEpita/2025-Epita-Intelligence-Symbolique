@@ -1,0 +1,36 @@
+{
+  "key": "fc3d40f60bbd0035fe82c675a0a03c108b053b62c309c92e4c81622485e4418c",
+  "value": {
+    "id": "msg_011Ci3p4EfNWSDxmYs7322C2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Option C répartit le budget de 2000 euros en 1000 euros pour un tournoi réduit (visibilité) et 1000 euros pour le matériel pédagogique (pédagogie). Option B consacre les 2000 euros au matériel pédagogique, car les échiquiers actuels sont usés.\", \"conclusion\": \"Option C constitue un compromis équilibré entre visibilité et pédagogie.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351427,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 664,
+      "prompt_tokens": 482,
+      "total_tokens": 1146,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

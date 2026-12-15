@@ -1,0 +1,36 @@
+{
+  "key": "3ecf1343dcbf4fb155efd17642c5955aca6a97f1d61896f3d64d1a9537f0ea73",
+  "value": {
+    "id": "msg_011Ci3pMhyR32yqJP5PLRmwd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la critique selon laquelle les vaccins sont dangereux est mal fondée, car ses auteurs ignorent les décennies de recherche clinique. Digression localisée (1) : la phrase sur l'efficacité des vaccins (éradication de la variole, réduction de la polio) ne porte ni sur la dangerosité ni sur l'ignorance des auteurs. L'argumentation reste centrée sur la thèse, à l'exception de cette digression mineure.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351662,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 350,
+      "prompt_tokens": 472,
+      "total_tokens": 822,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

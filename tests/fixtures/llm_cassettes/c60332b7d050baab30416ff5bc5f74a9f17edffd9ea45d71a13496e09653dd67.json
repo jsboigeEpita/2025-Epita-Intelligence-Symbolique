@@ -1,0 +1,36 @@
+{
+  "key": "c60332b7d050baab30416ff5bc5f74a9f17edffd9ea45d71a13496e09653dd67",
+  "value": {
+    "id": "msg_011Ci3otsxRqNc6zttvGh63Y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"pas_de_refutation\", \"reasoning\": \"Le texte présente l'Option B (espace numérique) comme l'un des trois usages concurrents sans jamais la réfuter, et aucune réfutation n'est fournie pour la comparer à la position adverse réelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351298,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 306,
+      "prompt_tokens": 645,
+      "total_tokens": 951,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

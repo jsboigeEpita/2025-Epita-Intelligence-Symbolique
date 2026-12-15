@@ -1,0 +1,36 @@
+{
+  "key": "fdd94bbe789aef69e05323a1539b32e2548075c02a119fa5e65d71dbc6b67805",
+  "value": {
+    "id": "msg_011Ci3pPNTDCxrY7MQzU9EiF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Deux points distincts identifiés : (1) les opposants aux vaccins ignorent les décennies de recherche clinique, donc leur critique est mal fondée ; (2) les études montrent que la vaccination a éradiqué la variole et réduit fortement d'autres maladies (texte tronqué). Redondance localisée : les deux points mobilisent la même base argumentaire (la recherche scientifique sur les vaccins), mais le premier porte sur la validité de la critique adverse et le second sur l'efficacité démontrée. Le verdict de redondance sémantique est retenu, mais le chevauchement reste partiel et ne se réduit pas à une reprise en substance.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351686,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 654,
+      "prompt_tokens": 436,
+      "total_tokens": 1090,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

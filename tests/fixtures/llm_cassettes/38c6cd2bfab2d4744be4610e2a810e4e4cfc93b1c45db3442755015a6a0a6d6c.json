@@ -1,0 +1,36 @@
+{
+  "key": "38c6cd2bfab2d4744be4610e2a810e4e4cfc93b1c45db3442755015a6a0a6d6c",
+  "value": {
+    "id": "msg_011Ci3oVBRVMJpFDKRZ7WCuq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (le gouvernement affirme que travailler plus longtemps relève de l'ordre naturel des choses) est repris en substance dans la phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses » ». Seule la qualification de « sophisme naturaliste » apporte un élément nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350979,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 862,
+      "prompt_tokens": 778,
+      "total_tokens": 1640,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

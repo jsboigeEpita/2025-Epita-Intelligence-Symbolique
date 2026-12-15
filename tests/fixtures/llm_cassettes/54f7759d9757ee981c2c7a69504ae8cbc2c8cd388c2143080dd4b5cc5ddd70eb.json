@@ -1,0 +1,36 @@
+{
+  "key": "54f7759d9757ee981c2c7a69504ae8cbc2c8cd388c2143080dd4b5cc5ddd70eb",
+  "value": {
+    "id": "msg_011Ci3pZMu1BkqzYjVwgXgnb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : la crise climatique est exagérée ou minimisée, et la transition énergétique n'est pas nécessaire. Verdict d'engagement : engagement_réel, la réfutation s'attaque directement à cette thèse adverse et non à une version simplifiée ou déformée de celle-ci.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351820,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 357,
+      "prompt_tokens": 406,
+      "total_tokens": 763,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

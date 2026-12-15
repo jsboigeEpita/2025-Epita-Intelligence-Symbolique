@@ -1,0 +1,36 @@
+{
+  "key": "849f8edacb5915271c263d7b2dc2683156007cb587e3a588c98f39dc3f5d8bca",
+  "value": {
+    "id": "msg_011Ci3pNtAN8ih8RRCxKwdHP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Points distincts identifiés : (1) la thèse selon laquelle les industries pharmaceutiques dissimulent les effets secondaires est présentée comme une théorie du complot sans fondement ; (2) ceux qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique ; (3) des taux de vaccination élevés… (point tronqué, contenu non évaluable). Redondance localisée : les points 1 et 2 reprennent en substance la même idée, à savoir que les allégations de dangerosité des vaccins ou des médicaments sont infondées et écartent les preuves scientifiques, sous deux formulations différentes. Verdict de l'étape 2 (redondance_sémantique) confirmé par ce chevauchement. Le score reste modéré (0.2 plutôt que 0.0) car la structure visible ne comporte que deux points qui se recouvrent réellement, et le troisième ne peut pas être évalué faute de texte complet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351680,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 716,
+      "prompt_tokens": 439,
+      "total_tokens": 1155,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

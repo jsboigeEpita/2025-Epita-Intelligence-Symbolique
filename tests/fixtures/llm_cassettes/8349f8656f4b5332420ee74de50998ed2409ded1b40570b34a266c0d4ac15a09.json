@@ -1,0 +1,36 @@
+{
+  "key": "8349f8656f4b5332420ee74de50998ed2409ded1b40570b34a266c0d4ac15a09",
+  "value": {
+    "id": "msg_011Ci3ouNf5vNFwxQxDHes2H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Répartir la somme à moitié entre le fonds livre et l'espace numérique (Option C).\", \"conclusion\": \"Cette répartition permet de servir les deux publics sans en favoriser un.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351307,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 689,
+      "prompt_tokens": 494,
+      "total_tokens": 1183,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

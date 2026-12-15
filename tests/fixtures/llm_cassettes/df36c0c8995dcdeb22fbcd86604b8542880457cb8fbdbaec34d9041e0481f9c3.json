@@ -1,0 +1,36 @@
+{
+  "key": "df36c0c8995dcdeb22fbcd86604b8542880457cb8fbdbaec34d9041e0481f9c3",
+  "value": {
+    "id": "msg_011Ci3oTzZbvbDG1PbZxVmfx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement soutient que travailler plus longtemps relève de l'ordre naturel des choses, et que si rien n'est fait maintenant, le système s'effondrera dans cinq ans.\", \"main_thesis\": \"Les arguments avancés par le gouvernement pour justifier le report de l'âge de travail (argument naturaliste, appel à la peur, projections de déficit reposant sur des hypothèses de croissance optimistes) sont infondés ou trompeurs.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350962,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 556,
+      "prompt_tokens": 589,
+      "total_tokens": 1145,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

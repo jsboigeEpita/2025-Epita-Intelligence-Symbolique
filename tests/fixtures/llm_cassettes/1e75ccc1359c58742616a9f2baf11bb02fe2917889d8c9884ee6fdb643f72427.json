@@ -1,0 +1,36 @@
+{
+  "key": "1e75ccc1359c58742616a9f2baf11bb02fe2917889d8c9884ee6fdb643f72427",
+  "value": {
+    "id": "msg_011Ci3pSdF3LY65RTpMWrhp8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le système judiciaire peut se tromper et exécuter un innocent.\", \"main_thesis\": \"La peine de mort est une sanction nécessaire dans certains cas extrêmes, car elle dissuade les crimes les plus graves, comme le meurtre de masse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 377,
+      "prompt_tokens": 500,
+      "total_tokens": 877,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

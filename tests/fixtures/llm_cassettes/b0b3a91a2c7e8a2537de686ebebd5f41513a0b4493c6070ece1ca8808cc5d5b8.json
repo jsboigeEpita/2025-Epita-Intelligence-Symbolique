@@ -6,20 +6,20 @@
       "content": "",
       "function_calls": [
         {
-          "id": "toolu_01DmoVQnFdHsrWHgz6PV9fZD",
-          "name": "Exploration-conclude_no_fallacy",
-          "arguments": "{\"reason\": \"The text's reasoning is an appeal to authority (\\\"les experts sont unanimes, c'est donc vrai\\\") plus a claim that non-experts' opinions don't count. It does not attack an opponent's person, character, origin, or inconsistency, so no node under Ad hominem (tu quoque, straw man, genetic fallacy, personal attack, etc.) matches. The relevant classification lies in a different branch (authority), not here.\"}"
+          "id": "toolu_01WzdcK4PK6k5rUBfnKuwXTj",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"1386\", \"matches\": true, \"justification\": \"Argument 2 rejects the views of anyone who is not an expert (\\\"si vous n'\\u00eates pas expert, votre avis ne compte pas\\\"), dismissing a person's opinion because they lack credentials in the domain rather than engaging with its content. This matches \\\"Appel \\u00e0 la r\\u00e9ussite\\\" (rejecting what someone says because they have not distinguished themselves in the field). Argument 1 is an appeal to authority, which sits outside this branch and is not a fallacy of the ad hominem family.\", \"confidence\": \"medium\", \"move_author\": \"speaker\"}"
         }
       ],
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmEVSyxxHBkVoprMg9W",
-        "created": 1796573398,
+        "id": "msg_011Ci3ohYyrt92ZcEHQdHQoh",
+        "created": 1797351147,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 5105,
           "prompt_tokens_details": null,
-          "completion_tokens": 405,
+          "completion_tokens": 985,
           "completion_tokens_details": null
         }
       }

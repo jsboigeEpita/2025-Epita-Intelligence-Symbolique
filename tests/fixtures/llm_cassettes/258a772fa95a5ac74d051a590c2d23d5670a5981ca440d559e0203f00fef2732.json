@@ -1,0 +1,36 @@
+{
+  "key": "258a772fa95a5ac74d051a590c2d23d5670a5981ca440d559e0203f00fef2732",
+  "value": {
+    "id": "msg_011Ci3ouguSrQA3UY4sBCdUJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (espace numérique avec ordinateurs en libre accès pour réduire la fracture numérique) apparaît deux fois dans l'argument, en substance identique : une première fois en tête de l'argument, puis à nouveau dans la liste « Option A ... Option B ... Option C ». Les points distincts 1 et 2 eux-mêmes ne se recouvrent pas.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351312,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 957,
+      "prompt_tokens": 758,
+      "total_tokens": 1715,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

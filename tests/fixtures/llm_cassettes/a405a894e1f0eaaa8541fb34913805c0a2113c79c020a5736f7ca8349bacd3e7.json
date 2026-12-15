@@ -1,0 +1,36 @@
+{
+  "key": "a405a894e1f0eaaa8541fb34913805c0a2113c79c020a5736f7ca8349bacd3e7",
+  "value": {
+    "id": "msg_011Ci3oty425B2TifBaQ7LP1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La conclusion découle d'un raisonnement moyen-fin (réduire la fracture numérique justifie l'usage de la subvention), à condition d'admettre implicitement que cette réduction est un objectif valable pour le financement, ce qui n'est pas explicité mais reste plausible dans ce contexte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351301,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 693,
+      "prompt_tokens": 749,
+      "total_tokens": 1442,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "b203b968728d351bfcac5cb66e75b17a261889bc064f7643cfa9763a7c74ef02",
+  "value": {
+    "id": "msg_011Ci3oUCmaFxJZ6ACBegb7Y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cite littéralement la formulation « dans l'ordre des choses » et s'attaque à l'affirmation d'effondrement à cinq ans, deux éléments qui figurent bien dans la position adverse, même si la critique par le sophisme naturaliste repose sur la reformulation syndicale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350965,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 558,
+      "prompt_tokens": 695,
+      "total_tokens": 1253,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

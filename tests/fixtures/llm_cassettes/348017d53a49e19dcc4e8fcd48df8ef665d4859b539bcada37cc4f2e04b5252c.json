@@ -1,0 +1,36 @@
+{
+  "key": "348017d53a49e19dcc4e8fcd48df8ef665d4859b539bcada37cc4f2e04b5252c",
+  "value": {
+    "id": "msg_011Ci3pZ3Nn8aaChbAr2HC8k",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la thèse sceptique « le climat a toujours changé » est incomplète, car elle omet la vitesse inédite du changement actuel. Digressions localisées : (1) l'affirmation sur l'unanimité des modèles prédictifs concernant l'impact des activités humaines porte sur la cause du changement, non sur sa vitesse ; (2) la mesure « augmentation de 1.1 degré depuis l'ère préindustrie » est tronquée et n'est pas rattachée explicitement à la vitesse. Ces digressions sont ponctuelles, l'ensemble de l'argument reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351816,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 478,
+      "total_tokens": 932,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "5530b9f8f34516a2dfe2b8233a7a48be2fd02c1ad9f4664f302d13cc6da7c43b",
+  "value": {
+    "id": "msg_011Ci3pNXdqX7qr6QXHrLi2q",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) thèse centrale selon laquelle les vaccins sont indispensables à la santé publique, formulée comme idée une seule fois bien que répétée dans le texte ; (2) appui empirique selon lequel les études montrent l'éradication de la variole et la réduction marquée de la polio. Le point 2 apporte un contenu nouveau (preuves) par rapport au point 1 (affirmation). La seule redondance localisée est la répétition de la thèse centrale au fil du texte, sans nouvelle formulation de l'idée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351675,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 607,
+      "prompt_tokens": 431,
+      "total_tokens": 1038,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

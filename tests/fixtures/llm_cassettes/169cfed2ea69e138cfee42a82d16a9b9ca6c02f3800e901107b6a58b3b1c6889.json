@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test0)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un élément quelconque du domaine\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test alors X est important, soit forall X: (Test(X) => Important(X)). L'expression « Test mémoire numéro 0 » désigne un test particulier, qu'on représente par la constante test0 avec le prédicat Test, d'où Test(test0). Le texte ne dit pas explicitement que ce test est important, donc on ne déduit pas Important(test0) : cette formule n'est pas ajoutée. Le « Test mémoire numéro 0 » pourrait aussi être considéré comme un simple intitulé ; dans ce cas, la seule formule pertinente est la première.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test0)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"thing\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle. Elle se traduit par forall X: (Test(X) => Important(X)), où le prédicat Test(X) signifie « X est un test » et Important(X) signifie « X est important ». « Test mémoire numéro 0 » désigne un test particulier, qu'on représente par la constante test0 avec la formule Test(test0). Le texte ne dit pas explicitement que test0 est important, donc cette conclusion n'est pas ajoutée aux formules. Elle découle toutefois de la formule universelle si l'on applique l'instanciation à test0.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmVWUuuZ2SWFGXcwJj3",
-        "created": 1796573603,
+        "id": "msg_011Ci3oz2ABqeCdDJMh5figg",
+        "created": 1797351370,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 693,
+          "completion_tokens": 722,
           "completion_tokens_details": null
         }
       }

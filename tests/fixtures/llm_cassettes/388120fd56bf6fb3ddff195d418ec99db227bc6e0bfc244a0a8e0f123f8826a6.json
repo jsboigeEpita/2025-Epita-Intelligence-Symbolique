@@ -1,0 +1,36 @@
+{
+  "key": "388120fd56bf6fb3ddff195d418ec99db227bc6e0bfc244a0a8e0f123f8826a6",
+  "value": {
+    "id": "msg_011Ci3outgcQMWH8T3Uwk3An",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « Option A : élargir le fonds de livres jeunesse, car le fonds actuel vieillit et les plus jeunes lecteurs sont les plus nombreux » apparaît deux fois à l'identique dans l'argument. Le point 3 (conclusion sur l'Option A) reprend cette même affirmation déjà formulée dans la citation initiale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351314,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 835,
+      "prompt_tokens": 755,
+      "total_tokens": 1590,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Hypothèse :** Le locuteur s'oppose au projet du sénateur, non pas parce qu'il rejette le financement des écoles publiques, mais parce qu'il estime que des fonds versés sans mécanismes de contrôle ni d'évaluation ne амélioreront pas la qualité de l'enseignement.\n\n**Justification :**\n- Le sénateur veut augmenter les financements, ce qui est présenté comme un fait.\n- Le locuteur qualifie cette démarche de « jeter de l'argent » sans « responsabilité » (*accountability*), ce qui sous-entend que l'argent seul ne suffit pas.\n- Son jugement négatif (« une idée terrible ») porte donc sur l'absence de conditions, et non sur l'objectif de soutenir l'école publique.\n\n**Hypothèse testable :** Si le sénateur proposait le même financement assorti d'objectifs mesurables, d'évaluations et de comptes à rendre, le locuteur serait probablement plus favorable à la mesure.",
+      "content": "**Hypothèse :** L'auteur de ce passage n'est pas opposé à un financement accru de l'école publique en soi. Il s'oppose plutôt à un financement **sans contrepartie**. Il estime que des fonds supplémentaires ne produiront de bons résultats que s'ils sont assortis de mécanismes de responsabilisation (évaluations, indicateurs de performance, suivi de l'utilisation des fonds).\n\n**Hypothèse testable :** Si l'augmentation des budgets scolaires est liée à des objectifs mesurables et à un contrôle de leur utilisation, alors les résultats des élèves progresseront davantage qu'avec une hausse de financement sans conditions.\n\n**Remarques sur le texte :**\n- Le sénateur est présenté comme défendant l'augmentation des fonds, tandis que l'auteur du commentaire la critique. Le passage reflète donc le point de vue d'un opposant, non celui du sénateur.\n- Des expressions comme « throw money at » et « terrible idea » sont chargées émotionnellement. Elles relèvent de l'opinion et non d'une démonstration. Une hypothèse solide devrait donc être vérifiée par des données (comparaison de pays ou de districts, études sur l'efficacité des dépenses éducatives) plutôt que tenue pour acquise.",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmgMcvN88bzDtnF8kNH",
-        "created": 1796573750,
+        "id": "msg_011Ci3p9yUjfQxEMvgjxQ1Hw",
+        "created": 1797351506,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 77,
           "prompt_tokens_details": null,
-          "completion_tokens": 608,
+          "completion_tokens": 880,
           "completion_tokens_details": null
         }
       }

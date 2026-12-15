@@ -1,0 +1,36 @@
+{
+  "key": "de419ac82737953810adfa546a6696cba7147a50a7170b79fe11b8565a216a82",
+  "value": {
+    "id": "msg_011Ci3pSe1Bevcu3Pa16fn6S",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine de mort (implicitement désignée par « elle ») est justifiée et doit être maintenue.\", \"digressions\": \"\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351730,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 461,
+      "prompt_tokens": 447,
+      "total_tokens": 908,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

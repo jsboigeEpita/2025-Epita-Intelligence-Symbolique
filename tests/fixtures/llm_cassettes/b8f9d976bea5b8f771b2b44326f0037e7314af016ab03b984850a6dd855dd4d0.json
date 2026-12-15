@@ -1,0 +1,36 @@
+{
+  "key": "b8f9d976bea5b8f771b2b44326f0037e7314af016ab03b984850a6dd855dd4d0",
+  "value": {
+    "id": "msg_011Ci3pRx286RzRHHgfwsKYx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : dans « Elle sert de dissuasion contre les crimes les plus graves… », le pronom « Elle » n'a pas d'antécédent clair. Le seul candidat grammatical, « Position opposée » (féminin), désigne la thèse des adversaires (le système judiciaire peut se tromper), qui ne peut pas servir de dissuasion. Le référent attendu, sans doute la peine de mort, n'est nommé nulle part dans le texte.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351722,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 696,
+      "prompt_tokens": 506,
+      "total_tokens": 1202,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

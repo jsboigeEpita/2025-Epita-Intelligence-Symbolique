@@ -1,0 +1,36 @@
+{
+  "key": "efb8e4bb8ec46841c8cdd10fd6c2de7dd6f314fc3306a51c0a22a63b39051cd9",
+  "value": {
+    "id": "msg_011Ci3ooHSeF8UUyqcWDkoHR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"« Option C : un format hybride, 1000 euros tournoi réduit et 1000 euros matériel » apparaît deux fois dans l'argument complet, avec le même contenu et sans apport nouveau. Les points 1 (Option B) et 2 (Option C) de la liste sont eux distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351225,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 854,
+      "prompt_tokens": 644,
+      "total_tokens": 1498,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

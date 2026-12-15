@@ -1,0 +1,36 @@
+{
+  "key": "0763ad04d72cf2fdf89d94c85ebc4a72a82a42c50d59f7470923a3491b86c65e",
+  "value": {
+    "id": "msg_011Ci3pZDhPUJ2VcNXAxU1ou",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement le fondement avancé par la position adverse (des données sélectives) et oppose l'unanimité des modèles sur le rôle des activités humaines, ce qui répond bien à la thèse selon laquelle ce rôle serait surestimé, même si elle ne démontre pas concrètement que les données invoquées sont sélectives.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351819,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 413,
+      "prompt_tokens": 601,
+      "total_tokens": 1014,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

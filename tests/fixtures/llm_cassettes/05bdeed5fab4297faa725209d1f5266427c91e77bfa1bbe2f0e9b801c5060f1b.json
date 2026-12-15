@@ -1,0 +1,36 @@
+{
+  "key": "05bdeed5fab4297faa725209d1f5266427c91e77bfa1bbe2f0e9b801c5060f1b",
+  "value": {
+    "id": "msg_011Ci3pZvqegzZY3WJnj3Tb1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position » ; conclusion « Leur position est affaiblie par l'usage de données sélectives ». Verdict de structure : saut_logique. La conclusion n'est pas démontrée à partir de la prémisse : celle-ci décrit une pratique fréquente, sans établir que l'usage de données sélectives affaiblit effectivement la position.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351829,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 660,
+      "prompt_tokens": 424,
+      "total_tokens": 1084,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

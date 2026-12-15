@@ -1,0 +1,36 @@
+{
+  "key": "bab099e12d0bc98bbef541ed28930eabab95c622c0cd5fc97d21874123f35d01",
+  "value": {
+    "id": "msg_011Ci3pU6TBHiy52MHK2K6xC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts retenus : (1) certains criminels sont irrécupérables et constituent un danger permanent et durable pour la société, ce qui justifie la peine capitale ; (2) l'objection sel[...] (texte tronqué, contenu non vérifiable). Redondance localisée : la citation et la phrase « De plus… » reprennent le point 1 et ne comptent qu'une fois, sans répétition au-delà de ce cas. Verdict de l'étape 2 : points_distincts, donc aucune reprise substantielle relevée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351750,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 567,
+      "prompt_tokens": 433,
+      "total_tokens": 1000,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

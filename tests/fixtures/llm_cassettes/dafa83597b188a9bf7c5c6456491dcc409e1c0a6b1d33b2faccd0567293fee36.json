@@ -1,0 +1,36 @@
+{
+  "key": "dafa83597b188a9bf7c5c6456491dcc409e1c0a6b1d33b2faccd0567293fee36",
+  "value": {
+    "id": "msg_011Ci3pZ3zjLmsvxXK5EoeNX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Les sceptiques affirment que le climat a toujours changé, ce qui implique que le changement climatique actuel n'a rien d'exceptionnel et ne doit pas être attribué principalement aux activités humaines.\", \"main_thesis\": \"Les activités humaines sont responsables du réchauffement climatique, et ce consensus des modèles prédictifs constitue un argument d'autorité en ce sens.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351816,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 418,
+      "prompt_tokens": 522,
+      "total_tokens": 940,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
