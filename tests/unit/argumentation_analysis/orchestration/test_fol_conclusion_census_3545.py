@@ -183,6 +183,25 @@ async def test_minted_names_success_and_counts_the_chain():
     assert handler.queries, "the census says minted but the solver saw nothing"
 
 
+async def test_query_symbols_are_declared_without_asserting_the_query():
+    handler = _RecordingHandler(answer=False)
+    replies = {
+        _PREMISES_SPAN: "Bird(ada)",
+        _CONCLUSION_SPAN: "Flies(ben)",
+    }
+    records, census = await _census_of(
+        [_unit("arg_1", _MARKED_TEXT)], replies=replies, handler=handler
+    )
+    assert census["stop"] == "minted"
+    kb, query = handler.queries[0]
+    assert "ben" in kb.splitlines()[0]
+    assert "type(Flies(thing))" in kb
+    assert "Bird(ada)" in kb.splitlines()
+    assert query == "Flies(ben)"
+    assert query not in kb.splitlines()
+    assert records[0]["verdict"] == "not_entailed"
+
+
 async def test_empty_selection_names_no_unit():
     records, census = await _census_of([])
     assert records == []
