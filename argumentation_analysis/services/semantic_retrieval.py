@@ -486,7 +486,9 @@ def corpus_claim_from_state(state: Any) -> Tuple[str, str]:
     READING's thesis when no player recorded one. The historian's
     ``context_note`` is NEVER a source — model knowledge about the world is
     not a claim the corpus makes. Returns ``(claim, reason)``; ``reason`` is
-    ``""`` when a claim exists.
+    ``""`` when a claim exists. In the spectacular panel workflow, indexing
+    precedes the strategist, so a fresh run normally queries the thesis;
+    pre-populated states or other workflows can supply players instead.
 
     #3900 ask 5 — this is the QUERY's input, unchanged (form (b) of item
     128b): an objective is a legitimate thing to rank passages against. What

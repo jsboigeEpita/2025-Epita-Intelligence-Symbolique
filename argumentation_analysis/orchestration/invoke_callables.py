@@ -5731,7 +5731,9 @@ async def _verify_corpus_matches(
     The candidates are the reader's — ranked chunks, offsets only. What the
     stage compares them to is the first reading's thesis, never the
     strategist's objective: the query keeps its own form (``interests``
-    first), the verifier receives the thesis alone. An empty thesis makes
+    first if present), the verifier receives the thesis alone. In a fresh
+    spectacular panel workflow indexing precedes the strategist, so the query
+    normally falls back to the thesis. An empty thesis makes
     every candidate ``no_thesis`` — nothing is read and nothing is called,
     because an objective is not checkable as a thesis.
 
@@ -5897,7 +5899,9 @@ async def _corpus_second_reader(
     # cycle with the same vectors.
     kb = [e for e in kb if e.doc_id not in exclude]
     try:
-        answer = await asyncio.to_thread(sr.query_corpus_for_claim, claim, kb, route)
+        answer = await asyncio.to_thread(
+            sr.query_corpus_for_claim, claim, kb, route, top_k=10
+        )
     except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
         logger.warning("corpus reader: embedding failed: %s", exc)
         return {
