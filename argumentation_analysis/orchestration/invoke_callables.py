@@ -5950,7 +5950,7 @@ async def _invoke_semantic_index(
     phase records which source answered.
 
     #3900 — the precision stage adds model calls per corpus candidate (at
-    most ``DEFAULT_TOP_K`` per document, through the chat route and its
+    most ten per document, through the chat route and its
     runaway guard): one per draw, ``VERIFIER_DRAWS`` draws, since a single
     draw does not decide (measured dispersion). It is the price of « la
     même thèse figure déjà dans un autre document »: without it a score
