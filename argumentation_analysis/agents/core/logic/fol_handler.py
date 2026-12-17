@@ -1779,7 +1779,7 @@ class FOLHandler:
                     )
                 except SolverInputDefect:
                     raise
-                except RuntimeError as error:
+                except (RuntimeError, OSError) as error:
                     self.logger.warning("External FOL solver unavailable: %s", error)
                     fallback = True
 

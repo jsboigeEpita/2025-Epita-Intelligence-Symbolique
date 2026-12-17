@@ -149,6 +149,23 @@ def test_fallback_names_undecided_bound(handler):
     assert "bound exceeded" in message
 
 
+@pytest.mark.parametrize("error", [FileNotFoundError("missing"), PermissionError("denied")])
+def test_solver_launch_failure_uses_in_jvm_fallback(handler, error):
+    with patch.object(fol_handler_module, "settings") as settings:
+        settings.solver = SolverChoice.EPROVER
+        with patch.object(handler, "_fol_query_with_eprover", side_effect=error):
+            with patch.object(handler, "_parse_query", return_value=MagicMock()):
+                with patch.object(
+                    fol_handler_module,
+                    "_in_jvm_entailment",
+                    return_value=(True, "entailed"),
+                ) as fallback:
+                    verdict, message = handler.execute_fol_query(MagicMock(), "P(a)")
+    assert verdict is True
+    assert "fallback" in message
+    fallback.assert_called_once()
+
+
 def test_the_bridge_wrapper_declares_the_tri_state():
     hints = typing.get_type_hints(TweetyBridge.execute_fol_query)
     assert hints["return"] == Tuple[Optional[bool], str]
