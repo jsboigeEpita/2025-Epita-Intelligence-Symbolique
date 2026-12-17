@@ -2,7 +2,27 @@
 
 import pytest
 
-from scripts.panel.quote_tail_probe_3741 import SelectionError, select_units
+from scripts.panel.quote_tail_probe_3741 import (
+    SelectionError,
+    select_units,
+    watched_spec,
+)
+
+
+def test_watched_spec_accepts_opaque_labels():
+    assert watched_spec(None) == {}
+    assert watched_spec("doc_E:fallacy_13, doc_A:fallacy_2") == {
+        "doc_E": "fallacy_13",
+        "doc_A": "fallacy_2",
+    }
+
+
+@pytest.mark.parametrize(
+    "spec", ["", "doc_E", "doc_E:fallacy_1,doc_E:fallacy_2", "doc_E:other"]
+)
+def test_watched_spec_rejects_malformed_or_ambiguous_values(spec):
+    with pytest.raises(SelectionError):
+        watched_spec(spec)
 
 
 def test_selects_long_run_and_deduplicates_watched_unit():

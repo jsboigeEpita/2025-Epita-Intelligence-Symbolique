@@ -4,6 +4,7 @@ This first increment only selects recorded units. It makes no model calls and
 is not yet the plan/paid instrument requested by the dispatch.
 """
 
+import re
 from typing import Any, Dict, List, Optional
 
 from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_run
@@ -11,6 +12,19 @@ from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_
 
 class SelectionError(ValueError):
     """The record cannot supply the requested comparison population."""
+
+
+def watched_spec(spec: Optional[str]) -> Dict[str, str]:
+    """Parse opaque panel labels and watched finding IDs, rejecting ambiguity."""
+    if spec is None:
+        return {}
+    result: Dict[str, str] = {}
+    for item in spec.split(","):
+        match = re.fullmatch(r"\s*(doc_[A-Z]):(fallacy_[0-9]+)\s*", item)
+        if match is None or match.group(1) in result:
+            raise SelectionError("invalid or duplicate watched finding specification")
+        result[match.group(1)] = match.group(2)
+    return result
 
 
 def select_units(
