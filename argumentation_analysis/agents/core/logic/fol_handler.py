@@ -1766,9 +1766,12 @@ class FOLHandler:
             fallback = False
             if external is not None:
                 try:
-                    entailed = external(java_belief_set, query_str)
-                    verdict = "entailed" if entailed else "not entailed"
-                    return entailed, f"Query '{query_str}' ({choice.value}): {verdict}"
+                    external_answer = external(java_belief_set, query_str)
+                    verdict = "entailed" if external_answer else "not entailed"
+                    return (
+                        external_answer,
+                        f"Query '{query_str}' ({choice.value}): {verdict}",
+                    )
                 except SolverInputDefect:
                     raise
                 except RuntimeError as error:
