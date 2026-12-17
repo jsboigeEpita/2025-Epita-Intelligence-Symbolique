@@ -559,7 +559,9 @@ def _eprover_belief_set(java_belief_set):
     return rebuilt
 
 
-def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
+def _in_jvm_consistency(
+    reasoner, java_belief_set, *, bound_plain=False
+) -> "tuple[bool | None, str]":
     """``SimpleFolReasoner``'s consistency verdict, read for what it decides
     (#2494).
 
@@ -575,7 +577,8 @@ def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
     existential sits under a universal (the witnesses are its Skolem
     constants); otherwise it reads ``None``. Nothing is fabricated: a copy that
     cannot be built leaves the plain check, whose "inconsistent" also reads
-    ``None``. A signature exceeding ``_IN_JVM_MAX_ATOMS`` is not enumerated.
+    ``None``. With ``bound_plain``, even the plain check is not enumerated
+    when the widened signature exceeds ``_IN_JVM_MAX_ATOMS``.
     """
     parser_cls = jpype.JClass("org.tweetyproject.logics.fol.parser.FolParser")
     witness_sorts, exact = _positive_existentials(java_belief_set)
@@ -623,10 +626,12 @@ def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
         )
 
     if ground_atoms > _IN_JVM_MAX_ATOMS:
-        return None, (
-            f"in-JVM ground atom bound exceeded ({ground_atoms} > "
-            f"{_IN_JVM_MAX_ATOMS}); no verdict"
-        )
+        if bound_plain:
+            return None, (
+                f"in-JVM ground atom bound exceeded ({ground_atoms} > "
+                f"{_IN_JVM_MAX_ATOMS}); no verdict"
+            )
+        return plain()
     if not witnesses and not declared_only:
         # The plain check already covers the whole domain, at its usual cost.
         return plain()
@@ -682,7 +687,7 @@ def _in_jvm_entailment(
     for formula in java_belief_set:
         refutation.add(formula)
     refutation.add(jpype.JClass(syntax + "Negation")(query_formula))
-    consistent, note = _in_jvm_consistency(reasoner, refutation)
+    consistent, note = _in_jvm_consistency(reasoner, refutation, bound_plain=True)
     # The verdict word ends the message, as it did before (#2447 readers).
     if consistent is True:
         return False, f"the set and the query's negation are {note}, so not entailed"
