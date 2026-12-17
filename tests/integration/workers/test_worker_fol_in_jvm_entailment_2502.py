@@ -25,6 +25,13 @@ pytestmark = [
 ]
 
 
+@pytest.fixture(autouse=True)
+def in_jvm_solver(monkeypatch):
+    from argumentation_analysis.agents.core.logic import fol_handler as fol
+
+    monkeypatch.setattr(fol.settings, "solver", fol.SolverChoice.TWEETY)
+
+
 @pytest.fixture(scope="module")
 def handler():
     from argumentation_analysis.core.jvm_setup import initialize_jvm
@@ -163,9 +170,8 @@ def test_fol_query_reads_the_same_domain(handler, monkeypatch):
     assert handler.fol_query(belief_set, query) == (False, False)
 
 
-def test_over_the_atom_budget_a_ground_query_is_still_decided(handler, monkeypatch):
-    """Over ``_IN_JVM_MAX_ATOMS`` the witnessed copy is not built. A query
-    that needs a witness reads ``None``; a ground query keeps its verdict."""
+def test_over_the_atom_budget_no_query_is_enumerated(handler, monkeypatch):
+    """Over the bound, neither a witnessed nor a plain query is enumerated."""
     from argumentation_analysis.agents.core.logic import fol_handler as fol
 
     monkeypatch.setattr(fol, "_IN_JVM_MAX_ATOMS", 0)
@@ -176,7 +182,9 @@ def test_over_the_atom_budget_a_ground_query_is_still_decided(handler, monkeypat
     ground, ground_message = handler.execute_fol_query(ground_text, ground_query)
 
     assert needs_a_witness is None, message
-    assert ground is expected, ground_message
+    assert ground is None, ground_message
+    assert "bound exceeded" in message
+    assert "bound exceeded" in ground_message
 
 
 def test_the_query_executor_returns_the_verdict(handler):
