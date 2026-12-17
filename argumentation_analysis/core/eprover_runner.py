@@ -12,8 +12,8 @@ minutes on a pigeonhole problem).
 
 So Tweety's ``TPTPWriter`` stays the writer, and this runner runs E itself:
 
-* ``# Proof found!`` (exit 0) is ``True``;
-* ``# No proof found!`` (exit 1) is ``False``: E saturated without a proof;
+* SZS ``Theorem`` with a proof (exit 0) is ``True``;
+* SZS ``CounterSatisfiable`` without a proof (exit 1) is ``False``;
 * an input E refuses (exit 3) raises ``EProverInputRejected``. We built the
   input, so a caller that degrades lets this one through (#2509, #2511);
 * a timeout, or a run without either marker, raises ``RuntimeError`` so the
@@ -22,6 +22,7 @@ So Tweety's ``TPTPWriter`` stays the writer, and this runner runs E itself:
 """
 
 import os
+import re
 import signal
 import subprocess
 import tempfile
@@ -66,8 +67,7 @@ def run_eprover(
 
     Raises:
         EProverInputRejected: E refused the input (exit status 3).
-        RuntimeError: E timed out, or ended without ``# Proof found!`` or
-            ``# No proof found!``.
+        RuntimeError: E timed out or did not report a decisive SZS status.
     """
     temp_path = None
     try:
@@ -94,15 +94,27 @@ def run_eprover(
                 f"EProver timed out after {timeout}s; no verdict (#2516)."
             ) from e
 
-        if "# Proof found!" in stdout:
-            return True
-        if "# No proof found!" in stdout:
-            return False
         if process.returncode == _EXIT_INPUT_ERROR:
             raise EProverInputRejected(
                 f"EProver refused its input (exit {process.returncode}): "
                 f"{stderr.strip()}\n--- input ---\n{problem}"
             )
+        statuses = re.findall(r"^\s*#\s*SZS status\s+(\w+)", stdout, re.MULTILINE)
+        if len(statuses) == 1:
+            if (
+                statuses[0] == "Theorem"
+                and process.returncode == 0
+                and "# Proof found!" in stdout
+                and "# No proof found!" not in stdout
+            ):
+                return True
+            if (
+                statuses[0] == "CounterSatisfiable"
+                and process.returncode == 1
+                and "# No proof found!" in stdout
+                and "# Proof found!" not in stdout
+            ):
+                return False
         tail = (stderr.strip() or stdout.strip())[-500:]
         raise RuntimeError(
             f"EProver ended without a verdict (exit {process.returncode}): {tail}"
