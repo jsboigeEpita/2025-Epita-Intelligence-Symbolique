@@ -52,6 +52,28 @@ NOT_ENTAILED = {
 }
 
 
+def test_large_query_routes_to_eprover_and_bounds_fallback(handler, monkeypatch):
+    from argumentation_analysis.agents.core.logic import fol_handler as fol
+    from argumentation_analysis.core.config import SolverChoice
+
+    monkeypatch.setattr(fol.settings, "solver", SolverChoice.EPROVER)
+    predicates = [f"Pred{i}(thing)" for i in range(18)]
+    facts = [f"Pred{i}(a)" for i in range(18)]
+    text = _kb("thing = {a}", predicates, *facts)
+    verdict, message = handler.execute_fol_query(text, "Pred0(a)")
+    assert verdict is True, message
+    assert "eprover" in message.lower()
+
+    def unavailable(*args):
+        raise RuntimeError("test unavailable")
+
+    monkeypatch.setattr(handler, "_fol_query_with_eprover", unavailable)
+    verdict, message = handler.execute_fol_query(text, "Pred0(a)")
+    assert verdict is None, message
+    assert "fallback" in message
+    assert "bound exceeded" in message
+
+
 @pytest.mark.parametrize("label", list(NOT_ENTAILED))
 def test_a_query_that_does_not_follow_is_not_entailed(handler, label):
     """Born red: ``main`` returned ``(True, "... entailed")``."""

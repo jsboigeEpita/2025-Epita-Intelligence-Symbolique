@@ -34,7 +34,7 @@ def handler():
     with patch.object(fol_handler_module, "settings") as settings:
         settings.solver = SolverChoice.TWEETY
         h = FOLHandler(initializer_instance=initializer)
-    return h
+        yield h
 
 
 @pytest.fixture
@@ -116,6 +116,37 @@ def test_a_reasoner_answer_is_a_decided_verdict(handler, fake_jpype, answer):
     assert entailed is answer
     assert msg.endswith("not entailed") is (not answer)
     reasoner.query.assert_called_once()
+
+
+def test_configured_eprover_is_used(handler):
+    with patch.object(fol_handler_module, "settings") as settings:
+        settings.solver = SolverChoice.EPROVER
+        with patch.object(
+            handler, "_fol_query_with_eprover", return_value=True
+        ) as solve:
+            verdict, message = handler.execute_fol_query(MagicMock(), "P(a)")
+    assert verdict is True
+    assert "eprover" in message.lower()
+    solve.assert_called_once()
+    handler._initializer_instance.get_reasoner.assert_not_called()
+
+
+def test_fallback_names_undecided_bound(handler):
+    with patch.object(fol_handler_module, "settings") as settings:
+        settings.solver = SolverChoice.EPROVER
+        with patch.object(
+            handler, "_fol_query_with_eprover", side_effect=RuntimeError("offline")
+        ):
+            with patch.object(handler, "_parse_query", return_value=MagicMock()):
+                with patch.object(
+                    fol_handler_module,
+                    "_in_jvm_entailment",
+                    return_value=(None, "ground atom bound exceeded"),
+                ):
+                    verdict, message = handler.execute_fol_query(MagicMock(), "P(a)")
+    assert verdict is None
+    assert "fallback" in message
+    assert "bound exceeded" in message
 
 
 def test_the_bridge_wrapper_declares_the_tri_state():
