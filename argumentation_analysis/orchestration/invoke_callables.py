@@ -13337,16 +13337,20 @@ async def _fol_entailment_inferences(
                 untranslated += 1
                 continue
             try:
-                meta = FOLLogicAgent.extract_fol_metadata(premise_formulas)
+                # Declare symbols used by either side, but never assert the
+                # conclusion as a premise: doing so would make entailment trivial.
+                meta = FOLLogicAgent.extract_fol_metadata(
+                    premise_formulas + [conclusion_formulas[0]]
+                )
                 kb_text = "\n".join(
                     str(line)
                     for line in list(meta["signature_lines"])
                     + [""]
-                    + list(meta["formulas"])
+                    + list(meta["formulas"][: len(premise_formulas)])
                 )
-                # #2468: the renaming is the renamer's own — the query reads the
-                # maps where they are produced, never re-implemented here.
-                query = FOLLogicAgent.rename_fol_query(conclusion_formulas[0], meta)
+                # Read the same single-pass renaming as the premises; the
+                # final formula is the query, not an asserted KB formula.
+                query = meta["formulas"][-1]
             except Exception as signature_err:
                 signature_errors += 1
                 logger.warning(
