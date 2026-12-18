@@ -27,6 +27,35 @@ def watched_spec(spec: Optional[str]) -> Dict[str, str]:
     return result
 
 
+def compare_arms(arm_a: List[Dict[str, Any]], arm_b: List[Dict[str, Any]]) -> None:
+    """Refuse an empty, unpaired, or observationally identical comparison.
+
+    Input digests must cover the complete input, including unit text and author;
+    prompt digests cover the ordered sequence of asks.
+    """
+    if not arm_a or not arm_b:
+        raise SelectionError("empty comparison population")
+    try:
+        for unit in arm_a + arm_b:
+            if any(
+                not isinstance(unit[field], str) or not unit[field]
+                for field in ("key", "inputs_sha", "prompt_sha")
+            ):
+                raise SelectionError("malformed comparison record")
+        keys_a = [unit["key"] for unit in arm_a]
+        keys_b = [unit["key"] for unit in arm_b]
+        if len(set(keys_a)) != len(keys_a) or len(set(keys_b)) != len(keys_b):
+            raise SelectionError("duplicate comparison unit")
+        if keys_a != keys_b:
+            raise SelectionError("arms do not read the same ordered units")
+        if any(a["inputs_sha"] != b["inputs_sha"] for a, b in zip(arm_a, arm_b)):
+            raise SelectionError("arms do not read the same inputs")
+        if all(a["prompt_sha"] == b["prompt_sha"] for a, b in zip(arm_a, arm_b)):
+            raise SelectionError("arms build the same asks")
+    except (KeyError, TypeError) as exc:
+        raise SelectionError("malformed comparison record") from exc
+
+
 def select_units(
     state: Dict[str, Any], watched_record: Optional[str] = None
 ) -> List[str]:

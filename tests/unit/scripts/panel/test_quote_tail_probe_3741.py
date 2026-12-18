@@ -4,9 +4,26 @@ import pytest
 
 from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
+    compare_arms,
     select_units,
     watched_spec,
 )
+
+
+def test_comparison_requires_paired_inputs_and_distinct_asks():
+    first = {"key": "unit1", "inputs_sha": "input", "prompt_sha": "a"}
+    second = {**first, "prompt_sha": "b"}
+    compare_arms([first], [second])
+    for left, right, reason in [
+        ([], [], "empty"),
+        ([first, first], [second, second], "duplicate"),
+        ([first], [{**second, "key": "unit2"}], "ordered units"),
+        ([first], [{**second, "inputs_sha": "other"}], "same inputs"),
+        ([first], [first], "same asks"),
+        ([{"key": "unit1"}], [{"key": "unit1"}], "malformed"),
+    ]:
+        with pytest.raises(SelectionError, match=reason):
+            compare_arms(left, right)
 
 
 def test_watched_spec_accepts_opaque_labels():
