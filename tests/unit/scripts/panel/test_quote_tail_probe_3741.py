@@ -5,6 +5,7 @@ import pytest
 from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
     compare_arms,
+    require_recorded_units,
     select_units,
     watched_spec,
 )
@@ -49,6 +50,7 @@ def test_selects_long_run_and_deduplicates_watched_unit():
             "unit1": f'claim [quote: "{passage}"]',
             "unit2": 'other [quote: "not a copied passage"]',
         },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["unit1", "unit2"]}},
         "identified_fallacies": {
             "finding1": {"target_argument_id": "unit1", "justification": passage},
             "finding2": {"target_argument_id": "unit1", "justification": passage},
@@ -56,6 +58,9 @@ def test_selects_long_run_and_deduplicates_watched_unit():
         },
     }
     assert select_units(state, "watched") == ["unit1", "unit2"]
+    state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["unit1"]
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        select_units(state, "watched")
 
 
 def test_short_overlap_is_not_selected():
@@ -78,3 +83,19 @@ def test_missing_watched_finding_or_unit_refuses():
     state["identified_fallacies"]["watched"] = {"target_argument_id": "missing"}
     with pytest.raises(SelectionError, match="unit is missing"):
         select_units(state, "watched")
+
+
+def test_selected_units_must_belong_to_recorded_walk():
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a", "b"]}}}
+    require_recorded_units(state, ["b"])
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        require_recorded_units(state, ["missing"])
+    with pytest.raises(SelectionError, match="selected units contain duplicates"):
+        require_recorded_units(state, ["a", "a"])
+
+
+@pytest.mark.parametrize("unit_ids", [None, "a", ["a", "a"], ["a", None]])
+def test_recorded_walk_must_be_well_formed(unit_ids):
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": unit_ids}}}
+    with pytest.raises(SelectionError, match="recorded walk"):
+        require_recorded_units(state, ["a"])

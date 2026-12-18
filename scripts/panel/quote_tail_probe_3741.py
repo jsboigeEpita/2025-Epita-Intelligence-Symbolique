@@ -80,7 +80,7 @@ def select_units(
             continue
         unit = finding.get("target_argument_id")
         text = arguments.get(unit) if isinstance(unit, str) else None
-        if not isinstance(text, str) or not text:
+        if not isinstance(unit, str) or not isinstance(text, str) or not text:
             if key == watched_record:
                 raise SelectionError("watched unit is missing")
             continue
@@ -91,4 +91,29 @@ def select_units(
         if (hit or key == watched_record) and unit not in seen:
             selected.append(unit)
             seen.add(unit)
+    if selected:
+        require_recorded_units(state, selected)
     return selected
+
+
+def require_recorded_units(state: Dict[str, Any], selected: List[str]) -> None:
+    """Reject units absent from the recorded per-argument walk.
+
+    This is a population guard, not a guarantee that a unit can be hydrated:
+    callers must also resolve and validate the actual input text before a run.
+    """
+    coverage = state.get("analysis_coverage")
+    record = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
+    )
+    unit_ids = record.get("unit_ids") if isinstance(record, dict) else None
+    if not isinstance(unit_ids, list) or not all(
+        isinstance(unit_id, str) and unit_id for unit_id in unit_ids
+    ):
+        raise SelectionError("recorded walk units are missing or malformed")
+    if len(set(unit_ids)) != len(unit_ids):
+        raise SelectionError("recorded walk contains duplicate units")
+    if len(set(selected)) != len(selected):
+        raise SelectionError("selected units contain duplicates")
+    if not set(selected).issubset(unit_ids):
+        raise SelectionError("selected unit was not in the recorded walk")
