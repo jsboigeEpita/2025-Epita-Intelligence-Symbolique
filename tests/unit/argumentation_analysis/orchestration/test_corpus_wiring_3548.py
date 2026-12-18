@@ -319,3 +319,38 @@ async def test_a_cached_build_failure_does_not_survive_into_the_next_test(
         DOC_P_TEXT, _phase_context(_state_for_doc_p(), "planted_p")
     )
     assert result.get("corpus_status") == "ran", result
+
+
+async def test_ten_corpus_candidates_reach_verifier_and_state(wired_phase, monkeypatch):
+    """The sixth synthetic candidate must survive the corpus-only cut (#3548)."""
+    state = _state_for_doc_p()
+    route, _ = sr.resolve_embedding_route()
+    entries = [
+        sr.CorpusEntry(
+            doc_id=f"synthetic_{i}", start=0, end=5, vector=array("f", [1.0, i / 100])
+        )
+        for i in range(10)
+    ]
+    monkeypatch.setattr(sr, "build_corpus_kb", lambda *_: (entries, ""))
+    monkeypatch.setattr(sr, "embed_texts", lambda *_: [[1.0, 0.0]])
+    seen = []
+
+    async def verify(_thesis, matches, *_args):
+        seen.extend(matches)
+        return [dict(match, verified=True, verdict="same_claim") for match in matches]
+
+    monkeypatch.setattr(ic, "_verify_corpus_matches", verify)
+    result = await ic._corpus_second_reader(
+        state, _phase_context(state, "planted_p"), route
+    )
+    assert len(seen) == 10
+    assert seen[5]["doc"] == "synthetic_5"
+    _write_semantic_index_to_state(result, state, {})
+    refs = state.get_state_snapshot(summarize=False)["semantic_index_refs"]
+    assert len(refs) == 10
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        _format_corpus_echo_block,
+    )
+
+    echo = _format_corpus_echo_block(refs)
+    assert all(f"synthetic_{i}" in echo for i in range(10))
