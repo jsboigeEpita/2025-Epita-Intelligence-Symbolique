@@ -1791,6 +1791,8 @@ class FOLHandler:
             backend = "in-JVM fallback" if fallback else "in-JVM"
             return entailed, f"Query '{query_str}' ({backend}): {note}"
 
+        except SolverInputDefect:
+            raise
         except Exception as e:
             error_msg = str(e)
             self.logger.error(f"FOL query failed: {error_msg}")

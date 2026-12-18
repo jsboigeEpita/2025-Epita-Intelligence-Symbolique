@@ -149,7 +149,9 @@ def test_fallback_names_undecided_bound(handler):
     assert "bound exceeded" in message
 
 
-@pytest.mark.parametrize("error", [FileNotFoundError("missing"), PermissionError("denied")])
+@pytest.mark.parametrize(
+    "error", [FileNotFoundError("missing"), PermissionError("denied")]
+)
 def test_solver_launch_failure_uses_in_jvm_fallback(handler, error):
     with patch.object(fol_handler_module, "settings") as settings:
         settings.solver = SolverChoice.EPROVER
@@ -164,6 +166,24 @@ def test_solver_launch_failure_uses_in_jvm_fallback(handler, error):
     assert verdict is True
     assert "fallback" in message
     fallback.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "choice,method",
+    [
+        (SolverChoice.EPROVER, "_fol_query_with_eprover"),
+        (SolverChoice.PROVER9, "_fol_query_with_prover9"),
+    ],
+)
+def test_solver_input_defect_propagates_without_fallback(handler, choice, method):
+    with patch.object(fol_handler_module, "settings") as settings:
+        settings.solver = choice
+        with patch.object(
+            handler, method, side_effect=fol_handler_module.SolverInputDefect("refused")
+        ):
+            with pytest.raises(fol_handler_module.SolverInputDefect, match="refused"):
+                handler.execute_fol_query(MagicMock(), "P(a)")
+    handler._initializer_instance.get_reasoner.assert_not_called()
 
 
 def test_the_bridge_wrapper_declares_the_tri_state():
