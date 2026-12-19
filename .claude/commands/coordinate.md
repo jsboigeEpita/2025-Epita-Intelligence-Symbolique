@@ -180,8 +180,7 @@ jamais utiliser `-c user.email`, ça ne change rien au fond.
 **Workflow merge** :
 
 ```bash
-gh auth switch -u jsboigeEpita
-gh pr merge N --squash --delete-branch --subject "<type(scope): titre> (#N)" --body-file <corps relu>
+GH_TOKEN=$(gh auth token -u jsboigeEpita) gh pr merge N --squash --delete-branch --subject "<type(scope): titre> (#N)" --body-file <corps relu>
 ```
 
 Sans `--subject`/`--body-file`, le squash reprend le message du commit de **branche**, pas le corps de PR relu (#1503).
@@ -411,14 +410,14 @@ Voir `CLAUDE.md` section "Dataset Privacy Discipline" + `memory/feedback_dataset
 
 ## Authentification GitHub
 
-Le keyring a plusieurs comptes. Le défaut est `jsboige` qui n'a pas les droits write. **Switch obligatoire** :
+Le keyring a plusieurs comptes. Le défaut est `jsboige`, qui n'a pas les droits d'écriture. **Le jeton du propriétaire se pose sur l'appel, jamais par une bascule du compte du siège** :
 
 ```bash
-gh auth switch -u jsboigeEpita
-gh auth status  # confirme "jsboigeEpita" actif
+GH_TOKEN=$(gh auth token -u jsboigeEpita) gh pr merge ...
+GH_TOKEN=$(gh auth token -u jsboigeEpita) git push origin <branche>
 ```
 
-Ne pas se reposer sur le `GH_TOKEN` de `.env` — il n'override pas le keyring.
+Jamais `gh auth switch` : le compte actif est partagé par toutes les lanes du siège, et `git` le suit. Le 19/12, une bascule vers `jsboigeEpita` depuis cette lane a fait lire 404 à la lane Maintenance d'ai-01 sur ses propres dépôts privés, jusqu'au retour sur `jsboige`. Le jeton se lit par `gh auth token -u <compte>`, jamais dans `.env`.
 
 ## CoursIA — 3 missions d'accompagnement (standing, cross-workspace)
 

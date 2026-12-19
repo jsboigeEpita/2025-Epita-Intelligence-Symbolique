@@ -162,9 +162,8 @@ carries: #1443 (modal/FOL sanitization) — porté directement dans la surface v
 
 > **Procédure.** Le tag est **proposé dans la PR**, **non poussé sans validation coord**. Une fois validé :
 > ```bash
-> gh auth switch --user jsboigeEpita
 > git tag -a coursia-essence-20260714 a450496a -m "CoursIA essence export — carries #1443 modal/FOL sanitization. See docs/architecture/COURSIA_ESSENCE_EXPORT.md"
-> git push origin coursia-essence-20260714
+> GH_TOKEN=$(gh auth token -u jsboigeEpita) git push origin coursia-essence-20260714
 > ```
 > Le professeur re-pull alors depuis le tag nommé : `git checkout coursia-essence-20260714 -- argumentation_lib/...`.
 
