@@ -55,12 +55,12 @@ Tests auto-skip when API keys are unavailable (no failures).
 
 ### GitHub CLI
 
-The repo is owned by `jsboigeEpita`. The keyring has multiple accounts (`jsboige`, `jsboigeEpita`, etc.). The default active account is `jsboige` which lacks write permissions on this repo. **Always switch before write operations**:
+The repo is owned by `jsboigeEpita`. The keyring has multiple accounts (`jsboige`, `jsboigeEpita`, etc.). The default active account is `jsboige`, which lacks write permissions on this repo. **Write with the owner's token on that one call, never by switching the seat's account**:
 ```bash
-gh auth switch --user jsboigeEpita
-gh pr create ...   # now works
+GH_TOKEN=$(gh auth token -u jsboigeEpita) gh pr create ...
+GH_TOKEN=$(gh auth token -u jsboigeEpita) git push origin <branch>   # git's credential helper is `gh auth git-credential`
 ```
-Verify with `gh auth status` — the active account should show `jsboigeEpita`. Do NOT rely on `GH_TOKEN` env var from `.env` — it does not override the keyring default.
+Never run `gh auth switch`. The active account is shared by every lane on the seat, and `git` follows it. On 19/12 one switch to `jsboigeEpita` left another lane on ai-01 reading 404 on its own private repositories until it was switched back. `scripts/coordination/post_tracker.py --user <account>` already injects the token this way (#3551). The token comes from `gh auth token -u <account>`, never from `.env`.
 
 ## Testing
 
