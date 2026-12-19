@@ -106,6 +106,21 @@ def test_recorded_walk_must_be_well_formed(unit_ids):
         require_recorded_units(state, ["a"])
 
 
+def test_resolved_inputs_reproduce_a_real_recorded_selection():
+    from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
+
+    state = _recorded_state()
+    unit_id = state["identified_fallacies"]["fallacy_1"]["target_argument_id"]
+    population, kind = _common.resolve_population(state)
+    assert kind == _common.POPULATION_PRODUCTION
+    expected = next(unit.text.strip() for unit in population if unit.unit_id == unit_id)
+    assert resolve_selected_inputs(state) == {unit_id: expected}
+
+    state["analysis_coverage"]["fallacy_per_argument"]["N"] += 1
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+
+
 def test_resolved_inputs_refuse_drift_and_missing_or_ambiguous_units(monkeypatch):
     passage = "a synthetic passage with enough words to reach the run threshold"
     state = {
