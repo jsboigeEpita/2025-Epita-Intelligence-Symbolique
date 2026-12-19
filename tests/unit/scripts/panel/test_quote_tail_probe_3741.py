@@ -1,0 +1,154 @@
+"""Selection contract for the unfinished paired probe (#3741)."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel import _common
+
+from scripts.panel.quote_tail_probe_3741 import (
+    SelectionError,
+    compare_arms,
+    require_recorded_units,
+    resolve_selected_inputs,
+    select_units,
+    watched_spec,
+)
+
+
+def test_comparison_requires_paired_inputs_and_distinct_asks():
+    first = {"key": "unit1", "inputs_sha": "input", "prompt_sha": "a"}
+    second = {**first, "prompt_sha": "b"}
+    compare_arms([first], [second])
+    for left, right, reason in [
+        ([], [], "empty"),
+        ([first, first], [second, second], "duplicate"),
+        ([first], [{**second, "key": "unit2"}], "ordered units"),
+        ([first], [{**second, "inputs_sha": "other"}], "same inputs"),
+        ([first], [first], "same asks"),
+        ([{"key": "unit1"}], [{"key": "unit1"}], "malformed"),
+    ]:
+        with pytest.raises(SelectionError, match=reason):
+            compare_arms(left, right)
+
+
+def test_watched_spec_accepts_opaque_labels():
+    assert watched_spec(None) == {}
+    assert watched_spec("doc_E:fallacy_13, doc_A:fallacy_2") == {
+        "doc_E": "fallacy_13",
+        "doc_A": "fallacy_2",
+    }
+
+
+@pytest.mark.parametrize(
+    "spec", ["", "doc_E", "doc_E:fallacy_1,doc_E:fallacy_2", "doc_E:other"]
+)
+def test_watched_spec_rejects_malformed_or_ambiguous_values(spec):
+    with pytest.raises(SelectionError):
+        watched_spec(spec)
+
+
+def test_selects_long_run_and_deduplicates_watched_unit():
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    state = {
+        "identified_arguments": {
+            "unit1": f'claim [quote: "{passage}"]',
+            "unit2": 'other [quote: "not a copied passage"]',
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["unit1", "unit2"]}},
+        "identified_fallacies": {
+            "finding1": {"target_argument_id": "unit1", "justification": passage},
+            "finding2": {"target_argument_id": "unit1", "justification": passage},
+            "watched": {"target_argument_id": "unit2", "justification": "other"},
+        },
+    }
+    assert select_units(state, "watched") == ["unit1", "unit2"]
+    state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["unit1"]
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        select_units(state, "watched")
+
+
+def test_short_overlap_is_not_selected():
+    state = {
+        "identified_arguments": {"unit": 'claim [quote: "a short passage"]'},
+        "identified_fallacies": {
+            "finding": {
+                "target_argument_id": "unit",
+                "justification": "a short passage",
+            }
+        },
+    }
+    assert select_units(state) == []
+
+
+def test_missing_watched_finding_or_unit_refuses():
+    state = {"identified_arguments": {}, "identified_fallacies": {}}
+    with pytest.raises(SelectionError, match="finding is missing"):
+        select_units(state, "watched")
+    state["identified_fallacies"]["watched"] = {"target_argument_id": "missing"}
+    with pytest.raises(SelectionError, match="unit is missing"):
+        select_units(state, "watched")
+
+
+def test_selected_units_must_belong_to_recorded_walk():
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a", "b"]}}}
+    require_recorded_units(state, ["b"])
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        require_recorded_units(state, ["missing"])
+    with pytest.raises(SelectionError, match="selected units contain duplicates"):
+        require_recorded_units(state, ["a", "a"])
+
+
+@pytest.mark.parametrize("unit_ids", [None, "a", ["a", "a"], ["a", None]])
+def test_recorded_walk_must_be_well_formed(unit_ids):
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": unit_ids}}}
+    with pytest.raises(SelectionError, match="recorded walk"):
+        require_recorded_units(state, ["a"])
+
+
+def test_resolved_inputs_reproduce_a_real_recorded_selection():
+    from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
+
+    state = _recorded_state()
+    unit_id = state["identified_fallacies"]["fallacy_1"]["target_argument_id"]
+    population, kind = _common.resolve_population(state)
+    assert kind == _common.POPULATION_PRODUCTION
+    expected = next(unit.text.strip() for unit in population if unit.unit_id == unit_id)
+    assert resolve_selected_inputs(state) == {unit_id: expected}
+
+    state["analysis_coverage"]["fallacy_per_argument"]["N"] += 1
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+
+
+def test_resolved_inputs_refuse_drift_and_missing_or_ambiguous_units(monkeypatch):
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    state = {
+        "identified_arguments": {"a": f'claim [quote: "{passage}"]'},
+        "identified_fallacies": {
+            "f": {"target_argument_id": "a", "justification": passage}
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a"]}},
+    }
+    unit = SimpleNamespace(unit_id="a", text="  reconstructed input  ")
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_PRODUCTION)
+    )
+    assert resolve_selected_inputs(state) == {"a": "reconstructed input"}
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_UNFAITHFUL)
+    )
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([], _common.POPULATION_PRODUCTION)
+    )
+    with pytest.raises(SelectionError, match="absent"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common,
+        "resolve_population",
+        lambda _: ([unit, unit], _common.POPULATION_PRODUCTION),
+    )
+    with pytest.raises(SelectionError, match="ambiguous"):
+        resolve_selected_inputs(state)

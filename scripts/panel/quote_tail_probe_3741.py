@@ -1,0 +1,147 @@
+"""Selection for the paired quote-tail probe (#3741).
+
+This first increment only selects recorded units. It makes no model calls and
+is not yet the plan/paid instrument requested by the dispatch.
+"""
+
+import re
+from typing import Any, Dict, List, Optional
+
+from scripts.panel import _common
+from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_run
+
+
+class SelectionError(ValueError):
+    """The record cannot supply the requested comparison population."""
+
+
+def watched_spec(spec: Optional[str]) -> Dict[str, str]:
+    """Parse opaque panel labels and watched finding IDs, rejecting ambiguity."""
+    if spec is None:
+        return {}
+    result: Dict[str, str] = {}
+    for item in spec.split(","):
+        match = re.fullmatch(r"\s*(doc_[A-Z]):(fallacy_[0-9]+)\s*", item)
+        if match is None or match.group(1) in result:
+            raise SelectionError("invalid or duplicate watched finding specification")
+        result[match.group(1)] = match.group(2)
+    return result
+
+
+def compare_arms(arm_a: List[Dict[str, Any]], arm_b: List[Dict[str, Any]]) -> None:
+    """Refuse an empty, unpaired, or observationally identical comparison.
+
+    Input digests must cover the complete input, including unit text and author;
+    prompt digests cover the ordered sequence of asks.
+    """
+    if not arm_a or not arm_b:
+        raise SelectionError("empty comparison population")
+    try:
+        for unit in arm_a + arm_b:
+            if any(
+                not isinstance(unit[field], str) or not unit[field]
+                for field in ("key", "inputs_sha", "prompt_sha")
+            ):
+                raise SelectionError("malformed comparison record")
+        keys_a = [unit["key"] for unit in arm_a]
+        keys_b = [unit["key"] for unit in arm_b]
+        if len(set(keys_a)) != len(keys_a) or len(set(keys_b)) != len(keys_b):
+            raise SelectionError("duplicate comparison unit")
+        if keys_a != keys_b:
+            raise SelectionError("arms do not read the same ordered units")
+        if any(a["inputs_sha"] != b["inputs_sha"] for a, b in zip(arm_a, arm_b)):
+            raise SelectionError("arms do not read the same inputs")
+        if all(a["prompt_sha"] == b["prompt_sha"] for a, b in zip(arm_a, arm_b)):
+            raise SelectionError("arms build the same asks")
+    except (KeyError, TypeError) as exc:
+        raise SelectionError("malformed comparison record") from exc
+
+
+def select_units(
+    state: Dict[str, Any], watched_record: Optional[str] = None
+) -> List[str]:
+    """Return deduplicated recorded unit ids, without exposing their text.
+
+    A selected finding carries at least RUN_READ consecutive characters from
+    its stored quote tail. The watched finding is included regardless of that
+    screen; a missing watched finding or unit is an error, never a silent skip.
+    """
+    arguments = state.get("identified_arguments")
+    findings = state.get("identified_fallacies")
+    if not isinstance(arguments, dict) or not isinstance(findings, dict):
+        raise SelectionError("state lacks arguments or findings")
+    if watched_record is not None and watched_record not in findings:
+        raise SelectionError("watched finding is missing")
+    selected: List[str] = []
+    seen = set()
+    for key, finding in findings.items():
+        if not isinstance(finding, dict):
+            if key == watched_record:
+                raise SelectionError("watched finding is malformed")
+            continue
+        unit = finding.get("target_argument_id")
+        text = arguments.get(unit) if isinstance(unit, str) else None
+        if not isinstance(unit, str) or not isinstance(text, str) or not text:
+            if key == watched_record:
+                raise SelectionError("watched unit is missing")
+            continue
+        match = TAIL.search(text)
+        passage = _norm(match.group(1)) if match else ""
+        justification = _norm(str(finding.get("justification") or ""))
+        hit = bool(passage and longest_run(passage, justification) >= RUN_READ)
+        if (hit or key == watched_record) and unit not in seen:
+            selected.append(unit)
+            seen.add(unit)
+    if selected:
+        require_recorded_units(state, selected)
+    return selected
+
+
+def require_recorded_units(state: Dict[str, Any], selected: List[str]) -> None:
+    """Reject units absent from the recorded per-argument walk.
+
+    This is a population guard, not a guarantee that a unit can be hydrated:
+    callers must also resolve and validate the actual input text before a run.
+    """
+    coverage = state.get("analysis_coverage")
+    record = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
+    )
+    unit_ids = record.get("unit_ids") if isinstance(record, dict) else None
+    if not isinstance(unit_ids, list) or not all(
+        isinstance(unit_id, str) and unit_id for unit_id in unit_ids
+    ):
+        raise SelectionError("recorded walk units are missing or malformed")
+    if len(set(unit_ids)) != len(unit_ids):
+        raise SelectionError("recorded walk contains duplicate units")
+    if len(set(selected)) != len(selected):
+        raise SelectionError("selected units contain duplicates")
+    if not set(selected).issubset(unit_ids):
+        raise SelectionError("selected unit was not in the recorded walk")
+
+
+def resolve_selected_inputs(
+    state: Dict[str, Any], watched_record: Optional[str] = None
+) -> Dict[str, str]:
+    """Resolve selected units against the reconstructed recorded population.
+
+    Returned text is private and must stay in memory or a gitignored artifact.
+    A population that does not reproduce the recorded selector is not evidence.
+    """
+    selected = select_units(state, watched_record)
+    if not selected:
+        return {}
+    population, kind = _common.resolve_population(state)
+    if kind not in (_common.POPULATION_PRODUCTION, _common.POPULATION_MERGED_ONLY):
+        raise SelectionError("recorded population cannot be reproduced")
+    texts: Dict[str, str] = {}
+    for unit in population:
+        unit_id = getattr(unit, "unit_id", None)
+        text = getattr(unit, "text", None)
+        if unit_id in selected:
+            if unit_id in texts or not isinstance(text, str) or not text.strip():
+                raise SelectionError("selected unit is ambiguous or has no text")
+            texts[unit_id] = text.strip()
+    if len(texts) != len(selected):
+        raise SelectionError("selected unit absent from reconstructed population")
+    return {unit_id: texts[unit_id] for unit_id in selected}
