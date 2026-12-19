@@ -162,6 +162,35 @@ pas re-mesurées.
       et #3387 (index sémantique, dont la v1 oriente la sélection) ; `CLAUDE.md` reprend
       la nouvelle partition.
 
+## Addendum du 13/12 — census c26 (#3550, item 187)
+
+Commande hors ligne : `python -I scripts/audit/reach_census.py --cycle-dir <cycle-dir c26>`.
+Les 10 états enregistrés portent la tête `e1721d4e5` ; la commande termine en code 0.
+Un avertissement d'import circulaire a été émis : cette mesure n'établit pas la santé de
+l'ensemble des imports optionnels. Aucun appel de modèle ni de JVM n'est requis.
+
+| projet | fields filled | Act III prompt | named in acts (proxy regex) |
+| --- | --- | --- | --- |
+| 1.4.1-JTMS | 9/10 | 3/10 | 6/10 |
+| 1_2_7_argumentation_dialogique | 9/10 | 9/10 | 9/10 |
+| 2.1.6_multiagent_governance_prototype | 9/10 | 9/10 | 7/10 |
+| 2.3.2-detection-sophismes | 9/10 | 9/10 | 9/10 |
+| 2.3.3-generation-contre-argument | 9/10 | 9/10 | 9/10 |
+| 2.3.5_argument_quality | 9/10 | 9/10 | 9/10 |
+| 2.3.6_local_llm | 0/10 | aucun projecteur Act III | 0/10 |
+| 3.1.5_Interface_Mobile | canal | canal | canal |
+| abs_arg_dung | 9/10 | 9/10 | 7/10 |
+| Arg_Semantic_Index | 10/10 | aucun projecteur Act III | 0/10 |
+| speech-to-text | canal | canal | canal |
+| CaseAI | non porté | non porté | non porté |
+
+`Act III prompt` est la colonne de référence décidée dans #3550 : le projecteur
+vérifie sa preuve dans le prompt reconstruit, pas sa restitution fidèle dans l'acte
+produit. `named in acts` est un proxy lexical et `fields filled` mesure la présence
+côté producteur. L'absence de projecteur n'est pas un zéro mesuré ; la présence du
+champ de l'index sémantique ne mesure pas son effet causal sur le rendu.
+Les mesures historiques ci-dessous restent identifiées par leur cycle.
+
 ## Addendum du 04/12 — re-mesure sur deux cycles, avec l'instrument du census (#3549)
 
 Le census d'atteinte (`scripts/audit/reach_census.py`, ajouté en `6f3195399`, #3549) lit
