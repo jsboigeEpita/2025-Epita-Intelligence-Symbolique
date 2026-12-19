@@ -20,6 +20,11 @@ that sequence with the stops a paid run has already cost us:
 - **nothing paid on an unjudgeable cycle** — every panel document must have
   its zero-shot answer before the pipeline starts, and the OpenRouter key
   must have more left than ``--min-credit``;
+- **nothing paid on a cycle whose comparison is already refused** (#4026) —
+  the zero-shot directory is read before the pipeline starts: a directory
+  mixing two zero-shot prompts stops the cycle, and a compared tag judged
+  against another prompt than this cycle's is refused before the first
+  paid step (the same check ``condition2`` applies to the pair);
 - **no paid judge on a failed batch** (R1149) — a pipeline exit code other
   than 0 stops the cycle;
 - **one commit per cycle** — ``HEAD`` is read before and after the pipeline;
@@ -58,7 +63,8 @@ as an event: ``credit_before``, ``credit_after_pipeline`` after a pipeline
 stage, ``credit_after`` at the end), ``cycle.json`` (the record of the last
 invocation that RAN a paid step — the pipeline or a judge pass: its command
 and commit, exit codes, credit before and after, the cycle's spend and the
-two provider deltas it is made of, and the pipeline record),
+two provider deltas it is made of, the pipeline record and the zero-shot
+prompt the cycle was judged against),
 ``cycle_free.json`` (the record of the last invocation that ran no paid step:
 same shape, written beside the paid record, never over it) and
 ``trace.jsonl``. The judge's own directories keep their names,
@@ -94,6 +100,7 @@ from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
+from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
 PASS_PREFIX = "judge_panel_3375"
 PIPELINE_RECORD = "pipeline.json"
@@ -758,6 +765,45 @@ def missing_zeroshot(cfg: Config, panel: Sequence[str]) -> List[str]:
         if not answer:
             missing.append(doc)
     return missing
+
+
+def comparator_reading(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """#4026 — the zero-shot prompt this cycle is judged against, read from
+    the arm's stamp on every panel answer (the judge's own reader).
+
+    A directory mixing two prompts raises ``ValueError``: the cycle stops
+    here, before the pipeline is paid, instead of at the judge's dry-run
+    after it. The reading is recorded in the cycle record under
+    ``zeroshot_prompt`` (``jp.ZEROSHOT_PROMPT_KEY``) — the key
+    :func:`compared_comparator_prompt` reads back from a compared tag.
+    """
+    from scripts.dataset import judge_panel as jp
+
+    return jp.zeroshot_prompt_reading(cfg.zeroshot_dir, panel)
+
+
+def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
+    """The zero-shot prompt a compared tag was judged against (#4026).
+
+    The name its cycle record carries — the paid record first, the free one
+    then — or ``unstamped`` when it carries none: every cycle recorded
+    before #4026 was judged against the generic prompt, and the comparison
+    reads the two names as one comparator.
+    """
+    from scripts.dataset import judge_panel as jp
+
+    if cycle_dir is not None:
+        for name in (CYCLE_RECORD, FREE_RECORD):
+            path = cycle_dir / name
+            if not path.is_file():
+                continue
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(record, dict):
+                return jp.recorded_comparator_prompt(record)
+    return jp.UNSTAMPED_PROMPT
 
 
 def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
@@ -1450,6 +1496,45 @@ def run_cycle(
             "cycle could not be judged",
             EXIT_STOPPED,
         )
+
+    # #4026 — the comparator's prompt is read from the zero-shot files
+    # themselves, before anything is paid: the judge's dry-run would refuse a
+    # mixed directory only after the pipeline was paid, and condition 2
+    # would refuse a pair judged against two prompts only after the judges
+    # were. A comparator change is a series break: the new comparator's
+    # first cycle runs without --compare-with-tag.
+    try:
+        comparator = comparator_reading(cfg, panel)
+    except ValueError as exc:
+        status.event("comparator_refused", reason=str(exc))
+        return finish(f"the zero-shot arm cannot be judged: {exc}", EXIT_STOPPED)
+    summary["zeroshot_prompt"] = comparator
+    # ``Status.event`` takes the event's name positionally: the reading's own
+    # ``name`` rides under ``prompt``.
+    status.event(
+        "comparator_prompt",
+        prompt=comparator["name"],
+        sha256=comparator["sha256"],
+        stamped=comparator["stamped"],
+        unstamped=comparator["unstamped"],
+    )
+    if cfg.compare_with_tag:
+        compared = compared_comparator_prompt(cfg.previous_cycle_dir)
+        try:
+            refuse_comparator_mix(
+                compared,
+                str(comparator["name"]),
+                side_a=f"tag {cfg.compare_with_tag}",
+                side_b=f"tag {cfg.tag} (this cycle)",
+            )
+        except SystemExit as refused:
+            status.event(
+                "comparator_refused",
+                compared=compared,
+                current=comparator["name"],
+                reason=str(refused),
+            )
+            return finish(str(refused), EXIT_STOPPED)
 
     if cfg.stage in ("all", "pipeline"):
         remaining = (summary["credit_before"] or {}).get("limit_remaining")

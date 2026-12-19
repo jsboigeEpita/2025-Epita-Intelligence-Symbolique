@@ -18,7 +18,7 @@ plain script run):
 
     PYTHONPATH=. python scripts/dataset/run_zeroshot_arm.py \
         [--max-chars 0] [--timeout 600] [--max-completion-tokens 32000] \
-        [--skip-existing] [--dry-run]
+        [--skip-existing] [--dry-run] [--prompt generic|briefed]
 
 Output (gitignored — ``argumentation_analysis/evaluation/results/`` is
 ignored by default):
@@ -28,10 +28,20 @@ ignored by default):
 
 The environment stamp (#2282) is printed at the end of the run, like the
 batch runner's.
+
+#4026 — the prompt is selected by name (``--prompt``, default ``generic``:
+the #2841 prompt, byte-identical). Each answer's provenance carries the
+stamp ``prompt_name``/``prompt_sha256`` (the template's hash before
+``.format``), and the judge records it, so a table built on one prompt
+never reads as built on the other. A non-default prompt writes BESIDE the
+generic arm — ``zeroshot_2841_briefed/`` — never over it: the generic
+answers are the comparator of record of every cycle judged before the
+briefed prompt existed.
 """
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import sys
@@ -66,11 +76,38 @@ TRUNCATION_FINISH_REASONS = ("length", "max_tokens")
 # run_capstone_c1.py"). Imported, not copied — a copy would drift. Since the
 # #2841 retouche it lives in a side-effect-free module, so importing it no
 # longer triggers run_capstone_c1's sys.path/chdir/load_dotenv at import time.
-from scripts.dataset.zeroshot_prompt import ZEROSHOT_PROMPT  # noqa: E402
+# #4026 — a second prompt, ``briefed``, is selected by name; the generic one
+# stays the default and is untouched.
+from scripts.dataset.zeroshot_prompt import (  # noqa: E402
+    DEFAULT_PROMPT_NAME,
+    ZEROSHOT_PROMPTS,
+    ZEROSHOT_PROMPT,
+)
 from scripts.dataset.run_corpus_batch import (  # noqa: E402
     expand_corpus,
     parse_doc_ids,
 )
+
+
+def prompt_template(prompt_name: str = DEFAULT_PROMPT_NAME) -> str:
+    """The template a prompt name selects (#4026); an unknown name is a
+    named error — never a silent fall back to the generic prompt."""
+    try:
+        return ZEROSHOT_PROMPTS[prompt_name]
+    except KeyError:
+        raise ValueError(
+            f"unknown zero-shot prompt {prompt_name!r}: one of "
+            f"{', '.join(ZEROSHOT_PROMPTS)} (#4026)"
+        ) from None
+
+
+def prompt_stamp(prompt_name: str = DEFAULT_PROMPT_NAME) -> Dict[str, str]:
+    """#4026 — the stamp every answer's provenance carries: the prompt's name
+    and the SHA-256 of its template BEFORE ``.format`` — the brief itself,
+    not the document it was applied to."""
+    template = prompt_template(prompt_name)
+    digest = hashlib.sha256(template.encode("utf-8")).hexdigest()
+    return {"prompt_name": prompt_name, "prompt_sha256": digest}
 
 
 def load_definitions() -> List[Dict[str, Any]]:
@@ -109,7 +146,9 @@ def resolve_arm_endpoint() -> Dict[str, str]:
 
 
 def build_prompt(
-    doc_text: str, source_metadata: Optional[Dict[str, Any]] = None
+    doc_text: str,
+    source_metadata: Optional[Dict[str, Any]] = None,
+    prompt_name: str = DEFAULT_PROMPT_NAME,
 ) -> str:
     """The zero-shot prompt on the FULL text — no [:8000] cut.
 
@@ -117,8 +156,11 @@ def build_prompt(
     what made its baseline unreadable against the pipeline arm (#2841).
     If the context window forces a cut, the CAMPAIGN applies the same cut
     to both arms and states it — not this producer silently.
+
+    #4026 — ``prompt_name`` selects the template; the default is the
+    #2841 prompt, so an existing caller builds the same bytes as before.
     """
-    prompt = ZEROSHOT_PROMPT.format(text=doc_text)
+    prompt = prompt_template(prompt_name).format(text=doc_text)
     if source_metadata is None:
         return prompt
     header = json.dumps(source_metadata, ensure_ascii=False, sort_keys=True)
@@ -130,12 +172,16 @@ def build_payload(
     doc_text: str,
     max_completion_tokens: int = DEFAULT_MAX_COMPLETION_TOKENS,
     source_metadata: Optional[Dict[str, Any]] = None,
+    prompt_name: str = DEFAULT_PROMPT_NAME,
 ) -> Dict[str, Any]:
     """One call, no tools, answer allowed to run long."""
     return {
         "model": model_id,
         "messages": [
-            {"role": "user", "content": build_prompt(doc_text, source_metadata)}
+            {
+                "role": "user",
+                "content": build_prompt(doc_text, source_metadata, prompt_name),
+            }
         ],
         "max_completion_tokens": max_completion_tokens,
     }
@@ -146,8 +192,13 @@ def provenance_header(
     base_url: str,
     max_chars: int,
     max_completion_tokens: int = DEFAULT_MAX_COMPLETION_TOKENS,
+    prompt_name: str = DEFAULT_PROMPT_NAME,
 ) -> Dict[str, Any]:
-    """#2353: the render cites its reproducing command; this is its source."""
+    """#2353: the render cites its reproducing command; this is its source.
+
+    #4026 — the prompt's stamp (``prompt_name``, ``prompt_sha256``) rides in
+    it: the judge reads the comparator a panel was compared with from here.
+    """
     git_head = os.environ.get("GITHUB_SHA", "")
     if not git_head:
         try:
@@ -163,6 +214,15 @@ def provenance_header(
             git_head = "unavailable"
     from urllib.parse import urlparse
 
+    # The default prompt rides in no command line, like every other default;
+    # a selected one does, so the recorded line replays the same arm.
+    command = (
+        "PYTHONPATH=. python scripts/dataset/run_zeroshot_arm.py"
+        f" --max-chars {max_chars}"
+        f" --max-completion-tokens {max_completion_tokens}"
+    )
+    if prompt_name != DEFAULT_PROMPT_NAME:
+        command += f" --prompt {prompt_name}"
     return {
         "producer": "scripts/dataset/run_zeroshot_arm.py (#2841)",
         "campaign": "#2841 zero-shot arm",
@@ -171,11 +231,8 @@ def provenance_header(
         "max_chars": max_chars,
         "max_completion_tokens": max_completion_tokens,
         "git_head": git_head,
-        "command": (
-            "PYTHONPATH=. python scripts/dataset/run_zeroshot_arm.py"
-            f" --max-chars {max_chars}"
-            f" --max-completion-tokens {max_completion_tokens}"
-        ),
+        **prompt_stamp(prompt_name),
+        "command": command,
     }
 
 
@@ -185,13 +242,18 @@ async def call_zeroshot(
     timeout: int,
     max_completion_tokens: int = DEFAULT_MAX_COMPLETION_TOKENS,
     source_metadata: Optional[Dict[str, Any]] = None,
+    prompt_name: str = DEFAULT_PROMPT_NAME,
 ) -> Dict[str, Any]:
     """One live call; the verdict (status, body head) is returned, never
     swallowed — a failed document is counted failed, not absent (#2841)."""
     import httpx
 
     payload = build_payload(
-        endpoint["model_id"], doc_text, max_completion_tokens, source_metadata
+        endpoint["model_id"],
+        doc_text,
+        max_completion_tokens,
+        source_metadata,
+        prompt_name,
     )
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(
@@ -261,6 +323,21 @@ async def run_arm(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Prepend the pipeline's source metadata; write to a separate results directory",
     )
+    # #4026 — the brief the zero-shot is given. ``generic`` is the #2841
+    # prompt and the default (today's bytes); ``briefed`` asks for the
+    # deliverable the panel judges on the pipeline side.
+    parser.add_argument(
+        "--prompt",
+        choices=list(ZEROSHOT_PROMPTS),
+        default=DEFAULT_PROMPT_NAME,
+        help=(
+            "#4026: the zero-shot prompt by name. generic (default) is the "
+            "#2841 prompt; briefed asks for the three-act report. Each "
+            "answer is stamped with the name and the template's sha256; a "
+            "non-default prompt writes beside the generic arm "
+            "(<results>/zeroshot_2841_<name>/), never over it"
+        ),
+    )
     args = parser.parse_args(argv)
 
     definitions = load_definitions()
@@ -273,17 +350,25 @@ async def run_arm(argv: Optional[List[str]] = None) -> int:
     print(f"omitted sources (no document): {len(omitted_sources)}", flush=True)
     print(f"skipped too long: {skipped_too_long}", flush=True)
     print(f"candidate documents: {len(docs)}", flush=True)
+    # #4026 — the prompt is part of what the run measures: named before any
+    # call, with the stamp every answer will carry.
+    stamp = prompt_stamp(args.prompt)
+    print(f"prompt: {args.prompt} (sha256 {stamp['prompt_sha256']})", flush=True)
 
     if args.dry_run:
         for doc in docs:
             print(f"  {doc['opaque_id']}  chars={len(doc['full_text'])}")
         return 0
 
-    results_dir = (
-        RESULTS_DIR.with_name(RESULTS_DIR.name + "_with_header")
-        if args.with_source_header
-        else RESULTS_DIR
-    )
+    # #4026 — one directory per prompt. The generic arm keeps its directory
+    # and its bytes; a selected prompt writes beside it, so the generic
+    # answers — the comparator of record of every cycle judged before the
+    # briefed prompt existed — are never overwritten by a briefed run.
+    results_dir = RESULTS_DIR
+    if args.with_source_header:
+        results_dir = results_dir.with_name(results_dir.name + "_with_header")
+    if args.prompt != DEFAULT_PROMPT_NAME:
+        results_dir = results_dir.with_name(results_dir.name + f"_{args.prompt}")
     results_dir.mkdir(parents=True, exist_ok=True)
     endpoint = resolve_arm_endpoint()
     header = provenance_header(
@@ -291,6 +376,7 @@ async def run_arm(argv: Optional[List[str]] = None) -> int:
         endpoint["base_url"],
         args.max_chars,
         max_completion_tokens=args.max_completion_tokens,
+        prompt_name=args.prompt,
     )
     if args.with_source_header:
         header["command"] += " --with-source-header"
@@ -314,6 +400,11 @@ async def run_arm(argv: Optional[List[str]] = None) -> int:
             kwargs = {"max_completion_tokens": args.max_completion_tokens}
             if args.with_source_header:
                 kwargs["source_metadata"] = doc["metadata"]
+            # The default prompt reaches the call as it always did — no new
+            # keyword — so a replaced ``call_zeroshot`` of an existing
+            # witness keeps its signature.
+            if args.prompt != DEFAULT_PROMPT_NAME:
+                kwargs["prompt_name"] = args.prompt
             record = await call_zeroshot(
                 endpoint, doc["full_text"], args.timeout, **kwargs
             )
