@@ -9,6 +9,7 @@ from scripts.panel import _common
 from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
     compare_arms,
+    measure_justification,
     require_recorded_units,
     resolve_selected_inputs,
     select_units,
@@ -30,6 +31,27 @@ def test_comparison_requires_paired_inputs_and_distinct_asks():
     ]:
         with pytest.raises(SelectionError, match=reason):
             compare_arms(left, right)
+
+
+def test_justification_measurement_matches_record_screen_without_text():
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    unit = f'claim [quote: "{passage}"]'
+    result = measure_justification(unit, passage.upper())
+    assert result == {"length": len(passage), "run": True, "whole": True}
+    assert passage not in str(result)
+    assert measure_justification(unit, "unrelated") == {
+        "length": 9,
+        "run": False,
+        "whole": False,
+    }
+    assert measure_justification("no quotation", "reply") == {
+        "length": 5,
+        "run": None,
+        "whole": None,
+    }
+    assert measure_justification('claim [quote: "short"]', "short")["whole"] is False
+    with pytest.raises(SelectionError, match="must be strings"):
+        measure_justification(unit, None)
 
 
 def test_watched_spec_accepts_opaque_labels():

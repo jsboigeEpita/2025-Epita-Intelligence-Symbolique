@@ -97,6 +97,27 @@ def select_units(
     return selected
 
 
+def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
+    """Measure a reply without returning either the quotation or the reply.
+
+    Use the record-side screen's normalization and threshold, so an observation
+    has the same meaning as the screen used to select the population. Length is
+    the raw justification length; a missing tail is reported as unmeasured.
+    """
+    if not isinstance(unit_text, str) or not isinstance(justification, str):
+        raise SelectionError("unit text and justification must be strings")
+    match = TAIL.search(unit_text)
+    passage = _norm(match.group(1)) if match else ""
+    if not passage:
+        return {"length": len(justification), "run": None, "whole": None}
+    run = longest_run(passage, _norm(justification))
+    return {
+        "length": len(justification),
+        "run": run >= RUN_READ,
+        "whole": len(passage) >= RUN_READ and run == len(passage),
+    }
+
+
 def require_recorded_units(state: Dict[str, Any], selected: List[str]) -> None:
     """Reject units absent from the recorded per-argument walk.
 
