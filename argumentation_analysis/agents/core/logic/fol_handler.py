@@ -559,7 +559,9 @@ def _eprover_belief_set(java_belief_set):
     return rebuilt
 
 
-def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
+def _in_jvm_consistency(
+    reasoner, java_belief_set, *, bound_plain=False
+) -> "tuple[bool | None, str]":
     """``SimpleFolReasoner``'s consistency verdict, read for what it decides
     (#2494).
 
@@ -574,8 +576,9 @@ def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
     finite model, so it is sound. "Inconsistent" is exact when no positive
     existential sits under a universal (the witnesses are its Skolem
     constants); otherwise it reads ``None``. Nothing is fabricated: a copy that
-    cannot be built, or would exceed ``_IN_JVM_MAX_ATOMS``, leaves the plain
-    check, whose "inconsistent" also reads ``None``.
+    cannot be built leaves the plain check, whose "inconsistent" also reads
+    ``None``. With ``bound_plain``, even the plain check is not enumerated
+    when the widened signature exceeds ``_IN_JVM_MAX_ATOMS``.
     """
     parser_cls = jpype.JClass("org.tweetyproject.logics.fol.parser.FolParser")
     witness_sorts, exact = _positive_existentials(java_belief_set)
@@ -622,12 +625,17 @@ def _in_jvm_consistency(reasoner, java_belief_set) -> "tuple[bool | None, str]":
             "not decide inconsistency"
         )
 
+    if ground_atoms > _IN_JVM_MAX_ATOMS:
+        if bound_plain:
+            return None, (
+                f"in-JVM ground atom bound exceeded ({ground_atoms} > "
+                f"{_IN_JVM_MAX_ATOMS}); no verdict"
+            )
+        return plain()
     if not witnesses and not declared_only:
         # The plain check already covers the whole domain, at its usual cost.
         return plain()
-    if ground_atoms > _IN_JVM_MAX_ATOMS or any(
-        not names for names in sort_constants.values()
-    ):
+    if any(not names for names in sort_constants.values()):
         return plain()
 
     try:
@@ -679,7 +687,7 @@ def _in_jvm_entailment(
     for formula in java_belief_set:
         refutation.add(formula)
     refutation.add(jpype.JClass(syntax + "Negation")(query_formula))
-    consistent, note = _in_jvm_consistency(reasoner, refutation)
+    consistent, note = _in_jvm_consistency(reasoner, refutation, bound_plain=True)
     # The verdict word ends the message, as it did before (#2447 readers).
     if consistent is True:
         return False, f"the set and the query's negation are {note}, so not entailed"
@@ -1755,15 +1763,36 @@ class FOLHandler:
             if java_belief_set is None:
                 return None, "Degraded: no belief set was built; no query verdict."
 
-            query_formula = self._parse_query(java_belief_set, query_str)
+            choice = settings.solver
+            external = {
+                SolverChoice.EPROVER: self._fol_query_with_eprover,
+                SolverChoice.PROVER9: self._fol_query_with_prover9,
+            }.get(choice)
+            fallback = False
+            if external is not None:
+                try:
+                    external_answer = external(java_belief_set, query_str)
+                    verdict = "entailed" if external_answer else "not entailed"
+                    return (
+                        external_answer,
+                        f"Query '{query_str}' ({choice.value}): {verdict}",
+                    )
+                except SolverInputDefect:
+                    raise
+                except (RuntimeError, OSError) as error:
+                    self.logger.warning("External FOL solver unavailable: %s", error)
+                    fallback = True
 
+            query_formula = self._parse_query(java_belief_set, query_str)
             reasoner = self._initializer_instance.get_reasoner("SimpleFolReasoner")
-            # #2502: the in-JVM domain is read for what it decides.
             entailed, note = _in_jvm_entailment(
                 reasoner, java_belief_set, query_formula
             )
-            return entailed, f"Query '{query_str}': {note}"
+            backend = "in-JVM fallback" if fallback else "in-JVM"
+            return entailed, f"Query '{query_str}' ({backend}): {note}"
 
+        except SolverInputDefect:
+            raise
         except Exception as e:
             error_msg = str(e)
             self.logger.error(f"FOL query failed: {error_msg}")
