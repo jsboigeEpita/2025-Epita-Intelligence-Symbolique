@@ -7,6 +7,7 @@ is not yet the plan/paid instrument requested by the dispatch.
 import re
 from typing import Any, Dict, List, Optional
 
+from scripts.panel import _common
 from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_run
 
 
@@ -117,3 +118,30 @@ def require_recorded_units(state: Dict[str, Any], selected: List[str]) -> None:
         raise SelectionError("selected units contain duplicates")
     if not set(selected).issubset(unit_ids):
         raise SelectionError("selected unit was not in the recorded walk")
+
+
+def resolve_selected_inputs(
+    state: Dict[str, Any], watched_record: Optional[str] = None
+) -> Dict[str, str]:
+    """Resolve selected units against the reconstructed recorded population.
+
+    Returned text is private and must stay in memory or a gitignored artifact.
+    A population that does not reproduce the recorded selector is not evidence.
+    """
+    selected = select_units(state, watched_record)
+    if not selected:
+        return {}
+    population, kind = _common.resolve_population(state)
+    if kind not in (_common.POPULATION_PRODUCTION, _common.POPULATION_MERGED_ONLY):
+        raise SelectionError("recorded population cannot be reproduced")
+    texts: Dict[str, str] = {}
+    for unit in population:
+        unit_id = getattr(unit, "unit_id", None)
+        text = getattr(unit, "text", None)
+        if unit_id in selected:
+            if unit_id in texts or not isinstance(text, str) or not text.strip():
+                raise SelectionError("selected unit is ambiguous or has no text")
+            texts[unit_id] = text.strip()
+    if len(texts) != len(selected):
+        raise SelectionError("selected unit absent from reconstructed population")
+    return {unit_id: texts[unit_id] for unit_id in selected}

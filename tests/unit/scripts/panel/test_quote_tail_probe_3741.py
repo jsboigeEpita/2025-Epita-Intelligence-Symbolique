@@ -1,11 +1,16 @@
 """Selection contract for the unfinished paired probe (#3741)."""
 
+from types import SimpleNamespace
+
 import pytest
+
+from scripts.panel import _common
 
 from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
     compare_arms,
     require_recorded_units,
+    resolve_selected_inputs,
     select_units,
     watched_spec,
 )
@@ -99,3 +104,36 @@ def test_recorded_walk_must_be_well_formed(unit_ids):
     state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": unit_ids}}}
     with pytest.raises(SelectionError, match="recorded walk"):
         require_recorded_units(state, ["a"])
+
+
+def test_resolved_inputs_refuse_drift_and_missing_or_ambiguous_units(monkeypatch):
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    state = {
+        "identified_arguments": {"a": f'claim [quote: "{passage}"]'},
+        "identified_fallacies": {
+            "f": {"target_argument_id": "a", "justification": passage}
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a"]}},
+    }
+    unit = SimpleNamespace(unit_id="a", text="  reconstructed input  ")
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_PRODUCTION)
+    )
+    assert resolve_selected_inputs(state) == {"a": "reconstructed input"}
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_UNFAITHFUL)
+    )
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([], _common.POPULATION_PRODUCTION)
+    )
+    with pytest.raises(SelectionError, match="absent"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common,
+        "resolve_population",
+        lambda _: ([unit, unit], _common.POPULATION_PRODUCTION),
+    )
+    with pytest.raises(SelectionError, match="ambiguous"):
+        resolve_selected_inputs(state)
