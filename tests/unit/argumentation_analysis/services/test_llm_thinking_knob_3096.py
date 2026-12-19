@@ -171,6 +171,22 @@ class TestTheThinkingKnobRidesBothFunnels:
         )
         assert client.captured["extra_body"]["thinking"] == expected
 
+    def test_sonnet_enabled_payload_on_both_paths(self, _off, monkeypatch):
+        """#4025: enabled was accepted on the measured Sonnet route."""
+        import asyncio
+
+        monkeypatch.setenv("LLM_ANTHROPIC_THINKING", "enabled")
+        monkeypatch.setenv("LLM_ANTHROPIC_THINKING_BUDGET", "1024")
+        expected = {"type": "enabled", "budget_tokens": 1024}
+        inner = _CaptureSKInner()
+        _run_sk(inner, _sk_settings())
+        assert inner.captured[0].extra_body["thinking"] == expected
+        client = _CaptureRawClient()
+        asyncio.get_event_loop_policy().new_event_loop().run_until_complete(
+            _run_raw(client)
+        )
+        assert client.captured["extra_body"]["thinking"] == expected
+
     def test_unset_knob_injects_nothing(self, _off):
         """Control: no knob, no injection — the request is exactly what the
         caller asked for, on both paths."""
