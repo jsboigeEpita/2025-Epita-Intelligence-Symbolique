@@ -9,6 +9,8 @@ def test_explicit_writer_refusal_is_detected():
     )
     assert is_act_refusal("Je ne peux pas rédiger ce rapport sous cette forme.")
     assert is_act_refusal("Je ne peux pas analyser ce contenu.")
+    assert is_act_refusal("Je ne peux pas réécrire ce texte.")
+    assert is_act_refusal("Je ne peux pas reecrire ce texte.")
     assert is_act_refusal("Je ne peux pas vous aider avec cette demande.")
 
 
