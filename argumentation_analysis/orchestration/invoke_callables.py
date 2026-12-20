@@ -5151,6 +5151,23 @@ def _generate_hypotheses(
     return hypotheses[:4]
 
 
+def _summarize_neural_finish_reasons(events: list) -> dict:
+    """Count attempts and returned choice reasons separately, by workflow phase."""
+    phases: dict = {}
+    for event in events:
+        phase = event["phase"]
+        bucket = phases.setdefault(
+            phase, {"attempts": 0, "statuses": {}, "reasons": {}}
+        )
+        bucket["attempts"] += 1
+        status = event["status"]
+        bucket["statuses"][status] = bucket["statuses"].get(status, 0) + 1
+        for reason in event.get("finish_reasons", []):
+            key = reason if reason is not None else "unknown"
+            bucket["reasons"][key] = bucket["reasons"].get(key, 0) + 1
+    return phases
+
+
 async def _invoke_camembert_fallacy(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -5180,6 +5197,7 @@ async def _invoke_camembert_fallacy(
             "total_fallacies": 0,
         }
 
+    plugin = None
     try:
         from argumentation_analysis.core.utils.network_utils import (
             build_async_openai_client,
@@ -5312,6 +5330,10 @@ async def _invoke_camembert_fallacy(
                 f"self-hosted LLM fallacy analysis failed: {plugin_error}"
             )
             _ret["error"] = plugin_error
+        events = getattr(plugin, "finish_reason_events", [])
+        if isinstance(events, list):
+            _ret["finish_reason_events"] = events
+            _ret["finish_reason_counts"] = _summarize_neural_finish_reasons(events)
         if _strat_ids_cam:
             _ret["strategic_objective_ids"] = _strat_ids_cam
         return _ret
@@ -5342,6 +5364,16 @@ async def _invoke_camembert_fallacy(
             "explanation": f"Self-hosted LLM unavailable: {e}",
             "total_fallacies": 0,
             "error": str(e),
+            "finish_reason_events": (
+                plugin.finish_reason_events
+                if isinstance(getattr(plugin, "finish_reason_events", None), list)
+                else []
+            ),
+            "finish_reason_counts": _summarize_neural_finish_reasons(
+                plugin.finish_reason_events
+                if isinstance(getattr(plugin, "finish_reason_events", None), list)
+                else []
+            ),
         }
 
 

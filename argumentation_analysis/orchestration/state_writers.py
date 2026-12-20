@@ -1284,6 +1284,11 @@ def _write_camembert_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> N
     """
     if not output or not isinstance(output, dict):
         return
+    events = output.get("finish_reason_events")
+    counts = output.get("finish_reason_counts")
+    if isinstance(events, list) and isinstance(counts, dict):
+        state.neural_finish_reason_events = events
+        state.neural_finish_reason_counts = counts
     detected = output.get("detected_fallacies")
     if not isinstance(detected, dict):
         return

@@ -1,0 +1,68 @@
+"""Self-hosted fallacy attempt accounting uses provider metadata, not token guesses."""
+
+import asyncio
+import logging
+from types import SimpleNamespace
+
+import pytest
+
+from argumentation_analysis.orchestration.invoke_callables import (
+    _summarize_neural_finish_reasons,
+)
+from argumentation_analysis.orchestration.state_writers import _write_camembert_to_state
+from argumentation_analysis.plugins.fallacy_workflow_plugin import FallacyWorkflowPlugin
+
+
+@pytest.mark.asyncio
+async def test_attempts_record_reasons_errors_and_cancellation():
+    plugin = object.__new__(FallacyWorkflowPlugin)
+    plugin.finish_reason_events = []
+    plugin.logger = logging.getLogger(__name__)
+    plugin._cap_state = {}
+
+    async def response(_):
+        return [
+            SimpleNamespace(finish_reason="length"),
+            SimpleNamespace(finish_reason=None),
+        ]
+
+    async def failed(_):
+        raise ValueError("synthetic failure")
+
+    async def cancelled(_):
+        raise asyncio.CancelledError()
+
+    await plugin._llm_call_with_cap_refusal(response, None, "one-shot")
+    with pytest.raises(ValueError):
+        await plugin._llm_call_with_cap_refusal(failed, None, "one-shot")
+    with pytest.raises(asyncio.CancelledError):
+        await plugin._llm_call_with_cap_refusal(cancelled, None, "wide-net")
+
+    counts = _summarize_neural_finish_reasons(plugin.finish_reason_events)
+    assert counts["one-shot"] == {
+        "attempts": 2,
+        "statuses": {"response": 1, "error": 1},
+        "reasons": {"length": 1, "unknown": 1},
+    }
+    assert counts["wide-net"] == {
+        "attempts": 1,
+        "statuses": {"cancelled": 1},
+        "reasons": {},
+    }
+
+
+def test_writer_keeps_observations_even_without_detections():
+    events = [{"phase": "one-shot", "status": "response", "finish_reasons": ["stop"]}]
+    counts = _summarize_neural_finish_reasons(events)
+    state = SimpleNamespace()
+    _write_camembert_to_state(
+        {
+            "detected_fallacies": {},
+            "finish_reason_events": events,
+            "finish_reason_counts": counts,
+        },
+        state,
+        {},
+    )
+    assert state.neural_finish_reason_events == events
+    assert state.neural_finish_reason_counts == counts
