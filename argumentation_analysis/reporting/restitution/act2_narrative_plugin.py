@@ -3269,6 +3269,9 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         # absent, et une ligne à deux noms a la branche du conflit.
         f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{READING_BASIS_RULE}\n"
+        # #3748 — an analysis gap is not proof of absence from the text.
+        "- Une absence constatée porte sur les unités analysées, jamais sur "
+        "le texte entier.\n"
         # #3237 — the cause rule Act III already carried, from the same
         # father (fol_cause): Act II receives the recorded causes on its
         # evidence lines; without the rule that binds the prose to them, it
