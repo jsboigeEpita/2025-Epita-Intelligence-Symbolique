@@ -5347,6 +5347,8 @@ async def _invoke_camembert_fallacy(
             endpoint,
             e,
         )
+        recorded = getattr(plugin, "finish_reason_events", None)
+        recorded = recorded if isinstance(recorded, list) else []
         return {
             "detected_fallacies": {},
             "arguments": {},
@@ -5366,16 +5368,8 @@ async def _invoke_camembert_fallacy(
             "explanation": f"Self-hosted LLM unavailable: {e}",
             "total_fallacies": 0,
             "error": str(e),
-            "finish_reason_events": (
-                plugin.finish_reason_events
-                if isinstance(getattr(plugin, "finish_reason_events", None), list)
-                else []
-            ),
-            "finish_reason_counts": _summarize_neural_finish_reasons(
-                plugin.finish_reason_events
-                if isinstance(getattr(plugin, "finish_reason_events", None), list)
-                else []
-            ),
+            "finish_reason_events": recorded,
+            "finish_reason_counts": _summarize_neural_finish_reasons(recorded),
         }
 
 
