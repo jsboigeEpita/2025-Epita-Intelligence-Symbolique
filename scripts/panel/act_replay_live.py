@@ -213,11 +213,11 @@ USAGE_NOTE = (
 #: calls at most, so this only catches a provider that ignores cancellation.
 WALL_BUDGET_S = 900.0
 
-#: #3658 item 46g — the most model calls one document can cost: Act I makes
-#: one, Acts II and III each make a primary call and one bounded retry (#3343).
-#: The bound is printed before the first call, so the spend is announced rather
-#: than discovered in the bill; the calls actually made are counted apart.
-ACT_CALLS_PER_DOCUMENT = 5
+#: #3658 item 46g, #4036 — each of the three acts makes at most a primary
+#: call and one bounded retry. The bound is printed before the first call,
+#: so spend is announced rather than discovered in the bill; actual calls
+#: are counted apart.
+ACT_CALLS_PER_DOCUMENT = 6
 
 
 class Refused(Exception):

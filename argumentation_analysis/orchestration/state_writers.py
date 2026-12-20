@@ -3386,7 +3386,13 @@ def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act1_framing", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act1_framing = ""
+        if hasattr(state, "interpretive_question"):
+            state.interpretive_question = ""
+        if hasattr(state, "announced_checks"):
+            state.announced_checks = []
+    elif isinstance(narrative, str) and narrative:
         state.act1_framing = narrative
     # #1914 — the interpretive question the framing closed on rides the same
     # output; persisted onto the state for build_act3_evidence to read (the

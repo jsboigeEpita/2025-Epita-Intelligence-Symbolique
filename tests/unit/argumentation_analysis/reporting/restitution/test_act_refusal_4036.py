@@ -26,6 +26,56 @@ def test_questions_and_reservations_alone_are_not_refusals():
     assert not is_act_refusal('La citation dit : "Je ne peux pas rédiger ce rapport."')
 
 
+def test_act1_refusal_retry_recovery_and_exhaustion():
+    import asyncio
+    from types import SimpleNamespace
+
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_act1_framing_to_state,
+    )
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        build_act1_framing,
+    )
+    from scripts.dataset.judge_panel import arm_health
+    from scripts.panel.act_replay_live import ACT_CALLS_PER_DOCUMENT
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act1_framing_plugin import (
+        _political_state,
+        _WOVEN_FRAMING,
+    )
+
+    async def exercise(replies):
+        calls = []
+
+        async def writer(prompt):
+            calls.append(prompt)
+            return replies[len(calls) - 1]
+
+        result = await build_act1_framing(_political_state(), writer)
+        return result, calls
+
+    refusal = "Je ne peux pas rédiger ce rapport."
+    recovered, calls = asyncio.run(exercise([refusal, _WOVEN_FRAMING]))
+    assert len(calls) == 2
+    assert recovered.status == "woven"
+    assert "Je ne peux pas" not in recovered.narrative
+    failed, calls = asyncio.run(exercise([refusal, refusal]))
+    assert len(calls) == 2
+    assert failed.status == "refused" and failed.narrative == ""
+    state = SimpleNamespace(
+        act1_framing="ancien",
+        interpretive_question="ancienne",
+        announced_checks=["ancien"],
+        restitution_acts_degraded={},
+    )
+    _write_act1_framing_to_state(
+        {"status": failed.status, "degraded_reasons": failed.degraded}, state, {}
+    )
+    assert state.act1_framing == state.interpretive_question == ""
+    assert state.announced_checks == []
+    assert arm_health(vars(state))["pipeline_degraded"]
+    assert ACT_CALLS_PER_DOCUMENT == 6
+
+
 def test_refusal_retry_recovers_and_never_opens_a_third_call():
     import asyncio
 

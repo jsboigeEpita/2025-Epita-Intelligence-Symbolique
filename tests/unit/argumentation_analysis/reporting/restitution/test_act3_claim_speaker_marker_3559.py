@@ -207,8 +207,18 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
-        assert len(prompt) == _BASE_NO_TAG_PROMPT_LEN
-        digest = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        # #4036 deliberately adds this general instruction for every document;
+        # remove exactly that addition when comparing the historical baseline.
+        refusal_instruction = (
+            "- Présente les lectures comme provisoires, attribue les objections non "
+            "vérifiées et nomme les parties non examinées ; en fiction, analyse les "
+            "gestes argumentatifs des personnages comme écriture dramatique, sans "
+            "les attribuer à l'auteur.\n"
+        )
+        assert prompt.count(refusal_instruction) == 1
+        baseline_prompt = prompt.replace(refusal_instruction, "", 1)
+        assert len(baseline_prompt) == _BASE_NO_TAG_PROMPT_LEN
+        digest = hashlib.sha256(baseline_prompt.encode("utf-8")).hexdigest()
         assert digest == _BASE_NO_TAG_PROMPT_SHA256, (
             "the no-tag prompt drifted from the pinned base output "
             f"(base {_BASE_SHA}): the marker path must be additive only"
