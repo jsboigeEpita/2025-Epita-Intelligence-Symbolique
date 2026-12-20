@@ -113,6 +113,29 @@ def test_refusal_clears_previous_act_and_is_unhealthy():
     assert health["pipeline_degraded"]
 
 
+def test_clean_replay_clears_only_its_prior_degradation():
+    from types import SimpleNamespace
+
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_act2_narrative_to_state,
+    )
+
+    state = SimpleNamespace(
+        act2_narrative="",
+        restitution_acts_degraded={
+            "act2_narrative": {"refus": "ancien"},
+            "other": {"x": "y"},
+        },
+    )
+    _write_act2_narrative_to_state(
+        {"status": "woven", "act2_narrative": "Texte", "degraded_reasons": {}},
+        state,
+        {},
+    )
+    assert state.act2_narrative == "Texte"
+    assert state.restitution_acts_degraded == {"other": {"x": "y"}}
+
+
 def test_act3_letter_retry_refusal_records_cause_and_keeps_first_draft():
     import asyncio
 

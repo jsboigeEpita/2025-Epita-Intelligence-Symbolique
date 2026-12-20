@@ -3363,11 +3363,16 @@ def _persist_act_degraded_reasons(state: Any, capability: str, output: Any) -> N
     if not isinstance(output, dict):
         return
     reasons = output.get("degraded_reasons")
-    if not isinstance(reasons, dict) or not reasons:
+    if not isinstance(reasons, dict):
         return
     rstd = getattr(state, "restitution_acts_degraded", None)
-    if isinstance(rstd, dict):
+    if not isinstance(rstd, dict):
+        return
+    if reasons:
         rstd[capability] = dict(reasons)
+    elif output.get("status") == "woven" and output.get(capability):
+        # A later clean act supersedes this capability's old failure only.
+        rstd.pop(capability, None)
 
 
 def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
