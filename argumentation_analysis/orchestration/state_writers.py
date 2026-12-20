@@ -3420,7 +3420,9 @@ def _write_act3_conclusion_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act3_conclusion", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act3_conclusion = ""
+    elif isinstance(narrative, str) and narrative:
         state.act3_conclusion = narrative
     _persist_act_degraded_reasons(state, "act3_conclusion", output)  # #1608 motifs
 

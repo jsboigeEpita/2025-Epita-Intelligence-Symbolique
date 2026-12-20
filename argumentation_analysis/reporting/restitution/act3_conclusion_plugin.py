@@ -155,6 +155,7 @@ from .global_projection import (
     project_global_findings,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .act_refusal import is_act_refusal
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
@@ -4711,6 +4712,10 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[DIMENSIONS NON ÉVALUÉES — à dire, jamais à taire]\n{absence_block}\n\n"
         f"{what_next_block}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
+        "- Présente les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées ; en fiction, analyse les "
+        "gestes argumentatifs des personnages comme écriture dramatique, sans "
+        "les attribuer à l'auteur.\n"
         f"{consigne_virtue}"
         "- Rédige 3 paragraphes thématiques (un par battement), en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
@@ -5688,6 +5693,22 @@ async def build_act3_conclusion(
                 **({cut_code("act3_conclusion"): outcome.cut} if outcome.cut else {}),
             },
         )
+    # Share the existing bounded writer retry with an explicit refusal.
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
+        retry = await weave_act3_conclusion_retry(evidence, llm_callable, [])
+        if not retry.narrative or is_act_refusal(retry.narrative):
+            detail = (
+                retry.failure if not retry.narrative else "second refus du rédacteur"
+            )
+            return Act3Result(
+                narrative="",
+                status="refused",
+                degraded={
+                    "act3_conclusion": f"Conclusion refusée par le rédacteur ; relance : {detail}."
+                },
+            )
+        outcome = retry
     # #3658 item 46a — the cut of the draft the READER receives, tracked
     # through the retry exactly as Act II does (a replaced draft's cut is not
     # the reader's, an unkept retry's cut changes nothing).
@@ -5720,7 +5741,9 @@ async def build_act3_conclusion(
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
     _first_letters = _dressed.letter_sentences
-    if _dressed.superlative_note or _dressed.virtue_note or _first_letters:
+    if not refusal_retry_used and (
+        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+    ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
             flatten_unit_scores,
@@ -5743,7 +5766,7 @@ async def build_act3_conclusion(
             ),
             letter_flagged=_first_letters,
         )
-        if _retry.narrative:
+        if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
             _before_total = (
                 len(_first_superlative)

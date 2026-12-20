@@ -64,3 +64,39 @@ def test_refusal_clears_previous_act_and_is_unhealthy():
     health = arm_health(vars(state))
     assert "act2_narrative" in health["empty_acts"]
     assert health["pipeline_degraded"]
+
+
+def test_act3_refusal_retry_and_state_health():
+    import asyncio
+    from types import SimpleNamespace
+
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_act3_conclusion_to_state,
+    )
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        build_act3_conclusion,
+    )
+    from scripts.dataset.judge_panel import arm_health
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act3_conclusion_plugin import (
+        _rich_state,
+    )
+
+    calls = []
+
+    async def writer(prompt):
+        calls.append(prompt)
+        return "Je ne peux pas rédiger ce rapport. Quel format préférez-vous ?"
+
+    result = asyncio.run(build_act3_conclusion(_rich_state(), writer))
+    assert len(calls) == 2
+    assert result.status == "refused"
+    assert result.narrative == ""
+    assert "lectures comme provisoires" in calls[0]
+    state = SimpleNamespace(act3_conclusion="ancien acte", restitution_acts_degraded={})
+    _write_act3_conclusion_to_state(
+        {"status": result.status, "degraded_reasons": result.degraded}, state, {}
+    )
+    assert state.act3_conclusion == ""
+    health = arm_health(vars(state))
+    assert "act3_conclusion" in health["empty_acts"]
+    assert health["pipeline_degraded"]
