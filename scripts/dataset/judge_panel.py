@@ -36,6 +36,10 @@ rule 5). The WHOLE document rides in the prompt or that document fails
 loudly: an excerpt would let the judge verify quotes against a slice the
 campaign itself never read.
 
+A pass directory has exactly one writer at a time: an invocation, resume, or
+rerender must start only after the previous writer has finished. The attempt
+journal does not serialize concurrent writers (#3993).
+
 Blindness, stated honestly: the two texts are shown as ``Texte 1`` and
 ``Texte 2``, their side of the pairing drawn per document from a seed that
 is recorded. The pipeline's rendered form stays recognisable — so this is
@@ -3682,6 +3686,9 @@ def _append_judge_attempt(
         "failover_models": list(failover.get("models") or []),
         "status_code": status,
         "error_kind": kind,
+        "refusal_kind": (
+            failover.get("refused_kind") if failover.get("refused") else None
+        ),
         "elapsed_seconds": round(elapsed, 3),
         "prompt_tokens": record.get("prompt_tokens"),
         "completion_tokens": record.get("completion_tokens"),

@@ -10,7 +10,35 @@ from tests.unit.scripts.test_judge_panel_resume_3981 import (
     _synthetic_documents,  # noqa: F401
 )
 from tests.unit.scripts.test_judge_panel_3375 import _with_panel_file, make_world
-from scripts.panel.run_cycle import _attempt_matches_document
+from scripts.panel.run_cycle import (
+    Config,
+    Judge as CycleJudge,
+    _attempt_matches_document,
+)
+from scripts.panel.run_cycle import judge_attempts
+from scripts.dataset.judge_panel import (
+    _append_judge_attempt,
+    _attempt_journal_fingerprint,
+)
+
+
+def test_journal_preserves_distinct_refusal_rules(tmp_path):
+    journal = tmp_path / "attempts.jsonl"
+    for kind in ("strict", "model", "notice"):
+        _append_judge_attempt(
+            journal,
+            "doc_A",
+            "run",
+            {},
+            "judge",
+            {"status_code": 200},
+            0.1,
+            {"refused": "refused", "refused_kind": kind},
+        )
+    entries = [
+        json.loads(line) for line in journal.read_text(encoding="utf-8").splitlines()
+    ]
+    assert [entry["refusal_kind"] for entry in entries] == ["strict", "model", "notice"]
 
 
 def test_final_attempt_must_belong_to_same_document():
@@ -68,3 +96,46 @@ def test_fresh_rerun_cannot_erase_pending_history(tmp_path):
     path.write_text(json.dumps({"complete": True, "pending": True}), encoding="utf-8")
     assert _run(world, Judge()) == 0
     assert json.loads(path.read_text(encoding="utf-8"))["complete"] is False
+
+
+def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
+    judge = CycleJudge(name="test", model="model")
+    cfg = Config(
+        tag="cycle",
+        panel_file=tmp_path / "panel",
+        zeroshot_dir=tmp_path,
+        judges=[judge],
+        passes=1,
+        results_root=tmp_path,
+    )
+    directory = cfg.pass_dir(judge, 1)
+    directory.mkdir()
+    identity = {"test": "identity"}
+    journal = directory / "attempts.jsonl"
+    entry = {
+        "attempt_id": "one",
+        "document_id": "a",
+        "invocation_id": "run",
+        "resume_identity": identity,
+        "status_code": 200,
+        "error_kind": None,
+    }
+    journal.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    (directory / "META.json").write_text(
+        json.dumps({"resume_identity": identity}), encoding="utf-8"
+    )
+    (directory / "attempts-state.json").write_text(
+        json.dumps(
+            {
+                "complete": True,
+                "pending": False,
+                "journal": _attempt_journal_fingerprint(journal),
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = judge_attempts(cfg, ["a"])["test"]
+    assert result["status"] == "unmeasured"
+    assert result["calls"] is None
+    cfg.passes = 2
+    assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
