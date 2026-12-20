@@ -3,6 +3,41 @@
 from argumentation_analysis.reporting.restitution.act_refusal import is_act_refusal
 
 
+def test_prompt_instructions_follow_arena():
+    from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+        build_act2_evidence,
+        build_act2_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        build_act3_evidence,
+        build_act3_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.arena_record import ArenaRecord
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act3_conclusion_plugin import (
+        _rich_state,
+    )
+
+    for arena, fiction in [
+        ("pièce de théâtre", True),
+        ("débat public", False),
+        ("", False),
+    ]:
+        for build_evidence, build_prompt in (
+            (build_act2_evidence, build_act2_prompt),
+            (build_act3_evidence, build_act3_prompt),
+        ):
+            evidence = build_evidence(_rich_state())
+            evidence.arena = ArenaRecord(value=arena)
+            prompt = build_prompt(evidence)
+            assert prompt.count("lectures comme provisoires") == 1
+            assert "parties non examinées de l'analyse" in prompt
+            if build_prompt is build_act2_prompt:
+                assert ("ARÈNE DE FICTION" in prompt) == fiction
+                assert "écriture dramatique" not in prompt
+            else:
+                assert ("comme écriture dramatique" in prompt) == fiction
+
+
 def test_explicit_writer_refusal_is_detected():
     assert is_act_refusal(
         "Je ne peux pas produire ce récit. Quel format préférez-vous ?"

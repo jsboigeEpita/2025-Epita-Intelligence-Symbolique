@@ -211,9 +211,7 @@ class TestTheAct3PromptCarriesTheMarker:
         # remove exactly that addition when comparing the historical baseline.
         refusal_instruction = (
             "- Présente les lectures comme provisoires, attribue les objections non "
-            "vérifiées et nomme les parties non examinées ; en fiction, analyse les "
-            "gestes argumentatifs des personnages comme écriture dramatique, sans "
-            "les attribuer à l'auteur.\n"
+            "vérifiées et nomme les parties non examinées de l'analyse.\n"
         )
         assert prompt.count(refusal_instruction) == 1
         baseline_prompt = prompt.replace(refusal_instruction, "", 1)

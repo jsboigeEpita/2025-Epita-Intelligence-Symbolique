@@ -77,6 +77,7 @@ from .arena_record import (  # #3073: shared arena record with act1
     ArenaRecord,
     build_arena_record,
     format_arena_line,
+    is_fiction_arena,
 )
 from .speaker_record import (  # #3082: shared speaker record with act1/act2
     SpeakerRecord,
@@ -4713,10 +4714,14 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"{what_next_block}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
         "- Présente les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées ; en fiction, analyse les "
-        "gestes argumentatifs des personnages comme écriture dramatique, sans "
-        "les attribuer à l'auteur.\n"
-        f"{consigne_virtue}"
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        + (
+            "- Analyse les gestes argumentatifs des personnages comme écriture "
+            "dramatique, sans les attribuer à l'auteur.\n"
+            if is_fiction_arena(evidence.arena)
+            else ""
+        )
+        + f"{consigne_virtue}"
         "- Rédige 3 paragraphes thématiques (un par battement), en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
