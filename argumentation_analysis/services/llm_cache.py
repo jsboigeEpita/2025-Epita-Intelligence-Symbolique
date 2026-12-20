@@ -594,7 +594,7 @@ def _apply_effort_to_raw_kwargs(
 
 _ANTHROPIC_THINKING_ENV = "LLM_ANTHROPIC_THINKING"
 # Measured on the OpenAI-compatible endpoint, not transferable across models:
-# Sonnet: #3096 comment 6527232924; Haiku: #3658 comment 7230855064.
+# Sonnet: #3096 comment 6527232924 and #4025 (19/12); Haiku: #3658 comment 7230855064.
 #
 # What an entry here says: the endpoint MEASUREDLY ACCEPTS that value on
 # that model (it answers, it does not refuse with a 400). Acceptance is
@@ -605,7 +605,7 @@ _ANTHROPIC_THINKING_ENV = "LLM_ANTHROPIC_THINKING"
 # therefore names what the endpoint accepts, and promises nothing beyond
 # that (item 57, R1224).
 _ANTHROPIC_THINKING_TYPES = {
-    "claude-sonnet-5-5": ("between_tools",),
+    "claude-sonnet-5-5": ("enabled", "between_tools"),
     "claude-haiku-5-5": ("disabled", "enabled"),
 }
 # #3907 — the phases the pin applies to. The R1224 probe measured

@@ -530,10 +530,31 @@ def recorded_settings(
     return environment, model, problems
 
 
+VARIANT_PINS = frozenset(
+    {
+        "LLM_ANTHROPIC_THINKING",
+        "LLM_ANTHROPIC_THINKING_PHASES",
+        "LLM_ANTHROPIC_THINKING_BUDGET",
+    }
+)
+
+
+def parse_pin_variants(items: Sequence[str]) -> Dict[str, Optional[str]]:
+    """Parse declared seat values; an empty value means the pin is unset."""
+    variants: Dict[str, Optional[str]] = {}
+    for item in items:
+        name, separator, value = item.partition("=")
+        if not separator or name not in VARIANT_PINS or name in variants:
+            raise ValueError(f"invalid or duplicate pin variant: {name!r}")
+        variants[name] = value or None
+    return variants
+
+
 def gate(
     recorded_environment: Optional[Mapping[str, Any]],
     recorded_model: Optional[str],
     observed: Observed,
+    variants: Optional[Mapping[str, Optional[str]]] = None,
 ) -> Gate:
     """The refusals and the notes, in the order of the module's docstring."""
     refusals: List[str] = []
@@ -568,6 +589,16 @@ def gate(
         overrides = recorded_environment.get("overrides")
         if isinstance(overrides, Mapping):
             pinned = overrides.get("pinned_overrides") or {}
+    declared = variants or {}
+    for name, value in declared.items():
+        if name not in VARIANT_PINS or (
+            value is not None and (not isinstance(value, str) or not value)
+        ):
+            refusals.append(f"invalid declared pin variant: {name}")
+        elif (name in observed.pins) != (value is not None) or (
+            value is not None and _pin_value(observed.pins[name]) != value
+        ):
+            refusals.append(f"declared variant {name} does not match the seat")
     compared: Dict[str, Any] = {}
     for name in ACTING_PINS:
         recorded = name in pinned
@@ -583,7 +614,7 @@ def gate(
         )
         row = {"recorded": recorded, "seat": ours, "equal": equal}
         compared[name] = row
-        if recorded and not equal:
+        if recorded and not equal and name not in declared:
             refusals.append(
                 f"{name} is {'set to another value' if ours else 'unset'} on this "
                 "seat and set in the recorded run: the acts would not be sampled "
@@ -1180,6 +1211,7 @@ def assemble(
     source_head: Optional[str],
     branch: Optional[str] = None,
     pins: Optional[Mapping[str, Any]] = None,
+    variants: Optional[Mapping[str, Optional[str]]] = None,
 ) -> Assembled:
     """Write back the acts, restore the record's bookkeeping, build the pair.
 
@@ -1319,6 +1351,8 @@ def assemble(
         }
         if pins is not None:
             block["act_pins"] = dict(pins)
+        if variants:
+            block["pin_variant"] = dict(variants)
     signature = build_signature(
         recorded_signature,
         out,
@@ -1568,6 +1602,7 @@ def run(
     runtime: Optional[Runtime] = None,
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
+    variants: Optional[Mapping[str, Optional[str]]] = None,
 ) -> Dict[str, Any]:
     """The whole live replay: preflight, gate, control, the paid acts, the tag.
 
@@ -1663,7 +1698,7 @@ def run(
         docs = covered
     environment, recorded_model, problems = recorded_settings(signatures)
     seat_input = observed or observe()
-    seat = gate(environment, recorded_model, seat_input)
+    seat = gate(environment, recorded_model, seat_input, variants)
     if problems or not seat.ok:
         report.update(
             {
@@ -1675,6 +1710,8 @@ def run(
         )
         return report
     report["gate"] = seat.as_dict()
+    if variants:
+        report["pin_variant"] = dict(variants)
     # #3851 — what these acts are about to be sampled under, by value. The
     # gate's rows say only that a pin is set; the value lived nowhere a
     # later cycle could read it, so a cycle launched without the thinking
@@ -1790,9 +1827,10 @@ def run(
     (destination / "signatures").mkdir()
     head_before = current_head()
     started = utc_now()
-    _write_pipeline(
-        destination, _refusing_record(cycle_dir, head_before, started, len(docs))
-    )
+    first_record = _refusing_record(cycle_dir, head_before, started, len(docs))
+    if variants:
+        first_record["pin_variant"] = dict(variants)
+    _write_pipeline(destination, first_record)
     assembled_rows: List[Dict[str, Any]] = []
     stopped: Optional[str] = None
     stop_why: Optional[str] = None
@@ -1843,6 +1881,7 @@ def run(
             source_head=_opt_str(record.get("head")),
             branch=_branch_of(states[doc], signatures[doc]),
             pins=seat_pins,
+            variants=variants,
         )
         _write_pair(destination, doc, assembled.state, assembled.signature)
         assembled_rows.append(assembled.row)
@@ -1891,7 +1930,7 @@ def run(
         )
 
     def _record(count_ok: bool, check: Mapping[str, Any]) -> Dict[str, Any]:
-        return _final_record(
+        result = _final_record(
             cycle_dir,
             head_before,
             current_head(),
@@ -1903,6 +1942,9 @@ def run(
             count_ok=count_ok,
             probe=probe_scope,
         )
+        if variants:
+            result["pin_variant"] = dict(variants)
+        return result
 
     # Every pair is on disk, and the record still refuses: a run that dies here
     # leaves a cycle the judges stage refuses, never one it grades. The check
@@ -2201,6 +2243,7 @@ def main(
     *,
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
+    variants: Optional[Mapping[str, Optional[str]]] = None,
 ) -> int:
     """Run the replay and print its summary; the report follows the tag.
 
@@ -2217,6 +2260,7 @@ def main(
         invoked,
         results_root=results_root,
         probe=probe,
+        variants=variants,
     )
     tag = Path(destination)
     if tag.is_dir():
@@ -2281,7 +2325,14 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
             "refuses it as unharvested)"
         ),
     )
+    parser.add_argument(
+        "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
+    )
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
+    try:
+        variants = parse_pin_variants(args.pin_variant)
+    except ValueError as exc:
+        parser.error(str(exc))
     panel: Optional[List[str]] = None
     if args.panel_file is not None or args.doc_ids is not None:
         from scripts.dataset.panel_ids import parse_doc_ids
@@ -2307,7 +2358,14 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
             return EXIT_USAGE
     if args.probe and not panel:
         parser.error("--probe: needs --panel-file or --doc-ids to name the subset")
-    return main(args.cycle_dir, args.dest, panel, sys.argv[1:], probe=bool(args.probe))
+    return main(
+        args.cycle_dir,
+        args.dest,
+        panel,
+        sys.argv[1:] if argv is None else argv,
+        probe=bool(args.probe),
+        variants=variants or None,
+    )
 
 
 if __name__ == "__main__":
