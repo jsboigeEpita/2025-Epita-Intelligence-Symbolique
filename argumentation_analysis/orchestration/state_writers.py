@@ -3342,7 +3342,10 @@ def _write_act2_narrative_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act2_narrative", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        # Do not let a previous successful act hide this invocation's refusal.
+        state.act2_narrative = ""
+    elif isinstance(narrative, str) and narrative:
         state.act2_narrative = narrative
     # #1608 — persist the degradation motifs so they reach the state instead
     # of dying in the return value (the acts return ``degraded`` as a dict;

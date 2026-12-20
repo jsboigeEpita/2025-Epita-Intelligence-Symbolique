@@ -18,3 +18,49 @@ def test_questions_and_reservations_alone_are_not_refusals():
         "Le personnage répond : je ne peux pas accepter cette idée."
     )
     assert not is_act_refusal("Le rapport ne peut pas fournir une preuve définitive.")
+
+
+def test_refusal_retry_is_bounded_and_exhaustion_degrades():
+    import asyncio
+
+    from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+        build_act2_narrative,
+    )
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act2_letter_handle_retry_3367 import (
+        _scored_state,
+    )
+
+    calls = []
+
+    async def writer(prompt):
+        calls.append(prompt)
+        return "Je ne peux pas produire ce récit. Quel format préférez-vous ?"
+
+    result = asyncio.run(build_act2_narrative(_scored_state(), writer))
+    assert len(calls) == 2
+    assert result.status == "refused"
+    assert result.narrative == ""
+    assert result.degraded["act2_narrative"]
+    assert "lectures comme provisoires" in calls[0]
+    assert "lectures comme provisoires" in calls[1]
+
+
+def test_refusal_clears_previous_act_and_is_unhealthy():
+    from types import SimpleNamespace
+
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_act2_narrative_to_state,
+    )
+    from scripts.dataset.judge_panel import arm_health
+
+    state = SimpleNamespace(act2_narrative="ancien acte", restitution_acts_degraded={})
+    output = {
+        "status": "refused",
+        "act2_narrative": "",
+        "degraded_reasons": {"act2_narrative": "refus"},
+    }
+    _write_act2_narrative_to_state(output, state, {})
+    assert state.act2_narrative == ""
+    health = arm_health(vars(state))
+    assert "act2_narrative" in health["empty_acts"]
+    assert health["pipeline_degraded"]
