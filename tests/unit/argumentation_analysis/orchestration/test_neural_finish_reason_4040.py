@@ -66,3 +66,23 @@ def test_writer_keeps_observations_even_without_detections():
     )
     assert state.neural_finish_reason_events == events
     assert state.neural_finish_reason_counts == counts
+
+
+def test_state_snapshot_carries_both_records():
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+
+    state = UnifiedAnalysisState("synthetic text")
+    events = [{"phase": "one-shot", "status": "response", "finish_reasons": ["length"]}]
+    counts = _summarize_neural_finish_reasons(events)
+    _write_camembert_to_state(
+        {
+            "detected_fallacies": {},
+            "finish_reason_events": events,
+            "finish_reason_counts": counts,
+        },
+        state,
+        {},
+    )
+    snapshot = state.get_state_snapshot()
+    assert snapshot["neural_finish_reason_events"] == events
+    assert snapshot["neural_finish_reason_counts"] == counts

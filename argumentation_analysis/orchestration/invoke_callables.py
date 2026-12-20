@@ -5151,9 +5151,11 @@ def _generate_hypotheses(
     return hypotheses[:4]
 
 
-def _summarize_neural_finish_reasons(events: list) -> dict:
-    """Count attempts and returned choice reasons separately, by workflow phase."""
-    phases: dict = {}
+def _summarize_neural_finish_reasons(
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Count service attempts and returned choice reasons separately, by phase."""
+    phases: dict[str, Any] = {}
     for event in events:
         phase = event["phase"]
         bucket = phases.setdefault(
