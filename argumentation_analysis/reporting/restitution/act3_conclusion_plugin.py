@@ -5734,6 +5734,7 @@ async def build_act3_conclusion(
     # the retained draft's counts.
     _retry_motif = ""
     _virtue_retry_motif = ""
+    _retry_refused = False
     _first_superlative = _dressed.superlative_sentences
     _first_virtue = _dressed.virtue_sentences
     # #3393 (item 7) — the letters ride the SAME bounded call as the two
@@ -5795,13 +5796,15 @@ async def build_act3_conclusion(
                     "Acte III", len(_first_virtue), len(_dressed.virtue_sentences)
                 )
         else:
+            _retry_refused = bool(_retry.narrative)
+            retry_failure = "refus du rédacteur" if _retry_refused else _retry.failure
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
-                    "Acte III", len(_first_superlative), failure=_retry.failure
+                    "Acte III", len(_first_superlative), failure=retry_failure
                 )
             if _first_virtue:
                 _virtue_retry_motif = virtue_localisation_retry_motif(
-                    "Acte III", len(_first_virtue), failure=_retry.failure
+                    "Acte III", len(_first_virtue), failure=retry_failure
                 )
         logger.info(
             "Acte III bounded writer retry (#3343/#3358): %s | %s | lettres: %d | "
@@ -5934,6 +5937,10 @@ async def build_act3_conclusion(
     # fabrication notes (#2046), never a reader note.
     if _retry_motif:
         degraded["act3_superlative_retry"] = _retry_motif
+    if _retry_refused:
+        degraded["act3_retry_refused"] = (
+            "La relance du rédacteur a refusé ; le premier texte est conservé."
+        )
     # #3358 — the unbacked-localisation read of the retained draft (the
     # reader sees the sentence; the report says the localisation has no
     # measured unit at its back — the same contract as the whole-scope

@@ -11,7 +11,7 @@ import re
 _REFUSAL = re.compile(
     r"\bje\s+(?:ne\s+)?(?:peux|puis|saurais|vais)\s+(?:pas|plus)\s+"
     r"(?:vous\s+)?(?:produire|rédiger|rediger|écrire|ecrire|fournir|"
-    r"présenter|presenter|faire|tisser|construire|livrer)\b",
+    r"présenter|presenter|faire|tisser|construire|livrer|analyser|aider)\b",
     re.IGNORECASE,
 )
 

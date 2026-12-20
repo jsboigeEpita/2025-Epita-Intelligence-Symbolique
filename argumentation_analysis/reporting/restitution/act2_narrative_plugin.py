@@ -3662,13 +3662,14 @@ async def build_act2_narrative(
                     "Acte II", len(_first_letters), len(_dressed.letter_sentences)
                 )
         else:
+            retry_failure = "refus du rédacteur" if _retry.narrative else _retry.failure
             if _first_flagged:
                 _retry_motif = superlative_retry_motif(
-                    "Acte II", len(_first_flagged), failure=_retry.failure
+                    "Acte II", len(_first_flagged), failure=retry_failure
                 )
             if _first_letters:
                 _letter_retry_motif = designation_letter_retry_motif(
-                    "Acte II", len(_first_letters), failure=_retry.failure
+                    "Acte II", len(_first_letters), failure=retry_failure
                 )
         # The excerpt of the FIRST draft stays on the trace: the retained
         # draft's own flags are logged below, and the motive is a code literal
