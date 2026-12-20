@@ -621,6 +621,20 @@ def _reject_foreign_counter(
         )
 
 
+def _reject_variant(cycle_dir: Optional[Path]) -> None:
+    """A declared replay variant is diagnostic, never a series cycle."""
+    if cycle_dir is None:
+        return
+    path = cycle_dir / "pipeline.json"
+    if not path.exists():
+        return
+    record = jp.load_json(path)
+    if not isinstance(record, Mapping):
+        raise SystemExit(f"{path}: pipeline record is not an object")
+    if "pin_variant" in record:
+        raise SystemExit(f"{path}: declared pin variant is not a series cycle")
+
+
 def build(
     families: Mapping[str, Tuple[Path, Path]],
     *,
@@ -641,6 +655,8 @@ def build(
     anything is read, like a pair that spans a series; the reading records
     the comparator of each role.
     """
+    _reject_variant(cycle_dir)
+    _reject_variant(counter_source_dir)
     _reject_reused_directories(families)
     current, previous = _reject_series_break(families)
     comparators = _reject_comparator_change(current, previous)
@@ -698,6 +714,7 @@ def build_baseline(
     same arms cannot both be the baseline); a judge family is recorded, not
     required — a new series' first cycle may legitimately have one judge.
     """
+    _reject_variant(cycle_dir)
     _reject_reused_directories({name: [d] for name, d in currents.items()})
     provenance = _role_provenance(currents, "current")
     if provenance["runs"]["binding"] == "different":
@@ -843,6 +860,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         "rc 0",
     )
     args = parser.parse_args(argv)
+    # Tag-mode supplies enough information to inspect the two pipeline records
+    # even when the caller did not also spell out their directories.
+    if args.tag:
+        _reject_variant(args.results_root / "panel_cycles" / args.tag)
+    if args.previous_tag:
+        _reject_variant(args.results_root / "panel_cycles" / args.previous_tag)
 
     if args.new_series:
         if args.previous_tag:

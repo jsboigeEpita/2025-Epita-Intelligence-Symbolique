@@ -453,6 +453,21 @@ def test_each_way_a_seat_can_bend_an_act_is_refused_by_name(
     assert named in verdict.refusals[0]
 
 
+def test_declared_thinking_variant_is_checked_against_the_seat() -> None:
+    name = "LLM_ANTHROPIC_THINKING"
+    recorded = _recorded_environment({name: "enabled"})
+    unset = seat(pins={})
+    assert not live.gate(recorded, INVENTED_MODEL, unset).ok
+    assert live.gate(recorded, INVENTED_MODEL, unset, {name: None}).ok
+    assert not live.gate(recorded, INVENTED_MODEL, unset, {name: "disabled"}).ok
+    assert not live.gate(recorded, INVENTED_MODEL, unset, {"LLM_SEED": None}).ok
+    with pytest.raises(ValueError):
+        live.parse_pin_variants([f"{name}=", f"{name}=enabled"])
+    with pytest.raises(ValueError):
+        live.parse_pin_variants(["LLM_SEED=1"])
+    assert live.parse_pin_variants([f"{name}="]) == {name: None}
+
+
 def test_a_clean_seat_passes() -> None:
     verdict = live.gate(None, INVENTED_MODEL, seat())
 
@@ -1167,6 +1182,36 @@ def test_the_run_writes_a_tag_the_judges_stage_reads(
     assert unharvested(cfg, list(DOCS)) == []
     assert report["self_check"]["problems"] == []
     assert report["self_check"]["guard"]["would_refuse"] is False
+
+
+def test_variant_is_stamped_in_report_pipeline_and_live_signatures(
+    tmp_path: Path, rig: tuple
+) -> None:
+    runtime, harness = rig
+    cycle = build_cycle(tmp_path)
+    tag = tmp_path / "panel_cycles" / "variant"
+    variant = {"LLM_ANTHROPIC_THINKING": None}
+    report = live.run(
+        cycle,
+        tag,
+        list(DOCS),
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+        variants=variant,
+    )
+    assert report["ok"] is True, report.get("refused")
+    assert report["pin_variant"] == variant
+    assert (
+        json.loads((tag / "pipeline.json").read_text(encoding="utf-8"))["pin_variant"]
+        == variant
+    )
+    for doc in DOCS:
+        signature = json.loads(
+            (tag / "signatures" / f"signature_{doc}.json").read_text(encoding="utf-8")
+        )
+        assert signature["act_replay"]["pin_variant"] == variant
+    assert harness.paid() == len(DOCS) * len(c.ACTS)  # stub calls only
 
 
 def test_a_probe_replays_the_named_document_and_names_the_rest(

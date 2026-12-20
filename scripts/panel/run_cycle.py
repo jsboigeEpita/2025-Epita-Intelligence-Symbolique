@@ -1519,6 +1519,14 @@ def run_cycle(
         unstamped=comparator["unstamped"],
     )
     if cfg.compare_with_tag:
+        from scripts.panel.condition2 import _reject_variant
+
+        try:
+            _reject_variant(cfg.previous_cycle_dir)
+            if cfg.stage != "pipeline":
+                _reject_variant(cfg.cycle_dir)
+        except SystemExit as refused:
+            return finish(str(refused), EXIT_STOPPED)
         compared = compared_comparator_prompt(cfg.previous_cycle_dir)
         try:
             refuse_comparator_mix(
