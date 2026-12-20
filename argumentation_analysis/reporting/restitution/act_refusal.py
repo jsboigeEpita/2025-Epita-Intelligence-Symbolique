@@ -17,5 +17,10 @@ _REFUSAL = re.compile(
 
 
 def is_act_refusal(text: str) -> bool:
-    """Whether the writer explicitly refuses to produce the requested act."""
-    return bool(_REFUSAL.search(text))
+    """Whether the writer explicitly refuses to produce the requested act.
+
+    Balanced French and double-quoted spans are data, not the writer's reply.
+    Unbalanced quotes are not removed: they cannot reliably delimit a quotation.
+    """
+    unquoted = re.sub(r'«[^«»]*»|"[^"\n]*"', " ", text)
+    return bool(_REFUSAL.search(unquoted))

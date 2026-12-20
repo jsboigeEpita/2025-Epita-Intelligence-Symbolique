@@ -18,6 +18,50 @@ def test_questions_and_reservations_alone_are_not_refusals():
         "Le personnage répond : je ne peux pas accepter cette idée."
     )
     assert not is_act_refusal("Le rapport ne peut pas fournir une preuve définitive.")
+    assert not is_act_refusal(
+        "Le personnage répond : « Je ne peux pas produire cela. »"
+    )
+    assert not is_act_refusal('La citation dit : "Je ne peux pas rédiger ce rapport."')
+
+
+def test_refusal_retry_recovers_and_never_opens_a_third_call():
+    import asyncio
+
+    from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+        build_act2_narrative,
+    )
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act2_letter_handle_retry_3367 import (
+        _LETTER_DRAFT,
+        _scored_state,
+        _two_drafts,
+    )
+
+    calls = []
+    llm = _two_drafts("Je ne peux pas produire ce récit.", _LETTER_DRAFT, calls)
+    result = asyncio.run(build_act2_narrative(_scored_state(), llm))
+    assert len(calls) == 2
+    assert result.status == "woven"
+    assert _LETTER_DRAFT in result.narrative
+
+
+def test_refusal_on_prose_retry_does_not_replace_first_draft():
+    import asyncio
+
+    from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+        build_act2_narrative,
+    )
+    from tests.unit.argumentation_analysis.reporting.restitution.test_act2_letter_handle_retry_3367 import (
+        _LETTER_DRAFT,
+        _scored_state,
+        _two_drafts,
+    )
+
+    calls = []
+    llm = _two_drafts(_LETTER_DRAFT, "Je ne peux pas produire ce récit.", calls)
+    result = asyncio.run(build_act2_narrative(_scored_state(), llm))
+    assert len(calls) == 2
+    assert result.status == "woven"
+    assert "Je ne peux pas" not in result.narrative
 
 
 def test_refusal_retry_is_bounded_and_exhaustion_degrades():
