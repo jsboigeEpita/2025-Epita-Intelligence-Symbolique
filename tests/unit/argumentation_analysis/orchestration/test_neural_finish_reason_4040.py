@@ -86,3 +86,27 @@ def test_state_snapshot_carries_both_records():
     snapshot = state.get_state_snapshot()
     assert snapshot["neural_finish_reason_events"] == events
     assert snapshot["neural_finish_reason_counts"] == counts
+
+
+@pytest.mark.parametrize("reason", ["stop", "length", "tool_calls", None])
+def test_cache_roundtrip_preserves_finish_reason(reason):
+    import json
+    from semantic_kernel.contents import ChatMessageContent
+    from argumentation_analysis.services.llm_cache import (
+        _deserialize_response,
+        _serialize_response,
+    )
+
+    original = ChatMessageContent(
+        role="assistant", content="synthetic", finish_reason=reason
+    )
+    payload = json.loads(json.dumps(_serialize_response([original])))
+    restored = _deserialize_response(payload)[0]
+    assert restored.finish_reason == original.finish_reason
+
+
+def test_old_cache_entry_has_unknown_finish_reason():
+    from argumentation_analysis.services.llm_cache import _deserialize_response
+
+    restored = _deserialize_response([{"role": "assistant", "content": "synthetic"}])
+    assert restored[0].finish_reason is None

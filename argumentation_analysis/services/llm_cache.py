@@ -1058,6 +1058,9 @@ def _serialize_response(response: List[ChatMessageContent]) -> list:
         entry = {"role": role_str}
         content = getattr(msg, "content", None)
         entry["content"] = str(content) if content is not None else ""
+        reason = getattr(msg, "finish_reason", None)
+        if reason is not None:
+            entry["finish_reason"] = getattr(reason, "value", reason)
         # #2324 : les items ``FunctionCallContent`` sont le CHOIX D'OUTIL de
         # l'assistant — la réponse entière d'un agent à outils vit là (le
         # ``content`` texte est vide). Les perdre enregistrait une réponse de
@@ -1095,6 +1098,7 @@ def _deserialize_response(serialized: list) -> List[ChatMessageContent]:
         msg = ChatMessageContent(
             role=entry.get("role", "assistant"),
             content=entry.get("content", ""),
+            finish_reason=entry.get("finish_reason"),
         )
         calls = entry.get("function_calls") or []
         if calls:
