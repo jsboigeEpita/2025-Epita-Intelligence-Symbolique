@@ -138,7 +138,12 @@ def test_bipolar_and_jtms_structure_discriminates():
         == ci.CONSISTENT_ONLY
     )
     assert (
-        ci._jtms({"jtms_counterfactual_withdrawals": [{"premise_unit_id": "arg_3"}]})
+        ci._jtms(
+            {
+                "identified_arguments": {"arg_3": {}},
+                "jtms_counterfactual_withdrawals": [{"premise_unit_id": "arg_3"}],
+            }
+        )
         == ci.DISCRIMINATES
     )
     assert ci._jtms({"jtms_beliefs": {"b": {"valid": True}}}) == ci.CONSISTENT_ONLY

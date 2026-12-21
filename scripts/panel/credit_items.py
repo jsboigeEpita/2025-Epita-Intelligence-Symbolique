@@ -54,6 +54,11 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    _aspic_signals,
+    _identified_units,
+    _jtms_signals,
+)
 
 DISCRIMINATES = "discriminates"
 CONSISTENT_ONLY = "consistent_only"
@@ -176,8 +181,10 @@ def _aspic(state: Dict[str, Any]) -> str:
     rows = [r for r in state.get("aspic_results") or [] if isinstance(r, dict)]
     if not rows:
         return ABSENT
-    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+    if _aspic_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+        return UNDECIDED
     return CONSISTENT_ONLY if any(r.get("extensions") for r in rows) else UNDECIDED
 
 
@@ -202,8 +209,10 @@ def _jtms(state: Dict[str, Any]) -> str:
     withdrawals = state.get("jtms_counterfactual_withdrawals") or []
     if not beliefs and not withdrawals:
         return ABSENT
-    if withdrawals:
+    if _jtms_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if withdrawals or any(b.get("valid") is False for b in beliefs):
+        return UNDECIDED
     return _verdict_of(b.get("valid") for b in beliefs)
 
 
