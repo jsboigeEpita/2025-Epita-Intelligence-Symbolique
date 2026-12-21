@@ -54,6 +54,7 @@ from .unit_labels import (  # #3296 — per-act label table + legend
     RAW_UNIT_ID_RE,
     label_writer_prompt,
 )
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
@@ -3273,8 +3274,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{READING_BASIS_RULE}\n"
         # #3748 — an analysis gap is not proof of absence from the text.
-        "- Une absence constatée porte sur les unités analysées, jamais sur "
-        "le texte entier.\n"
+        f"{ABSENCE_SCOPE_RULE}"
         # #3237 — the cause rule Act III already carried, from the same
         # father (fol_cause): Act II receives the recorded causes on its
         # evidence lines; without the rule that binds the prose to them, it

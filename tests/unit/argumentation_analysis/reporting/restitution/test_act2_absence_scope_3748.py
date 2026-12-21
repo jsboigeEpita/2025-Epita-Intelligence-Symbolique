@@ -2,9 +2,15 @@
 
 from types import SimpleNamespace
 
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
+
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
     build_act2_prompt,
+)
+from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+    build_act3_evidence,
+    build_act3_prompt,
 )
 
 
@@ -22,6 +28,16 @@ def test_absence_scope_is_present_once_in_the_rendered_prompt():
         workflow_results={},
     )
     prompt = build_act2_prompt(build_act2_evidence(state))
-    assert prompt.count(
-        "Une absence constatée porte sur les unités analysées, jamais sur le texte entier."
-    ) == 1
+    assert prompt.count(ABSENCE_SCOPE_RULE) == 1
+    act3_prompt = build_act3_prompt(build_act3_evidence(state))
+    original_act3_rule = (
+        "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
+        "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
+        "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
+        "  revendications citées ici n'en portent pas la trace nette »),\n"
+        "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
+        "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
+        "  dans le texte.\n"
+    )
+    assert ABSENCE_SCOPE_RULE.encode("utf-8") == original_act3_rule.encode("utf-8")
+    assert act3_prompt.count(original_act3_rule) == 1

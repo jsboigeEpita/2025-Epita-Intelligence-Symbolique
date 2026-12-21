@@ -57,6 +57,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_ALL,
     COVER_NONE,
@@ -4843,13 +4844,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  par contraste »), sans citer le texte à l'appui et sans le\n"
         "  présenter comme une extraction. Une ligne « aucune tache aveugle\n"
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
-        "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
-        "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
-        "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
-        "  revendications citées ici n'en portent pas la trace nette »),\n"
-        "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
-        "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
-        "  dans le texte.\n"
+        f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
         "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
