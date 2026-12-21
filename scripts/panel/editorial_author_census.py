@@ -21,9 +21,9 @@ production code (`core.fallacy_attribution.unit_editorial_note`, which reads
   not, and the door (#3919) would now replace it by the unit's provenance
   author, or leave the field absent;
 - ``no_target``   — the record names no unit, so no frame exists to judge;
-- ``unmeasured``  — the state cannot answer (no raw text, no integer offset,
-  no identified unit text, no provenance entry): a zero is not a measurement,
-  and this class is printed rather than folded into ``outside``.
+- ``unmeasured``  — the state cannot answer (no raw text, no position for the
+  unit, no identified unit text): a zero is not a measurement, and this class
+  is printed rather than folded into ``outside``.
 
 It also prints, for the ``outside`` records, what the door would store
 instead: the unit's provenance author, or ``absent``. No text, no document id,
@@ -79,11 +79,18 @@ CLASSES = ("inside", "outside", "no_target", "unmeasured")
 
 
 def _frame_view(state: Dict[str, Any]) -> Any:
-    """The state as the fact's reader expects it (attributes, no copy)."""
+    """The state as the fact's reader expects it (attributes, no copy).
+
+    ``defining_moves`` is here because the fact reads an ANCHORED unit's
+    position through the producer that mints it (#3518): without the moves
+    the producer cannot derive the unit, and the record reads "frame never
+    measured" — a class the census would print instead of the fact.
+    """
     return SimpleNamespace(
         argument_provenance=state.get("argument_provenance"),
         raw_text=state.get("raw_text"),
         identified_arguments=state.get("identified_arguments"),
+        defining_moves=state.get("defining_moves"),
     )
 
 

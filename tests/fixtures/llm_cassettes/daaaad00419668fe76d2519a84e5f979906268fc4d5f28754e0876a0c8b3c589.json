@@ -1,0 +1,36 @@
+{
+  "key": "daaaad00419668fe76d2519a84e5f979906268fc4d5f28754e0876a0c8b3c589",
+  "value": {
+    "id": "msg_011Ci3oUuyZ4Rroh9vHa6BRx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement affirme que travailler plus longtemps relève de l'ordre naturel des choses.\\n2. L'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » constitue un appel à la peur.\\n3. La justification du gouvernement (« dans l'ordre des choses ») est un sophisme naturaliste, selon les syndicats.\\n4. Le ministre des finances présente une projection selon laquelle le déficit atteindra 2,3 % du PIB d'ici 2030.\\n5. Cette projection repose sur des hypothèses de croissance optimistes, de 1,8 % par an.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350975,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 804,
+      "prompt_tokens": 505,
+      "total_tokens": 1309,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

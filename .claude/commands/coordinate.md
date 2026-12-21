@@ -53,7 +53,7 @@ Adressage : toujours `machine-id:workspace-id` (ex `myia-po-2025:2025-Epita-Inte
 
 | Action | Lecture obligatoire |
 |--------|---------------------|
-| `gh pr merge N` | body + tous comments + toutes reviews (`gh pr view N --json body,comments,reviews,statusCheckRollup`) + diff (`gh pr diff N`) |
+| `gh pr merge N` | body + tous comments + toutes reviews (`gh pr view N --json body,comments,reviews,statusCheckRollup,closingIssuesReferences`) + diff (`gh pr diff N`) |
 | `gh pr review N` (post comment) | body + comments + reviews existantes + diff |
 | Dispatch worker | body issue cible + comments + PRs liées |
 | Bundle / capstone | toutes PRs récentes mergées + état des Epics |
@@ -79,6 +79,7 @@ Adressage : toujours `machine-id:workspace-id` (ex `myia-po-2025:2025-Epita-Inte
 - [ ] Pas de plaintext dataset (`grep -iE "(raw_text|full_text|full_text_segment|raw_text_snippet)"` dans le diff)
 - [ ] Pas de modification de `.github/CODEOWNERS`, `.github/workflows/`, ou de fichiers de discipline (`.claude/rules/*`)
 - [ ] PR rebasé sur main récent (vérifier `mergeStateStatus` ; si `BEHIND`, demander rebase au worker)
+- [ ] `closingIssuesReferences` ne liste **que** les issues que la fusion doit fermer. GitHub lit `close #N`, `fix #N`, `resolve #N` quels que soient les mots autour : « This PR does not close #N » ferme #N (#4018 a fermé #3556 le 15/12, rouverte à la main). Le champ met quelques secondes à suivre un `gh pr edit` : le relire avant la fusion. Le corps du squash (`--body-file`) ferme aussi : même lecture
 
 ### Contrôle d'autorat — provenance LOCALE d'abord, email en corroboration
 
@@ -179,8 +180,7 @@ jamais utiliser `-c user.email`, ça ne change rien au fond.
 **Workflow merge** :
 
 ```bash
-gh auth switch -u jsboigeEpita
-gh pr merge N --squash --delete-branch --subject "<type(scope): titre> (#N)" --body-file <corps relu>
+GH_TOKEN=$(gh auth token -u jsboigeEpita) gh pr merge N --squash --delete-branch --subject "<type(scope): titre> (#N)" --body-file <corps relu>
 ```
 
 Sans `--subject`/`--body-file`, le squash reprend le message du commit de **branche**, pas le corps de PR relu (#1503).
@@ -221,7 +221,10 @@ tout appel `gh`), et un sous-agent reçoit la page `docs/guides/SUBAGENT_RULES.m
 
 - Un dispatch part de la file : le premier item de la lane, ni barré (`~~…~~`) ni revendiqué.
 - Après les merges (Phase 3), barrer les items livrés.
-- Une lane à moins de trois items ouverts se recharge depuis le tracker.
+- Une lane à moins de cinq items ouverts se recharge depuis le tracker (règle 4 de la file) : elle
+  doit tenir jusqu'au round suivant. Chaque round confronte aussi les issues ouvertes à la file :
+  une issue sans ligne de lane reçoit une ligne, une pause datée avec sa condition de reprise, ou
+  sa fermeture.
 - Le message de dispatch pointe vers la file et ne nomme que ses premiers items, sans recopier
   la liste.
 - Une décision qui change le périmètre d'une issue s'écrit en commentaire sur cette issue, titré
@@ -300,7 +303,13 @@ g5 porte `serial` (une passe à la fois : le hub refuse les appels simultanés, 
 la première série de refus 1302 ou au mur « 5 hour ».
 g5 porte aussi `stream` (#3942) : le relais du sidecar abandonne les en-têtes d'une réponse non
 streamée à 360 s. Avant une passe g5, un appel streamé d'un mot : servi par autre chose que
-`glm-5.4`, le plan est épuisé et la passe attend.
+`glm-5.4`, le plan est épuisé et la passe attend. L'appel est
+`scripts/panel/judge_route_probe.py --judge "<spec de la passe>"`, entre deux passes et jamais
+à côté d'une passe. Exit 3 = réponse coupée au plafond avant tout texte : c'est le budget de
+la sonde, pas la route. Du 16/12 au 20/12, une sonde à 16 tokens a fait lire « g5 en panne ».
+Quand g5 attend, `mf` (`mmc@MiniMax-M3.1-Flash`, spec du runbook) juge à sa place : décision user
+A9 (b) du 10/12. Aucun cycle ne reste sans 2ᵉ famille. De c26 à c27b, il n'y en a eu aucune
+complète : la condition 2 n'était pas mesurable, et personne ne l'a vu.
 
 ## Phase 5b — Auditer la distillation CoursIA
 
@@ -349,13 +358,15 @@ roosync_dashboard(
 
 ## Phase 7 — Re-arm cron
 
-**`CronList` d'abord.** Un job récurrent `/coordinate` existe déjà → ne rien créer. Aucun → en créer **exactement un**, à la cadence fixée par le user : elle se lit dans la dernière consigne user ou la passation, jamais dans ce fichier. Minute hors `:00`.
+**`CronList` d'abord.** La cadence est fixée par le user : elle se lit dans la dernière consigne user ou la passation, jamais dans ce fichier. Les jobs récurrents `/coordinate` attendus pour cette cadence existent déjà → ne rien créer. Aucun → créer **le jeu de jobs de la cadence, une fois**. Minute hors `:00`.
+
+Une cadence qui ne divise pas 24 h (16 h, par exemple) ne tient pas dans une seule expression cron : elle se porte par **plusieurs jobs complémentaires**, chacun sur des jours distincts. Ce jeu n'est pas un doublon. Un doublon, c'est deux jobs qui tirent au même créneau. La passation nomme les expressions du jeu : s'il en manque une, la recréer seule.
 
 ```
 CronCreate(cron: "<minute> */<N> * * *", prompt: "/coordinate", recurring: true)
 ```
 
-Publier l'ID du cron sur le dashboard workspace.
+Publier sur le dashboard workspace l'ID et l'expression de chaque job.
 
 ## Phase 8 — Présenter à l'utilisateur
 
@@ -405,14 +416,14 @@ Voir `CLAUDE.md` section "Dataset Privacy Discipline" + `memory/feedback_dataset
 
 ## Authentification GitHub
 
-Le keyring a plusieurs comptes. Le défaut est `jsboige` qui n'a pas les droits write. **Switch obligatoire** :
+Le keyring a plusieurs comptes. Le défaut est `jsboige`, qui n'a pas les droits d'écriture. **Le jeton du propriétaire se pose sur l'appel, jamais par une bascule du compte du siège** :
 
 ```bash
-gh auth switch -u jsboigeEpita
-gh auth status  # confirme "jsboigeEpita" actif
+GH_TOKEN=$(gh auth token -u jsboigeEpita) gh pr merge ...
+GH_TOKEN=$(gh auth token -u jsboigeEpita) git push origin <branche>
 ```
 
-Ne pas se reposer sur le `GH_TOKEN` de `.env` — il n'override pas le keyring.
+Jamais `gh auth switch` : le compte actif est partagé par toutes les lanes du siège, et `git` le suit. Le 19/12, une bascule vers `jsboigeEpita` depuis cette lane a fait lire 404 à la lane Maintenance d'ai-01 sur ses propres dépôts privés, jusqu'au retour sur `jsboige`. Le jeton se lit par `gh auth token -u <compte>`, jamais dans `.env`.
 
 ## CoursIA — 3 missions d'accompagnement (standing, cross-workspace)
 

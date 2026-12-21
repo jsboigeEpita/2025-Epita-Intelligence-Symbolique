@@ -25,7 +25,13 @@ What it refuses, and why (each refusal is a witness in
 - a total that folds ``None`` into a sum (#3950): the judge's line spans the
   rows that carry a figure, says how many it spans and why, and prints no
   figure at all when nothing was measured — an unpriced model is named as
-  such, not read as ``0.0000 $`` under a « mesuré » label.
+  such, not read as ``0.0000 $`` under a « mesuré » label;
+- a zero-shot directory mixing two prompts (#4026) — the arm stamps each
+  answer with the brief it was given, and a table built on two briefs would
+  read as built on one; the stamp's name is recorded in every row, the META
+  and the table (``unstamped`` for answers produced before the stamp
+  existed, never rewritten as ``generic``; witness in
+  ``tests/unit/scripts/test_briefed_zeroshot_4026.py``).
 
 The judge sees the SOURCE DOCUMENT as a third prompt block: an M2 is a claim
 the document contradicts, and without the document the single-pass reading
@@ -102,6 +108,10 @@ from scripts.dataset.render_campaign_reading_folder import (  # noqa: E402
     SIGNATURES_DIR as _FICHE_SIGNATURES_DIR,
     STATES_DIR as _FICHE_STATES_DIR,
     ZEROSHOT_DIR as _FICHE_ZEROSHOT_DIR,
+)
+from scripts.dataset.zeroshot_prompt import (  # noqa: E402
+    UNSTAMPED_PROMPT,
+    same_comparator,
 )
 
 RESULTS_ROOT = REPO_ROOT / "argumentation_analysis" / "evaluation" / "results"
@@ -919,6 +929,81 @@ def zeroshot_provenance_models(
     return models
 
 
+# #4026 — the key a judge's META and a cycle record both carry the
+# comparator's stamp under: ``{"name": ..., "sha256": ...}``.
+ZEROSHOT_PROMPT_KEY = "zeroshot_prompt"
+
+
+def zeroshot_record_prompt(record: Mapping[str, Any]) -> Dict[str, Optional[str]]:
+    """The prompt stamp of ONE zero-shot record: ``{"name", "sha256"}``.
+
+    The arm writes ``prompt_name``/``prompt_sha256`` in each answer's
+    provenance (#4026). A record produced before the stamp existed carries
+    neither: it is read ``unstamped``, never ``generic`` — the reader says
+    what it measured, and the equivalence of the two names lives in the
+    comparison (``zeroshot_prompt.same_comparator``), not in the record.
+    """
+    provenance = record.get("provenance")
+    provenance = provenance if isinstance(provenance, dict) else {}
+    name = provenance.get("prompt_name")
+    if not isinstance(name, str) or not name:
+        return {"name": UNSTAMPED_PROMPT, "sha256": None}
+    sha = provenance.get("prompt_sha256")
+    return {"name": name, "sha256": sha if isinstance(sha, str) and sha else None}
+
+
+def zeroshot_prompt_reading(zeroshot_dir: Path, panel: Sequence[str]) -> Dict[str, Any]:
+    """The ONE prompt the panel's zero-shot answers were produced under (#4026).
+
+    Reads the arm's stamp on every panel record (an absent record is
+    skipped: the caller refuses it by name). A directory whose records carry
+    two different stamps — two names, or one name over two templates — is
+    REFUSED: a table built on it would read as built on one comparator while
+    some of its documents were compared with another. Returns the stamp
+    (``name``, ``sha256``) and how many records carried one (``stamped``) or
+    none (``unstamped``).
+    """
+    stamps: Dict[str, Dict[str, Optional[str]]] = {}
+    for doc_id in panel:
+        path = zeroshot_dir / f"{doc_id}.json"
+        if path.exists():
+            stamps[doc_id] = zeroshot_record_prompt(load_json(path))
+    distinct = {json.dumps(stamp, sort_keys=True) for stamp in stamps.values()}
+    if len(distinct) > 1:
+        by_name: Dict[str, List[str]] = {}
+        for doc_id, stamp in stamps.items():
+            by_name.setdefault(str(stamp["name"]), []).append(doc_id)
+        raise ValueError(
+            f"the zero-shot directory {zeroshot_dir} mixes prompts (#4026): "
+            + "; ".join(
+                f"`{name}` on {len(doc_ids)} document(s)"
+                for name, doc_ids in sorted(by_name.items())
+            )
+            + " — a panel is judged against ONE comparator; give the "
+            "directory of one arm"
+        )
+    stamp = next(iter(stamps.values()), {"name": UNSTAMPED_PROMPT, "sha256": None})
+    stamped = sum(1 for value in stamps.values() if value["name"] != UNSTAMPED_PROMPT)
+    return {
+        "name": stamp["name"],
+        "sha256": stamp["sha256"],
+        "stamped": stamped,
+        "unstamped": len(stamps) - stamped,
+    }
+
+
+def recorded_comparator_prompt(record: Mapping[str, Any]) -> str:
+    """The comparator prompt name a judge's META or a cycle record names.
+
+    ``unstamped`` when it names none: a pass, a consensus or a cycle
+    recorded before #4026 was judged against the generic prompt — the only
+    one that existed — and the comparison reads the two as one comparator.
+    """
+    stamp = record.get(ZEROSHOT_PROMPT_KEY) if isinstance(record, Mapping) else None
+    name = stamp.get("name") if isinstance(stamp, Mapping) else None
+    return name if isinstance(name, str) and name else UNSTAMPED_PROMPT
+
+
 def arm_costs(
     signature: Dict[str, Any],
     zeroshot: Dict[str, Any],
@@ -1388,28 +1473,71 @@ async def call_judge_batch(
 #: with no seat).
 CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
 CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
+#: The header that names the workspace a call belongs to. The hub's usage
+#: registry showed the workspace empty while the seat alone was named
+#: (reported by the claudish lane, measured on 19/12).
+CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
+CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-def sidecar_headers(base_url: str) -> Dict[str, str]:
-    """Name the seat to the loopback sidecar, and to nothing else.
-
-    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
-    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). A route that
-    is not loopback is a provider's, and gets no header: a third party has no
-    use for the seat's name.
-    """
+def _is_loopback(base_url: str) -> bool:
+    """``True`` when the route's host is the seat's own sidecar."""
     from urllib.parse import urlsplit
 
     host = (urlsplit(base_url or "").hostname or "").lower()
-    if host not in _LOOPBACK_HOSTS:
-        return {}
+    return host in _LOOPBACK_HOSTS
+
+
+def sidecar_headers(base_url: str) -> Dict[str, str]:
+    """Name the seat and its workspace to the loopback sidecar, to nothing else.
+
+    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
+    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). The workspace
+    is ``CLAUDISH_WORKSPACE_ID`` when set, otherwise the name of the root
+    directory of the checkout this module lives in. A route that is not
+    loopback is a provider's, and gets no header: a third party has no use
+    for either name.
+    """
     import socket
 
+    if not _is_loopback(base_url):
+        return {}
     machine = (
         (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
     ).lower()
-    return {CLAUDISH_MACHINE_HEADER: machine} if machine else {}
+    declared = (os.environ.get(CLAUDISH_WORKSPACE_ENV) or "").strip()
+    workspace = declared or Path(__file__).resolve().parents[2].name
+    headers: Dict[str, str] = {}
+    if machine:
+        headers[CLAUDISH_MACHINE_HEADER] = machine
+    if workspace:
+        headers[CLAUDISH_WORKSPACE_HEADER] = workspace
+    return headers
+
+
+#: The marker that ends a judge prompt: everything after its LAST occurrence
+#: is the source document (``build_judge_prompt``).
+_DOCUMENT_MARKER = "\n## Document\n"
+
+
+def judge_session_id(prompt: str) -> str:
+    """A stable and opaque session id for one judge prompt.
+
+    The claudish hub keeps a request's prompt-cache affinity for the backend
+    only when the request carries a session id. Reported by the claudish
+    lane, measured on 19/12: the panel's judge sent 600 requests in the day
+    through the seat's loopback sidecar, 11.0 M input tokens were read
+    uncached, and cache reads stood at 18 %.
+
+    The id derives from the document block of the prompt — the text after
+    the LAST ``\\n## Document\\n``, as ``build_judge_prompt`` writes it; the
+    whole prompt when the marker is absent — so every call on one source
+    document shares one id, whatever the two texts it compares. The document
+    itself never leaves the process in it: 16 hex digits of its SHA-256.
+    """
+    block = prompt.rsplit(_DOCUMENT_MARKER, 1)[-1]
+    return "judge-" + hashlib.sha256(block.encode("utf-8")).hexdigest()[:16]
 
 
 #: #3942 — the header in which the claudish route names the model that served.
@@ -1625,6 +1753,10 @@ async def call_judge(
     Anthropic's native ``/messages`` and the OpenAI-compatible
     ``/chat/completions`` return their text and their token counts under
     different names; both are normalised here so the table has one shape.
+
+    On the sidecar route alone, the OpenAI-compatible wire also carries a
+    session id (``judge_session_id``) for the hub's cache affinity. It is
+    transport: the judge reads the same prompt on every route.
     """
     import httpx
 
@@ -1642,6 +1774,16 @@ async def call_judge(
             "messages": [{"role": "user", "content": prompt}],
             "max_completion_tokens": judge_budget(endpoint),
         }
+        # Cache affinity on the sidecar route: the hub forwards it to the
+        # backend only when the request carries a session id, and reads it in
+        # Claude Code's form — a JSON STRING under ``metadata.user_id`` (a
+        # bare string is ignored). It is set before the stream branch, so a
+        # streamed call carries it too. Any other route sends today's bytes:
+        # the judge's input is not touched here.
+        if _is_loopback(endpoint.get("base_url") or ""):
+            payload["metadata"] = {
+                "user_id": json.dumps({"session_id": judge_session_id(prompt)})
+            }
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
     headers.update(sidecar_headers(endpoint.get("base_url") or ""))
@@ -2110,6 +2252,12 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
         f"- Pipeline : `{meta['pipeline_model']}` (famille "
         f"`{meta['pipeline_family']}`) — la différence de famille est vérifiée"
     )
+    # #4026 — printed only when recorded: a pass from before the stamp
+    # carries nothing to say here, and writing `generic` on its behalf would
+    # be a claim its meta never made.
+    comparator = meta.get(ZEROSHOT_PROMPT_KEY)
+    if isinstance(comparator, dict) and comparator.get("name"):
+        lines.append(_comparator_line(comparator, len(rows)))
     lines.append(f"- Graine du tirage A/B : `{meta['seed']}` (par document)")
     lines.append(f"- Température du juge : {_temperature_label(meta)}")
     # #3887 — printed only when recorded: a pass from before the flag ran at
@@ -2128,6 +2276,31 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
     )
     lines.append(f"- Commande : `{meta['command']}`")
     return lines
+
+
+def _comparator_line(stamp: Mapping[str, Any], documents: int) -> str:
+    """The table's line on the zero-shot comparator's prompt (#4026).
+
+    A table is read for a margin over the zero-shot; which brief that
+    zero-shot was given decides what the margin means, so the header says
+    it. ``unstamped`` is printed as read — the answers were produced before
+    the stamp existed — and is never rewritten as ``generic``.
+    """
+    name = str(stamp.get("name"))
+    if name == UNSTAMPED_PROMPT:
+        return (
+            f"- Consigne du zero-shot comparé : `unstamped` — les {documents} "
+            "réponse(s) zero-shot jugées portent l'empreinte d'aucune consigne "
+            "(produites avant #4026) ; ce tableau ne les attribue à aucune"
+        )
+    sha = stamp.get("sha256")
+    fingerprint = f" (empreinte `{str(sha)[:12]}`)" if sha else ""
+    return (
+        f"- Consigne du zero-shot comparé : `{name}`{fingerprint} — les "
+        f"{documents} réponse(s) zero-shot jugées ont été produites sous "
+        "cette consigne (#4026) ; lu sur une autre consigne, ce tableau "
+        "n'est pas ce tableau"
+    )
 
 
 def _temperature_label(meta: Dict[str, Any]) -> str:
@@ -3438,13 +3611,28 @@ def build_consensus(
     # exit, not a partial agreement presented as one.
     pass_records: List[Optional[Any]] = []
     pass_rules: List[Optional[Any]] = []
+    pass_prompts: List[str] = []
     for pass_dir in pass_dirs:
         pass_meta_path = pass_dir / META_FILENAME
         pass_meta = load_json(pass_meta_path) if pass_meta_path.exists() else {}
         pass_records.append(pass_meta.get("pipeline_run"))
         pass_rules.append(pass_meta.get("reverified_rule"))
+        pass_prompts.append(recorded_comparator_prompt(pass_meta))
     if len({json.dumps(rule, sort_keys=True) for rule in pass_rules}) != 1:
         raise SystemExit("the consensus mixes re-verification rules")
+    # #4026 — the passes judged against ONE zero-shot prompt, or the consensus
+    # is no reading: its META carries the first pass's comparator, so passes
+    # judged against another would read as that one. `unstamped` and
+    # `generic` are one comparator here too (passes re-run after the stamp
+    # beside passes stored before it).
+    if not all(same_comparator(name, pass_prompts[0]) for name in pass_prompts):
+        mixed = ", ".join(
+            f"{path.name}: `{name}`" for path, name in zip(pass_dirs, pass_prompts)
+        )
+        raise SystemExit(
+            "the consensus mixes passes judged against different zero-shot "
+            f"prompts (#4026) — {mixed}"
+        )
     # #3543 item 2 — the refusal reads the PRESENCE of records, whichever
     # pass carries them: the old ``pass_records[0] is not None`` gate stayed
     # silent when the FIRST pass lacked the record and a later one had it,
@@ -3937,6 +4125,13 @@ async def run(
     pipeline_model, run_head = resolve_run_pricing(
         args.signatures_dir, args.zeroshot_dir
     )
+    # #4026 — the ONE prompt the panel's zero-shot answers were produced
+    # under, read from the arm's stamp BEFORE any call: a directory mixing
+    # two prompts is refused here (two comparators in one table would read
+    # as one), and the name is then written in every row, the META and the
+    # table, so a reading built on one directory never reads as built on
+    # the other.
+    comparator = zeroshot_prompt_reading(args.zeroshot_dir, panel)
     # #3816 — the guard also reads the model the ARM ran on, not only the
     # zero-shot it is compared with: an arm of the judge's family passes the
     # zero-shot comparison whenever the zero-shot is a third family, and the
@@ -4010,6 +4205,10 @@ async def run(
                 "zeroshot_text": zeroshot.get("answer") or "",
                 "document_text": document_texts[doc_id],
                 "zeroshot": zeroshot,
+                # #4026 — the stamp of THIS document's zero-shot answer; it
+                # rides in the row (the directory is uniform: refused above
+                # when it is not).
+                "zeroshot_prompt": zeroshot_record_prompt(zeroshot),
                 "costs": arm_costs(signature, zeroshot, pipeline_model),
                 # #3458 — the judge reads the arm's health itself, per
                 # document, from the same state dump the fiche reads; the
@@ -4158,6 +4357,15 @@ async def run(
             flush=True,
         )
         print(f"judge output budget: {args.judge_max_tokens} tokens", flush=True)
+        print(
+            f"zero-shot prompt: {comparator['name']}"
+            + (
+                f" (sha256 {comparator['sha256'][:12]})"
+                if comparator["sha256"]
+                else " (the answers carry no stamp: produced before #4026)"
+            ),
+            flush=True,
+        )
         print(f"candidate documents: {len(documents)}", flush=True)
         for doc in documents:
             doc_id = doc["opaque_id"]
@@ -4433,6 +4641,9 @@ async def run(
             record.get("answer") or "",
         )
         row["costs"] = doc["costs"]
+        # #4026 — the comparator this row was judged against, on the row: a
+        # reader of one record sees which brief the zero-shot was given.
+        row["zeroshot_prompt"] = dict(doc["zeroshot_prompt"])
         # #3458 — the arm's health rides in the record: a degraded doc's
         # state is never read as a pipeline loss/win without this flag.
         row["pipeline_degraded"] = doc["health"]["pipeline_degraded"]
@@ -4573,6 +4784,14 @@ async def run(
         # the prompt carried it. Its own record, apart from ``pipeline_run``,
         # which the consensus compares whole.
         "zeroshot_input": zeroshot_input_record(documents, args.zeroshot_dir),
+        # #4026 — WHICH prompt the zero-shot answers were given, as the arm
+        # stamped them. ``unstamped`` for answers produced before the stamp
+        # existed (judged against the generic prompt, the only one there
+        # was) — recorded as read, never rewritten.
+        ZEROSHOT_PROMPT_KEY: {
+            "name": comparator["name"],
+            "sha256": comparator["sha256"],
+        },
         "judge_host": endpoint.get("host"),
         "judge_route": endpoint.get("route"),
         # Replayable as typed (#2353): the panel selectors ride in the

@@ -1,14 +1,14 @@
 {
   "key": "206551d6cb0de6920d06baf553d56a5777a6d4937dfc81ea3f3224b378acad4c",
   "value": {
-    "id": "msg_011Chkkyi7ZzpJ7mXwiwUtXZ",
+    "id": "msg_011Ci3obDbNyZyHuqMYLEK9d",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"NiceWeather(now)\"], \"predicates\": {\"NiceWeather\": [\"Time\"]}, \"sorts\": {\"Time\": [\"now\"]}, \"constants\": {\"now\": \"the present time of the utterance, at which the weather is nice (implicit in French 'Il fait beau')\"}, \"confidence\": 0.6}",
+          "content": "{\"formulas\": [\"NiceWeather(today)\"], \"predicates\": {\"NiceWeather\": [\"Day\"]}, \"sorts\": {\"Day\": [\"today\"]}, \"constants\": {\"today\": \"the current day, as referred to by 'Il fait beau' (the weather is nice today)\"}, \"confidence\": 0.6}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796573198,
+    "created": 1797351059,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 401,
+      "completion_tokens": 421,
       "prompt_tokens": 455,
-      "total_tokens": 856,
+      "total_tokens": 876,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

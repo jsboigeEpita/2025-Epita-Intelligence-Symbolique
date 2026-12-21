@@ -1,0 +1,36 @@
+{
+  "key": "e82d8791e372976ca2a3c5177f0e26a395df8c52687d523d9a5cf20e2a8d6cd3",
+  "value": {
+    "id": "msg_011Ci3pa5ssZv73TRGEH9Fry",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La transition énergétique est nécessaire. 2. La transition énergétique présente un avantage économique à long terme. 3. Ces deux éléments justifient de mener la transition énergétique (conclusion normative). 4. Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351831,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 414,
+      "prompt_tokens": 382,
+      "total_tokens": 796,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

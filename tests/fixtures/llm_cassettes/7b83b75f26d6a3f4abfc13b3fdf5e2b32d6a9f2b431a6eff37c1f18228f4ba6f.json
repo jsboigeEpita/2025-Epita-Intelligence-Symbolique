@@ -1,0 +1,36 @@
+{
+  "key": "7b83b75f26d6a3f4abfc13b3fdf5e2b32d6a9f2b431a6eff37c1f18228f4ba6f",
+  "value": {
+    "id": "msg_011Ci3pNjP2WwGYQuJkPxTQJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les vaccins sont indispensables pour la santé publique.\\n2. L'efficacité des vaccins est établie par les études scientifiques, qui fondent la thèse de leur utilité.\\n3. La vaccination a éradiqué la variole et réduit considérablement la polio.\\n4. Ceux qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351677,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 542,
+      "prompt_tokens": 408,
+      "total_tokens": 950,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

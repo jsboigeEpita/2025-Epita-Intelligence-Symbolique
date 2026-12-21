@@ -1,0 +1,36 @@
+{
+  "key": "a8a4934460645cd848d3351812f536f18aba7ad01c23e1a3f7ff25c35e90d8ff",
+  "value": {
+    "id": "msg_011Ci3pSnp1SXbTEErJMfKjm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La peine de mort doit être abolie, en raison de son irréversibilité et du risque d'erreur judiciaire fatale\", \"main_thesis\": \"La peine de mort reste défendable malgré ses objections, car certains criminels sont irrécupérables et représentent un danger permanent pour la société\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351734,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1101,
+      "prompt_tokens": 512,
+      "total_tokens": 1613,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -46,6 +46,15 @@ Definitions (the issue's asks, pinned by ``tests/unit/scripts/test_condition2_35
   families of one cycle must name one series (two META that disagree judged
   two different runs). A new series' first cycle is declared with
   ``--new-series``: its own baseline, the counter restarting at 1 (c21).
+- **comparator prompt** — #4026: the zero-shot arm is given a prompt by
+  name (``generic``, ``briefed``), the judge records it in each consensus
+  ``META.json``, and both roles must have been judged against ONE prompt —
+  ``unstamped`` and ``generic`` are one comparator (the only prompt before
+  the stamp existed was the generic one). A pair that spans two prompts is
+  refused like a series break: a margin against one brief is not a margin
+  against the other, and a new comparator opens a new series. The check is
+  ``zeroshot_prompt.refuse_comparator_mix``, the one ``run_cycle
+  --compare-with-tag`` applies before it spends.
 - **counter** — ``no_progress`` adds 1, ``progress`` resets to 0 (the bar
   counts consecutive cycles), ``disagree`` and ``not_measurable`` leave it.
 
@@ -70,6 +79,7 @@ if __package__ in (None, ""):
 
 from scripts.panel import _common as c  # noqa: E402
 from scripts.dataset import judge_panel as jp  # noqa: E402
+from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
 # Where a cycle's consensus directories live (#3531's naming).
 PASS_PREFIX = "judge_panel_3375"
@@ -369,6 +379,10 @@ def _role_provenance(dirs: Mapping[str, Path], role: str) -> Dict[str, Any]:
     - **judge_families** — the RECORDED judge family per directory (``None``
       where the META records none): independence is counted over these,
       never over CLI labels or directory names.
+    - **comparator_prompt** — the zero-shot prompt each family's consensus
+      was judged against (#4026), read from the META (``unstamped`` where it
+      records none): the families of one role must name ONE comparator, or a
+      cross-family verdict would read one brief against another.
     - **pipeline_run** — WHICH pipeline run was judged, as the judge records
       it since #3639 review v4, identified by ``inputs_sha256`` + ``code_shas``
       (#3543 item 1 — the mounted directories are not part of the run): ``one``
@@ -390,6 +404,19 @@ def _role_provenance(dirs: Mapping[str, Path], role: str) -> Dict[str, Any]:
             "a cross-family verdict reads ONE run"
         )
     series_key = next(iter(series_keys))
+    comparator_prompts = {
+        name: jp.recorded_comparator_prompt(meta) for name, meta in metas.items()
+    }
+    first_family = next(iter(comparator_prompts))
+    for name, prompt in comparator_prompts.items():
+        # #4026 — the check a pair of cycles gets, on the families of ONE
+        # role: a cross-family verdict reads one comparator.
+        refuse_comparator_mix(
+            comparator_prompts[first_family],
+            prompt,
+            side_a=f"the {role} family {first_family}",
+            side_b=f"the {role} family {name}",
+        )
     runs = {name: _run_key(meta) for name, meta in metas.items()}
     if any(any(part is None for part in run) for run in runs.values()):
         binding = "unproven"
@@ -423,7 +450,40 @@ def _role_provenance(dirs: Mapping[str, Path], role: str) -> Dict[str, Any]:
             name: (str(meta["judge_family"]) if meta.get("judge_family") else None)
             for name, meta in metas.items()
         },
+        "comparator_prompt": comparator_prompts,
     }
+
+
+def _role_comparator(provenance: Mapping[str, Any]) -> str:
+    """The ONE comparator a role was judged against, once its families agree
+    (``_role_provenance`` refused a role that does not): the first family's
+    recorded name — the per-family names ride in the reading's provenance."""
+    return str(next(iter(provenance["comparator_prompt"].values())))
+
+
+def _reject_comparator_change(
+    current: Mapping[str, Any], previous: Mapping[str, Any]
+) -> Dict[str, str]:
+    """#4026 — both roles were judged against ONE zero-shot prompt, or the
+    pair reads no verdict.
+
+    The margin condition 2 counts is a margin OVER THE ZERO-SHOT; a zero-shot
+    given another brief is another comparator, and a state that moved
+    between the two moved for the brief as much as for the pipeline. A
+    comparator change is a series break: the new comparator's first cycle is
+    declared with ``--new-series``. One helper, shared with the cycle runner.
+    """
+    names = {
+        "previous": _role_comparator(previous),
+        "current": _role_comparator(current),
+    }
+    refuse_comparator_mix(
+        names["previous"],
+        names["current"],
+        side_a="the previous cycle",
+        side_b="the current cycle",
+    )
+    return names
 
 
 def _reject_series_break(
@@ -561,6 +621,20 @@ def _reject_foreign_counter(
         )
 
 
+def _reject_variant(cycle_dir: Optional[Path]) -> None:
+    """A declared replay variant is diagnostic, never a series cycle."""
+    if cycle_dir is None:
+        return
+    path = cycle_dir / "pipeline.json"
+    if not path.exists():
+        return
+    record = jp.load_json(path)
+    if not isinstance(record, Mapping):
+        raise SystemExit(f"{path}: pipeline record is not an object")
+    if "pin_variant" in record:
+        raise SystemExit(f"{path}: declared pin variant is not a series cycle")
+
+
 def build(
     families: Mapping[str, Tuple[Path, Path]],
     *,
@@ -576,9 +650,16 @@ def build(
     role, the counter inherited from the selected predecessor): otherwise
     the per-family diagnosis is preserved, the verdict is
     ``not_measurable`` and the counter holds.
+
+    #4026 — a pair judged against two zero-shot prompts is refused before
+    anything is read, like a pair that spans a series; the reading records
+    the comparator of each role.
     """
+    _reject_variant(cycle_dir)
+    _reject_variant(counter_source_dir)
     _reject_reused_directories(families)
     current, previous = _reject_series_break(families)
+    comparators = _reject_comparator_change(current, previous)
     _reject_foreign_counter(counter_source_dir, current["series"])
     readings = {
         name: family_direction(cur, prev, panel)
@@ -594,6 +675,7 @@ def build(
         "counter_before": counter_before,
         "counter_after": next_counter(verdict, counter_before),
         "series": current["series"],
+        "comparator_prompt": comparators,
         "heads": read_heads(first_current, cycle_dir),
         "provenance": {
             "official": not holds,
@@ -602,6 +684,10 @@ def build(
             "judge_families": {
                 "current": current["judge_families"],
                 "previous": previous["judge_families"],
+            },
+            "comparator_prompts": {
+                "current": current["comparator_prompt"],
+                "previous": previous["comparator_prompt"],
             },
             "run_binding": {
                 "current": current["runs"]["binding"],
@@ -621,12 +707,14 @@ def build_baseline(
     """The first cycle of a new series: its own baseline, the counter at 1.
 
     c21's entry: "condition 2 restarts at 1 on this series (c21 is its own
-    baseline)". Nothing compares — the report names the series and the heads
-    so the NEXT cycle's pair is verifiable against it. The currents must be
+    baseline)". Nothing compares — the report names the series, the
+    comparator prompt (#4026: a new comparator opens a new series) and the
+    heads so the NEXT cycle's pair is verifiable against it. The currents must be
     bound to ONE execution (two consensus recording different runs of the
     same arms cannot both be the baseline); a judge family is recorded, not
     required — a new series' first cycle may legitimately have one judge.
     """
+    _reject_variant(cycle_dir)
     _reject_reused_directories({name: [d] for name, d in currents.items()})
     provenance = _role_provenance(currents, "current")
     if provenance["runs"]["binding"] == "different":
@@ -642,11 +730,13 @@ def build_baseline(
         "counter_before": None,
         "counter_after": 1,
         "series": provenance["series"],
+        "comparator_prompt": {"current": _role_comparator(provenance)},
         "heads": read_heads(first_current, cycle_dir),
         "provenance": {
             "official": True,
             "holds": [],
             "judge_families": {"current": provenance["judge_families"]},
+            "comparator_prompts": {"current": provenance["comparator_prompt"]},
             "run_binding": {"current": provenance["runs"]["binding"]},
         },
     }
@@ -770,6 +860,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         "rc 0",
     )
     args = parser.parse_args(argv)
+    # Tag-mode supplies enough information to inspect the two pipeline records
+    # even when the caller did not also spell out their directories.
+    if args.tag:
+        _reject_variant(args.results_root / "panel_cycles" / args.tag)
+    if args.previous_tag:
+        _reject_variant(args.results_root / "panel_cycles" / args.previous_tag)
 
     if args.new_series:
         if args.previous_tag:

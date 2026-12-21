@@ -1,0 +1,36 @@
+{
+  "key": "4339056436f0631e06d70578b6a04d7e837d451799e72531c755e73142a6fb64",
+  "value": {
+    "id": "msg_011Ci3pSMbCiWc6AS6a2BW4j",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore du pronom « Elle » (« Elle sert de dissuasion contre les crimes les plus graves… »). L'étape 1 signale l'absence d'antécédent clair, le seul candidat grammatical étant « Réfutation » (ou « l'argument… »). Verdict d'opacité (étape 2) : résolvable_contexte. Le score 0.5 (clarté partielle) retient ce verdict : l'obstacle est résolvable par le contexte, et le sens global reste accessible. Réserve : la description de l'étape 1 qualifie l'anaphore de non résolvable, alors que le verdict la déclare résolvable ; le score suit le verdict, qui est la conclusion de l'étape 2, mais la résolution repose sur un antécédent candidat unique et non sur un antécédent explicite.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 720,
+      "prompt_tokens": 434,
+      "total_tokens": 1154,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

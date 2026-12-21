@@ -1,0 +1,36 @@
+{
+  "key": "35357a56b0b8f7871951cc4d36cd9a990aa14eb8428aa58110064771a2ac2423",
+  "value": {
+    "id": "msg_011Ci3oosKqg1yqCALc59uEJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Trois options divergentes s'affrontent (le texte annonce trois options, mais seules deux sont développées). 2. Option A : consacrer les 2000 euros à un tournoi inter-villes avec buffet et prix, afin d'accroître la visibilité du club. 3. Option B : investir les 2000 euros en matériel pédagogique et en échiquiers neufs.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351231,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 542,
+      "prompt_tokens": 424,
+      "total_tokens": 966,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

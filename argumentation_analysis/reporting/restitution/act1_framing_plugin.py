@@ -69,6 +69,7 @@ from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNRELATED,
 )
 
+from .act_refusal import is_act_refusal
 from .arena_record import ArenaRecord, build_arena_record, format_arena_line
 from .figure_scales import score_with_scale  # #3394 — scales ride the figures
 from .fr_accord import accord
@@ -1910,6 +1911,19 @@ async def build_act1_framing(
         )
 
     outcome = await weave_act1_framing(evidence, llm_callable)
+    if is_act_refusal(outcome.narrative):
+        outcome = await weave_act1_framing(evidence, llm_callable)
+        if not outcome.narrative or is_act_refusal(outcome.narrative):
+            detail = (
+                outcome.failure
+                if not outcome.narrative
+                else "second refus du rédacteur"
+            )
+            return Act1Result(
+                narrative="",
+                status="refused",
+                degraded={"act1_framing": f"Cadrage refusé après relance — {detail}."},
+            )
     # #3658 item 46a — a length-stopped call is recorded as a CUT, under its
     # own code, in both shapes: the cap spent before any text (the act is
     # empty, and the cut is why) and mid-text (the act renders, truncated).

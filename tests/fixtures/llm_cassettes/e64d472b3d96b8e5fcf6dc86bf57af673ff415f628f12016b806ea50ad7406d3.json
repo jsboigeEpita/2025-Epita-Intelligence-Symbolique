@@ -1,0 +1,36 @@
+{
+  "key": "e64d472b3d96b8e5fcf6dc86bf57af673ff415f628f12016b806ea50ad7406d3",
+  "value": {
+    "id": "msg_011Ci3pYq7q9ezmF6MFF2Zut",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Le changement climatique est un fait scientifique établi, et la crise qu'il représente est réelle. » Digressions identifiées : aucune. Toutes les propositions de l'argument servent directement la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351813,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 282,
+      "prompt_tokens": 381,
+      "total_tokens": 663,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

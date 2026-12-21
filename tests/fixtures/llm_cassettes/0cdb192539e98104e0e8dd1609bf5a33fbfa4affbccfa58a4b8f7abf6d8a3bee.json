@@ -1,0 +1,36 @@
+{
+  "key": "0cdb192539e98104e0e8dd1609bf5a33fbfa4affbccfa58a4b8f7abf6d8a3bee",
+  "value": {
+    "id": "msg_011Ci3pNbvJdekBnUkGSUkwb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'idée que les industries pharmaceutiques dissimulent les effets secondaires est une théorie du complot sans fondement. 2. Ceux qui affirment que les vaccins sont dangereux ignorent des décennies de recherche clinique. 3. Des taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351675,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 419,
+      "prompt_tokens": 443,
+      "total_tokens": 862,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

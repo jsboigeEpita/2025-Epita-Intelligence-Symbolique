@@ -1,0 +1,36 @@
+{
+  "key": "50fffec1e5af9be14cc3ce86d56844acfb0422ad5379320e025f8ff067275e33",
+  "value": {
+    "id": "msg_011Ci3pTUjqvkk8kdYkXd86a",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Certains criminels sont irrécupérables et constituent un danger permanent (durable) pour la société » ; conclusion « La peine capitale est justifiée ». Verdict de structure : saut_logique. La conclusion ne découle pas de la prémisse : que certains criminels soient irrécupérables et dangereux ne démontre pas que la peine de mort soit justifiée, car une peine d'emprisonnement à vie pourrait neutraliser ce danger sans recourir à la peine capitale. Aucune inférence valide n'est démontrée, d'où le score 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351741,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 424,
+      "prompt_tokens": 410,
+      "total_tokens": 834,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

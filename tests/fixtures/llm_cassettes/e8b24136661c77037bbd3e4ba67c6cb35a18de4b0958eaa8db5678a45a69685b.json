@@ -1,0 +1,36 @@
+{
+  "key": "e8b24136661c77037bbd3e4ba67c6cb35a18de4b0958eaa8db5678a45a69685b",
+  "value": {
+    "id": "msg_011Ci3pS7piz2WEKyWWesfn2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine capitale est justifiée, car certains criminels sont irrécupérables et constituent un danger permanent pour la société.\", \"digressions\": \"La phrase « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » est une digression : elle n'appuie pas la thèse, elle introduit une objection qui reste sans réponse et qui va à l'encontre de la conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351723,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 580,
+      "prompt_tokens": 475,
+      "total_tokens": 1055,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

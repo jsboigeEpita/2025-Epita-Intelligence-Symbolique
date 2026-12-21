@@ -1145,3 +1145,357 @@ class TestTheNameIsReadAcrossWhitespace:
         player = state["players"][0]
 
         assert "named_offset" not in player
+
+
+# ============================================================================
+# #3556 (c26, shape 1) — a two-token name is read by its surname alone
+# ============================================================================
+
+
+#: The measured c26 shape, invented: the reply gives a given name and a
+#: surname; the document carries the SURNAME alone, capitalised as a name.
+DOC_SURNAME = (
+    "Brennot a demandé le retrait du texte avant la fin du mois. "
+    "La préfecture a renvoyé la décision au conseil."
+)
+SURNAME_SENTENCE = "Brennot a demandé le retrait du texte avant la fin du mois."
+
+#: Control — the same letters as an ORDINARY word of the document: the
+#: surname-alone try must not read a common noun as a naming.
+DOC_SURNAME_ORDINARY = (
+    "Le texte suivra son cours comme une rivière. "
+    "La préfecture a renvoyé la décision au conseil."
+)
+
+#: Control — the surname in capitals only (a heading, an emphasised word):
+#: the case then says nothing, and the player stays unnamed.
+DOC_SURNAME_CAPS = (
+    "BRENNOT a demandé le retrait du texte avant la fin du mois. "
+    "La préfecture a renvoyé la décision au conseil."
+)
+
+
+class TestASurnameAloneNamesThePlayer:
+    """#3556 (c26, shape 1) — the reply's name is a given name and a
+    surname; the document writes the surname alone. The whole-name check,
+    the articleless one and the conjunct rule all need letters the text
+    does not carry, so the player was filed as unnamed while the text names
+    them. The surname is read behind two guards: the text spells it as a
+    proper noun and never as a lowercase word, and no other player of the
+    same read ends in it. The stance stays an unverified reading (#3461) —
+    only the naming is gained. Born red on ``main``: no ``named_offset``,
+    and Act I writes the plain outside-knowledge label."""
+
+    async def test_a_two_token_name_is_found_on_its_surname(self):
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"}
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+        player = state["players"][0]
+
+        assert "Camille Brennot" not in DOC_SURNAME  # the whole-name rule cannot fire
+        assert player["named_offset"] == DOC_SURNAME.find("Brennot")
+        assert player["basis"] == MODEL_KNOWLEDGE_BASIS
+        assert "quote" not in player
+        assert "anchor" not in player
+        # The naming sentence's rule (c13) finds no role word here: the
+        # offset alone is recorded.
+        assert "naming_sentence" not in player
+
+    async def test_an_all_capital_occurrence_is_neither_evidence_nor_refusal(self):
+        raw = "BRENNOT. " + DOC_SURNAME
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"}
+        ]
+        _, state = await _read(_payload(players), raw)
+
+        assert state["players"][0]["named_offset"] == raw.find("Brennot")
+
+    async def test_the_naming_sentence_is_read_on_the_surname(self):
+        """Sub-case C's rule, on the form the text carries: the sentence
+        that names the player also carries the reply's role vocabulary, so
+        the producer records what the text says where it names them."""
+        players = [
+            {
+                "name": "Camille Brennot",
+                "role": "élue opposée au retrait",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+        player = state["players"][0]
+
+        assert player["naming_sentence"] == SURNAME_SENTENCE
+        assert player["naming_span"] == [0, len(SURNAME_SENTENCE)]
+        # Never the stance: no citation ran on the position (#3389 kept).
+        assert "quote" not in player
+        assert player["basis"] == MODEL_KNOWLEDGE_BASIS
+
+    async def test_act_one_stops_calling_that_player_outside_knowledge(self):
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"},
+            {"name": "Préfecture", "role": "instruction", "stance": "uncommitted"},
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        label = _label_of(_format_strategic_block(state), "Camille Brennot")
+        assert "le texte nomme ce joueur" in label
+        assert "savoir du modèle, sans citation" in label
+        assert "le texte dit :" not in label
+
+    async def test_a_peer_that_only_contains_the_surname_does_not_block(self):
+        """The peer guard reads a peer's LAST word: a name that merely
+        carries the surname (a possessive, a compound) is not another
+        bearer of it."""
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"},
+            {"name": "Brennot et ses alliés", "role": "groupe", "stance": "for"},
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert state["players"][0]["named_offset"] == DOC_SURNAME.find("Brennot")
+        assert "named_offset" not in state["players"][1]
+
+
+class TestTheSurnameAloneStaysBehindItsGuards:
+    """The controls: each guard refuses on its own, and every case is as
+    unnamed on the branch as on ``main``."""
+
+    async def test_an_ordinary_word_is_not_a_naming(self):
+        players = [
+            {"name": "Camille Rivière", "role": "élue municipale", "stance": "against"}
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME_ORDINARY)
+        player = state["players"][0]
+
+        assert "named_offset" not in player
+        label = _label_of(_format_strategic_block(state), "Camille Rivière")
+        assert "le texte nomme ce joueur" not in label
+
+    async def test_capitals_only_are_not_evidence(self):
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"}
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME_CAPS)
+
+        assert "named_offset" not in state["players"][0]
+
+    async def test_two_players_with_one_surname_are_both_unnamed(self):
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "against"},
+            {"name": "Jules Brennot", "role": "rapporteur", "stance": "for"},
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert "named_offset" not in state["players"][0]
+        assert "named_offset" not in state["players"][1]
+
+    async def test_a_surname_below_four_letters_is_not_read(self):
+        raw = "Wu a demandé le retrait du texte avant la fin du mois."
+        players = [
+            {"name": "Camille Wu", "role": "élue municipale", "stance": "against"}
+        ]
+        _, state = await _read(_payload(players), raw)
+
+        assert "named_offset" not in state["players"][0]
+
+    async def test_the_whole_name_keeps_priority(self):
+        raw = "Camille Brennot a signé la pétition. Brennot a insisté."
+        players = [
+            {"name": "Camille Brennot", "role": "élue municipale", "stance": "for"}
+        ]
+        _, state = await _read(_payload(players), raw)
+
+        assert state["players"][0]["named_offset"] == raw.find("Camille Brennot")
+
+
+# ============================================================================
+# #3556 (c26, item 199) — a personal name of three tokens or more, and the
+# descriptive label refused rather than read
+# ============================================================================
+
+
+class TestAPersonalNameOfThreeTokensIsReadByItsSurname:
+    """#3556 (c26, item 199) — the surname-alone try of #4013 read exactly two
+    tokens. A name of three tokens or more that has the shape of a personal
+    name (every token a capitalised name token — an initial included — and no
+    leading article) is read the same way, on its LAST token, behind the same
+    proper-noun, ordinary-word and peer guards. Born red on #4013's code:
+    ``_surname_form`` returned ``None`` for three tokens or more, so the
+    player stayed unnamed while the text names them."""
+
+    async def test_a_middle_initial_name_is_found_on_its_surname(self):
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue municipale",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+        player = state["players"][0]
+
+        assert "Camille A. Brennot" not in DOC_SURNAME
+        assert player["named_offset"] == DOC_SURNAME.find("Brennot")
+        # The stance stays an unverified reading (#3461 kept).
+        assert player["basis"] == MODEL_KNOWLEDGE_BASIS
+        assert "quote" not in player
+        assert "anchor" not in player
+
+    async def test_the_naming_sentence_is_read_on_the_surname(self):
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue opposée au retrait",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+        player = state["players"][0]
+
+        assert player["naming_sentence"] == SURNAME_SENTENCE
+        assert player["naming_span"] == [0, len(SURNAME_SENTENCE)]
+
+    async def test_act_one_stops_calling_that_player_outside_knowledge(self):
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue municipale",
+                "stance": "against",
+            },
+            {"name": "Préfecture", "role": "instruction", "stance": "uncommitted"},
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        label = _label_of(_format_strategic_block(state), "Camille A. Brennot")
+        assert "le texte nomme ce joueur" in label
+        assert "savoir du modèle, sans citation" in label
+        assert "le texte dit :" not in label
+
+    async def test_an_all_capital_occurrence_is_neither_evidence_nor_refusal(self):
+        raw = "BRENNOT. " + DOC_SURNAME
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue municipale",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), raw)
+
+        assert state["players"][0]["named_offset"] == raw.find("Brennot")
+
+    async def test_the_whole_name_keeps_priority(self):
+        raw = "Camille A. Brennot a signé la pétition. Brennot a insisté."
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue municipale",
+                "stance": "for",
+            }
+        ]
+        _, state = await _read(_payload(players), raw)
+
+        assert state["players"][0]["named_offset"] == raw.find("Camille A. Brennot")
+
+    async def test_a_three_token_name_with_a_peer_sharing_its_surname_is_refused(self):
+        players = [
+            {
+                "name": "Camille A. Brennot",
+                "role": "élue municipale",
+                "stance": "against",
+            },
+            {"name": "Jules Brennot", "role": "rapporteur", "stance": "for"},
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert "named_offset" not in state["players"][0]
+        assert "named_offset" not in state["players"][1]
+
+    async def test_a_three_token_name_whose_surname_is_an_ordinary_word_is_not_read(
+        self,
+    ):
+        players = [
+            {
+                "name": "Camille A. Rivière",
+                "role": "élue municipale",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME_ORDINARY)
+
+        assert "named_offset" not in state["players"][0]
+
+
+class TestADescriptiveNameIsRefusedRatherThanRead:
+    """#3556 (c26, item 199) — the anti-pendulum guard: the surname try must
+    not read a descriptive label on its last word, even when the text spells
+    that word as a proper noun. A label carries a token that is not a
+    personal-name token — a lowercase function word, a lowercase word, a
+    leading article — and the shape guard refuses it before the proper-noun
+    guard runs. Each control is as unnamed here as on ``main``; the
+    leading-article control is the one the guard alone holds (all its tokens
+    are capitalised)."""
+
+    async def test_a_label_with_a_function_word_is_refused(self):
+        players = [
+            {
+                "name": "Auditoire de Brennot",
+                "role": "public de la séance",
+                "stance": "for",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+        player = state["players"][0]
+
+        assert "named_offset" not in player
+        label = _label_of(_format_strategic_block(state), "Auditoire de Brennot")
+        assert "le texte nomme ce joueur" not in label
+
+    async def test_a_label_with_a_lowercase_word_is_refused(self):
+        players = [
+            {
+                "name": "Comité des quartiers Brennot",
+                "role": "collectif",
+                "stance": "for",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert "named_offset" not in state["players"][0]
+
+    async def test_a_label_with_a_leading_article_is_refused(self):
+        """Every token is capitalised, so the shape guard alone holds the
+        refusal: the article opens the name, a label not a person."""
+        players = [{"name": "Les Réunis Brennot", "role": "collectif", "stance": "for"}]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert "named_offset" not in state["players"][0]
+
+    async def test_an_all_capital_label_is_decided_by_the_proper_noun_guard(self):
+        """Declared: an all-capital label passes the shape; the text's own
+        spelling of its last word decides it. The last word in lower case is
+        an ordinary word and stays unnamed."""
+        players = [
+            {
+                "name": "Brennot General Préfecture",
+                "role": "bureau",
+                "stance": "against",
+            }
+        ]
+        _, state = await _read(_payload(players), DOC_SURNAME)
+
+        assert "named_offset" not in state["players"][0]
+
+    def test_the_shape_guard_separates_personal_names_from_labels(self):
+        from argumentation_analysis.agents.core.context.strategist import (
+            _surname_form,
+        )
+
+        assert _surname_form("Camille A. Brennot") == "Brennot"
+        assert _surname_form("Camille Brennot") == "Brennot"
+        assert _surname_form("Auditoire de Brennot") is None
+        assert _surname_form("Comité des quartiers Brennot") is None
+        assert _surname_form("Les Réunis Brennot") is None
+        # An initial is a capital letter; a lowercase one is not.
+        assert _surname_form("Camille a. Brennot") is None

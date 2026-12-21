@@ -1,0 +1,36 @@
+{
+  "key": "fc04ac6734928998097b8e81f305a5190aaccab19edd4899986518cba5b07b9e",
+  "value": {
+    "id": "msg_011Ci3oUF2zxB9bZNVpVpEtR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : la prémisse affirme que la comparaison avec les autres pays européens (« tous les pays européens l'ont déjà faite ») relève d'un argument d'autorité qui ne tient pas compte de (passage tronqué). La conclusion affirme que les arguments avancés par le Premier ministre pour justifier la réforme des retraites ne sont pas valables. Verdict de structure : saut_logique. La conclusion généralise à l'ensemble des arguments du Premier ministre à partir d'une seule critique portant sur l'argument de comparaison européenne, donc elle ne découle pas de la prémisse. Score 0.0 : saut logique net.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350964,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 403,
+      "prompt_tokens": 460,
+      "total_tokens": 863,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

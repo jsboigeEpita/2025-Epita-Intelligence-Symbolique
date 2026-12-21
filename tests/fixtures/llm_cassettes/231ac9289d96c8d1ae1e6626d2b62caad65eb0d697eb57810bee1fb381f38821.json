@@ -1,0 +1,36 @@
+{
+  "key": "231ac9289d96c8d1ae1e6626d2b62caad65eb0d697eb57810bee1fb381f38821",
+  "value": {
+    "id": "msg_011Ci3oT4q4LRrVK8sMreTZ4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux obstacles sont localisés : (1) le terme spécialisé « sophisme naturaliste », emprunté à la philosophie, n'est ni défini ni expliqué pour le lecteur ; (2) l'anaphore « C'est un argument d'autorité qui ne tie… » est ambiguë quant à son référent. Le verdict d'opacité est résolvable_contexte : ces obstacles peuvent être levés par le contexte environnant, et le sens global de l'argument reste accessible, ce qui correspond à une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350948,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 397,
+      "prompt_tokens": 426,
+      "total_tokens": 823,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

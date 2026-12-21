@@ -1,0 +1,36 @@
+{
+  "key": "ffdd6f52bf217dcd6aaa4a6191a07b2686795b71e7341441d8886b8be22de131",
+  "value": {
+    "id": "msg_011Ci3p46eRMbMBc4yitSYKX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"L'option A (tournoi inter-villes avec buffet et prix pour 2000 euros) est justifiée, car elle augmentera la visibilité du club et recrutera de nouveaux membres.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351423,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 329,
+      "prompt_tokens": 538,
+      "total_tokens": 867,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

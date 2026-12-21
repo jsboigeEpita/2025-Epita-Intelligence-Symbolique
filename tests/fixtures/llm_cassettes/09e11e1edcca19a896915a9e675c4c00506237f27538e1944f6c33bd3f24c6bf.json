@@ -1,0 +1,36 @@
+{
+  "key": "09e11e1edcca19a896915a9e675c4c00506237f27538e1944f6c33bd3f24c6bf",
+  "value": {
+    "id": "msg_011Ci3op5GgU2Hi8hQ7BAfr7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option A (tournoi inter-villes avec buffet et prix, 2000 euros, visibilité du club) est énoncée deux fois dans l'argument : d'abord en ouverture, puis reprise en substance après « Trois options divergentes s'affrontent ». Le point 2 ne fait que citer cette même option, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351237,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1140,
+      "prompt_tokens": 695,
+      "total_tokens": 1835,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

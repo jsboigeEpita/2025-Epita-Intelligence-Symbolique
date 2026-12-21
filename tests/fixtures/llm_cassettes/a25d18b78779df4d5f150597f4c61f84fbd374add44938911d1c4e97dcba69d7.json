@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n[\n  {\"fallacy_name\": \"Argument d'autorité (appel à l'autorité)\", \"root_category\": \"Influence\", \"confidence\": 0.12, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé (formulation à connotation persuasive)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.1, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]\n```",
+      "content": "[\n  {\"fallacy_name\": \"Argument d'autorité (appel à l'autorité)\", \"root_category\": \"Influence\", \"confidence\": 0.3, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Affirmation sans preuve (insuffisance de preuves)\", \"root_category\": \"Insuffisance\", \"confidence\": 0.25, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé / exagération (« incontestable »)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.2, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Chkm1gfK6jNgMPf8HgjDC",
-        "created": 1796573227,
+        "id": "msg_011Ci3odRyKhbufevotqTVkW",
+        "created": 1797351092,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 413,
           "prompt_tokens_details": null,
-          "completion_tokens": 927,
+          "completion_tokens": 1055,
           "completion_tokens_details": null
         }
       }

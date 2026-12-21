@@ -1,0 +1,36 @@
+{
+  "key": "0a4b21ae84b6427f60829db9dfc05552fd8a3bb504dea6282b6a91d2817021b7",
+  "value": {
+    "id": "msg_011Ci3oTzRAy9s94Geh5VR9m",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : la projection budgétaire du ministre des finances, selon laquelle le déficit atteindra 2,3 % du PIB d'ici 2030, est fiable et sa conclusion sur le déficit est valide. Verdict d'engagement (étape 2) : engagement_réel, c'est-à-dire que la thèse adverse est réellement adressée et non seulement évoquée, ce qui satisfait le critère de réfutation constructive pleinement démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350961,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 445,
+      "prompt_tokens": 437,
+      "total_tokens": 882,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

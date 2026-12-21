@@ -1,0 +1,36 @@
+{
+  "key": "dce0faf43fd02846a6b0c49af3ba1825f43f15d255d4a43cd2134ba5b666ddbb",
+  "value": {
+    "id": "msg_011Ci3pYskqLNBvbjbASYExn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351814,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 421,
+      "prompt_tokens": 696,
+      "total_tokens": 1117,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

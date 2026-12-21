@@ -1,0 +1,36 @@
+{
+  "key": "0186ef7e855cd2e644fff208bf2bc9673a451f51dbe8fa6f34f0a52724e25373",
+  "value": {
+    "id": "msg_011Ci3ooakgsEfqn4CxzdHpf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux points distincts : (1) Option B, consacrer la totalité des 2000 € à du matériel pédagogique et des échiquiers neufs ; (2) Option C, format hybride avec 1000 € pour un tournoi réduit et 1000 € pour du matériel. Redondance localisée : l'achat de matériel apparaît dans les deux options, mais comme élément partiel dans C et comme affectation totale dans B. Cette reprise ne répète pas l'argument, elle sert à comparer les deux options. Aucune autre répétition n'est relevée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351228,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 760,
+      "prompt_tokens": 431,
+      "total_tokens": 1191,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "e7496fdf16f7575b2a8904583344dd8fcb79306119d7dc2a348daa4f191b2418",
+  "value": {
+    "id": "msg_011Ci3pP9NAAydJPWFoZaPhT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (les critiques ignorent les décennies de recherche clinique, donc leur critique est mal fondée) est reformulé mot pour mot dans la phrase « Ceux qui affirment que les vaccins sont dangereux ignorent les decades de recherche clinique », qui apparaît deux fois dans l'argument complet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351683,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 650,
+      "prompt_tokens": 712,
+      "total_tokens": 1362,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

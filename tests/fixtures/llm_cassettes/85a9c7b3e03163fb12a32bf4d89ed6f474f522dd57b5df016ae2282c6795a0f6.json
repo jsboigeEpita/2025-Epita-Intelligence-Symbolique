@@ -1,0 +1,36 @@
+{
+  "key": "85a9c7b3e03163fb12a32bf4d89ed6f474f522dd57b5df016ae2282c6795a0f6",
+  "value": {
+    "id": "msg_011Ci3oSYGXc3Z4WHUcmndK3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"La réforme des retraites est nécessaire.\", \"digressions\": \"La dernière phrase : « C'est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes. » Il s'agit d'une critique formulée de l'extérieur, qui ne soutient pas la thèse et n'en fait pas partie. La phrase répétée en citation ne constitue pas une digression, car elle reprend simplement la justification déjà présentée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350942,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 591,
+      "prompt_tokens": 427,
+      "total_tokens": 1018,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

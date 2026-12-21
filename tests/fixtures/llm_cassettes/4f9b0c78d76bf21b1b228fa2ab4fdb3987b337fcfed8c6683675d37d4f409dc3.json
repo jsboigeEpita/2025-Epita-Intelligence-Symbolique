@@ -1,0 +1,36 @@
+{
+  "key": "4f9b0c78d76bf21b1b228fa2ab4fdb3987b337fcfed8c6683675d37d4f409dc3",
+  "value": {
+    "id": "msg_011Ci3p3yUpGHJWLJUmSnRjB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : l'option A (tournoi inter-villes avec buffet et prix pour 2000 euros) est justifiée, car elle augmentera la visibilité du club et recrutera de nouveau. Digression localisée : l'option B (investir les 2000 euros en matériel pédagogique : échiquiers neufs, horloges, supports de cours, car les échiquiers actuels sont usés), présentée comme proposition alternative qui ne soutient pas la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351422,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 352,
+      "prompt_tokens": 483,
+      "total_tokens": 835,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

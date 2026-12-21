@@ -1,0 +1,36 @@
+{
+  "key": "a3f28c52e2569d8aa34feb85d13ae4bd7667acab6790cf5a83158fce803e307b",
+  "value": {
+    "id": "msg_011Ci3pTymbZdQ9ofMX4uXrN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Trois points: (1) dissuasion, la peine prévient les crimes les plus graves comme le meurtre de masse; (2) nécessité dans certains cas extrêmes; (3) objection des opposants sur le système judiciaire, tronquée. Redondance localisée entre 1 et 2: les deux justifient la peine pour les crimes les plus graves, sous deux angles (effet préventif et nécessité), ce qui reprend partiellement la même idée. Le point 3 n'est pas redondant mais est incomplet. Le verdict sémantique est retenu comme indice de chevauchement partiel, sans répétition massive.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 739,
+      "prompt_tokens": 439,
+      "total_tokens": 1178,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

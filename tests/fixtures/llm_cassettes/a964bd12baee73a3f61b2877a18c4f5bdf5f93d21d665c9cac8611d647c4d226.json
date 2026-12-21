@@ -1,0 +1,36 @@
+{
+  "key": "a964bd12baee73a3f61b2877a18c4f5bdf5f93d21d665c9cac8611d647c4d226",
+  "value": {
+    "id": "msg_011Ci3p57V3sXa5BDHYcwD3V",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (l'option C est un compromis équilibré entre visibilité et pédagogie) est repris en substance par la fin de l'argument (« format hybride ... équilibre entre visibilité et pédagogie »), sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351438,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 568,
+      "prompt_tokens": 679,
+      "total_tokens": 1247,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

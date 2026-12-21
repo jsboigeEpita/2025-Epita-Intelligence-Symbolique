@@ -1,0 +1,36 @@
+{
+  "key": "f4e160b66e7c1276de4b85e456048711b8ea4174f399f645c3df63341a6baf90",
+  "value": {
+    "id": "msg_011Ci3ouHM6pekVoDF2sgdbb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les prémisses décrivent le vieillissement du fonds actuel et le nombre élevé de jeunes lecteurs, mais elles ne établissent ni que le fonds jeunesse est précisément ce qui vieillit, ni que cette option l'emporte sur l'option B (fracture numérique) en termes de priorité, si bien que la conclusion de priorité ne découle pas des prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351305,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 578,
+      "prompt_tokens": 729,
+      "total_tokens": 1307,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

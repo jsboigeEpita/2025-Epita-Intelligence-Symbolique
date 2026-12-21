@@ -1,0 +1,36 @@
+{
+  "key": "1b21cbbefa8969481487bd4e909d90f3ccd0559f320dd79d18f7c60354f1828f",
+  "value": {
+    "id": "msg_011Ci3pZNkMZWUrhzBHSgQYk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Le changement climatique est un fait scientifique établi, étayé par les mesures de température et les modèles. Les mesures de température globale mont[ent]... » (texte tronqué) ; conclusion = « La crise climatique est réelle. » Verdict de structure : progression_logique. La conclusion découle des prémisses par une inférence explicite : un phénomène établi scientifiquement, appuyé sur des mesures et des modèles, entraîne que la crise climatique est réelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351821,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 559,
+      "prompt_tokens": 421,
+      "total_tokens": 980,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

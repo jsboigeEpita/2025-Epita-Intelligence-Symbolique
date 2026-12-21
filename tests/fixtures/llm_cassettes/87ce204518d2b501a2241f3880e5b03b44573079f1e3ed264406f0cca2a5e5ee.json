@@ -1,0 +1,36 @@
+{
+  "key": "87ce204518d2b501a2241f3880e5b03b44573079f1e3ed264406f0cca2a5e5ee",
+  "value": {
+    "id": "msg_011Ci3ocex9EHqHP55hCXGom",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le soleil brille (observation sur l'astre), (2) il fait beau (appréciation météorologique). Le second découle en partie du premier, mais il ne le répète pas en substance. Aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351079,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 396,
+      "prompt_tokens": 359,
+      "total_tokens": 755,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "4ee9849dafdea742613fb313a63279d0ebcb985ab52fbd14437b8881444553de",
+  "value": {
+    "id": "msg_011Ci3pS49xpTmfzgAth7NnS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine de mort prévient (dissuade) les crimes les plus graves, comme le meurtre de masse.\", \"digressions\": \"Les opposants argumentent que le système judiciaire peut se tromper, mais les avancées en ADN réduisent considérablement ce risque. (Cette phrase traite des erreurs judiciaires, non de l'effet dissuasif, et ne sert pas directement la thèse.)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351723,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 727,
+      "prompt_tokens": 448,
+      "total_tokens": 1175,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

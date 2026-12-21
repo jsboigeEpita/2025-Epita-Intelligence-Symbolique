@@ -1,0 +1,36 @@
+{
+  "key": "94ce36ef01f9cd39c4f8fc8a8b913d8c181398330ad8b028937cf08c13870b4b",
+  "value": {
+    "id": "msg_011Ci3oVY5hp6oyaSEh9STEG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'opposition n'a proposé ni de supprimer les retraites, ni seulement de les réformer autrement (position de l'opposition).\\n2. L'opposition dénonce une caricature ou un homme de paille de sa position.\\n3. Le ministre des finances annonce que le déficit atteindra 2,3 % du PIB d'ici 2030.\\n4. Cette projection de déficit repose sur des hypothèses de croissance optimistes (1,8 % par an).\\n5. L'argument « pensez à vos enfants » est un appel à l'émotion.\\n6. Cet appel à l'émotion détourne le débat des questions techniques de financement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350985,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1002,
+      "prompt_tokens": 516,
+      "total_tokens": 1518,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

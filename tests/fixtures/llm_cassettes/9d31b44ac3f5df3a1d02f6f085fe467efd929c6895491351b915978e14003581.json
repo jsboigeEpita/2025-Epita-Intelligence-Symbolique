@@ -3,16 +3,16 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test4)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque du domaine\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une affirmation universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). L'en-tête « Test mémoire numéro 4 » désigne un test particulier, représenté par la constante test4 avec le prédicat Test(test4). Si cet en-tête est seulement un titre et non une assertion sur le monde, la seconde formule peut être omise. Les accents ont été retirés des identifiants (Important au lieu de Importé) pour rester compatibles avec la syntaxe ASCII de TweetyProject.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test4)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un test quelconque (domaine : objets)\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test, alors X est important, d'où forall X: (Test(X) => Important(X)). Le titre « Test mémoire numéro 4 » désigne un objet particulier, qu'on note par la constante test4. Comme cet objet est un test, on ajoute Test(test4). Le prédicat Important est appliqué à test4 par la première formule, ce qui permet de conclure Important(test4). Hypothèse : « Test mémoire numéro 4 » est interprété comme un test désigné, et non comme un simple titre. Si ce n'est pas le cas, la formule Test(test4) peut être retirée.\"\n}\n```",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011ChkmWYwXVoeRcd8JzssCB",
-        "created": 1796573618,
+        "id": "msg_011Ci3p13hETT9NwoVU4wsks",
+        "created": 1797351384,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 778,
+          "completion_tokens": 769,
           "completion_tokens_details": null
         }
       }

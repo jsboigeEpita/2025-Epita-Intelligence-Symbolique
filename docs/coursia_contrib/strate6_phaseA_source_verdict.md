@@ -10,6 +10,43 @@ independent falsifiability substrates required by contract
 **Sub-traitant TPM-1/2**: [`scripts/extract_belief_trajectories.py`](../../scripts/extract_belief_trajectories.py)
 (Track TPM-1 #1489, TPM-2 #1491).
 
+> ## Status 2026-12-19 — the paid record run was made: candidate #2 separates no pair, for a structural reason
+>
+> Record run (#1506, coordinator R1293) on `main` `367d26cbf`:
+> `scripts/coursia_strate6_phaseA_grounding.py --corpus ALL --max-wall-seconds 900 --timeout-seconds 2400`,
+> `LLM_CACHE_MODE=record`, Haiku on the Anthropic route.
+> 1,736 model calls, 2.74 M prompt and 1.34 M completion tokens (read from the
+> recorded cache), about 0.94 $, 68 minutes.
+>
+> | Corpus | Trajectories | Observations | States | SCC | λ₂ | Gap | σ | Stationary π |
+> |---|---|---|---|---|---|---|---|---|
+> | A | 3 | 30 | 6 | 3 | 0.667 | 0.333 | 0 | (0, 0, 1/9, 1/9, 1/9, 2/3) |
+> | B | 4 | 32 | 6 | 3 | 0.700 | 0.300 | 0 | (0, 0, 1/9, 1/9, 1/9, 2/3) |
+> | C | 3 | 30 | 6 | 3 | 0.667 | 0.333 | 0 | (0, 0, 1/9, 1/9, 1/9, 2/3) |
+>
+> The record run gives the state space the information it lacked on 23/10:
+> arguments, counter-arguments and beliefs now move. Fallacies stay at 0 on all
+> three corpora: this workflow records none. **It still separates no pair.**
+> - The three corpora reach the same recurrent class with the same stationary
+>   distribution.
+> - σ = 0 is the trivial reversibility of that class.
+> - The gap differs on corpus B only (0.30 against 0.33), on 3 to 4 trajectories.
+>
+> **The reason is structural, not budgetary.** An observation is taken after
+> each phase of the workflow (`checkpoint_callback` of `run_unified_analysis`).
+> So the time axis of a trajectory is the order of the analysis, not the order
+> of the discourse. The matrix therefore measures the workflow's phase schedule.
+> Its count coordinates reach the same maxima on all three corpora (10
+> counter-arguments, 16 beliefs). Two corpora run through the same workflow give
+> nearly the same matrix, whatever they say.
+>
+> **Decision: candidate #2 is not proposed, now on a measurement rather than
+> for lack of one.** A belief-state matrix could serve
+> [`jsboige/CoursIA#7291`](https://github.com/jsboige/CoursIA/issues/7291) only
+> on a time axis the discourse owns: the belief state after each unit or turn,
+> in text order. That is a different extractor, not a re-run of this one. The
+> sections below keep the earlier statuses as written.
+>
 > ## Status 2026-10-23 — candidate #2 is NOT proposed, and this page says why
 >
 > The re-run the R1105 audit asked for was executed on `main` under the

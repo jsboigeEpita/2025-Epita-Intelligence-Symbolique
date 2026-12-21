@@ -5151,6 +5151,25 @@ def _generate_hypotheses(
     return hypotheses[:4]
 
 
+def _summarize_neural_finish_reasons(
+    events: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Count service attempts and returned choice reasons separately, by phase."""
+    phases: dict[str, Any] = {}
+    for event in events:
+        phase = event["phase"]
+        bucket = phases.setdefault(
+            phase, {"attempts": 0, "statuses": {}, "reasons": {}}
+        )
+        bucket["attempts"] += 1
+        status = event["status"]
+        bucket["statuses"][status] = bucket["statuses"].get(status, 0) + 1
+        for reason in event.get("finish_reasons", []):
+            key = reason if reason is not None else "unknown"
+            bucket["reasons"][key] = bucket["reasons"].get(key, 0) + 1
+    return phases
+
+
 async def _invoke_camembert_fallacy(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -5180,6 +5199,7 @@ async def _invoke_camembert_fallacy(
             "total_fallacies": 0,
         }
 
+    plugin = None
     try:
         from argumentation_analysis.core.utils.network_utils import (
             build_async_openai_client,
@@ -5312,6 +5332,10 @@ async def _invoke_camembert_fallacy(
                 f"self-hosted LLM fallacy analysis failed: {plugin_error}"
             )
             _ret["error"] = plugin_error
+        events = getattr(plugin, "finish_reason_events", [])
+        if isinstance(events, list):
+            _ret["finish_reason_events"] = events
+            _ret["finish_reason_counts"] = _summarize_neural_finish_reasons(events)
         if _strat_ids_cam:
             _ret["strategic_objective_ids"] = _strat_ids_cam
         return _ret
@@ -5323,6 +5347,8 @@ async def _invoke_camembert_fallacy(
             endpoint,
             e,
         )
+        recorded = getattr(plugin, "finish_reason_events", None)
+        recorded = recorded if isinstance(recorded, list) else []
         return {
             "detected_fallacies": {},
             "arguments": {},
@@ -5342,6 +5368,8 @@ async def _invoke_camembert_fallacy(
             "explanation": f"Self-hosted LLM unavailable: {e}",
             "total_fallacies": 0,
             "error": str(e),
+            "finish_reason_events": recorded,
+            "finish_reason_counts": _summarize_neural_finish_reasons(recorded),
         }
 
 
@@ -5731,7 +5759,9 @@ async def _verify_corpus_matches(
     The candidates are the reader's — ranked chunks, offsets only. What the
     stage compares them to is the first reading's thesis, never the
     strategist's objective: the query keeps its own form (``interests``
-    first), the verifier receives the thesis alone. An empty thesis makes
+    first if present), the verifier receives the thesis alone. In a fresh
+    spectacular panel workflow indexing precedes the strategist, so the query
+    normally falls back to the thesis. An empty thesis makes
     every candidate ``no_thesis`` — nothing is read and nothing is called,
     because an objective is not checkable as a thesis.
 
@@ -5897,7 +5927,9 @@ async def _corpus_second_reader(
     # cycle with the same vectors.
     kb = [e for e in kb if e.doc_id not in exclude]
     try:
-        answer = await asyncio.to_thread(sr.query_corpus_for_claim, claim, kb, route)
+        answer = await asyncio.to_thread(
+            sr.query_corpus_for_claim, claim, kb, route, top_k=10
+        )
     except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
         logger.warning("corpus reader: embedding failed: %s", exc)
         return {
@@ -5946,7 +5978,7 @@ async def _invoke_semantic_index(
     phase records which source answered.
 
     #3900 — the precision stage adds model calls per corpus candidate (at
-    most ``DEFAULT_TOP_K`` per document, through the chat route and its
+    most ten per document, through the chat route and its
     runaway guard): one per draw, ``VERIFIER_DRAWS`` draws, since a single
     draw does not decide (measured dispersion). It is the price of « la
     même thèse figure déjà dans un autre document »: without it a score
@@ -13337,16 +13369,20 @@ async def _fol_entailment_inferences(
                 untranslated += 1
                 continue
             try:
-                meta = FOLLogicAgent.extract_fol_metadata(premise_formulas)
+                # Declare symbols used by either side, but never assert the
+                # conclusion as a premise: doing so would make entailment trivial.
+                meta = FOLLogicAgent.extract_fol_metadata(
+                    premise_formulas + [conclusion_formulas[0]]
+                )
                 kb_text = "\n".join(
                     str(line)
                     for line in list(meta["signature_lines"])
                     + [""]
-                    + list(meta["formulas"])
+                    + list(meta["formulas"][: len(premise_formulas)])
                 )
-                # #2468: the renaming is the renamer's own — the query reads the
-                # maps where they are produced, never re-implemented here.
-                query = FOLLogicAgent.rename_fol_query(conclusion_formulas[0], meta)
+                # Read the same single-pass renaming as the premises; the
+                # final formula is the query, not an asserted KB formula.
+                query = meta["formulas"][-1]
             except Exception as signature_err:
                 signature_errors += 1
                 logger.warning(
