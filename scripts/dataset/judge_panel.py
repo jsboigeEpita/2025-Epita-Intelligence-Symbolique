@@ -1472,28 +1472,79 @@ async def call_judge_batch(
 #: with no seat).
 CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
 CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
+#: The header that names the workspace a call belongs to. The hub's usage
+#: registry showed the workspace empty while the seat alone was named
+#: (reported by the claudish lane, measured on 19/12).
+CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
+CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
+#: The header that asks the claudish hub to serve a call by the requested
+#: model or refuse it at once, with the nominal's own status (claudish #1839).
+#: A strict judge refuses any record another model served (#3887); without
+#: the header, the hub's failover still runs the substitute to the end. On
+#: 21/12, 9 of 10 g5 calls were answered by another model, about 6 minutes
+#: each, and all 9 were refused. A hub that does not know the header ignores
+#: it, so the request is otherwise unchanged.
+CLAUDISH_NO_FAILOVER_HEADER = "x-claudish-no-failover"
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-def sidecar_headers(base_url: str) -> Dict[str, str]:
-    """Name the seat to the loopback sidecar, and to nothing else.
-
-    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
-    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). A route that
-    is not loopback is a provider's, and gets no header: a third party has no
-    use for the seat's name.
-    """
+def _is_loopback(base_url: str) -> bool:
+    """``True`` when the route's host is the seat's own sidecar."""
     from urllib.parse import urlsplit
 
     host = (urlsplit(base_url or "").hostname or "").lower()
-    if host not in _LOOPBACK_HOSTS:
-        return {}
+    return host in _LOOPBACK_HOSTS
+
+
+def sidecar_headers(base_url: str) -> Dict[str, str]:
+    """Name the seat and its workspace to the loopback sidecar, to nothing else.
+
+    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
+    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). The workspace
+    is ``CLAUDISH_WORKSPACE_ID`` when set, otherwise the name of the root
+    directory of the checkout this module lives in. A route that is not
+    loopback is a provider's, and gets no header: a third party has no use
+    for either name.
+    """
     import socket
 
+    if not _is_loopback(base_url):
+        return {}
     machine = (
         (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
     ).lower()
-    return {CLAUDISH_MACHINE_HEADER: machine} if machine else {}
+    declared = (os.environ.get(CLAUDISH_WORKSPACE_ENV) or "").strip()
+    workspace = declared or Path(__file__).resolve().parents[2].name
+    headers: Dict[str, str] = {}
+    if machine:
+        headers[CLAUDISH_MACHINE_HEADER] = machine
+    if workspace:
+        headers[CLAUDISH_WORKSPACE_HEADER] = workspace
+    return headers
+
+
+#: The marker that ends a judge prompt: everything after its LAST occurrence
+#: is the source document (``build_judge_prompt``).
+_DOCUMENT_MARKER = "\n## Document\n"
+
+
+def judge_session_id(prompt: str) -> str:
+    """A stable and opaque session id for one judge prompt.
+
+    The claudish hub keeps a request's prompt-cache affinity for the backend
+    only when the request carries a session id. Reported by the claudish
+    lane, measured on 19/12: the panel's judge sent 600 requests in the day
+    through the seat's loopback sidecar, 11.0 M input tokens were read
+    uncached, and cache reads stood at 18 %.
+
+    The id derives from the document block of the prompt — the text after
+    the LAST ``\\n## Document\\n``, as ``build_judge_prompt`` writes it; the
+    whole prompt when the marker is absent — so every call on one source
+    document shares one id, whatever the two texts it compares. The document
+    itself never leaves the process in it: 16 hex digits of its SHA-256.
+    """
+    block = prompt.rsplit(_DOCUMENT_MARKER, 1)[-1]
+    return "judge-" + hashlib.sha256(block.encode("utf-8")).hexdigest()[:16]
 
 
 #: #3942 — the header in which the claudish route names the model that served.
@@ -1709,6 +1760,10 @@ async def call_judge(
     Anthropic's native ``/messages`` and the OpenAI-compatible
     ``/chat/completions`` return their text and their token counts under
     different names; both are normalised here so the table has one shape.
+
+    On the sidecar route alone, the OpenAI-compatible wire also carries a
+    session id (``judge_session_id``) for the hub's cache affinity. It is
+    transport: the judge reads the same prompt on every route.
     """
     import httpx
 
@@ -1726,9 +1781,24 @@ async def call_judge(
             "messages": [{"role": "user", "content": prompt}],
             "max_completion_tokens": judge_budget(endpoint),
         }
+        # Cache affinity on the sidecar route: the hub forwards it to the
+        # backend only when the request carries a session id, and reads it in
+        # Claude Code's form — a JSON STRING under ``metadata.user_id`` (a
+        # bare string is ignored). It is set before the stream branch, so a
+        # streamed call carries it too. Any other route sends today's bytes:
+        # the judge's input is not touched here.
+        if _is_loopback(endpoint.get("base_url") or ""):
+            payload["metadata"] = {
+                "user_id": json.dumps({"session_id": judge_session_id(prompt)})
+            }
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
     headers.update(sidecar_headers(endpoint.get("base_url") or ""))
+    # claudish #1839 — a strict judge asks the sidecar for no substitute. The
+    # flag rides on the endpoint (``no_failover``), and a provider route never
+    # gets the header, as it gets no seat name.
+    if endpoint.get("no_failover") and _is_loopback(endpoint.get("base_url") or ""):
+        headers[CLAUDISH_NO_FAILOVER_HEADER] = "1"
     # #3423 — the sampling temperature rides on the endpoint. ``None`` leaves
     # the provider's default, which is what every pass before #3423 ran on.
     if endpoint.get("temperature") is not None:
@@ -4359,6 +4429,9 @@ async def run(
         "temperature": args.judge_temperature,
         "max_tokens": args.judge_max_tokens,
         "stream": bool(args.judge_stream),
+        # claudish #1839 — a strict judge refuses any substitute, so it asks
+        # the hub for none. Derived from ``strict``, already in the identity.
+        "no_failover": bool(args.strict_judge),
     }
     if args.judge_stream and (batch_route or endpoint["family"] == "anthropic"):
         # #3942 — the stream reader folds the OpenAI-compatible wire only.

@@ -57,6 +57,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_ALL,
     COVER_NONE,
@@ -77,6 +78,7 @@ from .arena_record import (  # #3073: shared arena record with act1
     ArenaRecord,
     build_arena_record,
     format_arena_line,
+    is_fiction_arena,
 )
 from .speaker_record import (  # #3082: shared speaker record with act1/act2
     SpeakerRecord,
@@ -155,6 +157,7 @@ from .global_projection import (
     project_global_findings,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .act_refusal import is_act_refusal
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
@@ -4711,7 +4714,15 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[DIMENSIONS NON ÉVALUÉES — à dire, jamais à taire]\n{absence_block}\n\n"
         f"{what_next_block}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
-        f"{consigne_virtue}"
+        "- Présente les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        + (
+            "- Analyse les gestes argumentatifs des personnages comme écriture "
+            "dramatique, sans les attribuer à l'auteur.\n"
+            if is_fiction_arena(evidence.arena)
+            else ""
+        )
+        + f"{consigne_virtue}"
         "- Rédige 3 paragraphes thématiques (un par battement), en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
@@ -4833,13 +4844,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  par contraste »), sans citer le texte à l'appui et sans le\n"
         "  présenter comme une extraction. Une ligne « aucune tache aveugle\n"
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
-        "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
-        "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
-        "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
-        "  revendications citées ici n'en portent pas la trace nette »),\n"
-        "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
-        "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
-        "  dans le texte.\n"
+        f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
         "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
@@ -5688,6 +5693,22 @@ async def build_act3_conclusion(
                 **({cut_code("act3_conclusion"): outcome.cut} if outcome.cut else {}),
             },
         )
+    # Share the existing bounded writer retry with an explicit refusal.
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
+        retry = await weave_act3_conclusion_retry(evidence, llm_callable, [])
+        if not retry.narrative or is_act_refusal(retry.narrative):
+            detail = (
+                retry.failure if not retry.narrative else "second refus du rédacteur"
+            )
+            return Act3Result(
+                narrative="",
+                status="refused",
+                degraded={
+                    "act3_conclusion": f"Conclusion refusée par le rédacteur ; relance : {detail}."
+                },
+            )
+        outcome = retry
     # #3658 item 46a — the cut of the draft the READER receives, tracked
     # through the retry exactly as Act II does (a replaced draft's cut is not
     # the reader's, an unkept retry's cut changes nothing).
@@ -5713,6 +5734,7 @@ async def build_act3_conclusion(
     # the retained draft's counts.
     _retry_motif = ""
     _virtue_retry_motif = ""
+    _retry_refused = False
     _first_superlative = _dressed.superlative_sentences
     _first_virtue = _dressed.virtue_sentences
     # #3393 (item 7) — the letters ride the SAME bounded call as the two
@@ -5720,7 +5742,9 @@ async def build_act3_conclusion(
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
     _first_letters = _dressed.letter_sentences
-    if _dressed.superlative_note or _dressed.virtue_note or _first_letters:
+    if not refusal_retry_used and (
+        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+    ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
             flatten_unit_scores,
@@ -5743,7 +5767,7 @@ async def build_act3_conclusion(
             ),
             letter_flagged=_first_letters,
         )
-        if _retry.narrative:
+        if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
             _before_total = (
                 len(_first_superlative)
@@ -5772,13 +5796,15 @@ async def build_act3_conclusion(
                     "Acte III", len(_first_virtue), len(_dressed.virtue_sentences)
                 )
         else:
+            _retry_refused = bool(_retry.narrative)
+            retry_failure = "refus du rédacteur" if _retry_refused else _retry.failure
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
-                    "Acte III", len(_first_superlative), failure=_retry.failure
+                    "Acte III", len(_first_superlative), failure=retry_failure
                 )
             if _first_virtue:
                 _virtue_retry_motif = virtue_localisation_retry_motif(
-                    "Acte III", len(_first_virtue), failure=_retry.failure
+                    "Acte III", len(_first_virtue), failure=retry_failure
                 )
         logger.info(
             "Acte III bounded writer retry (#3343/#3358): %s | %s | lettres: %d | "
@@ -5911,6 +5937,10 @@ async def build_act3_conclusion(
     # fabrication notes (#2046), never a reader note.
     if _retry_motif:
         degraded["act3_superlative_retry"] = _retry_motif
+    if _retry_refused:
+        degraded["act3_retry_refused"] = (
+            "La relance du rédacteur a refusé ; le premier texte est conservé."
+        )
     # #3358 — the unbacked-localisation read of the retained draft (the
     # reader sees the sentence; the report says the localisation has no
     # measured unit at its back — the same contract as the whole-scope
