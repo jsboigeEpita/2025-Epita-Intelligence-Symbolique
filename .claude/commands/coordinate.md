@@ -303,7 +303,10 @@ g5 porte `serial` (une passe à la fois : le hub refuse les appels simultanés, 
 la première série de refus 1302 ou au mur « 5 hour ».
 g5 porte aussi `stream` (#3942) : le relais du sidecar abandonne les en-têtes d'une réponse non
 streamée à 360 s. Avant une passe g5, un appel streamé d'un mot : servi par autre chose que
-`glm-5.4`, le plan est épuisé et la passe attend.
+`glm-5.4`, le plan est épuisé et la passe attend. L'appel est
+`scripts/panel/judge_route_probe.py --judge "<spec de la passe>"`, entre deux passes et jamais
+à côté d'une passe. Exit 3 = réponse coupée au plafond avant tout texte : c'est le budget de
+la sonde, pas la route. Du 16/12 au 20/12, une sonde à 16 tokens a fait lire « g5 en panne ».
 
 ## Phase 5b — Auditer la distillation CoursIA
 

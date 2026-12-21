@@ -135,7 +135,17 @@ after 360 s (600 s at most, by design). A g5 judgement takes longer: on 08/12,
 `timeout` bounds the whole call. A streamed answer carries no failover notice:
 the chunks' `model` and the `x-claudish-served-model` header are what the
 strict rule reads. Before a g5 pass, send one one-word streamed call: if it is
-not served by `glm-5.4`, the plan is exhausted and the pass waits.
+not served by `glm-5.4`, the plan is exhausted and the pass waits. The call is
+`scripts/panel/judge_route_probe.py --judge "<the pass's spec>"`, run between
+passes and never beside one (the hub refuses concurrent calls). It sends the
+pass's own request: route, output budget, stream flag and timeout, through
+`call_judge`, with a one-word prompt. Exit 0 = served by the requested model,
+2 = the pass waits (refused, 1302, the « 5 hour » wall, another model), 3 =
+the answer was cut at the output cap before any text. 3 is a verdict on the
+probe, not on the route: from 16/12 to 20/12 an ad hoc probe asked for 16
+tokens, `glm-5.4` spent them reasoning, and its empty text was read as « g5
+is down ». With the budget raised, the same route answered « ok »,
+`finish_reason: stop`, in 2.8 s.
 
 A third family, `mf` = `mmc@MiniMax-M3.1-Flash`, was added on 10/12 (user
 decision A9 (b), #3965): GLM stays the planned second family as soon as it
