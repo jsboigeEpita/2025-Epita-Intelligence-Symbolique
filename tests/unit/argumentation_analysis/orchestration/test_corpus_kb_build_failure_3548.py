@@ -34,6 +34,7 @@ from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.evaluation.opaque_id import opaque_id
 from argumentation_analysis.services import semantic_retrieval as sr
 
+
 async def test_corpus_build_does_not_block_the_event_loop(monkeypatch):
     """A synchronous embedding delay must not prevent a concurrent tick."""
     import asyncio
@@ -62,6 +63,40 @@ async def test_corpus_build_does_not_block_the_event_loop(monkeypatch):
         await asyncio.sleep(0.01)
     assert started.is_set() and not finished.is_set(), "build blocked the loop"
     assert (await task)["status"] == "skipped: no_corpus"
+
+
+async def test_simultaneous_readers_build_corpus_only_once(monkeypatch):
+    import asyncio
+    import time
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    calls = []
+    monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "synthetic")
+    monkeypatch.setattr(ic, "_analysed_document_ids", lambda _: {"synthetic"})
+    monkeypatch.setattr(sr, "corpus_claim_from_state", lambda _: ("claim", ""))
+    monkeypatch.setattr(sr, "corpus_thesis_from_state", lambda _: ("thesis", ""))
+    monkeypatch.setattr(ic, "_load_corpus_definitions", lambda *_: [])
+
+    def slow_build(entries, route):
+        calls.append(1)
+        time.sleep(0.2)
+        return [SimpleNamespace(doc_id="other")], ""
+
+    monkeypatch.setattr(sr, "build_corpus_kb", slow_build)
+    monkeypatch.setattr(
+        sr,
+        "query_corpus_for_claim",
+        lambda *a, **k: {"matches": [], "threshold": 0, "chunks": 1},
+    )
+    monkeypatch.setattr(ic, "_verify_corpus_matches", AsyncMock(return_value=[]))
+    route = SimpleNamespace(base_url="synthetic", model="test", source="test")
+    results = await asyncio.gather(
+        ic._corpus_second_reader(None, {}, route),
+        ic._corpus_second_reader(None, {}, route),
+    )
+    assert len(calls) == 1
+    assert all(result["corpus_chunks"] == 1 for result in results)
 
 
 _DIM = 96
