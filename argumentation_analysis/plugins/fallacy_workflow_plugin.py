@@ -805,6 +805,8 @@ class FallacyWorkflowPlugin:
         self.llm_service = llm_service
         self.logger = logger or logging.getLogger(__name__)
         self.language = "fr"
+        # One entry per service attempt, including failed cap-spelling retries.
+        self.finish_reason_events: List[Dict[str, Any]] = []
 
         # #2850 lot 7 — the shared state the reading windows record into
         # (#1737 table → reading_record → the acts). Only the DOCUMENT-path
@@ -1094,8 +1096,31 @@ class FallacyWorkflowPlugin:
         refusal this workflow cannot answer, travels to the caller's own
         handler unchanged.
         """
+
+        async def observed_call(pinned: Any) -> Any:
+            try:
+                response = await call(pinned)
+            except asyncio.CancelledError:
+                self.finish_reason_events.append(
+                    {"phase": label, "status": "cancelled"}
+                )
+                raise
+            except Exception:
+                self.finish_reason_events.append({"phase": label, "status": "error"})
+                raise
+            messages = response if isinstance(response, list) else [response]
+            reasons = []
+            for message in messages:
+                reason = getattr(message, "finish_reason", None)
+                reason = getattr(reason, "value", reason)
+                reasons.append(reason if isinstance(reason, str) and reason else None)
+            self.finish_reason_events.append(
+                {"phase": label, "status": "response", "finish_reasons": reasons}
+            )
+            return response
+
         return await call_with_cap_refusal(
-            call,
+            observed_call,
             settings,
             label=label,
             logger=self.logger,
