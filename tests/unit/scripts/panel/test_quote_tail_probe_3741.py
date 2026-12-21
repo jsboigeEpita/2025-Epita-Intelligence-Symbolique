@@ -13,6 +13,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     require_recorded_units,
     resolve_selected_inputs,
     select_units,
+    select_panel_inputs,
     watched_spec,
 )
 
@@ -88,6 +89,35 @@ def test_selects_long_run_and_deduplicates_watched_unit():
     state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["unit1"]
     with pytest.raises(SelectionError, match="not in the recorded walk"):
         select_units(state, "watched")
+
+
+def test_panel_selection_binds_watched_finding_to_its_document(monkeypatch):
+    states = {
+        "doc_A": {"identified_arguments": {}, "identified_fallacies": {}},
+        "doc_B": {
+            "identified_arguments": {"b": "synthetic input"},
+            "identified_fallacies": {"fallacy_2": {"target_argument_id": "b"}},
+            "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["b"]}},
+        },
+    }
+    monkeypatch.setattr(
+        _common,
+        "resolve_population",
+        lambda _: (
+            [SimpleNamespace(unit_id="b", text="synthetic input")],
+            _common.POPULATION_PRODUCTION,
+        ),
+    )
+    assert select_panel_inputs(states, {"doc_B": "fallacy_2"}) == {
+        "doc_A": {},
+        "doc_B": {"b": "synthetic input"},
+    }
+    with pytest.raises(SelectionError, match="finding is missing"):
+        select_panel_inputs(states, {"doc_A": "fallacy_2"})
+    with pytest.raises(SelectionError, match="document absent"):
+        select_panel_inputs(states, {"doc_C": "fallacy_2"})
+    with pytest.raises(SelectionError, match="empty comparison"):
+        select_panel_inputs({"doc_A": states["doc_A"]}, {})
 
 
 def test_short_overlap_is_not_selected():

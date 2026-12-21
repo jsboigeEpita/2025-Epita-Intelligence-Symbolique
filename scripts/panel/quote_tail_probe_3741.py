@@ -97,6 +97,28 @@ def select_units(
     return selected
 
 
+def select_panel_inputs(
+    states: Dict[str, Dict[str, Any]], watched: Dict[str, str]
+) -> Dict[str, Dict[str, str]]:
+    """Resolve each document's selection, refusing unused watched findings.
+
+    Keys are opaque panel labels. Returned unit texts are private: callers must
+    never put them in a report or a tracked artifact.
+    """
+    if not states:
+        raise SelectionError("empty panel")
+    if not set(watched).issubset(states):
+        raise SelectionError("watched document absent from panel")
+    result = {}
+    for label, state in states.items():
+        if not re.fullmatch(r"doc_[A-Z]", label):
+            raise SelectionError("invalid panel label")
+        result[label] = resolve_selected_inputs(state, watched.get(label))
+    if not any(result.values()):
+        raise SelectionError("empty comparison population")
+    return result
+
+
 def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
     """Measure a reply without returning either the quotation or the reply.
 
