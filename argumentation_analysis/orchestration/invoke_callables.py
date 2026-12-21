@@ -5159,7 +5159,7 @@ def _summarize_neural_finish_reasons(
     for event in events:
         phase = event["phase"]
         bucket = phases.setdefault(
-            phase, {"attempts": 0, "statuses": {}, "reasons": {}}
+            phase, {"attempts": 0, "statuses": {}, "reasons": {}, "models": {}}
         )
         bucket["attempts"] += 1
         status = event["status"]
@@ -5167,6 +5167,9 @@ def _summarize_neural_finish_reasons(
         for reason in event.get("finish_reasons", []):
             key = reason if reason is not None else "unknown"
             bucket["reasons"][key] = bucket["reasons"].get(key, 0) + 1
+        for model in event.get("served_models", []):
+            key = model if model is not None else "unknown"
+            bucket["models"][key] = bucket["models"].get(key, 0) + 1
     return phases
 
 
@@ -5336,6 +5339,16 @@ async def _invoke_camembert_fallacy(
         if isinstance(events, list):
             _ret["finish_reason_events"] = events
             _ret["finish_reason_counts"] = _summarize_neural_finish_reasons(events)
+            served = sorted(
+                {
+                    model
+                    for event in events
+                    for model in event.get("served_models", [])
+                    if model
+                }
+            )
+            if any(model != model_id for model in served):
+                _ret["explanation"] += f"; served by {', '.join(served)}"
         if _strat_ids_cam:
             _ret["strategic_objective_ids"] = _strat_ids_cam
         return _ret
@@ -11341,9 +11354,7 @@ def formal_priority_from_env(env_var: str = FORMAL_PRIORITY_ENV_VAR) -> str:
     resolved arm from the state (``formal_priority_armed``), never the
     environment mid-phase.
     """
-    return parse_formal_priority_value(
-        os.environ.get(env_var, ""), env_var=env_var
-    )
+    return parse_formal_priority_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
 def _extract_arguments_for_parallel(

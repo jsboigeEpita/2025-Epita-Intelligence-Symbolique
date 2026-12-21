@@ -1110,12 +1110,21 @@ class FallacyWorkflowPlugin:
                 raise
             messages = response if isinstance(response, list) else [response]
             reasons = []
+            models = []
             for message in messages:
                 reason = getattr(message, "finish_reason", None)
                 reason = getattr(reason, "value", reason)
                 reasons.append(reason if isinstance(reason, str) and reason else None)
+                inner = getattr(message, "inner_content", None)
+                model = getattr(inner, "model", None)
+                models.append(model if isinstance(model, str) and model else None)
             self.finish_reason_events.append(
-                {"phase": label, "status": "response", "finish_reasons": reasons}
+                {
+                    "phase": label,
+                    "status": "response",
+                    "finish_reasons": reasons,
+                    "served_models": models,
+                }
             )
             return response
 

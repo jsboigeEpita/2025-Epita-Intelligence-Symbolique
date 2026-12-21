@@ -22,8 +22,13 @@ async def test_attempts_record_reasons_errors_and_cancellation():
 
     async def response(_):
         return [
-            SimpleNamespace(finish_reason="length"),
-            SimpleNamespace(finish_reason=None),
+            SimpleNamespace(
+                finish_reason="length",
+                inner_content=SimpleNamespace(model="served-model"),
+            ),
+            SimpleNamespace(
+                finish_reason=None, inner_content=SimpleNamespace(model=None)
+            ),
         ]
 
     async def failed(_):
@@ -38,16 +43,19 @@ async def test_attempts_record_reasons_errors_and_cancellation():
     with pytest.raises(asyncio.CancelledError):
         await plugin._llm_call_with_cap_refusal(cancelled, None, "wide-net")
 
+    assert plugin.finish_reason_events[0]["served_models"] == ["served-model", None]
     counts = _summarize_neural_finish_reasons(plugin.finish_reason_events)
     assert counts["one-shot"] == {
         "attempts": 2,
         "statuses": {"response": 1, "error": 1},
         "reasons": {"length": 1, "unknown": 1},
+        "models": {"served-model": 1, "unknown": 1},
     }
     assert counts["wide-net"] == {
         "attempts": 1,
         "statuses": {"cancelled": 1},
         "reasons": {},
+        "models": {},
     }
 
 
