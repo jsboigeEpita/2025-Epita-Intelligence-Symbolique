@@ -126,6 +126,7 @@ from .reading_record import (
 )
 from .global_projection import GlobalFinding, project_global_findings
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .act_refusal import is_act_refusal
 from .movement_render_contract import (  # #3560
     MOVEMENT_COUNT_RULE,
     apply_render_contract,
@@ -3251,6 +3252,8 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{global_block}\n\n"
         f"{quality_note}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
+        "- Raconte les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
         "- Pour chaque mouvement, écris un paragraphe qui tisse en UN battement : "
         "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
         "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
@@ -3594,6 +3597,23 @@ async def build_act2_narrative(
                 **({cut_code("act2_narrative"): outcome.cut} if outcome.cut else {}),
             },
         )
+    # A refusal consumes the same single retry as the existing prose checks.
+    # Never dress or append deterministic material to a refusal.
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
+        retry = await weave_act2_narrative_retry(evidence, llm_callable, [], [])
+        if not retry.narrative or is_act_refusal(retry.narrative):
+            detail = (
+                retry.failure if not retry.narrative else "second refus du rédacteur"
+            )
+            return Act2Result(
+                narrative="",
+                status="refused",
+                degraded={
+                    "act2_narrative": f"Récit refusé par le rédacteur ; relance : {detail}."
+                },
+            )
+        outcome = retry
     # #3658 item 46a — the cut of the draft the READER receives. Tracked
     # through the retry below: a cut first draft that the retry replaces is
     # not the reader's text, and a cut retry that is not kept changes nothing.
@@ -3613,14 +3633,14 @@ async def build_act2_narrative(
     _letter_retry_motif = ""
     _first_flagged = _dressed.superlative_sentences
     _first_letters = _dressed.letter_sentences
-    if _dressed.superlative_note or _first_letters:
+    if not refusal_retry_used and (_dressed.superlative_note or _first_letters):
         from .readability_gate import designation_letter_retry_motif
         from .whole_scope_superlative_check import superlative_retry_motif
 
         _retry = await weave_act2_narrative_retry(
             evidence, llm_callable, _first_flagged, _first_letters
         )
-        if _retry.narrative:
+        if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act2_prose(_retry.narrative, state, evidence)
             _before_total = len(_first_flagged) + len(_first_letters)
             _after_total = len(_second.superlative_sentences) + len(
@@ -3640,13 +3660,14 @@ async def build_act2_narrative(
                     "Acte II", len(_first_letters), len(_dressed.letter_sentences)
                 )
         else:
+            retry_failure = "refus du rédacteur" if _retry.narrative else _retry.failure
             if _first_flagged:
                 _retry_motif = superlative_retry_motif(
-                    "Acte II", len(_first_flagged), failure=_retry.failure
+                    "Acte II", len(_first_flagged), failure=retry_failure
                 )
             if _first_letters:
                 _letter_retry_motif = designation_letter_retry_motif(
-                    "Acte II", len(_first_letters), failure=_retry.failure
+                    "Acte II", len(_first_letters), failure=retry_failure
                 )
         # The excerpt of the FIRST draft stays on the trace: the retained
         # draft's own flags are logged below, and the motive is a code literal
