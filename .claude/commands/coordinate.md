@@ -307,6 +307,9 @@ streamée à 360 s. Avant une passe g5, un appel streamé d'un mot : servi par a
 `scripts/panel/judge_route_probe.py --judge "<spec de la passe>"`, entre deux passes et jamais
 à côté d'une passe. Exit 3 = réponse coupée au plafond avant tout texte : c'est le budget de
 la sonde, pas la route. Du 16/12 au 20/12, une sonde à 16 tokens a fait lire « g5 en panne ».
+Quand g5 attend, `mf` (`mmc@MiniMax-M3.1-Flash`, spec du runbook) juge à sa place : décision user
+A9 (b) du 10/12. Aucun cycle ne reste sans 2ᵉ famille. De c26 à c27b, il n'y en a eu aucune
+complète : la condition 2 n'était pas mesurable, et personne ne l'a vu.
 
 ## Phase 5b — Auditer la distillation CoursIA
 
