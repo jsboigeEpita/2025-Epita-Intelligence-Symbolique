@@ -1477,6 +1477,14 @@ CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
 #: (reported by the claudish lane, measured on 19/12).
 CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
 CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
+#: The header that asks the claudish hub to serve a call by the requested
+#: model or refuse it at once, with the nominal's own status (claudish #1839).
+#: A strict judge refuses any record another model served (#3887); without
+#: the header, the hub's failover still runs the substitute to the end. On
+#: 21/12, 9 of 10 g5 calls were answered by another model, about 6 minutes
+#: each, and all 9 were refused. A hub that does not know the header ignores
+#: it, so the request is otherwise unchanged.
+CLAUDISH_NO_FAILOVER_HEADER = "x-claudish-no-failover"
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
@@ -1786,6 +1794,11 @@ async def call_judge(
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
     headers.update(sidecar_headers(endpoint.get("base_url") or ""))
+    # claudish #1839 — a strict judge asks the sidecar for no substitute. The
+    # flag rides on the endpoint (``no_failover``), and a provider route never
+    # gets the header, as it gets no seat name.
+    if endpoint.get("no_failover") and _is_loopback(endpoint.get("base_url") or ""):
+        headers[CLAUDISH_NO_FAILOVER_HEADER] = "1"
     # #3423 — the sampling temperature rides on the endpoint. ``None`` leaves
     # the provider's default, which is what every pass before #3423 ran on.
     if endpoint.get("temperature") is not None:
@@ -4416,6 +4429,9 @@ async def run(
         "temperature": args.judge_temperature,
         "max_tokens": args.judge_max_tokens,
         "stream": bool(args.judge_stream),
+        # claudish #1839 — a strict judge refuses any substitute, so it asks
+        # the hub for none. Derived from ``strict``, already in the identity.
+        "no_failover": bool(args.strict_judge),
     }
     if args.judge_stream and (batch_route or endpoint["family"] == "anthropic"):
         # #3942 — the stream reader folds the OpenAI-compatible wire only.
