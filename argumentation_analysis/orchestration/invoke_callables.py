@@ -5167,8 +5167,10 @@ def _summarize_neural_finish_reasons(
         for reason in event.get("finish_reasons", []):
             key = reason if reason is not None else "unknown"
             bucket["reasons"][key] = bucket["reasons"].get(key, 0) + 1
-        for model in event.get("served_models", []):
-            key = model if model is not None else "unknown"
+        for key in {
+            model if model is not None else "unknown"
+            for model in event.get("served_models", [])
+        }:
             bucket["models"][key] = bucket["models"].get(key, 0) + 1
     return phases
 

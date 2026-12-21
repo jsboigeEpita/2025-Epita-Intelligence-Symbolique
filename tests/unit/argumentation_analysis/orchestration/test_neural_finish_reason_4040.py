@@ -59,6 +59,20 @@ async def test_attempts_record_reasons_errors_and_cancellation():
     }
 
 
+def test_multiple_choices_count_model_once_per_attempt():
+    events = [
+        {
+            "phase": "one-shot",
+            "status": "response",
+            "finish_reasons": ["stop", "stop"],
+            "served_models": ["served-model", "served-model"],
+        }
+    ]
+    counts = _summarize_neural_finish_reasons(events)["one-shot"]
+    assert counts["reasons"] == {"stop": 2}
+    assert counts["models"] == {"served-model": 1}
+
+
 def test_writer_keeps_observations_even_without_detections():
     events = [{"phase": "one-shot", "status": "response", "finish_reasons": ["stop"]}]
     counts = _summarize_neural_finish_reasons(events)
