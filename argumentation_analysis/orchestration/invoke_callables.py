@@ -5899,9 +5899,9 @@ async def _corpus_second_reader(
         # The decrypt stays OUTSIDE the guard: a corpus that cannot be read
         # fails the reader as it always did — only the EMBEDDING transport
         # failure is caught, cached and named (#3548 item 35).
-        entries = _load_corpus_definitions(config_file, passphrase)
+        entries = await asyncio.to_thread(_load_corpus_definitions, config_file, passphrase)
         try:
-            built, reason = sr.build_corpus_kb(entries, route)
+            built, reason = await asyncio.to_thread(sr.build_corpus_kb, entries, route)
         except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
             # #3548 item 35 (R1206): the build rides the reader's failure
             # contract. A transport failure here is remembered for the process
