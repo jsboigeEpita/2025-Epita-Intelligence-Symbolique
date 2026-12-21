@@ -631,7 +631,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "per document) and writes a tag the judges stage accepts"
         ),
     )
+    parser.add_argument(
+        "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
+    )
     args = parser.parse_args(invoked)
+    if args.pin_variant and args.acts != LIVE:
+        parser.error("--pin-variant requires --acts live")
 
     panel: Optional[List[str]] = None
     if args.panel_file is not None or args.doc_ids is not None:
@@ -698,8 +703,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         # Imported here, after the panel is parsed and before anything is read:
         # the live runner answers the same preflight itself, so a cycle that
         # does not hold still imports no text builder.
-        from scripts.panel.act_replay_live import main as live_main
+        from scripts.panel.act_replay_live import main as live_main, parse_pin_variants
 
+        try:
+            variants = parse_pin_variants(args.pin_variant)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if variants:
+            return live_main(
+                args.cycle_dir,
+                args.dest,
+                panel,
+                invoked,
+                probe=bool(args.probe),
+                variants=variants,
+            )
         return live_main(
             args.cycle_dir, args.dest, panel, invoked, probe=bool(args.probe)
         )

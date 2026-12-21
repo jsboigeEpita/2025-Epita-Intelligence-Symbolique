@@ -1284,6 +1284,11 @@ def _write_camembert_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> N
     """
     if not output or not isinstance(output, dict):
         return
+    events = output.get("finish_reason_events")
+    counts = output.get("finish_reason_counts")
+    if isinstance(events, list) and isinstance(counts, dict):
+        state.neural_finish_reason_events = events
+        state.neural_finish_reason_counts = counts
     detected = output.get("detected_fallacies")
     if not isinstance(detected, dict):
         return
@@ -3342,7 +3347,10 @@ def _write_act2_narrative_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act2_narrative", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        # Do not let a previous successful act hide this invocation's refusal.
+        state.act2_narrative = ""
+    elif isinstance(narrative, str) and narrative:
         state.act2_narrative = narrative
     # #1608 — persist the degradation motifs so they reach the state instead
     # of dying in the return value (the acts return ``degraded`` as a dict;
@@ -3360,11 +3368,16 @@ def _persist_act_degraded_reasons(state: Any, capability: str, output: Any) -> N
     if not isinstance(output, dict):
         return
     reasons = output.get("degraded_reasons")
-    if not isinstance(reasons, dict) or not reasons:
+    if not isinstance(reasons, dict):
         return
     rstd = getattr(state, "restitution_acts_degraded", None)
-    if isinstance(rstd, dict):
+    if not isinstance(rstd, dict):
+        return
+    if reasons:
         rstd[capability] = dict(reasons)
+    elif output.get("status") == "woven" and output.get(capability):
+        # A later clean act supersedes this capability's old failure only.
+        rstd.pop(capability, None)
 
 
 def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
@@ -3378,7 +3391,13 @@ def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act1_framing", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act1_framing = ""
+        if hasattr(state, "interpretive_question"):
+            state.interpretive_question = ""
+        if hasattr(state, "announced_checks"):
+            state.announced_checks = []
+    elif isinstance(narrative, str) and narrative:
         state.act1_framing = narrative
     # #1914 — the interpretive question the framing closed on rides the same
     # output; persisted onto the state for build_act3_evidence to read (the
@@ -3417,7 +3436,9 @@ def _write_act3_conclusion_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act3_conclusion", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act3_conclusion = ""
+    elif isinstance(narrative, str) and narrative:
         state.act3_conclusion = narrative
     _persist_act_degraded_reasons(state, "act3_conclusion", output)  # #1608 motifs
 

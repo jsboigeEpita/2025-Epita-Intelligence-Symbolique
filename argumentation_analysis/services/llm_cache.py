@@ -594,7 +594,7 @@ def _apply_effort_to_raw_kwargs(
 
 _ANTHROPIC_THINKING_ENV = "LLM_ANTHROPIC_THINKING"
 # Measured on the OpenAI-compatible endpoint, not transferable across models:
-# Sonnet: #3096 comment 6527232924; Haiku: #3658 comment 7230855064.
+# Sonnet: #3096 comment 6527232924 and #4025 (19/12); Haiku: #3658 comment 7230855064.
 #
 # What an entry here says: the endpoint MEASUREDLY ACCEPTS that value on
 # that model (it answers, it does not refuse with a 400). Acceptance is
@@ -605,7 +605,7 @@ _ANTHROPIC_THINKING_ENV = "LLM_ANTHROPIC_THINKING"
 # therefore names what the endpoint accepts, and promises nothing beyond
 # that (item 57, R1224).
 _ANTHROPIC_THINKING_TYPES = {
-    "claude-sonnet-5-5": ("between_tools",),
+    "claude-sonnet-5-5": ("enabled", "between_tools"),
     "claude-haiku-5-5": ("disabled", "enabled"),
 }
 # #3907 — the phases the pin applies to. The R1224 probe measured
@@ -1058,6 +1058,9 @@ def _serialize_response(response: List[ChatMessageContent]) -> list:
         entry = {"role": role_str}
         content = getattr(msg, "content", None)
         entry["content"] = str(content) if content is not None else ""
+        reason = getattr(msg, "finish_reason", None)
+        if reason is not None:
+            entry["finish_reason"] = getattr(reason, "value", reason)
         # #2324 : les items ``FunctionCallContent`` sont le CHOIX D'OUTIL de
         # l'assistant — la réponse entière d'un agent à outils vit là (le
         # ``content`` texte est vide). Les perdre enregistrait une réponse de
@@ -1095,6 +1098,7 @@ def _deserialize_response(serialized: list) -> List[ChatMessageContent]:
         msg = ChatMessageContent(
             role=entry.get("role", "assistant"),
             content=entry.get("content", ""),
+            finish_reason=entry.get("finish_reason"),
         )
         calls = entry.get("function_calls") or []
         if calls:
