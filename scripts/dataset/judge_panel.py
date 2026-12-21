@@ -91,6 +91,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from argumentation_analysis.core.utils.network_utils import (  # noqa: E402
+    CLAUDISH_MACHINE_ENV,
+    CLAUDISH_MACHINE_HEADER,
+    CLAUDISH_WORKSPACE_ENV,
+    CLAUDISH_WORKSPACE_HEADER,
     sidecar_headers,
 )
 from argumentation_analysis.evaluation.model_family import (  # noqa: E402
@@ -1469,17 +1473,6 @@ async def call_judge_batch(
             await transport.aclose()
 
 
-#: The header the claudish hub reads to attribute a call to a seat. Without it,
-#: a judge pass sent through the seat's loopback sidecar reaches the hub as an
-#: anonymous hop (measured by the claudish lane on 06/12: 24 judge requests
-#: with no seat).
-CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
-CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
-#: The header that names the workspace a call belongs to. The hub's usage
-#: registry showed the workspace empty while the seat alone was named
-#: (reported by the claudish lane, measured on 19/12).
-CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
-CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
 #: The header that asks the claudish hub to serve a call by the requested
 #: model or refuse it at once, with the nominal's own status (claudish #1839).
 #: A strict judge refuses any record another model served (#3887); without

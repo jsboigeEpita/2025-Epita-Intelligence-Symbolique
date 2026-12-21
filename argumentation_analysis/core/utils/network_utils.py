@@ -879,7 +879,11 @@ CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
 
 
 def sidecar_headers(base_url: str) -> Dict[str, str]:
-    """Name the seat and workspace only to a literal loopback destination."""
+    """Name the seat and workspace only to a literal loopback destination.
+
+    Without CLAUDISH_WORKSPACE_ID, an installed package names its install
+    directory rather than a checkout; set the variable to override it.
+    """
     import socket
     from urllib.parse import urlsplit
 
