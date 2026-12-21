@@ -1117,6 +1117,10 @@ class FallacyWorkflowPlugin:
                 reasons.append(reason if isinstance(reason, str) and reason else None)
                 inner = getattr(message, "inner_content", None)
                 model = getattr(inner, "model", None)
+                if model is None:
+                    metadata = getattr(message, "metadata", None)
+                    if isinstance(metadata, dict):
+                        model = metadata.get("cached_served_model")
                 models.append(model if isinstance(model, str) and model else None)
             self.finish_reason_events.append(
                 {

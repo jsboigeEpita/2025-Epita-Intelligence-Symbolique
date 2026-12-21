@@ -113,6 +113,27 @@ def test_cache_roundtrip_preserves_finish_reason(reason):
     assert restored.finish_reason == original.finish_reason
 
 
+def test_cache_roundtrip_preserves_served_model_without_configured_fallback():
+    import json
+    from semantic_kernel.contents import ChatMessageContent
+    from argumentation_analysis.services.llm_cache import (
+        _deserialize_response,
+        _serialize_response,
+    )
+
+    original = ChatMessageContent(
+        role="assistant",
+        content="synthetic",
+        inner_content=SimpleNamespace(model="served-model"),
+    )
+    restored = _deserialize_response(
+        json.loads(json.dumps(_serialize_response([original])))
+    )[0]
+    assert restored.metadata["cached_served_model"] == "served-model"
+    old = _deserialize_response([{"role": "assistant", "content": "synthetic"}])[0]
+    assert "cached_served_model" not in (old.metadata or {})
+
+
 def test_old_cache_entry_has_unknown_finish_reason():
     from argumentation_analysis.services.llm_cache import _deserialize_response
 
