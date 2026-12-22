@@ -500,7 +500,7 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
-                    detail="une objection attaque l'inférence qui part de ce passage",
+                    detail="une objection formulée par ce rapport attaque l'inférence qui part de ce passage",
                 )
             )
     return found
