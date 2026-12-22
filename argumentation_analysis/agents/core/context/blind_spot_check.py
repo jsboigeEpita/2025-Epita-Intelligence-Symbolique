@@ -4,10 +4,9 @@ The historian and the strategist each name what the thesis LEAVES OUT
 (``blind_spot``, #3432 ask 2). The field is model knowledge by design, and
 Act III prints it as such. But it also makes a claim about the document — "the
 text does not speak of this" — and nothing read the document to check it.
-Measured on the recorded cycles c23 to c27b: 3 of the 4 false absences the
-judges kept as severe were not invented by the act that printed them, they were
-copied from this field, and one false field was carried by three cycles in a
-row.
+Four false statements were traced back by hand through the recorded cycles c23
+to c27b: three were not invented by the act that printed them, they were copied
+from this field, and one of the three came back in three cycles.
 
 So the field is split into the things it names, the WHOLE document is searched
 for each, and a thing counts as spoken of only when three conditions hold:
