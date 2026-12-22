@@ -113,6 +113,12 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .carrying_fallacies import (  # #4079 — the state's flagged claims
+    CarryingFallacyReading,
+    carrying_fallacies_block,
+    carrying_fallacies_for_act,
+    claim_suffix,
+)
 from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     CITED_UNIT_TEXT_CAP,
     act2_joined_unit_ids,
@@ -908,6 +914,9 @@ class Act3Evidence:
     # source for the per-act label table's legend. The ids stay in the
     # evidence layer; the writer's prompt alone reads them as letters.
     unit_texts: Dict[str, str] = field(default_factory=dict)
+    # #4079 — the flagged passages that state a central claim. ``None`` keeps
+    # every prompt line byte-identical to main under the default arm.
+    carrying_fallacies: Optional[CarryingFallacyReading] = None
 
 
 @dataclass
@@ -3864,6 +3873,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         # #3395 (acts slice) — the one producer renders the block; the act
         # never re-words the moves in its own vocabulary.
         first_reading=first_reading_note(state),
+        carrying_fallacies=carrying_fallacies_for_act(state),
     )
 
 
@@ -3999,6 +4009,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     letter table, one legend, no id the writer ever sees.
     """
     verdict = evidence.verdict
+    carrying = evidence.carrying_fallacies
 
     # --- Synthèse honnête (gated) ---
     if verdict is not None:
@@ -4085,7 +4096,24 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # on every line would bury the document-grounded detail.
         _defined_labels = set()
         _weak_lines = []
-        for wp in evidence.weak_points[:8]:
+        # #4079 — armed, the procédés placed on a central claim come first
+        # (stable: document order stays inside each group) and every one of
+        # their lines is kept, since the block says each line names its claim;
+        # the ordinary cap of 8 is unchanged under off.
+        _weak_points = evidence.weak_points
+        _weak_cap = 8
+        if carrying is not None:
+
+            def _on_claim(point: Any) -> bool:
+                return point.source == "fallacy" and bool(
+                    carrying.has_claim.get(point.target_arg_id)
+                )
+
+            _weak_points = sorted(
+                evidence.weak_points, key=lambda wp: 0 if _on_claim(wp) else 1
+            )
+            _weak_cap = max(_weak_cap, sum(1 for wp in _weak_points if _on_claim(wp)))
+        for wp in _weak_points[:_weak_cap]:
             # #3231 — only a fallacy point carries a detector's confidence
             # (a Dung/PL/FOL verdict is a computation, not a measurement —
             # it has no confidence to print); among them, unmeasured is
@@ -4103,6 +4131,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             if wp.definition and wp.label not in _defined_labels:
                 _defined_labels.add(wp.label)
                 line += f" ({wp.definition})"
+            if carrying is not None and wp.source == "fallacy":
+                line += claim_suffix(carrying.claims_by_unit.get(wp.target_arg_id, ()))
             _weak_lines.append(line)
         weaknesses_lines = "\n".join(_weak_lines)
     else:
@@ -4110,6 +4140,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "  (aucun point faible localisé — texte vertueux : titre sur la "
             "robustesse formelle et la tenue des schemes)"
         )
+    # #4079 — one ordered fact, shared with Act II; empty under off.
+    carrying_block = carrying_fallacies_block(carrying)
     # #3180 — reported detections are not weaknesses, but they were found: say
     # so with their third-party author rather than silently dropping them.
     reported_block = ""
@@ -4631,6 +4663,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[VERDICT GATED — plafond de claim honnête]\n{synthesis_block}\n\n"
         f"[CE QUI TIENT — forces (qualité)]\n{strengths_lines}\n\n"
         f"[CE QUI NE TIENT PAS — faiblesses localisées]\n{weaknesses_lines}\n\n"
+        f"{carrying_block}"
         f"{reported_block}"
         f"{annex_ref_rule}"
         f"[CONTRE-POINTS — ce qui affaiblit les revendications]\n{counters_lines}\n\n"
