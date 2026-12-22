@@ -51,7 +51,14 @@ def _patch_llm(
     async def _fake(input_text: str, arguments: List[str], relation_kind: str):
         return stamped
 
+    async def _fake_check(document, units, pairs, keep_label):
+        # #4059: these #4054 tests pin the per-passage denominator; the shared
+        # relation check (tested in test_translator_input_4059.py) accepts each
+        # proposed support by returning its expected label.
+        return ["reason"] * len(pairs)
+
     monkeypatch.setattr(sat, "_llm_extract_relations", _fake)
+    monkeypatch.setattr(sat, "_check_relation_pairs", _fake_check)
 
 
 async def _translate(
