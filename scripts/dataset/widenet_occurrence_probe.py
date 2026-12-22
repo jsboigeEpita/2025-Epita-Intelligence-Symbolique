@@ -10,12 +10,16 @@ pipeline phase is silently added to this measurement.
         --states-dir <cycle>/states --panel-file <panel.txt> --documents 2
     python scripts/dataset/widenet_occurrence_probe.py --paid --text-file <ignored> \\
         --states-dir <cycle>/states --panel-file <panel.txt> --documents 2 \\
-        --draws 5 --confirm-spend
+        --draws 5 --max-cost-usd <the plan's ceiling or more> --confirm-spend
 
 ``--plan`` makes no model call. It prints the two arms, opaque text labels,
-bounded call counts, token estimates and a hard price estimate. ``--paid``
-requires ``--confirm-spend``, the named Anthropic route and the requested
-model. The caller owns that decision; this instrument never auto-runs it.
+bounded request counts, token estimates and the run's price ceiling: every
+request priced at the largest prompt the funnel can build and at the phase's
+completion cap. ``--paid`` requires ``--confirm-spend``, an explicit
+``--max-cost-usd``, the named Anthropic route and the requested model. The
+caller owns that decision; this instrument never auto-runs it. A paid run is
+refused before any service exists when its ceiling exceeds the bound, and
+each request is cleared against the measured spend before it leaves.
 
 Recorded documents are read in memory through ``state.raw_text``. The states'
 panel file supplies their positions; a synthetic text is x0, x1… so it never
@@ -36,9 +40,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from urllib.parse import urlsplit
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -60,7 +66,6 @@ ARMS = ("off", "per_quote")
 DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_DRAWS = 5
 DEFAULT_DOCUMENTS = 2
-DEFAULT_MAX_COST = 0.50
 DEFAULT_TIMEOUT = 300.0
 DEFAULT_OUT_DIR = (
     REPO_ROOT / "argumentation_analysis" / "evaluation" / "results" / "widenet_4066"
@@ -68,23 +73,29 @@ DEFAULT_OUT_DIR = (
 CHARS_PER_TOKEN = 3
 PHASE = "widenet_occurrence_probe"
 USAGE_KEYS = ("calls", "calls_without_usage", "prompt_tokens", "completion_tokens")
+#: the only flag values a provenance line may show: a model id, three numbers
+_SHOWN_VALUE_ARGUMENTS = frozenset(
+    {"--model", "--documents", "--draws", "--max-cost-usd"}
+)
+_SHOWN_VALUE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
 
-# --- The plan's bound, measured on the instrument itself (never a guess). ---
-# Every figure below is a real length, read from the taxonomy and the prompts
-# the plugin builds, once, the first time a plan needs it. The bound is the
-# sum over every call the run can make; per-call pricing reads the price row
-# that call's own size selects, never an aggregate's long-context tier.
+# --- The request shapes the bound prices. ---
+# Window sizes and the completion cap are the enforcing modules' own values,
+# and the compact taxonomy is measured from the production file the first
+# time a plan needs it. The figures below are fixed allowances, in
+# characters, for the prompt text that surrounds them; they are set wide on
+# purpose, so the largest shape stays a ceiling. The bound prices EVERY
+# request at that largest shape, and each price is read per request, never
+# from an aggregate's long-context tier.
 _TAXONOMY_DEPTH = 6
 _WIDENET_PROMPT_OVERHEAD = 900
-_WIDENET_ROOT_ENTRY = 90
 _LEAF_PROMPT_OVERHEAD = 4200
 _NAVIGATION_PROMPT_OVERHEAD = 4200
 _REASONING_HISTORY = 1600
 _TOOL_RESULTS = 600
-_FRAME_AND_STATEMENTS = 12000
-_NODE_TEXT_CAP = 1100  # the largest node measured, rounded up, never less
-_SUBTREE_ENTRY = 200
-_COMPLETION_MARGIN = 512  # a completion priced with a small safety margin
+_NODE_TEXT_CAP = 1100  # a node's text and description, well above the table's
+_SUBTREE_ENTRY = 200  # characters, a cluster entry's name and description
+_COMPLETION_MARGIN = 512  # above the phase cap, for a counted remainder
 _taxonomy_cache: Optional[Tuple[str, int, int]] = None
 
 
@@ -222,6 +233,7 @@ def _token_estimate(chars: int) -> int:
 
 
 def _price(model: str, prompt_tokens: int, completion_tokens: int) -> float:
+    """One priced call; an unknown model can never become a free one."""
     from argumentation_analysis.services.model_prices import price_tokens
 
     result = price_tokens(model, prompt_tokens, completion_tokens)
@@ -240,7 +252,15 @@ def _chunks_for(chars: int) -> int:
 
 
 def _max_call_prompt() -> int:
-    """The largest prompt one call of either phase can carry, in tokens."""
+    """Tokens for the largest request the funnel's shapes allow.
+
+    The window, frame and statement caps are imported from their enforcing
+    modules, so this is a calculation, not a figure to keep in sync. The
+    constant allowances for prompt prose are deliberately far wider than
+    those prompt builders. A document pass carries no per-unit statements or
+    frame, but pricing them in the common ceiling keeps the bound safe if
+    the probe is later handed one.
+    """
     from argumentation_analysis.agents.core.reading.first_reading import (
         DOCUMENT_STATEMENT_AFTER_UNIT,
         FRAME_CONTEXT_MAX_CHARS,
@@ -252,10 +272,6 @@ def _max_call_prompt() -> int:
     )
 
     _, compact_chars, roots = _taxonomy_shape()
-    # The frame producer's bounds, not an assumed blank frame. Three statements
-    # are bounded by DOCUMENT_STATEMENTS_IN_PROMPT; the widest geometry carries
-    # the frame cap plus the adjacent-statement reach. Both are prompt inputs
-    # of the real funnel; the one-shot carries no statement or frame itself.
     frame_chars = 2 * FRAME_CONTEXT_MAX_CHARS + WHOLE_TEXT_CALL_CAPACITY
     statement_chars = 3 * (frame_chars + 200 + DOCUMENT_STATEMENT_AFTER_UNIT)
     context_chars = frame_chars + statement_chars + 5000
@@ -285,24 +301,49 @@ def _max_call_prompt() -> int:
     return _token_estimate(max(wide_net, leaf, navigation, one_shot))
 
 
-def _paid_upper_cost(texts: List[Dict[str, Any]], args: argparse.Namespace) -> float:
-    """A hard upper price before any request: every call at its worst prompt.
+def _bound_arguments(args: argparse.Namespace) -> Tuple[int, int, int]:
+    """The common bound's prompt, completion and transport-retry terms."""
+    return (
+        _max_call_prompt(),
+        _completion_budget() + _COMPLETION_MARGIN,
+        _retry_attempts(),
+    )
 
-    The completion is priced at the phase cap plus a small margin, the prompt
-    at the largest shape the funnel can build. This deliberately overstates a
-    draw; it is the number the hard bound is checked against BEFORE the first
-    request, not a forecast of what the draw will bill.
+
+def _requests_per_arm(chunks: int) -> int:
+    """Logical requests one arm's funnel can send on a text of ``chunks`` chunks.
+
+    The wide net makes a call a chunk and the descent is bounded by its global
+    call budget. The one-shot fallback runs at most once (no candidate, or no
+    confirmed fallacy: the two exits are exclusive). A cap-spelling refusal
+    (#3936) re-asks a call once: the wide net builds one settings object a
+    chunk and flies them together, so every chunk can be re-asked; the
+    descent's shared settings and the one-shot's own can be re-asked once each.
     """
-    prompt = _max_call_prompt()
-    completion = _completion_budget() + _COMPLETION_MARGIN
-    per_call = _price(args.model, prompt, completion)
-    total = 0.0
-    for item in texts:
-        chunks = _chunks_for(item["chars"])
-        # One wide net + one descent budget + one bounded fallback per arm.
-        calls = (chunks + _descent_call_budget() + chunks) * 2 * args.draws
-        total += per_call * calls
-    return total
+    return 2 * chunks + _descent_call_budget() + 2
+
+
+def _call_bound(chunks: int, draws: int) -> int:
+    """Every request the two arms can send on one text over ``draws`` pairs.
+
+    Transport retries multiply the whole bound. The plan and the paid
+    preflight share this one term, so they cannot price two different runs.
+    """
+    return len(ARMS) * draws * _requests_per_arm(chunks) * _retry_attempts()
+
+
+def _paid_upper_cost(texts: List[Dict[str, Any]], args: argparse.Namespace) -> float:
+    """The run's price ceiling, settled before any service or request exists.
+
+    Every request is priced at the largest prompt the funnel can build and at
+    the phase's completion cap: a ceiling, deliberately far above a draw, and
+    the number the bound is refused against before the first request.
+    """
+    prompt, completion, _retries = _bound_arguments(args)
+    per_request = _price(args.model, prompt, completion)
+    return per_request * sum(
+        _call_bound(_chunks_for(item["chars"]), args.draws) for item in texts
+    )
 
 
 def _descent_call_budget() -> int:
@@ -310,29 +351,28 @@ def _descent_call_budget() -> int:
 
 
 def _redacted_argv(argv: Sequence[str]) -> List[str]:
-    """The command's shape, never an inline text or a source path's identity."""
+    """The command's shape: which flags, and the few values that carry no document.
+
+    A text, a path and any value outside the shown set is ``<value>``: a
+    provenance line is stored beside the report and may be quoted on an
+    indexed surface, so it names the run, never its inputs.
+    """
     result: List[str] = []
-    redact_next = False
+    shown = False
     for token in argv:
-        if redact_next:
-            result.append("<path>")
-            redact_next = False
-            continue
-        if token == "--text":
-            result.extend([token, "<redacted>"])
-            redact_next = False
-        elif token.startswith("--text="):
-            result.append("--text=<redacted>")
-        elif token in ("--text-file", "--states-dir", "--panel-file", "--out-dir"):
-            result.extend([token, "<path>"])
-            redact_next = True
-        elif any(
-            token.startswith(prefix + "=")
-            for prefix in ("--text-file", "--states-dir", "--panel-file", "--out-dir")
-        ):
-            result.append(token.split("=", 1)[0] + "=<path>")
+        if shown:
+            result.append(token if _SHOWN_VALUE.match(token) else "<value>")
+            shown = False
+        elif token.startswith("--"):
+            name, separator, value = token.partition("=")
+            if separator:
+                kept = name in _SHOWN_VALUE_ARGUMENTS and _SHOWN_VALUE.match(value)
+                result.append(f"{name}={value if kept else '<value>'}")
+            else:
+                result.append(name)
+                shown = name in _SHOWN_VALUE_ARGUMENTS
         else:
-            result.append(token)
+            result.append("<value>")
     return result
 
 
@@ -345,6 +385,8 @@ def _usage(stats: Dict[str, Any]) -> Dict[str, float]:
             totals[name] += float(bucket.get(name) or 0)
     cost = stats.get("computed_cost_usd")
     totals["cost_usd"] = float(cost) if isinstance(cost, (int, float)) else 0.0
+    # A call the table cannot price is counted, never priced at zero (#1019).
+    totals["unpriced_calls"] = float(sum((stats.get("unpriced_calls") or {}).values()))
     return totals
 
 
@@ -353,35 +395,29 @@ def _delta(before: Dict[str, float], after: Dict[str, float]) -> Dict[str, float
 
 
 def _outcome(raw: str) -> Dict[str, Any]:
+    """One draw's counts, each by the identity it claims.
+
+    A confirmed fallacy is a (node, passage) pair under ``per_quote`` and a
+    node alone under ``off`` — the production merge's own identity, never a
+    reader invented here. A located passage is a window the funnel centred on
+    a quote it found; windows that fell back to the head are windows, not
+    located passages.
+    """
+    from argumentation_analysis.plugins.widenet_occurrences import merge_identity
+
     payload = json.loads(raw)
     fallacies = [f for f in payload.get("fallacies", []) if isinstance(f, dict)]
     outcomes = [o for o in payload.get("branch_outcomes", []) if isinstance(o, dict)]
     if payload.get("error"):
         return {"outcome": "error", "error_type": "plugin_reported_error"}
+    identities = {merge_identity(f) for f in fallacies}
     return {
         "branches": int(payload.get("branches_explored") or 0),
-        "confirmed_leaves": len(
-            {
-                str(f.get("taxonomy_pk") or f.get("fallacy_type") or ""),
-                str(f.get("widenet_occurrence_key") or ""),
-            }
-            for f in fallacies
-        ),
-        "distinct_confirmed_pks": len(
-            {
-                str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
-                for f in fallacies
-            }
-        ),
+        "confirmed_fallacies": len(identities),
+        "confirmed_leaves": len({pk for pk, _passage in identities}),
         "located_passages": len(
             {
-                str(f.get("widenet_occurrence_key"))
-                for f in fallacies
-                if f.get("widenet_occurrence_key")
-                and "@unlocated:" not in str(f.get("widenet_occurrence_key"))
-            }
-            | {
-                str(o.get("start_pk") or "") + "@" + str(o["window_offset"])
+                int(o["window_offset"])
                 for o in outcomes
                 if o.get("quote_located") and "window_offset" in o
             }
@@ -395,8 +431,56 @@ def _outcome(raw: str) -> Dict[str, Any]:
     }
 
 
+class _GuardedService:
+    """The live service behind the bound: no request leaves uncleared.
+
+    A funnel is one coroutine making up to hundreds of calls, so a bound read
+    between draws cannot see the request that overshoots. Each request is
+    cleared first, against the measured spend plus one request's ceiling for
+    itself and for every request still in flight. Once refused, it stays
+    refused: the funnel's own error handling then ends the draw without
+    another request.
+    """
+
+    def __init__(self, inner: Any, clear: Callable[[int], Optional[str]]) -> None:
+        self._inner = inner
+        self._clear = clear
+        self._in_flight = 0
+        self.tripped: Optional[str] = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def _check(self) -> None:
+        if self.tripped is None:
+            self.tripped = self._clear(self._in_flight)
+        if self.tripped is not None:
+            raise Refused(self.tripped)
+
+    async def get_chat_message_content(self, *args: Any, **kwargs: Any) -> Any:
+        self._check()
+        self._in_flight += 1
+        try:
+            return await self._inner.get_chat_message_content(*args, **kwargs)
+        finally:
+            self._in_flight -= 1
+
+    async def get_chat_message_contents(self, *args: Any, **kwargs: Any) -> Any:
+        self._check()
+        self._in_flight += 1
+        try:
+            return await self._inner.get_chat_message_contents(*args, **kwargs)
+        finally:
+            self._in_flight -= 1
+
+
 async def _run_one(
-    text: str, arm: str, *, paid: bool, service: Any = None
+    text: str,
+    arm: str,
+    *,
+    paid: bool,
+    service: Any = None,
+    clear: Optional[Callable[[int], Optional[str]]] = None,
 ) -> Tuple[Dict[str, Any], Any]:
     from semantic_kernel.kernel import Kernel
 
@@ -404,9 +488,12 @@ async def _run_one(
         FallacyWorkflowPlugin,
     )
 
+    guard = _GuardedService(service, clear) if clear is not None else None
     plugin = FallacyWorkflowPlugin(
         master_kernel=Kernel(),
-        llm_service=service,
+        # The production plugin calls its service directly (``self.llm_service``),
+        # so the guard sees every request the funnel makes.
+        llm_service=guard if guard is not None else service,
         taxonomy_file_path=str(_taxonomy_path()),
         widenet_occurrences=arm,
     )
@@ -428,50 +515,67 @@ async def _run_one(
         except Exception as exc:  # noqa: BLE001 — a paid failure is recorded
             result = {"outcome": "error", "error_type": type(exc).__name__}
         result["usage"] = _delta(before, _usage(get_usage_stats()))
+        # A draw is a measurement only when every live call in it is priced
+        # from its own usage. A bare or replaying service, a response without
+        # usage and an unpriced model all read as zero tokens: the run stops
+        # and says why, instead of letting a zero stand for a draw.
+        if guard is not None and guard.tripped is not None:
+            result["stop_reason"] = guard.tripped
+        elif not result["usage"]["calls"]:
+            result["stop_reason"] = "no live call was accounted for this draw"
+        elif (
+            result["usage"]["calls_without_usage"] or result["usage"]["unpriced_calls"]
+        ):
+            result["stop_reason"] = "a live call's spend is not fully accounted"
     else:
         raw = await plugin.run_guided_analysis(text)
         result = _outcome(raw)
     return result, plugin
 
 
-async def _plan(
-    texts: List[Dict[str, Any]], args: argparse.Namespace
-) -> Dict[str, Any]:
-    """Free upper bounds; no LLM service, no network and no environment reads."""
+def _plan(texts: List[Dict[str, Any]], args: argparse.Namespace) -> Dict[str, Any]:
+    """Free upper bounds: no LLM service and no network.
+
+    The same term prices the plan and the paid preflight (``_call_bound``),
+    so the number printed here is the number a paid run is refused against.
+    ``max_requests`` counts both arms, every draw and every transport retry.
+    """
     from argumentation_analysis.services.model_prices import resolve_price_row
 
-    model_priced = resolve_price_row(args.model, _max_call_prompt()) is not None
+    prompt, completion, retries = _bound_arguments(args)
+    per_call = (
+        _price(args.model, prompt, completion)
+        if resolve_price_row(args.model, prompt) is not None
+        else None
+    )
     budgets = []
-    prompt = _max_call_prompt()
-    completion = _completion_budget() + _COMPLETION_MARGIN
-    retries = _retry_attempts()
-    per_call = _price(args.model, prompt, completion) if model_priced else 0.0
     for item in texts:
-        k = _chunks_for(item["chars"])
-        # Both arms share the same wide-net and global descent budgets. Each
-        # may add one bounded one-shot fallback. Transport retries multiply
-        # the whole request bound, never just the first request.
-        calls = 2 * (k + _descent_call_budget() + k) * retries
+        chunks = _chunks_for(item["chars"])
+        requests = _call_bound(chunks, args.draws)
         budgets.append(
             {
                 "label": item["label"],
                 "chars": item["chars"],
-                "wide_net_chunks": k,
-                "max_calls": calls,
-                "prompt_tokens": prompt * calls,
-                "completion_tokens": completion * calls,
-                "estimated_cost_usd": per_call * calls * args.draws,
+                "wide_net_chunks": chunks,
+                "max_requests": requests,
+                "prompt_tokens": prompt * requests,
+                "completion_tokens": completion * requests,
+                "estimated_cost_usd": (
+                    None if per_call is None else per_call * requests
+                ),
             }
         )
     return {
         "texts": budgets,
-        "max_calls": sum(t["max_calls"] for t in budgets),
+        "max_requests": sum(t["max_requests"] for t in budgets),
         "prompt_tokens": sum(t["prompt_tokens"] for t in budgets),
         "completion_tokens": sum(t["completion_tokens"] for t in budgets),
         "retry_attempts": retries,
         "model": args.model,
-        "cost_upper_estimate_usd": sum(t["estimated_cost_usd"] for t in budgets),
-        "priced": model_priced,
+        "cost_upper_estimate_usd": (
+            None if per_call is None else sum(t["estimated_cost_usd"] for t in budgets)
+        ),
+        "priced": per_call is not None,
     }
 
 
@@ -486,55 +590,110 @@ def _print_plan(plan: Dict[str, Any], args: argparse.Namespace) -> None:
     print(
         f"wide-net chunks: {', '.join(str(t['wide_net_chunks']) for t in plan['texts'])}"
     )
+    retries = plan["retry_attempts"]
     print(
-        f"maximum logical calls: {plan['max_calls']} x {args.draws} draws = "
-        f"{plan['max_calls'] * args.draws}"
+        f"maximum requests: {plan['max_requests']} "
+        f"({plan['max_requests'] // retries} logical calls x {retries} attempts, "
+        f"{args.draws} draws, both arms)"
     )
+    print("transport retry bound: read from settings.network.retry_stop_after_attempt")
     print(
-        f"transport retry bound: {plan['retry_attempts']} attempts per request, "
-        "read from settings"
-    )
-    print(
-        f"token upper estimate: {plan['prompt_tokens'] * args.draws} prompt + "
-        f"{plan['completion_tokens'] * args.draws} completion"
+        f"token upper estimate: {plan['prompt_tokens']} prompt + "
+        f"{plan['completion_tokens']} completion"
     )
     if not plan["priced"]:
         print(f"cost bound: REFUSED — {plan['model']!r} has no price row")
         print("paid command: not available until the model is priced")
         return
+    print(
+        "cost upper estimate: the whole run priced at its ceiling; hard bound: "
+        "the ceiling a paid run is refused against"
+    )
     estimate = plan["cost_upper_estimate_usd"]
     for item in plan["texts"]:
         print(
             f"{item['label']}: estimated {item['estimated_cost_usd']:.4f} USD "
             f"for {args.draws} paired draws"
         )
-    print(
-        f"cost upper estimate: {estimate:.4f} USD; hard bound {args.max_cost_usd:.4f} USD"
-    )
-    if estimate > args.max_cost_usd:
+    if args.max_cost_usd is None:
         print(
-            "REFUSED: the estimate exceeds the hard bound; reduce --draws/--documents"
+            f"cost upper estimate: {estimate:.4f} USD; no bound given — a paid "
+            "run needs --max-cost-usd of at least that ceiling"
+        )
+    elif estimate > args.max_cost_usd:
+        print(
+            f"cost upper estimate: {estimate:.4f} USD exceeds the hard bound "
+            f"{args.max_cost_usd:.4f} USD"
+        )
+        print(
+            "REFUSED: a paid run would be refused before any request; reduce "
+            "--draws/--documents or raise --max-cost-usd"
         )
     else:
-        print("cost bound holds; no LLM call was made")
+        print(
+            f"cost upper estimate: {estimate:.4f} USD; hard bound "
+            f"{args.max_cost_usd:.4f} USD holds; no LLM call was made"
+        )
     print("paid command: replace --plan with --paid and add --confirm-spend")
+
+
+def _route() -> Optional[Dict[str, str]]:
+    """The seat's resolved chat route, through the package's one resolver (#2352).
+
+    ``{"provider", "model"}``, or ``None`` without a key. The key is read here
+    and leaves this function nowhere; the provider is the base URL's host.
+    """
+    from argumentation_analysis.core.llm_service import resolve_chat_endpoint
+
+    try:
+        api_key, base_url, model_id = resolve_chat_endpoint()
+    except ValueError:
+        return None
+    if not api_key:
+        return None
+    try:
+        host = (urlsplit(base_url).hostname or "").lower()
+    except ValueError:
+        host = ""
+    return {"provider": host or "no-host", "model": model_id}
+
+
+def _route_refusal(route: Optional[Dict[str, str]], model: str) -> Optional[str]:
+    """Why a paid pass cannot run on this route, or ``None`` when it can."""
+    if route is None:
+        return (
+            f"no LLM route for {model!r}: the paid pass needs ANTHROPIC_API_KEY "
+            "and the named model"
+        )
+    if route.get("model") != model:
+        return (
+            f"the route answers as {route.get('model')!r}, the probe asks for {model!r}"
+        )
+    return None
 
 
 async def _paid(
     texts: List[Dict[str, Any]], args: argparse.Namespace
 ) -> Dict[str, Any]:
+    """The live pass: every refusal below is settled before a service exists."""
     if not args.confirm_spend:
         raise Refused("--paid requires --confirm-spend")
-    if os.environ.get("LLM_CACHE_MODE", "off").lower() != "off":
-        raise Refused("LLM_CACHE_MODE is not off: a replay is not a live draw")
-    from argumentation_analysis.core.llm_service import create_llm_service
     from argumentation_analysis.services.llm_cache import (
+        get_cache_mode,
         get_usage_stats,
         reset_usage_stats,
     )
 
+    if get_cache_mode() != "off":
+        raise Refused("the LLM cache is not off: a replay is not a live draw")
     if os.environ.get("ANTHROPIC_CHAT_MODEL_ID") != args.model:
-        raise Refused("ANTHROPIC_CHAT_MODEL_ID must name the requested model")
+        raise Refused(
+            "--paid requires the named Anthropic route: ANTHROPIC_CHAT_MODEL_ID "
+            "must equal --model"
+        )
+    why = _route_refusal(_route(), args.model)
+    if why:
+        raise Refused(why)
     # The price of the whole run is settled BEFORE the first request: every
     # call at its worst prompt shape, the completion at the phase cap, the
     # transport retry bound on top. A run whose ceiling already exceeds the
@@ -547,33 +706,55 @@ async def _paid(
             f"{args.max_cost_usd:.4f} USD before any request — reduce "
             "--draws/--documents or raise --max-cost-usd"
         )
+    from argumentation_analysis.core.llm_service import create_llm_service
+
     service = create_llm_service(service_id=PHASE, force_authentic=True)
     model = str(getattr(service, "ai_model_id", "") or "")
     if model != args.model:
         raise Refused(f"the resolved route serves {model!r}, not {args.model!r}")
-    if getattr(service, "mode", "off") != "off":
-        raise Refused("the service holds a cassette: live draws cannot be claimed")
     reset_usage_stats()
+    prompt, completion, retries = _bound_arguments(args)
+    per_request = _price(args.model, prompt, completion)
+
+    def _clear(in_flight: int) -> Optional[str]:
+        usage = _usage(get_usage_stats())
+        if usage["calls_without_usage"] or usage["unpriced_calls"]:
+            return "a call is not fully accounted: the spend bound no longer holds"
+        if (
+            usage["cost_usd"] + (in_flight + 1) * per_request * retries
+            > args.max_cost_usd
+        ):
+            return (
+                f"the next request could exceed the {args.max_cost_usd:.4f} USD "
+                "bound, with the in-flight requests priced at their ceiling"
+            )
+        return None
+
     records = []
     stopped: Optional[str] = None
     for item in texts:
         for arm in ARMS:
             for draw in range(1, args.draws + 1):
-                spent = _usage(get_usage_stats())["cost_usd"]
-                if spent >= args.max_cost_usd:
-                    stopped = "hard cost bound reached"
-                    break
                 result, _ = await _run_one(
-                    item["text"], arm, paid=True, service=service
+                    item["text"], arm, paid=True, service=service, clear=_clear
                 )
                 result.update({"label": item["label"], "arm": arm, "draw": draw})
                 records.append(result)
+                usage = result["usage"]
                 print(
                     f"{item['label']} {arm} draw={draw} "
-                    f"branches={result.get('branches', 0)} leaves={result.get('confirmed_leaves', 0)} "
-                    f"passages={result.get('located_passages', 0)} tokens={int(result['usage']['prompt_tokens'] + result['usage']['completion_tokens'])}",
+                    f"outcome={result.get('outcome', 'completed')} "
+                    f"branches={result.get('branches', 0)} "
+                    f"fallacies={result.get('confirmed_fallacies', 0)} "
+                    f"leaves={result.get('confirmed_leaves', 0)} "
+                    f"passages={result.get('located_passages', 0)} "
+                    f"calls={int(usage['calls'])} tokens={int(usage['prompt_tokens'] + usage['completion_tokens'])}",
                     flush=True,
                 )
+                if result.get("stop_reason"):
+                    stopped = (
+                        f"{item['label']} {arm} draw {draw}: {result['stop_reason']}"
+                    )
             if stopped:
                 break
         if stopped:
@@ -602,7 +783,13 @@ def _summary(
                     "label": item["label"],
                     "arm": arm,
                     "draws": len(records),
+                    "completed": sum("outcome" not in r for r in records),
                     "branches": sum(r.get("branches", 0) for r in records),
+                    "llm_calls": int(sum(r["usage"]["calls"] for r in records)),
+                    "descent_calls": sum(r.get("descent_calls", 0) for r in records),
+                    "confirmed_fallacies": sum(
+                        r.get("confirmed_fallacies", 0) for r in records
+                    ),
                     "confirmed_leaves": sum(
                         r.get("confirmed_leaves", 0) for r in records
                     ),
@@ -610,15 +797,22 @@ def _summary(
                         r.get("located_passages", 0) for r in records
                     ),
                     "windows": sum(r.get("windows", 0) for r in records),
-                    "descent_calls": sum(r.get("descent_calls", 0) for r in records),
                     "prompt_tokens": int(
                         sum(r["usage"]["prompt_tokens"] for r in records)
                     ),
                     "completion_tokens": int(
                         sum(r["usage"]["completion_tokens"] for r in records)
                     ),
+                    "cost_usd": round(sum(r["usage"]["cost_usd"] for r in records), 6),
+                    "calls_without_usage": int(
+                        sum(r["usage"]["calls_without_usage"] for r in records)
+                    ),
+                    "unpriced_calls": int(
+                        sum(r["usage"]["unpriced_calls"] for r in records)
+                    ),
                     "timeouts": sum(r.get("outcome") == "timeout" for r in records),
                     "errors": sum(r.get("outcome") == "error" for r in records),
+                    "stopped": sum(bool(r.get("stop_reason")) for r in records),
                     "budget_exceeded": sum(
                         r.get("budget_exceeded", False) for r in records
                     ),
@@ -653,7 +847,12 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--documents", type=int, default=DEFAULT_DOCUMENTS)
     parser.add_argument("--draws", type=int, default=DEFAULT_DRAWS)
     parser.add_argument("--model", default=DEFAULT_MODEL)
-    parser.add_argument("--max-cost-usd", type=float, default=DEFAULT_MAX_COST)
+    parser.add_argument(
+        "--max-cost-usd",
+        type=float,
+        default=None,
+        help="the bound a paid run is refused and stopped against; no default",
+    )
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     parser.add_argument("--confirm-spend", action="store_true")
     return parser
@@ -662,19 +861,21 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    if args.draws < 1 or args.max_cost_usd <= 0:
-        parser.error("--draws must be positive and --max-cost-usd must be positive")
+    if args.draws < 1:
+        parser.error("--draws must be positive")
+    if args.max_cost_usd is not None and not (0 < args.max_cost_usd < float("inf")):
+        parser.error("--max-cost-usd must be a positive finite number")
+    if args.paid and args.max_cost_usd is None:
+        parser.error("--paid requires an explicit --max-cost-usd")
     if args.text is not None and args.text_file is not None:
         parser.error("give one synthetic source, --text or --text-file")
     if args.states_dir is None and args.panel_file is not None:
         parser.error("--panel-file requires --states-dir")
-    if args.paid and not os.environ.get("ANTHROPIC_CHAT_MODEL_ID"):
-        raise Refused("--paid requires the explicitly named Anthropic route")
     try:
         ensure_gitignored(args.out_dir)
         texts, panel_file = _documents(args)
         if args.plan:
-            plan = asyncio.run(_plan(texts, args))
+            plan = _plan(texts, args)
             _print_plan(plan, args)
             args.out_dir.mkdir(parents=True, exist_ok=True)
             (args.out_dir / "plan.json").write_text(

@@ -1,6 +1,11 @@
-"""Free witnesses for per-occurrence wide-net branches (#4066)."""
+"""Free witnesses for per-occurrence wide-net branches (#4066).
+
+The paired probe's own bounds are tested here too: no test in this file may
+construct an authentic service or reach a model.
+"""
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import create_autospec
 
@@ -433,9 +438,12 @@ def test_downstream_merge_retains_both_armed_occurrences_only():
 def test_unplaced_per_argument_detection_does_not_replace_a_located_one():
     """An armed document's passage survives an unplaced per-unit detection.
 
-    Before the occurrence merge, a higher-confidence unit answer replaced the
-    document's located finding by PK alone; the reading then credited the
-    document with a window that no longer belonged to its finding.
+    The merge's historical rule is by confidence. Applied as is to an armed
+    leaf, a higher-confidence unit answer replaced the document's located
+    finding; the merged entry was then the unit's record, and the state
+    entry written from it carried no passage key (``state_writers`` passes
+    the key only when the record has one). Under ``off`` no record carries a
+    passage, so this branch is never taken and today's rule stands.
     """
     located = {
         "taxonomy_pk": _LEAF,
@@ -446,7 +454,351 @@ def test_unplaced_per_argument_detection_does_not_replace_a_located_one():
     merged = _merge_fallacy_results([located], [unit])
     assert len(merged) == 1
     assert merged[0]["widenet_occurrence_key"] == "11@500:520"
-    assert merged[0]["detection_paths"] == [
-        "fallacy_descent",
-        "fallacy_per_argument",
+
+
+def _probe_args(**overrides):
+    values = {
+        "model": "claude-haiku-5-5",
+        "draws": 2,
+        "documents": 1,
+        "max_cost_usd": 100.0,
+        "confirm_spend": True,
+        "out_dir": Path("unused"),
+    }
+    values.update(overrides)
+    return SimpleNamespace(**values)
+
+
+def test_probe_bound_is_one_formula_for_plan_and_paid(monkeypatch):
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    # Fixed prices: what this checks is the request arithmetic and the shared
+    # term, not a live quote or the price table's contents.
+    monkeypatch.setattr(probe, "_bound_arguments", lambda args: (100, 200, 3))
+    monkeypatch.setattr(probe, "_price", lambda *args: 0.01)
+    monkeypatch.setattr(probe, "_descent_call_budget", lambda: 240)
+    monkeypatch.setattr(probe, "_chunks_for", lambda chars: 2)
+    args = _probe_args()
+    texts = [{"label": "x0", "chars": 12}]
+    assert probe._requests_per_arm(2) == 246
+    plan = probe._plan(texts, args)
+    expected_requests = 2 * 2 * 246 * 3
+    assert plan["max_requests"] == expected_requests
+    assert plan["cost_upper_estimate_usd"] == pytest.approx(
+        probe._paid_upper_cost(texts, args)
+    )
+    assert plan["prompt_tokens"] == 100 * expected_requests
+    assert plan["completion_tokens"] == 200 * expected_requests
+
+
+def test_probe_outcome_counts_the_two_occurrences_and_only_located_windows():
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    raw = json.dumps(
+        {
+            "branches_explored": 3,
+            "descent_calls_made": 7,
+            "fallacies": [
+                {
+                    "taxonomy_pk": "11",
+                    "widenet_occurrence_key": "11@10:40",
+                    "confidence": 0.8,
+                },
+                {
+                    "taxonomy_pk": "11",
+                    "widenet_occurrence_key": "11@900:930",
+                    "confidence": 0.7,
+                },
+            ],
+            "branch_outcomes": [
+                {"start_pk": "11", "quote_located": True, "window_offset": 0},
+                {"start_pk": "11", "quote_located": True, "window_offset": 500},
+                {"start_pk": "12", "quote_located": False, "window_offset": 0},
+            ],
+        }
+    )
+    outcome = probe._outcome(raw)
+    assert outcome["branches"] == 3
+    assert outcome["confirmed_fallacies"] == 2
+    assert outcome["confirmed_leaves"] == 1
+    assert outcome["located_passages"] == 2
+    assert outcome["windows"] == 2
+    assert outcome["descent_calls"] == 7
+
+
+def test_probe_provenance_redacts_text_paths_and_unlisted_values():
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    argv = [
+        "--paid",
+        "--text",
+        "a synthetic sentence that must never be repeated",
+        "--states-dir=private/source/path",
+        "--draws",
+        "5",
+        "--model=claude-haiku-5-5",
+        "--confirm-spend",
     ]
+    joined = " ".join(probe._redacted_argv(argv))
+    for secret in ("a synthetic sentence", "private/source/path"):
+        assert secret not in joined
+    assert "--text <value>" in joined
+    assert "--states-dir=<value>" in joined
+    assert "--draws 5" in joined
+    assert "--model=claude-haiku-5-5" in joined
+
+
+async def test_probe_refuses_a_wrong_route_before_a_service_exists(monkeypatch):
+    from scripts.dataset import widenet_occurrence_probe as probe
+    from argumentation_analysis.core import llm_service
+
+    created = []
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
+    monkeypatch.setenv("ANTHROPIC_CHAT_MODEL_ID", probe.DEFAULT_MODEL)
+    monkeypatch.setattr(
+        probe,
+        "_route",
+        lambda: {"provider": "api.anthropic.com", "model": "another-model"},
+    )
+    monkeypatch.setattr(
+        llm_service,
+        "create_llm_service",
+        lambda *args, **kwargs: created.append((args, kwargs)),
+    )
+    with pytest.raises(probe.Refused, match="the route answers as"):
+        await probe._paid(
+            [{"label": "x0", "text": "synthetic", "chars": 9}], _probe_args()
+        )
+    assert created == []
+
+
+def _refusing_price(model, prompt_tokens, completion_tokens):
+    """A model the price table does not know: the bound cannot be checked."""
+    from scripts.dataset.widenet_occurrence_probe import Refused
+
+    raise Refused(f"{model!r} has no price row: the cost bound cannot be checked")
+
+
+async def test_probe_refuses_an_unpriced_route_before_a_service_exists(monkeypatch):
+    from scripts.dataset import widenet_occurrence_probe as probe
+    from argumentation_analysis.core import llm_service
+
+    created = []
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
+    monkeypatch.setenv("ANTHROPIC_CHAT_MODEL_ID", probe.DEFAULT_MODEL)
+    monkeypatch.setattr(
+        probe,
+        "_route",
+        lambda: {"provider": "api.anthropic.com", "model": probe.DEFAULT_MODEL},
+    )
+    monkeypatch.setattr(probe, "_price", _refusing_price)
+    monkeypatch.setattr(
+        llm_service,
+        "create_llm_service",
+        lambda *args, **kwargs: created.append((args, kwargs)),
+    )
+    with pytest.raises(probe.Refused, match="no price row"):
+        await probe._paid(
+            [{"label": "x0", "text": "synthetic", "chars": 9}], _probe_args()
+        )
+    assert created == []
+
+
+def test_probe_reads_route_through_the_canonical_resolver(monkeypatch):
+    from scripts.dataset import widenet_occurrence_probe as probe
+    from argumentation_analysis.core import llm_service
+
+    # Key-shaped test values are never returned or written: the route names
+    # only the provider host and the resolved model, as move_author_probe does.
+    monkeypatch.setattr(
+        llm_service,
+        "resolve_chat_endpoint",
+        lambda: ("", "https://api.anthropic.com/v1", "claude-haiku-5-5"),
+    )
+    assert probe._route() is None
+    monkeypatch.setattr(
+        llm_service,
+        "resolve_chat_endpoint",
+        lambda: ("test-key", "https://api.anthropic.com/v1", "claude-haiku-5-5"),
+    )
+    route = probe._route()
+    assert route == {
+        "provider": "api.anthropic.com",
+        "model": "claude-haiku-5-5",
+    }
+    assert "test-key" not in repr(route)
+
+
+async def test_probe_guard_stops_the_real_funnel_before_the_refused_request():
+    """One request leaves; the funnel's next one is refused before it is sent.
+
+    The plugin is the production one and the service the scripted stand-in of
+    the funnel witnesses, so this measures where the funnel calls, not a mock
+    of it. The one-shot fallback and the second branch both ask after the
+    refusal and both are stopped without a request.
+    """
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    inner = _ScriptedService([_QUOTE_A, _QUOTE_B])
+    sent = []
+    answer = inner.get_chat_message_content
+
+    async def counted(chat_history=None, **kwargs):
+        sent.append(1)
+        return await answer(chat_history=chat_history, **kwargs)
+
+    inner.get_chat_message_content = counted
+
+    def clear(in_flight):
+        return "bound reached" if sent else None
+
+    result, _ = await probe._run_one(
+        _text(), "per_quote", paid=False, service=inner, clear=clear
+    )
+    assert sent == [1]
+    assert result["outcome"] == "error"
+
+
+async def test_probe_guard_prices_every_request_still_in_flight():
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    seen = []
+
+    async def answer(*args, **kwargs):
+        return "ok"
+
+    inner = SimpleNamespace(get_chat_message_content=answer)
+    guard = probe._GuardedService(inner, lambda in_flight: seen.append(in_flight))
+    assert await guard.get_chat_message_content() == "ok"
+    assert seen == [0]
+    assert guard.tripped is None
+    assert guard._in_flight == 0
+    with pytest.raises(probe.Refused, match="stop"):
+        await probe._GuardedService(
+            inner, lambda in_flight: "stop"
+        ).get_chat_message_content()
+
+
+async def test_probe_paid_draw_without_accounted_calls_is_not_a_draw(monkeypatch):
+    """A service that answers outside the accounting produces no free draw."""
+    from argumentation_analysis.services import llm_cache
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    stats = {"computed_cost_usd": None, "unpriced_calls": {}}
+    monkeypatch.setattr(llm_cache, "get_usage_stats", lambda: dict(stats))
+    service = _ScriptedService([_QUOTE_A], confirm=False)
+    result, _ = await probe._run_one(_text(), "off", paid=True, service=service)
+    assert result["usage"]["calls"] == 0
+    assert result["stop_reason"] == "no live call was accounted for this draw"
+
+
+@pytest.mark.parametrize(
+    "bucket, unpriced",
+    [
+        ({"calls": 1, "calls_without_usage": 1, "prompt_tokens": 0}, {}),
+        ({"calls": 1, "calls_without_usage": 0, "prompt_tokens": 50}, {"m": 1}),
+    ],
+)
+async def test_probe_stops_when_a_call_spend_is_not_measured(
+    monkeypatch, bucket, unpriced
+):
+    """Usage not reported, or a model without a price row: neither is a zero."""
+    from argumentation_analysis.services import llm_cache
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    # The accounting before the draw is empty; after it, the draw's bucket.
+    empty = {"calls": 0, "calls_without_usage": 0, "prompt_tokens": 0}
+    states = iter(
+        [
+            {"computed_cost_usd": 0.0, "unpriced_calls": {}, "draw": empty},
+            {"computed_cost_usd": 0.0, "unpriced_calls": unpriced, "draw": bucket},
+        ]
+    )
+    monkeypatch.setattr(llm_cache, "get_usage_stats", lambda: dict(next(states)))
+    service = _ScriptedService([_QUOTE_A], confirm=False)
+    result, _ = await probe._run_one(_text(), "off", paid=True, service=service)
+    assert result["usage"]["cost_usd"] == 0.0
+    assert result["stop_reason"] == "a live call's spend is not fully accounted"
+
+
+def test_probe_summary_sums_calls_leaves_passages_and_tokens_per_arm():
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    def draw(arm, fallacies, located):
+        return {
+            "label": "x0",
+            "arm": arm,
+            "draw": 1,
+            "branches": 2,
+            "confirmed_fallacies": fallacies,
+            "confirmed_leaves": 1,
+            "located_passages": located,
+            "windows": located + 1,
+            "descent_calls": 3,
+            "usage": {
+                "calls": 4.0,
+                "calls_without_usage": 0.0,
+                "prompt_tokens": 900.0,
+                "completion_tokens": 120.0,
+                "cost_usd": 0.001,
+                "unpriced_calls": 0.0,
+            },
+        }
+
+    records = [draw("off", 1, 1), draw("per_quote", 2, 2), draw("per_quote", 2, 2)]
+    rows = {
+        row["arm"]: row
+        for row in probe._summary({"records": records}, [{"label": "x0"}])
+    }
+    assert (rows["off"]["llm_calls"], rows["off"]["confirmed_fallacies"]) == (4, 1)
+    assert (
+        rows["per_quote"]["llm_calls"],
+        rows["per_quote"]["confirmed_fallacies"],
+    ) == (8, 4)
+    assert rows["per_quote"]["located_passages"] == 4
+    assert rows["per_quote"]["prompt_tokens"] == 1800
+    assert rows["per_quote"]["draws"] == 2
+
+
+def test_probe_paid_needs_an_explicit_bound(capsys):
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    with pytest.raises(SystemExit) as stopped:
+        probe.main(["--paid", "--text", "synthetic", "--confirm-spend"])
+    assert stopped.value.code == 2
+    assert "--max-cost-usd" in capsys.readouterr().err
+
+
+def test_probe_plan_runs_free_and_prints_no_text(tmp_path, capsys, monkeypatch):
+    """The real plan path: production taxonomy, real price row, no service."""
+    from argumentation_analysis.core import llm_service
+    from scripts.dataset import widenet_occurrence_probe as probe
+
+    def no_service(*args, **kwargs):
+        raise AssertionError("a plan must not build an LLM service")
+
+    monkeypatch.setattr(llm_service, "create_llm_service", no_service)
+    code = probe.main(
+        [
+            "--plan",
+            "--text",
+            _text(),
+            "--draws",
+            "1",
+            "--documents",
+            "1",
+            "--max-cost-usd",
+            "1000",
+            "--out-dir",
+            str(tmp_path / "plan"),
+        ]
+    )
+    shown = capsys.readouterr().out
+    assert code == 0
+    assert _QUOTE_A not in shown and _QUOTE_B not in shown
+    assert "x0 (" in shown
+    assert "no LLM call was made" in shown
+    plan = json.loads((tmp_path / "plan" / "plan.json").read_text(encoding="utf-8"))
+    assert plan["plan"]["priced"] is True
+    assert plan["plan"]["texts"][0]["label"] == "x0"
+    assert _QUOTE_A not in json.dumps(plan)

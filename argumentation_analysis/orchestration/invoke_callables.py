@@ -9932,12 +9932,16 @@ def _merge_fallacy_results(
     document_site: str = "fallacy_descent",
     second_site: Optional[str] = "fallacy_per_argument",
 ) -> List[Dict[str, Any]]:
-    """Merge wide-net and per-argument fallacy results, deduplicating by taxonomy_pk.
+    """Merge wide-net and per-argument results by leaf, or by leaf occurrence.
 
-    Keeps the highest-confidence entry for each unique taxonomy_pk.
-    Wide-net results are kept as the floor; per-argument extras are added
-    only if their taxonomy_pk is not already present. #3029: an unmeasured
-    confidence (None) loses to a measured one but never crashes the merge.
+    #4066: the key is (taxonomy_pk, occurrence), so the arm's two passages of
+    one leaf are two entries. With no occurrence key on either side this is
+    the old by-PK merge: highest confidence wins, and an unmeasured one (#3029)
+    loses but never crashes. An unlocated per-unit answer joins the leaf's
+    first passage — it adds its detection path, and never evicts a located
+    document entry: the state's occurrence key follows the retained record,
+    so that eviction would strip the branch's identity after it survived the
+    funnel's own dedup.
 
     #3105 — each retained fallacy carries ``detection_paths``, the path(s)
     that produced it: ``document_site`` (the descent, or the one-shot when
