@@ -51,6 +51,7 @@ __all__ = [
     "merged_population_units",
     "rests_on_unit_ids",
     "speaker_target_unit_ids",
+    "central_claim_records",
     "central_claim_seats",
     "first_reading_absence",
     "formal_lens_selection",
@@ -998,6 +999,48 @@ def speaker_target_unit_ids(
     return frozenset(str(t) for t in targets)
 
 
+def central_claim_records(
+    state: Any,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """#4079 — the speaker's central claims, ranked once for every reader.
+
+    The rank is WITHIN the role, over ``speaker_moves`` in document order. An
+    unlocated claim keeps its rank and is returned apart: the second reader
+    (#4079's fallacy join) must never shift a claim because another one has
+    no offset. ``reading`` is the first reading's own words, kept for the
+    writers and never re-worded here.
+    """
+    from argumentation_analysis.agents.core.reading import speaker_moves
+
+    records: List[Dict[str, Any]] = []
+    unlocated: List[Dict[str, Any]] = []
+    counts: Dict[str, int] = {}
+    for move in speaker_moves(state):
+        role = str(move.get("slot") or "")
+        if role not in ("thesis", "mechanism", "pillar"):
+            continue
+        claim = {
+            "role": role,
+            "index": counts.get(role, 0),
+            "reading": str(move.get("reading") or ""),
+        }
+        counts[role] = counts.get(role, 0) + 1
+        offset = move.get("offset")
+        quote = str(move.get("quote") or "")
+        if (
+            not isinstance(offset, int)
+            or isinstance(offset, bool)
+            or offset < 0
+            or not quote
+        ):
+            claim["extent"] = None
+            unlocated.append({"role": role, "index": claim["index"]})
+        else:
+            claim["extent"] = (offset, offset + len(quote))
+        records.append(claim)
+    return records, unlocated
+
+
 def central_claim_seats(
     state: Any, population: Sequence[SelectableUnit]
 ) -> Tuple[Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]], int]:
@@ -1021,39 +1064,20 @@ def central_claim_seats(
     Only opaque ids and roles cross this seam; a quote or a document passage
     never enters the record.
     """
-    from argumentation_analysis.agents.core.reading import speaker_moves
-
-    moves = speaker_moves(state)
-    indices: Dict[int, Dict[str, Any]] = {}
-    counts: Dict[str, int] = {}
-    for move in moves:
-        role = str(move.get("slot") or "")
-        if role not in ("thesis", "mechanism", "pillar"):
-            continue
-        indices[id(move)] = {"role": role, "index": counts.get(role, 0)}
-        counts[role] = counts.get(role, 0) + 1
-    seats: Dict[str, List[Dict[str, Any]]] = {}
+    records, _unlocated = central_claim_records(state)
     missing: List[Dict[str, Any]] = []
+    seats: Dict[str, List[Dict[str, Any]]] = {}
     extents = {
         str(unit.unit_id): extent
         for unit in population
         if (extent := unit_extent(unit, str(unit.text or ""))) is not None
     }
-    for move in moves:
-        if id(move) not in indices:
+    for claim in records:
+        opaque = {"role": claim["role"], "index": claim["index"]}
+        claim_span = claim["extent"]
+        if claim_span is None:
+            missing.append(opaque)
             continue
-        claim = dict(indices[id(move)])
-        offset = move.get("offset")
-        quote = str(move.get("quote") or "")
-        if (
-            not isinstance(offset, int)
-            or isinstance(offset, bool)
-            or offset < 0
-            or not quote
-        ):
-            missing.append(claim)
-            continue
-        claim_span = (offset, offset + len(quote))
         best: Optional[Tuple[float, str]] = None
         for unit_id, extent in extents.items():
             overlap = min(extent[1], claim_span[1]) - max(extent[0], claim_span[0])
@@ -1064,10 +1088,10 @@ def central_claim_seats(
             if best is None or candidate > best:
                 best = candidate
         if best is None:
-            missing.append(claim)
+            missing.append(opaque)
         else:
-            seats.setdefault(best[1], []).append(claim)
-    return seats, missing, sum(counts.values())
+            seats.setdefault(best[1], []).append(opaque)
+    return seats, missing, len(records)
 
 
 def first_reading_record(state: Any) -> Optional[Dict[str, Any]]:
