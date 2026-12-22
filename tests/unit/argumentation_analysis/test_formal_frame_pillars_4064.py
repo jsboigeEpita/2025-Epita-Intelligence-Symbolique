@@ -121,10 +121,27 @@ def test_a_pillar_outside_the_stratified_sample_gets_a_seat() -> None:
     assert record["formal_priority_claims_without_unit"] == []
 
 
-def test_off_remains_byte_identical_to_the_direct_control() -> None:
+def test_off_remains_byte_identical_to_the_direct_control(monkeypatch: Any) -> None:
     state = _State(arm="off")
-    assert _frame(state) == [u.unit_id for u in _control(state).selected]
+    # Off must stay the exact unarmed call even where there is something an
+    # arm WOULD prefer: a sophisme target outside the stratified sample and a
+    # speaker's claim unit outside it too. Without them an off that leaked
+    # into a priority pass would still look identical on a target-free state.
+    target = "arg_81"
+    state.identified_fallacies = {
+        "f_1": {"target_argument_id": target, "move_author": "speaker"}
+    }
+    assert target not in {u.unit_id for u in _control(state).selected}
+    assert sel.speaker_target_unit_ids(state, _units(state)) == frozenset({target})
+    calls = _spy_selection(monkeypatch)
+
+    frame = _frame(state)
+
+    assert frame == [u.unit_id for u in _control(state).selected]
     assert "formal_priority_seats" not in state.coverage["af_family_frame"]
+    assert all(
+        call["priority_unit_ids"] is None for call in calls
+    ), "the default arm never passes a priority set — the unarmed call's shape"
 
 
 def test_a_claim_without_an_extracted_unit_is_counted_not_replaced() -> None:
