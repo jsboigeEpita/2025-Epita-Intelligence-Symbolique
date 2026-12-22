@@ -9,8 +9,8 @@ the central thesis the first reading named (#3415).
 
 Privacy (CLAUDE.md "Dataset Privacy Discipline", rules 1, 4, 5 and 7):
 
-- decrypted text and spans remain in memory; the corpus vector cache holds only
-  content digests and vectors under the gitignored evaluation results directory;
+- decrypted text and spans remain in memory; corpus vectors and keyed content
+  digests are encrypted under the gitignored evaluation results directory;
   these derived data remain sensitive and must not be published;
 - the phase never writes document text into a tracked file or a commit; this
   module returns OFFSETS into the text the caller already holds, so the state
@@ -43,6 +43,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from cryptography.fernet import Fernet, InvalidToken
 
 logger = logging.getLogger(__name__)
 
@@ -423,6 +425,17 @@ CORPUS_CACHE_DIR = (
 )
 
 
+def _corpus_cache_cipher(passphrase: str) -> Fernet:
+    """Use a domain-separated key from the project's established KDF."""
+    from argumentation_analysis.services.crypto_service import CryptoService
+
+    service = CryptoService(fixed_salt=b"corpus-cache-v1!")
+    key = service.derive_key_from_passphrase(passphrase)
+    if key is None:
+        raise ValueError("corpus cache key derivation failed")
+    return Fernet(key)
+
+
 class CorpusEntries(list):  # type: ignore[type-arg]
     """In-memory entries with construction counters, retained by the holder."""
 
@@ -443,7 +456,7 @@ def _corpus_vectors(
     directory = cache_dir if cache_dir is not None else CORPUS_CACHE_DIR
     secret = (os.environ.get("TEXT_CONFIG_PASSPHRASE") or "").encode("utf-8")
     route_key = hashlib.sha256(
-        json.dumps(["keyed-v1", route.base_url, route.model, route.source]).encode(
+        json.dumps(["encrypted-v2", route.base_url, route.model, route.source]).encode(
             "utf-8"
         )
     ).hexdigest()
@@ -498,52 +511,37 @@ def _corpus_vectors(
         if not model
         else "no_cache_key" if not secret else "new_generation"
     )
-    parent = ""
-    if model and secret and directory.exists():
-        # Only the newest chain can be adopted; never fall back to an old space.
-        candidates = sorted(directory.glob(route_key + "-*.json"), reverse=True)
-        if candidates:
-            path: Optional[Path] = candidates[0]
-            seen: set[str] = set()
+    cipher = _corpus_cache_cipher(secret.decode("utf-8")) if model and secret else None
+    stats["unreadable_segments"] = 0
+    if cipher is not None and directory.exists():
+        # Merge concurrent segments, but stop at an older identity generation.
+        for path in sorted(directory.glob(route_key + "-*.cache"), reverse=True):
             try:
-                while path:
-                    if path.name in seen:
-                        raise ValueError("cyclic cache chain")
-                    seen.add(path.name)
-                    data = json.loads(path.read_text(encoding="utf-8"))
-                    old_probe = data["probe"]
-                    if (
-                        data["model"] != model
-                        or len(old_probe) != dimension
-                        or not all(math.isfinite(x) for x in old_probe)
-                        or _cosine(probe, old_probe) < 0.9999
-                    ):
-                        raise ValueError("cache identity mismatch")
-                    values = data["vectors"]
-                    if not isinstance(values, dict) or any(
-                        not isinstance(v, list)
-                        or len(v) != dimension
-                        or not all(
-                            isinstance(x, (int, float)) and math.isfinite(x) for x in v
-                        )
-                        for v in values.values()
-                    ):
-                        raise ValueError("invalid cached vectors")
-                    for key, vector in values.items():
-                        cached.setdefault(key, vector)
-                    previous = data.get("parent", "")
-                    if previous and (
-                        not isinstance(previous, str)
-                        or Path(previous).name != previous
-                        or not previous.startswith(route_key + "-")
-                        or not previous.endswith(".json")
-                    ):
-                        raise ValueError("invalid cache parent")
-                    path = directory / previous if previous else None
-                parent = candidates[0].name
+                data = json.loads(cipher.decrypt(path.read_bytes()))
+                old_probe = data["probe"]
+                if (
+                    data["model"] != model
+                    or len(old_probe) != dimension
+                    or not all(math.isfinite(x) for x in old_probe)
+                    or _cosine(probe, old_probe) < 0.9999
+                ):
+                    break
+                values = data["vectors"]
+                if not isinstance(values, dict) or any(
+                    not isinstance(v, list)
+                    or len(v) != dimension
+                    or not all(
+                        isinstance(x, (int, float)) and math.isfinite(x) for x in v
+                    )
+                    for v in values.values()
+                ):
+                    raise ValueError("invalid cached vectors")
+                for key, vector in values.items():
+                    cached.setdefault(key, vector)
                 stats["cache_state"] = "reused"
-            except (OSError, ValueError, TypeError, KeyError):
-                cached = {}
+            except (OSError, InvalidToken, ValueError, TypeError, KeyError):
+                stats["unreadable_segments"] += 1
+                break  # An unreadable segment might hide an identity boundary.
     keys = [
         hmac.new(secret, text.encode("utf-8"), hashlib.sha256).hexdigest()
         for text in texts
@@ -576,24 +574,18 @@ def _corpus_vectors(
                 )
             delta = {key: vector for (key, _), vector in zip(missing, response)}
             added.update(delta)
-            if model and secret:
+            if cipher is not None:
                 directory.mkdir(parents=True, exist_ok=True)
                 destination = (
-                    directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.json"
+                    directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.cache"
                 )
                 temporary = destination.with_suffix(".pending")
-                with temporary.open("x", encoding="utf-8") as handle:
-                    json.dump(
-                        {
-                            "model": model,
-                            "probe": probe,
-                            "vectors": delta,
-                            "parent": parent,
-                        },
-                        handle,
-                    )
+                payload = json.dumps(
+                    {"model": model, "probe": probe, "vectors": delta}
+                ).encode("utf-8")
+                with temporary.open("xb") as handle:
+                    handle.write(cipher.encrypt(payload))
                 os.rename(temporary, destination)
-                parent = destination.name
         result.extend((cached if key in cached else added)[key] for key in batch_keys)
     return result
 

@@ -3,6 +3,7 @@
 from array import array
 import hashlib
 import json
+import shutil
 from urllib.error import HTTPError
 
 import pytest
@@ -46,11 +47,14 @@ def test_reuse_identity_invalidation_and_privacy(tmp_path, monkeypatch, route):
     changed_again = {}
     sr._corpus_vectors(texts, route, changed_again, cache_dir=tmp_path)
     assert changed_again["cache_state"] == "new_generation"
-    for path in tmp_path.glob("*.json"):
-        data = path.read_text(encoding="utf-8")
-        assert all(text not in data for text in texts)
-        parsed = json.loads(data)
-        assert set(parsed) == {"model", "probe", "vectors", "parent"}
+    paths = list(tmp_path.glob("*.cache"))
+    assert len(paths) == 3
+    cipher = sr._corpus_cache_cipher("synthetic-test-secret")
+    for path in paths:
+        data = path.read_bytes()
+        assert all(text.encode() not in data for text in texts)
+        parsed = json.loads(cipher.decrypt(data))
+        assert set(parsed) == {"model", "probe", "vectors"}
         assert all(
             hashlib.sha256(text.encode()).hexdigest() not in parsed["vectors"]
             for text in texts
@@ -133,19 +137,46 @@ def test_failed_build_preserves_only_completed_batches(tmp_path, monkeypatch, ro
     monkeypatch.setattr(sr, "_post_embeddings", post)
     with pytest.raises(sr.EmbeddingBatchRefused):
         sr._corpus_vectors(texts, route, {}, cache_dir=tmp_path)
-    assert len(list(tmp_path.glob("*.json"))) == 1
+    assert len(list(tmp_path.glob("*.cache"))) == 1
     fail[0] = False
     calls.clear()
     stats = {}
     assert len(sr._corpus_vectors(texts, route, stats, cache_dir=tmp_path)) == 40
     assert [len(call) for call in calls] == [1, 8]
     assert stats["batches_cached"] == 1
-    files = list(tmp_path.glob("*.json"))
+    files = list(tmp_path.glob("*.cache"))
     assert len(files) == 2
-    assert sorted(len(json.loads(path.read_text())["vectors"]) for path in files) == [
+    cipher = sr._corpus_cache_cipher("synthetic-test-secret")
+    assert sorted(
+        len(json.loads(cipher.decrypt(path.read_bytes()))["vectors"]) for path in files
+    ) == [
         8,
         32,
     ]
+
+
+def test_independent_compatible_segments_are_merged(tmp_path, monkeypatch, route):
+    calls = []
+
+    def post(_route, texts):
+        calls.append(list(texts))
+        return sr.EmbeddingResponse([[1.0, 0.0] for _ in texts], "model")
+
+    monkeypatch.setattr(sr, "_post_embeddings", post)
+    left, right, shared = (tmp_path / name for name in ("left", "right", "shared"))
+    shared.mkdir()
+    sr._corpus_vectors(["left private"], route, {}, cache_dir=left)
+    sr._corpus_vectors(["right private"], route, {}, cache_dir=right)
+    for directory in (left, right):
+        for path in directory.glob("*.cache"):
+            shutil.copyfile(path, shared / path.name)
+    calls.clear()
+    stats = {}
+    sr._corpus_vectors(
+        ["left private", "right private"], route, stats, cache_dir=shared
+    )
+    assert calls == [[sr.CORPUS_IDENTITY_PROBE]]
+    assert stats["batches_cached"] == 1
 
 
 def test_no_passphrase_disables_persistent_cache(tmp_path, monkeypatch, route):
