@@ -404,6 +404,67 @@ async def test_cap_drops_are_not_listed_as_pooled_occurrences():
     assert record["discarded"][0]["located"]["start"] == locate_quote(_text(), _QUOTE_B)
 
 
+async def test_the_record_never_names_a_cap_cut_passage_as_kept():
+    """Under ``per_quote`` the cap can cut a node's only passage.
+
+    Two nodes, one passage each, and the cap keeps one: the second node
+    loses its only branch to the cap. Its record must not present that
+    passage as the one it kept, and that loss opens the record like any
+    other.
+    """
+    state = _RecordingState()
+    service = _ScriptedService(
+        [],
+        named=[(_NAME, _QUOTE_A), (_SECOND_NAME, _QUOTE_A)],
+        confirm=False,
+    )
+    plugin = _plugin(service, state=state, taxonomy=[_TAXONOMY[0], _SECOND])
+    plugin.MAX_CANDIDATES = 1
+    await plugin.run_guided_analysis(_text())
+    record = state.reading_window_status["fallacy_widenet"]
+    assert record["dropped_by_cap"] == {_SECOND["PK"]: 0}
+    cut = record["occurrences_by_pk"][_SECOND["PK"]]
+    assert cut["raw_count"] == 1
+    assert cut["kept"] == "cut by cap"
+    assert cut["discarded"] == []
+    assert cut["pooled_after_first"] == []
+    kept = record["occurrences_by_pk"][_LEAF]
+    assert kept["kept"]["chunk"] == 0
+    assert kept["kept"]["located"]["start"] == locate_quote(_text(), _QUOTE_A)
+
+
+async def test_off_names_a_cap_cut_node_and_keeps_its_cap_keys():
+    """Under ``off`` the cap drops whole nodes; the record still says so.
+
+    The cap record's historical keys keep their values and their place; a
+    node it cut is not presented as having kept its first quote.
+    """
+    state = _RecordingState()
+    service = _ScriptedService(
+        [],
+        named=[(_NAME, _QUOTE_A), (_SECOND_NAME, _QUOTE_A)],
+        confirm=False,
+    )
+    plugin = _plugin(service, "off", state=state, taxonomy=[_TAXONOMY[0], _SECOND])
+    plugin.MAX_CANDIDATES = 1
+    payload = json.loads(await plugin.run_guided_analysis(_text()))
+    assert [o["start_pk"] for o in payload["branch_outcomes"]] == [_LEAF]
+    record = state.reading_window_status["fallacy_widenet"]
+    assert record["pool_before_cap"] == 2
+    assert record["dropped_by_cap"] == {_SECOND["PK"]: 0}
+    assert record["raw_candidates"] == 2
+    cut = record["occurrences_by_pk"][_SECOND["PK"]]
+    assert cut == {
+        "raw_count": 1,
+        "kept": "cut by cap",
+        "discarded": [],
+        "pooled_after_first": [],
+    }
+    assert record["occurrences_by_pk"][_LEAF]["kept"]["located"]["start"] == (
+        locate_quote(_text(), _QUOTE_A)
+    )
+
+
 def test_unknown_setting_value_refuses_before_the_dag(monkeypatch):
     assert _resolve_widenet_occurrences({}) == "off"
     assert (

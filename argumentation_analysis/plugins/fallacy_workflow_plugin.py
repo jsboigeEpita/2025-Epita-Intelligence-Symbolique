@@ -1637,7 +1637,9 @@ class FallacyWorkflowPlugin:
         only where a drop really happened: first-quote-wins discarded a raw
         item, an overlap was deduplicated, or the cap cut an occurrence. An
         armed run whose every raw item became its own branch keeps the
-        historical shape — nothing was lost there. No quote text enters the
+        historical shape — nothing was lost there. A node the cap left
+        without a branch is read ``cut by cap`` where its kept passage
+        would stand, on both arms. No quote text enters the
         record: a passage is its offsets, or ``not located``.
         """
         raw_by_pk = raw_by_pk or {}
@@ -1661,7 +1663,9 @@ class FallacyWorkflowPlugin:
             if n_chunks > 1 or expired:
                 _extra["chunks"] = n_chunks
                 _extra["chars_read"] = chars_read
-            if discarded:
+            # The raw counts stand on the record whenever anything was lost:
+            # a raw item pooling gave no branch, or anything the cap cut.
+            if discarded or dropped_by_cap:
                 _extra["raw_candidates"] = raw_count
                 _extra["raw_candidates_by_chunk"] = dict(raw_per_chunk)
                 _extra["raw_candidates_by_pk"] = {
@@ -1680,9 +1684,14 @@ class FallacyWorkflowPlugin:
                                 ),
                             }
                         )
+                    # A node the cap left without a branch kept no passage:
+                    # ``dropped_by_cap`` names it, on both arms.
+                    kept_passage: Any = (
+                        "cut by cap" if pk in dropped_by_cap else lost[0]
+                    )
                     occurrence_record[pk] = {
                         "raw_count": len(items),
-                        "kept": lost[0] if lost else "not located",
+                        "kept": kept_passage,
                         "discarded": [
                             entry
                             for entry, item in zip(lost[1:], items[1:])
