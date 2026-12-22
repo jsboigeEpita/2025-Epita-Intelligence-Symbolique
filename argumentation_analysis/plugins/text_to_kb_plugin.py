@@ -17,6 +17,13 @@ from pydantic import BaseModel, Field
 from semantic_kernel.functions import kernel_function
 
 from argumentation_analysis.core.shared_state import speaker_tag_form
+from argumentation_analysis.plugins.unit_cut import (
+    UNIT_CUT_BLOCKS,
+    UNIT_CUT_MARKERS,
+    cut_units,
+    parse_unit_cut_value,
+    unit_cut_from_env,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -362,15 +369,49 @@ def _extract_fol_signature(arguments: List[ExtractedArgument]) -> FOLSignature:
     )
 
 
+def _block_extract_arguments(text: str) -> List[ExtractedArgument]:
+    """The units of the ``blocks`` arm (#4093), over the WHOLE text.
+
+    No chunk first: a chunk border is one more accidental cut, and on a source
+    that puts a blank line after every printed line it can fall inside a
+    sentence. Each unit is an exact span of ``text``, so its recorded offset
+    and its length place it without a search (#2973).
+    """
+    arguments: List[ExtractedArgument] = []
+    for start, end in cut_units(text):
+        unit = text[start:end]
+        *before, last = _split_sentences(unit) or [unit]
+        arguments.append(
+            ExtractedArgument(
+                id=f"arg_{len(arguments) + 1}",
+                text=unit,
+                premises=[ExtractedPremise(text=s) for s in before if len(s) > 15],
+                conclusion=last,
+                confidence=0.3,
+                text_offset=start,
+            )
+        )
+    return arguments
+
+
 async def _extract_chunk(
-    chunk: str, target_logic: str, chunk_idx: int, base_offset: int = 0
+    chunk: str,
+    target_logic: str,
+    chunk_idx: int,
+    base_offset: int = 0,
+    unit_cut: str = UNIT_CUT_MARKERS,
 ) -> KBExtractionResult:
     """Extract KB from a single chunk (heuristic-only, LLM path available via SK).
 
     #2973 — ``base_offset`` is the chunk's origin in the source text, so the
-    arguments carry true source-text offsets.
+    arguments carry true source-text offsets. Under the ``blocks`` arm (#4093)
+    the one chunk is the whole text.
     """
-    arguments = _heuristic_extract_arguments(chunk, base_offset)
+    arguments = (
+        _block_extract_arguments(chunk)
+        if unit_cut == UNIT_CUT_BLOCKS
+        else _heuristic_extract_arguments(chunk, base_offset)
+    )
 
     belief_candidates = [
         arg.conclusion for arg in arguments if len(arg.conclusion) > 10
@@ -404,7 +445,27 @@ class TextToKBPlugin:
 
     Usage:
         kernel.add_plugin(TextToKBPlugin(), plugin_name="text_to_kb")
+
+    ``unit_cut`` names the arm that places the units' borders (#4093). The
+    pipeline passes the arm it resolved at setup; built alone, the plugin reads
+    the environment once, here.
     """
+
+    def __init__(self, unit_cut: Optional[str] = None) -> None:
+        self._unit_cut = (
+            unit_cut_from_env() if unit_cut is None else parse_unit_cut_value(unit_cut)
+        )
+
+    def _chunks(self, text: str) -> List[Tuple[str, int]]:
+        """The pieces cut one by one: the whole text under ``blocks``."""
+        if self._unit_cut == UNIT_CUT_BLOCKS:
+            return [(text, 0)]
+        return _split_into_chunks(text)
+
+    def _units(self, chunk: str, origin: int) -> List[ExtractedArgument]:
+        if self._unit_cut == UNIT_CUT_BLOCKS:
+            return _block_extract_arguments(chunk)
+        return _heuristic_extract_arguments(chunk, origin)
 
     @kernel_function(
         name="extract_kb",
@@ -424,10 +485,12 @@ class TextToKBPlugin:
         if target_logic not in ("propositional", "fol", "modal", "all"):
             target_logic = "fol"
 
-        chunks = _split_into_chunks(text)
+        chunks = self._chunks(text)
 
         if len(chunks) == 1:
-            result = await _extract_chunk(chunks[0][0], target_logic, 0, chunks[0][1])
+            result = await _extract_chunk(
+                chunks[0][0], target_logic, 0, chunks[0][1], self._unit_cut
+            )
         else:
             tasks = [
                 _extract_chunk(chunk, target_logic, idx, origin)
@@ -479,10 +542,10 @@ class TextToKBPlugin:
         if not text or not text.strip():
             return json.dumps({"error": "Empty text provided"})
 
-        chunks = _split_into_chunks(text)
+        chunks = self._chunks(text)
 
         if len(chunks) == 1:
-            arguments = _heuristic_extract_arguments(chunks[0][0], chunks[0][1])
+            arguments = self._units(chunks[0][0], chunks[0][1])
             return json.dumps(
                 {
                     "arguments": [a.model_dump() for a in arguments],
@@ -493,7 +556,7 @@ class TextToKBPlugin:
 
         # Parallel extraction for multi-chunk
         async def _extract_args(chunk: str, origin: int) -> List[ExtractedArgument]:
-            return _heuristic_extract_arguments(chunk, origin)
+            return self._units(chunk, origin)
 
         results = await asyncio.gather(
             *[_extract_args(c, origin) for c, origin in chunks],
