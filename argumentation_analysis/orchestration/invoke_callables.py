@@ -10601,7 +10601,6 @@ async def _walk_single_fallacy_unit(
     document_statements: Any = None,
     document_frame: Any = None,
     stated_author: Optional[str] = None,
-    widenet_occurrences: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Walk ONE unit through the hierarchical fallacy plugin (#3310 #3326).
 
@@ -10716,9 +10715,12 @@ async def _walk_single_fallacy_unit(
             # document-scoped (every line renders "k of N chars"
             # against the document) — a unit-relative read recorded
             # there would render as a false document bound.
-            # #4066 — the caller pins off: the arm's keys are document-
-            # absolute, so a unit's occurrence must not pretend to be one.
-            widenet_occurrences=widenet_occurrences,
+            # #4066 — this walk reads ONE unit, and the arm's occurrence
+            # keys are document-absolute: a unit's occurrence must not
+            # pretend to be one. Pinned here for every caller (the
+            # per-argument pass and the vote winners' reading alike), never
+            # read from the environment.
+            widenet_occurrences="off",
         )
 
         result_json = await asyncio.wait_for(
@@ -11104,12 +11106,9 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
                 stated_author=_stated_author_for_unit(state_obj, arg_id),
-                # #4066 — the arm's occurrence keys are DOCUMENT-absolute;
-                # this walk reads a unit. Its extra branches would be measured
-                # again in the document funnel and its offsets would not be
-                # comparable, so the per-argument walk stays on today's leaf-
-                # keyed rule even while the document run is armed.
-                widenet_occurrences="off",
+                # #4066 — the walk reads a unit and pins the control arm
+                # itself (``_walk_single_fallacy_unit``): the arm's
+                # occurrence keys are document-absolute.
             )
 
         # Parallel execution via asyncio.gather

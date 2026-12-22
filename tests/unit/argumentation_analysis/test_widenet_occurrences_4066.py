@@ -478,21 +478,67 @@ def test_unknown_setting_value_refuses_before_the_dag(monkeypatch):
         _resolve_widenet_occurrences({})
 
 
-async def test_per_argument_walk_keeps_the_control_arm(monkeypatch):
-    """The arm keys a passage in the coordinates of the text it was given.
+async def test_a_unit_walk_stays_on_the_control_arm_under_an_armed_run(monkeypatch):
+    """A unit walk builds the control funnel, whatever the environment says.
 
-    A unit's offsets cannot be compared with the document's, so the union
-    would merge different passages by accident or keep one passage twice.
-    The per-argument walk therefore stays ``off`` while the document run is
-    armed, and its findings keep today's leaf-keyed rule in the merge.
+    The arm keys a passage in the coordinates of the text it was given. A
+    unit's offsets cannot be compared with the document's, so a unit walk
+    that read the environment would file its occurrences as the document's.
+    The walk pins ``off`` itself: both of its callers read a unit, the
+    per-argument pass and the vote winners' reading alike.
+    """
+    from argumentation_analysis.orchestration import invoke_callables as ic
+    from argumentation_analysis.plugins import fallacy_workflow_plugin as module
+
+    built = []
+
+    class _Plugin:
+        def __init__(self, **kwargs):
+            built.append(kwargs["widenet_occurrences"])
+
+        async def run_guided_analysis(self, **kwargs):
+            return json.dumps({"fallacies": [], "exploration_method": "wide_net"})
+
+    class _Kernel:
+        def add_service(self, service):
+            return None
+
+    monkeypatch.setattr("semantic_kernel.kernel.Kernel", _Kernel)
+    monkeypatch.setattr(module, "FallacyWorkflowPlugin", _Plugin)
+    monkeypatch.setenv("ARGUMENTATION_WIDENET_OCCURRENCES", "per_quote")
+    result = await ic._walk_single_fallacy_unit(
+        "a unit",
+        "arg_1",
+        SimpleNamespace(ai_model_id="fake", mode="off"),
+        "taxonomy.csv",
+    )
+    assert built == ["off"]
+    assert result["source_arg_id"] == "arg_1"
+    assert "error" not in result
+
+
+async def test_the_per_argument_pass_calls_the_walk_as_before(monkeypatch):
+    """The call keeps the keyword surface it had before the arm existed.
+
+    Neighbours double this walk with its own signature. A keyword added to
+    the call reached every unit walk as a ``TypeError``, and the pass read
+    that as a run that got no answer.
     """
     from argumentation_analysis.orchestration import invoke_callables as ic
 
     calls = []
 
-    async def walk(*args, **kwargs):
-        calls.append(kwargs)
-        return {"fallacies": [], "source_arg_id": args[1]}
+    async def walk(
+        arg_text,
+        arg_id,
+        shared_llm_service,
+        taxonomy_path,
+        document_statements=None,
+        document_frame=None,
+        stated_author=None,
+    ):
+        calls.append(arg_id)
+        return {"fallacies": [], "source_arg_id": arg_id}
 
     monkeypatch.setattr(ic, "_walk_single_fallacy_unit", walk)
     monkeypatch.setattr(
@@ -502,10 +548,11 @@ async def test_per_argument_walk_keeps_the_control_arm(monkeypatch):
         "argumentation_analysis.core.llm_service.create_llm_service",
         lambda **kwargs: SimpleNamespace(ai_model_id="fake", mode="off"),
     )
-    await ic._invoke_hierarchical_fallacy_per_argument(
+    result = await ic._invoke_hierarchical_fallacy_per_argument(
         "a unit", {"widenet_occurrences": "per_quote"}
     )
-    assert calls[0]["widenet_occurrences"] == "off"
+    assert calls == ["arg_1"]
+    assert "error" not in result
 
 
 def test_downstream_merge_retains_both_armed_occurrences_only():
