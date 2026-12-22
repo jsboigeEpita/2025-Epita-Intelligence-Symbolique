@@ -91,7 +91,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -1403,7 +1403,7 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 measured = False
         refused: Dict[str, int] = {}
         before_limit: Dict[str, int] = {}
-        stopped: set = set()
+        stopped: Set[str] = set()
         for entry in entries:
             kind = entry.get("error_kind")
             if kind:
