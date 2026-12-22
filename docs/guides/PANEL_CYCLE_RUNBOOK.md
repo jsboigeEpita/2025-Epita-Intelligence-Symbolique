@@ -267,7 +267,7 @@ wrote down, not something the cycle can prove.
 
 ### The arms of a paired run
 
-A paired run changes one thing between its two arms. Four switches do it by the
+A paired run changes one thing between its two arms. Six switches do it by the
 value of an environment variable, with the same code on both sides:
 
 | Variable | Values | What the arm changes |
@@ -276,11 +276,16 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_RESTS_ON` | `on` / `off` | the per-argument selection follows the recorded « rests on » links (#3511) |
 | `ARGUMENTATION_FORMAL_PRIORITY` | `off`, `half_seats`, `every_target`, `pillars` | which units take the formal lenses' seats (#3903, #4064) |
 | `ARGUMENTATION_WIDENET_OCCURRENCES` | `off`, `per_quote` | the fallacy descent opens one branch per passage instead of one per taxonomy node (#4066) |
+| `ARGUMENTATION_CARRYING_FALLACIES` | `off`, `on` | the acts receive which flagged passages state a central claim (#4079) |
+| `ARGUMENTATION_TEXT_PLACE` | `off`, `on` | the acts receive where in the document each argument sits, and its two ends (#4090) |
 
 Unset means today's behaviour. An unknown value or phase name stops the run
 at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
-`widenet_occurrences_armed`): read it before comparing two draws.
+`widenet_occurrences_armed`, `carrying_fallacies_armed`, `text_place_armed`): read it
+before comparing two draws. The last two change the acts alone, so a paid act
+re-draw sets them by a flag instead: `replay_acts.py --acts live
+--carrying-fallacies on` or `--text-place on`.
 
 Set an arm in the launcher of that run, on that run's command, never in the
 seat's `.env`: the loader would arm every later cycle of the seat, and the
