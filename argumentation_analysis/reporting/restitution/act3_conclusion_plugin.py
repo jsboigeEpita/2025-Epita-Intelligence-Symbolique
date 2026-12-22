@@ -58,6 +58,9 @@ from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
+from argumentation_analysis.agents.core.logic.bipolar_insight import (
+    detect_multi_dependent_supports,
+)
 from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_ALL,
     COVER_NONE,
@@ -237,15 +240,9 @@ _SUPPORT_PAIR_CAP = 3
 # most this many named groups in the prose. Smaller than _SUPPORT_PAIR_CAP: a
 # cycle is a stronger, more specific statement than a support pair.
 _SUPPORT_CYCLE_CAP = 2
-# #1645 PR2 — articulation points (sole-supporter) cap, same rationale.
+# #1645 PR2 — passages several others rest on, most relied-on first (#4060),
+# cap, same rationale.
 _ARTICULATION_CAP = 2
-# #3547 — counterfactual withdrawals (what falls when one premise is
-# withdrawn). The measured panel states carry up to THREE withdrawals on a
-# single document (c14/c17 shapes). This axis had borrowed _ARTICULATION_CAP
-# (2), so a third withdrawal never reached the writer — silently: the state
-# said three, the prompt said two. Sized on the measured shapes; the cap still
-# bounds the block beyond them.
-_COUNTERFACTUAL_ENTRY_CAP = 3
 # #1646 — minimal-retraction insight: at most this many distinct rupture
 # beliefs named in the prose (the cardinality is the headline; the beliefs are
 # the evidence). Small, same rationale as the cycle/articulation caps.
@@ -338,7 +335,7 @@ _ABSENT_DIMENSION_LABELS: Dict[str, str] = {
     # of the ``belief_maintenance`` phase now reaches the absence ledger
     # (#3087's contract: the keys ARE the membership table) — before this
     # entry a timed-out jtms phase left no ledger entry whatever.
-    "belief_maintenance": "la maintenance des croyances (ce qui tomberait sans une prémisse)",
+    "belief_maintenance": "la maintenance des croyances",
     # #2952 — the three axes wired into Acte III by the sidecar/native
     # projectors.
     # #3087 — this map's KEYS are the absence-ledger membership table: the
@@ -1894,35 +1891,33 @@ def _player_for_point(
 def _articulation_phrase(
     node: str, dependents: List[str], player: Optional[str] = None
 ) -> str:
-    """French prose naming a sole-supporter articulation point (#1645 PR2).
+    """French prose naming a passage several other arguments rest on (#4060).
 
-    The figure: an argument that is the ONLY backer of one or more others, so
-    removing it would collapse their support — the "remark presented as
-    incidental that structurally carries the weight" (issue B-insight-3).
-    Naming the figure (``point d'articulation``) is the projection no other
-    axis produces; the dependent count conveys how much rests on it.
+    The lens says what it DID record: a passage that at least two distinct
+    others rest on, with their number and their text. It is a positive
+    finding — one more support found elsewhere does not refute it — replacing
+    the sole-support claim that held 12 times out of 76 (#4060). The figure
+    (``point d'articulation``) stays named; the dependent count conveys how
+    many recorded arguments rest on it.
 
     #3544 — the node and its dependents arrive as TEXT (resolved through the
     entry's ``argument_labels`` by the caller), and ``player`` names whose
-    case depends on the point when the strategist's players carry the
-    ground; ``None`` names no player.
+    case rests on the point when the strategist's players carry the ground;
+    ``None`` names no player.
     """
     node_t = _truncate(node, _SUPPORT_NODE_CAP)
     deps_t = [_truncate(d, _SUPPORT_NODE_CAP) for d in dependents if d]
+    listed = ", ".join(f"« {d} »" for d in deps_t)
+    count = len(deps_t)
+    noun = "argument" if count == 1 else "arguments"
+    verb = "s'appuie" if count == 1 else "s'appuient"
     figure = (
         f"point d'articulation dont le cas de {player} dépend"
         if player
         else "point d'articulation"
     )
-    if len(deps_t) == 1:
-        return (
-            f"« {node_t} » est le seul appui de « {deps_t[0]} » : le retirer "
-            f"lui ferait perdre tout soutien ({figure})"
-        )
-    listed = ", ".join(f"« {d} »" for d in deps_t)
     return (
-        f"« {node_t} » est le seul appui de {len(deps_t)} arguments ({listed}) : "
-        f"le retirer ferait s'effondrer leur soutien ({figure})"
+        f"« {node_t} » : {count} {noun} {verb} sur ce passage ({listed}) " f"— {figure}"
     )
 
 
@@ -1930,19 +1925,21 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the SUPPORT relation — what bipolar argumentation alone says.
 
     Dung frameworks carry attacks only; ``supports`` is the relation no other
-    axis in the pipeline computes. Its two distinctive structural properties,
-    both NAMED here (not recopied) when populated (#1645):
+    axis in the pipeline computes. Its two structural insights, both NAMED
+    here (not recopied) when populated:
     1. **support cycles** (circular authority) — arguments backing each other
-       with no external anchor;
-    2. **articulation points** — an argument that is the SOLE support of one or
-       more others, so removing it collapses their support.
+       with no external anchor (#1645);
+    2. **passages several others rest on** — a passage that at least two
+       distinct others directly support, computed from the recorded
+       ``supports`` (#4060; the sole-support articulation points recorded in
+       the state stay readable for old cycles but are no longer read).
     Both are invisible to attack-only frameworks and to LLM fallacy detection.
-    When neither is present, the support pairs are projected descriptively as a
-    fallback.
+    When neither is present, the support pairs are projected descriptively as
+    a fallback, with their labels resolved to text.
 
-    Returns ``None`` when no well-formed pair AND no cycle/articulation exists
-    (fail-loud #1019: an empty support set is an honest absence, never a
-    fabricated sentence).
+    Returns ``None`` when no well-formed pair AND no cycle/multi-dependent
+    support exists (fail-loud #1019: an empty support set is an honest
+    absence, never a fabricated sentence).
     """
     entries = getattr(state, "bipolar_results", None) or []
     if not isinstance(entries, list):
@@ -1984,9 +1981,9 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             statement=" ; ".join(cycle_parts),
         )
 
-    # Second insight (#1645 PR2, B-insight-3): articulation points = sole
-    # supporter. NAME the figure ("point d'articulation") — the gap between
-    # structural weight and displayed importance. Same anti-recopy rationale.
+    # Second insight (#1645 PR2, #4060): the passages several others rest on,
+    # read from the recorded ``supports`` edges (at least two distinct
+    # dependents, self-edges excluded) and ordered most relied-on first.
     # #3544 — the node and its dependents render as TEXT through the entry's
     # ``argument_labels`` (falling back to the id when no label exists), and
     # the phrase names the player whose case carries the point when the
@@ -1997,14 +1994,16 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             continue
         entry_labels = entry.get("argument_labels")
         labels = entry_labels if isinstance(entry_labels, dict) else {}
-        for ap in entry.get("articulation_points") or []:
-            if not isinstance(ap, dict):
-                continue
-            node_id = str(ap.get("node", "")).strip()
+        supports = entry.get("supports") or []
+        if not isinstance(supports, (list, tuple)):
+            supports = []
+        for point in detect_multi_dependent_supports(supports):
+            node_id = str(point.get("node", "")).strip()
             if not node_id:
                 continue
-            deps_raw = ap.get("dependents") or []
-            dep_ids = [str(d).strip() for d in deps_raw if str(d).strip()]
+            deps_raw = point.get("dependents")
+            raw_dependents = deps_raw if isinstance(deps_raw, (list, tuple)) else []
+            dep_ids = [str(d).strip() for d in raw_dependents if str(d).strip()]
             deps = [_resolve_unit_label(labels, d) for d in dep_ids]
             if deps:
                 articulation_parts.append(
@@ -2025,21 +2024,30 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             statement=" ; ".join(articulation_parts),
         )
 
-    # Fallback (no cycle, no articulation): descriptive projection of the pairs.
+    # Fallback (no cycle, no multi-dependent supporter): descriptive projection
+    # of the pairs, their endpoints resolved to their labels when known.
     pairs: List[str] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
+        entry_labels = entry.get("argument_labels")
+        labels = entry_labels if isinstance(entry_labels, dict) else {}
         supports = entry.get("supports") or []
-        if not isinstance(supports, list):
+        if not isinstance(supports, (list, tuple)):
             continue
         for pair in supports:
             if not isinstance(pair, (list, tuple)) or len(pair) != 2:
                 continue
-            source = _truncate(str(pair[0]).strip(), _SUPPORT_NODE_CAP)
-            target = _truncate(str(pair[1]).strip(), _SUPPORT_NODE_CAP)
-            if not source or not target:
+            source_id = str(pair[0]).strip()
+            target_id = str(pair[1]).strip()
+            if not source_id or not target_id:
                 continue
+            source = _truncate(
+                _resolve_unit_label(labels, source_id), _SUPPORT_NODE_CAP
+            )
+            target = _truncate(
+                _resolve_unit_label(labels, target_id), _SUPPORT_NODE_CAP
+            )
             pairs.append(f"« {source} » appuie « {target} »")
             if len(pairs) >= _SUPPORT_PAIR_CAP:
                 break
@@ -2055,69 +2063,16 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
 
 
 def _jtms_counterfactual_finding(state: Any) -> Optional[StructuredArgFinding]:
-    """Project the counterfactual the JTMS pass measured on a copy (#3547).
+    """No reader sentence for the JTMS counterfactual any more (#4060).
 
-    Today the pipeline retracts a belief only when a fallacy targets it — the
-    retraction chain names what DID fall. This axis names the other direction,
-    which no other axis computes: which premises CARRY weight they never
-    display, in the sense that withdrawing one would drop other beliefs' only
-    justification. The records carry text (never a bare id — the #3156
-    lesson) and unit ids for the persona lookup; a withdrawal record is
-    rendered as the issue's canonical sentence: premise named, falls named,
-    the rest holding. The persona names the strategist's player whose case
-    rests on the ground, when the players locate it (#3544's convention).
-
-    Returns ``None`` when no withdrawal drops anything (an honest absence —
-    no premise carries that weight), never a fabricated sentence.
+    The withdrawal sentence (#3547) stated an exclusivity claim about a
+    single recorded support edge that nothing measured; it was the same
+    single edge the bipolar lens read (#4053). The recorded field
+    ``jtms_counterfactual_withdrawals`` stays readable for the recorded
+    cycles, the absence-ledger axis stays labelled, and this builder returns
+    nothing.
     """
-    entries = getattr(state, "jtms_counterfactual_withdrawals", None) or []
-    if not isinstance(entries, list):
-        return None
-    parts: List[str] = []
-    for entry in entries:
-        if not isinstance(entry, dict) or len(parts) >= _COUNTERFACTUAL_ENTRY_CAP:
-            continue
-        premise = _truncate(str(entry.get("text") or "").strip(), _SUPPORT_NODE_CAP)
-        if not premise:
-            continue
-        fall_texts = [
-            _truncate(str(f.get("text") or "").strip(), _SUPPORT_NODE_CAP)
-            for f in entry.get("falls") or []
-            if isinstance(f, dict) and str(f.get("text") or "").strip()
-        ]
-        if not fall_texts:
-            continue
-        listed = " et ".join(f"« {t} »" for t in fall_texts)
-        verb = (
-            "perd sa seule justification"
-            if len(fall_texts) == 1
-            else "perdent leur seule justification"
-        )
-        sentence = f"si « {premise} » est retiré, {listed} {verb}"
-        # #3570 minor — « le reste tient » is a claim, made only when a rest
-        # exists: on a 2-belief A→B network the falls take everything else.
-        # The flag defaults True, so states recorded before it render as they
-        # always did.
-        if entry.get("rest_stands", True):
-            sentence += " ; le reste tient"
-        premise_id = entry.get("premise_unit_id")
-        fall_ids = [
-            str(f.get("unit_id"))
-            for f in entry.get("falls") or []
-            if isinstance(f, dict) and f.get("unit_id")
-        ]
-        if isinstance(premise_id, str) and premise_id:
-            player = _player_for_point(state, premise_id, fall_ids)
-            if player:
-                sentence += f" (le cas de {player} repose sur cet appui)"
-        parts.append(sentence)
-    if not parts:
-        return None
-    return StructuredArgFinding(
-        capability="belief_maintenance",
-        label=_axis_label("belief_maintenance"),
-        statement=" ; ".join(parts),
-    )
+    return None
 
 
 def _aspic_finding(state: Any) -> Optional[StructuredArgFinding]:
@@ -3305,10 +3260,9 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
     for projector in (
         _aspic_finding,
         _bipolar_finding,
-        # #3547 — the JTMS counterfactual: premises whose withdrawal would
-        # drop other beliefs' only justification. Same contract — ``None``
-        # when no premise carries that weight.
-        _jtms_counterfactual_finding,
+        # #4060 — the JTMS counterfactual builder returns nothing: its
+        # exclusivity claim read one recorded support edge. The recorded
+        # field stays readable for old cycles; the absent axis stays labelled.
         _belief_revision_finding,
         # #1667 axes 3/5 — the three axes whose container is the
         # ``formalism_specific`` sidecar (no first-level ``*_results`` exists).

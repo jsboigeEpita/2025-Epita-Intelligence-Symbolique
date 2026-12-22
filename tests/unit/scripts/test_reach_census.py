@@ -63,8 +63,11 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
     assert result.returncode == 0, result.stderr[-800:]
     jtms = _row(result.stdout, JTMS)
     mobile = _row(result.stdout, "3.1.5_Interface_Mobile")
-    assert jtms.count("1 of 2") == 3  # filled, reached, named
-    assert "| 1 of 2 | 1 of 2 | 1 of 2 |" in jtms
+    # #4060 — the JTMS counterfactual builder emits no reader sentence: the
+    # fields are still filled and the act is still named, but the prompt
+    # column says the project has no Act III projector.
+    assert jtms.count("1 of 2") == 2  # filled, named
+    assert "| 1 of 2 | no Act III projector | 1 of 2 |" in jtms
     assert "n/a (channel)" in mobile
     # Positive control of the zeros: a project whose field this cycle never
     # fills reads 0 on the three counted columns, not an excuse.
@@ -82,24 +85,33 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
     without_sentence = _census(tmp_path)
     assert without_sentence.returncode == 0, without_sentence.stderr[-800:]
     # Mutation control: the sentence gone, "named" drops, the others hold.
-    assert "| 1 of 2 | 1 of 2 | 0 of 2 |" in _row(without_sentence.stdout, JTMS)
+    assert "| 1 of 2 | no Act III projector | 0 of 2 |" in _row(
+        without_sentence.stdout, JTMS
+    )
 
-    # The projected counterfactual is itself a JTMS field, even without a
-    # separate retraction chain or stored belief.
+    # The projected counterfactual is itself a filled JTMS field, even
+    # without a separate retraction chain or stored belief: the filled
+    # column holds, the prompt column still names no projector.
     del original["jtms_retraction_chain"]
     first.write_text(json.dumps(original), encoding="utf-8")
     only_counterfactual = _census(tmp_path)
-    assert "| 1 of 2 | 1 of 2 | 0 of 2 |" in _row(only_counterfactual.stdout, JTMS)
+    assert "| 1 of 2 | no Act III projector | 0 of 2 |" in _row(
+        only_counterfactual.stdout, JTMS
+    )
 
-    # Negative control of the projection: the counterfactual gone, the reach
-    # column drops with it. A column that stays at 1 measures nothing.
+    # Negative control of the field count: the counterfactual gone, the
+    # filled column drops with it. A column that stays at 1 measures nothing.
     first.write_text(
         json.dumps({"jtms_retraction_chain": [{"reason": "synthetic"}]}),
         encoding="utf-8",
     )
     changed = _census(tmp_path)
     changed_cells = _cells(changed.stdout, JTMS)
-    assert changed_cells[1:4] == ["1 of 2", "0 of 2", "0 of 2"], changed_cells
+    assert changed_cells[1:4] == [
+        "1 of 2",
+        "no Act III projector",
+        "0 of 2",
+    ], changed_cells
 
 
 # One minimal synthetic state per Act III projector. Each was derived by
@@ -110,14 +122,8 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
 # vocabulary ("verification_naive", the framework label; "clarte", one of the
 # nine virtue names of the quality axis).
 _PROJECTOR_FIXTURES = [
-    (
-        JTMS,
-        {
-            "jtms_counterfactual_withdrawals": [
-                {"text": "synthetic_p", "falls": [{"text": "synthetic_q"}]}
-            ]
-        },
-    ),
+    # #4060 — 1.4.1-JTMS has no Act III projector: its counterfactual builder
+    # returns nothing. Its recorded fields still count in the filled column.
     (
         "1_2_7_argumentation_dialogique",
         {
@@ -164,23 +170,24 @@ _PROJECTOR_FIXTURES = [
 
 def test_every_ported_projector_is_measured_through_the_real_prompt(tmp_path):
     """The reach column is measured for every project that has an Act III
-    projector, not only JTMS. ONE cycle carries the empty state and the seven
-    single-field states: a projector is proven when its row reads exactly
-    ``1 of 8`` — it fires for its own state (reach), for no other fixture's
-    state (specificity), and for neither the empty state nor its neighbours
-    (no constant column). The prompt is the pipeline's own render, never a
-    string typed here with the predicate's format."""
+    projector. ONE cycle carries the empty state and the six single-field
+    states: a projector is proven when its row reads exactly ``1 of 7`` — it
+    fires for its own state (reach), for no other fixture's state
+    (specificity), and for neither the empty state nor its neighbours (no
+    constant column). The prompt is the pipeline's own render, never a string
+    typed here with the predicate's format."""
     _write_cycle(tmp_path, [{}] + [state for _, state in _PROJECTOR_FIXTURES])
     result = _census(tmp_path)
     assert result.returncode == 0, result.stderr[-800:]
     for project, _ in _PROJECTOR_FIXTURES:
         cells = _cells(result.stdout, project)
-        assert cells[1:3] == ["1 of 8", "1 of 8"], (project, cells)
+        assert cells[1:3] == ["1 of 7", "1 of 7"], (project, cells)
     # Projects with no Act III projector say so: a 0 there would be a number
-    # the instrument cannot turn non-zero, whatever the state holds.
-    for project in ("2.3.6_local_llm", "Arg_Semantic_Index"):
+    # the instrument cannot turn non-zero, whatever the state holds. JTMS
+    # joined them in #4060: its counterfactual reader sentence is gone.
+    for project in (JTMS, "2.3.6_local_llm", "Arg_Semantic_Index"):
         cells = _cells(result.stdout, project)
-        assert cells[1] == "0 of 8", cells
+        assert cells[1] == "0 of 7", cells
         assert cells[2] == "no Act III projector", cells
     for project in ("3.1.5_Interface_Mobile", "speech-to-text"):
         assert _cells(result.stdout, project)[1:4] == ["n/a (channel)"] * 3
