@@ -140,6 +140,11 @@ def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
     (directory / "META.json").write_text(
         json.dumps({"resume_identity": identity, "record_runs": {}}), encoding="utf-8"
     )
+    assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
+    (directory / "a.json").write_text(
+        json.dumps({"opaque_id": "a", "attempt_id": "one", "status_code": 429}),
+        encoding="utf-8",
+    )
     result = judge_attempts(cfg, ["a"])["test"]
     assert result["status"] == "measured"
     assert result["calls"] == 1

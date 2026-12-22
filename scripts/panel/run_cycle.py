@@ -1383,6 +1383,10 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                     raise ValueError("invalid attempt provenance")
                 for doc in panel:
                     row_path = directory / f"{doc}.json"
+                    if not row_path.is_file() and any(
+                        attempt["document_id"] == doc for attempt in rows
+                    ):
+                        raise ValueError("attempt has no finalized document row")
                     if row_path.is_file():
                         final = json.loads(row_path.read_text(encoding="utf-8"))
                         if not _attempt_matches_document(
