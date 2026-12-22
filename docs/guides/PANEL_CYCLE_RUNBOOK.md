@@ -284,8 +284,9 @@ Unset means today's behaviour. An unknown value or phase name stops the run
 at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
-`budget_priority_armed`): read it before comparing two draws. The unit cut changes every unit, so its two arms share no record: compare
-the panel's figures, never one unit with another.
+`budget_priority_armed`): read it before comparing two draws. The unit cut
+changes every unit, so its two arms share no record: compare the panel's
+figures, never one unit with another.
 
 Set an arm in the launcher of that run, on that run's command, never in the
 seat's `.env`: the loader would arm every later cycle of the seat, and the
