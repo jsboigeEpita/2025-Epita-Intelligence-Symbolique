@@ -56,6 +56,7 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.orchestration.structured_arg_translator import (
     _MAX_INVENTORY as _AF_FRAME_NODE_BUDGET,
 )
+from argumentation_analysis.plugins.widenet_occurrences import merge_identity
 from argumentation_analysis.plugins.identification_models import confidence_outranks
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_value_definitions_fr,
@@ -9704,6 +9705,7 @@ async def _invoke_hierarchical_fallacy(
             # (wide-net head, descent prompts, one-shot fallback) record
             # into the #1737 table so the acts can say them.
             reading_state=reading_state_from_context(context),
+            widenet_occurrences=str(context.get("widenet_occurrences") or "off"),
         )
 
         # RA-4 #1049 item 3: inject strategic directives into LLM prompt
@@ -9942,12 +9944,16 @@ def _merge_fallacy_results(
     document_site: str = "fallacy_descent",
     second_site: Optional[str] = "fallacy_per_argument",
 ) -> List[Dict[str, Any]]:
-    """Merge wide-net and per-argument fallacy results, deduplicating by taxonomy_pk.
+    """Merge wide-net and per-argument results by leaf, or by leaf occurrence.
 
-    Keeps the highest-confidence entry for each unique taxonomy_pk.
-    Wide-net results are kept as the floor; per-argument extras are added
-    only if their taxonomy_pk is not already present. #3029: an unmeasured
-    confidence (None) loses to a measured one but never crashes the merge.
+    #4066: the key is (taxonomy_pk, occurrence), so the arm's two passages of
+    one leaf are two entries. With no occurrence key on either side this is
+    the old by-PK merge: highest confidence wins, and an unmeasured one (#3029)
+    loses but never crashes. An unlocated per-unit answer joins the leaf's
+    first passage — it adds its detection path, and never evicts a located
+    document entry: the state's occurrence key follows the retained record,
+    so that eviction would strip the branch's identity after it survived the
+    funnel's own dedup.
 
     #3105 — each retained fallacy carries ``detection_paths``, the path(s)
     that produced it: ``document_site`` (the descent, or the one-shot when
@@ -9982,38 +9988,53 @@ def _merge_fallacy_results(
             if path not in current:
                 current.append(path)
 
-    seen: Dict[str, Dict[str, Any]] = {}
+    seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for f in wide_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, document_site)
-        if pk not in seen:
-            seen[pk] = f
+        if key not in seen:
+            seen[key] = f
         elif confidence_outranks(
-            f.get("confidence"), seen.get(pk, {}).get("confidence")
+            f.get("confidence"), seen.get(key, {}).get("confidence")
         ):
             # The winner replaces the entry; the loser's tags move with it.
-            _absorb(f, seen[pk].get("detection_paths"))
-            seen[pk] = f
+            _absorb(f, seen[key].get("detection_paths"))
+            seen[key] = f
 
     for f in per_arg_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, second_site)
-        if pk not in seen:
-            seen[pk] = f
+        # #4066 — a second-list entry that names no passage (the per-argument
+        # walk is never armed) is placed by LEAF, as before the arm: it meets
+        # the leaf's first entry, whichever passage that entry names. An entry
+        # that names a passage is keyed by that passage alone: aliased to the
+        # leaf's first entry, one passage would be filed under another's key.
+        if not occurrence and key not in seen:
+            key = next((known for known in seen if known[0] == pk), key)
+        if key not in seen:
+            seen[key] = f
             continue
-        prev = seen[pk]
-        if confidence_outranks(f.get("confidence"), prev.get("confidence")):
+        prev = seen[key]
+        if occurrence or not key[1]:
+            outranks = confidence_outranks(f.get("confidence"), prev.get("confidence"))
+        else:
+            # A passage-keyed entry is a document occurrence: one that names
+            # no passage never replaces it — it adds its path and nothing more.
+            outranks = False
+        if outranks:
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, prev.get("detection_paths"))
-            seen[pk] = f
+            seen[key] = f
         else:
             _absorb(prev, f.get("detection_paths"))
 
@@ -10706,6 +10727,12 @@ async def _walk_single_fallacy_unit(
             # document-scoped (every line renders "k of N chars"
             # against the document) — a unit-relative read recorded
             # there would render as a false document bound.
+            # #4066 — this walk reads ONE unit, and the arm's occurrence
+            # keys are document-absolute: a unit's occurrence must not
+            # pretend to be one. Pinned here for every caller (the
+            # per-argument pass and the vote winners' reading alike), never
+            # read from the environment.
+            widenet_occurrences="off",
         )
 
         result_json = await asyncio.wait_for(
@@ -11091,6 +11118,9 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
                 stated_author=_stated_author_for_unit(state_obj, arg_id),
+                # #4066 — the walk reads a unit and pins the control arm
+                # itself (``_walk_single_fallacy_unit``): the arm's
+                # occurrence keys are document-absolute.
             )
 
         # Parallel execution via asyncio.gather
