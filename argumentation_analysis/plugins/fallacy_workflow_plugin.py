@@ -1943,12 +1943,16 @@ class FallacyWorkflowPlugin:
     ) -> Optional[IdentifiedFallacy]:
         """#3376 — one document-level branch: WHERE it reads, then the descent.
 
-        The wide net found this candidate on a quote.
+        The wide net found this candidate on a quote. That quote decides the
         window the descent judges it against — centred on the evidence, at the
         bound the descent always used — instead of the document's opening,
         which on a long document need not contain the candidate at all. An
         unlocated quote keeps the head (the old behaviour) and the record says
         the fallback happened.
+
+        ``occurrence_start`` is the passage's own position when the opt-in arm
+        opens one branch per passage (#4066): the same words can stand at two
+        places, and the first match would send both branches to one window.
 
         The branch's terminal action and the model's reason are recorded on
         ``outcomes`` (a shared list, one entry per branch): six of seven
