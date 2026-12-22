@@ -95,6 +95,21 @@ def test_deleted_attempt_makes_resumed_history_incomplete(tmp_path):
     assert state["complete"] is False
 
 
+def test_torn_journal_refuses_resume_without_changing_evidence(tmp_path):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    assert _run(world, Judge()) == 0
+    journal = world["out"] / "attempts.jsonl"
+    journal.write_bytes(journal.read_bytes()[:-10])
+    before = {p.name: p.read_bytes() for p in world["out"].iterdir() if p.is_file()}
+    judge = Judge()
+    with pytest.raises(SystemExit, match="incomplete attempt journal"):
+        _run(world, judge, ("--resume",))
+    assert judge.calls == 0
+    assert before == {
+        p.name: p.read_bytes() for p in world["out"].iterdir() if p.is_file()
+    }
+
+
 def test_fresh_rerun_cannot_erase_pending_history(tmp_path):
     world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
     assert _run(world, Judge()) == 0
