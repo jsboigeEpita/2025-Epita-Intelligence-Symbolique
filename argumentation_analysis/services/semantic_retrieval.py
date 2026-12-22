@@ -34,10 +34,11 @@ import json
 import logging
 import math
 import os
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +190,20 @@ def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[f
     return vectors
 
 
-def embed_texts(texts: Sequence[str], route: EmbeddingRoute) -> List[List[float]]:
+def _retryable_embedding_error(exc: Exception) -> bool:
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code == 429 or 500 <= exc.code < 600
+    if isinstance(exc, urllib.error.URLError):
+        return isinstance(exc.reason, (TimeoutError, ConnectionError))
+    return isinstance(exc, (TimeoutError, ConnectionError))
+
+
+def embed_texts(
+    texts: Sequence[str],
+    route: EmbeddingRoute,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+) -> List[List[float]]:
     """Embed every text, in bounded batches, preserving input order.
 
     A refused batch is not dropped (a KB with a hole would still read
@@ -200,15 +214,20 @@ def embed_texts(texts: Sequence[str], route: EmbeddingRoute) -> List[List[float]
     vectors: List[List[float]] = []
     for start in range(0, len(texts), EMBED_BATCH_SIZE):
         batch = list(texts[start : start + EMBED_BATCH_SIZE])
-        try:
-            vectors.extend(_post_embeddings(route, batch))
-        except Exception as exc:
-            longest = max((len(text) for text in batch), default=0)
-            raise EmbeddingBatchRefused(
-                f"batch {start}-{start + len(batch)} of {len(texts)} inputs "
-                f"refused (longest input {longest} chars): "
-                f"{type(exc).__name__}: {exc}"
-            ) from exc
+        for attempt in range(4):
+            try:
+                vectors.extend(_post_embeddings(route, batch))
+                break
+            except Exception as exc:
+                if attempt < 3 and _retryable_embedding_error(exc):
+                    sleep((2, 5, 15)[attempt])
+                    continue
+                longest = max((len(text) for text in batch), default=0)
+                raise EmbeddingBatchRefused(
+                    f"batch {start}-{start + len(batch)} of {len(texts)} inputs "
+                    f"refused (longest input {longest} chars): "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
     return vectors
 
 
