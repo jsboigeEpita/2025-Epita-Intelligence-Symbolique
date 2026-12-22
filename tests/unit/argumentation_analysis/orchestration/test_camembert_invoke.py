@@ -81,6 +81,14 @@ class TestInvokeCamemBERTFallacy:
         )
 
         mock_plugin = MagicMock()
+        mock_plugin.finish_reason_events = [
+            {
+                "phase": "one-shot",
+                "status": "response",
+                "finish_reasons": ["stop"],
+                "served_models": ["other-model"],
+            }
+        ]
         mock_plugin.run_guided_analysis = AsyncMock(
             return_value=json.dumps(
                 {
@@ -127,6 +135,10 @@ class TestInvokeCamemBERTFallacy:
         assert result["total_fallacies"] == 1
         assert "Ad Hominem" in result["detected_fallacies"]
         assert result["tiers_used"] == ["self_hosted_llm"]
+        assert "served by other-model" in result["explanation"]
+        assert result["finish_reason_counts"]["one-shot"]["models"] == {
+            "other-model": 1
+        }
 
     async def test_invoke_camembert_empty_text(self):
         """_invoke_camembert_fallacy handles empty input (no endpoint configured)."""
