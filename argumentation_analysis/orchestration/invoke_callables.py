@@ -4490,7 +4490,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
 
         # Find which argument the fallacy undermines
         target_idx = -1
-        target_arg_text = f.get("target_argument", "")
+        target_arg_text = f.get("target_argument_id") or f.get("target_argument", "")
         if target_arg_text and arg_beliefs:
             # #2968: ``target_argument`` carries the unit's own ``arg_N``
             # identifier here (#1633) and belief names are ``{unit_id}:{…}``

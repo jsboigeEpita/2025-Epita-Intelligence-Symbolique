@@ -149,7 +149,8 @@ async def test_stateless_fallback_prioritizes_speaker_target_after_support():
         },
     )
     names = result["beliefs"]
-    assert any(name.startswith("arg_37:") for name in names)
+    target = next(value for name, value in names.items() if name.startswith("arg_37:"))
+    assert target["valid"] is False
     assert not any(name.startswith("arg_36:") for name in names)
 
 
