@@ -431,17 +431,65 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
 
 
 def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
-    """The JTMS lens signals (the counterfactual withdrawals reader is gone, #4060)."""
+    """Invalid unit beliefs not already targeted by a recorded fallacy.
+
+    ATMS beliefs use a different validity semantics. Counterfactual withdrawals
+    do not establish exclusive support and are not convergence signals (#4060).
+    """
     found: Dict[str, List[LensSignal]] = {}
+    fallacies = _read(state, "identified_fallacies") or {}
+    targeted = (
+        {
+            str(record.get("target_argument_id") or "")
+            for record in fallacies.values()
+            if isinstance(record, Mapping)
+        }
+        if isinstance(fallacies, Mapping)
+        else set()
+    )
+    beliefs = _read(state, "jtms_beliefs") or {}
+    if isinstance(beliefs, Mapping):
+        for belief in beliefs.values():
+            if not isinstance(belief, Mapping) or belief.get("valid") is not False:
+                continue
+            name = belief.get("name")
+            if not isinstance(name, str) or name.startswith("ATMS:") or ":" not in name:
+                continue
+            unit = name.split(":", 1)[0]
+            if unit not in units or unit in targeted:
+                continue
+            found.setdefault(unit, []).append(
+                LensSignal(
+                    lens=LENS_JTMS,
+                    roles=(ROLE_FRAGILE,),
+                    detail="la croyance correspondant à ce passage a été retirée",
+                )
+            )
     return found
 
 
 def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
-    """The ASPIC+ lens: the passages whose inference an objection attacks."""
+    """Unit-anchored undercuts, rebuts and undermines; never unresolved attacks."""
     found: Dict[str, List[LensSignal]] = {}
     for entry in _read(state, "aspic_results") or []:
         if not isinstance(entry, Mapping):
             continue
+        for attack in entry.get("attacks") or []:
+            if not isinstance(attack, Mapping):
+                continue
+            scope = attack.get("scope")
+            target = attack.get("target")
+            if not isinstance(target, str) or scope not in ("rebut", "undermine"):
+                continue
+            if target not in units:
+                continue
+            found.setdefault(target, []).append(
+                LensSignal(
+                    lens=LENS_ASPIC,
+                    roles=(ROLE_FRAGILE,),
+                    detail="une objection attaque ce passage dans le cadre ASPIC+",
+                )
+            )
         for decision in entry.get("aspic_undercut_decisions") or []:
             if not isinstance(decision, Mapping):
                 continue

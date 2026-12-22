@@ -1695,9 +1695,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # own passages (defining_moves slots) translated into a propositional
         # theory, decided by the wired reasoner. ``status`` is tri-state:
         # ``inconsistent`` = the solver implicated two positioned passages
-        # (``findings`` carries both quotes and offsets), ``checked`` = no
-        # inconsistency established, ``undecided``/``unreachable`` = the
-        # named absence (#1941), never a fabricated verdict. Consumed by the
+        # (``findings`` carries both quotes and offsets), ``checked`` = every
+        # candidate pair decided and none contradicts (the note says NOTHING
+        # to the writer, #4062), ``undecided``/``unreachable`` = the named
+        # absence (#1941), never a fabricated verdict. Consumed by the
         # Act II/III evidence builders, which render the pair or the absence.
         self.cross_passage_consistency: Dict[str, Any] = {
             "status": "unreachable",

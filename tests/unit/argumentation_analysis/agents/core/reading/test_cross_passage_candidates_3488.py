@@ -4,21 +4,18 @@
 The first witness of #3488 (``test_cross_passage_note_reader_words_3488.py``)
 builds its records BY HAND. Production does not write them that way: the
 builder's payload reaches the state through ``_write_cross_passage_to_state``,
-and that writer kept eight keys of the eleven the builder writes. Measured on
-``main`` before this file: ``single_passage_unsat``,
-``cross_batch_pairs_not_decided`` and ``batches`` were dropped on the way to
-the state — so on a recorded state the single-passage line never printed its
-slot, quote and position, and the cross-batch sentence never printed at all.
+and that writer once kept eight keys of the eleven the builder writes.
 
-So every witness here runs builder → the capability's state writer → the note,
-over made-up moves: an injected translator and an injected lens, no key, no
-network, no JVM, no corpus.
+So every witness here runs builder → the capability's state writer → the
+note, over made-up moves: an injected translator and an injected lens, no
+key, no network, no JVM, no corpus.
 
-The second ask of item 113 rides on the same path: the record carries the
-number of candidate pairs the check had to oppose, so that ``checked`` with
-no pair to oppose does not read like ``checked`` with pairs opposed and none
-inconsistent. A record that never carried the count (recorded before this
-change) keeps its former sentence: a replay of an old cycle does not drift.
+#4062 — the contract these witnesses pin has moved with the repair: one
+call per document (no batches, no cross-batch count), a passage
+unsatisfiable alone is SET ASIDE and counted (never ``inconsistent``), a
+missing formula leaves its pairs undecided and keeps the record off
+``checked``, and a ``checked`` record renders NOTHING to the Act II writer.
+The writer still keeps every key the producer writes, key for key.
 """
 
 from __future__ import annotations
@@ -120,6 +117,9 @@ def _translator(formulas: Dict[str, List[str]]):
         for entry_id, quote in _PASSAGE.findall(prompt):
             if quote in formulas:
                 answer[entry_id] = list(formulas[quote])
+        # The rule asks for a "links" key in every answer; the explicit
+        # empty list is the good answer this table's scenarios stand on.
+        answer["links"] = []
         return json.dumps(answer)
 
     return llm
@@ -183,7 +183,7 @@ class TestTheWriterKeepsWhatTheProducerWrites:
             (_moves(2), {_THESIS: ["p"], _MECHANISM: ["q"]}),
             (_moves(7), _distinct(7)),
         ],
-        ids=["single_passage", "located_pair", "checked", "multi_batch"],
+        ids=["passage_set_aside", "located_pair", "checked", "seven_passages_one_call"],
     )
     def test_no_key_the_producer_writes_is_lost_on_the_way_to_the_state(
         self, moves, formulas
@@ -191,12 +191,18 @@ class TestTheWriterKeepsWhatTheProducerWrites:
         run = _through_production(moves, formulas)
         lost = sorted(set(run.output) - set(run.record))
         assert lost == [], f"the state writer drops {lost}"
+        retired = {
+            "single_passage_unsat",
+            "cross_batch_pairs_not_decided",
+            "batches",
+        }
+        assert not (retired & set(run.record)), "a retired #4062 field was written"
 
     def test_a_count_the_producer_never_computed_is_not_written_as_zero(
         self,
     ) -> None:
-        """A payload without the count did not measure it: the state says so
-        (``None``), it does not invent a measured zero."""
+        """A payload without the counts did not measure them: the state says
+        so (``None``), it does not invent a measured zero."""
         state = SimpleNamespace(
             defining_moves={"moves": _moves(2)},
             cross_passage_consistency=dict(_DEFAULT_RECORD),
@@ -206,23 +212,30 @@ class TestTheWriterKeepsWhatTheProducerWrites:
             state,
             {},
         )
-        assert state.cross_passage_consistency["candidate_pairs"] is None
+        record = state.cross_passage_consistency
+        assert record["candidate_pairs"] is None
+        assert record["pairs_not_decided"] is None
+        assert record["passages_left_out"] is None
+        assert record["links_count"] is None
+        assert record["reply_cut"] is None
 
 
 class TestTheRecordCountsItsCandidates:
-    """Item 113, second ask: ``checked`` with 0 candidates and ``checked``
-    with N candidates and 0 inconsistency read differently."""
+    """Item 113, second ask, kept through #4062: the record says how many
+    pairs the check had in front of it and how many it decided."""
 
     @pytest.mark.parametrize("slots,expected", [(2, 1), (3, 3), (7, 21)])
-    def test_a_checked_record_says_how_many_pairs_it_opposed(
+    def test_a_checked_record_says_how_many_pairs_it_decided(
         self, slots: int, expected: int
     ) -> None:
         run = _through_production(_moves(slots), _distinct(slots))
         assert run.output["status"] == "checked"
         assert run.output["candidate_pairs"] == expected
+        assert run.output["pairs_decided"] == expected
+        assert run.output["pairs_not_decided"] == 0
         assert run.record["candidate_pairs"] == expected
-        assert f"{expected} pair" in run.note
-        assert "n'établit aucune contradiction" in run.note
+        # #4062 point 5 — checked says nothing to the writer.
+        assert run.note == ""
 
     @pytest.mark.parametrize(
         "moves,formulas",
@@ -232,16 +245,13 @@ class TestTheRecordCountsItsCandidates:
         ],
         ids=["one_quoted_slot", "one_slot_without_a_position"],
     )
-    def test_checked_with_no_pair_to_oppose_does_not_read_as_a_pass(
+    def test_checked_with_no_pair_to_oppose_says_nothing_either(
         self, moves, formulas
     ) -> None:
         run = _through_production(moves, formulas)
         assert run.output["status"] == "checked"
         assert run.record["candidate_pairs"] == 0
-        assert "sans paire de passages à opposer" in run.note
-        assert "n'établit aucune contradiction" not in run.note
-        # It is still an absence of finding, never a claim of consistency.
-        assert "cohérent" not in run.note
+        assert run.note == ""
 
     @pytest.mark.parametrize(
         "moves,reason,expected",
@@ -263,20 +273,17 @@ class TestTheRecordCountsItsCandidates:
         assert run.output["candidate_pairs"] == expected
         assert run.record["candidate_pairs"] == expected
 
-    def test_an_old_record_without_the_count_keeps_its_sentence(self) -> None:
-        """A state recorded before the count existed says nothing about it:
-        its sentence is the former one, so an old cycle replays unchanged."""
+    def test_an_old_checked_record_renders_nothing_either(self) -> None:
+        """A state recorded before the change (no count, old sentence)
+        replays under the #4062 rule: a checked record tells the writer
+        nothing."""
         record = dict(_DEFAULT_RECORD, status="checked", checked=9)
         note = cross_passage_note(
             SimpleNamespace(
                 cross_passage_consistency=record, defining_moves={"moves": []}
             )
         )
-        assert (
-            note.splitlines()[-1]
-            == "Contrôle atteint : le solveur n'établit aucune contradiction "
-            "entre les passages porteurs de la thèse (9 formules vérifiées)."
-        )
+        assert note == ""
 
 
 class TestOneWitnessPerBranch:
@@ -292,33 +299,42 @@ class TestOneWitnessPerBranch:
         assert "la thèse" in run.note
         assert "le mécanisme" in run.note
 
-    def test_a_single_passage_is_named_like_a_pair_never_by_its_id(self) -> None:
-        """The issue's first ask, on a record production writes: the slot in
-        reader words, its quote between « », its position — never ``s1``."""
+    def test_a_set_aside_passage_is_counted_and_never_a_contradiction(self) -> None:
+        """#4062 point 3, on a record production writes: a passage
+        unsatisfiable alone is set aside and counted — not ``inconsistent``,
+        and named the way a pair is, never by its id."""
         run = _through_production(_moves(2), {_THESIS: ["p", "!p"], _MECHANISM: ["q"]})
-        assert run.output["single_passage_unsat"] == ["s1"]
-        assert run.record["single_passage_unsat"] == ["s1"]
-        _assert_reader_words(run.note, "single passage")
-        assert "contradiction interne à un seul passage" in run.note
+        assert run.output["solo_unsat"] == ["s1"]
+        assert run.record["solo_unsat"] == ["s1"]
+        assert run.record["status"] == "undecided"
+        assert run.record["findings"] == []
+        assert run.record["pairs_not_decided"] == 1
+        _assert_reader_words(run.note, "passage set aside")
+        assert "1 passage mis de côté" in run.note
         assert f"« {_THESIS} » (position 400)" in run.note
         assert "la thèse" in run.note
+        assert "interne à un seul passage" not in run.note
 
-    def test_an_inconsistent_theory_with_no_located_pair_names_its_clause(
-        self,
-    ) -> None:
+    def test_a_pair_nobody_can_locate_is_not_a_finding_and_adds_nothing(self) -> None:
+        """Only positioned pairs are decided (#4062 point 4): a passage
+        without a position opposes nobody, so the pair is no candidate at
+        all and a ``checked`` record says nothing to the writer."""
         run = _through_production(
             _moves(2, unpositioned=(0,)), {_THESIS: ["p"], _MECHANISM: ["!p"]}
         )
-        assert run.output["status"] == "inconsistent"
+        assert run.output["status"] == "checked"
+        assert run.output["candidate_pairs"] == 0
         assert run.output["findings"] == []
-        assert run.record["reason"] == "unsat_theory_without_a_decided_positioned_pair"
-        _assert_reader_words(run.note, "no located pair")
-        assert "Le solveur établit une contradiction dans la théorie" in run.note
+        assert run.note == ""
 
-    def test_a_checked_theory_states_its_verdict_and_its_pairs(self) -> None:
+    def test_a_checked_theory_states_its_status_and_its_pairs_in_the_record(
+        self,
+    ) -> None:
         run = _through_production(_moves(2), {_THESIS: ["p"], _MECHANISM: ["q"]})
-        _assert_reader_words(run.note, "checked")
-        assert "1 paire candidate" in run.note
+        assert run.record["status"] == "checked"
+        assert run.record["candidate_pairs"] == 1
+        assert run.record["pairs_decided"] == 1
+        assert run.note == ""
 
     def test_an_undecided_reasoner_is_an_absence_never_a_false(self) -> None:
         run = _through_production(
@@ -327,7 +343,7 @@ class TestOneWitnessPerBranch:
         assert run.record["status"] == "undecided"
         _assert_reader_words(run.note, "undecided")
         assert "non tranché" in run.note
-        assert "le raisonneur n'a tranché aucune théorie du lot" in run.note
+        assert "le raisonneur n'a pas tranché toutes les paires de passages" in run.note
 
     @pytest.mark.parametrize(
         "moves,reason,kwargs",
@@ -357,20 +373,21 @@ class TestOneWitnessPerBranch:
         assert "non atteint" in run.note
         assert reason not in run.note
 
-    def test_a_multi_batch_check_says_how_many_pairs_it_could_not_decide(
-        self,
-    ) -> None:
-        """Seven carriers do not fit one translation lot: the pairs that
-        span two lots are never decided (#2960), and the note says so."""
-        run = _through_production(_moves(7), _distinct(7))
-        assert run.output["batches"] == 2
-        assert run.output["cross_batch_pairs_not_decided"] == 5
-        assert run.record["cross_batch_pairs_not_decided"] == 5
-        _assert_reader_words(run.note, "multi batch")
-        assert (
-            "5 paires réparties entre deux lots de traduction restent non décidées"
-            in run.note
+    def test_a_missing_passage_keeps_the_record_off_checked(self) -> None:
+        """#4062 — a passage the reply never translated is counted, its
+        pairs are undecided, and a gap never reads as ``checked``."""
+        run = _through_production(
+            _moves(3), {_THESIS: ["p"], _MECHANISM: ["q"]}  # pillar s3 missing
         )
+        assert run.output["dropped_formulas"] == 1
+        assert run.output["status"] == "undecided"
+        assert run.output["reason"] == "some_pairs_not_opposed"
+        assert run.output["pairs_decided"] == 1
+        assert run.output["pairs_not_decided"] == 2
+        _assert_reader_words(run.note, "missing passage")
+        assert "non tranché" in run.note
+        assert "2 paires de passages n'ont pas pu être décidées" in run.note
+        assert "1 passage(s) sans traduction exploitable" in run.note
 
     @pytest.mark.parametrize(
         "error_kind,clause",

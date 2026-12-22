@@ -1125,6 +1125,7 @@ def anchored_units_for_named_moves(
     from argumentation_analysis.agents.core.reading import (
         FIRST_READING_BASIS,
         defining_moves,
+        is_editorial_move,
     )
 
     moves = defining_moves(state)
@@ -1134,6 +1135,12 @@ def anchored_units_for_named_moves(
     starts = _population_starts([(u, u.offset or 0) for u in positioned])
     anchored: List[SelectableUnit] = []
     for index, move in enumerate(moves):
+        # #4037 — an editor's or translator's note is context about the
+        # document, never an argument to examine: it supplies no unit. The
+        # index stays the move's own in ``defining_moves`` order, which the
+        # ``reading_{index}`` ids are minted on.
+        if is_editorial_move(move):
+            continue
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
         if not isinstance(offset, int) or isinstance(offset, bool) or not quote:
@@ -1274,9 +1281,11 @@ def rests_on_unit_ids(
     the carrier test is a regular expression, so "rests on" stays decisive
     without one.
     """
-    from argumentation_analysis.agents.core.reading import defining_moves
+    from argumentation_analysis.agents.core.reading import speaker_moves
 
-    moves = defining_moves(state)
+    # #4037 — the SPEAKER's moves only: an editor's note is not a claim the
+    # document rests on, and its span must not pull a unit into priority.
+    moves = speaker_moves(state)
     if not moves:
         return frozenset()
     positioned = _positioned(list(population))
@@ -1355,12 +1364,22 @@ def named_move_residue(
     * ``no_overlapping_unit`` — the extraction never produced a unit there:
       the move is named, the pass had nothing to examine.
 
+    #4037 — a move the first reading filed ``editorial`` (the document's
+    bracketed note) is not a named move to examine: it is neither examined
+    nor « non examiné », and it does not count in ``named_moves_total``. The
+    indices of the remaining moves stay those of ``defining_moves`` order, the
+    list the note reads them against; a state whose only moves are editorial
+    keeps the pre-#3395 empty record.
+
     Opaque by construction (kind, slot, index, reason — never a quote): the
     record joins the coverage entry, which renders to the reader. ``{}``
     when no move was named (a state the reading never ran on keeps its
     byte-identical record).
     """
-    from argumentation_analysis.agents.core.reading import defining_moves
+    from argumentation_analysis.agents.core.reading import (
+        defining_moves,
+        is_editorial_move,
+    )
 
     moves = defining_moves(state)
     if not moves:
@@ -1374,6 +1393,8 @@ def named_move_residue(
     examined: List[int] = []
     unexamined: List[Dict[str, Any]] = []
     for index, move in enumerate(moves):
+        if is_editorial_move(move):
+            continue
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
         if not isinstance(offset, int) or isinstance(offset, bool) or not quote:
@@ -1407,8 +1428,12 @@ def named_move_residue(
                     "reason": "no_overlapping_unit",
                 }
             )
+    if not (examined or unexamined):
+        # #4037 — every named move was the editor's note: no speaker move to
+        # account for, so the record stays the pre-#3395 empty one.
+        return {}
     return {
-        "named_moves_total": len(moves),
+        "named_moves_total": len(examined) + len(unexamined),
         "named_moves_examined": examined,
         "named_unexamined": unexamined,
     }
@@ -1429,6 +1454,7 @@ def named_moves_with_retained_finding(state: Any) -> FrozenSet[int]:
     from argumentation_analysis.agents.core.reading import (
         coverage_family_by_unit,
         defining_moves,
+        is_editorial_move,
     )
 
     finding_units = coverage_family_by_unit(state)
@@ -1447,6 +1473,11 @@ def named_moves_with_retained_finding(state: Any) -> FrozenSet[int]:
     starts = _population_starts([(u, u.offset or 0) for u in population])
     carried = set()
     for index, move in enumerate(moves):
+        # #4037 — a note's move is context about the document, never the
+        # speaker's: a finding retained over its span does not mark it as
+        # one of the speaker's examined moves.
+        if is_editorial_move(move):
+            continue
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
         if not isinstance(offset, int) or isinstance(offset, bool) or not quote:

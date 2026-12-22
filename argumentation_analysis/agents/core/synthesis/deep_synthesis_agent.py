@@ -2297,6 +2297,7 @@ class DeepSynthesisAgent(BaseAgent):
         from argumentation_analysis.agents.core.reading import (
             defining_moves as _defining_moves,
             first_reading_note as _first_reading_note,
+            is_editorial_move,
         )
 
         _reading_moves = _defining_moves(state)
@@ -2340,6 +2341,11 @@ class DeepSynthesisAgent(BaseAgent):
             for _move_index, _i in enumerate(_selected):
                 _move = _reading_moves[_i]
                 _offset = _move.get("offset")
+                # #4037 — a move filed ``editorial`` (its quote lies inside a
+                # bracketed note of the document) is the apparatus's voice:
+                # the line says so, so the writer reads it as context about
+                # the document and never as the speaker's thesis or move.
+                _editorial = is_editorial_move(_move)
                 _add(
                     "defining_moves",
                     _move_index,
@@ -2352,7 +2358,11 @@ class DeepSynthesisAgent(BaseAgent):
                         else "offset=absent"
                     ),
                     note=(
-                        "LECTURE PREMIÈRE — geste du texte, pas un verdict "
+                        "NOTE DE L'ÉDITION — passage entre crochets de l'éditeur "
+                        "ou du traducteur : un contexte sur le document, pas un "
+                        "geste du locuteur"
+                        if _editorial
+                        else "LECTURE PREMIÈRE — geste du texte, pas un verdict "
                         "d'instrument"
                     ),
                 )

@@ -5632,15 +5632,16 @@ def _semantic_query_from_state(state: Any) -> Tuple[str, str]:
     extracted: searching back what the pipeline just produced is the
     self-referential loop R1300 measured. A reading that recorded no thesis
     leaves no question, and the phase says so instead of embedding the empty
-    string.
+    string. #4037 — an editorial move (a bracketed note of the document) is
+    never the thesis: the question reads the SPEAKER's moves.
 
     Returns ``(query, reason)``; ``reason`` is ``""`` when a query exists.
     """
-    from argumentation_analysis.agents.core.reading import defining_moves
+    from argumentation_analysis.agents.core.reading import speaker_moves
 
     if state is None:
         return "", "no state object in context — the first reading is unreachable"
-    moves = defining_moves(state)
+    moves = speaker_moves(state)
     if not moves:
         return "", "the first reading recorded no defining move — no question to ask"
     wanted = ("thesis", "mechanism")
