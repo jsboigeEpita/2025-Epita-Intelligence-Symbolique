@@ -32,6 +32,7 @@ from argumentation_analysis.plugins.widenet_occurrences import (
 
 _LEAF = "11"
 _NAME = "Attaque témoin"
+_SECOND_NAME = "Autre témoin"
 _FILLER = "la procédure suit son cours, avec plusieurs étapes; le dossier avance. "
 _QUOTE_A = "Première clause distincte du témoin, avec une attaque contre la personne."
 _QUOTE_B = "Seconde clause distincte du témoin, avec une autre attaque de la personne."
@@ -49,6 +50,14 @@ _TAXONOMY = [
         "nom_vulgarisé": _NAME,
     }
 ]
+_SECOND = dict(
+    _TAXONOMY[0],
+    PK="12",
+    path="1.2",
+    text_fr=_SECOND_NAME,
+    text_en=_SECOND_NAME,
+    nom_vulgarisé=_SECOND_NAME,
+)
 
 
 def _text() -> str:
@@ -142,11 +151,11 @@ class _RecordingState:
         self.reading_window_status[site] = entry
 
 
-def _plugin(service, arm="per_quote", state=None):
+def _plugin(service, arm="per_quote", state=None, taxonomy=None):
     plugin = FallacyWorkflowPlugin(
         master_kernel=create_autospec(Kernel, instance=True),
         llm_service=service,
-        taxonomy_data=_TAXONOMY,
+        taxonomy_data=_TAXONOMY if taxonomy is None else taxonomy,
         reading_state=state,
         widenet_occurrences=arm,
     )
@@ -318,15 +327,37 @@ async def test_overlapping_quotes_give_one_branch():
 
 
 async def test_cap_cuts_further_occurrences_before_first_occurrences():
-    service = _ScriptedService([_QUOTE_A, _QUOTE_B], confirm=False)
-    plugin = _plugin(service)
-    plugin.MAX_CANDIDATES = 1
-    payload = json.loads(await plugin.run_guided_analysis(_text()))
-    assert len(payload["branch_outcomes"]) == 1
-    assert (
-        payload["branch_outcomes"][0]["window_offset"]
-        == descent_selection(_text(), _QUOTE_A).offset
+    """The cap keeps each node's first passage; only then a node's extras.
+
+    The wide net answers in this order: (leaf, A), (leaf, B), (other node, A),
+    and the cap is two. A cap applied to the raw order would open the leaf
+    twice and never open the other node: an extra branch would cut a branch
+    today's run always had.
+    """
+    state = _RecordingState()
+    service = _ScriptedService(
+        [],
+        named=[(_NAME, _QUOTE_A), (_NAME, _QUOTE_B), (_SECOND_NAME, _QUOTE_A)],
+        confirm=False,
     )
+    plugin = _plugin(service, state=state, taxonomy=[_TAXONOMY[0], _SECOND])
+    plugin.MAX_CANDIDATES = 2
+    payload = json.loads(await plugin.run_guided_analysis(_text()))
+    at_a = descent_selection(_text(), _QUOTE_A).offset
+    assert [
+        (o["start_pk"], o["window_offset"]) for o in payload["branch_outcomes"]
+    ] == [
+        (_LEAF, at_a),
+        (_SECOND["PK"], at_a),
+    ]
+    b = locate_quote(_text(), _QUOTE_B)
+    record = state.reading_window_status["fallacy_widenet"]
+    assert record["pool_before_cap"] == 3
+    assert record["dropped_occurrences_by_cap"] == [
+        {"pk": _LEAF, "located": {"start": b, "end": b + len(_QUOTE_B)}}
+    ]
+    # Both nodes kept a branch: the cap dropped no node, so it names none.
+    assert "dropped_by_cap" not in record
 
 
 async def test_single_chunk_without_a_discard_keeps_the_historical_record():
@@ -454,6 +485,57 @@ def test_unplaced_per_argument_detection_does_not_replace_a_located_one():
     merged = _merge_fallacy_results([located], [unit])
     assert len(merged) == 1
     assert merged[0]["widenet_occurrence_key"] == "11@500:520"
+    assert merged[0]["detection_paths"] == [
+        "fallacy_descent",
+        "fallacy_per_argument",
+    ]
+
+
+def test_two_passages_stay_two_whichever_list_they_arrive_in():
+    """A passage-keyed detection is keyed by its passage, never by its leaf.
+
+    Today the pipeline's second list is never armed, so it does not produce
+    this order; the merge is a general function, and placing a passage-keyed
+    entry on its leaf's first entry filed one passage under another's key.
+    """
+    first = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.9,
+        "widenet_occurrence_key": "11@100:140",
+    }
+    second = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.9,
+        "widenet_occurrence_key": "11@500:520",
+    }
+    unit = {"taxonomy_pk": _LEAF, "confidence": 0.99}
+    for merged in (
+        _merge_fallacy_results([first, second], [unit]),
+        _merge_fallacy_results([unit], [first, second]),
+    ):
+        assert {
+            f["widenet_occurrence_key"]
+            for f in merged
+            if f.get("widenet_occurrence_key")
+        } == {"11@100:140", "11@500:520"}
+
+
+def test_the_state_keeps_the_key_that_survived_the_merge():
+    """The located document finding keeps its key after the merge and the write."""
+    located = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.8,
+        "widenet_occurrence_key": "11@500:520",
+    }
+    unit = {"taxonomy_pk": _LEAF, "confidence": 0.99}
+    state = UnifiedAnalysisState(_text())
+    _write_hierarchical_fallacy_to_state(
+        {"fallacies": _merge_fallacy_results([located], [unit])}, state, {}
+    )
+    assert len(state.identified_fallacies) == 1
+    assert next(iter(state.identified_fallacies.values()))[
+        "widenet_occurrence_key"
+    ] == ("11@500:520")
 
 
 def _probe_args(**overrides):

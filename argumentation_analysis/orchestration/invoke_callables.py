@@ -10004,8 +10004,10 @@ def _merge_fallacy_results(
         _settle(f, second_site)
         # #4066 — a second-list entry that names no passage (the per-argument
         # walk is never armed) is placed by LEAF, as before the arm: it meets
-        # the leaf's first entry, whichever passage that entry names.
-        if key not in seen:
+        # the leaf's first entry, whichever passage that entry names. An entry
+        # that names a passage is keyed by that passage alone: aliased to the
+        # leaf's first entry, one passage would be filed under another's key.
+        if not occurrence and key not in seen:
             key = next((known for known in seen if known[0] == pk), key)
         if key not in seen:
             seen[key] = f
