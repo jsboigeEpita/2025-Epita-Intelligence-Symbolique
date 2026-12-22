@@ -4,26 +4,36 @@
 A bracketed span of the document that names at least ``EDITORIAL_SPAN_MIN_CHARS``
 characters is the editor's or translator's voice (``first_reading.
 editorial_span_for``, #3741). A first-reading move whose kept quote lies
-ENTIRELY inside one of them is context about the document, never the speaker's
-thesis, mechanism, pillar or move; the door now files such a move
+ENTIRELY inside such notes is context about the document, never the speaker's
+thesis, mechanism, pillar or move; the door files such a move
 ``move_author="editorial"`` with no slot (``first_reading._file``, #4037).
-This instrument applies the door's OWN test — ``first_reading.
-unit_editorial_span`` on the recorded raw text, the recorded offset and the
-recorded quote — to every move of the recorded states, so the count it prints
-is the count the door would mark. No copy of the rule, no model call, no
-network, no JVM.
+
+This instrument applies the door's OWN reading — ``first_reading.
+quote_placement`` (#4037 review): EVERY occurrence of the recorded quote,
+found with the locator's own three passes (exact, whitespace runs, citation
+fold — ``core.reading_window.locate_quote_offsets``), each tested with
+``first_reading.unit_editorial_span`` on the recorded raw text. A recorded
+state carries only the quote and the offset its producer picked, so re-reading
+the occurrences is what lets the recorded panel measure the rule as it now
+stands. No copy of the rule, no model call, no network, no JVM.
 
 For each recorded state:
 
 - ``moves``     — the moves the first reading recorded;
-- ``inside``    — the moves the door's test marks as lying inside a note;
-- ``outside``   — the located moves that lie outside every note;
-- ``unplaced``  — the moves with no usable offset (no position, or outside the
-  text): the door cannot read them, and they are counted here, never folded
-  into ``outside`` — an unmeasured move is not a measured outside;
+- ``inside``    — the moves whose EVERY occurrence lies inside a note (the
+  door files them editorial);
+- ``mixed``     — the moves with at least one occurrence outside every note
+  AND at least one inside a note: the speaker said these words, a note
+  repeats them (the door keeps the move the speaker's, flagged
+  ``quote_also_in_note``, offset = first occurrence outside the notes);
+- ``outside``   — the moves whose occurrences all lie outside every note;
+- ``unplaced``  — the moves with no usable quote or offset (no quote the
+  locator finds and no recorded position in the text): the door cannot read
+  them, and they are counted here, never folded into ``outside`` — an
+  unmeasured move is not a measured outside;
 - ``notes``     — the bracketed notes the document carries;
 - ``slots``     — how many of the ``inside`` moves carried a slot (thesis,
-  mechanism or pillar), the slots the door now drops;
+  mechanism or pillar), the slots the door drops;
 - ``thesis``    — whether the document's thesis move lies inside a note.
 
 No document text, no name and no 8-hex id is printed — labels and counts
@@ -56,7 +66,11 @@ if str(ROOT) not in sys.path:
 from argumentation_analysis.agents.core.reading.first_reading import (  # noqa: E402
     EDITORIAL_SPAN_MIN_CHARS,
     _bracket_spans,
+    quote_placement,
     unit_editorial_span,
+)
+from argumentation_analysis.core.fallacy_attribution import (  # noqa: E402
+    MOVE_AUTHOR_EDITORIAL,
 )
 from scripts.panel._common import (  # noqa: E402
     doc_labels,
@@ -72,14 +86,27 @@ EXIT_NO_STATES = 2
 
 
 def move_class(raw: str, move: Dict[str, Any]) -> str:
-    """The door's test on ONE recorded move: ``inside``, ``outside`` or ``unplaced``.
+    """The door's reading of ONE recorded move: ``inside``, ``mixed``,
+    ``outside`` or ``unplaced``.
 
-    The same helper the door reads (``unit_editorial_span``, #4037/#3919),
-    on the recorded raw text, offset and quote. A move whose offset is
-    missing, not an int, or outside the text is ``unplaced`` — the door does
-    not read it and the census does not guess a position.
+    #4037 review — the door reads EVERY occurrence of the recorded quote
+    (``quote_placement``, the locator's own three passes) and classes the
+    move on all of them: every occurrence inside a note ⇒ ``inside``
+    (editorial); at least one outside every note ⇒ the speaker's, and
+    ``mixed`` when a note repeats the same words too. When the quote is
+    empty or the locator finds no occurrence, the recorded offset is read
+    with the same ``unit_editorial_span`` test (#4037/#3919); a move whose
+    quote is missing or whose offset is missing, not an int, or outside the
+    text is ``unplaced`` — the door does not read it and the census does not
+    guess a position.
     """
     quote = str(move.get("quote") or "")
+    if quote and raw:
+        placed = quote_placement(raw, quote)
+        if placed is not None:
+            if placed["placement"] == MOVE_AUTHOR_EDITORIAL:
+                return "inside"
+            return "mixed" if placed["also_in_note"] else "outside"
     offset = move.get("offset")
     if not isinstance(offset, int) or isinstance(offset, bool) or not quote:
         return "unplaced"
@@ -106,7 +133,13 @@ def measure(state: Dict[str, Any]) -> Dict[str, Any]:
     record = state.get("defining_moves")
     record = record if isinstance(record, dict) else {}
     moves = [m for m in (record.get("moves") or []) if isinstance(m, dict)]
-    counts = {"moves": len(moves), "inside": 0, "outside": 0, "unplaced": 0}
+    counts = {
+        "moves": len(moves),
+        "inside": 0,
+        "mixed": 0,
+        "outside": 0,
+        "unplaced": 0,
+    }
     slots_lost = 0
     thesis_inside = False
     for move in moves:
@@ -133,7 +166,8 @@ def _label_line(label: str, sums: Dict[str, int]) -> str:
     thesis = "yes" if sums["thesis"] else "no"
     return (
         f"{label}: moves={sums['moves']} inside={sums['inside']} "
-        f"outside={sums['outside']} unplaced={sums['unplaced']} "
+        f"mixed={sums['mixed']} outside={sums['outside']} "
+        f"unplaced={sums['unplaced']} "
         f"slots={sums['slots']} thesis_inside={thesis}"
     )
 
@@ -167,6 +201,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     keys: Tuple[str, ...] = (
         "moves",
         "inside",
+        "mixed",
         "outside",
         "unplaced",
         "notes",
@@ -193,7 +228,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             loaded += 1
             print(
                 f"{label}: moves={one['moves']} inside={one['inside']} "
-                f"outside={one['outside']} unplaced={one['unplaced']} "
+                f"mixed={one['mixed']} outside={one['outside']} "
+                f"unplaced={one['unplaced']} "
                 f"notes={one['notes']} slots={one['slots']} "
                 f"thesis_inside={'yes' if one['thesis'] else 'no'}"
             )

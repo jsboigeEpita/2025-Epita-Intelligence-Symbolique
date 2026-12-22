@@ -4067,6 +4067,13 @@ def _write_first_reading_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     editorial_moves = int(output.get("editorial_moves") or 0)
     if editorial_moves:
         payload["editorial_moves"] = editorial_moves
+    # #4037 review — the mixed-case count (a speaker move whose words a
+    # bracketed note repeats too) crosses through the same presence
+    # convention; the per-move ``quote_also_in_note`` flag rides in ``moves``
+    # verbatim, like ``move_author``.
+    quote_also_in_note_moves = int(output.get("quote_also_in_note_moves") or 0)
+    if quote_also_in_note_moves:
+        payload["quote_also_in_note_moves"] = quote_also_in_note_moves
     if output.get("degraded"):
         payload["degraded"] = True
         if output.get("degraded_reason"):

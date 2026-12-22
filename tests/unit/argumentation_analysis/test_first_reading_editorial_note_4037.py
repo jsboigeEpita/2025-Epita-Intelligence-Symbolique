@@ -30,6 +30,8 @@ import asyncio
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from argumentation_analysis.agents.core import reading as reading_package
 from argumentation_analysis.agents.core.reading import first_reading as fr
 
@@ -685,3 +687,226 @@ class TestTheReadersReadTheSpeakersMovesOnly:
             "read_scope",
             "basis",
         }
+
+
+# ---------------------------------------------------------------------------
+# Witness 6 (#4037 review) — the same words in the speech and in a note:
+# every occurrence is read, never the first position alone.
+# ---------------------------------------------------------------------------
+
+_SHARED_QUOTE = "la justice sociale n'est pas un luxe mais une dette"
+_NOTE_WITH_SHARED = (
+    "[Note de l'editeur : l'expression "
+    + _SHARED_QUOTE
+    + " vient d'un discours precedent.]"
+)
+_SPEECH_WITH_SHARED = (
+    "Je le repete devant vous : " + _SHARED_QUOTE + ", et je le ferai voter."
+)
+_DOC_SPEECH_THEN_NOTE = "\n\n".join(
+    [_SPEECH_1, _SPEECH_WITH_SHARED, _NOTE_WITH_SHARED, _SPEECH_2]
+)
+_DOC_NOTE_THEN_SPEECH = "\n\n".join(
+    [_NOTE_WITH_SHARED, _SPEECH_1, _SPEECH_WITH_SHARED, _SPEECH_2]
+)
+_DOC_MIXED_AND_EDITORIAL = "\n\n".join(
+    [_NOTE_HEAD, _SPEECH_1, _SPEECH_WITH_SHARED, _NOTE_WITH_SHARED]
+)
+_TWICE_SPEECH_DOC = "\n\n".join([_SPEECH_1, _SPEECH_3, _SPEECH_2, _SPEECH_3, _SPEECH_4])
+# Whitespace pass: the note carries the reply's words exactly; the speech
+# carries them across a line break.
+_WS_QUOTE = "la reforme protege les foyers modestes"
+_WS_NOTE = (
+    "[Note de l'editeur : la formule la reforme protege les foyers modestes "
+    "resume la promesse.]"
+)
+_WS_SPEECH = "Je le dis : la reforme\nprotege les foyers modestes, voila tout."
+_WS_DOC = "\n\n".join([_WS_NOTE, _WS_SPEECH, _SPEECH_1])
+# Fold pass: the note carries the reply's words exactly; the speech carries
+# them with a typographic apostrophe and capitals.
+_FOLD_QUOTE = "l'avenir se decide maintenant"
+_FOLD_NOTE = (
+    "[Note de l'editeur : la formule l'avenir se decide maintenant revient "
+    "dans le texte.]"
+)
+_FOLD_SPEECH = "Je le dis : L’AVENIR SE DECIDE MAINTENANT, ici et pas demain."
+_FOLD_DOC = "\n\n".join([_FOLD_NOTE, _FOLD_SPEECH, _SPEECH_1])
+
+
+def _single_thesis(quote: str, raw_text: str, **extra: dict):
+    """One reading whose thesis is ``quote``; no other entry unless given."""
+    reply = {
+        "thesis": {"reading": "La these du locuteur.", "quote": quote},
+        "moves": [],
+    }
+    reply.update(extra)
+    result, _model = _read(reply, raw_text=raw_text)
+    payload = result.to_state()
+    theses = [m for m in payload["moves"] if m["kind"] == "thesis"]
+    assert len(theses) == 1, payload["moves"]
+    return theses[0], payload, result
+
+
+class TestRepeatedWordsKeepTheirSpeakerWhenTheSpeechCarriesThem:
+    @pytest.mark.parametrize(
+        "raw_text",
+        [_DOC_SPEECH_THEN_NOTE, _DOC_NOTE_THEN_SPEECH],
+        ids=["speech_then_note", "note_then_speech"],
+    )
+    def test_both_orders_keep_the_thesis_at_the_first_occurrence_outside_notes(
+        self, raw_text: str
+    ):
+        thesis, payload, result = _single_thesis(_SHARED_QUOTE, raw_text)
+        assert result.status == "ok"
+        assert thesis["slot"] == "thesis"
+        assert "move_author" not in thesis, thesis
+        speech_at = raw_text.index(_SPEECH_WITH_SHARED) + _SPEECH_WITH_SHARED.index(
+            _SHARED_QUOTE
+        )
+        note_at = raw_text.index(_NOTE_WITH_SHARED) + _NOTE_WITH_SHARED.index(
+            _SHARED_QUOTE
+        )
+        assert thesis["offset"] == speech_at
+        assert thesis["offset"] != note_at
+        assert thesis["quote_also_in_note"] is True
+        assert payload["quote_also_in_note_moves"] == 1
+        assert "editorial_moves" not in payload
+        assert [
+            lost
+            for lost in payload.get("dropped_slots", [])
+            if lost.get("reason") == "editorial_note"
+        ] == []
+
+    @pytest.mark.parametrize(
+        "raw_text",
+        [_DOC_SPEECH_THEN_NOTE, _DOC_NOTE_THEN_SPEECH],
+        ids=["speech_then_note", "note_then_speech"],
+    )
+    def test_the_note_states_the_mixed_count_and_marks_the_line(self, raw_text: str):
+        _thesis, payload, _result = _single_thesis(_SHARED_QUOTE, raw_text)
+        note = fr.first_reading_note(_state_with(raw_text, payload))
+        assert (
+            "1 ligne(s) reprennent des mots que la note de l'édition porte aussi : "
+            "elles restent celles du locuteur." in note
+        )
+        line = next(
+            line for line in note.splitlines() if f"« {_SHARED_QUOTE} »" in line
+        )
+        assert line.startswith("  - thèse centrale : ")
+        assert "(ces mots figurent aussi dans une note de l'édition)" in line
+
+    def test_the_readers_of_offset_read_the_recorded_speech_position(self):
+        """No consumer re-derives the position: the spans and the speaker
+        reader take the recorded offset, which is now the first occurrence
+        outside the notes — even when the note comes first."""
+        _thesis, payload, _result = _single_thesis(_SHARED_QUOTE, _DOC_NOTE_THEN_SPEECH)
+        state = _state_with(_DOC_NOTE_THEN_SPEECH, payload)
+        speech_at = _DOC_NOTE_THEN_SPEECH.index(
+            _SPEECH_WITH_SHARED
+        ) + _SPEECH_WITH_SHARED.index(_SHARED_QUOTE)
+        speakers = fr.speaker_moves(state)
+        assert [m["quote"] for m in speakers] == [_SHARED_QUOTE]
+        assert speakers[0]["offset"] == speech_at
+        assert fr.defining_move_spans(state) == [
+            (speech_at, speech_at + len(_SHARED_QUOTE))
+        ]
+
+    def test_the_editorial_and_mixed_counts_share_the_same_reader_line(self):
+        thesis, payload, _result = _single_thesis(
+            _SHARED_QUOTE,
+            _DOC_MIXED_AND_EDITORIAL,
+            mechanism={
+                "reading": "L'editeur note le debut manquant.",
+                "quote": _NOTE_HEAD_QUOTE,
+            },
+        )
+        assert thesis["slot"] == "thesis"
+        assert thesis["quote_also_in_note"] is True
+        assert payload["editorial_moves"] == 1
+        assert payload["quote_also_in_note_moves"] == 1
+        assert payload["dropped_slots"] == [
+            {"slot": "mechanism", "reason": "editorial_note"}
+        ]
+        note = fr.first_reading_note(_state_with(_DOC_MIXED_AND_EDITORIAL, payload))
+        lines = note.splitlines()
+        counting = [
+            line for line in lines if "note de l'édition" in line and "ligne(s)" in line
+        ]
+        assert len(counting) == 1, [l for l in lines if "ligne(s)" in l]
+        assert "1 ligne(s) relèvent d'une note de l'édition" in counting[0]
+        assert (
+            "1 ligne(s) reprennent des mots que la note de l'édition porte aussi"
+            in counting[0]
+        )
+
+
+class TestAQuoteSeenOnceIsUnchanged:
+    def test_only_in_a_note_is_editorial_with_no_flag(self):
+        payload = _fixture_payload()
+        mechanism = next(m for m in payload["moves"] if m["quote"] == _NOTE_HEAD_QUOTE)
+        assert mechanism["move_author"] == "editorial"
+        assert "quote_also_in_note" not in mechanism
+        assert "quote_also_in_note_moves" not in payload
+
+    def test_only_in_the_speech_keeps_its_exact_record(self):
+        thesis, payload, _result = _single_thesis(_SPEECH_3, _DOC)
+        assert list(thesis) == ["kind", "reading", "quote", "offset", "basis", "slot"]
+        assert thesis["offset"] == _DOC.index(_SPEECH_3)
+        assert payload.get("quote_also_in_note_moves") is None
+        note = fr.first_reading_note(_state_with(_DOC, payload))
+        assert "reprennent des mots que la note" not in note
+        assert "figurent aussi dans une note" not in note
+
+    def test_two_occurrences_in_the_speech_and_none_in_a_note_take_the_first(
+        self,
+    ):
+        thesis, payload, _result = _single_thesis(_SPEECH_3, _TWICE_SPEECH_DOC)
+        assert thesis["offset"] == _TWICE_SPEECH_DOC.index(_SPEECH_3)
+        assert "quote_also_in_note" not in thesis, thesis
+        assert "quote_also_in_note_moves" not in payload
+
+
+class TestTheOtherTwoLocatorPassesReachTheSpeechToo:
+    def test_whitespace_pass_reaches_the_speech_when_the_exact_pass_hits_the_note(
+        self,
+    ):
+        thesis, payload, _result = _single_thesis(_WS_QUOTE, _WS_DOC)
+        speech_at = _WS_DOC.index("la reforme\nprotege les foyers modestes")
+        note_at = _WS_DOC.index(_WS_NOTE) + _WS_NOTE.index(_WS_QUOTE)
+        assert thesis["offset"] == speech_at
+        assert thesis["offset"] != note_at
+        assert thesis["slot"] == "thesis"
+        assert "move_author" not in thesis
+        assert thesis["quote_also_in_note"] is True
+        assert payload["quote_also_in_note_moves"] == 1
+        assert "editorial_moves" not in payload
+
+    def test_fold_pass_reaches_the_speech_when_the_exact_pass_hits_the_note(self):
+        thesis, payload, _result = _single_thesis(_FOLD_QUOTE, _FOLD_DOC)
+        speech_at = _FOLD_DOC.index("L’AVENIR SE DECIDE MAINTENANT")
+        note_at = _FOLD_DOC.index(_FOLD_NOTE) + _FOLD_NOTE.index(_FOLD_QUOTE)
+        assert thesis["offset"] == speech_at
+        assert thesis["offset"] != note_at
+        assert thesis["slot"] == "thesis"
+        assert "move_author" not in thesis
+        assert thesis["quote_also_in_note"] is True
+        assert payload["quote_also_in_note_moves"] == 1
+        assert "editorial_moves" not in payload
+
+    def test_the_production_writer_carries_the_mixed_count_and_the_flag(self):
+        _thesis, payload, _result = _single_thesis(_SHARED_QUOTE, _DOC_NOTE_THEN_SPEECH)
+        from argumentation_analysis.orchestration.state_writers import (
+            _write_first_reading_to_state,
+        )
+
+        state = SimpleNamespace(raw_text=_DOC_NOTE_THEN_SPEECH, defining_moves={})
+        _write_first_reading_to_state(payload, state, {})
+        record = state.defining_moves
+        assert record["quote_also_in_note_moves"] == 1
+        flagged = [m for m in record["moves"] if m.get("quote_also_in_note")]
+        assert len(flagged) == 1 and flagged[0]["slot"] == "thesis"
+        # a record without the mixed case carries no such key
+        clean = {"moves": [], "dropped_quotes": 0, "status": "ok", "read_scope": {}}
+        clean_state = SimpleNamespace(raw_text="", defining_moves={})
+        _write_first_reading_to_state(clean, clean_state, {})
+        assert "quote_also_in_note_moves" not in clean_state.defining_moves

@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 """#4037 — the free census of the first reading's moves inside an editorial note.
 
-The instrument reads the door's OWN test (``first_reading.unit_editorial_span``,
-on the recorded raw text, offset and quote) on every recorded move, and
-prints labels and counts only. The witnesses below pin, on synthetic states,
-what each class means — a quote ENTIRELY inside a note is ``inside``, one
-that only crosses its edge is ``outside``, a move with no usable offset is
-``unplaced`` and is never folded into ``outside`` — what ``slots`` and
-``thesis`` count, the label convention (#3910: ``s<N>`` without a panel
+The instrument reads the door's OWN reading (``first_reading.quote_placement``
+— every occurrence of the quote through the locator's three passes, each
+tested with ``first_reading.unit_editorial_span`` on the recorded raw text)
+on every recorded move, and prints labels and counts only. The witnesses
+below pin, on synthetic states, what each class means — a quote whose every
+occurrence lies inside a note is ``inside``, one that only crosses its edge
+is ``outside``, one that occurs both in the speech and in a note is
+``mixed``, a move whose quote the locator does not find and with no usable
+offset is ``unplaced`` and is never folded into ``outside`` — what ``slots``
+and ``thesis`` count, the label convention (#3910: ``s<N>`` without a panel
 file, ``d<N>`` with one), the per-label sums, and the two exits that are no
 measure at all.
 
@@ -36,6 +39,14 @@ _EDGE_QUOTE = "trois piliers consecutifs. [Note de l'editeur : le debut"
 _RAW = _SPEECH + " " + _NOTE + " " + _SPEECH + "Fin de la troisieme phrase du discours."
 _SECOND_SPEECH = _SPEECH + "Fin de la troisieme phrase du discours."
 _NOTATION = "La reforme est juste [voir p. 112], disent les auteurs [sic]."
+# #4037 review — the same words in the note AND in the speech, the two orders.
+_MIXED_SPEECH_FIRST_RAW = (
+    _SPEECH + " Un autre passage reprend : " + _NOTE_QUOTE + ". " + _NOTE
+)
+_MIXED_NOTE_FIRST_RAW = (
+    _NOTE + " Un autre passage reprend : " + _NOTE_QUOTE + ". " + _SPEECH
+)
+_ABSENT_QUOTE = "une citation qui ne figure nulle part dans le document"
 
 
 def _move(quote: str, offset: Any, **fields: Any) -> Dict[str, Any]:
@@ -70,14 +81,36 @@ class TestOneMoveAgainstTheDoorsTest:
             "outside"
         )
 
+    def test_a_quote_the_speech_and_the_note_both_carry_is_mixed(self):
+        """#4037 review — the same words in the note and in the speech: the
+        speaker said them, and the note repeats them. Both orders class the
+        move the same way — the order of the text decides nothing."""
+        for raw in (_MIXED_SPEECH_FIRST_RAW, _MIXED_NOTE_FIRST_RAW):
+            move = _move(_NOTE_QUOTE, raw.index(_NOTE_QUOTE), slot="thesis")
+            assert census.move_class(raw, move) == "mixed"
+
+    def test_the_class_reads_every_occurrence_not_the_recorded_offset(self):
+        """#4037 review — a located quote is classed by its occurrences: an
+        offset in the note does not make the speaker's words editorial when
+        the speech carries them too, and a missing offset is no bar when the
+        locator finds the quote."""
+        raw = _MIXED_NOTE_FIRST_RAW
+        in_note = raw.index(_NOTE_QUOTE)
+        assert census.move_class(raw, _move(_NOTE_QUOTE, in_note)) == "mixed"
+        assert census.move_class(raw, _move(_NOTE_QUOTE, None)) == "mixed"
+        outside = raw.index(_SPEECH)
+        assert census.move_class(raw, _move(_SPEECH, outside)) == "outside"
+        assert census.move_class(raw, _move(_SPEECH, None)) == "outside"
+        assert census.move_class(_RAW, _move(_NOTE_QUOTE, None)) == "inside"
+
     @pytest.mark.parametrize(
         "offset, quote",
         [
-            (None, _NOTE_QUOTE),
-            ("12", _NOTE_QUOTE),
-            (True, _NOTE_QUOTE),
-            (-1, _NOTE_QUOTE),
-            (len(_RAW) + 5, _NOTE_QUOTE),
+            (None, _ABSENT_QUOTE),
+            ("12", _ABSENT_QUOTE),
+            (True, _ABSENT_QUOTE),
+            (-1, _ABSENT_QUOTE),
+            (len(_RAW) + 5, _ABSENT_QUOTE),
             (_RAW.index(_NOTE_QUOTE), ""),
         ],
     )
@@ -125,11 +158,40 @@ class TestTheCounts:
         assert one == {
             "moves": 4,
             "inside": 2,
+            "mixed": 0,
             "outside": 1,
             "unplaced": 1,
             "notes": 1,
             "slots": 2,
             "thesis": True,
+        }
+
+    def test_measure_counts_the_mixed_case_and_it_is_not_a_lost_slot(self):
+        """#4037 review — the mixed case is counted in its own column; the
+        move stays the speaker's, so its slot is NOT counted among the slots
+        the door drops and a mixed thesis does not read thesis_inside."""
+        state = _state(
+            [
+                _move(
+                    _NOTE_QUOTE,
+                    _MIXED_NOTE_FIRST_RAW.index(_NOTE_QUOTE),
+                    slot="thesis",
+                    kind="thesis",
+                ),
+                _move(_SPEECH, _MIXED_NOTE_FIRST_RAW.index(_SPEECH), slot="pillar"),
+            ],
+            raw=_MIXED_NOTE_FIRST_RAW,
+        )
+        one = census.measure(state)
+        assert one == {
+            "moves": 2,
+            "inside": 0,
+            "mixed": 1,
+            "outside": 1,
+            "unplaced": 0,
+            "notes": 1,
+            "slots": 0,
+            "thesis": False,
         }
 
     def test_a_thesis_outside_every_note_reads_false(self):
@@ -142,6 +204,7 @@ class TestTheCounts:
         assert census.measure({}) == {
             "moves": 0,
             "inside": 0,
+            "mixed": 0,
             "outside": 0,
             "unplaced": 0,
             "notes": 0,
@@ -174,21 +237,21 @@ class TestTheRender:
         assert code == 0
         assert "labels: s<N> = state-file order" in out
         assert (
-            "s0: moves=2 inside=1 outside=0 unplaced=1 notes=1 slots=1 thesis_inside=yes"
-            in out
+            "s0: moves=2 inside=1 mixed=0 outside=0 unplaced=1 notes=1 slots=1 "
+            "thesis_inside=yes" in out
         )
         assert (
-            "s1: moves=1 inside=0 outside=1 unplaced=0 notes=1 slots=0 thesis_inside=no"
-            in out
+            "s1: moves=1 inside=0 mixed=0 outside=1 unplaced=0 notes=1 slots=0 "
+            "thesis_inside=no" in out
         )
         assert "BY DOCUMENT LABEL (all directories)" in out
         assert (
-            "s0: moves=2 inside=1 outside=0 unplaced=1 slots=1 thesis_inside=yes"
-            in out.split("BY DOCUMENT LABEL")[1]
+            "s0: moves=2 inside=1 mixed=0 outside=0 unplaced=1 slots=1 "
+            "thesis_inside=yes" in out.split("BY DOCUMENT LABEL")[1]
         )
         assert (
-            "TOTAL: moves=3 inside=1 outside=1 unplaced=1 slots=1 thesis_inside=yes"
-            in out
+            "TOTAL: moves=3 inside=1 mixed=0 outside=1 unplaced=1 slots=1 "
+            "thesis_inside=yes" in out
         )
         assert "model calls: 0" in out
         assert "doc_a" not in out and "doc_b" not in out
@@ -208,9 +271,42 @@ class TestTheRender:
         out = capsys.readouterr().out
         assert code == 0
         assert "labels: d<N> = position in the panel file" in out
-        assert "d0: moves=1 inside=0 outside=1 unplaced=0" in out
-        assert "d1: moves=1 inside=1 outside=0 unplaced=0" in out
-        assert "TOTAL: moves=2 inside=1 outside=1 unplaced=0" in out
+        assert "d0: moves=1 inside=0 mixed=0 outside=1 unplaced=0" in out
+        assert "d1: moves=1 inside=1 mixed=0 outside=0 unplaced=0" in out
+        assert "TOTAL: moves=2 inside=1 mixed=0 outside=1 unplaced=0" in out
+
+    def test_a_mixed_move_prints_in_its_own_column(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ):
+        """#4037 review — the census's reply to « how many moves fall in the
+        mixed case »: a column of its own, on the state line, the label sums
+        and the TOTAL."""
+        _write(
+            tmp_path,
+            "doc_a",
+            _state(
+                [
+                    _move(
+                        _NOTE_QUOTE,
+                        _MIXED_NOTE_FIRST_RAW.index(_NOTE_QUOTE),
+                        slot="thesis",
+                    ),
+                    _move(_SPEECH, _MIXED_NOTE_FIRST_RAW.index(_SPEECH)),
+                ],
+                raw=_MIXED_NOTE_FIRST_RAW,
+            ),
+        )
+        code = census.main([str(tmp_path)])
+        out = capsys.readouterr().out
+        assert code == 0
+        assert (
+            "s0: moves=2 inside=0 mixed=1 outside=1 unplaced=0 notes=1 slots=0 "
+            "thesis_inside=no" in out
+        )
+        assert (
+            "TOTAL: moves=2 inside=0 mixed=1 outside=1 unplaced=0 slots=0 "
+            "thesis_inside=no" in out
+        )
 
     def test_a_directory_with_no_state_is_no_measure(self, tmp_path: Path):
         assert census.main([str(tmp_path)]) == census.EXIT_NO_STATES

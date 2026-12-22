@@ -84,6 +84,20 @@ read :func:`speaker_moves`; the note prints the marked lines as
 « note de l'édition », and the prompt names the brackets as the apparatus's
 voice when the document carries one.
 
+**Every occurrence, not the first** (#4037 review). The same words can
+stand both in the speech and inside a bracketed note; one position cannot
+say who speaks them, and the order of the text would decide. The door reads
+ALL occurrences of the quote, through the locator's own accessor
+(:func:`reading_window.locate_quote_offsets` — the exact, whitespace-run and
+citation-fold passes of ``locate_quote``): at least one occurrence outside
+every note ⇒ the speaker said these words, the move stays the speaker's,
+keeps its slot, sits at the FIRST occurrence outside the notes, and carries
+``quote_also_in_note: true`` on the move plus its count
+(``quote_also_in_note_moves``) on the record; every occurrence inside notes
+⇒ editorial, as before. Both keys are additive and absent when the case does
+not occur, so a record without a repeated quote stays byte-identical. The
+note states that count in reader words beside the editorial count.
+
 **Not the historian of #3377.** The historian writes what the model knows about
 the situation, labelled ``model_knowledge``. This module writes the text's own
 content, labelled ``first_reading``. Two fields, two producers, two labels; a
@@ -105,7 +119,7 @@ from argumentation_analysis.core.reading_window import (
     WindowSelection,
     folded_words,
     inventory_budget,
-    locate_quote,
+    locate_quote_offsets,
     per_argument_unit_budget,
     pillar_budget,
     selected_text_and_selection,
@@ -113,6 +127,7 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.core.fallacy_attribution import (
     EDITORIAL_AUTHOR_LABEL_FR,
     MOVE_AUTHOR_EDITORIAL,
+    MOVE_AUTHOR_SPEAKER,
     move_author_of,
 )
 from argumentation_analysis.core.shared_state import (
@@ -279,7 +294,7 @@ def _move_label(move: Dict[str, Any]) -> str:
 
     R1142 — the label prints in French (#3393, the reader's vocabulary); the
     English key stays in the state. #3415 — the two slots the question asks
-    for first prints under their own names, so the writer can point at the
+    for first print under their own names, so the writer can point at the
     thesis and the mechanism as such. #4037 — an editorial move (the
     document's apparatus, never the speaker) prints as « note de l'édition »
     whatever its kind says: the kind is a hint about the move, not its owner.
@@ -396,6 +411,14 @@ class DefiningMove:
     (the editor's or translator's voice, never the speaker's), and EMPTY for
     every other move (the key is absent from the record, so a pre-#4037
     record stays byte-identical). An editorial move holds no ``slot``.
+
+    ``quote_also_in_note`` (#4037 review) is the MIXED case: the quote occurs
+    at least once outside every note AND at least once inside a bracketed
+    note. The move is the speaker's (``offset`` is the first occurrence
+    OUTSIDE the notes, the slot is kept) and the flag says the editor's note
+    repeats the same words — the reader is told the words are not the
+    speaker's alone. Only ``True`` is ever written; the key is absent when
+    the case does not occur, so a record without one stays byte-identical.
     """
 
     kind: str
@@ -406,6 +429,7 @@ class DefiningMove:
     slot: str = ""
     anchor: str = ""
     move_author: str = ""
+    quote_also_in_note: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -421,6 +445,8 @@ class DefiningMove:
             payload["anchor"] = self.anchor
         if self.move_author:
             payload["move_author"] = self.move_author
+        if self.quote_also_in_note:
+            payload["quote_also_in_note"] = True
         return payload
 
     def span(self) -> Optional[Tuple[int, int]]:
@@ -470,6 +496,11 @@ class FirstReading:
     #: additive key, present only when at least one was marked, so a record
     #: without one stays byte-identical. Counted, never dropped in silence.
     editorial_moves: int = 0
+    #: #4037 review — how many kept speaker moves carry
+    #: ``quote_also_in_note: true`` (words the speech says AND a bracketed
+    #: note repeats). Present only when at least one exists, so a record
+    #: without the mixed case stays byte-identical.
+    quote_also_in_note_moves: int = 0
 
     def to_state(self) -> Dict[str, Any]:
         payload = {
@@ -485,6 +516,8 @@ class FirstReading:
             payload["dropped_slots"] = [dict(entry) for entry in self.dropped_slots]
         if self.editorial_moves:
             payload["editorial_moves"] = self.editorial_moves
+        if self.quote_also_in_note_moves:
+            payload["quote_also_in_note_moves"] = self.quote_also_in_note_moves
         # #3395 — ``error`` only when there IS one: the writers' shared guard
         # treats the presence of the key as a failed invoke (the #3377
         # convention), so an empty string here would make every successful
@@ -1044,27 +1077,33 @@ async def build_first_reading(
             kept_kind: str,
             kept_reading: str,
             kept_quote: str,
-            kept_offset: Optional[int],
             kept_slot: str,
             kept_anchor: str,
         ) -> None:
             """One kept entry, through the editorial door (#4037).
 
-            A quote the document puts ENTIRELY inside a bracketed note — the
-            same test the fallacy records' door reads
-            (``unit_editorial_span`` on the raw text and the located offset,
-            #3741) — is the editor's or translator's voice, not the speaker's.
-            The move is kept with ``move_author="editorial"`` and NO slot: an
-            editor's note is context about the document, never the thesis, the
-            mechanism or a pillar. It is counted (``editorial_moves``), never
-            dropped in silence, and a slot it was offered for is NAMED in
-            ``dropped_slots`` with its reason, through the existing channel.
-            No located offset ⇒ the door does not read (unmeasured is not
-            marked): the move keeps its ordinary shape.
+            The door reads EVERY occurrence of the quote the document carries
+            (:func:`quote_placement`, on the locator's own three passes —
+            #4037 review), never the first position alone: the same words can
+            stand in the speech and inside a bracketed note, and the order of
+            the text must not decide whose they are. A quote the document
+            puts ENTIRELY inside bracketed notes — the same test the fallacy
+            records' door reads (``unit_editorial_span``, #3741) — is the
+            editor's or translator's voice, not the speaker's: the move is
+            kept with ``move_author="editorial"`` and NO slot, counted
+            (``editorial_moves``), never dropped in silence, and a slot it was
+            offered for is NAMED in ``dropped_slots`` with its reason.
+
+            At least one occurrence outside every note ⇒ the speaker said
+            these words: the move keeps its slot, sits at the FIRST occurrence
+            OUTSIDE the notes, and — when a note repeats the same words too
+            (the mixed case) — carries ``quote_also_in_note=True`` on the move
+            and is counted (``quote_also_in_note_moves``) on the record. No
+            occurrence at all ⇒ the quote is not positioned (``offset=None``,
+            unmeasured is not marked): the move keeps its ordinary shape.
             """
-            if kept_offset is not None and (
-                unit_editorial_span(raw_text, kept_offset, kept_quote) is not None
-            ):
+            placed = quote_placement(raw_text, kept_quote)
+            if placed is not None and placed["placement"] == MOVE_AUTHOR_EDITORIAL:
                 result.editorial_moves += 1
                 if kept_slot:
                     result.dropped_slots.append(
@@ -1078,19 +1117,23 @@ async def build_first_reading(
                         kind=kept_kind,
                         reading=kept_reading,
                         quote=kept_quote,
-                        offset=kept_offset,
+                        offset=placed["offset"],
                         move_author=MOVE_AUTHOR_EDITORIAL,
                     )
                 )
                 return
+            also_in_note = bool(placed is not None and placed["also_in_note"])
+            if also_in_note:
+                result.quote_also_in_note_moves += 1
             moves.append(
                 DefiningMove(
                     kind=kept_kind,
                     reading=kept_reading,
                     quote=kept_quote,
-                    offset=kept_offset,
+                    offset=placed["offset"] if placed is not None else None,
                     slot=kept_slot,
                     anchor=kept_anchor,
+                    quote_also_in_note=also_in_note,
                 )
             )
 
@@ -1127,18 +1170,17 @@ async def build_first_reading(
                     dropped += 1
                 return
             if quote and quote_occurs_in(raw_text, quote):
-                index = locate_quote(raw_text, quote)
-                _file(kind, reading, quote, index if index >= 0 else None, slot, "")
+                _file(kind, reading, quote, slot, "")
                 return
             if slot:
                 anchored = anchor_quote_in(raw_text, quote) if quote else None
                 if anchored is not None:
-                    passage, start = anchored
+                    passage = anchored[0]
                     logger.info(
                         "FirstReading: slot %s re-anchored on a document passage",
                         slot,
                     )
-                    _file(kind, reading, passage, start, slot, ANCHOR_RELOCATED)
+                    _file(kind, reading, passage, slot, ANCHOR_RELOCATED)
                     return
                 logger.info(
                     "FirstReading: slot %s kept unanchored (no document passage)", slot
@@ -1313,6 +1355,57 @@ def anchor_quote_in(text: str, quote: str) -> Optional[Tuple[str, int]]:
     start = words[best_text][1]
     end = words[best_text + best_run - 1][2]
     return text[start:end], start
+
+
+def quote_placement(raw_text: str, quote: str) -> Optional[Dict[str, Any]]:
+    """#4037 review — where the document carries ``quote``, and in whose voice.
+
+    Reads EVERY occurrence of the quote through the locator's own accessor
+    (:func:`reading_window.locate_quote_offsets` — the exact, whitespace-run
+    and citation-fold passes of ``locate_quote``; never a second, weaker
+    matcher), and tests each occurrence against the editorial door's own rule
+    (:func:`unit_editorial_span`). One position cannot tell an author when
+    the same words stand both in the speech and inside a bracketed note; this
+    reading can.
+
+    ``None`` when the document carries no occurrence at all (the caller keeps
+    ``offset=None``, unmeasured is not marked). Otherwise:
+
+    * ``placement="editorial"`` — EVERY occurrence lies inside a note: the
+      editor's or translator's voice, never the speaker's, ``offset`` is the
+      first occurrence;
+    * ``placement="speaker"`` — at least one occurrence lies outside every
+      note: the speaker said these words, ``offset`` is the FIRST occurrence
+      OUTSIDE the notes, and ``also_in_note`` is ``True`` exactly in the
+      mixed case (a note repeats the same words too).
+
+    Deterministic and local: no model call, no network, no RNG.
+    """
+    text = str(raw_text or "")
+    needle = str(quote or "").strip()
+    if not text or not needle:
+        return None
+    offsets = locate_quote_offsets(text, needle)
+    if not offsets:
+        return None
+    inside: List[int] = []
+    outside: List[int] = []
+    for offset in offsets:
+        if unit_editorial_span(text, offset, needle) is not None:
+            inside.append(offset)
+        else:
+            outside.append(offset)
+    if not outside:
+        return {
+            "placement": MOVE_AUTHOR_EDITORIAL,
+            "offset": inside[0],
+            "also_in_note": False,
+        }
+    return {
+        "placement": MOVE_AUTHOR_SPEAKER,
+        "offset": outside[0],
+        "also_in_note": bool(inside),
+    }
 
 
 async def extract_first_reading(**kwargs: Any) -> Dict[str, Any]:
@@ -2155,9 +2248,17 @@ def first_reading_note(state: Any) -> str:
             if anchor == ANCHOR_RELOCATED
             else ""
         )
+        # #4037 review — the mixed case, stated on the line itself in reader
+        # words: the speech says these words and a note of the edition repeats
+        # them; the line stays the speaker's. Absent for every ordinary move.
+        also_marker = (
+            " (ces mots figurent aussi dans une note de l'édition)"
+            if move.get("quote_also_in_note")
+            else ""
+        )
         lines.append(
             f"  - {label} : {move.get('reading')} "
-            f"— « {move.get('quote')} »{position}{marker}"
+            f"— « {move.get('quote')} »{position}{marker}{also_marker}"
         )
     if dropped:
         lines.append(f"  {dropped} geste(s) écarté(s) : citation absente du document.")
@@ -2166,14 +2267,29 @@ def first_reading_note(state: Any) -> str:
         # reading; what was lost is stated, not hidden.
         lines.append(f"  {malformed} objet(s) illisible(s) : geste(s) perdu(s).")
     editorial_count = record.get("editorial_moves") or 0
-    if editorial_count:
+    mixed_count = record.get("quote_also_in_note_moves") or 0
+    if editorial_count or mixed_count:
         # #4037 — the door's count is stated in plain French: how many lines
         # of this reading are the editor's or translator's voice, kept as
-        # context and never as a move of the speaker.
-        lines.append(
-            f"  {editorial_count} ligne(s) relèvent d'une note de l'édition : "
-            "elles renseignent le document, le locuteur ne les tient pas."
-        )
+        # context and never as a move of the speaker. #4037 review — the
+        # mixed case (the speech AND a note carry the same words) is stated
+        # on the same line, in reader words: such a line stays the speaker's.
+        # The editorial-only sentence is byte-identical to #4037's.
+        sentence = ""
+        if editorial_count:
+            sentence = (
+                f"  {editorial_count} ligne(s) relèvent d'une note de l'édition : "
+                "elles renseignent le document, le locuteur ne les tient pas."
+            )
+        if mixed_count:
+            mixed_sentence = (
+                f"{mixed_count} ligne(s) reprennent des mots que la note de "
+                "l'édition porte aussi : elles restent celles du locuteur."
+            )
+            sentence = (
+                f"{sentence} {mixed_sentence}" if sentence else f"  {mixed_sentence}"
+            )
+        lines.append(sentence)
     for lost in record.get("dropped_slots") or []:
         # #3415 ask 4 — the slot is NAMED. « 1 geste écarté » could not tell
         # the central thesis from a local claim, which is how the probe read

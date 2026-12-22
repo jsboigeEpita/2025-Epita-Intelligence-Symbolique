@@ -55,6 +55,7 @@ from argumentation_analysis.agents.core.reading.first_reading import (
     move_kind,
     pillar_budget,
     pillar_prose,  # #3480 rework
+    quote_placement,  # #4037 review
     speaker_moves,  # #4037
 )
 
@@ -87,6 +88,7 @@ __all__ = [
     "move_kind",
     "pillar_budget",
     "pillar_prose",
+    "quote_placement",
     "speaker_moves",
     # #3492 — the coverage reviewer: a whole-document pass, per question.
     "COVERAGE_KEYS_BY_CLASS",
