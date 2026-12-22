@@ -19,10 +19,12 @@ the NOTE translates it — and the note spells « non tranché ».
 #4062 — the note returns text ONLY for a located pair or for a check that
 did not reach a verdict: a ``checked`` record renders nothing (its silence
 was measured being retold as a result), and so does an ``inconsistent``
-record with no located pair — the pre-#4062 single-passage shape, whose
-four recorded passages did not contradict themselves. Those shapes are
-pinned here as SILENT; the no-token check runs over every shape that
-renders.
+record with no located pair and no passage set aside. Relecture — the
+pre-#4062 single-passage shape (``inconsistent`` + ``single_passage_unsat``)
+is not silent: the old claim that the text contradicts itself stays
+removed, but the limit renders in the same words as the ``undecided``
+case. Those silent shapes are pinned here as SILENT; the no-token check
+runs over every shape that renders.
 
 Synthetic only — no key, no network, no corpus: the records are built by
 hand over made-up moves.
@@ -106,12 +108,12 @@ _RENDERED_CASES = [
 ]
 
 # The shapes #4062 silences: no located pair, nothing to tell the writer.
-# The two ``inconsistent`` reasons are pre-#4062 keys a recorded state still
-# carries.
+# The ``inconsistent`` reason is a pre-#4062 key a recorded state still
+# carries, with no passage set aside: it stays silent (the old claim that
+# the text contradicts itself is not restored).
 _SILENT_CASES = [
     ("checked", ""),
     ("inconsistent", "unsat_theory_without_a_decided_positioned_pair"),
-    ("inconsistent", "unsat_theory_including_single_passage: s2"),
 ]
 
 _QUOTE_2 = "Le pilier repose sur un compte rendu non vérifié des échanges."
@@ -230,10 +232,6 @@ class TestTheSilentShapes:
     @pytest.mark.parametrize("status,reason", _SILENT_CASES, ids=lambda v: str(v)[:40])
     def test_no_located_pair_renders_nothing(self, status: str, reason: str) -> None:
         record = _record(status, reason, candidate_pairs=21)
-        if reason.startswith("unsat_theory_including_single_passage"):
-            # The pre-#4062 shape: the retired list still travels on a
-            # recorded state and must not crash the note.
-            record["single_passage_unsat"] = ["s2"]
         assert cp.cross_passage_note(_state(record)) == ""
 
     def test_an_old_checked_record_renders_nothing_either(self) -> None:
@@ -248,6 +246,78 @@ class TestTheSilentShapes:
                 "candidate_pairs": 21,
             }
         )
+        assert cp.cross_passage_note(_state(record)) == ""
+
+
+class TestTheSetAsidePassageStillStatesTheLimit:
+    """Relecture — a passage set aside as a translation failure is a LIMIT
+    of the check: the record says so in the same words as the ``undecided``
+    case, whether its status is ``undecided``, the historical
+    ``inconsistent`` with no locatable pair (``single_passage_unsat``), or a
+    ``checked`` record that still carries such a passage. The old claim
+    that the text contradicts itself stays removed; a ``checked`` record
+    with no passage set aside stays silent."""
+
+    @staticmethod
+    def _limit_lines(note: str) -> list:
+        return [
+            line
+            for line in note.splitlines()
+            if "mis de côté" in line or line.startswith("  — ")
+        ]
+
+    @staticmethod
+    def _old_inconsistent(ids: list) -> dict:
+        record = _record("inconsistent", "unsat_theory_including_single_passage: s2")
+        record.pop("solo_unsat")
+        record["single_passage_unsat"] = list(ids)
+        return record
+
+    def test_an_old_inconsistent_single_passage_record_states_the_limit(self):
+        note = cp.cross_passage_note(_state(self._old_inconsistent(["s2"])))
+        assert note, "the old record must state the limit, not fall silent"
+        assert "non tranché" in note
+        assert "non atteint" not in note
+        assert "1 passage mis de côté" in note
+        assert "non une contradiction du texte" in note
+        assert f"« {_QUOTE_2} »" in note
+        assert "(position 900)" in note
+        # The old verdict is NOT restored: no located contradiction is
+        # claimed for a single passage.
+        assert "Le solveur établit une contradiction" not in note
+        assert not _SID.search(note), _SID.search(note).group()
+        assert not _SNAKE.search(note), _SNAKE.search(note).group()
+
+    def test_the_old_inconsistent_record_speaks_the_same_words_as_undecided(self):
+        old_note = cp.cross_passage_note(_state(self._old_inconsistent(["s2"])))
+        new_note = cp.cross_passage_note(
+            _state(_record("undecided", "some_pairs_not_opposed", solo_unsat=["s2"]))
+        )
+        assert self._limit_lines(old_note) == self._limit_lines(new_note)
+        assert "non tranché" in old_note and "non tranché" in new_note
+
+    def test_a_checked_record_carrying_a_set_aside_passage_is_not_silent(self):
+        note = cp.cross_passage_note(_state(_record("checked", "", solo_unsat=["s2"])))
+        assert note, "checked with a set-aside passage must state the limit"
+        assert "non tranché" in note
+        assert "1 passage mis de côté" in note
+        assert "non une contradiction du texte" in note
+        assert f"« {_QUOTE_2} »" in note
+        assert "Le solveur établit une contradiction" not in note
+
+    def test_a_checked_record_without_a_set_aside_passage_stays_silent(self):
+        assert cp.cross_passage_note(_state(_record("checked", ""))) == ""
+        record = _record("checked", "")
+        record.pop("solo_unsat")
+        record["single_passage_unsat"] = []
+        assert cp.cross_passage_note(_state(record)) == ""
+
+    def test_an_inconsistent_record_without_findings_nor_set_aside_stays_silent(self):
+        record = _record(
+            "inconsistent", "unsat_theory_without_a_decided_positioned_pair"
+        )
+        record.pop("solo_unsat")
+        record["single_passage_unsat"] = []
         assert cp.cross_passage_note(_state(record)) == ""
 
 

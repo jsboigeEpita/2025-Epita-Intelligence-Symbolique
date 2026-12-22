@@ -43,7 +43,8 @@ pair is recorded, not only the farthest of a batch.
   any of them leaves a pair undecided, and the status is ``undecided``
   instead — a gap never reads as a result (#4062). The counts say which
   gap it was; the NOTE says nothing at all on ``checked`` (a zero that
-  means nothing must not reassure the writer).
+  means nothing must not reassure the writer), while a record carrying a
+  passage set aside still renders that limit.
 * ``status="undecided"`` — at least one pair could not be decided, or the
   links set is unsatisfiable by itself. The named absence (#1941), never
   a False.
@@ -51,9 +52,12 @@ pair is recorded, not only the farthest of a batch.
   the check was not reached, and the render says exactly which part failed.
 
 No second opinion: the quotes and offsets are copied from the recorded
-moves; a formula that will not parse is dropped and COUNTED; a pair whose
-member has no position is not a finding a reader can locate, so it is not
-reported as one (it still counts toward the coverage the record names).
+moves; a passage's formula list is legible only when it is non-empty and
+every entry is a non-empty string (the same per-element contract as
+``links``), else the passage is COUNTED in ``dropped_formulas`` and kept
+out of every pair; a pair whose member has no position is not a finding a
+reader can locate, so it is not reported as one (it still counts toward
+the coverage the record names).
 """
 
 from __future__ import annotations
@@ -239,6 +243,24 @@ async def _decide(bridge: Any, formulas: Sequence[str]) -> Optional[bool]:
     return verdict if isinstance(verdict, bool) else None
 
 
+def _legible_formula_list(raw: Any) -> Optional[List[str]]:
+    """A passage's formulas, or ``None`` when the reply was not legible.
+
+    #4062 relecture — the same per-element contract as ``links``: the
+    passage's list is legible only when it is a non-empty list and EVERY
+    entry is a non-empty string. A blank string is not a formula, and a
+    null or a number is NOT coerced to text (``str(None)`` would reach the
+    solver as the atom "None"); the passage is illegible, counted in
+    ``dropped_formulas`` and kept out of every pair.
+    """
+    if not isinstance(raw, list) or not raw:
+        return None
+    cleaned = [f.strip() for f in raw if isinstance(f, str) and f.strip()]
+    if len(cleaned) != len(raw):
+        return None
+    return cleaned
+
+
 def _cut_reply(llm_callable: Any) -> bool:
     """The call's OWN finish reason says the answer stopped at the token cap.
 
@@ -368,14 +390,13 @@ async def build_cross_passage_consistency(
     parsed = _parse_json_object(answer)
     formulas_by_id: Dict[str, List[str]] = {}
     for entry in selected:
-        raw = parsed.get(entry["id"])
-        if isinstance(raw, list) and raw:
-            entry_formulas = [str(f).strip() for f in raw if str(f).strip()]
-            if entry_formulas:
-                formulas_by_id[entry["id"]] = entry_formulas
-                continue
-        # A missing passage is COUNTED, never read as "no contradiction":
-        # it stays out of every pair, and its pairs are undecided below.
+        entry_formulas = _legible_formula_list(parsed.get(entry["id"]))
+        if entry_formulas is not None:
+            formulas_by_id[entry["id"]] = entry_formulas
+            continue
+        # A missing OR illegible passage is COUNTED, never read as "no
+        # contradiction": it stays out of every pair, and its pairs are
+        # undecided below (same treatment as a wholly missing passage).
         payload["dropped_formulas"] += 1
     raw_links = parsed.get("links")
     if isinstance(raw_links, list):
@@ -595,6 +616,15 @@ def cross_passage_note(state: Any) -> str:
     verbatim quotes with their character positions) or the named absence of
     a check that never reached its verdict.
 
+    Relecture — the silence covers a record with no located pair AND no
+    passage set aside. A passage set aside as a translation failure
+    (``solo_unsat``, or the retired ``single_passage_unsat`` of an old
+    record) is a LIMIT of the check: it renders in the same words whether
+    the status is ``undecided``, a historical ``inconsistent`` with no
+    locatable pair, or a ``checked`` record that still carries such a
+    passage — « non tranché », never the old claim that the text
+    contradicts itself.
+
     The quotes are the moves' own characters (already citation-checked by
     the first reading), printed between « » with their position stated in
     characters, so the reader can find both passages.
@@ -618,15 +648,31 @@ def cross_passage_note(state: Any) -> str:
         and isinstance(f.get("left"), dict)
         and isinstance(f.get("right"), dict)
     ]
+    # The passages set aside as a translation failure, read BEFORE the
+    # silence decision: the retired ``single_passage_unsat`` list of an old
+    # record carries the same ids.
+    solo = record.get("solo_unsat")
+    if solo is None:
+        old = record.get("single_passage_unsat")
+        solo = [str(i) for i in old] if isinstance(old, list) else []
+    if not isinstance(solo, list):
+        solo = []
     if not findings:
-        if status in ("checked", "inconsistent"):
-            # #4062 — a record with no located pair has nothing to tell the
-            # writer. ``checked`` is the measured case (the writer turned
-            # the silence into a result). A record written before the change
-            # may be ``inconsistent`` for one passage said to contradict
-            # itself: those four recorded passages did not contradict
-            # themselves, so the reader is not told they did — the note
-            # falls silent on that shape too, and loads without crashing.
+        if not solo and status in ("checked", "inconsistent"):
+            # #4062 — a record with no located pair AND no passage set aside
+            # has nothing to tell the writer. ``checked`` is the measured
+            # case (the writer turned the silence into a result). A record
+            # written before the change may be ``inconsistent`` for one
+            # passage said to contradict itself: those four recorded
+            # passages did not contradict themselves, so the old
+            # contradiction verdict is never restored, and a record with
+            # nothing to show stays silent, loading without crashing.
+            #
+            # Relecture — when a passage WAS set aside, the silence would
+            # hide the limit: the old ``inconsistent`` shape and a
+            # ``checked`` record that still carries a set-aside passage
+            # (``solo_unsat``) render the limit below, in the same words
+            # as the ``undecided`` case (the check did not conclude).
             return ""
     lines: List[str] = [
         "[COHÉRENCE ENTRE PASSAGES ÉLOIGNÉS — contrôle par le raisonneur "
@@ -656,23 +702,23 @@ def cross_passage_note(state: Any) -> str:
             )
     else:
         # #3488 — the reason's clause, never its raw key, and the typo the
-        # reader saw: « non tranché ».
+        # reader saw: « non tranché ». Relecture — only ``unreachable`` is
+        # a check that was never reached; a historical ``inconsistent``
+        # with no locatable pair and a ``checked`` record carrying a
+        # set-aside passage are checks that did not conclude: « non
+        # tranché », never « non atteint » and never the old contradiction.
         clause = _reason_clause(record.get("reason"))
         suffix = f" : {clause}" if clause else ""
-        word = "non tranché" if status == "undecided" else "non atteint"
+        word = "non atteint" if status == "unreachable" else "non tranché"
         lines.append(f"Contrôle {word}{suffix} : aucune incohérence rapportée.")
     # #4062 — a passage unsatisfiable alone was a translation failure, not
     # a contradiction: its passage is named the way a located pair is (slot
     # in reader words, recorded quote between « », position), never by its
     # internal id, and it is never called a contradiction of the text. The
     # retired ``single_passage_unsat`` list of an old record carries the
-    # same ids, so an old record still loads and still names its passages
-    # the same way — without the verdict the old note printed.
-    solo = record.get("solo_unsat")
-    if solo is None:
-        old = record.get("single_passage_unsat")
-        solo = [str(i) for i in old] if isinstance(old, list) else []
-    if isinstance(solo, list) and solo:
+    # same ids, so an old record still names its passages the same way —
+    # without the verdict the old note printed.
+    if solo:
         by_id = {entry["id"]: entry for entry in _slot_entries(state)}
         plural = "s" if len(solo) > 1 else ""
         lines.append(

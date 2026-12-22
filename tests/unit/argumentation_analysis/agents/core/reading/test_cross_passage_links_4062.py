@@ -526,6 +526,119 @@ class TestTheLinksFieldItselfIsPartOfTheReply:
         assert result["pairs_not_decided"] == 1
 
 
+class TestAPassageFormulaListIsLegiblePerElement:
+    """Relecture de la PR — une liste de formules partiellement illisible
+    restait acceptée : ``["p", " "]`` gardait ``p`` sans compter l'élément
+    perdu, et ``s1: ["p", " "]`` + ``s2: ["q"]`` + ``links: []`` rendait
+    ``checked`` avec ``dropped_formulas=0``. ``str(f)`` envoyait en plus
+    ``None`` ou ``3`` au solveur comme du texte. Le même contrat par élément
+    que ``links`` s'applique : une liste de passage n'est lisible que si
+    elle est non vide et que CHAQUE entrée est une chaîne non vide ; sinon
+    le passage est compté dans ``dropped_formulas``, reste hors de toute
+    paire, et ses paires sont indécidées — comme un passage entièrement
+    absent."""
+
+    def test_the_reviewers_case_never_reads_checked(self):
+        """The reviewer's exact case: ``s1: ["p", " "]``, ``s2: ["q"]``,
+        ``links: []``, SAT solver."""
+        lens = _FaithfulPropositional()
+        result = asyncio.run(
+            build_cross_passage_consistency(
+                _two_passage_state(),
+                _translator({"s1": ["p", " "], "s2": ["q"]}, []),
+                bridge=lens,
+            )
+        )
+        assert result["status"] == "undecided"
+        assert result["reason"] == "some_pairs_not_opposed"
+        assert result["dropped_formulas"] == 1
+        assert result["pairs_decided"] == 0
+        assert result["pairs_not_decided"] == 1
+        assert result["candidate_pairs"] == 1
+        assert result["findings"] == []
+        assert result["solo_unsat"] == []
+        # The illegible passage stays out of every theory the solver saw.
+        assert not any(
+            "p" in line.split() for t in lens.theories for line in t.splitlines()
+        )
+        state = _two_passage_state()
+        state.cross_passage_consistency = result
+        note = cross_passage_note(state)
+        assert "non tranché" in note
+        assert "1 passage(s) sans traduction exploitable" in note
+        assert "1 paire de passages n'a pas pu être décidée" in note
+
+    @pytest.mark.parametrize(
+        "bad",
+        [None, 3],
+        ids=["null", "number"],
+    )
+    def test_a_null_or_a_number_is_not_coerced_into_a_formula(self, bad: Any):
+        lens = _FaithfulPropositional()
+        result = asyncio.run(
+            build_cross_passage_consistency(
+                _two_passage_state(),
+                _translator({"s1": ["p", bad], "s2": ["q"]}, []),
+                bridge=lens,
+            )
+        )
+        assert result["status"] == "undecided"
+        assert result["dropped_formulas"] == 1
+        assert result["pairs_decided"] == 0
+        assert result["pairs_not_decided"] == 1
+        # ``str(None)`` / ``str(3)`` must never reach the solver as atoms.
+        theories = "\n".join(lens.theories)
+        assert "None" not in theories
+        assert "3" not in theories
+        assert "p" not in theories.split()
+
+    def test_a_reply_of_only_valid_formulas_is_still_checked(self):
+        """The positive control: a list whose EVERY entry is a non-empty
+        string is legible and the pair is decided."""
+        state = _through_production(
+            [
+                _move("thesis", _THESIS_QUOTE, 0),
+                _move("pillar", _PILLAR_QUOTE, 20400),
+            ],
+            _translator({"s1": ["p"], "s2": ["q"]}, []),
+            _FaithfulPropositional(),
+        )
+        record = state.cross_passage_consistency
+        assert record["status"] == "checked"
+        assert record["dropped_formulas"] == 0
+        assert record["pairs_decided"] == 1
+        assert record["pairs_not_decided"] == 0
+        assert cross_passage_note(state) == ""
+
+    def test_an_illegible_passage_stays_out_of_every_pair(self):
+        """Three positioned carriers, the middle one with a blank entry in
+        its list: it is dropped, the other two are still decided, and the
+        two pairs that need it are counted undecided — never ``checked``."""
+        state = _state(
+            [
+                _move("thesis", _THESIS_QUOTE, 0),
+                _move("mechanism", _THIRD_PILLAR_QUOTE, 1200),
+                _move("pillar", _PILLAR_QUOTE, 20400),
+            ]
+        )
+        lens = _FaithfulPropositional()
+        result = asyncio.run(
+            build_cross_passage_consistency(
+                state,
+                _translator({"s1": ["p"], "s2": ["q", " "], "s3": ["r"]}, []),
+                bridge=lens,
+            )
+        )
+        assert result["status"] == "undecided"
+        assert result["reason"] == "some_pairs_not_opposed"
+        assert result["dropped_formulas"] == 1
+        assert result["candidate_pairs"] == 3
+        assert result["pairs_decided"] == 1
+        assert result["pairs_not_decided"] == 2
+        # ``q`` (the legible half of s2's list) never reaches a theory either.
+        assert "q" not in "\n".join(lens.theories).split()
+
+
 class TestTheLinksJoinTheNames:
     def test_two_passages_joined_only_by_a_link_give_a_located_pair(self):
         """The issue's first witness: the two passages' names are unrelated
@@ -899,7 +1012,15 @@ class TestTheSilentReasonerAndTheOldRecords:
             },
         )
         note = cross_passage_note(old_single_passage)
-        assert note == "", "a single-passage record is not told to the writer any more"
+        # Relecture — the old contradiction verdict is NOT restored, but the
+        # limit is stated: the check did not conclude and one passage was set
+        # aside because its translation contradicts itself.
+        assert "Le solveur établit une contradiction" not in note
+        assert "non tranché" in note
+        assert "1 passage mis de côté" in note
+        assert "non une contradiction du texte" in note
+        assert f"« {_PILLAR_QUOTE} »" in note
+        assert "s2" not in note
 
     def test_a_record_with_no_status_at_all_is_still_no_block(self):
         assert cross_passage_note({}) == ""
