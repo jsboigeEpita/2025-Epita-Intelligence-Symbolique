@@ -82,15 +82,22 @@ def _completion(content: str) -> Dict[str, Any]:
 # Valid strict-schema replies, one per schema name. Every id cites arg1/arg2
 # — the inventory two arguments build — so the anti-theatre validators keep
 # the relation instead of dropping it as fabricated.
+#
+# #4054: the supports reply is now ONE ENTRY PER PASSAGE, keyed by the target,
+# each edge carrying the words of the text that show it. The quote below is
+# drawn from the ``input_text`` the loopback tests pass ("Source text
+# excerpt."), so the new quote check keeps the edge; a quote absent from the
+# document would drop it and the bipolar axis would go back to
+# no_genuine_relations.
 _RELATION_REPLIES: Dict[str, str] = {
     "structured_arg_supports": json.dumps(
         {
-            "supports": [
+            "passages": [
                 {
-                    "source": "arg1",
                     "target": "arg2",
-                    "rationale": "the first claim grounds the second",
-                }
+                    "rests_on": [{"source": "arg1", "quote": "Source text excerpt"}],
+                },
+                {"target": "arg1", "rests_on": []},
             ]
         }
     ),
@@ -165,6 +172,12 @@ _RELATION_REPLIES: Dict[str, str] = {
             ]
         }
     ),
+    # #4059: the shared relation check asks with its own strict schema; its
+    # reply is built per request from the extraction kind (supports -> reason,
+    # attacks/contradictions -> against) so every fixture keeps its relation.
+    "structured_arg_relation_check": json.dumps(
+        {"pairs": [{"n": 1, "rel": "against", "why": "fixture"}]}
+    ),
 }
 
 # A prompt-only JSON call (anthropic row without a schema — the stakes shape)
@@ -212,7 +225,15 @@ class _LoopbackHandler(BaseHTTPRequestHandler):
             return
         if response_format.get("type") == "json_schema":
             name = (response_format.get("json_schema") or {}).get("name", "")
-            content = _RELATION_REPLIES.get(name, "{}")
+            if name == "structured_arg_relation_check":
+                previous = getattr(self.server, "last_relation_schema", "")
+                rel = "reason" if previous == "structured_arg_supports" else "against"
+                content = json.dumps(
+                    {"pairs": [{"n": 1, "rel": rel, "why": "fixture"}]}
+                )
+            else:
+                self.server.last_relation_schema = name  # type: ignore[attr-defined]
+                content = _RELATION_REPLIES.get(name, "{}")
         else:
             content = _STAKES_REPLY
         self._send(200, _completion(content))
@@ -235,6 +256,7 @@ class _LoopbackServer(ThreadingHTTPServer):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self.requests: List[Dict[str, Any]] = []
+        self.last_relation_schema: str = ""
 
 
 @pytest.fixture()

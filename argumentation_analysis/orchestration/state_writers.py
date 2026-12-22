@@ -1758,6 +1758,8 @@ def _write_aspic_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
         # #1649 (State on 15/11): persist the undercut ledger — a cycle
         # reading should not need the log line.
         **_aspic_undercut_fields(output),
+        # #4059: additive prompt/relation counts (counts only, no text).
+        **_relation_counts_field(output, "aspic_counts"),
     )
 
 
@@ -1921,6 +1923,36 @@ def _write_probabilistic_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     )
 
 
+def _relation_counts_field(output: Any, key: str) -> Dict[str, Any]:
+    """#4059 — pass a translator's counts dict through to the curated entry.
+
+    Same honesty rule as :func:`_identity_counts`: absent or malformed on the
+    output ⇒ the key stays OUT (an older payload, a caller-supplied graph, or a
+    run whose translator never ran writes nothing — never a fabricated 0).
+    Counts only: document text never rides this path.
+    """
+    if not isinstance(output, dict):
+        return {}
+    value = output.get(key)
+    if isinstance(value, dict) and value:
+        return {key: dict(value)}
+    return {}
+
+
+def _supports_counts_field(output: Any) -> Dict[str, Any]:
+    """#4054 — the supports denominator, int/dict-guarded for the pass-through.
+
+    Same honesty rule as :func:`_identity_counts`: absent or malformed on the
+    output ⇒ the key stays OUT of the entry (an older payload, a caller-supplied
+    graph, or a run whose translator never ran writes nothing — never a
+    fabricated 0). The value is a flat dict of counts and short cause strings
+    (``reply_shape``, ``passages_asked``, ``passages_examined``,
+    ``passages_not_examined``, ``passages_with_support``, dropped-per-reason),
+    never document text, so it survives the state scrub by construction.
+    """
+    return _relation_counts_field(output, "supports_counts")
+
+
 def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     """Write bipolar argumentation results to UnifiedAnalysisState."""
     _record_structured_arg_status(state, "bipolar_argumentation", output, ctx)
@@ -1957,6 +1989,7 @@ def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> Non
         argument_labels=output.get("argument_labels") or None,
         argument_ids_absent_reason=output.get("argument_ids_absent_reason"),
         **_identity_counts(output),
+        **_supports_counts_field(output),
     )
 
 
@@ -2666,6 +2699,7 @@ def _write_dung_extensions_to_state(
             argument_labels=labels,
             argument_ids_absent_reason=absent_reason,
             **_identity_counts(output),
+            **_relation_counts_field(output, "dung_counts"),
         )
     ]
     # Store additional semantics if computed
@@ -2681,6 +2715,7 @@ def _write_dung_extensions_to_state(
                         argument_labels=labels,
                         argument_ids_absent_reason=absent_reason,
                         **_identity_counts(output),
+                        **_relation_counts_field(output, "dung_counts"),
                     )
                 )
     # #1698 (R791 item 1): the honest submitted/retained/dropped accounting
@@ -3034,6 +3069,7 @@ def _write_weighted_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> No
         argument_labels=output.get("argument_labels") or None,
         argument_ids_absent_reason=output.get("argument_ids_absent_reason"),
         **_identity_counts(output),
+        **_relation_counts_field(output, "weighted_counts"),
     )
     # #1648 Wave-2 sidecar: preserve the per-attack weight the handler
     # returns under ``output["attacks"]`` (and the aggregate statistics

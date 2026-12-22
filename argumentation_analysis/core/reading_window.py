@@ -70,6 +70,11 @@ WIDE_NET_WINDOW = 8000
 #: The LLM extraction window — the excerpt of source text an
 #: extraction/detection prompt reads on (#2850's measured 3000).
 LLM_EXTRACTION_WINDOW = 3000
+#: #4059 — the formal relation translators read the document WHOLE up to this
+#: declared budget (the 179,139-character panel document is the size to hold;
+#: 240,000 leaves margin). Above it, `selected_text` keeps the old 3,000-char
+#: window and the translation counts record the cut (`document_cut`, chars).
+RELATION_TRANSLATOR_DOCUMENT_BUDGET = 240_000
 #: The logic reading window — the document excerpt a logic phase
 #: translates (atoms, signature, reasoning).
 LOGIC_READING_WINDOW = 4000

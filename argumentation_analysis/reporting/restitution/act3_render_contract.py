@@ -270,8 +270,8 @@ class Act3RenderContractReading:
 def _lens_name(label: str) -> str:
     """The lens's reader-facing name, without its parenthetical gloss.
 
-    The gloss helps on an absence line (« … (ce qui tomberait sans une
-    prémisse) »); in a count line it would triple the length.
+    The gloss helps on an absence line; in a count line it would triple the
+    length.
     """
     return label.split(" (")[0].strip() or label
 
