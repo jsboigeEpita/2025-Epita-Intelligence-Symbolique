@@ -716,6 +716,28 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
 
 
+def test_the_control_reverts_the_occurrence_arm_a_seat_environment_sets(
+    tmp_path: Path, base: live.Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4066: pipeline setup writes the occurrence arm on the state.
+
+    A seat testing the armed funnel carries the switch in its environment.
+    The record, produced by the control, has no opinion on the arm, so the
+    tag must keep the record's (its absence) as it does for
+    ``formal_priority_armed``, instead of failing on a key outside its sets.
+    """
+    cycle = build_cycle(tmp_path)
+    monkeypatch.setenv("ARGUMENTATION_WIDENET_OCCURRENCES", "per_quote")
+
+    row = _control(cycle, DOCS[0], base)
+
+    assert row["ok"] is True, row
+    assert row["state"]["equal"] is True
+    assert row["unexpected"] == []
+    assert "widenet_occurrences_armed" in row["reverted"]
+    assert set(row["reverted"]) <= set(live.BOOKKEEPING)
+
+
 def test_a_state_byte_moved_by_hand_fails_the_control(
     tmp_path: Path, base: live.Runtime
 ) -> None:

@@ -73,6 +73,18 @@ from argumentation_analysis.core.reading_window import (
     select_reading_head,
     selected_text,
 )
+from argumentation_analysis.plugins.widenet_occurrences import (
+    WIDENET_OCCURRENCES_OFF,
+    WIDENET_OCCURRENCES_PER_QUOTE,
+    WideNetOccurrence,
+    cap_occurrences,
+    located_span,
+    occurrence_matches,
+    occurrences_for_pool,
+    parse_widenet_occurrences_value,
+    passage_record,
+    widenet_occurrences_from_env,
+)
 from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
 from argumentation_analysis.orchestration.invoke_callables import (
     _with_phase_max_tokens,
@@ -561,29 +573,56 @@ def _pool_widenet_answers(
     offsets: List[int],
     chunk_texts: List[str],
     chunk_answers: List[Optional[List[Tuple[str, str]]]],
-) -> Tuple[List[str], Dict[str, str], Dict[str, int], List[Tuple[int, int]], int]:
+) -> Tuple[
+    List[str],
+    Dict[str, str],
+    Dict[str, int],
+    List[Tuple[int, int]],
+    int,
+    Dict[str, List[Dict[str, Any]]],
+    Dict[int, int],
+]:
     """#3446 item 3 — plan-order pooling over per-chunk answers, PURE.
 
     One definition of the pool for both exits of phase 1: distinct PKs in
     first-appearance plan order, the first-quote-wins evidence table, the
     chunk index each PK first appeared in (0-based, plan order — what
     ``dropped_by_cap`` names its drops from), the spans of the ANSWERED
-    chunks, and the raw candidate count. No state is touched: the normal
-    path applies the quotes, the cancelled path does not — a pass that
-    never returned installs no evidence.
+    chunks, and the raw candidate count. #4066 adds the raw located records
+    and the per-chunk raw counts. No document text enters the record built
+    from them; the quotes themselves stay only in the private branch plan.
     """
     pks: List[str] = []
     quotes: Dict[str, str] = {}
     first_chunk: Dict[str, int] = {}
     spans: List[Tuple[int, int]] = []
     raw_count = 0
+    raw_by_pk: Dict[str, List[Dict[str, Any]]] = {}
+    raw_per_chunk: Dict[int, int] = {}
+    repeat_indices: Dict[Tuple[str, str], int] = {}
     for index, (offset, text, mapped) in enumerate(
         zip(offsets, chunk_texts, chunk_answers)
     ):
         if mapped is None:
             continue
         spans.append((offset, offset + len(text)))
+        raw_per_chunk[index] = len(mapped)
         for pk, quote in mapped:
+            raw_count += 1
+            repeat_key = (text, quote.strip())
+            repeat_index = repeat_indices.get(repeat_key, 0)
+            local_start, local_end = located_span(text, quote, repeat_index)
+            repeat_indices[repeat_key] = repeat_index + 1
+            raw_by_pk.setdefault(pk, []).append(
+                {
+                    "chunk_index": index,
+                    "chunk_offset": offset,
+                    "chunk_text": text,
+                    "quote": quote,
+                    "located_start": offset + local_start if local_start >= 0 else -1,
+                    "located_end": offset + local_end if local_end >= 0 else -1,
+                }
+            )
             if pk not in first_chunk:
                 first_chunk[pk] = index
                 pks.append(pk)
@@ -592,8 +631,7 @@ def _pool_widenet_answers(
                 # actually seen.
                 if quote:
                     quotes[pk] = quote
-                raw_count += 1
-    return pks, quotes, first_chunk, spans, raw_count
+    return pks, quotes, first_chunk, spans, raw_count, raw_by_pk, raw_per_chunk
 
 
 def _union_chars(spans: List[Tuple[int, int]]) -> int:
@@ -689,13 +727,17 @@ class FallacyWorkflowPlugin:
             navigator: TaxonomyNavigator,
             fanout_budget: int = 0,
             descent_call_budget: int = 0,
+            per_occurrence: bool = False,
         ):
             self._navigator = navigator
             # (pk, taxonomy_path, depth, confidence) — the confidence may be
             # None: the descent registers whatever confirm_fallacy measured,
             # and an unmeasured confirmation is still a confirmation (#3029).
             # check_superseded reads only depth/path, never this number.
-            self._confirmed: List[Tuple[str, str, int, Optional[float]]] = []
+            self._confirmed: List[
+                Tuple[str, str, int, Optional[float], Optional[str]]
+            ] = []
+            self._per_occurrence = per_occurrence
             self.superseded_count = 0
             # RA-3 #1048 item 2: shared budget bounding recursive sub-branch
             # fan-out across ALL branches of one analysis. Mirrors the agentic
@@ -720,14 +762,23 @@ class FallacyWorkflowPlugin:
             self.descent_calls_made = 0
             self.descent_budget_exceeded = False
 
-        def register(self, pk: str, depth: int, confidence: Optional[float]) -> None:
-            """Register a confirmed fallacy."""
+        def register(
+            self,
+            pk: str,
+            depth: int,
+            confidence: Optional[float],
+            occurrence_key: Optional[str] = None,
+        ) -> None:
+            """Register a confirmed fallacy, scoped to its passage under the arm."""
             node = self._navigator.get_node(pk)
             path = node.get("path", "") if node else ""
-            self._confirmed.append((pk, path, depth, confidence))
+            self._confirmed.append((pk, path, depth, confidence, occurrence_key))
 
         def check_superseded(
-            self, current_pk: str, current_depth: int
+            self,
+            current_pk: str,
+            current_depth: int,
+            occurrence_key: Optional[str] = None,
         ) -> Optional[str]:
             """Return the superseding PK if *current_pk* is an ancestor of a
             confirmed node that is strictly deeper.  ``None`` otherwise.
@@ -739,7 +790,17 @@ class FallacyWorkflowPlugin:
             if not current_path:
                 return None
 
-            for conf_pk, conf_path, conf_depth, conf_conf in self._confirmed:
+            for (
+                conf_pk,
+                conf_path,
+                conf_depth,
+                _conf_conf,
+                conf_occurrence,
+            ) in self._confirmed:
+                if self._per_occurrence and not occurrence_matches(
+                    occurrence_key, conf_occurrence
+                ):
+                    continue
                 # Only supersede when confirmed node is strictly deeper
                 if conf_depth <= current_depth:
                     continue
@@ -800,6 +861,7 @@ class FallacyWorkflowPlugin:
         taxonomy_data: Optional[list] = None,
         logger: Optional[logging.Logger] = None,
         reading_state: object = None,
+        widenet_occurrences: Optional[str] = None,
     ):
         self.master_kernel = master_kernel
         self.llm_service = llm_service
@@ -816,6 +878,15 @@ class FallacyWorkflowPlugin:
         # as a false document bound. Per-arg and other stateless callers keep
         # the default None — their basis stays payload-side.
         self._reading_state = reading_state
+        self._widenet_occurrences_arm = (
+            widenet_occurrences_from_env()
+            if widenet_occurrences is None
+            else parse_widenet_occurrences_value(widenet_occurrences)
+        )
+        # #4066 — a direct construction keeps the environment contract; the
+        # per-argument walk pins ``off`` itself, because its occurrences are
+        # unit-relative and cannot be compared with document-absolute keys.
+        self._wide_net_occurrences: List[WideNetOccurrence] = []
         # #3376 — the evidence the wide net returned, per candidate PK. A
         # side table, never the return value: ``_wide_net_candidates`` still
         # returns PKs, because the descent's contract (and three tests'
@@ -1390,6 +1461,7 @@ class FallacyWorkflowPlugin:
         """
         # #3376 — a fresh analysis holds no evidence from a previous one.
         self._wide_net_quotes = {}
+        self._wide_net_occurrences = []
         _offsets = chunked_reading_offsets(len(argument_text), WHOLE_TEXT_CALL_CAPACITY)
         # #3446 — the k chunk calls fly CONCURRENTLY under one bound; the
         # pool below walks their answers in PLAN order, so first-quote-wins
@@ -1434,16 +1506,40 @@ class FallacyWorkflowPlugin:
                 _,
                 _expired_first,
                 _expired_spans,
-                _,
+                _expired_raw,
+                _expired_raw_by_pk,
+                _expired_raw_per_chunk,
             ) = _pool_widenet_answers(_offsets, _chunk_texts, _chunk_answers)
+            _pool_before_cap, _dropped_by_cap, _dropped_occurrences = (
+                len(_expired_pks),
+                {pk: _expired_first[pk] for pk in _expired_pks[self.MAX_CANDIDATES :]},
+                [],
+            )
+            if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+                # #4066 — the arm's pool and cap, computed and NOT installed:
+                # a pass that never returned leaves no occurrence behind. The
+                # two keys keep the meaning they have on the normal exit.
+                _expired_pool = occurrences_for_pool(
+                    argument_text, _expired_pks, {}, _expired_raw_by_pk
+                )
+                _pool_before_cap = len(_expired_pool)
+                _, _dropped_by_cap, _dropped_occurrences = cap_occurrences(
+                    _expired_pool,
+                    _expired_raw_by_pk,
+                    _expired_first,
+                    self.MAX_CANDIDATES,
+                )
             self._record_widenet_read(
                 argument_text,
                 len(_offsets),
                 _union_chars(_expired_spans),
-                pool_before_cap=len(_expired_pks),
-                dropped_by_cap={
-                    pk: _expired_first[pk] for pk in _expired_pks[self.MAX_CANDIDATES :]
-                },
+                pool_before_cap=_pool_before_cap,
+                dropped_by_cap=_dropped_by_cap,
+                raw_count=_expired_raw,
+                raw_by_pk=_expired_raw_by_pk,
+                raw_per_chunk=_expired_raw_per_chunk,
+                first_quotes={},
+                dropped_occurrences=_dropped_occurrences,
                 expired=True,
             )
             raise
@@ -1453,16 +1549,40 @@ class FallacyWorkflowPlugin:
             _pk_first_chunk,
             _answered_spans,
             _raw_count,
+            _raw_by_pk,
+            _raw_per_chunk,
         ) = _pool_widenet_answers(_offsets, _chunk_texts, _chunk_answers)
         self._wide_net_quotes = _quotes
-        # #3446 item 3 — the pool BEFORE the cap: what the record compares
-        # the cap against, and what its drop is named from. The ceiling
-        # itself does not move; the record says what it cut.
-        _pool_before_cap = len(candidate_pks)
-        _dropped_by_cap = {
-            pk: _pk_first_chunk[pk] for pk in candidate_pks[self.MAX_CANDIDATES :]
-        }
-        candidate_pks = candidate_pks[: self.MAX_CANDIDATES]
+        _dropped_occurrences: List[Dict[str, Any]] = []
+        if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+            self._wide_net_occurrences = occurrences_for_pool(
+                argument_text, candidate_pks, _quotes, _raw_by_pk
+            )
+            # #3446 item 3 — the pool BEFORE the cap: what the record compares
+            # the cap against. Under the arm it counts branches, not PKs.
+            _pool_before_cap = len(self._wide_net_occurrences)
+            (
+                self._wide_net_occurrences,
+                _dropped_by_cap,
+                _dropped_occurrences,
+            ) = cap_occurrences(
+                self._wide_net_occurrences,
+                _raw_by_pk,
+                _pk_first_chunk,
+                self.MAX_CANDIDATES,
+            )
+            candidate_pks = list(
+                dict.fromkeys(occ.pk for occ in self._wide_net_occurrences)
+            )
+        else:
+            # #3446 item 3 — the pool BEFORE the cap: what the record compares
+            # the cap against, and what its drop is named from. The ceiling
+            # itself does not move; the record says what it cut.
+            _pool_before_cap = len(candidate_pks)
+            _dropped_by_cap = {
+                pk: _pk_first_chunk[pk] for pk in candidate_pks[self.MAX_CANDIDATES :]
+            }
+            candidate_pks = candidate_pks[: self.MAX_CANDIDATES]
         # #2850 lot 10 — the record says what the k calls read: chunks asked,
         # and the union of the spans whose calls ANSWERED (a chunk that timed
         # out or failed to parse read nothing — counting it would state a
@@ -1474,6 +1594,11 @@ class FallacyWorkflowPlugin:
             _chars_read,
             pool_before_cap=_pool_before_cap,
             dropped_by_cap=_dropped_by_cap,
+            raw_count=_raw_count,
+            raw_by_pk=_raw_by_pk,
+            raw_per_chunk=_raw_per_chunk,
+            first_quotes=_quotes,
+            dropped_occurrences=_dropped_occurrences,
         )
         self.logger.info(
             f"Phase 1 wide-net (FB-19 deep, lot 10): {_raw_count} candidates "
@@ -1489,25 +1614,101 @@ class FallacyWorkflowPlugin:
         chars_read: int,
         pool_before_cap: int,
         dropped_by_cap: Dict[str, int],
+        raw_count: int = 0,
+        raw_by_pk: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+        raw_per_chunk: Optional[Dict[int, int]] = None,
+        first_quotes: Optional[Dict[str, str]] = None,
+        dropped_occurrences: Optional[List[Dict[str, Any]]] = None,
         expired: bool = False,
     ) -> None:
         """#3446 item 3 — the wide-net record, cap and expiry named.
 
         One shape for both exits of phase 1. ``pool_before_cap`` is the
         number of distinct PKs pooled across the ANSWERED chunks — what
-        the cap was applied to; ``dropped_by_cap`` names every PK beyond
-        ``MAX_CANDIDATES`` with the chunk index it first appeared in (plan
-        order, 0-based). ``expired`` marks a phase cancelled mid-flight
+        the cap was applied to (under the ``per_quote`` arm, #4066, the
+        number of occurrences, since a branch is an occurrence there);
+        ``dropped_by_cap`` names every PK beyond ``MAX_CANDIDATES`` with
+        the chunk index it first appeared in (plan order, 0-based), and
+        ``dropped_occurrences_by_cap`` the further occurrences the cap cut,
+        by offsets alone. ``expired`` marks a phase cancelled mid-flight
         (#1087): its counts run over the answered chunks only. A
         single-chunk phase under the cap keeps today's exact record — no
-        extra keys where the cap never had meaning.
+        extra keys where the cap never had meaning. #4066 widens the record
+        only where a drop really happened: first-quote-wins discarded a raw
+        item, an overlap was deduplicated, or the cap cut an occurrence. An
+        armed run whose every raw item became its own branch keeps the
+        historical shape — nothing was lost there. A node the cap left
+        without a branch is read ``cut by cap`` where its kept passage
+        would stand, on both arms. No quote text enters the
+        record: a passage is its offsets, or ``not located``.
         """
+        raw_by_pk = raw_by_pk or {}
+        raw_per_chunk = raw_per_chunk or {}
+        first_quotes = first_quotes or {}
+        dropped_occurrences = dropped_occurrences or []
+        if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+            # A raw item counts as dropped when pooling did not give it a
+            # branch: a duplicate of an incumbent occurrence, or an occurrence
+            # the cap cut. A kept extra occurrence is kept evidence, not a loss.
+            discarded = any(
+                not item.get("occurrence_kept", False)
+                for items in raw_by_pk.values()
+                for item in items[1:]
+            )
+        else:
+            discarded = any(len(items) > 1 for items in raw_by_pk.values())
         _extra: Optional[Dict[str, Any]] = None
-        if n_chunks > 1 or dropped_by_cap or expired:
+        if n_chunks > 1 or dropped_by_cap or expired or discarded:
             _extra = {"pool_before_cap": pool_before_cap}
             if n_chunks > 1 or expired:
                 _extra["chunks"] = n_chunks
                 _extra["chars_read"] = chars_read
+            # The raw counts stand on the record whenever anything was lost:
+            # a raw item pooling gave no branch, or anything the cap cut.
+            if discarded or dropped_by_cap:
+                _extra["raw_candidates"] = raw_count
+                _extra["raw_candidates_by_chunk"] = dict(raw_per_chunk)
+                _extra["raw_candidates_by_pk"] = {
+                    pk: len(items) for pk, items in raw_by_pk.items()
+                }
+                occurrence_record: Dict[str, Any] = {}
+                for pk, items in raw_by_pk.items():
+                    lost: List[Dict[str, Any]] = []
+                    for item in items:
+                        lost.append(
+                            {
+                                "chunk": int(item["chunk_index"]),
+                                "located": passage_record(
+                                    int(item.get("located_start", -1)),
+                                    int(item.get("located_end", -1)),
+                                ),
+                            }
+                        )
+                    # A node the cap left without a branch kept no passage:
+                    # ``dropped_by_cap`` names it, on both arms.
+                    kept_passage: Any = (
+                        "cut by cap" if pk in dropped_by_cap else lost[0]
+                    )
+                    occurrence_record[pk] = {
+                        "raw_count": len(items),
+                        "kept": kept_passage,
+                        "discarded": [
+                            entry
+                            for entry, item in zip(lost[1:], items[1:])
+                            if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_OFF
+                            or not item.get("occurrence_kept", False)
+                        ],
+                        "pooled_after_first": [
+                            entry
+                            for entry, item in zip(lost[1:], items[1:])
+                            if self._widenet_occurrences_arm
+                            == WIDENET_OCCURRENCES_PER_QUOTE
+                            and item.get("occurrence_kept", False)
+                        ],
+                    }
+                _extra["occurrences_by_pk"] = occurrence_record
+            if dropped_occurrences:
+                _extra["dropped_occurrences_by_cap"] = list(dropped_occurrences)
             if expired:
                 _extra["expired"] = True
             if dropped_by_cap:
@@ -1737,10 +1938,12 @@ class FallacyWorkflowPlugin:
         outcomes: Optional[List[Dict[str, Any]]] = None,
         document_statements: Optional[List[str]] = None,
         document_frame: Optional[Any] = None,
+        occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> Optional[IdentifiedFallacy]:
         """#3376 — one document-level branch: WHERE it reads, then the descent.
 
-        The wide net found this candidate on a quote. That quote decides the
+        The wide net found this candidate on a quote.
         window the descent judges it against — centred on the evidence, at the
         bound the descent always used — instead of the document's opening,
         which on a long document need not contain the candidate at all. An
@@ -1753,7 +1956,9 @@ class FallacyWorkflowPlugin:
         why, so "refused because the evidence was outside the window" was a
         hypothesis the record could not settle.
         """
-        window_text, selection = descent_text_and_selection(argument_text, quote)
+        window_text, selection = descent_text_and_selection(
+            argument_text, quote, quote_offset=occurrence_start
+        )
         self._record_descent_read(selection, start_pk)
         outcome: Dict[str, Any] = {
             "start_pk": start_pk,
@@ -1777,6 +1982,8 @@ class FallacyWorkflowPlugin:
                 outcomes=outcomes,
                 document_statements=document_statements,
                 document_frame=document_frame,
+                occurrence_key=occurrence_key,
+                occurrence_start=occurrence_start,
             )
         finally:
             if outcomes is not None:
@@ -1797,6 +2004,8 @@ class FallacyWorkflowPlugin:
         outcomes: Optional[List[Dict[str, Any]]] = None,
         document_statements: Optional[List[str]] = None,
         document_frame: Optional[Any] = None,
+        occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> Optional[IdentifiedFallacy]:
         """Explore a single taxonomy branch using iterative deepening.
 
@@ -1893,7 +2102,7 @@ class FallacyWorkflowPlugin:
                 current_node = self.taxonomy_navigator.get_node(current_pk)
                 current_depth = int(current_node.get("depth", 0)) if current_node else 0
                 superseding_pk = supersession_tracker.check_superseded(
-                    current_pk, current_depth
+                    current_pk, current_depth, occurrence_key
                 )
                 if superseding_pk:
                     supersession_tracker.superseded_count += 1
@@ -2144,6 +2353,7 @@ class FallacyWorkflowPlugin:
                                 current_pk,
                                 leaf_depth,
                                 lr.get("confidence"),
+                                occurrence_key,
                             )
                         # #3180 — the leaf verdict says whose move it is when
                         # the model can tell; silence stays silence. #3741 —
@@ -2157,6 +2367,7 @@ class FallacyWorkflowPlugin:
                         return IdentifiedFallacy(
                             fallacy_type=lr.get("name", lr.get("name_fr", leaf_name)),
                             taxonomy_pk=current_pk,
+                            widenet_occurrence_key=occurrence_key or "",
                             taxonomy_path=current_node.get("path", ""),
                             explanation=lr.get("justification", ""),
                             confidence=lr.get("confidence"),
@@ -2480,6 +2691,7 @@ class FallacyWorkflowPlugin:
                         confirmed_pk,
                         confirmed_depth,
                         confirm_result.get("confidence"),
+                        occurrence_key,
                     )
 
                 # #3180 — same rule as the leaf site: the confirm verdict
@@ -2509,6 +2721,7 @@ class FallacyWorkflowPlugin:
                         confirm_result.get("name_fr", confirm_result.get("pk", "")),
                     ),
                     taxonomy_pk=confirmed_pk,
+                    widenet_occurrence_key=occurrence_key or "",
                     taxonomy_path=confirm_result.get("path", ""),
                     explanation=full_explanation,
                     confidence=confirm_result.get("confidence"),
@@ -2603,6 +2816,8 @@ class FallacyWorkflowPlugin:
                     results_sink,
                     quote=quote,
                     outcomes=outcomes,
+                    occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                 )
 
             # Capture reasoning for memory - why the primary branch was chosen
@@ -2641,6 +2856,8 @@ class FallacyWorkflowPlugin:
         results_sink: List[IdentifiedFallacy],
         quote: str = "",
         outcomes: Optional[List[Dict[str, Any]]] = None,
+        occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> None:
         """Explore extra promising children as bounded concurrent sub-branches.
 
@@ -2676,6 +2893,8 @@ class FallacyWorkflowPlugin:
                     results_sink=results_sink,
                     quote=quote,
                     outcomes=outcomes,
+                    occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                 )
             )
         if not tasks:
@@ -2839,6 +3058,9 @@ class FallacyWorkflowPlugin:
                     self.SUBBRANCH_FANOUT_BUDGET if self.ENABLE_SUBBRANCH_FANOUT else 0
                 ),
                 descent_call_budget=self.DESCENT_TOTAL_CALL_BUDGET,
+                per_occurrence=(
+                    self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE
+                ),
             )
             # Sink collecting fan-out sub-branch results (RA-3 #1048 item 2).
             # Additive: top-level branch primaries return via the gather below;
@@ -2852,6 +3074,15 @@ class FallacyWorkflowPlugin:
             # #3376 — the reading record's per-branch offsets describe THIS
             # run: a plugin instance reused across runs must not append.
             self._descent_reads = []
+            branch_plans = [
+                (occ.pk, occ.quote, occ.key, occ.start if occ.located else None)
+                for occ in self._wide_net_occurrences
+            ]
+            if not branch_plans:
+                branch_plans = [
+                    (pk, self._wide_net_quotes.get(pk, ""), None, None)
+                    for pk in candidate_pks
+                ]
             exploration_tasks = [
                 self._explore_single_branch(
                     argument_text,
@@ -2861,12 +3092,14 @@ class FallacyWorkflowPlugin:
                     reasoning_history=None,
                     supersession_tracker=tracker,
                     results_sink=fanout_sink,
-                    quote=self._wide_net_quotes.get(pk, ""),
+                    quote=branch_quote,
                     outcomes=branch_outcomes,
+                    occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                     document_statements=_statements,
                     document_frame=_frame,
                 )
-                for pk in candidate_pks
+                for pk, branch_quote, occurrence_key, occurrence_start in branch_plans
             ]
             if self.descent_sequential:
                 # #2324 : une branche après l'autre, dans l'ordre des candidats
@@ -2892,38 +3125,50 @@ class FallacyWorkflowPlugin:
                     f"Branch supersession: {tracker.confirmation_count} confirmed, "
                     f"{tracker.superseded_count} branches superseded"
                 )
+
+            def _branch_dedup_key(result: IdentifiedFallacy) -> Tuple[str, str]:
+                # #4066 — the arm's identity is the leaf PK plus its passage;
+                # the control keeps the historical name-based key untouched.
+                return (
+                    (
+                        result.taxonomy_pk
+                        if self._widenet_occurrences_arm
+                        == WIDENET_OCCURRENCES_PER_QUOTE
+                        else result.fallacy_type
+                    ),
+                    (
+                        result.widenet_occurrence_key
+                        if self._widenet_occurrences_arm
+                        == WIDENET_OCCURRENCES_PER_QUOTE
+                        else ""
+                    ),
+                )
+
+            def _append_or_replace(result: IdentifiedFallacy) -> None:
+                dedup_key = _branch_dedup_key(result)
+                if dedup_key in seen_pks and not confidence_outranks(
+                    result.confidence, seen_pks[dedup_key].confidence
+                ):
+                    return
+                seen_pks[dedup_key] = result
+                identified[:] = [
+                    r for r in identified if _branch_dedup_key(r) != dedup_key
+                ]
+                identified.append(result)
+
             for result in branch_results:
                 if isinstance(result, Exception):
                     self.logger.warning(f"Branch exploration error: {result}")
                     continue
                 if isinstance(result, IdentifiedFallacy):
                     total_iterations += len(result.navigation_trace)
-                    leaf_pk = result.fallacy_type
-                    # #3029 — the leaf dedup compared confidences with >=,
-                    # which crashes now that a confidence can be None (a
-                    # reply that measured nothing). Same rule as the
-                    # pipeline merges: measured outranks unmeasured, ties
-                    # keep the incumbent (confidence_outranks).
-                    if leaf_pk in seen_pks and not confidence_outranks(
-                        result.confidence, seen_pks[leaf_pk].confidence
-                    ):
-                        continue
-                    seen_pks[leaf_pk] = result
-                    identified = [r for r in identified if r.fallacy_type != leaf_pk]
-                    identified.append(result)
+                    _append_or_replace(result)
 
             # Merge fan-out sub-branch results (RA-3 #1048 item 2) with the same
             # dedup-by-leaf rule (keep highest confidence per leaf PK).
             for result in fanout_sink:
                 total_iterations += len(result.navigation_trace)
-                leaf_pk = result.fallacy_type
-                if leaf_pk in seen_pks and not confidence_outranks(
-                    result.confidence, seen_pks[leaf_pk].confidence
-                ):
-                    continue
-                seen_pks[leaf_pk] = result
-                identified = [r for r in identified if r.fallacy_type != leaf_pk]
-                identified.append(result)
+                _append_or_replace(result)
             if tracker.fanout_spawned:
                 self.logger.info(
                     f"Sub-branch fan-out explored {tracker.fanout_spawned} "
@@ -2945,7 +3190,7 @@ class FallacyWorkflowPlugin:
                 analysis_result = FallacyAnalysisResult(
                     fallacies=identified,
                     exploration_method=method,
-                    branches_explored=len(candidate_pks),
+                    branches_explored=len(branch_plans),
                     total_iterations=total_iterations,
                     # #3391 — the branch record rides the MODEL result too: a
                     # named outcome ('legitimate_in_register', 'refused',
