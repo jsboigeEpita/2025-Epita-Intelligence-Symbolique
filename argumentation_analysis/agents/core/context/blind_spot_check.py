@@ -20,8 +20,9 @@ only ever REMOVES a false absence, it never confirms a true one, and a failed
 call leaves the field as it was, with its status on the record.
 
 Measured by hand on the recorded fields of three cycles, through the route a run
-takes: 36 of 45 flags right over two readings, and both known relayed errors
-flagged (#3748). A wrong flag costs one true remark, never a false statement.
+takes: 36 of 45 flags right over two readings (#3748). Of the three things two
+known false sentences named, two were found in both readings, the third in one.
+A wrong flag costs one true remark, never a false statement.
 
 Off by default (``ARGUMENTATION_BLIND_SPOT_CHECK``): the switch follows the
 setup convention of the other arms — resolved once by ``unified_pipeline``,
