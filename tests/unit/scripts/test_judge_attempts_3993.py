@@ -138,7 +138,8 @@ def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
     assert result["status"] == "unmeasured"
     assert result["calls"] is None
     (directory / "META.json").write_text(
-        json.dumps({"resume_identity": identity, "record_runs": {}}), encoding="utf-8"
+        json.dumps({"resume_identity": identity, "record_runs": {}, "finalized": True}),
+        encoding="utf-8",
     )
     assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
     (directory / "a.json").write_text(
@@ -151,3 +152,30 @@ def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
     assert result["kept"] == 0
     cfg.passes = 2
     assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
+
+
+def test_runner_quota_and_resume_are_counted(tmp_path, monkeypatch):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+
+    class Quota(Judge):
+        async def __call__(self, endpoint, prompt, timeout=600):
+            return {"status_code": 429, "error_body_head": "Usage limit reached"}
+
+    assert _run(world, Quota()) == 2
+    assert _run(world, Judge(), ("--resume",)) == 0
+    judge = CycleJudge(name="test", model="model")
+    cfg = Config(
+        tag="cycle",
+        panel_file=tmp_path / "panel",
+        zeroshot_dir=tmp_path,
+        judges=[judge],
+        passes=1,
+        results_root=tmp_path,
+    )
+    monkeypatch.setattr(Config, "pass_dir", lambda self, judge, number: world["out"])
+    result = judge_attempts(cfg, IDS)["test"]
+    assert result["status"] == "measured"
+    assert result["calls"] == 11
+    assert result["kept"] == 10
+    assert result["refused_by_kind"] == {"usage_limit_429": 1}
+    assert sorted(result["served_before_limit"].values()) == [0, 10]

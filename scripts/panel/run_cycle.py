@@ -1366,6 +1366,7 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 ids = [row["attempt_id"] for row in rows]
                 if (
                     not state.get("complete")
+                    or meta.get("finalized") is not True
                     or not isinstance(meta.get("record_runs"), dict)
                     or state.get("pending")
                     or state.get("journal")
