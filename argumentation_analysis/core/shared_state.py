@@ -1647,15 +1647,16 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4079 — the arm that hands Acts II and III the central claims stated
         # by the speaker's flagged passages. Resolved once at pipeline setup
         # and read here by the act evidence builders, never from the environment.
-        self.carrying_fallacies_armed: str = "off"
+        # ``""`` is the control, as for the arms above.
+        self.carrying_fallacies_armed: str = ""
         # #4081 — the budgeted sites' central-claims priority THIS run ran
-        # ("off" = today's stratified selection, byte-identical). Resolved
+        # (``""`` = today's stratified selection, byte-identical). Resolved
         # once at pipeline setup (``_resolve_budget_priority``,
         # unified_pipeline) and recorded here so a reader — and the live act
         # replay — can tell the arms apart. The selection seam reads this
         # field, never the environment mid-phase; setup refuses a run that
         # also arms ``formal_priority_armed``.
-        self.budget_priority_armed: str = "off"
+        self.budget_priority_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3533,14 +3534,21 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
-                    # #4079 — the act arm, named so a state without the field
-                    # cannot be mistaken for an armed run.
-                    "carrying_fallacies_armed": str(
-                        self.carrying_fallacies_armed or "off"
+                    # #4079 — same rule as the occurrence arm: named only when
+                    # the run was set to it.
+                    **(
+                        {"carrying_fallacies_armed": self.carrying_fallacies_armed}
+                        if self.carrying_fallacies_armed
+                        else {}
                     ),
-                    # #4081 — the budgeted sites' arm in the summary too:
-                    # "off" is the control, never absent.
-                    "budget_priority_armed": str(self.budget_priority_armed or "off"),
+                    # #4081 — same rule as the two arms above: named only when
+                    # the run was set to it, so a control run's summary keeps
+                    # every byte it had before the arm.
+                    **(
+                        {"budget_priority_armed": self.budget_priority_armed}
+                        if self.budget_priority_armed
+                        else {}
+                    ),
                 }
             )
         else:
