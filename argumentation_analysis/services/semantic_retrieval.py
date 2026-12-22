@@ -511,8 +511,16 @@ def _corpus_vectors(
         if not model
         else "no_cache_key" if not secret else "new_generation"
     )
-    cipher = _corpus_cache_cipher(secret.decode("utf-8")) if model and secret else None
-    stats["unreadable_segments"] = 0
+    try:
+        cipher = (
+            _corpus_cache_cipher(secret.decode("utf-8")) if model and secret else None
+        )
+    except Exception as exc:
+        raise identity_error(
+            f"corpus cache key derivation failed: {type(exc).__name__}"
+        ) from exc
+    stats["cache_read_stop"] = "end"
+    stats["segments_read"] = 0
     if cipher is not None and directory.exists():
         # Merge concurrent segments, but stop at an older identity generation.
         for path in sorted(directory.glob(route_key + "-*.cache"), reverse=True):
@@ -525,6 +533,7 @@ def _corpus_vectors(
                     or not all(math.isfinite(x) for x in old_probe)
                     or _cosine(probe, old_probe) < 0.9999
                 ):
+                    stats["cache_read_stop"] = "identity_boundary"
                     break
                 values = data["vectors"]
                 if not isinstance(values, dict) or any(
@@ -539,8 +548,9 @@ def _corpus_vectors(
                 for key, vector in values.items():
                     cached.setdefault(key, vector)
                 stats["cache_state"] = "reused"
+                stats["segments_read"] += 1
             except (OSError, InvalidToken, ValueError, TypeError, KeyError):
-                stats["unreadable_segments"] += 1
+                stats["cache_read_stop"] = "unreadable_segment"
                 break  # An unreadable segment might hide an identity boundary.
     keys = [
         hmac.new(secret, text.encode("utf-8"), hashlib.sha256).hexdigest()

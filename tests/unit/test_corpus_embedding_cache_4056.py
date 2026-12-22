@@ -160,7 +160,12 @@ def test_independent_compatible_segments_are_merged(tmp_path, monkeypatch, route
 
     def post(_route, texts):
         calls.append(list(texts))
-        return sr.EmbeddingResponse([[1.0, 0.0] for _ in texts], "model")
+        vectors = {
+            sr.CORPUS_IDENTITY_PROBE: [1.0, 0.0],
+            "left private": [0.2, 0.8],
+            "right private": [0.3, 0.7],
+        }
+        return sr.EmbeddingResponse([vectors[text] for text in texts], "model")
 
     monkeypatch.setattr(sr, "_post_embeddings", post)
     left, right, shared = (tmp_path / name for name in ("left", "right", "shared"))
@@ -172,11 +177,33 @@ def test_independent_compatible_segments_are_merged(tmp_path, monkeypatch, route
             shutil.copyfile(path, shared / path.name)
     calls.clear()
     stats = {}
-    sr._corpus_vectors(
-        ["left private", "right private"], route, stats, cache_dir=shared
+    vectors = sr._corpus_vectors(
+        ["right private", "left private"], route, stats, cache_dir=shared
     )
+    assert vectors == [[0.3, 0.7], [0.2, 0.8]]
+    assert stats["segments_read"] == 2
     assert calls == [[sr.CORPUS_IDENTITY_PROBE]]
     assert stats["batches_cached"] == 1
+
+
+def test_unreadable_segment_is_named_and_never_adopted(tmp_path, monkeypatch, route):
+    monkeypatch.setattr(
+        sr,
+        "_post_embeddings",
+        lambda _route, texts: sr.EmbeddingResponse(
+            [[1.0, 0.0] for _ in texts], "model"
+        ),
+    )
+    sr._corpus_vectors(["private"], route, {}, cache_dir=tmp_path)
+    prefix = next(tmp_path.glob("*.cache")).name.split("-")[0]
+    (tmp_path / f"{prefix}-99999999999999999999-broken.cache").write_bytes(
+        b"not a cache"
+    )
+    stats = {}
+    sr._corpus_vectors(["private"], route, stats, cache_dir=tmp_path)
+    assert stats["cache_read_stop"] == "unreadable_segment"
+    assert stats["segments_read"] == 0
+    assert stats["batches_asked"] == 1
 
 
 def test_no_passphrase_disables_persistent_cache(tmp_path, monkeypatch, route):
