@@ -30,7 +30,7 @@ _QUOTES = [
     "La thèse soutient que la mesure a fait ses preuves partout.",
     "Le mécanisme invoqué est un mécanisme de marché, sans exception.",
 ] + [
-    f"Un pilier de la thèse : le compte rendu numéro {index}." for index in range(1, 8)
+    f"Un pilier de la thèse : le compte rendu numéro {index}." for index in range(1, 12)
 ]
 
 
@@ -84,15 +84,16 @@ def test_a_missing_directory_is_not_a_measurement(
 def test_the_counts_are_the_producers_own(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Two positioned carriers: one candidate pair, one batch, no cross-batch."""
+    """Two positioned carriers: one candidate pair, one call, nothing left out."""
     _write(tmp_path, "state_full_0.json", _state(2))
     code = instrument.main([str(tmp_path)])
     out = capsys.readouterr().out
     assert code == instrument.EXIT_OK
     assert "state files loaded=1" in out
     assert "candidate_pairs=1" in out
-    assert "batches=1 cross_batch=0" in out
+    assert "selected=2 left_out=0" in out
     assert "with_candidate_pairs=1 without=0 sum_candidate_pairs=1" in out
+    assert "documents_with_left_out=0 sum_left_out=0" in out
 
 
 def test_a_slot_without_a_position_is_not_a_candidate(
@@ -106,15 +107,28 @@ def test_a_slot_without_a_position_is_not_a_candidate(
     assert "with_candidate_pairs=0 without=1" in out
 
 
-def test_seven_carriers_span_two_batches_and_their_split_pairs_are_counted(
+def test_seven_carriers_fit_the_one_call(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The production plan, not a second definition: 21 pairs, 5 across lots."""
+    """The production plan, not a second definition (#4062): 21 pairs, one
+    call, nothing left out."""
     _write(tmp_path, "state_full_0.json", _state(7))
     instrument.main([str(tmp_path)])
     out = capsys.readouterr().out
-    assert "candidate_pairs=21 | batches=2 cross_batch=5" in out
-    assert "multi_batch_documents=1 sum_cross_batch_pairs=5" in out
+    assert "candidate_pairs=21 | selected=7 left_out=0" in out
+    assert "documents_with_left_out=0 sum_left_out=0" in out
+
+
+def test_a_carrier_beyond_the_call_cap_is_counted_as_left_out(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#4062 — thirteen carriers against a cap of twelve: the call takes
+    twelve, the replay says one was left out, and the total says so too."""
+    _write(tmp_path, "state_full_0.json", _state(13))
+    instrument.main([str(tmp_path)])
+    out = capsys.readouterr().out
+    assert "candidate_pairs=78 | selected=12 left_out=1" in out
+    assert "documents_with_left_out=1 sum_left_out=1" in out
 
 
 def test_a_record_without_the_count_reads_as_absent_never_as_zero(
