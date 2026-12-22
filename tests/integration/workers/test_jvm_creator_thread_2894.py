@@ -60,6 +60,34 @@ print('initialized', flush=True)
     assert result.returncode == 0, result.stderr[-2000:]
 
 
+def test_sync_api_dependency_can_start_jvm_in_temporary_thread():
+    child = """
+import logging
+import threading
+logging.disable(logging.CRITICAL)
+from api import dependencies
+from argumentation_analysis.core import jvm_setup
+# Isolate the service constructor; the dependency and JVM start remain real.
+dependencies.DungAnalysisService = lambda: 'service'
+result = []
+thread = threading.Thread(target=lambda: result.append(dependencies.get_dung_analysis_service()))
+thread.start()
+thread.join()
+assert result == ['service']
+assert jvm_setup.is_jvm_started()
+import jpype.config
+assert jpype.config.destroy_jvm
+print('dependency initialized', flush=True)
+"""
+    result = run_bounded(
+        [sys.executable, "-c", child],
+        90,
+        failure="JVM native destroy blocked after API dependency returned",
+    )
+    assert "dependency initialized" in result.stdout
+    assert result.returncode == 0, result.stderr[-2000:]
+
+
 def test_temporary_creator_detached_when_configuration_fails():
     child = """
 import logging
