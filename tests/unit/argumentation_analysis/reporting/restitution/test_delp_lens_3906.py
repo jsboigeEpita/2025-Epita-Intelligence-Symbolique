@@ -144,6 +144,7 @@ def _state(*, delp: bool = True, **delp_kwargs: Any) -> Dict[str, Any]:
         "identified_arguments": {
             "arg_1": PASSAGE,
             "arg_2": "Les villageois contestent le compte du garde.",
+            "arg_3": "Le registre se remplit chaque matin.",
         },
         "argument_provenance": {
             "arg_1": {"producer": "llm_extract", "source_quote": QUOTE_1},
@@ -152,10 +153,10 @@ def _state(*, delp: bool = True, **delp_kwargs: Any) -> Dict[str, Any]:
         "bipolar_results": [
             {
                 "id": "b1",
-                "arguments": ["arg_1", "arg_2"],
-                "supports": [],
+                "arguments": ["arg_1", "arg_2", "arg_3"],
+                "supports": [["arg_1", "arg_2"], ["arg_1", "arg_3"]],
                 "support_cycles": [],
-                "articulation_points": [{"node": "arg_1", "dependents": ["arg_2"]}],
+                "articulation_points": [],
             }
         ],
         "identified_fallacies": {

@@ -19,6 +19,7 @@ Opaque synthetic IDs only.
 """
 
 from argumentation_analysis.agents.core.logic.bipolar_insight import (
+    detect_multi_dependent_supports,
     detect_support_articulation_points,
     detect_support_cycles,
 )
@@ -153,3 +154,89 @@ class TestDetectSupportArticulationPoints:
         first = detect_support_articulation_points(supports)
         for _ in range(20):
             assert detect_support_articulation_points(supports) == first
+
+
+class TestDetectMultiDependentSupports:
+    """#4060 — the positive finding: passages at least two others rest on.
+
+    Computed from the recorded ``supports`` edges; distinct targets only, no
+    self-edge, most relied-on first (largest dependent count, then node).
+    """
+
+    def test_one_dependent_is_not_enough(self) -> None:
+        """A single recorded support is no positive multi-support finding."""
+        assert detect_multi_dependent_supports([["prop_a", "prop_b"]]) == []
+
+    def test_two_distinct_dependents_are_named(self) -> None:
+        assert detect_multi_dependent_supports(
+            [["prop_a", "prop_b"], ["prop_a", "prop_c"]]
+        ) == [{"node": "prop_a", "dependents": ["prop_b", "prop_c"]}]
+
+    def test_three_distinct_dependents_are_named(self) -> None:
+        assert detect_multi_dependent_supports(
+            [
+                ["prop_a", "prop_b"],
+                ["prop_a", "prop_c"],
+                ["prop_a", "prop_d"],
+            ]
+        ) == [{"node": "prop_a", "dependents": ["prop_b", "prop_c", "prop_d"]}]
+
+    def test_duplicate_edges_and_self_edges_are_not_counted(self) -> None:
+        """Two edges to the same target are one dependent; a self-edge never is."""
+        assert (
+            detect_multi_dependent_supports(
+                [
+                    ["prop_a", "prop_b"],
+                    ["prop_a", "prop_b"],
+                    ["prop_a", "prop_a"],
+                ]
+            )
+            == []
+        )
+
+    def test_self_edge_is_ignored_beside_two_real_dependents(self) -> None:
+        assert detect_multi_dependent_supports(
+            [
+                ["prop_a", "prop_a"],
+                ["prop_a", "prop_b"],
+                ["prop_a", "prop_c"],
+            ]
+        ) == [{"node": "prop_a", "dependents": ["prop_b", "prop_c"]}]
+
+    def test_most_relied_on_comes_first_then_node(self) -> None:
+        supports = [
+            ["prop_z", "prop_b"],
+            ["prop_z", "prop_c"],
+            ["prop_a", "prop_b"],
+            ["prop_a", "prop_c"],
+            ["prop_a", "prop_d"],
+        ]
+        assert detect_multi_dependent_supports(supports) == [
+            {"node": "prop_a", "dependents": ["prop_b", "prop_c", "prop_d"]},
+            {"node": "prop_z", "dependents": ["prop_b", "prop_c"]},
+        ]
+
+    def test_malformed_edges_are_dropped(self) -> None:
+        assert detect_multi_dependent_supports(
+            [
+                ["prop_a", "prop_b"],
+                ["prop_a", "prop_c"],
+                ["only_one"],
+                ["", "x"],
+                [1, 2, 3],
+            ]
+        ) == [{"node": "prop_a", "dependents": ["prop_b", "prop_c"]}]
+
+    def test_empty_input_returns_empty(self) -> None:
+        assert detect_multi_dependent_supports([]) == []
+
+    def test_result_is_deterministic(self) -> None:
+        supports = [
+            ["prop_b", "prop_c"],
+            ["prop_b", "prop_d"],
+            ["prop_a", "prop_c"],
+            ["prop_a", "prop_d"],
+        ]
+        first = detect_multi_dependent_supports(supports)
+        for _ in range(20):
+            assert detect_multi_dependent_supports(supports) == first

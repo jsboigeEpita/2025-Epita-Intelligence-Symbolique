@@ -3,8 +3,8 @@
 The tracer attributes each surplus item a judge pass credits (S1..S5) to the
 lens its sentence names, reads each lens's recorded verdict by a closed rule,
 and counts the lens outputs no pass credits (latent). What it must not do:
-miss a lens the render does name (the bipolar reader prints « point
-d'articulation », never « bipolaire »), match a lens inside an unrelated word
+miss a lens the render does name (the bipolar reader prints « s'appuient sur
+ce passage », never « bipolaire »), match a lens inside an unrelated word
 (« fol » in « folie »), or let a document identifier reach the tracked ledger.
 
 Stub seat, no key, no network, no JVM, no corpus: the states, the judge rows
@@ -47,6 +47,8 @@ def test_render_phrases_name_their_lens():
     assert "bipolar" in ci.lenses_named(
         "cet argument est un point d'articulation du texte"
     )
+    assert "bipolar" in ci.lenses_named("2 arguments s'appuient sur ce passage")
+    assert "bipolar" in ci.lenses_named("1 argument s'appuie sur ce passage")
     assert "aspic" in ci.lenses_named(
         "l'argumentation défaisable qualifie des attaques"
     )
@@ -128,23 +130,28 @@ def test_delp_framework_is_not_read_as_dung():
     assert ci._delp(state) == ci.DISCRIMINATES
 
 
-def test_bipolar_and_jtms_structure_discriminates():
+def test_bipolar_multi_dependence_and_jtms_structure_discriminate():
     assert (
         ci._bipolar({"bipolar_results": [{"articulation_points": [{"node": "arg_2"}]}]})
-        == ci.DISCRIMINATES
+        == ci.UNDECIDED
     )
     assert (
         ci._bipolar({"bipolar_results": [{"supports": [["arg_1", "arg_2"]]}]})
         == ci.CONSISTENT_ONLY
     )
     assert (
-        ci._jtms(
+        ci._bipolar(
             {
-                "identified_arguments": {"arg_3": {}},
-                "jtms_counterfactual_withdrawals": [{"premise_unit_id": "arg_3"}],
+                "bipolar_results": [
+                    {"supports": [["arg_1", "arg_2"], ["arg_1", "arg_3"]]}
+                ]
             }
         )
         == ci.DISCRIMINATES
+    )
+    assert (
+        ci._jtms({"jtms_counterfactual_withdrawals": [{"premise_unit_id": "arg_3"}]})
+        == ci.UNDECIDED
     )
     assert ci._jtms({"jtms_beliefs": {"b": {"valid": True}}}) == ci.CONSISTENT_ONLY
 
@@ -159,15 +166,11 @@ def _state(prop_sat: Any, bipolar: bool) -> Dict[str, Any]:
     return {
         "propositional_analysis_results": [{"satisfiable": prop_sat}],
         "bipolar_results": (
-            [{"articulation_points": [{"node": "arg_1"}]}] if bipolar else []
+            [{"supports": [["arg_1", "arg_2"], ["arg_1", "arg_3"]]}] if bipolar else []
         ),
         "act1_framing": "Le cadrage du texte.",
         "act2_narrative": "La logique propositionnelle signale une inconsistance sur l'ensemble testé.",
-        "act3_conclusion": {
-            "sections": [
-                "Le retirer lui ferait perdre tout soutien (point d'articulation)."
-            ]
-        },
+        "act3_conclusion": {"sections": ["2 arguments s'appuient sur ce passage."]},
     }
 
 

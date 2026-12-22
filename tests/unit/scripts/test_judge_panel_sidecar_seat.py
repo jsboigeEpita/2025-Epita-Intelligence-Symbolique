@@ -153,10 +153,19 @@ def test_without_a_declared_workspace_the_checkout_names_it(
     monkeypatch, tmp_path
 ) -> None:
     monkeypatch.delenv(jp.CLAUDISH_WORKSPACE_ENV, raising=False)
+    from argumentation_analysis.core.utils import network_utils
+
     monkeypatch.setattr(
-        jp,
+        network_utils,
         "__file__",
-        str(tmp_path / "Workspace-02" / "scripts" / "dataset" / "judge_panel.py"),
+        str(
+            tmp_path
+            / "Workspace-02"
+            / "argumentation_analysis"
+            / "core"
+            / "utils"
+            / "network_utils.py"
+        ),
     )
     headers = _sent_headers(monkeypatch, _endpoint("http://localhost:3002/v1"))
     assert headers[jp.CLAUDISH_WORKSPACE_HEADER] == "Workspace-02"
@@ -195,6 +204,32 @@ def test_only_a_loopback_route_is_named(monkeypatch, route_url, expected) -> Non
     if expected:
         assert headers[jp.CLAUDISH_MACHINE_HEADER] == "myia-seat-01"
         assert headers[jp.CLAUDISH_WORKSPACE_HEADER] == "workspace-01"
+
+
+@pytest.mark.parametrize(
+    "url, named",
+    [("http://127.0.0.1:3002/v1", True), ("https://example.invalid/v1", False)],
+)
+def test_shared_client_only_names_loopback(monkeypatch, url, named):
+    import openai
+    from argumentation_analysis.core.utils.network_utils import (
+        build_async_openai_client,
+    )
+
+    received = {}
+
+    def fake_client(**kwargs):
+        received.update(kwargs)
+        return kwargs
+
+    monkeypatch.setattr(openai, "AsyncOpenAI", fake_client)
+    monkeypatch.setenv(jp.CLAUDISH_MACHINE_ENV, "test-seat")
+    monkeypatch.setenv(jp.CLAUDISH_WORKSPACE_ENV, "test-workspace")
+    client = build_async_openai_client(base_url=url, api_key="synthetic")
+    headers = received.get("default_headers", {})
+    assert (jp.CLAUDISH_MACHINE_HEADER in headers) == named
+    assert (jp.CLAUDISH_WORKSPACE_HEADER in headers) == named
+    asyncio.run(client["http_client"].aclose())
 
 
 # --- the session id: one per document, opaque --------------------------------

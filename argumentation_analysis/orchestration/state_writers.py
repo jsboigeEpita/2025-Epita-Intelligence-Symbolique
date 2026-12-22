@@ -1921,6 +1921,25 @@ def _write_probabilistic_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     )
 
 
+def _supports_counts_field(output: Any) -> Dict[str, Any]:
+    """#4054 — the supports denominator, int/dict-guarded for the pass-through.
+
+    Same honesty rule as :func:`_identity_counts`: absent or malformed on the
+    output ⇒ the key stays OUT of the entry (an older payload, a caller-supplied
+    graph, or a run whose translator never ran writes nothing — never a
+    fabricated 0). The value is a flat dict of counts and short cause strings
+    (``reply_shape``, ``passages_asked``, ``passages_examined``,
+    ``passages_not_examined``, ``passages_with_support``, dropped-per-reason),
+    never document text, so it survives the state scrub by construction.
+    """
+    if not isinstance(output, dict):
+        return {}
+    value = output.get("supports_counts")
+    if isinstance(value, dict) and value:
+        return {"supports_counts": dict(value)}
+    return {}
+
+
 def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     """Write bipolar argumentation results to UnifiedAnalysisState."""
     _record_structured_arg_status(state, "bipolar_argumentation", output, ctx)
@@ -1957,6 +1976,7 @@ def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> Non
         argument_labels=output.get("argument_labels") or None,
         argument_ids_absent_reason=output.get("argument_ids_absent_reason"),
         **_identity_counts(output),
+        **_supports_counts_field(output),
     )
 
 

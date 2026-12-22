@@ -24,7 +24,7 @@ The cycle was structurally present in the input and invisible in the prose
 
 from __future__ import annotations
 
-from typing import Dict, List, Sequence
+from typing import Dict, List, Sequence, Tuple
 
 # A support edge is a [source, target] pair of opaque argument identifiers.
 SupportEdge = Sequence[str]
@@ -225,3 +225,29 @@ def _merge_dependent(
                 deps.sort()
             return
     result.append({"node": node, "dependents": [dependent]})
+
+
+def detect_multi_dependent_supports(
+    supports: Sequence[SupportEdge],
+) -> List[Dict[str, object]]:
+    """Passages that at least two other passages rest on (#4060).
+
+    The positive finding the reader can be told: a passage with two or more
+    DISTINCT direct dependents in the recorded ``supports`` relation. Unlike
+    the sole-support articulation point, a further support found elsewhere
+    does not refute it — it says what the recorded edges hold.
+
+    Pure graph theory over the ``supports`` edges: self-edges are excluded (a
+    self-loop is a cycle, not a dependent), duplicate edges count once, and
+    malformed edges are dropped (mirrors :func:`_build_adjacency`). Entries
+    are ``{"node": str, "dependents": [str, ...]}`` with dependents sorted;
+    the list is ordered most relied-on first (largest dependent count), then
+    by node, so the result is deterministic.
+    """
+    ranked: List[Tuple[int, str, List[str]]] = []
+    for node, targets in _build_adjacency(supports).items():
+        dependents = sorted({target for target in targets if target != node})
+        if len(dependents) >= 2:
+            ranked.append((len(dependents), node, dependents))
+    ranked.sort(key=lambda item: (-item[0], item[1]))
+    return [{"node": node, "dependents": dependents} for _, node, dependents in ranked]

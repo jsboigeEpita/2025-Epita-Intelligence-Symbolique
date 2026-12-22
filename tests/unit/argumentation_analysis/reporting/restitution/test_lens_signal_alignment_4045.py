@@ -23,6 +23,24 @@ def test_jtms_invalid_unit_is_shared_and_unknown_is_not_promoted():
     assert _jtms(state) == UNDECIDED
 
 
+def test_fallacy_targeted_invalidation_is_not_counted_twice():
+    state = {
+        "identified_arguments": {"arg_1": {}, "arg_2": {}},
+        "identified_fallacies": {
+            "f1": {"target_argument_id": "arg_1", "move_author": "reported"},
+        },
+        "jtms_beliefs": {
+            "b1": {"name": "arg_1:reported passage", "valid": False},
+            "b2": {"name": "arg_2:another passage", "valid": False},
+        },
+    }
+    assert set(_jtms_signals(state, {"arg_1", "arg_2"})) == {"arg_2"}
+    assert _jtms(state) == DISCRIMINATES
+    state["jtms_beliefs"]["b2"]["valid"] = True
+    assert not _jtms_signals(state, {"arg_1", "arg_2"})
+    assert _jtms(state) == UNDECIDED
+
+
 def test_aspic_qualified_attack_is_shared_but_unresolved_is_not():
     state = {
         "identified_arguments": {"arg_1": {}},

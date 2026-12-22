@@ -90,6 +90,13 @@ from typing import (
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from argumentation_analysis.core.utils.network_utils import (  # noqa: E402
+    CLAUDISH_MACHINE_ENV,
+    CLAUDISH_MACHINE_HEADER,
+    CLAUDISH_WORKSPACE_ENV,
+    CLAUDISH_WORKSPACE_HEADER,
+    sidecar_headers,
+)
 from argumentation_analysis.evaluation.model_family import (  # noqa: E402
     assert_judge_differs,
     model_family,
@@ -1466,17 +1473,6 @@ async def call_judge_batch(
             await transport.aclose()
 
 
-#: The header the claudish hub reads to attribute a call to a seat. Without it,
-#: a judge pass sent through the seat's loopback sidecar reaches the hub as an
-#: anonymous hop (measured by the claudish lane on 06/12: 24 judge requests
-#: with no seat).
-CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
-CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
-#: The header that names the workspace a call belongs to. The hub's usage
-#: registry showed the workspace empty while the seat alone was named
-#: (reported by the claudish lane, measured on 19/12).
-CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
-CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
 #: The header that asks the claudish hub to serve a call by the requested
 #: model or refuse it at once, with the nominal's own status (claudish #1839).
 #: A strict judge refuses any record another model served (#3887); without
@@ -1494,33 +1490,6 @@ def _is_loopback(base_url: str) -> bool:
 
     host = (urlsplit(base_url or "").hostname or "").lower()
     return host in _LOOPBACK_HOSTS
-
-
-def sidecar_headers(base_url: str) -> Dict[str, str]:
-    """Name the seat and its workspace to the loopback sidecar, to nothing else.
-
-    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
-    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). The workspace
-    is ``CLAUDISH_WORKSPACE_ID`` when set, otherwise the name of the root
-    directory of the checkout this module lives in. A route that is not
-    loopback is a provider's, and gets no header: a third party has no use
-    for either name.
-    """
-    import socket
-
-    if not _is_loopback(base_url):
-        return {}
-    machine = (
-        (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
-    ).lower()
-    declared = (os.environ.get(CLAUDISH_WORKSPACE_ENV) or "").strip()
-    workspace = declared or Path(__file__).resolve().parents[2].name
-    headers: Dict[str, str] = {}
-    if machine:
-        headers[CLAUDISH_MACHINE_HEADER] = machine
-    if workspace:
-        headers[CLAUDISH_WORKSPACE_HEADER] = workspace
-    return headers
 
 
 #: The marker that ends a judge prompt: everything after its LAST occurrence
