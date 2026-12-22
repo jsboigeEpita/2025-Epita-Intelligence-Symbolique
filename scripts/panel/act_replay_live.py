@@ -171,6 +171,10 @@ BOOKKEEPING: Tuple[str, ...] = (
     "phases_left_out",
     "rests_on_armed",
     "formal_priority_armed",
+    # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
+    # two above: empty under the control, so it moves only on an armed seat
+    # or an armed record.
+    "widenet_occurrences_armed",
     "deanonymized",
     "workflow_results",
     "errors",

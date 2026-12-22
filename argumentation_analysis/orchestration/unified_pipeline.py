@@ -37,6 +37,7 @@ from argumentation_analysis.orchestration.workflow_dsl import (
 
 # Invoke callables (40+ functions)
 from argumentation_analysis.orchestration.invoke_callables import *  # noqa: F401,F403
+from argumentation_analysis.plugins.widenet_occurrences import state_arm_value
 
 # State writers
 from argumentation_analysis.orchestration.state_writers import *  # noqa: F401,F403
@@ -108,6 +109,24 @@ def _resolve_rests_on(context: Optional[Dict[str, Any]]) -> bool:
                 return raw
             return parse_rests_on_value(str(raw))
     return rests_on_enabled()
+
+
+def _resolve_widenet_occurrences(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the occurrence arm before the DAG, with an explicit override.
+
+    #4066 — read ONCE here, never mid-branch: an unknown value refuses the run
+    before any phase spends, instead of killing one funnel call mid-DAG. The
+    resolved name rides the state (``widenet_occurrences_armed``) and is echoed
+    in the run's summary; the plugin constructors receive the context value.
+    """
+    from argumentation_analysis.plugins.widenet_occurrences import (
+        parse_widenet_occurrences_value,
+        widenet_occurrences_from_env,
+    )
+
+    if context and context.get("widenet_occurrences") is not None:
+        return parse_widenet_occurrences_value(str(context["widenet_occurrences"]))
+    return widenet_occurrences_from_env()
 
 
 def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
@@ -466,7 +485,18 @@ async def run_unified_analysis(
     # state — or the judges' tracer — can tell the arms of the paired
     # draw apart (review, point 2).
     rests_on = _resolve_rests_on(context)
+    # #4066 — the arm is resolved HERE so an unknown value fails before the DAG.
+    # The state and the result name it only when it ran ("" is the control):
+    # under ``off`` both keep every byte they had before the arm existed.
+    widenet_occurrences = _resolve_widenet_occurrences(context)
+    widenet_armed = state_arm_value(widenet_occurrences)
+    if context is not None:
+        context["widenet_occurrences"] = widenet_occurrences
     if state is not None:
+        try:
+            state.widenet_occurrences_armed = widenet_armed
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the occurrence arm on the state: %s", e)
         try:
             state.rests_on_armed = rests_on
         except Exception as e:  # noqa: BLE001 — the record is best-effort
@@ -615,6 +645,10 @@ async def run_unified_analysis(
         # being written and forgotten.
         "shield_verdict": _shield_verdict(state) if state is not None else None,
     }
+    # #4066 — the occurrence arm this run ran, named only when it ran: a
+    # control run's result keeps every key it had before the arm existed.
+    if widenet_armed:
+        result["widenet_occurrences_armed"] = widenet_armed
     # #2344: "auto" fell back to the standard workflow. The key is present only
     # then, and carries the cause the warning log would otherwise keep alone.
     if auto_routing_error is not None:

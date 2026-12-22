@@ -3824,6 +3824,10 @@ def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:
     return {"sha256": hashlib.sha256(data).hexdigest(), "lines": data.count(b"\n")}
 
 
+#: #4055 — a longer requested wait stops the pass instead of sleeping.
+MAX_RATE_LIMIT_WAIT_SECONDS = 120
+
+
 def _retry_delay(value: Any, fallback: float) -> float:
     """Honor a valid Retry-After (seconds or HTTP date), else use backoff."""
     try:
@@ -4621,10 +4625,10 @@ async def run(
             ledger_state(False)
             if wait is None:
                 return result, attempt, duration
-            if wait > 120:
+            if wait > MAX_RATE_LIMIT_WAIT_SECONDS:
                 rate_limit_exhausted = True
                 print(
-                    f"[{doc_id}] request-rate refusal {refusals}: requested {wait:.1f}s exceeds 120s; stopping",
+                    f"[{doc_id}] request-rate refusal {refusals}: requested {wait:.1f}s exceeds {MAX_RATE_LIMIT_WAIT_SECONDS}s; stopping",
                     flush=True,
                 )
                 return result, attempt, duration

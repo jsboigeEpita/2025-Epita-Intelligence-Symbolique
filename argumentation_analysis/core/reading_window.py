@@ -33,7 +33,7 @@ import asyncio
 import re
 from collections.abc import Mapping as _MappingABC
 from dataclasses import dataclass
-from typing import Any, Awaitable, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Awaitable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 _STRIDE = 500
 _PUNCT_RE = re.compile(r"[,;:]")
@@ -1075,7 +1075,10 @@ def _locate_folded(text: str, needle: str) -> int:
 
 
 def descent_selection(
-    text: str, quote: str, window: int = DESCENT_WINDOW
+    text: str,
+    quote: str,
+    window: int = DESCENT_WINDOW,
+    quote_offset: Optional[int] = None,
 ) -> WindowSelection:
     """#3376 — WHERE the taxonomy descent reads for one candidate.
 
@@ -1094,8 +1097,8 @@ def descent_selection(
         raise ValueError(f"window must be positive, got {window}")
     if not text or not text.strip():
         return WindowSelection(0, window, STATUS_EMPTY_INPUT)
-    index = locate_quote(text, quote)
-    if index < 0:
+    index = quote_offset if quote_offset is not None else locate_quote(text, quote)
+    if index < 0 or index >= len(text):
         head = head_selection(text, window)
         return WindowSelection(head.offset, head.window, STATUS_HEAD_FALLBACK)
     length = len(text)
@@ -1108,14 +1111,19 @@ def descent_selection(
 
 
 def descent_text_and_selection(
-    text: str, quote: str, window: int = DESCENT_WINDOW
+    text: str,
+    quote: str,
+    window: int = DESCENT_WINDOW,
+    quote_offset: Optional[int] = None,
 ) -> Tuple[str, WindowSelection]:
-    """#3376 — the slice a descent prompt carries, and the selection that made it.
+    """#3376 — the slice a descent prompt carries, and its selection.
 
-    Same contract as ``selected_text_and_selection``: one implementation of
-    the slice, so the prompt cannot read a window the record does not name.
+    ``quote_offset`` is the occurrence address the wide net already resolved.
+    Without it, the historical ``locate_quote`` call remains the only rule.
+    Under the per-quote arm, a later identical quote must not silently recenter
+    its branch on the first passage (#4066).
     """
-    selection = descent_selection(text, quote, window)
+    selection = descent_selection(text, quote, window, quote_offset=quote_offset)
     return text[selection.offset : selection.offset + selection.window], selection
 
 
