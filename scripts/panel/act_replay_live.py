@@ -182,6 +182,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.
     "widenet_occurrences_armed",
+    # #4093 — the arm that cut the whole-text units, same rule.
+    "unit_cut_armed",
     "deanonymized",
     "workflow_results",
     "errors",
