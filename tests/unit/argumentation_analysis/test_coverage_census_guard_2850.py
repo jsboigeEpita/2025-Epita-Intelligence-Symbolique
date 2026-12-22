@@ -1046,6 +1046,27 @@ REGISTRY = {
     ),
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
+        "text",
+        "60",
+        1,
+    ): (
+        "window",
+        "JTMS long-target matching compares a 60-character belief prefix; "
+        "shared prefixes remain ambiguous",
+        "silent target resolution limitation — #2850, #4054",
+    ),
+    (
+        "argumentation_analysis/orchestration/invoke_callables.py",
+        "text",
+        "66",
+        2,
+    ): (
+        "window",
+        "JTMS long-target matching compares only the 66-character belief label",
+        "silent target resolution limitation — #2850, #4054",
+    ),
+    (
+        "argumentation_analysis/orchestration/invoke_callables.py",
         "fallback_units",
         "10",
         1,

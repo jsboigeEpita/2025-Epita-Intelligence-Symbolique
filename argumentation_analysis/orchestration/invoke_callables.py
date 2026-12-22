@@ -4217,6 +4217,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             id_matches = [uid for uid, _ in units if uid == target]
             text_matches = [uid for uid, text in units if text[:66] == target]
             matches = id_matches or text_matches
+            if not matches and len(target) >= 20:
+                matches = [
+                    uid
+                    for uid, text in units
+                    if text and (target in text[:66] or text[:60] in target)
+                ]
             if len(matches) == 1:
                 targets.add(matches[0])
         return targets

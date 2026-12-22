@@ -198,6 +198,32 @@ async def test_exact_text_target_wins_last_fallback_seat():
     assert target["valid"] is False
 
 
+async def test_long_text_target_wins_last_fallback_seat():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [
+        {
+            "unit_id": f"arg_{i}",
+            "text": f"synthetic unique argument {i:03d} " + "detail " * 20,
+        }
+        for i in range(40)
+    ]
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "supports": [[f"arg_{i}", f"arg_{i + 1}"] for i in range(28)],
+            "phase_hierarchical_fallacy_output": {
+                "fallacies": [{"target_argument": arguments[38]["text"]}]
+            },
+        },
+    )
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("arg_38:")
+    )
+    assert target["valid"] is False
+
+
 async def test_stale_id_does_not_hide_exact_text_target():
     from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
 
