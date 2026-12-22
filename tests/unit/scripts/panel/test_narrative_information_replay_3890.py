@@ -415,3 +415,79 @@ def test_main_without_states_is_no_measure(tmp_path, capsys):
     empty.mkdir()
     assert rp.main(["--states-dir", str(empty)]) == 2
     assert "no state file" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------------------
+# #4037 — a move the record files ``editorial`` (its quote lies inside a
+# bracketed note of the document) is context about the document, never the
+# speaker's thesis, mechanism or pillar: it forms no atom here.
+# ---------------------------------------------------------------------------
+
+_E_NOTE = "[Note de l'editeur : le debut du manuscrit manque, le texte commence ici.]"
+_E_NOTE_QUOTE = "le debut du manuscrit manque, le texte commence ici"
+_E_SPEECH = "La reforme proposee par l'orateur repose sur trois piliers consecutifs."
+_E_SECOND = _E_SPEECH + "Fin de la troisieme phrase du discours."
+_E_RAW = _E_SPEECH + " " + _E_NOTE + " " + _E_SECOND
+
+
+def _editorial_replay_state(note_move: Dict[str, Any]) -> Dict[str, Any]:
+    speaker = {
+        "kind": "claim",
+        "slot": "pillar",
+        "quote": _E_SECOND,
+        "offset": _E_RAW.index(_E_SECOND),
+    }
+    return {
+        "raw_text": _E_RAW,
+        "identified_arguments": {},
+        "analysis_coverage": {},
+        "defining_moves": {"moves": [note_move, speaker], "status": "ok"},
+    }
+
+
+class TestTheNoteFormsNoAtom:
+    def test_a_marked_thesis_inside_the_note_is_no_atom(self):
+        """Born red on main baf8e895f: the first recorded move, a thesis
+        inside the note, was the document's thesis atom ``move_1``."""
+        note_move = {
+            "kind": "thesis",
+            "slot": "thesis",
+            "quote": _E_NOTE_QUOTE,
+            "offset": _E_RAW.index(_E_NOTE_QUOTE),
+            "move_author": "editorial",
+        }
+        atoms, unpositioned, _no_target = rp.atoms_of(
+            _editorial_replay_state(note_move)
+        )
+        assert [(a.atom_id, a.kind) for a in atoms] == [("move_2", rp.PILLAR)]
+        assert dict(unpositioned) == {}
+
+    def test_a_marked_mechanism_inside_the_note_is_no_atom(self):
+        note_move = {
+            "kind": "claim",
+            "slot": "mechanism",
+            "quote": _E_NOTE_QUOTE,
+            "offset": _E_RAW.index(_E_NOTE_QUOTE),
+            "move_author": "editorial",
+        }
+        atoms, _unpositioned, _no_target = rp.atoms_of(
+            _editorial_replay_state(note_move)
+        )
+        assert [a.atom_id for a in atoms] == ["move_2"]
+
+    def test_an_unmarked_move_inside_the_note_stays_an_atom(self):
+        """Every state recorded before #4037 carries no author: the replay
+        reads it unchanged (its thesis is where the record put it)."""
+        note_move = {
+            "kind": "thesis",
+            "slot": "thesis",
+            "quote": _E_NOTE_QUOTE,
+            "offset": _E_RAW.index(_E_NOTE_QUOTE),
+        }
+        atoms, _unpositioned, _no_target = rp.atoms_of(
+            _editorial_replay_state(note_move)
+        )
+        assert [(a.atom_id, a.kind) for a in atoms] == [
+            ("move_1", rp.THESIS),
+            ("move_2", rp.PILLAR),
+        ]

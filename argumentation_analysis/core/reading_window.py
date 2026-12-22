@@ -504,12 +504,27 @@ def _anchors_header_lines(moves: Sequence[Mapping[str, Any]]) -> List[str]:
     local move beside the ones the document makes elsewhere ». Without the
     role, a pillar would arrive as an ordinary ``claim`` and the persona
     would not know the passage carries the thesis.
+
+    #4037 — a move the first reading filed ``editorial`` (its quote lies
+    inside a bracketed note of the document, the editor's or translator's
+    voice) prints as « note de l'édition », whatever kind the entry carried:
+    the persona reads it as context about the document, never as the
+    speaker's thesis, mechanism or move. Unmarked moves keep the old line,
+    byte for byte.
     """
+    from argumentation_analysis.core.fallacy_attribution import (
+        EDITORIAL_AUTHOR_LABEL_FR,
+        MOVE_AUTHOR_EDITORIAL,
+        move_author_of,
+    )
+
     lines: List[str] = []
     for move in moves:
         kind = str(move.get("kind") or "move")
         slot = str(move.get("slot") or "").strip()
-        if slot == "pillar":
+        if move_author_of(move) == MOVE_AUTHOR_EDITORIAL:
+            label = EDITORIAL_AUTHOR_LABEL_FR
+        elif slot == "pillar":
             label = f"{_PERSONA_SLOT_LABELS_FR[slot]} ({kind})"
         elif slot in _PERSONA_SLOT_LABELS_FR:
             label = _PERSONA_SLOT_LABELS_FR[slot]

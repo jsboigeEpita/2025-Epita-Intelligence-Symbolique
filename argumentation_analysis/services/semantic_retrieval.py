@@ -464,8 +464,10 @@ def _thesis_part(state: Any) -> str:
     """The FIRST READING's ``thesis`` move — its verified citation and its
     reading, joined; ``""`` when the reading named none. The one place the
     thesis is derived, so the query's fallback and the precision stage can
-    never read it two different ways."""
-    from argumentation_analysis.agents.core.reading import defining_moves as _moves
+    never read it two different ways. #4037 — among the SPEAKER's moves: an
+    entry offered as the thesis whose quote lies in a bracketed note is the
+    editor's, and names no thesis here."""
+    from argumentation_analysis.agents.core.reading import speaker_moves as _moves
 
     for move in _moves(state):
         if str(move.get("kind") or "") != "thesis":

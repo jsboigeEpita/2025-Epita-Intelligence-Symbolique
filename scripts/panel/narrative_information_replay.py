@@ -257,8 +257,16 @@ def atoms_of(
             atoms.append(atom)
 
     moves = (state.get("defining_moves") or {}).get("moves") or []
+    from argumentation_analysis.agents.core.reading import is_editorial_move
+
     for position, move in enumerate(moves):
         if not isinstance(move, dict):
+            continue
+        # #4037 — a move the first reading filed ``editorial`` (its quote lies
+        # inside a bracketed note of the document) is never the thesis, the
+        # mechanism nor a pillar: it is context about the document and forms
+        # no atom here.
+        if is_editorial_move(move):
             continue
         slot, kind = str(move.get("slot") or ""), str(move.get("kind") or "")
         if THESIS in (slot, kind):

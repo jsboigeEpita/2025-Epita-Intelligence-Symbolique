@@ -70,6 +70,20 @@ What the thesis LEAVES OUT is not a reading of the text: it belongs to the
 historian and strategist personas (#3377), labelled ``model_knowledge``, and
 never to this module.
 
+**An editor's note is never the speaker's move** (#4037). A document can carry
+bracketed notes — the voice of the editor or the translator, describing the
+text — and the panel measured a reading taking most of its material from them
+(mechanism of #3741, reached through another producer). The door
+(:func:`unit_editorial_span`, the rule the fallacy records already follow,
+#3741) files a move whose kept quote lies entirely inside such a note with
+``move_author: "editorial"`` and NO slot: it is context about the document,
+never the thesis, the mechanism or a pillar. It is counted
+(``editorial_moves``) and never dropped in silence; the slot it was offered
+for is named in ``dropped_slots``. Readers that ask what the SPEAKER does
+read :func:`speaker_moves`; the note prints the marked lines as
+« note de l'édition », and the prompt names the brackets as the apparatus's
+voice when the document carries one.
+
 **Not the historian of #3377.** The historian writes what the model knows about
 the situation, labelled ``model_knowledge``. This module writes the text's own
 content, labelled ``first_reading``. Two fields, two producers, two labels; a
@@ -95,6 +109,11 @@ from argumentation_analysis.core.reading_window import (
     per_argument_unit_budget,
     pillar_budget,
     selected_text_and_selection,
+)
+from argumentation_analysis.core.fallacy_attribution import (
+    EDITORIAL_AUTHOR_LABEL_FR,
+    MOVE_AUTHOR_EDITORIAL,
+    move_author_of,
 )
 from argumentation_analysis.core.shared_state import (
     speaker_tag_form,
@@ -227,12 +246,17 @@ _SLOT_LABELS_FR = {
     "pillar": "pilier de la thèse",
 }
 
+#: #4037 — why a slot was lost when the document puts its quote inside a
+#: bracketed note: the apparatus's voice, never the speaker's move.
+SLOT_DROP_EDITORIAL_NOTE = "editorial_note"
+
 #: Why a slot produced nothing, in the reader's language (#3415 ask 4). The
 #: state keeps the code; the note prints the phrase.
 _SLOT_DROP_LABELS_FR = {
     "not_an_object": "réponse illisible",
     "no_reading": "lecture vide",
     "duplicate": "citation en double",
+    SLOT_DROP_EDITORIAL_NOTE: "citation prise dans une note de l'édition",
 }
 
 #: The two states a moved anchor can take (#3415 ask 4). One spelling each,
@@ -255,9 +279,13 @@ def _move_label(move: Dict[str, Any]) -> str:
 
     R1142 — the label prints in French (#3393, the reader's vocabulary); the
     English key stays in the state. #3415 — the two slots the question asks
-    for first print under their own names, so the writer can point at the
-    thesis and the mechanism as such.
+    for first prints under their own names, so the writer can point at the
+    thesis and the mechanism as such. #4037 — an editorial move (the
+    document's apparatus, never the speaker) prints as « note de l'édition »
+    whatever its kind says: the kind is a hint about the move, not its owner.
     """
+    if is_editorial_move(move):
+        return EDITORIAL_AUTHOR_LABEL_FR
     return _slot_label(str(move.get("slot") or "")) or _KIND_LABELS_FR.get(
         str(move.get("kind")), "autre"
     )
@@ -318,6 +346,25 @@ Document:
 {excerpt}
 """
 
+#: #4037 — the anchor the editorial paragraph is inserted BEFORE, in the
+#: template itself: the hard-rules block follows step 3 and precedes the
+#: document text. A document without an editorial note never reaches it, so
+#: its prompt stays byte-identical (recorded cassettes included).
+_HARD_RULES_ANCHOR = "Hard rules:\n"
+
+#: #4037 — added ONLY when the document carries a bracketed note of the
+#: length :func:`editorial_span_for` recognises. The prompt is English; the
+#: answers stay French. Says what the brackets are (the editor's or the
+#: translator's voice), what they are for (context about the document), and
+#: which entries must stay outside them (the thesis, the mechanism, the
+#: pillars and the moves).
+EDITORIAL_PROMPT_PARAGRAPH = """Editorial brackets: the passages the document sets between square brackets
+are the voice of the editor or the translator, not of the speaker. Read them
+as context about the document — what it is, how it reached us — and never
+quote them. The thesis, the mechanism, the pillars and the moves quote the
+speaker's own passages, outside every bracket, even where the brackets hold
+most of the text; fewer entries is a valid answer."""
+
 
 @dataclass
 class DefiningMove:
@@ -342,6 +389,13 @@ class DefiningMove:
       carried enough of it: the reading is kept, ``quote`` is empty and
       ``offset`` is ``None``, and the render prints no guillemets. The model's
       words are never presented as the document's.
+
+    ``move_author`` (#4037) states the record's author in the closed vocabulary
+    of :mod:`argumentation_analysis.core.fallacy_attribution` — ``"editorial"``
+    when the kept quote lies entirely inside a bracketed note of the document
+    (the editor's or translator's voice, never the speaker's), and EMPTY for
+    every other move (the key is absent from the record, so a pre-#4037
+    record stays byte-identical). An editorial move holds no ``slot``.
     """
 
     kind: str
@@ -351,6 +405,7 @@ class DefiningMove:
     basis: str = FIRST_READING_BASIS
     slot: str = ""
     anchor: str = ""
+    move_author: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         payload = {
@@ -364,6 +419,8 @@ class DefiningMove:
             payload["slot"] = self.slot
         if self.anchor:
             payload["anchor"] = self.anchor
+        if self.move_author:
+            payload["move_author"] = self.move_author
         return payload
 
     def span(self) -> Optional[Tuple[int, int]]:
@@ -408,6 +465,11 @@ class FirstReading:
     #: record NAMES the cut so the panel can see what a capped reading kept.
     degraded: bool = False
     degraded_reason: str = ""
+    #: #4037 — how many kept moves the document puts entirely inside a
+    #: bracketed editorial note (``move_author="editorial"``, no slot). An
+    #: additive key, present only when at least one was marked, so a record
+    #: without one stays byte-identical. Counted, never dropped in silence.
+    editorial_moves: int = 0
 
     def to_state(self) -> Dict[str, Any]:
         payload = {
@@ -421,6 +483,8 @@ class FirstReading:
             payload["malformed_moves"] = self.malformed_moves
         if self.dropped_slots:
             payload["dropped_slots"] = [dict(entry) for entry in self.dropped_slots]
+        if self.editorial_moves:
+            payload["editorial_moves"] = self.editorial_moves
         # #3395 — ``error`` only when there IS one: the writers' shared guard
         # treats the presence of the key as a failed invoke (the #3377
         # convention), so an empty string here would make every successful
@@ -841,7 +905,20 @@ def build_first_reading_prompt(excerpt: str) -> str:
     name.
     """
     bound = pillar_budget(len(excerpt))
-    return FIRST_READING_PROMPT.format(
+    template = FIRST_READING_PROMPT
+    if document_has_editorial_note(excerpt):
+        # #4037 — the paragraph rides BEFORE the template's hard-rules block,
+        # inserted on the template itself (never on the formatted prompt, whose
+        # document text could carry the anchor's words). A document without a
+        # bracketed note keeps the template's bytes untouched.
+        head, anchor, tail = template.partition(_HARD_RULES_ANCHOR)
+        if not anchor:  # pragma: no cover - pinned by the witness
+            raise RuntimeError(
+                "FIRST_READING_PROMPT lost its hard-rules anchor "
+                f"({_HARD_RULES_ANCHOR!r}); the editorial paragraph has no place"
+            )
+        template = f"{head}{EDITORIAL_PROMPT_PARAGRAPH}\n\n{anchor}{tail}"
+    return template.format(
         max_moves=inventory_budget(len(excerpt)),
         max_pillars=bound,
         pillar_bound=pillar_prose(bound),
@@ -963,9 +1040,64 @@ async def build_first_reading(
         moves: List[DefiningMove] = []
         dropped = 0
 
+        def _file(
+            kept_kind: str,
+            kept_reading: str,
+            kept_quote: str,
+            kept_offset: Optional[int],
+            kept_slot: str,
+            kept_anchor: str,
+        ) -> None:
+            """One kept entry, through the editorial door (#4037).
+
+            A quote the document puts ENTIRELY inside a bracketed note — the
+            same test the fallacy records' door reads
+            (``unit_editorial_span`` on the raw text and the located offset,
+            #3741) — is the editor's or translator's voice, not the speaker's.
+            The move is kept with ``move_author="editorial"`` and NO slot: an
+            editor's note is context about the document, never the thesis, the
+            mechanism or a pillar. It is counted (``editorial_moves``), never
+            dropped in silence, and a slot it was offered for is NAMED in
+            ``dropped_slots`` with its reason, through the existing channel.
+            No located offset ⇒ the door does not read (unmeasured is not
+            marked): the move keeps its ordinary shape.
+            """
+            if kept_offset is not None and (
+                unit_editorial_span(raw_text, kept_offset, kept_quote) is not None
+            ):
+                result.editorial_moves += 1
+                if kept_slot:
+                    result.dropped_slots.append(
+                        {
+                            "slot": kept_slot,
+                            "reason": SLOT_DROP_EDITORIAL_NOTE,
+                        }
+                    )
+                moves.append(
+                    DefiningMove(
+                        kind=kept_kind,
+                        reading=kept_reading,
+                        quote=kept_quote,
+                        offset=kept_offset,
+                        move_author=MOVE_AUTHOR_EDITORIAL,
+                    )
+                )
+                return
+            moves.append(
+                DefiningMove(
+                    kind=kept_kind,
+                    reading=kept_reading,
+                    quote=kept_quote,
+                    offset=kept_offset,
+                    slot=kept_slot,
+                    anchor=kept_anchor,
+                )
+            )
+
         def _keep(entry: Any, kind: str, slot: str) -> None:
             """One entry, through the citation rule — then, for a slot only,
-            through the anchor (#3415 ask 4).
+            through the anchor (#3415 ask 4), and every kept quote through the
+            editorial door (#4037, ``_file``).
 
             A local move keeps the pre-#3415 rule: a quote the document does
             not carry is counted and dropped. The two slots the question asks
@@ -996,15 +1128,7 @@ async def build_first_reading(
                 return
             if quote and quote_occurs_in(raw_text, quote):
                 index = locate_quote(raw_text, quote)
-                moves.append(
-                    DefiningMove(
-                        kind=kind,
-                        reading=reading,
-                        quote=quote,
-                        offset=index if index >= 0 else None,
-                        slot=slot,
-                    )
-                )
+                _file(kind, reading, quote, index if index >= 0 else None, slot, "")
                 return
             if slot:
                 anchored = anchor_quote_in(raw_text, quote) if quote else None
@@ -1014,16 +1138,7 @@ async def build_first_reading(
                         "FirstReading: slot %s re-anchored on a document passage",
                         slot,
                     )
-                    moves.append(
-                        DefiningMove(
-                            kind=kind,
-                            reading=reading,
-                            quote=passage,
-                            offset=start,
-                            slot=slot,
-                            anchor=ANCHOR_RELOCATED,
-                        )
-                    )
+                    _file(kind, reading, passage, start, slot, ANCHOR_RELOCATED)
                     return
                 logger.info(
                     "FirstReading: slot %s kept unanchored (no document passage)", slot
@@ -1209,7 +1324,16 @@ async def extract_first_reading(**kwargs: Any) -> Dict[str, Any]:
 
 
 def defining_moves(state: Any) -> List[Dict[str, Any]]:
-    """The recorded moves, in document order, dict-shaped and verified."""
+    """The recorded moves, in document order, dict-shaped and verified.
+
+    #4037 — EVERY recorded move, including the editorial ones (a bracketed
+    note of the document, ``move_author="editorial"``): this is the record's
+    own content, and the render prints the editorial lines as context. A
+    reader that asks what the SPEAKER does — the selection, the seams that
+    key on the thesis, the concessions about a unit — reads
+    :func:`speaker_moves`, the one sibling accessor for that rule, never its
+    own local test.
+    """
     record = getattr(state, "defining_moves", None)
     if isinstance(state, dict):
         record = state.get("defining_moves")
@@ -1220,15 +1344,43 @@ def defining_moves(state: Any) -> List[Dict[str, Any]]:
     return moves
 
 
+def is_editorial_move(move: Any) -> bool:
+    """#4037 — the record files ``move`` as the document's apparatus's.
+
+    ``move_author_of`` in the closed vocabulary's own home
+    (:mod:`argumentation_analysis.core.fallacy_attribution`): ``editorial``
+    only when the record stores exactly that value — an absent, empty or
+    unknown author is the speaker's (the historical default), never a third
+    party invented here. The door is the ONE writer of the value; this is
+    the ONE reader.
+    """
+    return isinstance(move, dict) and move_author_of(move) == MOVE_AUTHOR_EDITORIAL
+
+
+def speaker_moves(state: Any) -> List[Dict[str, Any]]:
+    """#4037 — the recorded moves that are NOT an editor's or translator's note.
+
+    The one accessor for the rule every "what does the speaker do" reader
+    follows: a move inside a bracketed note is context about the document,
+    never the speaker's thesis, mechanism, pillar or concession. Same order
+    and same shape as :func:`defining_moves`; unmarked records (every
+    recorded state before #4037) are returned unchanged.
+    """
+    return [move for move in defining_moves(state) if not is_editorial_move(move)]
+
+
 def defining_move_spans(state: Any) -> List[Tuple[int, int]]:
     """The ``(start, end)`` spans of the positioned moves — the selection hint.
+
+    #4037 — the SPEAKER's moves only: an editorial move is context, not a
+    range the budget should examine first.
 
     Unpositioned moves (a verified quote the exact/windowed locator could not
     place) contribute no span: a selection cannot be told to prefer a range it
     cannot name, and inventing one would put the units somewhere they are not.
     """
     spans = []
-    for move in defining_moves(state):
+    for move in speaker_moves(state):
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
         if not isinstance(offset, int) or isinstance(offset, bool) or not quote:
@@ -1262,7 +1414,8 @@ def examined_unit_budget(state: Any, bound: Optional[int] = None) -> Optional[in
         return None
     inventory = bound if bound is not None else inventory_budget(len(raw))
     return min(
-        inventory, max(per_argument_unit_budget(len(raw)), len(defining_moves(state)))
+        inventory,
+        max(per_argument_unit_budget(len(raw)), len(speaker_moves(state))),
     )
 
 
@@ -1329,13 +1482,18 @@ def document_statements_for_unit(
     the unit's text for 30 of the 34 recorded contained readings, the frame
     (#3428) gives them for 3; one paraphrase-only unit loses them, a
     provenance gap rather than a statement about the unit.
+
+    #4037 — a concession whose quote lies in a bracketed note (the editor's
+    voice) never rides here: the speaker does not hold it, and handing it
+    over would let an editor's sentence refute or support the speaker's
+    claim. ``speaker_moves`` is that one rule.
     """
     extent = unit_extent(entry, unit_text)
     if extent is None:
         return []
     unit_start, unit_end = extent
     statements: List[Dict[str, Any]] = []
-    for move in defining_moves(state):
+    for move in speaker_moves(state):
         if str(move.get("kind") or "") != "concession":
             continue
         quote = str(move.get("quote") or "")
@@ -1399,6 +1557,25 @@ else, so the #3623 form definition stays the one vocabulary."""
 EDITORIAL_SPAN_MIN_CHARS = 20
 
 
+def _bracket_spans(raw: str) -> List[Tuple[int, int]]:
+    """#3741/#4037 — the bracketed spans of ``raw``, innermost-first pairs.
+
+    The ONE scan every editorial test reads — ``editorial_span_for`` (does
+    this range lie inside a note?) and ``document_has_editorial_note`` (does
+    the document carry a note at all?). Square brackets only, string-blind,
+    stack-paired (an unclosed ``[`` is never a span), spans in document order.
+    A pure text scan: no model, no segmentation library, no corpus vocabulary.
+    """
+    spans: List[Tuple[int, int]] = []
+    stack: List[int] = []
+    for position, char in enumerate(raw):
+        if char == "[":
+            stack.append(position)
+        elif char == "]" and stack:
+            spans.append((stack.pop(), position + 1))
+    return spans
+
+
 def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, int]]:
     """#3741 — the bracketed span that CONTAINS ``[start, end)``, or ``None``.
 
@@ -1414,21 +1591,16 @@ def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, in
     Square brackets only, innermost span wins, a span shorter than
     ``EDITORIAL_SPAN_MIN_CHARS`` is notation and is never named. A pure
     text scan: no model, no segmentation library, no corpus vocabulary.
+    #4037 — the scan itself lives in :func:`_bracket_spans`, shared with the
+    door's document test, so the two questions read the same brackets.
     """
     if not isinstance(start, int) or not isinstance(end, int):
         return None
     if start < 0 or end < start or end > len(raw):
         return None
-    spans: List[Tuple[int, int]] = []
-    stack: List[int] = []
-    for position, char in enumerate(raw):
-        if char == "[":
-            stack.append(position)
-        elif char == "]" and stack:
-            spans.append((stack.pop(), position + 1))
     containing = [
         span
-        for span in spans
+        for span in _bracket_spans(raw)
         if span[0] <= start
         and span[1] >= end
         and span[1] - span[0] >= EDITORIAL_SPAN_MIN_CHARS
@@ -1436,6 +1608,21 @@ def editorial_span_for(raw: str, start: int, end: int) -> Optional[Tuple[int, in
     if not containing:
         return None
     return min(containing, key=lambda span: span[1] - span[0])
+
+
+def document_has_editorial_note(raw: str) -> bool:
+    """#4037 — does the document carry a bracketed note the door recognises?
+
+    Built on the SAME scan and the SAME floor as :func:`editorial_span_for`
+    (:func:`_bracket_spans` + ``EDITORIAL_SPAN_MIN_CHARS``), never a second
+    rule: a document is said to carry an editorial note exactly when a
+    bracketed span of that length exists for the door to name. Short
+    notation (``[sic]``, ``[1]``) marks nothing, so a document whose brackets
+    are all notation keeps its prompt byte-identical.
+    """
+    return any(
+        end - start >= EDITORIAL_SPAN_MIN_CHARS for start, end in _bracket_spans(raw)
+    )
 
 
 def unit_editorial_span(
@@ -1978,6 +2165,15 @@ def first_reading_note(state: Any) -> str:
         # #3415 ask 2 — a malformed object costs its own move, never the
         # reading; what was lost is stated, not hidden.
         lines.append(f"  {malformed} objet(s) illisible(s) : geste(s) perdu(s).")
+    editorial_count = record.get("editorial_moves") or 0
+    if editorial_count:
+        # #4037 — the door's count is stated in plain French: how many lines
+        # of this reading are the editor's or translator's voice, kept as
+        # context and never as a move of the speaker.
+        lines.append(
+            f"  {editorial_count} ligne(s) relèvent d'une note de l'édition : "
+            "elles renseignent le document, le locuteur ne les tient pas."
+        )
     for lost in record.get("dropped_slots") or []:
         # #3415 ask 4 — the slot is NAMED. « 1 geste écarté » could not tell
         # the central thesis from a local claim, which is how the probe read
