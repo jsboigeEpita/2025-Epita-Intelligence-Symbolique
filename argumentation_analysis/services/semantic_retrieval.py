@@ -9,9 +9,9 @@ the central thesis the first reading named (#3415).
 
 Privacy (CLAUDE.md "Dataset Privacy Discipline", rules 1, 4, 5 and 7):
 
-- nothing decrypted is persisted: chunks, vectors and spans live in memory for
-  the duration of one phase call and are dropped with it (shape A of the
-  design note, ``docs/proposals/SEMANTIC_INDEX_REPOINT_3387.md``);
+- decrypted text and spans remain in memory; corpus vectors and keyed content
+  digests are encrypted under the gitignored evaluation results directory;
+  these derived data remain sensitive and must not be published;
 - the phase never writes document text into a tracked file or a commit; this
   module returns OFFSETS into the text the caller already holds, so the state
   records where to look, not what is there.
@@ -30,15 +30,22 @@ from __future__ import annotations
 
 from array import array
 
+import hashlib
+import hmac
 import json
 import logging
 import math
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from cryptography.fernet import Fernet, InvalidToken
 
 logger = logging.getLogger(__name__)
 
@@ -159,6 +166,14 @@ def resolve_embedding_route() -> Tuple[Optional[EmbeddingRoute], str]:
     return EmbeddingRoute(api_key, base_url.rstrip("/"), model, "provider"), ""
 
 
+class EmbeddingResponse(list):  # type: ignore[type-arg]
+    """Vectors with the model actually named by the endpoint, if any."""
+
+    def __init__(self, vectors: List[List[float]], model: str) -> None:
+        super().__init__(vectors)
+        self.model = model
+
+
 def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[float]]:
     """One ``/v1/embeddings`` call. Raises on transport or shape failure."""
     body = json.dumps({"model": route.model, "input": list(texts)}).encode("utf-8")
@@ -187,7 +202,8 @@ def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[f
         if not isinstance(vector, list) or not vector:
             raise ValueError("embeddings endpoint returned an empty vector")
         vectors.append([float(x) for x in vector])
-    return vectors
+    model = payload.get("model")
+    return EmbeddingResponse(vectors, model.strip() if isinstance(model, str) else "")
 
 
 def _retryable_embedding_error(exc: Exception) -> bool:
@@ -212,11 +228,14 @@ def embed_texts(
     longest input length in the message (#3876 ask 2).
     """
     vectors: List[List[float]] = []
+    answered_models: List[str] = []
     for start in range(0, len(texts), EMBED_BATCH_SIZE):
         batch = list(texts[start : start + EMBED_BATCH_SIZE])
         for attempt in range(4):
             try:
-                vectors.extend(_post_embeddings(route, batch))
+                response = _post_embeddings(route, batch)
+                answered_models.append(getattr(response, "model", ""))
+                vectors.extend(response)
                 break
             except Exception as exc:
                 if attempt < 3 and _retryable_embedding_error(exc):
@@ -228,7 +247,10 @@ def embed_texts(
                     f"refused (longest input {longest} chars): "
                     f"{type(exc).__name__}: {exc}"
                 ) from exc
-    return vectors
+    model = (
+        answered_models[0] if answered_models and len(set(answered_models)) == 1 else ""
+    )
+    return EmbeddingResponse(vectors, model)
 
 
 def _bounded_pieces(text: str, start: int, end: int, limit: int) -> List[Chunk]:
@@ -393,6 +415,237 @@ def read_corpus_passages(
     return passages
 
 
+# A public, fixed sentence: this probe never contains corpus text.
+CORPUS_IDENTITY_PROBE = "Hi."
+CORPUS_CACHE_DIR = (
+    Path(__file__).resolve().parents[2]
+    / "argumentation_analysis"
+    / "evaluation"
+    / "results"
+    / "corpus_embedding_cache"
+)
+
+
+def _corpus_cache_cipher(passphrase: str) -> Fernet:
+    """Use a domain-separated key from the project's established KDF."""
+    from argumentation_analysis.services.crypto_service import CryptoService
+
+    service = CryptoService(fixed_salt=b"corpus-cache-v1!")
+    key = service.derive_key_from_passphrase(passphrase)
+    if key is None:
+        raise ValueError("corpus cache key derivation failed")
+    return Fernet(key)
+
+
+class CorpusEntries(list):  # type: ignore[type-arg]
+    """In-memory entries with construction counters, retained by the holder."""
+
+    def __init__(self, values: List[CorpusEntry], stats: Dict[str, Any]) -> None:
+        super().__init__(values)
+        self.stats = stats
+
+
+def _corpus_vectors(
+    texts: Sequence[str],
+    route: EmbeddingRoute,
+    stats: Dict[str, Any],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    cache_dir: Optional[Path] = None,
+) -> List[array]:  # type: ignore[type-arg]
+    """Probe first; use only matching immutable vector-only generations."""
+    directory = cache_dir if cache_dir is not None else CORPUS_CACHE_DIR
+    secret = (os.environ.get("TEXT_CONFIG_PASSPHRASE") or "").encode("utf-8")
+    route_key = hashlib.sha256(
+        json.dumps(
+            ["encrypted-v3-float32", route.base_url, route.model, route.source]
+        ).encode("utf-8")
+    ).hexdigest()
+    stats.update(
+        build_id=uuid4().hex,
+        scope="shared_build_not_per_document",
+        probe_calls=0,
+        probe_retries=0,
+        batches_asked=0,
+        batch_calls=0,
+        batches_retried=0,
+        batches_cached=0,
+        cache_state="unprobed",
+        cache_write_error=None,
+    )
+
+    def call(batch: Sequence[str], probe: bool) -> List[List[float]]:
+        if not probe:
+            stats["batches_asked"] += 1
+        for attempt in range(4):
+            stats["probe_calls" if probe else "batch_calls"] += 1
+            try:
+                return _post_embeddings(route, batch)
+            except Exception as exc:
+                if attempt < 3 and _retryable_embedding_error(exc):
+                    stats["probe_retries" if probe else "batches_retried"] += 1
+                    sleep((2, 5, 15)[attempt])
+                    continue
+                error = EmbeddingBatchRefused(
+                    f"{'probe' if probe else 'corpus batch'} refused "
+                    f"(longest input {max((len(text) for text in batch), default=0)} chars): "
+                    f"{type(exc).__name__}: {exc}"
+                )
+                error.stats = stats  # type: ignore[attr-defined]
+                raise error from exc
+        raise AssertionError("unreachable")
+
+    def identity_error(message: str) -> EmbeddingBatchRefused:
+        error = EmbeddingBatchRefused(message)
+        error.stats = stats  # type: ignore[attr-defined]
+        return error
+
+    probe_response = call([CORPUS_IDENTITY_PROBE], True)
+    probe = probe_response[0]
+    model = getattr(probe_response, "model", "")
+    stats["answered_model"] = model
+    if not probe or not all(math.isfinite(x) for x in probe) or not any(probe):
+        raise identity_error("embedding identity probe is invalid")
+    dimension = len(probe)
+    cached: Dict[str, array] = {}  # type: ignore[type-arg]
+    stats["cache_state"] = (
+        "no_answered_model"
+        if not model
+        else "no_cache_key" if not secret else "new_generation"
+    )
+    try:
+        cipher = (
+            _corpus_cache_cipher(secret.decode("utf-8")) if model and secret else None
+        )
+    except Exception as exc:
+        raise identity_error(
+            f"corpus cache key derivation failed: {type(exc).__name__}"
+        ) from exc
+    stats["cache_read_stop"] = "end"
+    stats["segments_read"] = 0
+    if cipher is not None and directory.exists():
+        # Merge concurrent segments, but stop at an older identity generation.
+        for path in sorted(directory.glob(route_key + "-*.cache"), reverse=True):
+            try:
+                header, raw_vectors = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
+                data = json.loads(header)
+                if (
+                    data["byteorder"] != sys.byteorder
+                    or data["itemsize"] != array("f").itemsize
+                    or data["itemsize"] != 4
+                ):
+                    raise ValueError("incompatible float32 representation")
+                old_probe = data["probe"]
+                if (
+                    data["model"] != model
+                    or len(old_probe) != dimension
+                    or not all(math.isfinite(x) for x in old_probe)
+                    or _cosine(probe, old_probe) < 0.9999
+                ):
+                    stats["cache_read_stop"] = "identity_boundary"
+                    break
+                keys_in_segment = data["keys"]
+                width = dimension * data["itemsize"]
+                if (
+                    not isinstance(keys_in_segment, list)
+                    or any(not isinstance(key, str) for key in keys_in_segment)
+                    or len(raw_vectors) != len(keys_in_segment) * width
+                ):
+                    raise ValueError("invalid cached vector layout")
+                segment_vectors = {}
+                for index, key in enumerate(keys_in_segment):
+                    vector = array("f")
+                    vector.frombytes(raw_vectors[index * width : (index + 1) * width])
+                    if not all(math.isfinite(x) for x in vector):
+                        raise ValueError("invalid cached vector")
+                    segment_vectors[key] = vector
+                for key, vector in segment_vectors.items():
+                    cached.setdefault(key, vector)
+                stats["cache_state"] = "reused"
+                stats["segments_read"] += 1
+            except (OSError, InvalidToken, ValueError, TypeError, KeyError):
+                stats["cache_read_stop"] = "unreadable_segment"
+                break  # An unreadable segment might hide an identity boundary.
+    keys = [
+        hmac.new(secret, text.encode("utf-8"), hashlib.sha256).hexdigest()
+        for text in texts
+    ]
+    result: List[array] = []  # type: ignore[type-arg]
+    added: Dict[str, array] = {}  # type: ignore[type-arg]
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        batch_texts = texts[start : start + EMBED_BATCH_SIZE]
+        batch_keys = keys[start : start + EMBED_BATCH_SIZE]
+        missing = [
+            (key, text)
+            for key, text in zip(batch_keys, batch_texts)
+            if key not in cached and key not in added
+        ]
+        if not missing:
+            stats["batches_cached"] += 1
+        else:
+            response = call([text for _, text in missing], False)
+            answered = getattr(response, "model", "")
+            if model and answered != model:
+                raise identity_error(
+                    "embedding model changed or disappeared during corpus build"
+                )
+            if any(
+                len(v) != dimension or not all(math.isfinite(x) for x in v)
+                for v in response
+            ):
+                raise identity_error(
+                    "embedding dimension or values changed during corpus build"
+                )
+            try:
+                delta = {
+                    key: array("f", vector)
+                    for (key, _), vector in zip(missing, response)
+                }
+            except OverflowError as exc:
+                raise identity_error("embedding values exceed float32 range") from exc
+            if any(not all(math.isfinite(x) for x in v) for v in delta.values()):
+                raise identity_error("embedding values exceed float32 range")
+            added.update(delta)
+            if cipher is not None and stats["cache_write_error"] is None:
+                destination = (
+                    directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.cache"
+                )
+                temporary = destination.with_suffix(".pending")
+                created = False
+                try:
+                    directory.mkdir(parents=True, exist_ok=True)
+                    header = json.dumps(
+                        {
+                            "model": model,
+                            "probe": probe,
+                            "keys": list(delta),
+                            "byteorder": sys.byteorder,
+                            "itemsize": array("f").itemsize,
+                        }
+                    ).encode("utf-8")
+                    if array("f").itemsize != 4:
+                        raise OSError("float32 representation unavailable")
+                    payload = (
+                        header + b"\n" + b"".join(v.tobytes() for v in delta.values())
+                    )
+                    encrypted = cipher.encrypt(payload)
+                    with temporary.open("xb") as handle:
+                        created = True
+                        handle.write(encrypted)
+                    os.rename(temporary, destination)
+                except OSError as exc:
+                    stats["cache_write_error"] = type(exc).__name__
+                    if created:
+                        try:
+                            temporary.unlink(missing_ok=True)
+                        except OSError:
+                            logger.warning(
+                                "Could not remove incomplete corpus cache segment"
+                            )
+        result.extend((cached if key in cached else added)[key] for key in batch_keys)
+    return result
+
+
 def build_corpus_kb(
     definitions: Sequence[Dict[str, Any]],
     route: EmbeddingRoute,
@@ -419,12 +672,13 @@ def build_corpus_kb(
             pending.append((doc_id, chunk.start, chunk.end, chunk.text))
     if not pending:
         return [], "no corpus document yielded a chunk"
-    vectors = embed_texts([text for _, _, _, text in pending], route)
+    stats: Dict[str, Any] = {}
+    vectors = _corpus_vectors([text for _, _, _, text in pending], route, stats)
     entries = [
-        CorpusEntry(doc_id=doc_id, start=start, end=end, vector=array("f", vector))
+        CorpusEntry(doc_id=doc_id, start=start, end=end, vector=vector)
         for (doc_id, start, end, _), vector in zip(pending, vectors)
     ]
-    return entries, ""
+    return CorpusEntries(entries, stats), ""
 
 
 def query_corpus_for_claim(
@@ -433,6 +687,7 @@ def query_corpus_for_claim(
     route: EmbeddingRoute,
     threshold: float = CORPUS_MATCH_THRESHOLD,
     top_k: int = DEFAULT_TOP_K,
+    expected_model: str = "",
 ) -> Dict[str, Any]:
     """Rank the corpus KB against the claim — cosine, v1's own solver (ask 5).
 
@@ -451,7 +706,12 @@ def query_corpus_for_claim(
             "ranked": 0,
             "reason": "the corpus KB is empty",
         }
-    query_vector = embed_texts([claim], route)[0]
+    response = embed_texts([claim], route)
+    if expected_model and getattr(response, "model", "") != expected_model:
+        raise ValueError("embedding model changed or disappeared before corpus query")
+    query_vector = response[0]
+    if any(len(entry.vector) != len(query_vector) for entry in kb):
+        raise ValueError("embedding dimension changed before corpus query")
     scored = sorted(
         (
             (_cosine(entry.vector, query_vector), index)
