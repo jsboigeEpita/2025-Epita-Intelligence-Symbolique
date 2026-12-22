@@ -1299,6 +1299,7 @@ def jtms_support_selection(
     n: int,
     supports: Sequence[Tuple[str, str]],
     arm: str = FORMAL_PRIORITY_OFF,
+    actionable_targets: Optional[Set[str]] = None,
 ) -> Tuple[SelectionResult, Dict[str, int]]:
     """Seat whole recorded support pairs first, then targets and baseline picks.
 
@@ -1319,11 +1320,12 @@ def jtms_support_selection(
         if len(chosen) + len(missing) <= max(0, n):
             chosen.update((uid, by_id[uid]) for uid in missing)
     targets = speaker_target_unit_ids(state, units)
-    for unit in list(units) + list(baseline.selected):
-        if len(chosen) >= n:
-            break
-        if unit.unit_id in targets:
-            chosen.setdefault(unit.unit_id, unit)
+    for priority_ids in (actionable_targets or set(), targets):
+        for unit in units:
+            if len(chosen) >= n:
+                break
+            if unit.unit_id in priority_ids:
+                chosen.setdefault(unit.unit_id, unit)
     for unit in baseline.selected:
         if len(chosen) >= n:
             break

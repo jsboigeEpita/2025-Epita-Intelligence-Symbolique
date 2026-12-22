@@ -154,6 +154,39 @@ async def test_stateless_fallback_prioritizes_speaker_target_after_support():
     assert not any(name.startswith("arg_36:") for name in names)
 
 
+async def test_actionable_target_wins_last_fallback_seat():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
+    fallacies = [{"target_argument_id": "arg_38", "move_author": "speaker"}]
+    fallacies.extend([{"confidence": None}] * 5)
+    fallacies.append({"target_argument_id": "arg_29", "move_author": "speaker"})
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "supports": [[f"arg_{i}", f"arg_{i + 1}"] for i in range(28)],
+            "phase_hierarchical_fallacy_output": {"fallacies": fallacies},
+        },
+    )
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("arg_38:")
+    )
+    assert target["valid"] is False
+    assert not any(name.startswith("arg_29:") for name in result["beliefs"])
+
+
+def test_actionable_targets_precede_other_flagged_units():
+    from types import SimpleNamespace
+
+    units = [SelectableUnit(f"arg_{i}", f"synthetic {i}") for i in range(5)]
+    state = SimpleNamespace(identified_fallacies={"f": {"target_argument_id": "arg_2"}})
+    result, _ = jtms_support_selection(
+        state, units, 3, [("arg_0", "arg_1")], actionable_targets={"arg_4"}
+    )
+    assert {u.unit_id for u in result.selected} == {"arg_0", "arg_1", "arg_4"}
+
+
 def test_shared_endpoint_and_unpositioned_are_seated():
     units = [SelectableUnit(f"arg_{i}", "synthetic") for i in range(5)]
     result, counts = jtms_support_selection(

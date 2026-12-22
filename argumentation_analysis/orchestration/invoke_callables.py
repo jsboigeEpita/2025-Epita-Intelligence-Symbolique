@@ -4169,6 +4169,19 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         fallacy_output.get("fallacies", []) if isinstance(fallacy_output, dict) else []
     )
 
+    # The same bounded phase head determines both seating priority and execution.
+    from argumentation_analysis.core.fallacy_attribution import is_speaker_move
+
+    _jtms_fallacy_head = detected_fallacies[:6]
+    _actionable_targets = {
+        str(f.get("target_argument_id") or f.get("target_argument"))
+        for f in _jtms_fallacy_head
+        if isinstance(f, dict)
+        and is_speaker_move(f)
+        and f.get("confidence", f.get("severity", 0.7)) is not None
+        and isinstance(f.get("target_argument_id") or f.get("target_argument"), str)
+    }
+
     # Counter-arguments
     counter_output = context.get("phase_counter_output", {})
     counter_args = (
@@ -4234,7 +4247,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         )
         if _has_eligible_support:
             _jtms_selection, _support_seats = jtms_support_selection(
-                _jtms_state, _jtms_units, 30, _support_pairs, _jtms_arm
+                _jtms_state,
+                _jtms_units,
+                30,
+                _support_pairs,
+                _jtms_arm,
+                _actionable_targets,
             )
         else:
             _jtms_selection = formal_lens_selection(
@@ -4291,8 +4309,6 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             if s != t and s in all_ids and t in all_ids
         ]
         if eligible:
-            from argumentation_analysis.core.fallacy_attribution import is_speaker_move
-
             chosen_ids: Set[str] = set()
             for source, target in eligible:
                 missing = {source, target} - chosen_ids
@@ -4303,11 +4319,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 for f in detected_fallacies
                 if isinstance(f, dict) and is_speaker_move(f)
             }
-            for uid, _ in fallback_units:
-                if len(chosen_ids) >= 30:
-                    break
-                if uid in targets:
-                    chosen_ids.add(uid)
+            for priority_ids in (_actionable_targets & all_ids, targets):
+                for uid, _ in fallback_units:
+                    if len(chosen_ids) >= 30:
+                        break
+                    if uid in priority_ids:
+                        chosen_ids.add(uid)
             for uid, _ in fallback_units:
                 if len(chosen_ids) >= 30:
                     break
@@ -4439,7 +4456,6 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
 
     # ── Step 4: Fallacies → retract undermined beliefs + propagation ─
     fallacy_beliefs = []
-    _jtms_fallacy_head = detected_fallacies[:6]
     _jtms_fallacies_total = len(detected_fallacies)
     # #3917 — the ranks, in the PHASE's own list, of the head entries this
     # step turned into beliefs. ``detected_fallacies`` is the phase output's
