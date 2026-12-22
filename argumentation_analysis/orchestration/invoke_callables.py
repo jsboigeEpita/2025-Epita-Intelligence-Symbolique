@@ -99,9 +99,13 @@ from argumentation_analysis.orchestration.selection import (
     FORMAL_PRIORITY_EVERY_TARGET,
     FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_OFF,
+    FORMAL_PRIORITY_PILLARS,
     formal_lens_selection,
+    formal_pillar_record,
     merged_population_units,
     named_move_residue,
+    pillar_record_for_selection,
+    pillar_seat_selection,
     rests_on_unit_ids,
     select_for_budget,
     state_text_length,
@@ -4196,12 +4200,13 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # default) it makes the call this site always made; armed, the units
         # the speaker's own sophismes target take seats first, at the same
         # budget of 10.
-        _jtms_selection = formal_lens_selection(
-            _jtms_state,
-            _jtms_units,
-            10,
-            getattr(_jtms_state, "formal_priority_armed", "") or "",
-        )
+        # #4064 — ``pillars`` seats claims in the 40-unit AF frame only (the
+        # paid trial moved no other population): under it this 10-seat
+        # population keeps the unarmed selection.
+        _jtms_arm = getattr(_jtms_state, "formal_priority_armed", "") or ""
+        if _jtms_arm == FORMAL_PRIORITY_PILLARS:
+            _jtms_arm = FORMAL_PRIORITY_OFF
+        _jtms_selection = formal_lens_selection(_jtms_state, _jtms_units, 10, _jtms_arm)
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
         # selection index: a stratified pick reorders units, so arg_{i+1}
@@ -7600,12 +7605,18 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
         # #3903 — the selection goes through the formal lenses' one seam:
         # armed, the speaker's targets among the FRAME's units take the
         # seats first. Still drawn from the frame, so still join-safe.
+        # #4064 — ``pillars`` seats claims in the 40-unit frame only (the
+        # paid trial moved no other population): under it these four seats
+        # keep the unarmed selection, drawn from the frame the arm built.
         _aspic_state = context.get("_state_object")
         _aspic_frame_units = [
             u
             for u in merged_population_units(_aspic_state)
             if str(u.unit_id) in set(arguments)
         ]
+        _aspic_arm = getattr(_aspic_state, "formal_priority_armed", "") or ""
+        if _aspic_arm == FORMAL_PRIORITY_PILLARS:
+            _aspic_arm = FORMAL_PRIORITY_OFF
         _aspic_selection = None
         if (
             _aspic_state is not None
@@ -7616,7 +7627,7 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
                 _aspic_state,
                 _aspic_frame_units,
                 4,
-                getattr(_aspic_state, "formal_priority_armed", "") or "",
+                _aspic_arm,
             )
             _aspic_targets = [str(u.unit_id) for u in _aspic_selection.selected]
             _aspic_state.record_analysis_coverage(
@@ -11383,6 +11394,7 @@ _FORMAL_PRIORITY_ARMS_BY_VALUE = {
     "half": FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_EVERY_TARGET: FORMAL_PRIORITY_EVERY_TARGET,
     "every": FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_PILLARS: FORMAL_PRIORITY_PILLARS,
 }
 
 
@@ -15019,18 +15031,21 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
     the frame holds every unit, so every target is in it whatever the arm
     — the insertion-order branch does not change.
     """
+    record: Optional[Dict[str, Any]] = None
     if len(units) <= _AF_FRAME_NODE_BUDGET:
+        # #4064 — at or under the budget the frame is insertion order whatever
+        # the arm; only the record differs: it names the claims' units, which
+        # here are all in the frame by construction.
+        if getattr(state, "formal_priority_armed", "") == FORMAL_PRIORITY_PILLARS:
+            record = pillar_record_for_selection(
+                formal_pillar_record(state, units), units
+            )
         kept = list(units)
         bands_covered, bands_total, span, stretch = coverage_figure(
             kept, state_text_length(state)
         )
     else:
-        result = formal_lens_selection(
-            state,
-            units,
-            _AF_FRAME_NODE_BUDGET,
-            getattr(state, "formal_priority_armed", "") or "",
-        )
+        result, record = pillar_seat_selection(state, units, _AF_FRAME_NODE_BUDGET)
         kept = list(result.selected)
         bands_covered = result.bands_covered
         bands_total = result.bands_total
@@ -15046,6 +15061,7 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
             span=span,
             largest_uncovered_stretch=stretch,
             unit_ids=[str(u.unit_id) for u in kept],
+            extra_fields=record,
         )
     return [(str(u.unit_id), str(u.text)) for u in kept]
 
