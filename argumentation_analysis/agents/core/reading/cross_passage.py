@@ -16,29 +16,37 @@ first reading named (#3442), each kept with its OWN verified quote and
 offset — the document's characters, never a paraphrase (#3389's citation
 rule, already applied by the first reading).
 
-**The lens decides; a prompt never does.** Every translation batch is ONE
-call on a FREE vocabulary (#2960's lesson: two independently translated
+**The lens decides; a prompt never does.** The translation is ONE call per
+document on ONE vocabulary (#2960's lesson: two independently translated
 passages name their atoms independently, so their union is trivially SAT —
 nothing is ever located — or UNSAT by a name collision — a fabricated
-contradiction). A positioned pair is decided on that ONE call's per-entry
-formulas, so a pair's UNSAT is a statement about its two passages. The
-pair search runs only when a batch theory is UNSAT, and only to LOCATE its
-core: the farthest pair whose union is UNSAT while each member is SAT on
-its own. A slot that contradicts itself alone is a single-passage case,
-named as such — never printed as a pair. Every batch carries the thesis,
-so no pair ever spans two calls; pairs that would are counted, never
-guessed.
+contradiction). #4062 measured what that rule still could not see: a theory
+of unrelated names is always satisfiable, so the solver had nothing to
+decide. The request therefore also asks for the **links**: the implications
+between the names that hold by the meaning of the words alone, in any text
+and at any time. A fact of the world never belongs there. The links join
+every theory the solver decides.
 
-* ``status="inconsistent"`` — a batch theory is UNSAT: the render gets the
-  located pair (two slots, each with its quote and its offset) when the
-  core is two passages, or the named single-passage case / the theory's
-  verdict when no located pair carries it. Only a solver verdict writes
-  this.
-* ``status="checked"`` — every batch theory is SAT: the honest « no
-  inconsistency established » of the control document, never « the document
-  is consistent » (a SAT theory of free propositions is the common case).
-* ``status="undecided"`` — the reasoner answered None (degraded, JVM down,
-  unparseable theory): an absence (#1941), stated, never a False.
+**A passage is decided alone before any pair is.** Each passage, WITH the
+links, is satisfiable on its own before it may oppose another: a passage
+unsatisfiable alone is a translation failure — set aside, counted
+(``solo_unsat``), never a finding, never one side of a pair. Then every
+pair of two usable passages is decided, WITH the links: a pair counts when
+each member is satisfiable alone and the two together are not. Every such
+pair is recorded, not only the farthest of a batch.
+
+* ``status="inconsistent"`` — at least one located pair: two slots, each
+  with its quote and its offset. Only a solver verdict writes this.
+* ``status="checked"`` — every candidate pair of two usable passages was
+  decided and none contradicts. A passage left out of the call, a missing
+  formula, a cut answer, a silent reasoner, an unsatisfiable links set:
+  any of them leaves a pair undecided, and the status is ``undecided``
+  instead — a gap never reads as a result (#4062). The counts say which
+  gap it was; the NOTE says nothing at all on ``checked`` (a zero that
+  means nothing must not reassure the writer).
+* ``status="undecided"`` — at least one pair could not be decided, or the
+  links set is unsatisfiable by itself. The named absence (#1941), never
+  a False.
 * ``status="unreachable"`` — no reading, no quote, no translation, no LLM:
   the check was not reached, and the render says exactly which part failed.
 
@@ -62,9 +70,13 @@ logger = logging.getLogger("CrossPassageConsistency")
 #: The slots that carry the thesis — the KB's population, in reading order.
 CROSS_PASSAGE_SLOTS: Tuple[str, ...] = ("thesis", "mechanism", "pillar")
 
-#: How many quoted slots one translation batch may carry. Every batch holds
-#: the thesis plus up to this many minus one others: declared, not tuned.
-CROSS_PASSAGE_BATCH_CAP = 6
+#: #4062 — how many quoted slots the ONE translation call of a document may
+#: carry. The trial went up to 12 whole passages in one call; 12 is the
+#: declared bound, not a tuned one. A document with more quoted carriers
+#: than this keeps the thesis first and the rest in document order, and the
+#: record says how many were left out (``passages_left_out``): their pairs
+#: are undecided, never absent.
+CROSS_PASSAGE_CALL_CAP = 12
 
 #: The per-slot quotes the solver keeps, verbatim, never re-anchored here.
 #: A slot with no quote carries no evidence: it is counted, not translated.
@@ -81,7 +93,14 @@ _TRANSLATION_RULES = (
     "- Each passage is translated on its own: keep its explicit claims and "
     "its negations. Do NOT add anything the passage does not say, do NOT "
     "resolve any contradiction you notice — the solver decides that.\n"
-    "- Do not invent relations between passages that they do not state.\n"
+    # #4062 — the measured wording, word for word: 54 of 54 planted
+    # contradictions found, against 2 of 54 without this rule.
+    '- Then add one more key, "links": a list of implications between the '
+    "names you used, that hold by the meaning of the words alone, in any "
+    "text and at any time (for example: delayed_three_payments => "
+    "delayed_a_payment; all_factories_open => !two_factories_closed). Leave "
+    "out every implication that needs a fact, a date, an assumption or the "
+    "speaker's intention to be true. An empty list is a good answer.\n"
 )
 
 
@@ -128,8 +147,9 @@ def _slot_entries(state: Any) -> List[Dict[str, Any]]:
 
 
 def _translation_prompt(batch: Sequence[Dict[str, Any]]) -> str:
-    """One call, one theory: the batch's propositions mean the same thing
-    on both sides of a contradiction — the whole point of the check."""
+    """One call, one theory: the passages' propositions mean the same thing
+    on both sides of a contradiction, and the links name what the words
+    themselves imply — the whole point of the check (#4062)."""
     passages = "\n\n".join(
         f"Passage {entry['id']}:\n{entry['quote']}" for entry in batch
     )
@@ -153,8 +173,8 @@ def _positioned_pairs(
 
     A pair whose member has no position is not a finding a reader can
     locate: the report needs both quotes AND both positions, so the check
-    only decides pairs the render could name. The unpositioned entries stay
-    in the batch theory (their claims still count against the batch).
+    only decides pairs the render could name. An unpositioned entry still
+    travels in the document's call; it can never be one side of a pair.
     """
     positioned = [e for e in entries if e["offset"] is not None and e["quote"]]
     pairs = [
@@ -164,6 +184,26 @@ def _positioned_pairs(
     ]
     pairs.sort(key=lambda item: item[2], reverse=True)
     return pairs
+
+
+def _select_call_entries(
+    quoted: Sequence[Dict[str, Any]],
+) -> Tuple[List[Dict[str, Any]], int]:
+    """The passages the ONE call carries, and how many were left out.
+
+    #4062 — the thesis is kept first, the rest in document order. A
+    document with more quoted carriers than :data:`CROSS_PASSAGE_CALL_CAP`
+    sends the first of them and says how many were left out: those passages
+    were never opposed, so their pairs are undecided — counted, never read
+    as "no contradiction".
+    """
+    if not quoted:
+        return [], 0
+    ordered = sorted(quoted, key=lambda e: int(e["id"][1:]))
+    anchor = next((e for e in ordered if e["slot"] == "thesis"), ordered[0])
+    others = [e for e in ordered if e["id"] != anchor["id"]]
+    selected = [anchor] + others[: max(0, CROSS_PASSAGE_CALL_CAP - 1)]
+    return selected, len(ordered) - len(selected)
 
 
 def _finding(
@@ -199,52 +239,17 @@ async def _decide(bridge: Any, formulas: Sequence[str]) -> Optional[bool]:
     return verdict if isinstance(verdict, bool) else None
 
 
-def _plan_batches(
-    quoted: Sequence[Dict[str, Any]],
-) -> List[List[Dict[str, Any]]]:
-    """The thesis-anchored translation lots (#2960).
+def _cut_reply(llm_callable: Any) -> bool:
+    """The call's OWN finish reason says the answer stopped at the token cap.
 
-    Every lot carries the thesis (or the first quoted slot when no thesis is
-    quoted), so no pair ever spans two calls and every quoted slot joins
-    exactly one lot beside it. The plan is a pure function of the quoted
-    carriers, so an instrument can re-derive it without calling a model.
+    #4062 — a cut answer is not a result: its last passage may be missing,
+    and the missing must never read as "no contradiction". The signal rides
+    the same channel as the first reading's (#3658 item 36d): the production
+    persona callable records the SDK envelope's ``finish_reason``, a test
+    double exposes ``last_finish_reason`` directly. Never an inference from
+    the answer's length or from the token count.
     """
-    if not quoted:
-        return []
-    anchor = next((e for e in quoted if e["slot"] == "thesis"), quoted[0])
-    others = [e for e in quoted if e is not anchor]
-    stride = CROSS_PASSAGE_BATCH_CAP - 1
-    return [
-        [anchor] + others[i : i + stride] for i in range(0, len(others), stride)
-    ] or [[anchor]]
-
-
-def _cross_batch_not_decided(
-    quoted: Sequence[Dict[str, Any]],
-    batches: Sequence[Sequence[Dict[str, Any]]],
-) -> int:
-    """How many positioned pairs the plan splits across two lots.
-
-    One vocabulary per call is the whole point (#2960): a pair spanning two
-    batches was never decided, and the record says how many. The anchor
-    shares every lot, so its pairs are never cross-batch.
-    """
-    if not quoted or not batches:
-        return 0
-    anchor = batches[0][0]
-    batch_index = {
-        entry["id"]: index
-        for index, batch in enumerate(batches)
-        for entry in batch
-        if entry is not anchor
-    }
-    return sum(
-        1
-        for left, right, _gap in _positioned_pairs(quoted)
-        if left is not anchor
-        and right is not anchor
-        and batch_index.get(left["id"]) != batch_index.get(right["id"])
-    )
+    return getattr(llm_callable, "last_finish_reason", None) == "length"
 
 
 async def build_cross_passage_consistency(
@@ -259,13 +264,14 @@ async def build_cross_passage_consistency(
     extraction window. ``bridge`` is injectable for the offline witness;
     production leaves it None and the wired bridge is built here.
 
-    One vocabulary per batch (#2960): every batch is ONE translation call,
-    and a positioned pair is decided on that call's OWN per-entry formulas.
-    The pair search runs only when a batch theory is UNSAT — a pair subset
-    of a SAT theory is SAT — and only to locate the core: the farthest pair
-    whose union is UNSAT while each member alone is SAT. A slot that is
-    UNSAT on its own is named as a single-passage case, never one side of a
-    pair. Every batch carries the thesis; a pair never spans two batches.
+    ONE call per document (#4062): the whole quoted carrier set, up to
+    :data:`CROSS_PASSAGE_CALL_CAP`, in one vocabulary, plus the ``links``
+    the words themselves imply. The links are decided ALONE first; each
+    passage is decided alone WITH the links; then every pair of two usable
+    passages is decided WITH the links. A passage unsatisfiable alone is a
+    translation failure, counted and set aside — never a finding. A pair
+    that could not be decided is counted, and one such pair is enough to
+    keep the record off ``checked``: a gap never reads as a result.
     """
     payload: Dict[str, Any] = {
         "status": "unreachable",
@@ -275,13 +281,40 @@ async def build_cross_passage_consistency(
         "unquoted_slots": [],
         "pairs_decided": 0,
         "findings": [],
-        "single_passage_unsat": [],
-        "cross_batch_pairs_not_decided": 0,
-        "batches": 0,
+        # #4062 — a passage unsatisfiable alone (with the links) is a
+        # translation failure: its id is set aside, COUNTED here, never a
+        # finding and never one side of a pair. The former
+        # ``single_passage_unsat`` field made it a contradiction; this one
+        # only says which passages could not be used.
+        "solo_unsat": [],
+        # How many positioned pairs could not be decided at all — a missing
+        # formula, a cut answer, a silent reasoner, a passage set aside or
+        # left out of the call. ``checked`` requires 0 here.
+        "pairs_not_decided": 0,
+        # #4062 — a document with more quoted carriers than one call takes:
+        # how many were left out. Their pairs are in ``pairs_not_decided``.
+        "passages_left_out": 0,
+        # How many links the model named, and whether they are satisfiable
+        # by themselves. An unsatisfiable links set is set aside and the
+        # check reads ``undecided`` (never a pair verdict built on it).
+        "links_count": 0,
+        "links_satisfiable": None,
+        # #4062 relecture — the rule asks for a "links" key in EVERY answer.
+        # Its absence, a null, a wrong type, a dict, a non-empty list with
+        # any unreadable entry (a null, a number, a blank string) is a
+        # translation gap, never the explicit empty list the rule calls a
+        # good answer: no pair verdict rests on such a reply, and the record
+        # says so (``undecided``, with every candidate pair counted not
+        # decided) instead of ``checked``. Only an explicit ``[]`` or a
+        # list of non-empty strings is legible.
+        "links_legible": None,
+        # The reply was cut at the token limit: counted, never read as "no
+        # contradiction" (#3658 item 36d's channel, #4062's rule).
+        "reply_cut": 0,
         # #3488 item 113 — the pairs the check had in front of it. Written
         # before the first early return: a check that never ran still says
-        # what there was to oppose, so ``checked`` with no pair does not
-        # read like ``checked`` with pairs and no inconsistency.
+        # what there was to oppose. #4062: it is also the count that
+        # ``pairs_decided`` must reach for the record to read ``checked``.
         "candidate_pairs": 0,
         "basis": "cross_passage_consistency",
     }
@@ -299,13 +332,15 @@ async def build_cross_passage_consistency(
 
     if llm_callable is None:
         payload["reason"] = "no_llm_translation_route"
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
         return payload
 
-    # Thesis-anchored batches: every batch carries the thesis (or the first
-    # quoted slot when no thesis is quoted), so no pair ever spans two
-    # calls, and every quoted slot joins exactly one batch beside it.
-    batches = _plan_batches(quoted)
-    payload["batches"] = len(batches)
+    # One call per document: the pairs the plan leaves undecided are only
+    # those whose passage was left OUT of that call, and the record counts
+    # them instead of reading them as "no contradiction".
+    selected, left_out = _select_call_entries(quoted)
+    payload["passages_left_out"] = left_out
+    omitted_ids = {e["id"] for e in quoted} - {e["id"] for e in selected}
 
     if bridge is None:
         from argumentation_analysis.agents.core.logic.tweety_bridge import (
@@ -314,98 +349,142 @@ async def build_cross_passage_consistency(
 
         bridge = TweetyBridge()
 
+    try:
+        answer = await llm_callable(_translation_prompt(selected))
+    except Exception as exc:
+        # A transport error decides nothing: with pairs in front of it the
+        # record cannot publish zero pairs undecided — every candidate is.
+        payload["reason"] = f"translation_failed: {type(exc).__name__}"
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
+        return payload
+    if _cut_reply(llm_callable):
+        # #4062 — the reply stopped at the token limit: its last passage is
+        # missing, so no pair of it is decided. Counted, named, never read
+        # as "no contradiction" (neither ``checked`` nor a finding).
+        payload["reply_cut"] = 1
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
+        payload["reason"] = "translation_cut_at_token_limit"
+        return payload
+    parsed = _parse_json_object(answer)
+    formulas_by_id: Dict[str, List[str]] = {}
+    for entry in selected:
+        raw = parsed.get(entry["id"])
+        if isinstance(raw, list) and raw:
+            entry_formulas = [str(f).strip() for f in raw if str(f).strip()]
+            if entry_formulas:
+                formulas_by_id[entry["id"]] = entry_formulas
+                continue
+        # A missing passage is COUNTED, never read as "no contradiction":
+        # it stays out of every pair, and its pairs are undecided below.
+        payload["dropped_formulas"] += 1
+    raw_links = parsed.get("links")
+    if isinstance(raw_links, list):
+        links = [f.strip() for f in raw_links if isinstance(f, str) and f.strip()]
+        # The rule's good answer is the EXPLICIT empty list, or a list whose
+        # EVERY entry is a non-empty string. One unreadable entry in a
+        # non-empty list (a null, a number, a blank string) means part of
+        # the translation is missing: the readable links alone would still
+        # drop what the model tried to say, so no verdict rests on it.
+        links_legible = not raw_links or len(links) == len(raw_links)
+    else:
+        links = []
+        links_legible = False
+    payload["links_count"] = len(links)
+    payload["links_legible"] = links_legible
+
+    if not formulas_by_id:
+        payload["reason"] = "translation_produced_no_formula"
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
+        return payload
+
+    if not links_legible:
+        # No pair may rest on a links field the translation did not state:
+        # deciding every formula SAT against [] would read an unreadable
+        # reply as "no contradiction". Counted, named, never ``checked``.
+        payload["status"] = "undecided"
+        payload["reason"] = "links_field_unreadable"
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
+        return payload
+
+    # The links join every theory the solver decides — but only once they
+    # are themselves satisfiable: an unsatisfiable links set would make
+    # every theory UNSAT, so it is set aside and the check is undecided.
+    links_sat: Optional[bool] = True
+    if links:
+        links_sat = await _decide(bridge, links)
+    payload["links_satisfiable"] = links_sat
+    if links_sat is not True:
+        payload["pairs_not_decided"] = payload["candidate_pairs"]
+        payload["status"] = "undecided"
+        payload["reason"] = (
+            "links_unsatisfiable" if links_sat is False else "links_not_decided"
+        )
+        return payload
+    # The formulas the solver received: the translation's own — one entry
+    # per passage plus the links. A pair theory repeats its two passages'
+    # formulas, so it is not added here (the pair count is
+    # ``pairs_decided``).
+    payload["checked"] = sum(len(f) for f in formulas_by_id.values()) + len(links)
+
+    # Each passage, WITH the links, on its own: a passage that contradicts
+    # itself alone is a translation failure, set aside and counted — never
+    # a finding, never one side of a pair (#4062 point 3).
+    solo_verdicts: Dict[str, Optional[bool]] = {}
+    for entry in selected:
+        formulas = formulas_by_id.get(entry["id"])
+        if not formulas:
+            continue
+        verdict = await _decide(bridge, formulas + links)
+        solo_verdicts[entry["id"]] = verdict
+        if verdict is False:
+            payload["solo_unsat"].append(entry["id"])
+
+    # Every pair of two usable passages, WITH the links — not only the
+    # farthest of a batch: a contradiction the check located is recorded
+    # wherever it sits (#4062 point 4).
     findings: List[Dict[str, Any]] = []
     decided_pairs = 0
-    saw_unsat = False
-    saw_undecided = False
-    for batch in batches:
-        try:
-            answer = await llm_callable(_translation_prompt(batch))
-        except Exception as exc:
-            payload["reason"] = f"translation_failed: {type(exc).__name__}"
-            return payload
-        parsed = _parse_json_object(answer)
-        formulas_by_id: Dict[str, List[str]] = {}
-        batch_formulas: List[str] = []
-        for entry in batch:
-            raw = parsed.get(entry["id"])
-            if isinstance(raw, list) and raw:
-                entry_formulas = [str(f).strip() for f in raw if str(f).strip()]
-                if entry_formulas:
-                    formulas_by_id[entry["id"]] = entry_formulas
-                    batch_formulas.extend(entry_formulas)
-                    continue
-            payload["dropped_formulas"] += 1
-        if not batch_formulas:
-            payload["reason"] = "translation_produced_no_formula"
-            return payload
-
-        # One verdict over the whole batch: its formulas share one
-        # vocabulary, so an UNSAT is a statement about the passages, never
-        # about two translations' name collisions.
-        verdict = await _decide(bridge, batch_formulas)
-        payload["checked"] += len(batch_formulas)
+    undecided_pairs = 0
+    reasoner_silent = any(v is None for v in solo_verdicts.values())
+    undecidable = {
+        entry["id"] for entry in selected if solo_verdicts.get(entry["id"]) is not True
+    }
+    for left, right, _gap in _positioned_pairs(quoted):
+        if left["id"] in omitted_ids or right["id"] in omitted_ids:
+            # Left out of the one call: never opposed, so never a result.
+            undecided_pairs += 1
+            continue
+        if left["id"] in undecidable or right["id"] in undecidable:
+            undecided_pairs += 1
+            continue
+        left_formulas = formulas_by_id[left["id"]]
+        right_formulas = formulas_by_id[right["id"]]
+        verdict = await _decide(bridge, left_formulas + right_formulas + links)
         if verdict is None:
-            saw_undecided = True
+            reasoner_silent = True
+            undecided_pairs += 1
             continue
-        if verdict is True:
-            # A pair subset of a SAT theory is SAT: the search runs only
-            # when the theory is UNSAT, and only to LOCATE its core.
-            continue
-
-        saw_unsat = True
-        # A slot whose own formulas are UNSAT contradicts ITSELF: that is a
-        # single-passage case, named here, never one side of a pair.
-        solo_verdicts = {}
-        for entry in batch:
-            # Distinct name from the translation loop's ``entry_formulas``:
-            # this one may be absent (a dropped translation), that one is a
-            # non-empty list by construction.
-            solo_formulas = formulas_by_id.get(entry["id"])
-            if not solo_formulas:
-                continue
-            solo_verdicts[entry["id"]] = await _decide(bridge, solo_formulas)
-            if solo_verdicts[entry["id"]] is False:
-                if entry["id"] not in payload["single_passage_unsat"]:
-                    payload["single_passage_unsat"].append(entry["id"])
-        for left, right, _gap in _positioned_pairs(batch):
-            if (
-                solo_verdicts.get(left["id"]) is not True
-                or solo_verdicts.get(right["id"]) is not True
-            ):
-                continue
-            left_formulas = formulas_by_id.get(left["id"])
-            right_formulas = formulas_by_id.get(right["id"])
-            if not left_formulas or not right_formulas:
-                continue
-            decided_pairs += 1
-            if await _decide(bridge, left_formulas + right_formulas) is False:
-                findings.append(_finding(left, right, origin="positioned_pair"))
-                break  # farthest first: one located core per batch
-
-    # Pairs spanning two batches were never decided — one vocabulary per
-    # call is the whole point (#2960). Counted, named, never guessed.
-    payload["cross_batch_pairs_not_decided"] = _cross_batch_not_decided(quoted, batches)
+        decided_pairs += 1
+        if verdict is False:
+            findings.append(_finding(left, right, origin="positioned_pair"))
 
     payload["pairs_decided"] = decided_pairs
+    payload["pairs_not_decided"] = undecided_pairs
     payload["findings"] = findings
-    if findings or saw_unsat:
+    if findings:
         payload["status"] = "inconsistent"
-        if not findings:
-            if payload["single_passage_unsat"]:
-                payload["reason"] = (
-                    "unsat_theory_including_single_passage: "
-                    + ",".join(payload["single_passage_unsat"])
-                )
-            else:
-                # The theory is UNSAT but no POSITIONED pair decides it: the
-                # render names the theory's verdict with no located pair —
-                # the honest absence of a citation, never a fabricated one
-                # (#1941).
-                payload["reason"] = "unsat_theory_without_a_decided_positioned_pair"
-    elif saw_undecided:
+    elif undecided_pairs:
+        # #4062 — ``checked`` means every pair with two usable passages was
+        # decided and none contradicts. One undecided pair is a gap, and a
+        # gap never reads as a result: the status says so, and the record's
+        # counts say which gap (``dropped_formulas``, ``solo_unsat``,
+        # ``passages_left_out``, ``reply_cut``, ``links_satisfiable``).
         payload["status"] = "undecided"
-        payload["reason"] = "the_reasoner_did_not_decide_a_batch_theory"
+        payload["reason"] = (
+            "the_reasoner_did_not_decide_a_pair_theory"
+            if reasoner_silent
+            else "some_pairs_not_opposed"
+        )
     else:
         payload["status"] = "checked"
     return payload
@@ -424,16 +503,19 @@ def _slot_label(entry: Dict[str, Any]) -> str:
 #: clause for the reader-facing note. The RECORD keeps the raw key (it is
 #: the state's machine-readable vocabulary); only the NOTE translates it —
 #: the Act II prompt forbids raw snake_case because writers copied such
-#: tokens onto the reader surface (#3311, #3328). The two dynamic reasons
-#: are keyed by their prefix: ``translation_failed: <ExceptionType>`` and
-#: ``unsat_theory_including_single_passage: s1,s2`` — the exception class
-#: and the entry ids are producer detail, never reader words. The
+#: tokens onto the reader surface (#3311, #3328). The dynamic reason is
+#: keyed by its prefix: ``translation_failed: <ExceptionType>`` — the
+#: exception class is producer detail, never reader words. The
 #: completeness test walks the AST of every site that writes a ``reason`` —
 #: this module, the phase's invoke callable (``no_shared_state``) and the
 #: executor's failure sink (``phase_budget_exceeded``/``phase_failed``) —
 #: and fails when one key has no clause here. The two #3683 keys name a
 #: check that never ran its translation at all, so their clause speaks of
-#: the PHASE, not of the reasoner.
+#: the PHASE, not of the reasoner. The #4062 keys name the cases where no
+#: pair could be decided: an unsatisfiable links set is set aside (it would
+#: make every theory UNSAT), and a pair the reasoner never opposed is a gap
+#: named by its cause — a silent reasoner, a passage set aside or missing,
+#: a passage left out of the one call, a reply cut at the token limit.
 _REASON_CLAUSES: Dict[str, str] = {
     "no_first_reading_slots": (
         "aucun mouvement de première lecture n'avait été enregistré"
@@ -446,14 +528,34 @@ _REASON_CLAUSES: Dict[str, str] = {
     "translation_produced_no_formula": (
         "la traduction n'a produit aucune formule exploitable"
     ),
-    "unsat_theory_including_single_passage": (
-        "la théorie contredit l'un des passages isolément"
+    # #4062 — the two links cases: the links the model named contradict one
+    # another, or the reasoner could not decide them. No pair verdict is
+    # built on either, and the note says which.
+    "links_unsatisfiable": (
+        "les liens de sens entre les noms se contredisent entre eux"
     ),
-    "unsat_theory_without_a_decided_positioned_pair": (
-        "la théorie est contradictoire sans qu'aucune paire localisable ne la porte"
+    "links_not_decided": (
+        "le raisonneur n'a pas tranché les liens de sens entre les noms"
     ),
-    "the_reasoner_did_not_decide_a_batch_theory": (
-        "le raisonneur n'a tranché aucune théorie du lot"
+    # #4062 relecture — the rule asks for a "links" key in every answer; a
+    # missing, null, wrongly typed or unreadable one is a translation gap,
+    # never the explicit empty list. The note names it, and no pair verdict
+    # is built on that reply.
+    "links_field_unreadable": (
+        "la traduction n'a pas rendu le champ des liens de sens attendu"
+    ),
+    # #4062 — a pair the reasoner did not decide is a gap, named as such.
+    "the_reasoner_did_not_decide_a_pair_theory": (
+        "le raisonneur n'a pas tranché toutes les paires de passages"
+    ),
+    "some_pairs_not_opposed": (
+        "certaines paires de passages n'ont pas pu être confrontées"
+    ),
+    # #4062 — a reply cut at the token limit: a part of the answer is
+    # missing, and the note says so instead of letting the silence read as
+    # a result.
+    "translation_cut_at_token_limit": (
+        "la réponse de traduction a été coupée à la limite de longueur"
     ),
     # #3683 — a check cut by its own phase budget is not "nothing to check":
     # the phase was attempted and died at its budget, and the reader is told
@@ -485,13 +587,17 @@ def _reason_clause(reason: Any) -> str:
 def cross_passage_note(state: Any) -> str:
     """The one reader-facing block of the check (#3432 ask 6b, #1941).
 
-    Two states, never a third: a decided record renders its verdict — the
-    two verbatim quotes with their character positions when the lens
-    implicated a pair, or the plain « no inconsistency established » of a
-    SAT theory — and an undecided or unreachable record renders its named
-    absence. The quotes are the moves' own characters (already citation-
-    checked by the first reading), printed between « » with their position
-    stated in characters, so the reader can find both passages.
+    #4062 — **only a located pair or a check that was not reached says
+    anything to the writer.** A ``checked`` record adds NOTHING to the Act
+    II prompt: its silence was measured being retold as a result, and even
+    as a strength of the speech, while the check had nothing to decide. The
+    record keeps the status and the counts; the note renders a pair (two
+    verbatim quotes with their character positions) or the named absence of
+    a check that never reached its verdict.
+
+    The quotes are the moves' own characters (already citation-checked by
+    the first reading), printed between « » with their position stated in
+    characters, so the reader can find both passages.
 
     Empty on a state that carries no record at all (bare doubles): the
     prompt then omits the section rather than putting a producer's
@@ -505,18 +611,31 @@ def cross_passage_note(state: Any) -> str:
     status = str(record.get("status") or "")
     if status not in ("inconsistent", "checked", "undecided", "unreachable"):
         return ""
+    findings = [
+        f
+        for f in (record.get("findings") or [])
+        if isinstance(f, dict)
+        and isinstance(f.get("left"), dict)
+        and isinstance(f.get("right"), dict)
+    ]
+    if not findings:
+        if status in ("checked", "inconsistent"):
+            # #4062 — a record with no located pair has nothing to tell the
+            # writer. ``checked`` is the measured case (the writer turned
+            # the silence into a result). A record written before the change
+            # may be ``inconsistent`` for one passage said to contradict
+            # itself: those four recorded passages did not contradict
+            # themselves, so the reader is not told they did — the note
+            # falls silent on that shape too, and loads without crashing.
+            return ""
     lines: List[str] = [
         "[COHÉRENCE ENTRE PASSAGES ÉLOIGNÉS — contrôle par le raisonneur "
         "propositionnel]"
     ]
-    if status == "inconsistent":
-        for finding in record.get("findings") or []:
-            if not isinstance(finding, dict):
-                continue
-            left = finding.get("left") or {}
-            right = finding.get("right") or {}
-            if not (isinstance(left, dict) and isinstance(right, dict)):
-                continue
+    if findings:
+        for finding in findings:
+            left = finding["left"]
+            right = finding["right"]
             gap = finding.get("gap")
             lines.append(
                 "Le solveur établit une contradiction entre deux passages "
@@ -535,84 +654,6 @@ def cross_passage_note(state: Any) -> str:
                 "Aucune ligne du texte ne dit laquelle des deux positions "
                 "l'emporte : le contrôle ne tranche pas, il constate."
             )
-        if len(lines) == 1:
-            single = record.get("single_passage_unsat") or []
-            if single:
-                # #3488 — the reader words of each contradicting passage:
-                # its slot, its recorded quote and its position, the same
-                # line a located pair prints. The internal entry id never
-                # reaches the writer (an id such as ``s3`` names nothing a
-                # reader can find); entries are re-derived from the same
-                # defining moves the check read, so the ids match by
-                # construction — an id that no longer resolves is named as
-                # unlocalizable, never printed.
-                by_id = {entry["id"]: entry for entry in _slot_entries(state)}
-                lines.append(
-                    "Le solveur établit une contradiction interne à un seul "
-                    "passage ; aucune paire de passages éloignés n'a été "
-                    "établie :"
-                )
-                for entry_id in single:
-                    single_entry = by_id.get(str(entry_id))
-                    if (
-                        single_entry
-                        and str(single_entry.get("quote") or "")
-                        and isinstance(single_entry.get("offset"), int)
-                    ):
-                        lines.append(
-                            f"  — {_slot_label(single_entry)} "
-                            f"« {single_entry['quote']} » "
-                            f"(position {single_entry['offset']})"
-                        )
-                    else:
-                        lines.append(
-                            "  — un passage dont la citation n'est pas " "localisable"
-                        )
-            else:
-                # An inconsistent record with no readable finding: the
-                # verdict exists, the located pair does not — stated, not
-                # decorated. #3488 — the reason is translated, never printed
-                # as its raw key.
-                clause = _reason_clause(record.get("reason"))
-                lines.append(
-                    "Le solveur établit une contradiction dans la théorie, sans "
-                    "qu'aucune paire localisable ne la porte"
-                    + (f" : {clause}" if clause else " (sans paire décidée)")
-                    + "."
-                )
-    elif status == "checked":
-        line = (
-            "Contrôle atteint : le solveur n'établit aucune contradiction "
-            f"entre les passages porteurs de la thèse ({record.get('checked') or 0} "
-            "formules vérifiées)"
-        )
-        candidates = record.get("candidate_pairs")
-        if candidates is None:
-            # A record written before the count existed says nothing about
-            # it: the former sentence, so a replay of an old cycle does not
-            # drift (#3488 item 113).
-            lines.append(line + ".")
-        elif int(candidates) == 0:
-            # Nothing to oppose is not the same statement as nothing found:
-            # the solver only ever saw one passage, and the note says so
-            # rather than letting the absence read as a pass.
-            lines.append(
-                "Contrôle atteint, mais sans paire de passages à opposer : le "
-                "lot ne portait aucun couple de passages localisables "
-                f"({record.get('checked') or 0} formules vérifiées) et le "
-                "solveur n'a donc rien eu à confronter — ce contrôle ne dit "
-                "rien de la cohérence entre passages."
-            )
-        else:
-            plural = "s" if int(candidates) > 1 else ""
-            # the verb agrees with the count (« 21 paires candidates étaient
-            # à opposer »): every recorded document of the panel carries more
-            # than one candidate pair, and the singular verb printed on them.
-            etait = "étaient" if plural else "était"
-            lines.append(
-                line + f", {int(candidates)} paire{plural} candidate{plural} "
-                f"{etait} à opposer."
-            )
     else:
         # #3488 — the reason's clause, never its raw key, and the typo the
         # reader saw: « non tranché ».
@@ -620,13 +661,59 @@ def cross_passage_note(state: Any) -> str:
         suffix = f" : {clause}" if clause else ""
         word = "non tranché" if status == "undecided" else "non atteint"
         lines.append(f"Contrôle {word}{suffix} : aucune incohérence rapportée.")
-    skipped = record.get("cross_batch_pairs_not_decided") or 0
+    # #4062 — a passage unsatisfiable alone was a translation failure, not
+    # a contradiction: its passage is named the way a located pair is (slot
+    # in reader words, recorded quote between « », position), never by its
+    # internal id, and it is never called a contradiction of the text. The
+    # retired ``single_passage_unsat`` list of an old record carries the
+    # same ids, so an old record still loads and still names its passages
+    # the same way — without the verdict the old note printed.
+    solo = record.get("solo_unsat")
+    if solo is None:
+        old = record.get("single_passage_unsat")
+        solo = [str(i) for i in old] if isinstance(old, list) else []
+    if isinstance(solo, list) and solo:
+        by_id = {entry["id"]: entry for entry in _slot_entries(state)}
+        plural = "s" if len(solo) > 1 else ""
+        lines.append(
+            f"{len(solo)} passage{plural} mis de côté : sa traduction se "
+            "contredit elle-même, ce qui est une limite du contrôle et non "
+            "une contradiction du texte :"
+        )
+        for entry_id in solo:
+            single_entry = by_id.get(str(entry_id))
+            if (
+                single_entry
+                and str(single_entry.get("quote") or "")
+                and isinstance(single_entry.get("offset"), int)
+            ):
+                lines.append(
+                    f"  — {_slot_label(single_entry)} "
+                    f"« {single_entry['quote']} » "
+                    f"(position {single_entry['offset']})"
+                )
+            else:
+                lines.append("  — un passage dont la citation n'est pas localisable")
+    skipped = record.get("pairs_not_decided") or 0
+    if not skipped:
+        # A record written before #4062 counted the pairs split between two
+        # translation lots: that number is still what was not decided.
+        skipped = record.get("cross_batch_pairs_not_decided") or 0
     if skipped:
         # #3488 — a reader-facing line agrees: no ``paire(s)`` shorthand.
         plural = "s" if int(skipped) > 1 else ""
+        verb = "n'ont pas" if int(skipped) > 1 else "n'a pas"
         lines.append(
-            f"{skipped} paire{plural} répartie{plural} entre deux lots de "
-            f"traduction reste{'nt' if plural else ''} non décidée{plural}."
+            f"{int(skipped)} paire{plural} de passages {verb} pu être "
+            f"décidée{plural} par le raisonneur."
+        )
+    left_out = record.get("passages_left_out") or 0
+    if left_out:
+        plural = "s" if int(left_out) > 1 else ""
+        verb = "n'ont pas" if int(left_out) > 1 else "n'a pas"
+        lines.append(
+            f"{int(left_out)} passage{plural} porteur{plural} {verb} été "
+            f"traduit{plural} : le lot dépasse la capacité d'un appel."
         )
     dropped = record.get("dropped_formulas") or 0
     if dropped:

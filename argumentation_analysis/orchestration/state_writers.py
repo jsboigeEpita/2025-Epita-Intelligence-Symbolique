@@ -4064,13 +4064,26 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     if not output or not isinstance(output, dict):
         return
     # #3488 item 113 — the producer's whole payload crosses, key for key:
-    # ``single_passage_unsat`` and ``cross_batch_pairs_not_decided`` name
-    # what the note must say and were dropped here, and
     # ``candidate_pairs`` is the count that tells a ``checked`` record with
     # nothing to oppose from one with pairs opposed and none inconsistent.
     # A producer that never computed the count wrote no key (or ``None``):
     # the state says unknown, it never invents a measured zero.
+    # #4062 — the retired fields: ``batches`` and
+    # ``cross_batch_pairs_not_decided`` name a plan of several translation
+    # lots that no longer exists (ONE call per document), and
+    # ``single_passage_unsat`` made a translation failure a finding. They
+    # are NOT written any more; a state recorded before the change still
+    # carries them, and the note reads those. ``solo_unsat`` only COUNTS a
+    # passage set aside, and ``pairs_not_decided`` names what no pair
+    # verdict decided — the counts a ``checked`` status rests on.
     candidates = output.get("candidate_pairs")
+
+    def _count_or_none(key: str) -> Optional[int]:
+        """A count the producer did not compute stays unknown (``None``):
+        the state never invents a measured zero (#3488 item 113)."""
+        value = output.get(key)
+        return None if value is None else int(value)
+
     payload = {
         "status": str(output.get("status") or "unreachable"),
         "reason": str(output.get("reason") or ""),
@@ -4079,13 +4092,13 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "unquoted_slots": list(output.get("unquoted_slots") or []),
         "pairs_decided": int(output.get("pairs_decided") or 0),
         "findings": [f for f in (output.get("findings") or []) if isinstance(f, dict)],
-        "single_passage_unsat": [
-            str(i) for i in (output.get("single_passage_unsat") or [])
-        ],
-        "cross_batch_pairs_not_decided": int(
-            output.get("cross_batch_pairs_not_decided") or 0
-        ),
-        "batches": int(output.get("batches") or 0),
+        "solo_unsat": [str(i) for i in (output.get("solo_unsat") or [])],
+        "pairs_not_decided": _count_or_none("pairs_not_decided"),
+        "passages_left_out": _count_or_none("passages_left_out"),
+        "links_count": _count_or_none("links_count"),
+        "links_satisfiable": output.get("links_satisfiable"),
+        "links_legible": output.get("links_legible"),
+        "reply_cut": _count_or_none("reply_cut"),
         "candidate_pairs": None if candidates is None else int(candidates),
         "basis": "cross_passage_consistency",
     }

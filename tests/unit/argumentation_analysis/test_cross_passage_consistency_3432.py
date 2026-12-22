@@ -6,6 +6,13 @@ and the propositional reasoner are INJECTED: these witnesses pin the
 input/output contract around the wired lens (``TweetyBridge`` in production),
 never a second judging implementation. No JVM is started.
 
+#4062 — the check makes ONE translation call per document (the thesis first,
+up to ``CROSS_PASSAGE_CALL_CAP`` passages), a passage unsatisfiable alone is
+a translation failure set aside and counted, and a ``checked`` record says
+nothing to the Act II writer. The links between names, the cut reply and the
+left-out passages have their own file
+(``agents/core/reading/test_cross_passage_links_4062.py``).
+
 Ask 3 note: the announced-check carrier (Act I ``POINT À TRANCHER`` → Act III
 closure) was delivered by #3445 (merged 2026-11-05, before this dispatch).
 The witness here PINS that contract on a synthetic state in this file — it is
@@ -103,7 +110,7 @@ def _translation_llm(document: str):
     the document's own contradiction, not a vocabulary artefact."""
 
     async def llm(prompt: str) -> str:
-        answer: dict = {}
+        answer: dict = {"links": []}
         if _THESIS_QUOTE in prompt:
             answer["s1"] = ["programme_applied"]
         if _CONTRA_QUOTE in prompt:
@@ -113,7 +120,7 @@ def _translation_llm(document: str):
     return llm
 
 
-class TestOneVocabularyPerBatch:
+class TestOneVocabularyPerCall:
     def test_changing_names_between_calls_does_not_lose_the_pair(self):
         document = _synthetic_document()
         calls = []
@@ -121,7 +128,7 @@ class TestOneVocabularyPerBatch:
         async def llm(prompt):
             calls.append(prompt)
             prefix = f"call{len(calls)}_"
-            result = {}
+            result = {"links": []}
             if _THESIS_QUOTE in prompt:
                 result["s1"] = [prefix + "claim"]
             if _CONTRA_QUOTE in prompt:
@@ -142,10 +149,10 @@ class TestOneVocabularyPerBatch:
 
         async def llm(prompt):
             if _THESIS_QUOTE in prompt and _CONTRA_QUOTE in prompt:
-                return json.dumps({"s1": ["p"], "s2": ["q"]})
+                return json.dumps({"s1": ["p"], "s2": ["q"], "links": []})
             if _CONTRA_QUOTE in prompt:
-                return json.dumps({"s2": ["!p"]})
-            return json.dumps({"s1": ["p"]})
+                return json.dumps({"s2": ["!p"], "links": []})
+            return json.dumps({"s1": ["p"], "links": []})
 
         result = asyncio.run(
             build_cross_passage_consistency(
@@ -154,23 +161,30 @@ class TestOneVocabularyPerBatch:
         )
         assert result["status"] == "checked"
         assert result["findings"] == []
-        assert result["pairs_decided"] == 0
+        assert result["pairs_decided"] == 1
+        assert result["pairs_not_decided"] == 0
 
-    def test_self_contradiction_is_not_a_two_passage_finding(self):
+    def test_a_passage_unsatisfiable_alone_is_counted_not_a_finding(self):
+        """#4062 point 3 — a reply that makes one passage unsatisfiable
+        alone is a translation failure: set aside, counted, never
+        ``inconsistent`` and never a reading the writer is given."""
         document = _synthetic_document()
         state = _reading_state(document)
 
         async def llm(prompt):
-            return json.dumps({"s1": ["p"], "s2": ["q", "!q"]})
+            return json.dumps({"s1": ["p"], "s2": ["q", "!q"], "links": []})
 
         result = asyncio.run(
             build_cross_passage_consistency(state, llm, bridge=_MiniSatBridge())
         )
-        assert result["status"] == "inconsistent"
+        assert result["status"] == "undecided"
         assert result["findings"] == []
-        assert result["single_passage_unsat"] == ["s2"]
+        assert result["solo_unsat"] == ["s2"]
+        assert result["pairs_not_decided"] == 1
         state.cross_passage_consistency = result
-        assert "interne à un seul passage" in cross_passage_note(state)
+        note = cross_passage_note(state)
+        assert "interne à un seul passage" not in note
+        assert "non tranché" in note
 
     def test_single_quoted_slot_is_still_checked(self):
         document = _synthetic_document()
@@ -178,15 +192,16 @@ class TestOneVocabularyPerBatch:
         state.defining_moves["moves"] = state.defining_moves["moves"][:1]
 
         async def llm(prompt):
-            return json.dumps({"s1": ["p"]})
+            return json.dumps({"s1": ["p"], "links": []})
 
         result = asyncio.run(
             build_cross_passage_consistency(state, llm, bridge=_MiniSatBridge())
         )
         assert result["status"] == "checked"
-        assert result["batches"] == 1
+        assert result["candidate_pairs"] == 0
+        assert result["passages_left_out"] == 0
 
-    def test_unknown_solo_verdict_cannot_become_a_located_pair(self):
+    def test_unknown_solo_verdict_is_not_a_located_pair(self):
         document = _synthetic_document()
 
         class UnknownSolo(_MiniSatBridge):
@@ -196,17 +211,21 @@ class TestOneVocabularyPerBatch:
                 return super().check_consistency(belief_set, logic_type)
 
         async def llm(prompt):
-            return json.dumps({"s1": ["p"], "s2": ["!p"]})
+            return json.dumps({"s1": ["p"], "s2": ["!p"], "links": []})
 
         result = asyncio.run(
             build_cross_passage_consistency(
                 _reading_state(document), llm, bridge=UnknownSolo()
             )
         )
-        assert result["status"] == "inconsistent"
+        assert result["status"] == "undecided"
         assert result["findings"] == []
+        assert result["pairs_not_decided"] == 1
+        assert result["reason"] == "the_reasoner_did_not_decide_a_pair_theory"
 
-    def test_batches_repeat_thesis_and_name_cross_batch_gaps(self):
+    def test_one_call_carries_every_passage_with_the_thesis_first(self):
+        """#4062 point 2 — the batches are gone: eight carriers travel in
+        ONE call, the thesis first, and nothing is left out."""
         quotes = [f"Passage synthétique numéro {i}." for i in range(8)]
         document = " ".join(quotes)
         state = UnifiedAnalysisState(document)
@@ -226,18 +245,28 @@ class TestOneVocabularyPerBatch:
         async def llm(prompt):
             prompts.append(prompt)
             return json.dumps(
-                {f"s{i + 1}": [f"p{i}"] for i, q in enumerate(quotes) if q in prompt}
+                {
+                    "links": [],
+                    **{
+                        f"s{i + 1}": [f"p{i}"]
+                        for i, q in enumerate(quotes)
+                        if q in prompt
+                    },
+                }
             )
 
         result = asyncio.run(
             build_cross_passage_consistency(state, llm, bridge=_MiniSatBridge())
         )
         assert result["status"] == "checked"
-        assert len(prompts) == 2
-        assert all(quotes[0] in prompt for prompt in prompts)
-        assert result["cross_batch_pairs_not_decided"] == 10
+        assert len(prompts) == 1
+        assert prompts[0].index(quotes[0]) < prompts[0].index(quotes[1])
+        assert result["passages_left_out"] == 0
+        assert result["candidate_pairs"] == 28
+        assert result["pairs_decided"] == 28
+        assert result["pairs_not_decided"] == 0
         state.cross_passage_consistency = result
-        assert "non décidées" in cross_passage_note(state)
+        assert cross_passage_note(state) == ""
 
 
 class TestTheLensDecidesTheDistantContradiction:
@@ -339,11 +368,9 @@ class TestTheControlCaseAndTheUndecidedCase:
         assert payload["status"] == "checked"
         assert payload["findings"] == []
         state.cross_passage_consistency = payload
-        note = cross_passage_note(state)
-        assert "aucune contradiction" in note
-        # A SAT theory of free propositions is the common case: the note may
-        # not claim the DOCUMENT is consistent.
-        assert "cohérent" not in note
+        # #4062 point 5 — a checked record says nothing to the Act II
+        # writer: its silence was retold as a result of coherence.
+        assert cross_passage_note(state) == ""
 
     def test_an_undeciding_reasoner_is_an_absence_not_a_false(self):
         document = _synthetic_document()

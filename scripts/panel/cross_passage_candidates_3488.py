@@ -9,11 +9,14 @@ provenance (#2353): which code, which command, how many states.
 
 The item's third ask, in full: *re-read on the c23a states how many documents
 had candidate pairs at all. Counts only.* The count is recomputed with the
-producer's own helpers (``_plan_batches`` / ``_positioned_pairs``), so the
-replay reads what the check would have read — never a second definition of
-"candidate". Where a record carries ``candidate_pairs`` the replay compares
-it to the recomputed one: ``agrees=no`` would be a drift between what the
-check counted and what the code now counts on the same moves.
+producer's own helpers (``_select_call_entries`` / ``_positioned_pairs``),
+so the replay reads what the check would have read — never a second
+definition of "candidate". #4062: the check makes ONE call per document, up
+to ``CROSS_PASSAGE_CALL_CAP`` quoted passages; the recomputed row says how
+many passages that call left out (``left_out``), which is the only way a
+pair stays undecided. Where a record carries ``candidate_pairs`` the replay
+compares it to the recomputed one: ``agrees=no`` would be a drift between
+what the check counted and what the code now counts on the same moves.
 
 Usage::
 
@@ -35,9 +38,8 @@ if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from argumentation_analysis.agents.core.reading.cross_passage import (  # noqa: E402
-    _cross_batch_not_decided,
-    _plan_batches,
     _positioned_pairs,
+    _select_call_entries,
     _slot_entries,
 )
 from scripts.panel import _common  # noqa: E402
@@ -55,7 +57,7 @@ def per_document(raw: Mapping[str, Any], label: str) -> Dict[str, Any]:
     quoted = [e for e in entries if e["quote"]]
     positioned = [e for e in quoted if e["offset"] is not None]
     pairs = _positioned_pairs(quoted)
-    batches = _plan_batches(quoted)
+    selected, left_out = _select_call_entries(quoted)
     record = raw.get("cross_passage_consistency")
     if not isinstance(record, dict):
         record = {}
@@ -72,12 +74,13 @@ def per_document(raw: Mapping[str, Any], label: str) -> Dict[str, Any]:
         "quoted": len(quoted),
         "positioned": len(positioned),
         "candidate_pairs": len(pairs),
-        "batches": len(batches),
-        "cross_batch": _cross_batch_not_decided(quoted, batches),
+        "selected": len(selected),
+        "left_out": left_out,
         "status": str(record.get("status") or "none"),
         "recorded": recorded,
         "agrees": agrees,
         "pairs_decided": int(record.get("pairs_decided") or 0),
+        "pairs_not_decided": int(record.get("pairs_not_decided") or 0),
         "findings": len(record.get("findings") or []),
     }
 
@@ -86,9 +89,10 @@ def render(row: Mapping[str, Any]) -> str:
     return (
         f"{row['label']}: slots={row['slots']} quoted={row['quoted']} "
         f"positioned={row['positioned']} | candidate_pairs={row['candidate_pairs']} "
-        f"| batches={row['batches']} cross_batch={row['cross_batch']} | "
+        f"| selected={row['selected']} left_out={row['left_out']} | "
         f"recorded: status={row['status']} candidate_pairs={row['recorded']} "
         f"agrees={row['agrees']} pairs_decided={row['pairs_decided']} "
+        f"pairs_not_decided={row['pairs_not_decided']} "
         f"findings={row['findings']}"
     )
 
@@ -96,7 +100,7 @@ def render(row: Mapping[str, Any]) -> str:
 def totals(rows: Sequence[Mapping[str, Any]]) -> List[str]:
     """The panel's counts only: what a reader quotes from this run."""
     with_pairs = sum(1 for row in rows if row["candidate_pairs"])
-    multi_batch = sum(1 for row in rows if row["batches"] > 1)
+    with_left_out = sum(1 for row in rows if row["left_out"])
     statuses: Dict[str, int] = {}
     for row in rows:
         statuses[str(row["status"])] = statuses.get(str(row["status"]), 0) + 1
@@ -110,8 +114,9 @@ def totals(rows: Sequence[Mapping[str, Any]]) -> List[str]:
         f"without={len(rows) - with_pairs} "
         f"sum_candidate_pairs={sum(int(row['candidate_pairs']) for row in rows)} "
         f"max_candidate_pairs={max((int(row['candidate_pairs']) for row in rows), default=0)}",
-        f"multi_batch_documents={multi_batch} "
-        f"sum_cross_batch_pairs={sum(int(row['cross_batch']) for row in rows)}",
+        f"documents_with_left_out={with_left_out} "
+        f"sum_left_out={sum(int(row['left_out']) for row in rows)} "
+        f"sum_pairs_not_decided={sum(int(row['pairs_not_decided']) for row in rows)}",
         f"records: without_the_count={absent} count_unknown={unknown} "
         f"agrees={agree} disagrees={disagree} "
         "statuses=" + ",".join(f"{k}:{v}" for k, v in sorted(statuses.items())),
