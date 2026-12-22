@@ -1348,9 +1348,8 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     for judge in cfg.judges:
         entries: List[Dict[str, Any]] = []
         kept = 0
-        # Concurrent writers and batch attempts are not yet accounted for:
-        # never present these counts as complete (#3993).
-        measured = False
+        # A pass must have finalized metadata and a complete synchronous ledger.
+        measured = cfg.passes > 0
         for number in range(1, cfg.passes + 1):
             directory = cfg.pass_dir(judge, number)
             try:
@@ -1367,6 +1366,7 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 ids = [row["attempt_id"] for row in rows]
                 if (
                     not state.get("complete")
+                    or not isinstance(meta.get("record_runs"), dict)
                     or state.get("pending")
                     or state.get("journal")
                     != jp._attempt_journal_fingerprint(directory / "attempts.jsonl")

@@ -137,5 +137,12 @@ def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
     result = judge_attempts(cfg, ["a"])["test"]
     assert result["status"] == "unmeasured"
     assert result["calls"] is None
+    (directory / "META.json").write_text(
+        json.dumps({"resume_identity": identity, "record_runs": {}}), encoding="utf-8"
+    )
+    result = judge_attempts(cfg, ["a"])["test"]
+    assert result["status"] == "measured"
+    assert result["calls"] == 1
+    assert result["kept"] == 0
     cfg.passes = 2
     assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
