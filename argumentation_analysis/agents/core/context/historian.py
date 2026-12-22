@@ -35,6 +35,9 @@ from argumentation_analysis.agents.core.context import (
 from argumentation_analysis.agents.core.context._json_reply import (
     request_json_reply,
 )
+from argumentation_analysis.agents.core.context.blind_spot_check import (
+    cap_blind_spot,
+)
 from argumentation_analysis.agents.core.context.stated_dates import (
     PROMPT_MAX_DATES,
     StatedDate,
@@ -60,11 +63,6 @@ MAX_ITEMS = 8
 #: a bound on the prompt, not on the era it may situate. Named so the reader
 #: can check it against the rendered prompt instead of a hidden truncation.
 _PROMPT_MAX_STAKES = 6
-
-#: Cap on the blind spot (#3432 ask 2): it rides the Act III prompt, so an
-#: unbounded sentence would crowd the conclusion it is there to sharpen.
-#: Same order of magnitude as the interpretive question's cap (#1914).
-BLIND_SPOT_CAP = 400
 
 #: #3555 — how many place names the situation may contribute to the conflict
 #: field. A situation is one sentence; more than a handful of names is a list
@@ -457,9 +455,9 @@ async def build_historical_context(
         # #3432 ask 2 — the thesis's historical blind spot, model knowledge.
         # Capped and stripped: an unbounded sentence would crowd the Act III
         # prompt it rides, and an empty string is the honest "none named".
-        result.blind_spot = str(parsed.get("blind_spot", "") or "").strip()[
-            :BLIND_SPOT_CAP
-        ]
+        # #3748 — cut at a sentence or a word, marked: a bare slice ended 32 of
+        # 109 recorded fields inside a word, and Act III printed the stump.
+        result.blind_spot = cap_blind_spot(parsed.get("blind_spot", ""))
         raw_items = parsed.get("items") or []
         items = []
         for raw in raw_items[:MAX_ITEMS]:

@@ -58,6 +58,13 @@ from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
+from argumentation_analysis.agents.core.context.blind_spot_check import (
+    HISTORIAN,
+    SPOKEN_CONSIGNE,
+    STRATEGIST,
+    blind_spots_for_act,
+    spoken_block,
+)
 from argumentation_analysis.agents.core.logic.bipolar_insight import (
     detect_multi_dependent_supports,
 )
@@ -880,6 +887,10 @@ class Act3Evidence:
     # honest "none named" — the prompt then forbids inventing one.
     historical_blind_spot: str = ""
     strategic_blind_spot: str = ""
+    # #3748 — the things a persona said were left out and the document speaks
+    # of: ``(persona label, thing, passage)``. Empty without the check, and the
+    # prompt then keeps every byte it had before it.
+    spoken_blind_spots: Tuple[Tuple[str, str, str], ...] = ()
     # #2845 — the source metadata as the run recorded them
     # (``state.source_metadata``). The prompt has always asked the writer to
     # name the speaker "via les métadonnées" while the bundle carried none, so
@@ -3447,6 +3458,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     if not isinstance(metadata, dict):
         metadata = {}
     metadata_view = reader_metadata_view(metadata)
+    blind_spots = blind_spots_for_act(state)
 
     args = getattr(state, "identified_arguments", {}) or {}
     fallacies = getattr(state, "identified_fallacies", {}) or {}
@@ -3860,12 +3872,10 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         # named part of each persona's read. Strip-and-keep only — capping
         # happened at the producer (BLIND_SPOT_CAP), a reader that re-capped
         # would say a different sentence from the one recorded.
-        historical_blind_spot=str(
-            (getattr(state, "historical_context", {}) or {}).get("blind_spot", "") or ""
-        ).strip(),
-        strategic_blind_spot=str(
-            (getattr(state, "strategic_read", {}) or {}).get("blind_spot", "") or ""
-        ).strip(),
+        # #3748 — minus what the check found in the document, when it ran.
+        historical_blind_spot=blind_spots.fields[HISTORIAN],
+        strategic_blind_spot=blind_spots.fields[STRATEGIST],
+        spoken_blind_spots=blind_spots.spoken,
         metadata=metadata_view,
         arena=build_arena_record(state),
         speaker=build_speaker_record(state),
@@ -4675,6 +4685,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[POINTS À TRANCHER — ceux que la mise en situation a annoncés]\n{checks_block}\n\n"
         f"[CE QUE LA THÈSE LAISSE DE CÔTÉ — lecture des personas, "
         f"connaissance du modèle]\n{blind_spot_block}\n\n"
+        f"{spoken_block(evidence.spoken_blind_spots)}"
         f"[HIÉRARCHIE DU VERDICT — ce qui porte la conclusion]\n{hierarchy_block}\n\n"
         f"[SURPLUS MULTI-AGENTS — au-delà d'une lecture simple]\n{surplus_block}\n\n"
         f"[DIMENSIONS NON ÉVALUÉES — à dire, jamais à taire]\n{absence_block}\n\n"
@@ -4810,6 +4821,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  par contraste »), sans citer le texte à l'appui et sans le\n"
         "  présenter comme une extraction. Une ligne « aucune tache aveugle\n"
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
+        f"{SPOKEN_CONSIGNE if evidence.spoken_blind_spots else ''}"
         f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
         "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"

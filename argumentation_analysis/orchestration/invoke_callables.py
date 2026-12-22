@@ -18090,6 +18090,25 @@ async def _invoke_act3_conclusion(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
+    # #3748 — the personas' blind spots are read against the whole document
+    # before the act prints them. Here, not in the persona phases: their 180 s
+    # belong to the read itself, and a re-draw of the acts on a recorded state
+    # then runs the check too. The check is bounded and never raises; whatever
+    # it could not read stays as the persona wrote it.
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        CHECK_MAX_TOKENS,
+        blind_spot_check_armed,
+        run_blind_spot_check,
+    )
+
+    if blind_spot_check_armed(state):
+        check_llm, _reason = _build_persona_callable(
+            "blind_spot_check", max_completion_tokens=CHECK_MAX_TOKENS
+        )
+        checked = {"blind_spot_checks": await run_blind_spot_check(state, check_llm)}
+    else:
+        checked = {}
+
     result: Act3Result = await build_act3_conclusion(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -18108,6 +18127,7 @@ async def _invoke_act3_conclusion(
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
         "degraded_reasons": dict(result.degraded),
+        **checked,
     }
 
 

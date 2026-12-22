@@ -56,6 +56,9 @@ from argumentation_analysis.agents.core.context.arena_place import (
 from argumentation_analysis.agents.core.context._json_reply import (
     request_json_reply,
 )
+from argumentation_analysis.agents.core.context.blind_spot_check import (
+    cap_blind_spot,
+)
 from argumentation_analysis.agents.core.governance.social_choice import (
     condorcet_winner,
 )
@@ -81,11 +84,6 @@ logger = logging.getLogger("Strategist")
 #: complete game.
 MAX_PLAYERS = 12
 MAX_OPTIONS = 8
-
-#: Cap on the blind spot (#3432 ask 2): it rides the Act III prompt, so an
-#: unbounded sentence would crowd the conclusion it is there to sharpen.
-#: Same order of magnitude as the interpretive question's cap (#1914).
-BLIND_SPOT_CAP = 400
 
 STRATEGIST_PROMPT = """You are a strategist. Read the game the document plays,
 not the argument it makes: who the players are, what each of them can do, what
@@ -1392,9 +1390,9 @@ async def build_strategic_read(
         # #3432 ask 2 — the thesis's strategic blind spot, model knowledge.
         # Capped and stripped: it rides the Act III prompt, and an empty
         # string is the honest "none named".
-        result.blind_spot = str(parsed.get("blind_spot", "") or "").strip()[
-            :BLIND_SPOT_CAP
-        ]
+        # #3748 — cut at a sentence or a word, marked: a bare slice ended 32 of
+        # 109 recorded fields inside a word, and Act III printed the stump.
+        result.blind_spot = cap_blind_spot(parsed.get("blind_spot", ""))
         result.game = compute_manipulability(result.preferences, result.options)
         result.status = "ok"
         logger.info(

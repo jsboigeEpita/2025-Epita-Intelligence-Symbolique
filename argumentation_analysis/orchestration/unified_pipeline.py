@@ -191,6 +191,26 @@ def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
     return budget_priority_from_env()
 
 
+def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
+    """The personas' blind-spot check this run runs (#3748).
+
+    Same convention as ``_resolve_carrying_fallacies``: an explicit
+    ``context["blind_spot_check"]`` wins, otherwise the environment is read,
+    and an unknown value raises here, at setup. The arm rides the state as
+    ``blind_spot_check_armed``, where Act III's invoker reads it.
+    """
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        blind_spot_check_from_env,
+        parse_blind_spot_check_value,
+    )
+
+    if context:
+        raw = context.get("blind_spot_check")
+        if raw is not None:
+            return parse_blind_spot_check_value(str(raw))
+    return blind_spot_check_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -602,6 +622,22 @@ async def run_unified_analysis(
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning(
                 "Could not record the budget-priority arm on the state: %s", e
+            )
+
+    # #3748 — the blind-spot check's arm, resolved once here, before the DAG.
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        blind_spot_check_state_value,
+    )
+
+    blind_spot_check = _resolve_blind_spot_check(context)
+    if state is not None:
+        try:
+            state.blind_spot_check_armed = blind_spot_check_state_value(
+                blind_spot_check
+            )
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the blind-spot-check arm on the state: %s", e
             )
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG

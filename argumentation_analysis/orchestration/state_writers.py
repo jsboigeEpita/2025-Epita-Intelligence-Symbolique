@@ -3483,6 +3483,11 @@ def _write_act3_conclusion_to_state(
         state.act3_conclusion = ""
     elif isinstance(narrative, str) and narrative:
         state.act3_conclusion = narrative
+    # #3748 — the record the act was printed from. The invoker already left it on
+    # the state it read; this is what a recorded act's payload goes through.
+    checks = output.get("blind_spot_checks")
+    if isinstance(checks, dict) and checks:
+        state.blind_spot_checks = checks
     _persist_act_degraded_reasons(state, "act3_conclusion", output)  # #1608 motifs
 
 
