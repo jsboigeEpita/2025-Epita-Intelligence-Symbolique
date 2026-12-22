@@ -1,7 +1,7 @@
 """Free replay: do the formal lenses examine the passages the fallacy lens flags? (#3903)
 
     python scripts/panel/formal_lens_priority_replay.py --states-dir <cycle>/states \\
-        [--panel-file <panel.txt>] [--formal] [--out <gitignored file>]
+        [--panel-file <panel.txt>] [--formal] [--pillars] [--out <gitignored file>]
 
 No model call, no JVM. Each recorded state is replayed through the
 production selection seam of the three formal sites (JTMS, the ASPIC+ rule
@@ -12,7 +12,8 @@ sophismes target are counted inside each population:
   off           today's selection: the stratified pick the sites always made
   half_seats    at most half the seats to the targets, themselves stratified
   every_target  every target first, the rest stratified
-  pillars       the located thesis, mechanism and pillars first, one unit each
+  pillars       the located thesis, mechanism and pillars first in the 40-unit
+                frame, one unit each; the two seated sites keep ``off``'s pick
 
 ``--pillars`` restricts the report to the #4064 census: claims named, units
 seated under ``off`` and ``pillars``, and claims no unit overlaps. The unit
@@ -278,9 +279,7 @@ def render_pillar_lines(lines: Sequence[Dict[str, Any]]) -> None:
     played = [line for line in lines if line.get("arms")]
     for line in lines:
         if not line.get("arms"):
-            print(
-                f"{line['label']} | no population | - | - | - | {line['control']} | - | -"
-            )
+            print(f"{line['label']} | no population | - | - | - | - | -")
             continue
         off_arm = line["arms"]["off"]
         pillars_arm = line["arms"]["pillars"]
@@ -313,14 +312,22 @@ def render_pillar_lines(lines: Sequence[Dict[str, Any]]) -> None:
 
 def populations(ns: Any, units: Sequence[Any], arm: str) -> Dict[str, Any]:
     """What the three sites examine on ``units`` under ``arm``. The ASPIC+
-    rule selection draws from the frame's units, as the site does."""
+    rule selection draws from the frame's units, as the site does.
+
+    #4064 — ``pillars`` moves the frame alone, as ``_invoke_jtms`` and
+    ``_invoke_aspic`` read it: under that arm the two seated sites draw the
+    UNARMED selection, the rules from the frame the arm built. Handing the
+    arm to the seam here as it stands would name seats a paid run never
+    draws; the witness ties this row to the sites' own records.
+    """
     sel = _selection()
     frame = frame_selection(ns, units, arm)
     frame_ids = {str(u.unit_id) for u in frame.selected}
     frame_units = [u for u in units if str(u.unit_id) in frame_ids]
+    seats_arm = sel.FORMAL_PRIORITY_OFF if arm == sel.FORMAL_PRIORITY_PILLARS else arm
     return {
-        "jtms": sel.formal_lens_selection(ns, units, JTMS_BUDGET, arm),
-        "aspic": sel.formal_lens_selection(ns, frame_units, ASPIC_BUDGET, arm),
+        "jtms": sel.formal_lens_selection(ns, units, JTMS_BUDGET, seats_arm),
+        "aspic": sel.formal_lens_selection(ns, frame_units, ASPIC_BUDGET, seats_arm),
         "af_family_frame": frame,
     }
 

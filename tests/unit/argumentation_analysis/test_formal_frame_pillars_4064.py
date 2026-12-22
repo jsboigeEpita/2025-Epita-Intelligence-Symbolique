@@ -571,22 +571,14 @@ def test_the_jtms_population_keeps_the_unarmed_selection_under_pillars() -> None
     assert "formal_priority_seats" in state.coverage["af_family_frame"]
 
 
-def test_the_aspic_rule_selection_keeps_the_unarmed_selection_under_pillars(
-    monkeypatch: Any,
-) -> None:
-    """Four rule seats: the unarmed pick of the frame the arm built."""
-    import asyncio
-
+def _aspic_without_a_solver(monkeypatch: Any) -> None:
+    """The ASPIC+ site with no JVM behind it: no rule is translated and the
+    handler answers an empty framework, so the site records its four seats."""
     from argumentation_analysis.agents.core.logic import aspic_handler
     from argumentation_analysis.orchestration import structured_arg_translator as sat
 
-    captured: Dict[str, Any] = {}
-
     class _Handler:
         def analyze_aspic_framework(self, strict, defeasible, axioms):
-            captured["bodies"] = [
-                list(r["body"]) for r in defeasible if r["name"].startswith("def_arg_")
-            ]
             return {}
 
     async def _no_rules(input_text, arguments, atomizer=None):
@@ -596,6 +588,15 @@ def test_the_aspic_rule_selection_keeps_the_unarmed_selection_under_pillars(
 
     monkeypatch.setattr(aspic_handler, "ASPICHandler", _Handler)
     monkeypatch.setattr(sat, "translate_to_aspic_rules", _no_rules)
+
+
+def test_the_aspic_rule_selection_keeps_the_unarmed_selection_under_pillars(
+    monkeypatch: Any,
+) -> None:
+    """Four rule seats: the unarmed pick of the frame the arm built."""
+    import asyncio
+
+    _aspic_without_a_solver(monkeypatch)
 
     state = _State(arm="pillars")
     control = _State(arm="off")
@@ -660,3 +661,60 @@ def test_the_aspic_rule_selection_keeps_the_unarmed_selection_under_pillars(
             "the site kept the unarmed pick instead"
         )
     assert state.coverage["aspic"]["unit_ids"] == control.coverage["aspic"]["unit_ids"]
+
+
+def test_the_free_replay_names_the_seats_the_sites_draw_under_pillars(
+    monkeypatch: Any,
+) -> None:
+    """#4064 — the #3903 replay's ``pillars`` row is the sites' own row.
+
+    The replay hands each arm to the seam for all three sites. Under
+    ``pillars`` that would seat claims in JTMS's 10 and ASPIC+'s 4 too,
+    which no paid run does: its two seated columns must be what
+    ``_invoke_jtms`` and ``_invoke_aspic`` record on the same state, and its
+    frame the one the frame site records.
+    """
+    import asyncio
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[3]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from scripts.panel import formal_lens_priority_replay as replay
+
+    _aspic_without_a_solver(monkeypatch)
+    state = _State(arm="pillars")
+    asyncio.run(ic._invoke_jtms(state.raw_text, {"_state_object": state}))
+    asyncio.run(ic._invoke_aspic(state.raw_text, {"_state_object": state}))
+    frame = _frame(state)
+    units = _units(state)
+    played = replay.populations(state, units, sel.FORMAL_PRIORITY_PILLARS)
+
+    def _ids(site: str) -> List[str]:
+        return [str(u.unit_id) for u in played[site].selected]
+
+    assert _ids("af_family_frame") == frame
+    assert _ids("jtms") == state.coverage["jtms"]["unit_ids"]
+    assert _ids("aspic") == state.coverage["aspic"]["unit_ids"]
+
+    # Non-vacuity, measured on the same state: the seam handed ``pillars`` as
+    # it stands moves BOTH seated populations, so the row above is a reading
+    # the instrument takes from the sites — not the only figure it could
+    # print, and not one an id-equality with ``off`` would have caught alone.
+    frame_ids = set(frame)
+    for site, population, budget in (
+        ("jtms", units, replay.JTMS_BUDGET),
+        (
+            "aspic",
+            [unit for unit in units if unit.unit_id in frame_ids],
+            replay.ASPIC_BUDGET,
+        ),
+    ):
+        straight = [
+            str(unit.unit_id)
+            for unit in sel.formal_lens_selection(
+                state, population, budget, sel.FORMAL_PRIORITY_PILLARS
+            ).selected
+        ]
+        assert straight != _ids(site), f"{site}: this witness cannot see the arm"
