@@ -4173,14 +4173,13 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     from argumentation_analysis.core.fallacy_attribution import is_speaker_move
 
     _jtms_fallacy_head = detected_fallacies[:6]
-    _actionable_targets = {
-        str(f.get("target_argument_id") or f.get("target_argument"))
+    _actionable_fallacies = [
+        f
         for f in _jtms_fallacy_head
         if isinstance(f, dict)
         and is_speaker_move(f)
         and f.get("confidence", f.get("severity", 0.7)) is not None
-        and isinstance(f.get("target_argument_id") or f.get("target_argument"), str)
-    }
+    ]
 
     # Counter-arguments
     counter_output = context.get("phase_counter_output", {})
@@ -4202,6 +4201,25 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         return (item.get("text", str(item)) if isinstance(item, dict) else str(item))[
             :80
         ]
+
+    def _actionable_unit_ids(units: Sequence[Tuple[str, str]]) -> Set[str]:
+        """Resolve explicit IDs or unique exact belief text without guessing."""
+        targets: Set[str] = set()
+        for fallacy in _actionable_fallacies:
+            target_id = fallacy.get("target_argument_id")
+            id_matches = [uid for uid, _ in units if uid == target_id]
+            if len(id_matches) == 1:
+                targets.add(id_matches[0])
+                continue
+            target = fallacy.get("target_argument")
+            if not isinstance(target, str) or not target:
+                continue
+            id_matches = [uid for uid, _ in units if uid == target]
+            text_matches = [uid for uid, text in units if text[:66] == target]
+            matches = id_matches or text_matches
+            if len(matches) == 1:
+                targets.add(matches[0])
+        return targets
 
     # #2850 slice A — argument beliefs come from the MERGED population (both
     # producers). With eligible supports, seat their endpoints within 30 slots;
@@ -4252,7 +4270,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 30,
                 _support_pairs,
                 _jtms_arm,
-                _actionable_targets,
+                _actionable_unit_ids([(u.unit_id, u.text) for u in _jtms_units]),
             )
         else:
             _jtms_selection = formal_lens_selection(
@@ -4319,7 +4337,10 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 for f in detected_fallacies
                 if isinstance(f, dict) and is_speaker_move(f)
             }
-            for priority_ids in (_actionable_targets & all_ids, targets):
+            for priority_ids in (
+                _actionable_unit_ids(fallback_units) & all_ids,
+                targets,
+            ):
                 for uid, _ in fallback_units:
                     if len(chosen_ids) >= 30:
                         break

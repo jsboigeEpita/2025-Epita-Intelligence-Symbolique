@@ -1035,6 +1035,17 @@ REGISTRY = {
     ),
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
+        "text",
+        "66",
+        1,
+    ): (
+        "window",
+        "JTMS target seating compares only the 66-character belief label; "
+        "duplicate labels cannot be resolved by this comparison",
+        "silent target resolution limitation — #2850, #4054",
+    ),
+    (
+        "argumentation_analysis/orchestration/invoke_callables.py",
         "fallback_units",
         "10",
         1,
