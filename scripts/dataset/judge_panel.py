@@ -42,6 +42,10 @@ rule 5). The WHOLE document rides in the prompt or that document fails
 loudly: an excerpt would let the judge verify quotes against a slice the
 campaign itself never read.
 
+A pass directory has exactly one writer at a time: an invocation, resume, or
+rerender must start only after the previous writer has finished. The attempt
+journal does not serialize concurrent writers (#3993).
+
 Blindness, stated honestly: the two texts are shown as ``Texte 1`` and
 ``Texte 2``, their side of the pairing drawn per document from a seed that
 is recorded. The pipeline's rendered form stays recognisable — so this is
@@ -73,6 +77,7 @@ import shutil
 import sys
 import tempfile
 import time
+import uuid
 from collections import Counter
 from pathlib import Path
 from typing import (
@@ -2646,7 +2651,7 @@ def _dominant_nature(rows: Sequence[Dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 
 META_FILENAME = "META.json"
-_NON_ROW_FILES = frozenset({META_FILENAME})
+_NON_ROW_FILES = frozenset({META_FILENAME, "attempts-state.json"})
 
 
 def _refuse_unreadable_notice(row: Dict[str, Any]) -> None:
@@ -3801,6 +3806,71 @@ def _atomic_text(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:
+    """Fingerprint exact journal bytes; an absent journal represents no entries."""
+    data = path.read_bytes() if path.is_file() else b""
+    if data and not data.endswith(b"\n"):
+        raise ValueError("attempt journal has an incomplete line")
+    return {"sha256": hashlib.sha256(data).hexdigest(), "lines": data.count(b"\n")}
+
+
+def _append_judge_attempt(
+    path: Path,
+    document_id: str,
+    invocation_id: str,
+    identity: Dict[str, Any],
+    requested_model: str,
+    record: Dict[str, Any],
+    elapsed: float,
+    failover: Dict[str, Any],
+) -> str:
+    """Append one observed return without recording prompt or answer text."""
+    attempt_id = uuid.uuid4().hex
+    status = record.get("status_code")
+    error = str(record.get("error_body_head") or "").lower()
+    if status == 429 and "usage limit reached" in error:
+        kind = "usage_limit_429"
+    elif "1302" in error:
+        kind = "1302"
+    elif failover.get("refused"):
+        kind = (
+            "strict_refusal"
+            if failover.get("refused_kind") == "strict"
+            else "failover_refusal"
+        )
+    elif is_empty_length_stop(record):
+        kind = "empty_length_stop"
+    elif status == 0:
+        kind = "network"
+    elif status != 200:
+        kind = "http_error"
+    else:
+        kind = None
+    entry = {
+        "attempt_id": attempt_id,
+        "invocation_id": invocation_id,
+        "document_id": document_id,
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "requested_model": requested_model,
+        "answered_model": record.get("answered_model"),
+        "failover_models": list(failover.get("models") or []),
+        "status_code": status,
+        "error_kind": kind,
+        "refusal_kind": (
+            failover.get("refused_kind") if failover.get("refused") else None
+        ),
+        "elapsed_seconds": round(elapsed, 3),
+        "prompt_tokens": record.get("prompt_tokens"),
+        "completion_tokens": record.get("completion_tokens"),
+        "resume_identity": identity,
+    }
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return attempt_id
+
+
 async def run(
     argv: Optional[List[str]] = None,
     judge_call: Callable[..., Any] = call_judge,
@@ -4210,6 +4280,7 @@ async def run(
         },
     }
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    invocation_id = uuid.uuid4().hex
     invocation = {
         "started_at": started_at,
         "command": shlex.join(
@@ -4419,9 +4490,79 @@ async def run(
         # and the gates stay the synchronous ones.
         endpoint["route"] = "anthropic-batch"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    # A non-resume invocation may not certify an existing, possibly interrupted
+    # or pre-ledger history merely by replacing its rows and metadata.
+    prior_output = any(args.out_dir.iterdir())
+    ledger_path = args.out_dir / "attempts.jsonl"
+    try:
+        _attempt_journal_fingerprint(ledger_path)
+    except ValueError as exc:
+        raise SystemExit(
+            "refused: incomplete attempt journal; preserve the pass directory "
+            "and investigate before retrying"
+        ) from exc
     meta_path = args.out_dir / META_FILENAME
     # Invalidate any previous finalization before changing any row.
     _atomic_text(meta_path, json.dumps({"resume_identity": identity}, indent=1))
+
+    # A pending marker makes an interruption between send and append visible.
+    # A pre-ledger resume or a batch route cannot prove its complete history.
+    ledger_state_path = args.out_dir / "attempts-state.json"
+    ledger_complete = not args.resume and not batch_route and not prior_output
+    if args.resume and ledger_state_path.is_file():
+        try:
+            old_state = load_json(ledger_state_path)
+            ledger_complete = (
+                bool(old_state.get("complete"))
+                and not old_state.get("pending")
+                and old_state.get("journal")
+                == _attempt_journal_fingerprint(ledger_path)
+                and not batch_route
+            )
+        except (OSError, ValueError, AttributeError):
+            ledger_complete = False
+
+    def ledger_state(pending: bool) -> None:
+        _atomic_text(
+            ledger_state_path,
+            json.dumps(
+                {
+                    "complete": ledger_complete,
+                    "pending": pending,
+                    "journal": _attempt_journal_fingerprint(ledger_path),
+                }
+            ),
+        )
+
+    # Persist a failed validation even when every final row is reused.
+    ledger_state(False)
+
+    async def recorded_call(doc_id: str) -> Tuple[Dict[str, Any], str, float]:
+        ledger_state(True)
+        start = time.time()
+        try:
+            result = await judge_call(endpoint, prompts[doc_id], args.timeout)
+        except Exception as exc:
+            result = {"status_code": 0, "error_body_head": repr(exc)}
+        duration = time.time() - start
+        decision = judge_failover.assess(
+            result,
+            pipeline_model,
+            arm_models=arm_models,
+            strict_model=args.judge_model if args.strict_judge else None,
+        )
+        attempt = _append_judge_attempt(
+            args.out_dir / "attempts.jsonl",
+            doc_id,
+            invocation_id,
+            identity,
+            args.judge_model,
+            result,
+            duration,
+            decision,
+        )
+        ledger_state(False)
+        return result, attempt, duration
 
     # #3497 — the whole panel through ONE batch when the flag is set: one
     # submit (or a resume via --batch-id), one waiter, one retrieval; every
@@ -4466,10 +4607,7 @@ async def run(
             }
         empty_length_retry: Optional[Dict[str, Any]] = None
         if batch_records is None:
-            try:
-                record = await judge_call(endpoint, prompts[doc_id], args.timeout)
-            except Exception as exc:  # network-level: named, never silent
-                record = {"status_code": 0, "error_body_head": repr(exc)}
+            record, attempt_id, _ = await recorded_call(doc_id)
             if is_empty_length_stop(record):
                 # #3887 (c24) — an empty answer stopped as a cut is retried
                 # once, and the first attempt rides in the row. The batch
@@ -4489,10 +4627,7 @@ async def run(
                     flush=True,
                 )
                 t0 = time.time()
-                try:
-                    record = await judge_call(endpoint, prompts[doc_id], args.timeout)
-                except Exception as exc:  # network-level: named, never silent
-                    record = {"status_code": 0, "error_body_head": repr(exc)}
+                record, attempt_id, _ = await recorded_call(doc_id)
         elapsed = (
             batch_elapsed if batch_records is not None else round(time.time() - t0, 1)
         )
@@ -4545,6 +4680,8 @@ async def run(
             arm_models=arm_models,
             strict_model=args.judge_model if args.strict_judge else None,
         )
+        if batch_records is None:
+            row["attempt_id"] = attempt_id
         row["failover_notice"] = record.get("failover_notice")
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])

@@ -91,7 +91,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -1330,6 +1330,112 @@ def computed_pipeline_spend(
     }
 
 
+def _attempt_matches_document(
+    attempts: Sequence[Dict[str, Any]], attempt_id: Any, document_id: str
+) -> bool:
+    if not attempt_id:
+        return False
+    for attempt in reversed(attempts):
+        if attempt.get("document_id") == document_id:
+            return attempt.get("attempt_id") == attempt_id
+    return False
+
+
+def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """Count recorded attempts, refusing incomplete or malformed histories."""
+    from scripts.dataset import judge_panel as jp
+
+    families: Dict[str, Any] = {}
+    for judge in cfg.judges:
+        entries: List[Dict[str, Any]] = []
+        kept = 0
+        # A pass must have finalized metadata and a complete synchronous ledger.
+        measured = cfg.passes > 0
+        for number in range(1, cfg.passes + 1):
+            directory = cfg.pass_dir(judge, number)
+            try:
+                state = json.loads(
+                    (directory / "attempts-state.json").read_text(encoding="utf-8")
+                )
+                meta = json.loads((directory / "META.json").read_text(encoding="utf-8"))
+                lines = (
+                    (directory / "attempts.jsonl")
+                    .read_text(encoding="utf-8")
+                    .splitlines()
+                )
+                rows = [json.loads(line) for line in lines]
+                ids = [row["attempt_id"] for row in rows]
+                if (
+                    not state.get("complete")
+                    or meta.get("finalized") is not True
+                    or not isinstance(meta.get("record_runs"), dict)
+                    or state.get("pending")
+                    or state.get("journal")
+                    != jp._attempt_journal_fingerprint(directory / "attempts.jsonl")
+                    or not ids
+                    or len(ids) != len(set(ids))
+                ):
+                    raise ValueError("incomplete ledger")
+                if any(
+                    row["resume_identity"] != meta["resume_identity"]
+                    or row["document_id"] not in panel
+                    or not row["invocation_id"]
+                    for row in rows
+                ):
+                    raise ValueError("invalid attempt provenance")
+                for doc in panel:
+                    row_path = directory / f"{doc}.json"
+                    if not row_path.is_file() and any(
+                        attempt["document_id"] == doc for attempt in rows
+                    ):
+                        raise ValueError("attempt has no finalized document row")
+                    if row_path.is_file():
+                        final = json.loads(row_path.read_text(encoding="utf-8"))
+                        record_run = final.get("record_run")
+                        if (
+                            final.get("opaque_id") != doc
+                            or not isinstance(record_run, dict)
+                            or record_run.get("identity") != meta["resume_identity"]
+                            or meta["record_runs"].get(doc) != record_run
+                        ):
+                            raise ValueError("final row provenance is inconsistent")
+                        if not _attempt_matches_document(
+                            rows, final.get("attempt_id"), doc
+                        ):
+                            raise ValueError(
+                                "final row is not linked to its document's attempt"
+                            )
+                        if not any(jp.unjudged_documents([final])):
+                            kept += 1
+                entries.extend(rows)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                measured = False
+        refused: Dict[str, int] = {}
+        before_limit: Dict[str, int] = {}
+        stopped: Set[str] = set()
+        for entry in entries:
+            kind = entry.get("error_kind")
+            if kind:
+                refused[kind] = refused.get(kind, 0) + 1
+            invocation = entry["invocation_id"]
+            if invocation not in stopped:
+                before_limit.setdefault(invocation, 0)
+                if kind == "usage_limit_429":
+                    stopped.add(invocation)
+                elif entry.get("status_code") == 200:
+                    # A returned response consumes capacity even if the judge
+                    # later refuses it or the answer is empty.
+                    before_limit[invocation] += 1
+        families[judge.name] = {
+            "status": "measured" if measured else "unmeasured",
+            "calls": len(entries) if measured else None,
+            "kept": kept if measured else None,
+            "refused_by_kind": refused if measured else None,
+            "served_before_limit": before_limit if measured else None,
+        }
+    return families
+
+
 def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     """Price the stored pass records, not an inferred provider bill."""
     priced: List[float] = []
@@ -1661,7 +1767,9 @@ def run_cycle(
     summary["judges"] = {
         judge.name: result for judge, result in zip(cfg.judges, results)
     }
+    summary["judge_attempts"] = judge_attempts(cfg, panel)
     summary["judge_spend"] = judge_stage_spend(cfg, panel)
+    summary["judge_spend"]["attempts_by_family"] = summary["judge_attempts"]
     status.event("judge_spend", **summary["judge_spend"])
     judged = [judge for judge, result in zip(cfg.judges, results) if result["ok"]]
     if judged and cfg.passes >= 2:
