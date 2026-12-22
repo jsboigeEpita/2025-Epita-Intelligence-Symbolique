@@ -4169,7 +4169,8 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         fallacy_output.get("fallacies", []) if isinstance(fallacy_output, dict) else []
     )
 
-    # The same bounded phase head determines both seating priority and execution.
+    # The bounded phase head determines execution and the first target priority;
+    # other speaker targets may still take seats after those actionable targets.
     from argumentation_analysis.core.fallacy_attribution import is_speaker_move
 
     _jtms_fallacy_head = detected_fallacies[:6]
