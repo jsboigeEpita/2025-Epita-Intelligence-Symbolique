@@ -1082,56 +1082,59 @@ def first_reading_record(state: Any) -> Optional[Dict[str, Any]]:
     return record if isinstance(record, dict) else None
 
 
-def first_reading_absence(state: Any) -> str:
-    """#4064 — WHY the pillars arm has no first reading to seat, or ``""``.
+#: #4064 — the sentence the record carries when the pillars arm found no
+#: reading to seat. One spelling, the one the issue asks for.
+PILLARS_FALLBACK = "no first reading available"
+
+
+def first_reading_absence(state: Any) -> Optional[str]:
+    """#4064 — why the pillars arm has no first reading to seat, or ``None``.
 
     The producer discriminates ``status`` on purpose (#3096): a reading that
-    ran and failed must never read as "completed, nothing found". Three
-    honest shapes, in the producer's own vocabulary:
+    ran and failed must never read as "completed, nothing found". The reason
+    returned here is therefore the record's own, never one invented here:
 
-    * ``"no first reading available"`` — the record is absent, or its status
-      is the untouched ``no_llm``/empty default: nobody read the document;
-    * ``"first reading failed: <status>"`` — the producer ran and stopped
-      (``llm_error``, ``parse_error``, ``timeout``, ``phase_failed``,
-      ``empty_input`` …): a reason the record already carries, never
-      invented here;
-    * ``"no first reading available"`` again for a successful or degraded
-      reading that kept NO move list: an empty ``moves`` key under a
-      discriminated non-default status is a malformed record, not a reading.
+    * ``None`` — a reading is available: it kept at least one move, or it ran
+      to ``ok`` and found none (an available reading that names no central
+      claim is the record's ``claims_named: 0``, not a fallback);
+    * ``"absent"`` — the state carries no reading record (a workflow without
+      the ``first_reading`` phase, a bare context);
+    * a status — the reading did not produce one: the untouched ``no_llm``
+      default (phase skipped, ablated, no provider), or a run that stopped
+      (``timeout``, ``llm_error``, ``parse_error``, ``phase_failed`` …);
+    * ``"malformed"`` — a record whose ``moves`` is not a list cannot be read
+      as a reading.
 
-    A reading with moves — however few — is available: a document whose
-    thesis the reader could not locate is handled claim by claim in
-    ``central_claim_seats``, counted, never replaced by a neighbour.
+    A reading with moves is available whatever its status: a reply cut at its
+    cap keeps the objects written before the cut, and those are the speaker's.
     """
     record = first_reading_record(state)
     if record is None:
-        return "no first reading available"
-    status = str(record.get("status") or "").strip()
-    if isinstance(record.get("moves"), list):
-        if status in ("", "no_llm") and not record["moves"]:
-            return "no first reading available"
-        return ""
-    if status in ("", "no_llm"):
-        return "no first reading available"
-    return f"first reading failed: {status}"
+        return "absent"
+    status = str(record.get("status") or "").strip() or "no_llm"
+    moves = record.get("moves")
+    if not isinstance(moves, list):
+        return "malformed"
+    if moves or status == "ok":
+        return None
+    return status
 
 
 def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[str, Any]:
     """#4064 — the frame's opaque claim-seat record, or its visible fallback.
 
     The fallback is a fact about the READING, not a silent switch: the arm is
-    named as requested, ``formal_priority_fallback`` carries the absence's
-    reason, and ``formal_priority_fallback_arm`` names the selection that
-    actually ran. When a fallback is recorded the caller must pass THAT arm to
-    ``formal_lens_selection`` — a dict state carries no ``formal_priority_*
-    armed`` attribute, so letting the caller re-read it would silently arm the
-    very selection the record says was not run.
+    named as asked, ``formal_priority_fallback`` says the absence in one
+    spelling, ``formal_priority_fallback_reason`` carries the reading's own
+    status, and ``formal_priority_fallback_arm`` names the selection that
+    ran. No document text: unit ids, roles and ranks only.
     """
-    absence = first_reading_absence(state)
-    if absence:
+    reason = first_reading_absence(state)
+    if reason is not None:
         return {
             "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
-            "formal_priority_fallback": absence,
+            "formal_priority_fallback": PILLARS_FALLBACK,
+            "formal_priority_fallback_reason": reason,
             "formal_priority_fallback_arm": FORMAL_PRIORITY_OFF,
             "formal_priority_seats": [],
             "formal_priority_claims_named": 0,

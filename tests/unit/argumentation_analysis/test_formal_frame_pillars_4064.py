@@ -42,6 +42,10 @@ class _State:
             }
         self.formal_priority_armed = arm
         self.coverage: Dict[str, Dict[str, Any]] = {}
+        self.trace: List[Dict[str, Any]] = []
+
+    def add_trace_entry(self, **kwargs: Any) -> None:
+        self.trace.append(kwargs)
 
     def record_analysis_coverage(
         self,
@@ -79,6 +83,23 @@ def _control(state: _State) -> sel.SelectionResult:
 
 def _frame(state: _State) -> List[str]:
     return [unit_id for unit_id, _text in ic._af_frame_pairs(_units(state), state)]
+
+
+def _spy_selection(monkeypatch: Any) -> List[Dict[str, Any]]:
+    """The neighbor's (#3903) selector spy: record the calls, run the real one."""
+    calls: List[Dict[str, Any]] = []
+    real = sel.select_for_budget
+
+    def _select(units, n, *args, **kwargs):
+        # ``None`` is recorded when the call passed no priority set at all —
+        # the unarmed call's exact shape.
+        calls.append(
+            {"n": n, "priority_unit_ids": kwargs.get("priority_unit_ids"), **kwargs}
+        )
+        return real(units, n, *args, **kwargs)
+
+    monkeypatch.setattr(sel, "select_for_budget", _select)
+    return calls
 
 
 def test_a_pillar_outside_the_stratified_sample_gets_a_seat() -> None:
@@ -252,22 +273,196 @@ def test_an_unknown_setting_still_refuses(raw: str) -> None:
         ic.parse_formal_priority_value(raw)
 
 
-def test_the_panel_workflow_reads_the_first_reading_before_its_frame() -> None:
-    from argumentation_analysis.orchestration.workflows import (
-        declare_formal_first_reading,
+# --- #4064 ask 5: the reading is upstream of the frame, on every workflow ---
+#
+# The frame reads ``defining_moves``. Rather than adding an edge at runtime —
+# the catalog hands out the SAME WorkflowDefinition objects to every caller, so
+# an in-place edit under one arm would arm another run's DAG — this witness
+# proves the existing order: on every catalog workflow that carries the
+# reading, every capability that builds the frame runs at a LATER DAG level
+# than it. Where the producer is absent the arm does not invent a model call:
+# the record names the absence and the frame is off's (witnessed above).
+
+
+@pytest.fixture(scope="module")
+def frame_capabilities() -> Dict[str, set]:
+    """Which capability names a frame builder, read off production's registry.
+
+    The table is ``setup_registry()``'s own registrations — so a family member
+    added later joins the witness by construction — and membership is read on
+    the invoke's bytecode (``_af_family_frame`` in ``co_names``), not on a
+    hand-copied list nor on a source grep, which would count a docstring
+    mention (``_invoke_modal_logic``) as a builder.
+    """
+    from argumentation_analysis.orchestration import registry_setup as rs
+
+    table: Dict[str, set] = {}
+    for component in rs.setup_registry(include_optional=False).get_all_registrations():
+        code = getattr(getattr(component, "invoke", None), "__code__", None)
+        if code is not None and "_af_family_frame" in code.co_names:
+            for capability in component.capabilities:
+                table.setdefault(capability, set()).add(component.invoke.__name__)
+    assert table, "a witness reading an empty table checks nothing"
+    return table
+
+
+@pytest.mark.parametrize("workflow_name", ["standard", "full", "spectacular"])
+def test_the_reading_precedes_every_frame_builder_in_the_dag(
+    workflow_name: str, frame_capabilities: Dict[str, set]
+) -> None:
+    from argumentation_analysis.orchestration import workflows as wf
+
+    catalog = wf.get_workflow_catalog()
+    workflow = catalog[workflow_name]
+    levels = {
+        name: index
+        for index, level in enumerate(workflow.get_execution_order())
+        for name in level
+    }
+    reading_level = levels["first_reading"]
+    checked = []
+    for phase in workflow.phases:
+        if phase.capability in frame_capabilities:
+            assert levels[phase.name] > reading_level, (
+                f"{workflow_name}/{phase.name} builds the frame at level "
+                f"{levels[phase.name]}, before or with the reading"
+            )
+            checked.append(phase.name)
+    assert checked, "a witness that checks nothing is no witness"
+
+
+def test_the_workflows_without_a_reading_fall_back_by_name(
+    frame_capabilities: Dict[str, set],
+) -> None:
+    from argumentation_analysis.orchestration import workflows as wf
+
+    catalog = wf.get_workflow_catalog()
+    without = [
+        name
+        for name, workflow in catalog.items()
+        if "first_reading" not in {phase.name for phase in workflow.phases}
+        and any(phase.capability in frame_capabilities for phase in workflow.phases)
+    ]
+    assert without, "the witness expects at least one workflow with no reading"
+    # On those workflows the state never gets a reading: the arm's own record
+    # must say so, and the frame must be the unarmed one — never an invented
+    # reading, never an invented phase.
+    state = _State(reading=False, arm="pillars")
+    assert _frame(state) == _frame(_State(reading=False, arm="off"))
+    assert state.coverage["af_family_frame"]["formal_priority_fallback"] == (
+        "no first reading available"
     )
 
-    workflow = declare_formal_first_reading(build_spectacular_workflow(), "pillars")
-    phases = {phase.name: phase for phase in workflow.phases}
-    for name in ("dung_extensions", "bipolar", "jtms"):
-        assert "first_reading" in phases[name].depends_on
+
+# --- #4064: only the 40-seat frame is armed -------------------------------
 
 
-def test_an_unarmed_workflow_keeps_its_old_dependencies() -> None:
-    from argumentation_analysis.orchestration.workflows import (
-        declare_formal_first_reading,
-    )
+def test_the_jtms_population_keeps_the_unarmed_selection_under_pillars() -> None:
+    """The paid trial moved the frame alone; JTMS's 10 seats must not move."""
+    state = _State(arm="pillars")
+    control = _State(arm="off")
 
-    assert declare_formal_first_reading(build_spectacular_workflow(), "off").phases == (
-        build_spectacular_workflow().phases
-    )
+    import asyncio
+
+    asyncio.run(ic._invoke_jtms(state.raw_text, {"_state_object": state}))
+    asyncio.run(ic._invoke_jtms(control.raw_text, {"_state_object": control}))
+
+    assert state.coverage["jtms"]["unit_ids"] == control.coverage["jtms"]["unit_ids"]
+    assert "formal_priority_seats" not in state.coverage["jtms"]
+    # JTMS never builds the frame (``_af_family_frame`` is not in its
+    # bytecode — only the 13 registered builders do), so its record is the
+    # control; the ARMED frame itself is witnessed through the same real
+    # site the rest of this file uses, not a call this phase never makes.
+    _frame(state)
+    assert "formal_priority_seats" in state.coverage["af_family_frame"]
+
+
+def test_the_aspic_rule_selection_keeps_the_unarmed_selection_under_pillars(
+    monkeypatch: Any,
+) -> None:
+    """Four rule seats: the unarmed pick of the frame the arm built."""
+    import asyncio
+
+    from argumentation_analysis.agents.core.logic import aspic_handler
+    from argumentation_analysis.orchestration import structured_arg_translator as sat
+
+    captured: Dict[str, Any] = {}
+
+    class _Handler:
+        def analyze_aspic_framework(self, strict, defeasible, axioms):
+            captured["bodies"] = [
+                list(r["body"]) for r in defeasible if r["name"].startswith("def_arg_")
+            ]
+            return {}
+
+    async def _no_rules(input_text, arguments, atomizer=None):
+        return sat.TranslationResult(
+            relations=[], cause=sat.CAUSE_TRANSLATOR_UNCONFIGURED
+        )
+
+    monkeypatch.setattr(aspic_handler, "ASPICHandler", _Handler)
+    monkeypatch.setattr(sat, "translate_to_aspic_rules", _no_rules)
+
+    state = _State(arm="pillars")
+    control = _State(arm="off")
+    # A sophisme target INSIDE the frame, so an armed rule selection would
+    # really have something to prefer: without it the unarmed and the armed
+    # calls coincide and the witness cannot tell them apart.
+    target = "arg_1"
+    for st in (state, control):
+        st.identified_fallacies = {
+            "f_1": {"target_argument_id": target, "move_author": "speaker"}
+        }
+        calls = _spy_selection(monkeypatch)
+        asyncio.run(ic._invoke_aspic(st.raw_text, {"_state_object": st}))
+        assert "aspic" in st.coverage, "the site must record its four seats"
+        assert len(st.coverage["aspic"]["unit_ids"]) == 4
+        rule_calls = [c for c in calls if c["n"] == 4]
+        assert len(rule_calls) == 1, "the four rule seats go through one call"
+        # Under BOTH arms this call is the unarmed one: the claim seating is
+        # the 40-unit frame's, not the rules'.
+        assert rule_calls[0]["priority_unit_ids"] is None
+
+    # Non-vacuity, measured on the same population: the unarmed pick over the
+    # ARMED frame happens to equal the one over off's, so an id-equality
+    # assertion alone would also pass on a site that ignored the arm. The
+    # discriminator above is the seam's own priority set; the control below
+    # shows the same seam DOES hand a priority set when another arm is live,
+    # and that the pick then moves — an id-only witness would miss exactly
+    # the regression this one is written against.
+    armed_frame = state.coverage["af_family_frame"]["unit_ids"]
+    off_frame = control.coverage["af_family_frame"]["unit_ids"]
+    assert armed_frame != off_frame, "the witness's frame never moved"
+    assert "arg_81" in armed_frame
+    by_id = {u.unit_id: u for u in _units(state)}
+    unarmed_pick = [
+        u.unit_id
+        for u in sel.select_for_budget(
+            [by_id[i] for i in armed_frame], 4, text_length=sel.state_text_length(state)
+        ).selected
+    ]
+    assert (
+        state.coverage["aspic"]["unit_ids"] == unarmed_pick
+    ), "the four seats are the unarmed pick over the frame the arm built"
+    for other_arm in (sel.FORMAL_PRIORITY_HALF_SEATS, sel.FORMAL_PRIORITY_EVERY_TARGET):
+        calls = _spy_selection(monkeypatch)
+        armed_pick = [
+            u.unit_id
+            for u in sel.formal_lens_selection(
+                state, [by_id[i] for i in armed_frame], 4, other_arm
+            ).selected
+        ]
+        assert calls, "the seam never ran"
+        if other_arm == sel.FORMAL_PRIORITY_EVERY_TARGET:
+            # That arm goes through the selector's priority seam...
+            assert frozenset({target}) in {
+                c["priority_unit_ids"] for c in calls
+            }, "every_target must pass the sophisme target to the selector"
+        # ...while half_seats splits the population and never passes one when
+        # its stratified pass already holds the target: the seat the two armed
+        # arms DO move is the discriminator common to both.
+        assert armed_pick[0] == target and armed_pick != unarmed_pick, (
+            f"{other_arm} over the same frame seats {target} first; under pillars "
+            "the site kept the unarmed pick instead"
+        )
+    assert state.coverage["aspic"]["unit_ids"] == control.coverage["aspic"]["unit_ids"]
