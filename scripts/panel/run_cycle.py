@@ -1413,7 +1413,9 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 before_limit.setdefault(invocation, 0)
                 if kind == "usage_limit_429":
                     stopped.add(invocation)
-                elif entry.get("status_code") == 200 and not kind:
+                elif entry.get("status_code") == 200:
+                    # A returned response consumes capacity even if the judge
+                    # later refuses it or the answer is empty.
                     before_limit[invocation] += 1
         families[judge.name] = {
             "status": "measured" if measured else "unmeasured",

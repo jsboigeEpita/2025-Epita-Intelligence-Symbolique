@@ -213,6 +213,7 @@ def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
     assert result["calls"] == 20
     assert result["kept"] == 10
     assert result["refused_by_kind"] == {"strict_refusal": 10}
+    assert sorted(result["served_before_limit"].values()) == [10, 10]
 
 
 def test_interrupted_call_cannot_become_measured_on_resume(tmp_path, monkeypatch):

@@ -294,6 +294,12 @@ wrote down, not something the cycle can prove.
     `judge_spend.stored_records_cost_usd` sums surviving judge rows only when
     all are priced. Overwritten attempts are absent, so actual judge spend
     remains `unmeasured`, not zero, even when all surviving rows are priced.
+    `judge_attempts` and `judge_spend.attempts_by_family` report calls, kept
+    rows, refusals by kind, and served calls before each invocation's first
+    usage-limit refusal when every pass has a complete, finalized synchronous
+    attempt journal. Missing, interrupted, pre-journal and batch histories
+    remain `unmeasured`. These call counts are not a provider bill. One writer
+    at a time is required for each pass directory.
   - The provider credit reading `openrouter_spent` is the fall of the provider's
     `limit_remaining` over the cycle, and `openrouter_spent_field` says which
     field it reads. The change of each provider field is recorded under its
