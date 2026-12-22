@@ -5211,6 +5211,7 @@ async def _invoke_camembert_fallacy(
             "degraded": True,
             "degradation_reason": ("Self-hosted LLM endpoint/model not configured"),
             "explanation": "Self-hosted LLM endpoint not configured",
+            "configured_model": model_id or None,
             "total_fallacies": 0,
         }
 
@@ -5318,6 +5319,7 @@ async def _invoke_camembert_fallacy(
             "detected_fallacies": detected,
             "arguments": {},
             "tiers_used": ["self_hosted_llm"],
+            "configured_model": model_id,
             "explanation": f"Self-hosted LLM ({model_id}): {len(detected)} fallacy(ies) detected",
             "total_fallacies": len(detected),
             "extraction_method": result.get("exploration_method", "self_hosted"),
@@ -5396,6 +5398,7 @@ async def _invoke_camembert_fallacy(
                 f"endpoint={endpoint!r}): {e}"
             ),
             "explanation": f"Self-hosted LLM unavailable: {e}",
+            "configured_model": model_id,
             "total_fallacies": 0,
             "error": str(e),
             "finish_reason_events": recorded,

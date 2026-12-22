@@ -784,6 +784,43 @@ def pipeline_full_text(
             if cut_block:
                 body.append(cut_block)
                 body.append("")
+    neural_status = st.get("neural_phase_status")
+    if isinstance(neural_status, str) and neural_status:
+        configured = st.get("neural_configured_model")
+        configured = (
+            configured
+            if isinstance(configured, str) and configured
+            else "non renseigné"
+        )
+        events = st.get("neural_finish_reason_events") or []
+        responses = [
+            event
+            for event in events
+            if isinstance(event, dict) and event.get("status") == "response"
+        ]
+        models = sorted(
+            {
+                model
+                for event in responses
+                for model in event.get("served_models", [])
+                if isinstance(model, str) and model
+            }
+        )
+        unknown = not responses or any(
+            not event.get("served_models")
+            or any(not model for model in event["served_models"])
+            for event in responses
+        )
+        served = ", ".join(models + (["non observé"] if unknown else []))
+        body.extend(
+            [
+                "### Provenance du détecteur neuronal",
+                "",
+                f"État : {neural_status} ; modèle configuré : {configured} ; modèle servi déclaré : {served}.",
+                "L'identifiant servi désigne une entrée et ne garantit pas les poids sous-jacents.",
+                "",
+            ]
+        )
     question = st.get("interpretive_question")
     if isinstance(question, str) and question:
         body.append("### Question interprétative")

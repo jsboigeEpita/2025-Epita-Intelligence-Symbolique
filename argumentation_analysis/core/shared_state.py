@@ -1518,6 +1518,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.neural_fallacy_scores: List[Dict[str, Any]] = []
         self.neural_finish_reason_events: List[Dict[str, Any]] = []
         self.neural_finish_reason_counts: Dict[str, Any] = {}
+        self.neural_configured_model: Optional[str] = None
+        self.neural_phase_status: Optional[str] = None
         # Track A: Tweety handler results (#55-#62)
         self.ranking_results: List[Dict[str, Any]] = []
         self.aspic_results: List[Dict[str, Any]] = []
@@ -3537,6 +3539,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "neural_fallacy_scores": self.neural_fallacy_scores,
                     "neural_finish_reason_events": self.neural_finish_reason_events,
                     "neural_finish_reason_counts": self.neural_finish_reason_counts,
+                    "neural_configured_model": self.neural_configured_model,
+                    "neural_phase_status": self.neural_phase_status,
                     "ranking_results": self.ranking_results,
                     "aspic_results": self.aspic_results,
                     "belief_revision_results": self.belief_revision_results,
