@@ -380,15 +380,13 @@ def _block_extract_arguments(text: str) -> List[ExtractedArgument]:
     arguments: List[ExtractedArgument] = []
     for start, end in cut_units(text):
         unit = text[start:end]
-        sentences = _split_sentences(unit)
+        *before, last = _split_sentences(unit) or [unit]
         arguments.append(
             ExtractedArgument(
                 id=f"arg_{len(arguments) + 1}",
                 text=unit,
-                premises=[
-                    ExtractedPremise(text=s) for s in sentences[:-1] if len(s) > 15
-                ],
-                conclusion=sentences[-1] if sentences else unit,
+                premises=[ExtractedPremise(text=s) for s in before if len(s) > 15],
+                conclusion=last,
                 confidence=0.3,
                 text_offset=start,
             )
