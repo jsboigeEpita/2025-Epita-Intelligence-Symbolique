@@ -64,7 +64,7 @@ RUNS: Tuple[Run, ...] = (
     Run("c25", ("l6", "z2"), renderer="pre3932", reverified=True),
     Run("c25", ("mf",), reverified=True),
     Run("c26", ("l6", "mf")),
-    Run("c27a", ("l6", "mf")),
+    Run("c27a", ("l6", "g5", "mf")),
     Run("c27b", ("l6", "g5", "mf")),
 )
 
