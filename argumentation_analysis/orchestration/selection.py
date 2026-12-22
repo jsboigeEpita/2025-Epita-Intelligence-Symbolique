@@ -1009,8 +1009,9 @@ def central_claim_seats(
     while old states without it retain their speaker default.
 
     Returns ``(unit_id -> claim roles, claims without a unit, named count)``.
-    Indices are within role, not text order. Only opaque ids and roles cross
-    this seam; a quote or a document passage never enters the record.
+    An index is the claim's rank within its role in document order. Only
+    opaque ids and roles cross this seam; a quote or a document passage never
+    enters the record.
     """
     from argumentation_analysis.agents.core.reading import defining_moves
 
@@ -1029,8 +1030,10 @@ def central_claim_seats(
             continue
         if str(move.get("move_author") or "").strip().lower() == "editorial":
             continue
-        index = counts.get(role, 0)
-        counts[role] = index + 1
+        if id(move) not in indices:
+            continue
+        index = indices[id(move)]
+        counts[role] = counts.get(role, 0) + 1
         claim = {"role": role, "index": index}
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
@@ -1101,6 +1104,78 @@ def _selection_in_text_order(
     return sorted(selected, key=_key)
 
 
+def _pillar_frame_selection(
+    state: Any,
+    units: Sequence[SelectableUnit],
+    n: int,
+    text_length: Optional[int],
+    targets: FrozenSet[str],
+) -> SelectionResult:
+    """The measured #4064 frame: ``off`` plus one unit per central claim.
+
+    The paid prototype kept the recorded 40-unit frame and made room by
+    dropping non-claim units at even intervals, preferring units no detected
+    speaker's fallacy targets. This is deliberately NOT the generic
+    ``priority_unit_ids`` swap, whose victim order is text-distance based:
+    the arm shipped here is the arm that was measured. The baseline remains
+    the exact unarmed selection, and no non-claim unit is added.
+    """
+    baseline = select_for_budget(units, n, text_length=text_length)
+    if n <= 0 or not targets:
+        return baseline
+    selected = list(baseline.selected)
+    selected_ids = {str(unit.unit_id) for unit in selected}
+    additions = [
+        unit
+        for unit in _selection_in_text_order(units, units)
+        if str(unit.unit_id) in targets and str(unit.unit_id) not in selected_ids
+    ]
+    if not additions:
+        return replace(baseline, priority_taken=len(selected_ids & targets))
+    protected = speaker_target_unit_ids(state, units)
+    victims = [
+        unit
+        for unit in selected
+        if str(unit.unit_id) not in targets and str(unit.unit_id) not in protected
+    ]
+    drop = min(len(additions), max(0, len(selected) + len(additions) - n))
+    if len(victims) < drop:
+        victims += [
+            unit
+            for unit in selected
+            if str(unit.unit_id) not in targets
+            and str(unit.unit_id) in protected
+            and unit not in victims
+        ]
+    drop = min(drop, len(victims))
+    dropped = {
+        str(victims[int(j * len(victims) / drop)].unit_id)
+        for j in range(drop)
+    } if drop else set()
+    # More claims than seats is a real budget boundary: the claim units enter
+    # in text order and the record only names those actually kept.
+    room = max(0, n - (len(selected) - len(dropped)))
+    additions = additions[:room]
+    selected = [unit for unit in selected if str(unit.unit_id) not in dropped]
+    selected = _selection_in_text_order(selected + additions, units)
+    result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    if text_length is not None:
+        bands_covered, bands_total, span, stretch = coverage_figure(
+            selected, text_length
+        )
+        result = replace(
+            result,
+            bands_covered=bands_covered,
+            bands_total=bands_total,
+            span=span,
+            largest_uncovered_stretch=stretch,
+        )
+    return replace(
+        result,
+        priority_taken=sum(1 for unit in selected if str(unit.unit_id) in targets),
+    )
+
+
 def formal_lens_selection(
     state: Any,
     units: Sequence[SelectableUnit],
@@ -1128,8 +1203,10 @@ def formal_lens_selection(
     Both armed results report the coverage of the units they FINALLY hold:
     ``every_target`` returns the selector's own figure — it counts the bands
     of the picks after the swap (#3915) — and ``half_seats`` is measured with
-    ``coverage_figure`` on the union of its two selections. The unarmed
-    result is returned untouched — its figure is the recorded one.
+    ``coverage_figure`` on the union of its two selections. ``pillars`` keeps
+    the unarmed frame and makes room at even intervals, as the paid prototype
+    did. The unarmed result is returned untouched — its figure is the recorded
+    one.
     """
     text_length = state_text_length(state)
     if not arm or arm == FORMAL_PRIORITY_OFF:
@@ -1150,7 +1227,9 @@ def formal_lens_selection(
         targets = speaker_target_unit_ids(state, units)
     if not targets:
         return select_for_budget(units, n, text_length=text_length)
-    if arm == FORMAL_PRIORITY_EVERY_TARGET or arm == FORMAL_PRIORITY_PILLARS:
+    if arm == FORMAL_PRIORITY_PILLARS:
+        return _pillar_frame_selection(state, units, n, text_length, targets)
+    if arm == FORMAL_PRIORITY_EVERY_TARGET:
         result = select_for_budget(
             units, n, text_length=text_length, priority_unit_ids=targets
         )

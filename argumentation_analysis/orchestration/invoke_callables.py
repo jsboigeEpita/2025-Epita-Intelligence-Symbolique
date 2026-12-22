@@ -4221,6 +4221,16 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # names another argument (10/10 on the #2850 run) and convergence
         # counts retractions on the wrong units.
         _raw_arg_ids = [u.unit_id for u in _jtms_selection.selected]
+        if _jtms_record is not None:
+            _jtms_ids = set(_raw_arg_ids)
+            _jtms_record = dict(
+                _jtms_record,
+                formal_priority_seats=[
+                    seat
+                    for seat in _jtms_record["formal_priority_seats"]
+                    if seat["unit_id"] in _jtms_ids
+                ],
+            )
         if _jtms_state is not None and hasattr(_jtms_state, "record_analysis_coverage"):
             _jtms_state.record_analysis_coverage(
                 "jtms",
@@ -15049,6 +15059,16 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
             selection_arm,
         )
         kept = list(result.selected)
+        if record is not None:
+            kept_ids = {str(unit.unit_id) for unit in kept}
+            record = dict(
+                record,
+                formal_priority_seats=[
+                    seat
+                    for seat in record["formal_priority_seats"]
+                    if seat["unit_id"] in kept_ids
+                ],
+            )
         bands_covered = result.bands_covered
         bands_total = result.bands_total
         span = result.span

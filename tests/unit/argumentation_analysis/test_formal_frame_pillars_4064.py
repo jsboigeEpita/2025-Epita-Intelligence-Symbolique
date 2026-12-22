@@ -139,8 +139,7 @@ def test_a_short_population_records_the_arm_without_changing_its_frame() -> None
     ]
 
 
-def test_the_arm_resolves_from_the_environment_and_the_context() -> None:
-    assert ic.parse_formal_priority_value(" Pillars ") == "pillars"
+def test_two_claims_overlapping_one_unit_share_one_seat_and_keep_both_names() -> None:
     state = _State(arm="pillars")
     state.defining_moves["moves"][2].update(offset=50, quote="p" * 20)
 
@@ -156,6 +155,10 @@ def test_the_arm_resolves_from_the_environment_and_the_context() -> None:
         ],
     }
     assert len(record["unit_ids"]) == 40
+
+
+def test_the_arm_resolves_from_the_environment_and_the_context() -> None:
+    assert ic.parse_formal_priority_value(" Pillars ") == "pillars"
 
 
 @pytest.mark.parametrize(
