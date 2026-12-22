@@ -1170,7 +1170,8 @@ class TestCycle:
         summary = world.run()
         assert summary["exit_code"] == 0 and summary["stopped"] is None
         calls = world.calls
-        assert calls[0] == "pipeline" and calls[-1] == "condition2"
+        assert calls[0] == "pipeline" and calls[-2:] == ["condition2", "severe_rate"]
+        assert summary["severe_rate"] == {"rc": 0}
         for family in ("g", "s"):
             order = [
                 calls.index(f"{family}.{name}")
