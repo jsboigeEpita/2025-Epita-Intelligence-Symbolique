@@ -322,6 +322,9 @@ def doc_facts(
         ),
         "reading_window_status": st.get("reading_window_status"),
         "restitution_acts_degraded": st.get("restitution_acts_degraded"),
+        "neural_phase_status": st.get("neural_phase_status"),
+        "neural_configured_model": st.get("neural_configured_model"),
+        "neural_finish_reason_events": st.get("neural_finish_reason_events"),
         # The terminal classification lives at the signature's root and is
         # written ONLY for the non-argumentative case (#1909 slice 2) — its
         # absence is data, not a hole, and keys the honest render below.
@@ -784,55 +787,6 @@ def pipeline_full_text(
             if cut_block:
                 body.append(cut_block)
                 body.append("")
-    neural_status = st.get("neural_phase_status")
-    if isinstance(neural_status, str) and neural_status:
-        configured = st.get("neural_configured_model")
-
-        def safe_model(value: Any) -> str:
-            if not isinstance(value, str) or not value:
-                return "non renseigné"
-            if len(value) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/@+-]+", value):
-                return "identifiant non affichable"
-            return value
-
-        configured = safe_model(configured)
-        neural_status = (
-            neural_status
-            if neural_status in {"ran", "degraded", "unavailable", "timeout"}
-            else "inconnu"
-        )
-        events = st.get("neural_finish_reason_events") or []
-        responses = [
-            event
-            for event in events
-            if isinstance(event, dict) and event.get("status") == "response"
-        ]
-        models = sorted(
-            {
-                model
-                for event in responses
-                for model in event.get("served_models", [])
-                if isinstance(model, str) and model
-            }
-        )
-        unknown = not responses or any(
-            not event.get("served_models")
-            or any(not model for model in event["served_models"])
-            for event in responses
-        )
-        served = ", ".join(
-            [safe_model(model) for model in models]
-            + (["non observé"] if unknown else [])
-        )
-        body.extend(
-            [
-                "### Provenance du détecteur neuronal",
-                "",
-                f"État : {neural_status} ; modèle configuré : {configured} ; modèle servi déclaré : {served}.",
-                "L'identifiant servi désigne une entrée et ne garantit pas les poids sous-jacents.",
-                "",
-            ]
-        )
     question = st.get("interpretive_question")
     if isinstance(question, str) and question:
         body.append("### Question interprétative")
@@ -1194,6 +1148,57 @@ def arm_text_from_state(
     )
 
 
+def neural_provenance_fact(facts: Dict[str, Any]) -> Optional[str]:
+    """Render model provenance in the fiche facts, never in the judged text."""
+    status = facts.get("neural_phase_status")
+    if not isinstance(status, str) or not status:
+        return None
+
+    def safe_model(value: Any) -> str:
+        if not isinstance(value, str) or not value:
+            return "non renseigné"
+        if len(value) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/@+-]+", value):
+            return "identifiant non affichable"
+        return value
+
+    status = (
+        status if status in {"ran", "degraded", "unavailable", "timeout"} else "inconnu"
+    )
+    events = facts.get("neural_finish_reason_events")
+    responses = (
+        [
+            event
+            for event in events
+            if isinstance(event, dict) and event.get("status") == "response"
+        ]
+        if isinstance(events, list)
+        else []
+    )
+    served_lists = [event.get("served_models") for event in responses]
+    models = sorted(
+        {
+            model
+            for values in served_lists
+            if isinstance(values, list)
+            for model in values
+            if isinstance(model, str) and model
+        }
+    )
+    unknown = not responses or any(
+        not isinstance(values, list)
+        or not values
+        or any(not isinstance(model, str) or not model for model in values)
+        for values in served_lists
+    )
+    served = ", ".join(
+        [safe_model(model) for model in models] + (["non observé"] if unknown else [])
+    )
+    return (
+        f"- Détecteur neuronal : état {status} ; modèle configuré : {safe_model(facts.get('neural_configured_model'))} ; modèle servi déclaré : {served}. "
+        "L'identifiant servi désigne une entrée et ne garantit pas les poids sous-jacents."
+    )
+
+
 def render_fiche(
     facts: Dict[str, Any],
     state: Dict[str, Any],
@@ -1252,6 +1257,9 @@ def render_fiche(
         lines.append(
             f"- Fenêtre de lecture : `{json.dumps(facts['reading_window_status'], ensure_ascii=False) if facts['reading_window_status'] is not None else 'null'}` ; actes dégradés : `{json.dumps(facts['restitution_acts_degraded'], ensure_ascii=False) if facts['restitution_acts_degraded'] is not None else 'null'}`"
         )
+        neural_fact = neural_provenance_fact(facts)
+        if neural_fact:
+            lines.append(neural_fact)
     else:
         # The pipeline's facts read an engine's record as zeros: its record
         # carries none of the pipeline's collections (#3470, #3472). The
