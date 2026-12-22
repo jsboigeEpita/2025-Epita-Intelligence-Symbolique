@@ -141,3 +141,37 @@ def test_delay_validation_and_serial_flag(tmp_path):
         cfg, CycleJudge(name="x", model="m", serial=True), 1
     )
     assert "--judge-serial" not in _judge_argv(cfg, CycleJudge(name="x", model="m"), 1)
+
+
+def test_retry_after_reaches_both_http_transports(monkeypatch):
+    import httpx
+    from tests.unit.scripts.test_judge_stream_3942 import (
+        _Client,
+        _StreamResponse,
+        _endpoint,
+    )
+
+    class Response:
+        status_code = 429
+        text = "Rate limit reached for requests"
+        headers = httpx.Headers({"Retry-After": "7"})
+
+    async def post(self, url, json=None, headers=None):
+        return Response()
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+    monkeypatch.setattr(_Client, "post", post)
+    monkeypatch.setattr(
+        _Client,
+        "response",
+        _StreamResponse(
+            [],
+            headers=httpx.Headers({"Retry-After": "7"}),
+            status_code=429,
+            body=Response.text.encode(),
+        ),
+    )
+    for stream in (False, True):
+        record = asyncio.run(jp.call_judge(_endpoint(stream), "prompt"))
+        assert record["retry_after"] == "7"
+        assert record["status_code"] == 429

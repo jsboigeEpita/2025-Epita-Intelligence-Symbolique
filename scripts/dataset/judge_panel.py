@@ -1650,11 +1650,11 @@ async def _call_judge_streamed(
             ),
         }
     if status != 200:
-        return {
-            "status_code": status,
-            "error_body_head": head,
-            "retry_after": response_headers.get("Retry-After"),
-        }
+        error_record = {"status_code": status, "error_body_head": head}
+        retry_after = response_headers.get("Retry-After")
+        if retry_after is not None:
+            error_record["retry_after"] = retry_after
+        return error_record
     folded = read_openai_stream(lines)
     notice, notice_problem = judge_failover.decode_notice(
         response_headers.get(judge_failover.NOTICE_HEADER)
@@ -1792,11 +1792,14 @@ async def call_judge(
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(url, json=payload, headers=headers)
     if response.status_code != 200:
-        return {
+        error_record: Dict[str, Any] = {
             "status_code": response.status_code,
             "error_body_head": response.text[:500],
-            "retry_after": response.headers.get("Retry-After"),
         }
+        retry_after = response.headers.get("Retry-After")
+        if retry_after is not None:
+            error_record["retry_after"] = retry_after
+        return error_record
     body = response.json()
     # #3852 — a route with a failover cascade says its substitution in a
     # response header, never in the text: a consumer reads a notice in the
