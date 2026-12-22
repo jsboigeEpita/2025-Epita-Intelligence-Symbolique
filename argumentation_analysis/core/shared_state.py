@@ -1637,6 +1637,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # census and no construction baseline, so a control run's snapshot
         # keeps every byte it had before the arm existed.
         self.widenet_occurrences_armed: str = ""
+        # #4093 — the arm this run was SET to for its whole-text units:
+        # ``blocks``, or ``""`` for the control. Same contract as the line above.
+        self.unit_cut_armed: str = ""
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once
         # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
@@ -3537,6 +3540,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"widenet_occurrences_armed": self.widenet_occurrences_armed}
                         if self.widenet_occurrences_armed
+                        else {}
+                    ),
+                    # #4093 — same rule for the unit-cut arm.
+                    **(
+                        {"unit_cut_armed": self.unit_cut_armed}
+                        if self.unit_cut_armed
                         else {}
                     ),
                     # #3903 — the formal lenses' priority arm in the summary
