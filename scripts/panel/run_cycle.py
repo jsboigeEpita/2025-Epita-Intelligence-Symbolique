@@ -1391,6 +1391,14 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                         raise ValueError("attempt has no finalized document row")
                     if row_path.is_file():
                         final = json.loads(row_path.read_text(encoding="utf-8"))
+                        record_run = final.get("record_run")
+                        if (
+                            final.get("opaque_id") != doc
+                            or not isinstance(record_run, dict)
+                            or record_run.get("identity") != meta["resume_identity"]
+                            or meta["record_runs"].get(doc) != record_run
+                        ):
+                            raise ValueError("final row provenance is inconsistent")
                         if not _attempt_matches_document(
                             rows, final.get("attempt_id"), doc
                         ):

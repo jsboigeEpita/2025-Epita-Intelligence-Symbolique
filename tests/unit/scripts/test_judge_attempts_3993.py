@@ -163,8 +163,26 @@ def test_unverified_journal_and_missing_pass_remain_unmeasured(tmp_path):
         encoding="utf-8",
     )
     assert judge_attempts(cfg, ["a"])["test"]["status"] == "unmeasured"
+    record_run = {"identity": identity}
     (directory / "a.json").write_text(
-        json.dumps({"opaque_id": "a", "attempt_id": "one", "status_code": 429}),
+        json.dumps(
+            {
+                "opaque_id": "a",
+                "attempt_id": "one",
+                "status_code": 429,
+                "record_run": record_run,
+            }
+        ),
+        encoding="utf-8",
+    )
+    (directory / "META.json").write_text(
+        json.dumps(
+            {
+                "resume_identity": identity,
+                "record_runs": {"a": record_run},
+                "finalized": True,
+            }
+        ),
         encoding="utf-8",
     )
     result = judge_attempts(cfg, ["a"])["test"]
@@ -200,6 +218,11 @@ def test_runner_quota_and_resume_are_counted(tmp_path, monkeypatch):
     assert result["kept"] == 10
     assert result["refused_by_kind"] == {"usage_limit_429": 1}
     assert sorted(result["served_before_limit"].values()) == [0, 10]
+    meta_path = world["out"] / "META.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    del meta["record_runs"][IDS[0]]
+    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+    assert judge_attempts(cfg, IDS)["test"]["status"] == "unmeasured"
 
 
 def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
