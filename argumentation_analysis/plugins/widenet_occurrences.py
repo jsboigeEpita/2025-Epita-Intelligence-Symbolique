@@ -77,6 +77,7 @@ def _spans_overlap(a: WideNetOccurrence, b: WideNetOccurrence) -> bool:
 
 
 def _normalised_unlocated_quote(quote: str) -> str:
+    """One comparison fold, so two empty unlocated quotes mean one passage."""
     return normalise_for_citation(re.sub(r"\s+", " ", quote.strip())).casefold()
 
 

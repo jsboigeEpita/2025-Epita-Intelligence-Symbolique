@@ -74,13 +74,13 @@ from argumentation_analysis.core.reading_window import (
     selected_text,
 )
 from argumentation_analysis.plugins.widenet_occurrences import (
-    WIDENET_OCCURRENCE_FIELD,
     WIDENET_OCCURRENCES_OFF,
     WIDENET_OCCURRENCES_PER_QUOTE,
     WideNetOccurrence,
     occurrence_matches,
     occurrences_for_pool,
     located_span,
+    parse_widenet_occurrences_value,
     widenet_occurrences_from_env,
 )
 from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
@@ -879,15 +879,8 @@ class FallacyWorkflowPlugin:
         self._widenet_occurrences_arm = (
             widenet_occurrences_from_env()
             if widenet_occurrences is None
-            else widenet_occurrences
+            else parse_widenet_occurrences_value(widenet_occurrences)
         )
-        if self._widenet_occurrences_arm not in {
-            WIDENET_OCCURRENCES_OFF,
-            WIDENET_OCCURRENCES_PER_QUOTE,
-        }:
-            raise ValueError(
-                f"unknown wide-net occurrence arm: {self._widenet_occurrences_arm!r}"
-            )
         self._wide_net_occurrences: List[WideNetOccurrence] = []
         # #3376 — the evidence the wide net returned, per candidate PK. A
         # side table, never the return value: ``_wide_net_candidates`` still
@@ -1554,6 +1547,15 @@ class FallacyWorkflowPlugin:
         }
         _dropped_occurrence_keys: List[str] = []
         if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+            _kept_occurrence_keys = {
+                occ.key for occ in self._wide_net_occurrences[: self.MAX_CANDIDATES]
+            }
+            for items in _raw_by_pk.values():
+                for item in items:
+                    if item.get("occurrence_kept"):
+                        item["occurrence_kept"] = (
+                            item.get("occurrence_key") in _kept_occurrence_keys
+                        )
             _dropped_occurrence_keys = [
                 occ.key for occ in self._wide_net_occurrences[self.MAX_CANDIDATES :]
             ]
@@ -1628,6 +1630,9 @@ class FallacyWorkflowPlugin:
             if discarded:
                 _extra["raw_candidates"] = raw_count
                 _extra["raw_candidates_by_chunk"] = dict(raw_per_chunk)
+                _extra["raw_candidates_by_pk"] = {
+                    pk: len(items) for pk, items in raw_by_pk.items()
+                }
                 occurrence_record: Dict[str, Any] = {}
                 for pk, items in raw_by_pk.items():
                     lost: List[Dict[str, Any]] = []
@@ -1900,10 +1905,11 @@ class FallacyWorkflowPlugin:
         document_statements: Optional[List[str]] = None,
         document_frame: Optional[Any] = None,
         occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> Optional[IdentifiedFallacy]:
         """#3376 — one document-level branch: WHERE it reads, then the descent.
 
-        The wide net found this candidate on a quote. That quote decides the
+        The wide net found this candidate on a quote.
         window the descent judges it against — centred on the evidence, at the
         bound the descent always used — instead of the document's opening,
         which on a long document need not contain the candidate at all. An
@@ -1916,7 +1922,9 @@ class FallacyWorkflowPlugin:
         why, so "refused because the evidence was outside the window" was a
         hypothesis the record could not settle.
         """
-        window_text, selection = descent_text_and_selection(argument_text, quote)
+        window_text, selection = descent_text_and_selection(
+            argument_text, quote, quote_offset=occurrence_start
+        )
         self._record_descent_read(selection, start_pk)
         outcome: Dict[str, Any] = {
             "start_pk": start_pk,
@@ -1941,6 +1949,7 @@ class FallacyWorkflowPlugin:
                 document_statements=document_statements,
                 document_frame=document_frame,
                 occurrence_key=occurrence_key,
+                occurrence_start=occurrence_start,
             )
         finally:
             if outcomes is not None:
@@ -1962,6 +1971,7 @@ class FallacyWorkflowPlugin:
         document_statements: Optional[List[str]] = None,
         document_frame: Optional[Any] = None,
         occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> Optional[IdentifiedFallacy]:
         """Explore a single taxonomy branch using iterative deepening.
 
@@ -2773,6 +2783,7 @@ class FallacyWorkflowPlugin:
                     quote=quote,
                     outcomes=outcomes,
                     occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                 )
 
             # Capture reasoning for memory - why the primary branch was chosen
@@ -2812,6 +2823,7 @@ class FallacyWorkflowPlugin:
         quote: str = "",
         outcomes: Optional[List[Dict[str, Any]]] = None,
         occurrence_key: Optional[str] = None,
+        occurrence_start: Optional[int] = None,
     ) -> None:
         """Explore extra promising children as bounded concurrent sub-branches.
 
@@ -2848,6 +2860,7 @@ class FallacyWorkflowPlugin:
                     quote=quote,
                     outcomes=outcomes,
                     occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                 )
             )
         if not tasks:
@@ -3028,11 +3041,12 @@ class FallacyWorkflowPlugin:
             # run: a plugin instance reused across runs must not append.
             self._descent_reads = []
             branch_plans = [
-                (occ.pk, occ.quote, occ.key) for occ in self._wide_net_occurrences
+                (occ.pk, occ.quote, occ.key, occ.start if occ.located else None)
+                for occ in self._wide_net_occurrences
             ]
             if not branch_plans:
                 branch_plans = [
-                    (pk, self._wide_net_quotes.get(pk, ""), None)
+                    (pk, self._wide_net_quotes.get(pk, ""), None, None)
                     for pk in candidate_pks
                 ]
             exploration_tasks = [
@@ -3047,10 +3061,11 @@ class FallacyWorkflowPlugin:
                     quote=branch_quote,
                     outcomes=branch_outcomes,
                     occurrence_key=occurrence_key,
+                    occurrence_start=occurrence_start,
                     document_statements=_statements,
                     document_frame=_frame,
                 )
-                for pk, branch_quote, occurrence_key in branch_plans
+                for pk, branch_quote, occurrence_key, occurrence_start in branch_plans
             ]
             if self.descent_sequential:
                 # #2324 : une branche après l'autre, dans l'ordre des candidats
@@ -3078,8 +3093,15 @@ class FallacyWorkflowPlugin:
                 )
 
             def _branch_dedup_key(result: IdentifiedFallacy) -> Tuple[str, str]:
+                # #4066 — the arm's identity is the leaf PK plus its passage;
+                # the control keeps the historical name-based key untouched.
                 return (
-                    result.fallacy_type,
+                    (
+                        result.taxonomy_pk
+                        if self._widenet_occurrences_arm
+                        == WIDENET_OCCURRENCES_PER_QUOTE
+                        else result.fallacy_type
+                    ),
                     (
                         result.widenet_occurrence_key
                         if self._widenet_occurrences_arm

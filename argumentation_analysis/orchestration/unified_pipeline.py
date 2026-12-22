@@ -624,6 +624,7 @@ async def run_unified_analysis(
         # #3511 (2n) — the rests-on arm this run ran (PR #3621 review,
         # point 2): False on a control run, never absent.
         "rests_on_armed": rests_on,
+        "widenet_occurrences_armed": widenet_occurrences,
         # #3903 — the formal lenses' priority arm this run ran: "off" on a
         # control run, never absent.
         "formal_priority_armed": formal_priority,

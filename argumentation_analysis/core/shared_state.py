@@ -1021,6 +1021,7 @@ class RhetoricalAnalysisState:
         register_test: str = "",
         unreadable_fields: Optional[Dict[str, str]] = None,
         phase_index: Optional[int] = None,
+        widenet_occurrence_key: str = "",
     ) -> str:
         """Ajoute un sophisme identifié et retourne son ID.
 
@@ -1090,6 +1091,8 @@ class RhetoricalAnalysisState:
         self._refuse_field_name_as_content("add_fallacy", justification)
         fallacy_id = self._generate_id("fallacy", self.identified_fallacies)
         entry: Dict[str, Any] = {"type": fallacy_type, "justification": justification}
+        if widenet_occurrence_key:
+            entry["widenet_occurrence_key"] = widenet_occurrence_key
         if phase_index is not None:
             entry["phase_index"] = int(phase_index)
         if family:

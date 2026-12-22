@@ -1392,6 +1392,11 @@ def _write_hierarchical_fallacy_to_state(
         # conversational lane (#1633 site 3) — see
         # ``resolve_fallacy_target_arg_id`` for the order and its rationale.
         target_arg_id = resolve_fallacy_target_arg_id(state, f)
+        occurrence_kwargs = (
+            {"widenet_occurrence_key": f["widenet_occurrence_key"]}
+            if f.get("widenet_occurrence_key")
+            else {}
+        )
         state.add_fallacy(
             fallacy_type=fallacy_type,
             justification=full_justification,
@@ -1414,6 +1419,8 @@ def _write_hierarchical_fallacy_to_state(
             # #3789 — the reply fields that were not text, by type received;
             # absent stays absent (a reply that was all text has no note).
             unreadable_fields=unreadable_fields,
+            # absent stays the historical call shape, including old states.
+            **occurrence_kwargs,
             # #3917 — the rank in the PHASE's list, so the JTMS head the run
             # applied can be replayed from the state (the dict keeps insertion
             # order, the phase had its own).

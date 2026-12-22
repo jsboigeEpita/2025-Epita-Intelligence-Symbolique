@@ -10584,6 +10584,7 @@ async def _walk_single_fallacy_unit(
     document_statements: Any = None,
     document_frame: Any = None,
     stated_author: Optional[str] = None,
+    widenet_occurrences: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Walk ONE unit through the hierarchical fallacy plugin (#3310 #3326).
 
@@ -10698,6 +10699,10 @@ async def _walk_single_fallacy_unit(
             # document-scoped (every line renders "k of N chars"
             # against the document) — a unit-relative read recorded
             # there would render as a false document bound.
+            # #4066 — the per-argument pass reads the resolved run arm too.
+            # It may recover a document occurrence, but it must not silently
+            # run a different pooling rule than the document pass.
+            widenet_occurrences=widenet_occurrences,
         )
 
         result_json = await asyncio.wait_for(
@@ -11073,6 +11078,7 @@ async def _invoke_hierarchical_fallacy_per_argument(
             # #3747 — and the unit's stated author rides the same walk, from
             # the same provenance: the extraction's reading of whose move
             # the unit is, told as one reading. None stated ⇒ untold.
+            _widenet_arm = context.get("widenet_occurrences")
             return await _walk_single_fallacy_unit(
                 arg_text,
                 arg_id,
@@ -11083,6 +11089,13 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
                 stated_author=_stated_author_for_unit(state_obj, arg_id),
+                # Omitted for an old caller double: its historical environment-
+                # resolved default applies, never an invented new value.
+                **(
+                    {"widenet_occurrences": _widenet_arm}
+                    if _widenet_arm is not None
+                    else {}
+                ),
             )
 
         # Parallel execution via asyncio.gather
@@ -11130,18 +11143,18 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 if method:
                     methods_used.add(method)
 
-        # Dedup by (taxonomy_pk, source_arg_id) — keep highest confidence
-        # (#3029: None-safe ordering — an unmeasured entry never crashes the
-        # dedup nor evicts a measured one; confidence_outranks).
-        seen: Dict[tuple[str, str], Dict[str, Any]] = {}
+        # Dedup by (taxonomy_pk, source_arg_id, occurrence) — keep highest
+        # confidence (#3029: None-safe ordering — an unmeasured entry never
+        # crashes the dedup nor evicts a measured one; confidence_outranks).
+        # #4066 — under per_quote, two confirmed occurrences of one leaf
+        # inside ONE unit are two findings, not a duplicate to collapse.
+        seen: Dict[tuple[str, str, str], Dict[str, Any]] = {}
         deduped: List[Dict[str, Any]] = []
         for f in all_fallacies:
             if not isinstance(f, dict):
                 continue
-            key: tuple[str, str] = (
-                str(f.get("taxonomy_pk") or f.get("fallacy_type") or ""),
-                str(f.get("source_arg_id") or ""),
-            )
+            pk, occurrence = merge_identity(f)
+            key = (pk, occurrence, str(f.get("source_arg_id") or ""))
             if key in seen and not confidence_outranks(
                 f.get("confidence"), seen[key].get("confidence")
             ):
@@ -11151,10 +11164,10 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 x
                 for x in deduped
                 if (
-                    str(x.get("taxonomy_pk") or x.get("fallacy_type") or ""),
+                    *merge_identity(x),
                     str(x.get("source_arg_id") or ""),
                 )
-                != key
+                != (pk, occurrence, key[2])
             ]
             deduped.append(f)
 

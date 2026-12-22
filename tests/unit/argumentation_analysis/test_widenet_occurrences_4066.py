@@ -9,6 +9,7 @@ from semantic_kernel.contents import FunctionCallContent
 from semantic_kernel.kernel import Kernel
 
 from argumentation_analysis.core.reading_window import descent_selection, locate_quote
+from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.invoke_callables import _merge_fallacy_results
 from argumentation_analysis.orchestration.state_writers import (
     _write_hierarchical_fallacy_to_state,
@@ -20,6 +21,7 @@ from argumentation_analysis.plugins.fallacy_workflow_plugin import (
     FallacyWorkflowPlugin,
 )
 from argumentation_analysis.plugins.widenet_occurrences import (
+    occurrences_for_pool,
     parse_widenet_occurrences_value,
 )
 
@@ -142,11 +144,51 @@ async def test_per_quote_gives_two_windows_two_leaves_and_two_state_entries():
     assert len(offsets) == 2
     assert any(_QUOTE_A in p for p in service.descent_prompts)
     assert any(_QUOTE_B in p for p in service.descent_prompts)
-    state = SimpleNamespace(identified_arguments={}, add_fallacy=lambda **kw: None)
-    calls = []
-    state.add_fallacy = lambda **kw: calls.append(kw)
+    state = UnifiedAnalysisState(_text())
     _write_hierarchical_fallacy_to_state(payload, state, {})
-    assert len(calls) == 2
+    assert len(state.identified_fallacies) == 2
+    assert len({entry["type"] for entry in state.identified_fallacies.values()}) == 1
+
+
+async def test_unlocated_quotes_share_only_their_normalised_identity():
+    from argumentation_analysis.plugins.widenet_occurrences import WideNetOccurrence
+
+    missing_a = WideNetOccurrence(_LEAF, "quote absent from the text, first wording")
+    missing_b = WideNetOccurrence(_LEAF, "quote absent from the text, second wording")
+    folded = WideNetOccurrence(_LEAF, missing_a.quote.upper())
+    assert len({missing_a.key, missing_b.key}) == 2
+    assert folded.key == missing_a.key
+    assert folded.key != missing_b.key
+    raw = {
+        _LEAF: [{"quote": missing_a.quote}, {"quote": missing_b.quote}],
+    }
+    assert len(occurrences_for_pool(_text(), [_LEAF], {}, raw)) == 2
+    raw[_LEAF].append({"quote": missing_a.quote.upper()})
+    assert len(occurrences_for_pool(_text(), [_LEAF], {}, raw)) == 2
+
+
+async def test_first_occurrences_precede_all_further_occurrences():
+    # The other PK is unmapped on purpose: occurrence order is independent of
+    # taxonomy mapping, whose spelling variants are a separate contract.
+    other = "99"
+    a, b = locate_quote(_text(), _QUOTE_A), locate_quote(_text(), _QUOTE_B)
+    raw = {
+        _LEAF: [
+            {"quote": _QUOTE_A, "located_start": a, "located_end": a + len(_QUOTE_A)},
+            {"quote": _QUOTE_B, "located_start": b, "located_end": b + len(_QUOTE_B)},
+        ],
+        other: [
+            {"quote": _QUOTE_A, "located_start": a, "located_end": a + len(_QUOTE_A)},
+            {"quote": _QUOTE_B, "located_start": b, "located_end": b + len(_QUOTE_B)},
+        ],
+    }
+    pool = occurrences_for_pool(_text(), [_LEAF, other], {}, raw)
+    assert [(o.pk, o.start) for o in pool] == [
+        (_LEAF, a),
+        (other, a),
+        (_LEAF, b),
+        (other, b),
+    ]
 
 
 async def test_off_keeps_one_branch_and_one_leaf():
@@ -189,9 +231,21 @@ async def test_cap_cuts_further_occurrences_before_first_occurrences():
     )
 
 
+async def test_single_chunk_without_a_discard_keeps_the_historical_record():
+    state = _RecordingState()
+    service = _ScriptedService([_QUOTE_A], confirm=False)
+    payload, _, _ = await _run("off", service=service, state=state)
+    assert len(payload["branch_outcomes"]) == 1
+    assert set(state.reading_window_status["fallacy_widenet"]) == {
+        "status",
+        "offset",
+        "window",
+    }
+
+
 async def test_record_counts_drops_and_carries_no_quote_text():
     state = _RecordingState()
-    payload, _, _ = await _run("off", state=state)
+    await _run("off", state=state)
     entry = state.reading_window_status["fallacy_widenet"]
     assert entry["raw_candidates"] == 2
     assert entry["raw_candidates_by_chunk"] == {0: 2}
@@ -202,9 +256,31 @@ async def test_record_counts_drops_and_carries_no_quote_text():
     encoded = json.dumps(entry, ensure_ascii=False)
     assert _QUOTE_A not in encoded and _QUOTE_B not in encoded
     assert "quote" not in encoded
+    assert record["discarded"][0]["chunk"] == 0
+    assert (
+        record["discarded"][0]["located"]["end"]
+        > record["discarded"][0]["located"]["start"]
+    )
+
+
+async def test_cap_drops_are_not_listed_as_pooled_occurrences():
+    state = _RecordingState()
+    service = _ScriptedService([_QUOTE_A, _QUOTE_B], confirm=False)
+    plugin = _plugin(service, state=state)
+    plugin.MAX_CANDIDATES = 1
+    await plugin.run_guided_analysis(_text())
+    record = state.reading_window_status["fallacy_widenet"]["occurrences_by_pk"][_LEAF]
+    assert len(record["pooled_after_first"]) == 0
+    assert len(record["discarded"]) == 1
+    assert record["discarded"][0]["located"]["start"] == locate_quote(_text(), _QUOTE_B)
 
 
 def test_unknown_setting_value_refuses_before_the_dag(monkeypatch):
+    assert _resolve_widenet_occurrences({}) == "off"
+    assert (
+        _resolve_widenet_occurrences({"widenet_occurrences": "per_quote"})
+        == "per_quote"
+    )
     with pytest.raises(ValueError, match="not a recognised arm"):
         parse_widenet_occurrences_value("sometimes")
     monkeypatch.setenv("ARGUMENTATION_WIDENET_OCCURRENCES", "sometimes")
