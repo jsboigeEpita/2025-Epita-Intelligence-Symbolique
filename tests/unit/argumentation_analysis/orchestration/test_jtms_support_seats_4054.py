@@ -51,6 +51,50 @@ async def test_real_jtms_records_support_seating(monkeypatch):
     )
     _write_jtms_to_state(result, state, {})
     assert state.get_state_snapshot()["jtms_support_seats"]["kept"] == 1
+    assert state.get_state_snapshot(summarize=True)["jtms_support_seats"]["kept"] == 1
+
+
+async def test_invalid_support_does_not_expand_budget(monkeypatch):
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables
+
+    units = [
+        SelectableUnit(f"arg_{i}", f"synthetic {i}", offset=i * 10) for i in range(40)
+    ]
+    state = UnifiedAnalysisState("synthetic " * 100)
+    state.bipolar_results = [{"supports": [["arg_1", "missing"]]}]
+    monkeypatch.setattr(invoke_callables, "merged_population_units", lambda _: units)
+    result = await invoke_callables._invoke_jtms("synthetic", {"_state_object": state})
+    assert len(result["beliefs"]) == 10
+    assert result["support_seats"] == {
+        "eligible": 0,
+        "kept": 0,
+        "omitted_budget": 0,
+        "invalid": 1,
+    }
+
+
+async def test_stateless_fallback_counts_kept_support():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {
+                "arguments": [
+                    {"unit_id": "a", "text": "alpha"},
+                    {"unit_id": "b", "text": "beta"},
+                ]
+            },
+            "supports": [["a", "b"]],
+        },
+    )
+    assert result["support_seats"] == {
+        "eligible": 1,
+        "kept": 1,
+        "omitted_budget": 0,
+        "invalid": 0,
+    }
 
 
 def test_shared_endpoint_and_unpositioned_are_seated():

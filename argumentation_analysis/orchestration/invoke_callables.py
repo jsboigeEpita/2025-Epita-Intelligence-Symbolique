@@ -4226,7 +4226,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         _jtms_arm = getattr(_jtms_state, "formal_priority_armed", "") or ""
         if _jtms_arm == FORMAL_PRIORITY_PILLARS:
             _jtms_arm = FORMAL_PRIORITY_OFF
-        if _support_pairs:
+        _available_ids = {unit.unit_id for unit in _jtms_units}
+        _has_eligible_support = any(
+            source != target and source in _available_ids and target in _available_ids
+            for source, target in _support_pairs
+        )
+        if _has_eligible_support:
             _jtms_selection, _support_seats = jtms_support_selection(
                 _jtms_state, _jtms_units, 30, _support_pairs, _jtms_arm
             )
@@ -4234,6 +4239,13 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             _jtms_selection = formal_lens_selection(
                 _jtms_state, _jtms_units, 10, _jtms_arm
             )
+            if _support_pairs:
+                _support_seats = {
+                    "eligible": 0,
+                    "kept": 0,
+                    "omitted_budget": 0,
+                    "invalid": len(set(_support_pairs)),
+                }
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
         # selection index: a stratified pick reorders units, so arg_{i+1}
@@ -4264,6 +4276,27 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             )
             for i, a in enumerate(_fallback_args)
         ]
+        if _support_pairs:
+            all_ids = {
+                (
+                    str(a.get("unit_id") or f"arg_{i + 1}")
+                    if isinstance(a, dict)
+                    else f"arg_{i + 1}"
+                )
+                for i, a in enumerate(raw_args)
+            }
+            eligible = [
+                (s, t)
+                for s, t in dict.fromkeys(_support_pairs)
+                if s != t and s in all_ids and t in all_ids
+            ]
+            kept = sum(s in _raw_arg_ids and t in _raw_arg_ids for s, t in eligible)
+            _support_seats = {
+                "eligible": len(eligible),
+                "kept": kept,
+                "omitted_budget": len(eligible) - kept,
+                "invalid": len(set(_support_pairs)) - len(eligible),
+            }
     claim_beliefs = [_text(c) for c in raw_claims[:6]]
     # #2850 batch 1 — the sub-population caps stay (shape (b): claims,
     # fallacies and counters are produced facts/detections, not the argument

@@ -3462,6 +3462,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "counter_argument_count": len(self.counter_arguments),
                     "quality_scores_count": len(self.argument_quality_scores),
                     "jtms_belief_count": len(self.jtms_beliefs),
+                    "jtms_support_seats": dict(self.jtms_support_seats),
                     "dung_framework_count": len(self.dung_frameworks),
                     "governance_decision_count": len(self.governance_decisions),
                     "debate_transcript_count": len(self.debate_transcripts),
