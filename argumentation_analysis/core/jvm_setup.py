@@ -1344,18 +1344,18 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
                 f"Appel à jpype.startJVM terminé (Thread ID: {current_thread_id})."
             )
             _JVM_INITIALIZED_THIS_SESSION = True
-            logger.info("[SUCCESS] JVM démarrée avec succès.")
-
-            # Auto-detect and configure external reasoning tools (issue #27)
-            _configure_external_tools()
-
             # A temporary caller may end before interpreter shutdown (for
             # example a synchronous web dependency). Detach the JVM creator
-            # there so its Java main thread does not remain non-daemon. JPype
+            # immediately, including when later configuration fails. JPype
             # reattaches later Java calls as needed. The Python main thread
             # instead remains the creator until it exits (#2894).
             if threading.current_thread() is not threading.main_thread():
                 jpype.java.lang.Thread.detach()
+
+            logger.info("[SUCCESS] JVM démarrée avec succès.")
+
+            # Auto-detect and configure external reasoning tools (issue #27)
+            _configure_external_tools()
 
             return True
         except Exception as e:

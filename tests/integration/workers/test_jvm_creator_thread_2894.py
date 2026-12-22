@@ -58,3 +58,30 @@ print('initialized', flush=True)
     )
     assert "initialized" in result.stdout
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_temporary_creator_detached_when_configuration_fails():
+    child = """
+import logging
+import threading
+logging.disable(logging.CRITICAL)
+from argumentation_analysis.core import jvm_setup
+
+def fail():
+    raise RuntimeError('synthetic configuration failure')
+
+jvm_setup._configure_external_tools = fail
+result = []
+thread = threading.Thread(target=lambda: result.append(jvm_setup.initialize_jvm()))
+thread.start()
+thread.join()
+assert result == [False]
+print('configuration failed after start', flush=True)
+"""
+    result = run_bounded(
+        [sys.executable, "-c", child],
+        90,
+        failure="JVM native destroy blocked after configuration failure",
+    )
+    assert "configuration failed after start" in result.stdout
+    assert result.returncode == 0, result.stderr[-2000:]
