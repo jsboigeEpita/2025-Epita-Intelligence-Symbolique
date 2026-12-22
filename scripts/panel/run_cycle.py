@@ -398,6 +398,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--strict-judge")
     if judge.stream:
         argv.append("--judge-stream")
+    if judge.serial and not judge.batch:
+        argv.append("--judge-serial")
     return argv
 
 
@@ -1410,6 +1412,11 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 entries.extend(rows)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 measured = False
+
+        def _retried(entry: Dict[str, Any]) -> bool:
+            wait = entry.get("wait_seconds")
+            return wait is not None and wait <= jp.MAX_RATE_LIMIT_WAIT_SECONDS
+
         refused: Dict[str, int] = {}
         before_limit: Dict[str, int] = {}
         stopped: Set[str] = set()
@@ -1425,12 +1432,14 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                     # later refuses it or the answer is empty.
                     before_limit[invocation] += 1
                 elif kind == "usage_limit_429" or (
-                    # Read on the status, so a journal written before
-                    # ``rate_limit_429`` existed is counted too. A rate limit
-                    # met before any served call says the window has not opened
-                    # yet; after one, it says the window has closed.
+                    # Read on the status, so a journal written before the
+                    # rate-limit kind existed is counted too. A rate limit met
+                    # before any served call says the window has not opened
+                    # yet; after one, it closes the window unless the judge
+                    # waited and called again (#4055).
                     entry.get("status_code") == 429
                     and before_limit[invocation]
+                    and not _retried(entry)
                 ):
                     stopped.add(invocation)
         families[judge.name] = {

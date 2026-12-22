@@ -12,13 +12,18 @@ from tests.unit.scripts.test_judge_panel_resume_3981 import (
     _run,
     _synthetic_documents,  # noqa: F401
 )
-from tests.unit.scripts.test_judge_panel_3375 import _with_panel_file, make_world
+from tests.unit.scripts.test_judge_panel_3375 import (
+    _argv,
+    _with_panel_file,
+    make_world,
+)
 from scripts.panel.run_cycle import (
     Config,
     Judge as CycleJudge,
     _attempt_matches_document,
 )
 from scripts.panel.run_cycle import judge_attempts
+from scripts.dataset import judge_panel as jp
 from scripts.dataset.judge_panel import (
     _append_judge_attempt,
     _attempt_journal_fingerprint,
@@ -267,7 +272,7 @@ def test_rate_limit_closes_the_window_it_follows(tmp_path, monkeypatch):
     world = _limited_then_whole(tmp_path)
     result = _cycle_attempts(world, tmp_path, monkeypatch)
     assert result["status"] == "measured"
-    assert set(result["refused_by_kind"]) == {"rate_limit_429"}
+    assert set(result["refused_by_kind"]) == {"request_rate_limit_429"}
     first, second = list(result["served_before_limit"])
     # The refusal that came first did not close a window nobody had opened.
     assert result["served_before_limit"] == {first: 3, second: 7}
@@ -293,6 +298,38 @@ def test_calls_served_after_the_limit_are_not_its_capacity(tmp_path, monkeypatch
     assert list(result["limit_reached"].values()) == [True]
 
 
+@pytest.mark.parametrize("retry_after, served", [("7", 9), ("121", 2)])
+def test_a_refusal_waited_out_does_not_close_the_window(
+    tmp_path, monkeypatch, retry_after, served
+):
+    """#4055 retries a short refusal: only the one that stops the pass closes."""
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    waits = []
+
+    class Window(Judge):
+        n = 0
+
+        async def __call__(self, endpoint, prompt, timeout=600):
+            self.n += 1
+            if self.n == 3 or self.n > 10:
+                return {
+                    "status_code": 429,
+                    "error_body_head": RATE_LIMIT,
+                    "retry_after": retry_after,
+                }
+            return await super().__call__(endpoint, prompt, timeout)
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    argv = _argv(world, extra=("--judge-serial",))
+    assert asyncio.run(jp.run(argv, judge_call=Window(), sleep=sleep)) == 2
+    result = _cycle_attempts(world, tmp_path, monkeypatch)
+    assert list(result["served_before_limit"].values()) == [served]
+    assert list(result["limit_reached"].values()) == [True]
+    assert waits == ([7, 7, 7, 7] if served == 9 else [])
+
+
 def test_another_http_failure_is_not_a_limit(tmp_path):
     journal = tmp_path / "attempts.jsonl"
     for status, body in ((429, RATE_LIMIT), (529, "overloaded"), (429, "code 1302")):
@@ -310,7 +347,7 @@ def test_another_http_failure_is_not_a_limit(tmp_path):
         json.loads(line)["error_kind"]
         for line in journal.read_text(encoding="utf-8").splitlines()
     ]
-    assert kinds == ["rate_limit_429", "http_error", "1302"]
+    assert kinds == ["request_rate_limit_429", "http_error", "1302"]
 
 
 def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
