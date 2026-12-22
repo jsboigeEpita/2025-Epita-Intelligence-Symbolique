@@ -52,7 +52,10 @@ __all__ = [
     "rests_on_unit_ids",
     "speaker_target_unit_ids",
     "central_claim_seats",
+    "first_reading_absence",
     "formal_lens_selection",
+    "formal_pillar_record",
+    "pillar_record_for_selection",
     "FORMAL_PRIORITY_ARMS",
     "FORMAL_PRIORITY_OFF",
     "FORMAL_PRIORITY_HALF_SEATS",
@@ -1004,19 +1007,31 @@ def central_claim_seats(
     union's extent. Production reads the already-recorded extents through
     ``unit_extent`` (the prototype re-located unit quotes instead): no text
     search, no model, no neighbour substituted for a claim without a unit.
-    Several claims may share a unit; it still consumes one seat. A move marked
-    ``move_author=editorial`` is excluded when that optional field exists,
-    while old states without it retain their speaker default.
+    Several claims may share a unit; it still consumes one seat. An editorial
+    move is excluded through the reading's own predicate (#4067 on main):
+    ``speaker_moves`` keeps the speaker default on old states and on a future
+    writer that drops the editorial moves entirely, so the arm behaves the
+    same with and without that field. The index is the claim's rank WITHIN
+    ITS ROLE, counted over every speaker move of that role in the reading's
+    document order — a claim without a located passage still consumes its
+    rank, so a seated pillar's index never shifts because another one was
+    unlocated or lost to a seat shortage.
 
     Returns ``(unit_id -> claim roles, claims without a unit, named count)``.
-    An index is the claim's rank within its role in document order. Only
-    opaque ids and roles cross this seam; a quote or a document passage never
-    enters the record.
+    Only opaque ids and roles cross this seam; a quote or a document passage
+    never enters the record.
     """
-    from argumentation_analysis.agents.core.reading import defining_moves
+    from argumentation_analysis.agents.core.reading import speaker_moves
 
-    moves = defining_moves(state)
+    moves = speaker_moves(state)
+    indices: Dict[int, Dict[str, Any]] = {}
     counts: Dict[str, int] = {}
+    for move in moves:
+        role = str(move.get("slot") or "")
+        if role not in ("thesis", "mechanism", "pillar"):
+            continue
+        indices[id(move)] = {"role": role, "index": counts.get(role, 0)}
+        counts[role] = counts.get(role, 0) + 1
     seats: Dict[str, List[Dict[str, Any]]] = {}
     missing: List[Dict[str, Any]] = []
     extents = {
@@ -1025,16 +1040,9 @@ def central_claim_seats(
         if (extent := unit_extent(unit, str(unit.text or ""))) is not None
     }
     for move in moves:
-        role = str(move.get("slot") or "")
-        if role not in ("thesis", "mechanism", "pillar"):
-            continue
-        if str(move.get("move_author") or "").strip().lower() == "editorial":
-            continue
         if id(move) not in indices:
             continue
-        index = indices[id(move)]
-        counts[role] = counts.get(role, 0) + 1
-        claim = {"role": role, "index": index}
+        claim = dict(indices[id(move)])
         offset = move.get("offset")
         quote = str(move.get("quote") or "")
         if (
@@ -1062,15 +1070,68 @@ def central_claim_seats(
     return seats, missing, sum(counts.values())
 
 
-def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[str, Any]:
-    """#4064 — the frame's opaque claim-seat record, or its visible fallback."""
-    moves = getattr(state, "defining_moves", None)
+def first_reading_record(state: Any) -> Optional[Dict[str, Any]]:
+    """The state's first-reading record, one accessor for the dict or the object.
+
+    ``None`` means the state never carried the producer's record at all — a
+    workflow without the ``first_reading`` phase, or a bare context.
+    """
+    record = getattr(state, "defining_moves", None)
     if isinstance(state, dict):
-        moves = state.get("defining_moves")
-    if not isinstance(moves, dict) or not isinstance(moves.get("moves"), list):
+        record = state.get("defining_moves")
+    return record if isinstance(record, dict) else None
+
+
+def first_reading_absence(state: Any) -> str:
+    """#4064 — WHY the pillars arm has no first reading to seat, or ``""``.
+
+    The producer discriminates ``status`` on purpose (#3096): a reading that
+    ran and failed must never read as "completed, nothing found". Three
+    honest shapes, in the producer's own vocabulary:
+
+    * ``"no first reading available"`` — the record is absent, or its status
+      is the untouched ``no_llm``/empty default: nobody read the document;
+    * ``"first reading failed: <status>"`` — the producer ran and stopped
+      (``llm_error``, ``parse_error``, ``timeout``, ``phase_failed``,
+      ``empty_input`` …): a reason the record already carries, never
+      invented here;
+    * ``"no first reading available"`` again for a successful or degraded
+      reading that kept NO move list: an empty ``moves`` key under a
+      discriminated non-default status is a malformed record, not a reading.
+
+    A reading with moves — however few — is available: a document whose
+    thesis the reader could not locate is handled claim by claim in
+    ``central_claim_seats``, counted, never replaced by a neighbour.
+    """
+    record = first_reading_record(state)
+    if record is None:
+        return "no first reading available"
+    status = str(record.get("status") or "").strip()
+    if isinstance(record.get("moves"), list):
+        if status in ("", "no_llm") and not record["moves"]:
+            return "no first reading available"
+        return ""
+    if status in ("", "no_llm"):
+        return "no first reading available"
+    return f"first reading failed: {status}"
+
+
+def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[str, Any]:
+    """#4064 — the frame's opaque claim-seat record, or its visible fallback.
+
+    The fallback is a fact about the READING, not a silent switch: the arm is
+    named as requested, ``formal_priority_fallback`` carries the absence's
+    reason, and ``formal_priority_fallback_arm`` names the selection that
+    actually ran. When a fallback is recorded the caller must pass THAT arm to
+    ``formal_lens_selection`` — a dict state carries no ``formal_priority_*
+    armed`` attribute, so letting the caller re-read it would silently arm the
+    very selection the record says was not run.
+    """
+    absence = first_reading_absence(state)
+    if absence:
         return {
             "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
-            "formal_priority_fallback": "no first reading available",
+            "formal_priority_fallback": absence,
             "formal_priority_fallback_arm": FORMAL_PRIORITY_OFF,
             "formal_priority_seats": [],
             "formal_priority_claims_named": 0,
@@ -1087,6 +1148,55 @@ def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[st
         "formal_priority_claims_named": named,
         "formal_priority_claims_without_unit": missing,
     }
+
+
+def pillar_record_for_selection(
+    record: Dict[str, Any], selected: Sequence[SelectableUnit]
+) -> Dict[str, Any]:
+    """#4064 — the record restricted to the seats this ONE selection holds.
+
+    The record is written beside the units the frame ACTUALLY submitted: a
+    claim whose unit lost its seat to the budget (more claim units than
+    seats) is not named as seated. Only the SEAT list is cut — the claim
+    stays counted in ``formal_priority_claims_named``.
+    """
+    kept = {str(unit.unit_id) for unit in selected}
+    return dict(
+        record,
+        formal_priority_seats=[
+            seat
+            for seat in record.get("formal_priority_seats") or []
+            if seat.get("unit_id") in kept
+        ],
+    )
+
+
+def pillar_seat_selection(
+    state: Any, units: Sequence[SelectableUnit], n: int
+) -> Tuple[SelectionResult, Optional[Dict[str, Any]]]:
+    """#4064 — the frame selection under the resolved arm, and its claim record.
+
+    One call for the AF frame: the arm is read from the state (never the
+    environment), a missing first reading runs the ``off`` frame through the
+    SAME predicate the record reports, and the record is cut to the units the
+    selection actually kept. ``record`` is ``None`` under every other arm, so
+    an unarmed site writes exactly what it wrote before.
+    """
+    if getattr(state, "formal_priority_armed", "") != FORMAL_PRIORITY_PILLARS:
+        return (
+            formal_lens_selection(
+                state, units, n, getattr(state, "formal_priority_armed", "") or ""
+            ),
+            None,
+        )
+    record = formal_pillar_record(state, units)
+    arm = (
+        FORMAL_PRIORITY_OFF
+        if record.get("formal_priority_fallback")
+        else FORMAL_PRIORITY_PILLARS
+    )
+    result = formal_lens_selection(state, units, n, arm)
+    return result, pillar_record_for_selection(record, result.selected)
 
 
 def _selection_in_text_order(
@@ -1125,6 +1235,9 @@ def _pillar_frame_selection(
         return baseline
     selected = list(baseline.selected)
     selected_ids = {str(unit.unit_id) for unit in selected}
+    # A claim unit carries an offset (it has an extent to overlap with), so
+    # whenever one is missing from the baseline the baseline is full of
+    # positioned units: the offset-less tail never holds a seat here.
     additions = [
         unit
         for unit in _selection_in_text_order(units, units)
@@ -1148,10 +1261,11 @@ def _pillar_frame_selection(
             and unit not in victims
         ]
     drop = min(drop, len(victims))
-    dropped = {
-        str(victims[int(j * len(victims) / drop)].unit_id)
-        for j in range(drop)
-    } if drop else set()
+    dropped = (
+        {str(victims[int(j * len(victims) / drop)].unit_id) for j in range(drop)}
+        if drop
+        else set()
+    )
     # More claims than seats is a real budget boundary: the claim units enter
     # in text order and the record only names those actually kept.
     room = max(0, n - (len(selected) - len(dropped)))

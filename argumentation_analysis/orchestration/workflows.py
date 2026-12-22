@@ -10,6 +10,7 @@ import os
 from dataclasses import replace
 from typing import Dict, Any, List, Optional, Sequence, Set
 
+from argumentation_analysis.orchestration.selection import FORMAL_PRIORITY_PILLARS
 from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowBuilder,
     WorkflowDefinition,
@@ -55,40 +56,71 @@ __all__ = [
 # ---------------------------------------------------------------------------
 
 
+#: #4064 — every capability whose invoke builds the AF family frame
+#: (``_af_family_frame``, the one builder of ``_af_frame_pairs``), plus the
+#: JTMS population. Enumerated from the call sites, not from the panel's
+#: workflow: the arm is a runtime switch on ANY workflow, so a family member
+#: the spectacular DAG does not carry (``aba``, ``adf``, ``dialogue``, …)
+#: still reads the reading on a workflow that does carry it.
+FORMAL_READING_CONSUMERS = frozenset(
+    {
+        "dung_extensions",
+        "bipolar_argumentation",
+        "aspic_plus_reasoning",
+        "ranking_semantics",
+        "aba_reasoning",
+        "adf_reasoning",
+        "belief_revision",
+        "probabilistic_argumentation",
+        "dialogue_protocols",
+        "setaf_reasoning",
+        "weighted_argumentation",
+        "social_argumentation",
+        "epistemic_argumentation",
+        "belief_maintenance",
+    }
+)
+
+
 def declare_formal_first_reading(
     workflow: WorkflowDefinition, arm: Optional[str]
 ) -> WorkflowDefinition:
     """Declare the read the ``pillars`` frame makes, only when it is armed.
 
-    The default and the two fallacy-target arms keep their old DAG exactly. On
-    a workflow without a first reading, the frame's own record names the
-    absence and uses the off selection rather than adding an unrequested model
-    phase. Existing formal phases gain the producer as an optional dependency.
+    #4064 ask 5 — the frame reads ``defining_moves``, so the phase that writes
+    it must be declared upstream of the phase that consumes it, or the frame
+    is built from a reading that may not have run yet (the #2969 silent-empty-
+    read class). The default and the fallacy-target arms return the workflow
+    UNTOUCHED: not one dependency changes under them.
+
+    A workflow without the producer keeps its phases: the arm never adds an
+    unrequested model call. Its record names the absence
+    (``no first reading available``) and uses the ``off`` frame, visibly.
+
+    The definition is COPIED: the catalog hands out the same objects to every
+    caller, and an in-place ``phases`` assignment would arm the DAG of an
+    unrelated ``off`` run sharing this process. Dependencies are matched by
+    CAPABILITY (a workflow names its phases freely) on every consumer of the
+    frame — the declared edge guards the contract against a future DAG
+    re-leveling, it does not re-level anything today: measured on the
+    catalog, ``first_reading`` is a root phase wherever it exists.
     """
-    if arm != "pillars":
+    if arm != FORMAL_PRIORITY_PILLARS:
         return workflow
-    names = {phase.name for phase in workflow.phases}
-    if "first_reading" not in names:
+    if "first_reading" not in {phase.name for phase in workflow.phases}:
         return workflow
-    capabilities = {
-        "belief_maintenance",
-        "dung_extensions",
-        "bipolar_argumentation",
-        "aspic_plus_reasoning",
-    }
-    workflow.phases = [
-        (
-            replace(
-                phase,
-                depends_on=[*phase.depends_on, "first_reading"],
+    return replace(
+        workflow,
+        phases=[
+            (
+                replace(phase, depends_on=[*phase.depends_on, "first_reading"])
+                if phase.capability in FORMAL_READING_CONSUMERS
+                and "first_reading" not in phase.depends_on
+                else replace(phase, depends_on=list(phase.depends_on))
             )
-            if phase.capability in capabilities
-            and "first_reading" not in phase.depends_on
-            else phase
-        )
-        for phase in workflow.phases
-    ]
-    return workflow
+            for phase in workflow.phases
+        ],
+    )
 
 
 # ---------------------------------------------------------------------------

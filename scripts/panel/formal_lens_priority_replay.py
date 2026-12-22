@@ -159,75 +159,89 @@ def frame_selection(ns: Any, units: Sequence[Any], arm: str) -> Any:
     return sel.formal_lens_selection(ns, units, ic._AF_FRAME_NODE_BUDGET, arm)
 
 
-def _effective_pillar_record(
-    units: Sequence[Any], record: Dict[str, Any]
-) -> Dict[str, Any]:
-    """Keep only the claim seats this particular selection holds."""
-    selected = {str(unit.unit_id) for unit in units}
-    seats = [
-        dict(seat)
-        for seat in record.get("formal_priority_seats") or []
-        if seat.get("unit_id") in selected
-    ]
-    return dict(record, formal_priority_seats=seats)
+class _PillarReplayState(SimpleNamespace):
+    """A recorded state plus the production recorder's sink (#4064).
+
+    The replay measures the PRODUCTION frame site (``_af_frame_pairs``) rather
+    than a re-implementation of its branches: the budget split, the fallback
+    and the record are then the ones a paid run writes, and the ``off`` frame
+    it returns is the byte-identity witness against the recorded one.
+    """
+
+    def __init__(self, **state: Any) -> None:
+        super().__init__(**state)
+        self.coverage_record: Dict[str, Any] = {}
+
+    def record_analysis_coverage(
+        self,
+        phase: str,
+        k: int,
+        n_total: int,
+        bands_covered: int,
+        bands_total: int,
+        span: Any = None,
+        largest_uncovered_stretch: Any = None,
+        unit_ids: Any = None,
+        extra_fields: Any = None,
+    ) -> None:
+        if phase == _callables()._AF_FRAME_COVERAGE_SITE:
+            self.coverage_record = dict(extra_fields or {})
+            self.coverage_record["unit_ids"] = [str(u) for u in unit_ids or []]
+
+
+def _frame_under(label: str, state: Dict[str, Any], arm: str) -> Dict[str, Any]:
+    """The production AF frame under one arm, and the record it wrote."""
+    ns = _PillarReplayState(**state)
+    ns.formal_priority_armed = arm
+    sel, ic = _selection(), _callables()
+    units = sel.merged_population_units(ns)
+    kept = [unit_id for unit_id, _text in ic._af_frame_pairs(units, ns)]
+    return {
+        "label": label,
+        "unit_ids": sorted(kept),
+        "record": ns.coverage_record,
+        "units": units,
+    }
 
 
 def pillar_line(label: str, state: Dict[str, Any]) -> Dict[str, Any]:
-    """#4064 — central claims and their seats, in the 40-unit frame only."""
-    sel, ic = _selection(), _callables()
-    ns = SimpleNamespace(**state)
-    units = sel.merged_population_units(ns)
+    """#4064 — central claims and their seats, in the 40-unit frame only.
+
+    ``off`` and ``pillars`` both go through ``_af_frame_pairs``: the off row
+    is also the control against the frame the cycle recorded.
+    """
+    sel = _selection()
+    probe = _PillarReplayState(**state)
+    units = sel.merged_population_units(probe)
     line: Dict[str, Any] = {"label": label, "units": len(units)}
     if not units:
         line["control"] = "no population"
         return line
-    seats, missing, named = sel.central_claim_seats(ns, units)
+    seats, missing, named = sel.central_claim_seats(probe, units)
     line["claims_named"] = named
     line["claims_without_unit"] = len(missing)
     line["missing_claims"] = missing
     line["arms"] = {}
     for arm in (sel.FORMAL_PRIORITY_OFF, sel.FORMAL_PRIORITY_PILLARS):
-        if arm == sel.FORMAL_PRIORITY_PILLARS and len(units) > ic._AF_FRAME_NODE_BUDGET:
-            record = sel.formal_pillar_record(ns, units)
-            selection_arm = (
-                sel.FORMAL_PRIORITY_OFF
-                if record.get("formal_priority_fallback")
-                else arm
-            )
-        else:
-            record = {}
-            selection_arm = arm
-        result = sel.formal_lens_selection(
-            ns, units, ic._AF_FRAME_NODE_BUDGET, selection_arm
-        )
-        if len(units) <= ic._AF_FRAME_NODE_BUDGET:
-            result = replace(
-                result,
-                selected=tuple(units),
-                k=len(units),
-                n_total=len(units),
-            )
-        selected = {str(unit.unit_id) for unit in result.selected}
+        frame = _frame_under(label, state, arm)
+        selected = set(frame["unit_ids"])
         line["arms"][arm] = {
             "claims_seated": sum(
                 len(claims) for unit_id, claims in seats.items() if unit_id in selected
             ),
             "units_seated": len(set(seats) & selected),
-            "unit_ids": sorted(selected),
+            "unit_ids": frame["unit_ids"],
         }
         if arm == sel.FORMAL_PRIORITY_OFF:
             line["off_units_seated"] = line["arms"][arm]["units_seated"]
         else:
-            record = _effective_pillar_record(
-                result.selected, sel.formal_pillar_record(ns, units)
-            )
-            line["record"] = record
+            line["record"] = frame["record"]
             line["pillars_units_seated"] = line["arms"][arm]["units_seated"]
+    recorded = recorded_ids(state, "af_family_frame")
     line["control"] = (
         OK
-        if recorded_ids(state, "af_family_frame") is None
-        or sorted(recorded_ids(state, "af_family_frame") or [])
-        == line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"]
+        if recorded is None
+        or sorted(recorded) == line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"]
         else FAILED
     )
     return line

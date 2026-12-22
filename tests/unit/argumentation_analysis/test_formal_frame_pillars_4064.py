@@ -162,7 +162,13 @@ def test_the_arm_resolves_from_the_environment_and_the_context() -> None:
 
 
 @pytest.mark.parametrize(
-    "marker", [{"move_author": "editorial"}, {"move_author": "EDITORIAL"}]
+    # The closed vocabulary's exact value (#4037 / ``move_author_of``): an
+    # absent, empty or differently-cased author keeps the speaker default.
+    # That default is the contract "works with and without the field", so the
+    # witness pins the value the producer actually writes, and the door's own
+    # tests own the case-folding question.
+    "marker",
+    [{"move_author": "editorial"}],
 )
 def test_an_editorial_move_is_not_seated_as_the_speakers_claim(
     marker: Dict[str, str],
@@ -176,6 +182,54 @@ def test_an_editorial_move_is_not_seated_as_the_speakers_claim(
     assert "arg_81" not in record["unit_ids"]
     assert record["formal_priority_claims_named"] == 2
     assert all(seat["unit_id"] != "arg_81" for seat in record["formal_priority_seats"])
+
+
+def test_an_editorial_move_is_not_seated_on_the_at_or_under_budget_branch() -> None:
+    # The frame at or under the budget never runs the selector; the editorial
+    # exclusion must show up in the record anyway, not only above the cap.
+    state = _State(arm="pillars")
+    state.defining_moves["moves"][2]["move_author"] = "editorial"
+    for unit_id in list(state.identified_arguments)[3:]:
+        state.identified_arguments.pop(unit_id)
+        state.argument_provenance.pop(unit_id)
+
+    assert _frame(state) == ["arg_1", "arg_2", "arg_3"]
+    record = state.coverage["af_family_frame"]
+    assert record["formal_priority_claims_named"] == 2
+    assert [seat["unit_id"] for seat in record["formal_priority_seats"]] == [
+        "arg_1",
+        "arg_2",
+    ]
+
+
+def test_the_claim_index_is_the_rank_within_its_role_in_document_order() -> None:
+    # Two pillars in the record's order are NOT in document order: the index
+    # must follow the text, not the list, and a pillar nobody could locate
+    # still consumes its rank.
+    state = _State(arm="pillars")
+    state.defining_moves = {
+        "status": "ok",
+        "moves": [
+            {"slot": "thesis", "offset": 0, "quote": "p" * 80},
+            {"slot": "pillar", "offset": 24000, "quote": "p" * 80},
+            {"slot": "concession", "offset": 50, "quote": "p" * 10},
+            {"slot": "pillar", "offset": None, "quote": "never located words"},
+            {"slot": "pillar", "offset": 600, "quote": "p" * 80},
+        ],
+    }
+
+    _frame(state)
+
+    record = state.coverage["af_family_frame"]
+    assert record["formal_priority_seats"] == [
+        {"unit_id": "arg_1", "claims": [{"role": "thesis", "index": 0}]},
+        {"unit_id": "arg_3", "claims": [{"role": "pillar", "index": 0}]},
+        {"unit_id": "arg_81", "claims": [{"role": "pillar", "index": 1}]},
+    ]
+    assert record["formal_priority_claims_named"] == 4
+    assert record["formal_priority_claims_without_unit"] == [
+        {"role": "pillar", "index": 2}
+    ]
 
 
 def test_a_missing_first_reading_falls_back_visibly_to_off() -> None:
