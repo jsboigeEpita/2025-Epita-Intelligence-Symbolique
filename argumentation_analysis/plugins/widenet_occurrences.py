@@ -9,7 +9,7 @@ import hashlib
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from argumentation_analysis.core.reading_window import locate_quote
 from argumentation_analysis.reporting.restitution.quote_fidelity import (
@@ -46,6 +46,16 @@ def widenet_occurrences_from_env(
 ) -> str:
     """Read the arm once at construction or pipeline setup, never mid-branch."""
     return parse_widenet_occurrences_value(os.environ.get(env_var, ""), env_var=env_var)
+
+
+def state_arm_value(arm: str) -> str:
+    """The arm as a state or a result names it: ``""`` is the control.
+
+    Empty is the arm flags' construction default (#3511, #3903): an empty
+    value fills no state census and no construction baseline, and a control
+    run keeps the snapshot it had before this arm existed.
+    """
+    return "" if arm == WIDENET_OCCURRENCES_OFF else arm
 
 
 @dataclass(frozen=True)
@@ -164,6 +174,55 @@ def occurrences_for_pool(
             remaining.remove(matching[0])
     ordered.extend(remaining)
     return ordered
+
+
+def passage_record(start: int, end: int) -> Union[str, Dict[str, int]]:
+    """A passage by its offsets alone: the record never carries a quote."""
+    if start < 0 or end < 0:
+        return "not located"
+    return {"start": start, "end": end}
+
+
+def cap_occurrences(
+    occurrences: Sequence[WideNetOccurrence],
+    raw_by_pk: Dict[str, List[Dict[str, Any]]],
+    first_chunk: Dict[str, int],
+    cap: int,
+) -> Tuple[List[WideNetOccurrence], Dict[str, int], List[Dict[str, Any]]]:
+    """Apply the wide-net cap to the arm's pool; today's branches go last.
+
+    The pool lists every first occurrence before any further one, so the cap
+    removes further occurrences first. ``first_chunk`` is the pooling's own
+    table, already restricted to the PKs the wide net named: the returned
+    ``dropped_by_cap`` therefore carries exactly the PKs the cap left without
+    any branch (the control's meaning), each with the chunk it first appeared
+    in — a PK absent from that table is not invented. The third return names
+    the cut occurrences by offsets alone, never by quote. A raw item the cap
+    cut is marked not kept, so the record files it with what pooling lost; a
+    duplicate already marked not kept stays so, whatever its key matches.
+    """
+    kept = list(occurrences[:cap])
+    kept_keys = {occ.key for occ in kept}
+    for items in raw_by_pk.values():
+        for item in items:
+            if item.get("occurrence_kept"):
+                item["occurrence_kept"] = item.get("occurrence_key") in kept_keys
+    first_key: Dict[str, str] = {}
+    for occ in occurrences:
+        first_key.setdefault(occ.pk, occ.key)
+    dropped_by_cap = {
+        pk: first_chunk[pk]
+        for pk, key in first_key.items()
+        if key not in kept_keys and pk in first_chunk
+    }
+    return (
+        kept,
+        dropped_by_cap,
+        [
+            {"pk": occ.pk, "located": passage_record(occ.start, occ.end)}
+            for occ in occurrences[cap:]
+        ],
+    )
 
 
 def occurrence_from_key(key: Any) -> Optional[WideNetOccurrence]:

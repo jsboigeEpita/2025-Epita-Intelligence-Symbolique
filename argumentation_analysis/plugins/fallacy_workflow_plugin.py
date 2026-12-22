@@ -77,10 +77,12 @@ from argumentation_analysis.plugins.widenet_occurrences import (
     WIDENET_OCCURRENCES_OFF,
     WIDENET_OCCURRENCES_PER_QUOTE,
     WideNetOccurrence,
+    cap_occurrences,
+    located_span,
     occurrence_matches,
     occurrences_for_pool,
-    located_span,
     parse_widenet_occurrences_value,
+    passage_record,
     widenet_occurrences_from_env,
 )
 from argumentation_analysis.plugins.exploration_plugin import ExplorationPlugin
@@ -1505,18 +1507,36 @@ class FallacyWorkflowPlugin:
                 _expired_raw_by_pk,
                 _expired_raw_per_chunk,
             ) = _pool_widenet_answers(_offsets, _chunk_texts, _chunk_answers)
+            _pool_before_cap, _dropped_by_cap, _dropped_occurrences = (
+                len(_expired_pks),
+                {pk: _expired_first[pk] for pk in _expired_pks[self.MAX_CANDIDATES :]},
+                [],
+            )
+            if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+                # #4066 — the arm's pool and cap, computed and NOT installed:
+                # a pass that never returned leaves no occurrence behind. The
+                # two keys keep the meaning they have on the normal exit.
+                _expired_pool = occurrences_for_pool(
+                    argument_text, _expired_pks, {}, _expired_raw_by_pk
+                )
+                _pool_before_cap = len(_expired_pool)
+                _, _dropped_by_cap, _dropped_occurrences = cap_occurrences(
+                    _expired_pool,
+                    _expired_raw_by_pk,
+                    _expired_first,
+                    self.MAX_CANDIDATES,
+                )
             self._record_widenet_read(
                 argument_text,
                 len(_offsets),
                 _union_chars(_expired_spans),
-                pool_before_cap=len(_expired_pks),
-                dropped_by_cap={
-                    pk: _expired_first[pk] for pk in _expired_pks[self.MAX_CANDIDATES :]
-                },
+                pool_before_cap=_pool_before_cap,
+                dropped_by_cap=_dropped_by_cap,
                 raw_count=_expired_raw,
                 raw_by_pk=_expired_raw_by_pk,
                 raw_per_chunk=_expired_raw_per_chunk,
                 first_quotes={},
+                dropped_occurrences=_dropped_occurrences,
                 expired=True,
             )
             raise
@@ -1530,42 +1550,35 @@ class FallacyWorkflowPlugin:
             _raw_per_chunk,
         ) = _pool_widenet_answers(_offsets, _chunk_texts, _chunk_answers)
         self._wide_net_quotes = _quotes
+        _dropped_occurrences: List[Dict[str, Any]] = []
         if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
             self._wide_net_occurrences = occurrences_for_pool(
                 argument_text, candidate_pks, _quotes, _raw_by_pk
             )
-        # #3446 item 3 — the pool BEFORE the cap: what the record compares
-        # the cap against, and what its drop is named from. The ceiling
-        # itself does not move; the record says what it cut.
-        _pool_before_cap = (
-            len(self._wide_net_occurrences)
-            if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE
-            else len(candidate_pks)
-        )
-        _dropped_by_cap = {
-            pk: _pk_first_chunk[pk] for pk in candidate_pks[self.MAX_CANDIDATES :]
-        }
-        _dropped_occurrence_keys: List[str] = []
-        if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
-            _kept_occurrence_keys = {
-                occ.key for occ in self._wide_net_occurrences[: self.MAX_CANDIDATES]
-            }
-            for items in _raw_by_pk.values():
-                for item in items:
-                    if item.get("occurrence_kept"):
-                        item["occurrence_kept"] = (
-                            item.get("occurrence_key") in _kept_occurrence_keys
-                        )
-            _dropped_occurrence_keys = [
-                occ.key for occ in self._wide_net_occurrences[self.MAX_CANDIDATES :]
-            ]
-            self._wide_net_occurrences = self._wide_net_occurrences[
-                : self.MAX_CANDIDATES
-            ]
+            # #3446 item 3 — the pool BEFORE the cap: what the record compares
+            # the cap against. Under the arm it counts branches, not PKs.
+            _pool_before_cap = len(self._wide_net_occurrences)
+            (
+                self._wide_net_occurrences,
+                _dropped_by_cap,
+                _dropped_occurrences,
+            ) = cap_occurrences(
+                self._wide_net_occurrences,
+                _raw_by_pk,
+                _pk_first_chunk,
+                self.MAX_CANDIDATES,
+            )
             candidate_pks = list(
                 dict.fromkeys(occ.pk for occ in self._wide_net_occurrences)
             )
         else:
+            # #3446 item 3 — the pool BEFORE the cap: what the record compares
+            # the cap against, and what its drop is named from. The ceiling
+            # itself does not move; the record says what it cut.
+            _pool_before_cap = len(candidate_pks)
+            _dropped_by_cap = {
+                pk: _pk_first_chunk[pk] for pk in candidate_pks[self.MAX_CANDIDATES :]
+            }
             candidate_pks = candidate_pks[: self.MAX_CANDIDATES]
         # #2850 lot 10 — the record says what the k calls read: chunks asked,
         # and the union of the spans whose calls ANSWERED (a chunk that timed
@@ -1582,7 +1595,7 @@ class FallacyWorkflowPlugin:
             raw_by_pk=_raw_by_pk,
             raw_per_chunk=_raw_per_chunk,
             first_quotes=_quotes,
-            dropped_occurrence_keys=_dropped_occurrence_keys,
+            dropped_occurrences=_dropped_occurrences,
         )
         self.logger.info(
             f"Phase 1 wide-net (FB-19 deep, lot 10): {_raw_count} candidates "
@@ -1602,25 +1615,43 @@ class FallacyWorkflowPlugin:
         raw_by_pk: Optional[Dict[str, List[Dict[str, Any]]]] = None,
         raw_per_chunk: Optional[Dict[int, int]] = None,
         first_quotes: Optional[Dict[str, str]] = None,
-        dropped_occurrence_keys: Optional[List[str]] = None,
+        dropped_occurrences: Optional[List[Dict[str, Any]]] = None,
         expired: bool = False,
     ) -> None:
         """#3446 item 3 — the wide-net record, cap and expiry named.
 
         One shape for both exits of phase 1. ``pool_before_cap`` is the
         number of distinct PKs pooled across the ANSWERED chunks — what
-        the cap was applied to; ``dropped_by_cap`` names every PK beyond
-        ``MAX_CANDIDATES`` with the chunk index it first appeared in (plan
-        order, 0-based). ``expired`` marks a phase cancelled mid-flight
+        the cap was applied to (under the ``per_quote`` arm, #4066, the
+        number of occurrences, since a branch is an occurrence there);
+        ``dropped_by_cap`` names every PK beyond ``MAX_CANDIDATES`` with
+        the chunk index it first appeared in (plan order, 0-based), and
+        ``dropped_occurrences_by_cap`` the further occurrences the cap cut,
+        by offsets alone. ``expired`` marks a phase cancelled mid-flight
         (#1087): its counts run over the answered chunks only. A
         single-chunk phase under the cap keeps today's exact record — no
-        extra keys where the cap never had meaning.
+        extra keys where the cap never had meaning. #4066 widens the record
+        only where a drop really happened: first-quote-wins discarded a raw
+        item, an overlap was deduplicated, or the cap cut an occurrence. An
+        armed run whose every raw item became its own branch keeps the
+        historical shape — nothing was lost there. No quote text enters the
+        record: a passage is its offsets, or ``not located``.
         """
         raw_by_pk = raw_by_pk or {}
         raw_per_chunk = raw_per_chunk or {}
         first_quotes = first_quotes or {}
-        dropped_occurrence_keys = dropped_occurrence_keys or []
-        discarded = any(len(items) > 1 for items in raw_by_pk.values())
+        dropped_occurrences = dropped_occurrences or []
+        if self._widenet_occurrences_arm == WIDENET_OCCURRENCES_PER_QUOTE:
+            # A raw item counts as dropped when pooling did not give it a
+            # branch: a duplicate of an incumbent occurrence, or an occurrence
+            # the cap cut. A kept extra occurrence is kept evidence, not a loss.
+            discarded = any(
+                not item.get("occurrence_kept", False)
+                for items in raw_by_pk.values()
+                for item in items[1:]
+            )
+        else:
+            discarded = any(len(items) > 1 for items in raw_by_pk.values())
         _extra: Optional[Dict[str, Any]] = None
         if n_chunks > 1 or dropped_by_cap or expired or discarded:
             _extra = {"pool_before_cap": pool_before_cap}
@@ -1637,19 +1668,13 @@ class FallacyWorkflowPlugin:
                 for pk, items in raw_by_pk.items():
                     lost: List[Dict[str, Any]] = []
                     for item in items:
-                        located = int(item.get("located_start", -1)) >= 0
-                        located_record = (
-                            {
-                                "start": int(item["located_start"]),
-                                "end": int(item["located_end"]),
-                            }
-                            if located
-                            else "not located"
-                        )
                         lost.append(
                             {
                                 "chunk": int(item["chunk_index"]),
-                                "located": located_record,
+                                "located": passage_record(
+                                    int(item.get("located_start", -1)),
+                                    int(item.get("located_end", -1)),
+                                ),
                             }
                         )
                     occurrence_record[pk] = {
@@ -1670,11 +1695,8 @@ class FallacyWorkflowPlugin:
                         ],
                     }
                 _extra["occurrences_by_pk"] = occurrence_record
-                if dropped_occurrence_keys:
-                    _extra["dropped_occurrences_by_cap"] = [
-                        {"pk": key.partition("@")[0], "occurrence_key": key}
-                        for key in dropped_occurrence_keys
-                    ]
+            if dropped_occurrences:
+                _extra["dropped_occurrences_by_cap"] = list(dropped_occurrences)
             if expired:
                 _extra["expired"] = True
             if dropped_by_cap:

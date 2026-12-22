@@ -1630,7 +1630,13 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection seam reads this flag, never the environment mid-phase
         # (PR #3621 review).
         self.rests_on_armed: bool = False
-        self.widenet_occurrences_armed: str = "off"
+        # #4066 — the wide-net occurrence arm THIS run ran: ``per_quote`` when
+        # the arm ran, ``""`` otherwise (the arm flags' empty default, #3511
+        # and #3903). Pipeline setup writes it
+        # (``_resolve_widenet_occurrences``); an empty value fills no state
+        # census and no construction baseline, so a control run's snapshot
+        # keeps every byte it had before the arm existed.
+        self.widenet_occurrences_armed: str = ""
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once
         # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
@@ -3504,8 +3510,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # the same reason as the phases left out: an arm that is
                     # not named is indistinguishable from the control.
                     "rests_on_armed": bool(self.rests_on_armed),
-                    "widenet_occurrences_armed": str(
-                        self.widenet_occurrences_armed or "off"
+                    # #4066 — named when, and only when, the arm ran: a control
+                    # run's summary keeps every byte it had before the arm.
+                    **(
+                        {"widenet_occurrences_armed": self.widenet_occurrences_armed}
+                        if self.widenet_occurrences_armed
+                        else {}
                     ),
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
