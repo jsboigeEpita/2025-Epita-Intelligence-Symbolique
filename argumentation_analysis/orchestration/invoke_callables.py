@@ -5349,6 +5349,7 @@ async def _invoke_camembert_fallacy(
             _ret["error"] = plugin_error
         events = getattr(plugin, "finish_reason_events", [])
         if isinstance(events, list):
+            events = [{**event, "configured_model": model_id} for event in events]
             _ret["finish_reason_events"] = events
             _ret["finish_reason_counts"] = _summarize_neural_finish_reasons(events)
             served = sorted(
@@ -5373,7 +5374,11 @@ async def _invoke_camembert_fallacy(
             e,
         )
         recorded = getattr(plugin, "finish_reason_events", None)
-        recorded = recorded if isinstance(recorded, list) else []
+        recorded = (
+            [{**event, "configured_model": model_id} for event in recorded]
+            if isinstance(recorded, list)
+            else []
+        )
         return {
             "detected_fallacies": {},
             "arguments": {},

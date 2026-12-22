@@ -136,6 +136,8 @@ class TestInvokeCamemBERTFallacy:
         assert "Ad Hominem" in result["detected_fallacies"]
         assert result["tiers_used"] == ["self_hosted_llm"]
         assert "served by other-model" in result["explanation"]
+        assert result["finish_reason_events"][0]["configured_model"] == "test-model"
+        assert result["finish_reason_events"][0]["served_models"] == ["other-model"]
         assert result["finish_reason_counts"]["one-shot"]["models"] == {
             "other-model": 1
         }
