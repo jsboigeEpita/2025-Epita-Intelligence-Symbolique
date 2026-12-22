@@ -5932,6 +5932,7 @@ async def _corpus_second_reader(
                 return None, {
                     "status": "skipped: corpus_failed",
                     "reason": f"{type(exc).__name__}: {exc}",
+                    "corpus_build": getattr(exc, "stats", None),
                 }
             if not built:
                 return None, {
@@ -5949,6 +5950,7 @@ async def _corpus_second_reader(
     # suffix reduces to the base opaque id): the analysed document never
     # answers its own query, and the cached KB serves every document of the
     # cycle with the same vectors.
+    build_stats = getattr(kb, "stats", None)
     kb = [e for e in kb if e.doc_id not in exclude]
     try:
         answer = await asyncio.to_thread(
@@ -5972,6 +5974,7 @@ async def _corpus_second_reader(
         "corpus_matches": matches,
         "corpus_threshold": answer["threshold"],
         "corpus_chunks": answer["chunks"],
+        "corpus_build": build_stats,
     }
 
 
@@ -6040,6 +6043,11 @@ async def _invoke_semantic_index(
     corpus_fields = {
         "corpus_status": corpus.get("status", "ran"),
         **({"corpus_reason": corpus["reason"]} if corpus.get("reason") else {}),
+        **(
+            {"corpus_build": corpus["corpus_build"]}
+            if corpus.get("corpus_build")
+            else {}
+        ),
         **(
             {
                 "corpus_matches": corpus["corpus_matches"],

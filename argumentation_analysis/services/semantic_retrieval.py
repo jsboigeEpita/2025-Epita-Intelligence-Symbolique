@@ -9,9 +9,9 @@ the central thesis the first reading named (#3415).
 
 Privacy (CLAUDE.md "Dataset Privacy Discipline", rules 1, 4, 5 and 7):
 
-- nothing decrypted is persisted: chunks, vectors and spans live in memory for
-  the duration of one phase call and are dropped with it (shape A of the
-  design note, ``docs/proposals/SEMANTIC_INDEX_REPOINT_3387.md``);
+- decrypted text and spans remain in memory; the corpus vector cache holds only
+  content digests and vectors under the gitignored evaluation results directory;
+  these derived data remain sensitive and must not be published;
 - the phase never writes document text into a tracked file or a commit; this
   module returns OFFSETS into the text the caller already holds, so the state
   records where to look, not what is there.
@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from array import array
 
+import hashlib
 import json
 import logging
 import math
@@ -38,6 +39,8 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 logger = logging.getLogger(__name__)
@@ -159,6 +162,14 @@ def resolve_embedding_route() -> Tuple[Optional[EmbeddingRoute], str]:
     return EmbeddingRoute(api_key, base_url.rstrip("/"), model, "provider"), ""
 
 
+class EmbeddingResponse(list):  # type: ignore[type-arg]
+    """Vectors with the model actually named by the endpoint, if any."""
+
+    def __init__(self, vectors: List[List[float]], model: str) -> None:
+        super().__init__(vectors)
+        self.model = model
+
+
 def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[float]]:
     """One ``/v1/embeddings`` call. Raises on transport or shape failure."""
     body = json.dumps({"model": route.model, "input": list(texts)}).encode("utf-8")
@@ -187,7 +198,8 @@ def _post_embeddings(route: EmbeddingRoute, texts: Sequence[str]) -> List[List[f
         if not isinstance(vector, list) or not vector:
             raise ValueError("embeddings endpoint returned an empty vector")
         vectors.append([float(x) for x in vector])
-    return vectors
+    model = payload.get("model")
+    return EmbeddingResponse(vectors, model.strip() if isinstance(model, str) else "")
 
 
 def _retryable_embedding_error(exc: Exception) -> bool:
@@ -393,6 +405,142 @@ def read_corpus_passages(
     return passages
 
 
+# A public, fixed sentence: this probe never contains corpus text.
+CORPUS_IDENTITY_PROBE = "A quiet river crosses the old stone bridge."
+CORPUS_CACHE_DIR = (
+    Path(__file__).resolve().parents[2]
+    / "argumentation_analysis"
+    / "evaluation"
+    / "results"
+    / "corpus_embedding_cache"
+)
+
+
+class CorpusEntries(list):  # type: ignore[type-arg]
+    """In-memory entries with construction counters, retained by the holder."""
+
+    def __init__(self, values: List[CorpusEntry], stats: Dict[str, Any]) -> None:
+        super().__init__(values)
+        self.stats = stats
+
+
+def _corpus_vectors(
+    texts: Sequence[str],
+    route: EmbeddingRoute,
+    stats: Dict[str, Any],
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    cache_dir: Optional[Path] = None,
+) -> List[List[float]]:
+    """Probe first; use only matching immutable vector-only generations."""
+    directory = cache_dir if cache_dir is not None else CORPUS_CACHE_DIR
+    route_key = hashlib.sha256(
+        json.dumps([route.base_url, route.model, route.source]).encode("utf-8")
+    ).hexdigest()
+    stats.update(
+        probe_calls=0,
+        probe_retries=0,
+        batches_asked=0,
+        batches_retried=0,
+        batches_cached=0,
+        cache_state="unprobed",
+    )
+
+    def call(batch: Sequence[str], probe: bool) -> List[List[float]]:
+        for attempt in range(4):
+            stats["probe_calls" if probe else "batches_asked"] += 1
+            try:
+                return _post_embeddings(route, batch)
+            except Exception as exc:
+                if attempt < 3 and _retryable_embedding_error(exc):
+                    stats["probe_retries" if probe else "batches_retried"] += 1
+                    sleep((2, 5, 15)[attempt])
+                    continue
+                error = EmbeddingBatchRefused(
+                    f"{'probe' if probe else 'corpus batch'} refused: {type(exc).__name__}: {exc}"
+                )
+                error.stats = stats  # type: ignore[attr-defined]
+                raise error from exc
+        raise AssertionError("unreachable")
+
+    probe_response = call([CORPUS_IDENTITY_PROBE], True)
+    probe = probe_response[0]
+    model = getattr(probe_response, "model", "")
+    if not probe or not all(math.isfinite(x) for x in probe) or not any(probe):
+        raise ValueError("embedding identity probe is invalid")
+    dimension = len(probe)
+    cached: Dict[str, List[float]] = {}
+    stats["cache_state"] = "no_answered_model" if not model else "new_generation"
+    if model and directory.exists():
+        # Newest valid generation only; incompatible generations remain untouched.
+        for path in sorted(directory.glob(route_key + "-*.json"), reverse=True)[:1]:
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                old_probe = data["probe"]
+                if (
+                    data["model"] != model
+                    or len(old_probe) != dimension
+                    or not all(math.isfinite(x) for x in old_probe)
+                    or _cosine(probe, old_probe) < 0.9999
+                ):
+                    continue
+                values = data["vectors"]
+                if not isinstance(values, dict):
+                    continue
+                if any(
+                    not isinstance(v, list)
+                    or len(v) != dimension
+                    or not all(
+                        isinstance(x, (int, float)) and math.isfinite(x) for x in v
+                    )
+                    for v in values.values()
+                ):
+                    continue
+                cached = values
+                stats["cache_state"] = "reused"
+                break
+            except (OSError, ValueError, TypeError, KeyError):
+                continue
+    keys = [hashlib.sha256(text.encode("utf-8")).hexdigest() for text in texts]
+    result: List[List[float]] = []
+    added: Dict[str, List[float]] = {}
+    for start in range(0, len(texts), EMBED_BATCH_SIZE):
+        batch_texts = texts[start : start + EMBED_BATCH_SIZE]
+        batch_keys = keys[start : start + EMBED_BATCH_SIZE]
+        missing = [
+            (key, text)
+            for key, text in zip(batch_keys, batch_texts)
+            if key not in cached and key not in added
+        ]
+        if not missing:
+            stats["batches_cached"] += 1
+        else:
+            response = call([text for _, text in missing], False)
+            answered = getattr(response, "model", "")
+            if model and answered != model:
+                raise ValueError(
+                    "embedding model changed or disappeared during corpus build"
+                )
+            if any(
+                len(v) != dimension or not all(math.isfinite(x) for x in v)
+                for v in response
+            ):
+                raise ValueError(
+                    "embedding dimension or values changed during corpus build"
+                )
+            added.update((key, vector) for (key, _), vector in zip(missing, response))
+        result.extend((cached if key in cached else added)[key] for key in batch_keys)
+    if model and added:
+        directory.mkdir(parents=True, exist_ok=True)
+        # Immutable, exclusive creation avoids overwriting an earlier generation.
+        destination = directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.json"
+        with destination.open("x", encoding="utf-8") as handle:
+            json.dump(
+                {"model": model, "probe": probe, "vectors": {**cached, **added}}, handle
+            )
+    return result
+
+
 def build_corpus_kb(
     definitions: Sequence[Dict[str, Any]],
     route: EmbeddingRoute,
@@ -419,12 +567,13 @@ def build_corpus_kb(
             pending.append((doc_id, chunk.start, chunk.end, chunk.text))
     if not pending:
         return [], "no corpus document yielded a chunk"
-    vectors = embed_texts([text for _, _, _, text in pending], route)
+    stats: Dict[str, Any] = {}
+    vectors = _corpus_vectors([text for _, _, _, text in pending], route, stats)
     entries = [
         CorpusEntry(doc_id=doc_id, start=start, end=end, vector=array("f", vector))
         for (doc_id, start, end, _), vector in zip(pending, vectors)
     ]
-    return entries, ""
+    return CorpusEntries(entries, stats), ""
 
 
 def query_corpus_for_claim(
