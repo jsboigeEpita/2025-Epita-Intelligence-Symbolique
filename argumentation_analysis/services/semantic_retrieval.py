@@ -36,6 +36,7 @@ import json
 import logging
 import math
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -451,14 +452,14 @@ def _corpus_vectors(
     *,
     sleep: Callable[[float], None] = time.sleep,
     cache_dir: Optional[Path] = None,
-) -> List[List[float]]:
+) -> List[array]:  # type: ignore[type-arg]
     """Probe first; use only matching immutable vector-only generations."""
     directory = cache_dir if cache_dir is not None else CORPUS_CACHE_DIR
     secret = (os.environ.get("TEXT_CONFIG_PASSPHRASE") or "").encode("utf-8")
     route_key = hashlib.sha256(
-        json.dumps(["encrypted-v2", route.base_url, route.model, route.source]).encode(
-            "utf-8"
-        )
+        json.dumps(
+            ["encrypted-v3-float32", route.base_url, route.model, route.source]
+        ).encode("utf-8")
     ).hexdigest()
     stats.update(
         build_id=uuid4().hex,
@@ -470,6 +471,7 @@ def _corpus_vectors(
         batches_retried=0,
         batches_cached=0,
         cache_state="unprobed",
+        cache_write_error=None,
     )
 
     def call(batch: Sequence[str], probe: bool) -> List[List[float]]:
@@ -505,7 +507,7 @@ def _corpus_vectors(
     if not probe or not all(math.isfinite(x) for x in probe) or not any(probe):
         raise identity_error("embedding identity probe is invalid")
     dimension = len(probe)
-    cached: Dict[str, List[float]] = {}
+    cached: Dict[str, array] = {}  # type: ignore[type-arg]
     stats["cache_state"] = (
         "no_answered_model"
         if not model
@@ -525,7 +527,14 @@ def _corpus_vectors(
         # Merge concurrent segments, but stop at an older identity generation.
         for path in sorted(directory.glob(route_key + "-*.cache"), reverse=True):
             try:
-                data = json.loads(cipher.decrypt(path.read_bytes()))
+                header, raw_vectors = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
+                data = json.loads(header)
+                if (
+                    data["byteorder"] != sys.byteorder
+                    or data["itemsize"] != array("f").itemsize
+                    or data["itemsize"] != 4
+                ):
+                    raise ValueError("incompatible float32 representation")
                 old_probe = data["probe"]
                 if (
                     data["model"] != model
@@ -535,17 +544,22 @@ def _corpus_vectors(
                 ):
                     stats["cache_read_stop"] = "identity_boundary"
                     break
-                values = data["vectors"]
-                if not isinstance(values, dict) or any(
-                    not isinstance(v, list)
-                    or len(v) != dimension
-                    or not all(
-                        isinstance(x, (int, float)) and math.isfinite(x) for x in v
-                    )
-                    for v in values.values()
+                keys_in_segment = data["keys"]
+                width = dimension * data["itemsize"]
+                if (
+                    not isinstance(keys_in_segment, list)
+                    or any(not isinstance(key, str) for key in keys_in_segment)
+                    or len(raw_vectors) != len(keys_in_segment) * width
                 ):
-                    raise ValueError("invalid cached vectors")
-                for key, vector in values.items():
+                    raise ValueError("invalid cached vector layout")
+                segment_vectors = {}
+                for index, key in enumerate(keys_in_segment):
+                    vector = array("f")
+                    vector.frombytes(raw_vectors[index * width : (index + 1) * width])
+                    if not all(math.isfinite(x) for x in vector):
+                        raise ValueError("invalid cached vector")
+                    segment_vectors[key] = vector
+                for key, vector in segment_vectors.items():
                     cached.setdefault(key, vector)
                 stats["cache_state"] = "reused"
                 stats["segments_read"] += 1
@@ -556,8 +570,8 @@ def _corpus_vectors(
         hmac.new(secret, text.encode("utf-8"), hashlib.sha256).hexdigest()
         for text in texts
     ]
-    result: List[List[float]] = []
-    added: Dict[str, List[float]] = {}
+    result: List[array] = []  # type: ignore[type-arg]
+    added: Dict[str, array] = {}  # type: ignore[type-arg]
     for start in range(0, len(texts), EMBED_BATCH_SIZE):
         batch_texts = texts[start : start + EMBED_BATCH_SIZE]
         batch_keys = keys[start : start + EMBED_BATCH_SIZE]
@@ -582,20 +596,46 @@ def _corpus_vectors(
                 raise identity_error(
                     "embedding dimension or values changed during corpus build"
                 )
-            delta = {key: vector for (key, _), vector in zip(missing, response)}
+            delta = {
+                key: array("f", vector) for (key, _), vector in zip(missing, response)
+            }
             added.update(delta)
-            if cipher is not None:
-                directory.mkdir(parents=True, exist_ok=True)
+            if cipher is not None and stats["cache_write_error"] is None:
                 destination = (
                     directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.cache"
                 )
                 temporary = destination.with_suffix(".pending")
-                payload = json.dumps(
-                    {"model": model, "probe": probe, "vectors": delta}
-                ).encode("utf-8")
-                with temporary.open("xb") as handle:
-                    handle.write(cipher.encrypt(payload))
-                os.rename(temporary, destination)
+                created = False
+                try:
+                    directory.mkdir(parents=True, exist_ok=True)
+                    header = json.dumps(
+                        {
+                            "model": model,
+                            "probe": probe,
+                            "keys": list(delta),
+                            "byteorder": sys.byteorder,
+                            "itemsize": array("f").itemsize,
+                        }
+                    ).encode("utf-8")
+                    if array("f").itemsize != 4:
+                        raise OSError("float32 representation unavailable")
+                    payload = (
+                        header + b"\n" + b"".join(v.tobytes() for v in delta.values())
+                    )
+                    encrypted = cipher.encrypt(payload)
+                    with temporary.open("xb") as handle:
+                        created = True
+                        handle.write(encrypted)
+                    os.rename(temporary, destination)
+                except OSError as exc:
+                    stats["cache_write_error"] = type(exc).__name__
+                    if created:
+                        try:
+                            temporary.unlink(missing_ok=True)
+                        except OSError:
+                            logger.warning(
+                                "Could not remove incomplete corpus cache segment"
+                            )
         result.extend((cached if key in cached else added)[key] for key in batch_keys)
     return result
 
@@ -629,7 +669,7 @@ def build_corpus_kb(
     stats: Dict[str, Any] = {}
     vectors = _corpus_vectors([text for _, _, _, text in pending], route, stats)
     entries = [
-        CorpusEntry(doc_id=doc_id, start=start, end=end, vector=array("f", vector))
+        CorpusEntry(doc_id=doc_id, start=start, end=end, vector=vector)
         for (doc_id, start, end, _), vector in zip(pending, vectors)
     ]
     return CorpusEntries(entries, stats), ""

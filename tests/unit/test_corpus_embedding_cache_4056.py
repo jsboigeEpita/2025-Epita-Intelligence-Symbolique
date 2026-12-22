@@ -53,10 +53,12 @@ def test_reuse_identity_invalidation_and_privacy(tmp_path, monkeypatch, route):
     for path in paths:
         data = path.read_bytes()
         assert all(text.encode() not in data for text in texts)
-        parsed = json.loads(cipher.decrypt(data))
-        assert set(parsed) == {"model", "probe", "vectors"}
+        header, packed = cipher.decrypt(data).split(b"\n", 1)
+        parsed = json.loads(header)
+        assert set(parsed) == {"model", "probe", "keys", "byteorder", "itemsize"}
+        assert len(packed) == len(parsed["keys"]) * len(parsed["probe"]) * 4
         assert all(
-            hashlib.sha256(text.encode()).hexdigest() not in parsed["vectors"]
+            hashlib.sha256(text.encode()).hexdigest() not in parsed["keys"]
             for text in texts
         )
 
@@ -148,7 +150,8 @@ def test_failed_build_preserves_only_completed_batches(tmp_path, monkeypatch, ro
     assert len(files) == 2
     cipher = sr._corpus_cache_cipher("synthetic-test-secret")
     assert sorted(
-        len(json.loads(cipher.decrypt(path.read_bytes()))["vectors"]) for path in files
+        len(json.loads(cipher.decrypt(path.read_bytes()).split(b"\n", 1)[0])["keys"])
+        for path in files
     ) == [
         8,
         32,
@@ -180,7 +183,9 @@ def test_independent_compatible_segments_are_merged(tmp_path, monkeypatch, route
     vectors = sr._corpus_vectors(
         ["right private", "left private"], route, stats, cache_dir=shared
     )
-    assert vectors == [[0.3, 0.7], [0.2, 0.8]]
+    assert all(isinstance(vector, array) for vector in vectors)
+    assert list(vectors[0]) == pytest.approx([0.3, 0.7])
+    assert list(vectors[1]) == pytest.approx([0.2, 0.8])
     assert stats["segments_read"] == 2
     assert calls == [[sr.CORPUS_IDENTITY_PROBE]]
     assert stats["batches_cached"] == 1
@@ -219,3 +224,54 @@ def test_no_passphrase_disables_persistent_cache(tmp_path, monkeypatch, route):
     sr._corpus_vectors(["private"], route, stats, cache_dir=tmp_path)
     assert stats["cache_state"] == "no_cache_key"
     assert list(tmp_path.iterdir()) == []
+
+
+def test_write_failure_keeps_vectors_and_stops_writing(tmp_path, monkeypatch, route):
+    monkeypatch.setattr(
+        sr,
+        "_post_embeddings",
+        lambda _route, texts: sr.EmbeddingResponse(
+            [[0.2, 0.8] for _ in texts], "model"
+        ),
+    )
+    calls = []
+
+    def fail_rename(source, destination):
+        calls.append((source, destination))
+        raise OSError(28, "disk full")
+
+    monkeypatch.setattr(sr.os, "rename", fail_rename)
+    texts = [f"private input {i}" for i in range(40)]
+    stats = {}
+    result = sr._corpus_vectors(texts, route, stats, cache_dir=tmp_path)
+    assert len(calls) == 1
+    assert stats["cache_write_error"] == "OSError"
+    assert list(tmp_path.iterdir()) == []
+    monkeypatch.delenv("TEXT_CONFIG_PASSPHRASE")
+    reference = sr._corpus_vectors(texts, route, {}, cache_dir=tmp_path)
+    assert result == reference
+
+
+@pytest.mark.parametrize("field,value", [("itemsize", 8), ("byteorder", "invalid")])
+def test_incompatible_float_layout_is_refused(
+    tmp_path, monkeypatch, route, field, value
+):
+    monkeypatch.setattr(
+        sr,
+        "_post_embeddings",
+        lambda _route, texts: sr.EmbeddingResponse(
+            [[1.0, 0.0] for _ in texts], "model"
+        ),
+    )
+    sr._corpus_vectors(["private"], route, {}, cache_dir=tmp_path)
+    path = next(tmp_path.glob("*.cache"))
+    cipher = sr._corpus_cache_cipher("synthetic-test-secret")
+    header, packed = cipher.decrypt(path.read_bytes()).split(b"\n", 1)
+    data = json.loads(header)
+    data[field] = value
+    path.write_bytes(cipher.encrypt(json.dumps(data).encode() + b"\n" + packed))
+    stats = {}
+    sr._corpus_vectors(["private"], route, stats, cache_dir=tmp_path)
+    assert stats["cache_read_stop"] == "unreadable_segment"
+    assert stats["segments_read"] == 0
+    assert stats["batches_asked"] == 1
