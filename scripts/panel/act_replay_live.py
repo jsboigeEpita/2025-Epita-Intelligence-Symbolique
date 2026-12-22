@@ -174,6 +174,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     # #4079 — the central-claim fallacy arm, recorded by the pipeline resolver
     # at setup and restored by the replay like the two arms above.
     "carrying_fallacies_armed",
+    # #4090 — the text-place arm, recorded and restored the same way.
+    "text_place_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.
@@ -978,6 +980,7 @@ async def _drive(
     rests_on: bool,
     registry: Optional[Any],
     carrying_fallacies: Optional[str] = None,
+    text_place: Optional[str] = None,
 ) -> Any:
     """One acts-only pipeline run over the recorded state.
 
@@ -996,6 +999,8 @@ async def _drive(
         # #4079 — the arm comes from the invocation, never from the recorded
         # state; the pipeline's resolver records it before the acts run.
         context["carrying_fallacies"] = carrying_fallacies
+    if text_place is not None:
+        context["text_place"] = text_place  # #4090 — same rule
     return await asyncio.wait_for(
         runtime.runner(
             text,
@@ -1022,6 +1027,7 @@ async def run_acts(
     usage_reset: Optional[Callable[[], Any]] = None,
     usage_read: Optional[Callable[[], Dict[str, Any]]] = None,
     carrying_fallacies: Optional[str] = None,
+    text_place: Optional[str] = None,
 ) -> Replayed:
     """Hydrate, clear, run the acts, and report what the run did to the state."""
     # Deep, and the snapshot too: the census is only a census if the two sides
@@ -1067,6 +1073,7 @@ async def run_acts(
             rests_on,
             registry,
             carrying_fallacies,
+            text_place,
         )
     except asyncio.TimeoutError:
         error = f"wall_budget({WALL_BUDGET_S:g}s)"
@@ -1625,6 +1632,7 @@ def run(
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
     carrying_fallacies: Optional[str] = None,
+    text_place: Optional[str] = None,
 ) -> Dict[str, Any]:
     """The whole live replay: preflight, gate, control, the paid acts, the tag.
 
@@ -1887,6 +1895,7 @@ def run(
                 signatures[doc],
                 rt,
                 carrying_fallacies=carrying_fallacies,
+                text_place=text_place,
             )
         )
         facts = Facts(
@@ -2275,6 +2284,7 @@ def main(
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
     carrying_fallacies: Optional[str] = None,
+    text_place: Optional[str] = None,
 ) -> int:
     """Run the replay and print its summary; the report follows the tag.
 
@@ -2293,6 +2303,7 @@ def main(
         probe=probe,
         variants=variants,
         carrying_fallacies=carrying_fallacies,
+        text_place=text_place,
     )
     tag = Path(destination)
     if tag.is_dir():
@@ -2361,6 +2372,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
     parser.add_argument("--carrying-fallacies", choices=("off", "on"), default=None)
+    parser.add_argument("--text-place", choices=("off", "on"), default=None)
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
         variants = parse_pin_variants(args.pin_variant)
@@ -2399,6 +2411,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         probe=bool(args.probe),
         variants=variants or None,
         carrying_fallacies=args.carrying_fallacies,
+        text_place=args.text_place,
     )
 
 

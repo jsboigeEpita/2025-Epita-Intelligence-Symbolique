@@ -643,11 +643,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "the pipeline resolver records the arm on the replayed state"
         ),
     )
+    parser.add_argument(
+        "--text-place",
+        choices=("off", "on"),
+        default=None,
+        help="with --acts live: switch the #4090 text-place arm explicitly",
+    )
     args = parser.parse_args(invoked)
     if args.pin_variant and args.acts != LIVE:
         parser.error("--pin-variant requires --acts live")
     if args.carrying_fallacies is not None and args.acts != LIVE:
         parser.error("--carrying-fallacies requires --acts live")
+    if args.text_place is not None and args.acts != LIVE:
+        parser.error("--text-place requires --acts live")
 
     panel: Optional[List[str]] = None
     if args.panel_file is not None or args.doc_ids is not None:
@@ -720,7 +728,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             variants = parse_pin_variants(args.pin_variant)
         except ValueError as exc:
             parser.error(str(exc))
-        if variants or args.carrying_fallacies is not None:
+        if (
+            variants
+            or args.carrying_fallacies is not None
+            or args.text_place is not None
+        ):
             return live_main(
                 args.cycle_dir,
                 args.dest,
@@ -729,6 +741,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 probe=bool(args.probe),
                 variants=variants,
                 carrying_fallacies=args.carrying_fallacies,
+                text_place=args.text_place,
             )
         return live_main(
             args.cycle_dir, args.dest, panel, invoked, probe=bool(args.probe)

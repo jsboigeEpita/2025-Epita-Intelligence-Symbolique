@@ -129,6 +129,11 @@ from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     truncate_at_boundary,
     truncate_head_and_tail,  # #3231 — the producer's final sentence survives the cap
 )
+from .text_place import (  # #4090 — where each argument sits in the document
+    TextPlaces,
+    ends_block,
+    text_places_for_act,
+)
 from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
     label_writer_prompt,
@@ -917,6 +922,9 @@ class Act3Evidence:
     # #4079 — the flagged passages that state a central claim. ``None`` keeps
     # every prompt line byte-identical to main under the default arm.
     carrying_fallacies: Optional[CarryingFallacyReading] = None
+    # #4090 — where the arguments sit in the document; ``None`` under the
+    # default arm, and the prompt holds no position, as before.
+    text_places: Optional[TextPlaces] = None
 
 
 @dataclass
@@ -3874,6 +3882,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         # never re-words the moves in its own vocabulary.
         first_reading=first_reading_note(state),
         carrying_fallacies=carrying_fallacies_for_act(state),
+        text_places=text_places_for_act(state),
     )
 
 
@@ -4650,6 +4659,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[ARÈNE DISCURSIVE — provenance de la valeur]\n"
         f"  {format_arena_line(evidence.arena)}\n\n"
         f"[CE QUI A ÉTÉ DIT — revendications extraites]\n{claims_block}\n\n"
+        f"{ends_block(evidence.text_places)}"
         # #3214 — the join follows the citations: units the Act II analysis
         # weighed and the map links to them, so the conclusion cannot deny in
         # good faith what Act II weighed a page earlier. Context, not a new
@@ -4844,6 +4854,20 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     return prompt
 
 
+def _label_act3_prompt(prompt: str, evidence: Act3Evidence) -> str:
+    """The #3296 seam, once for the first draft and the retry.
+
+    #4090 — armed, each legend line says where its unit sits: the legend
+    lists exactly the units this act names, one line each.
+    """
+    places = evidence.text_places
+    return label_writer_prompt(
+        prompt,
+        evidence.unit_texts,
+        unit_note=places.suffix if places is not None else None,
+    )
+
+
 def build_act3_prompt(evidence: Act3Evidence) -> str:
     """The writer's view of the Acte III prompt — assembled, then relabelled.
 
@@ -4853,7 +4877,7 @@ def build_act3_prompt(evidence: Act3Evidence) -> str:
     ASSEMBLED text and applies this same seam — never a correction block
     that bypasses it.
     """
-    return label_writer_prompt(_assemble_act3_prompt(evidence), evidence.unit_texts)
+    return _label_act3_prompt(_assemble_act3_prompt(evidence), evidence)
 
 
 # --- #1605: the scope limitation the narrative must carry --------------------
@@ -5358,7 +5382,7 @@ def build_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
-    return label_writer_prompt(prompt, evidence.unit_texts)
+    return _label_act3_prompt(prompt, evidence)
 
 
 async def weave_act3_conclusion_retry(

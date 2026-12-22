@@ -170,6 +170,24 @@ def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
     return carrying_fallacies_from_env()
 
 
+def _resolve_text_place(context: Optional[Dict[str, Any]]) -> str:
+    """The arm that gives the acts each argument's place in the text (#4090).
+
+    Same convention as ``_resolve_formal_priority``. The resolved arm rides
+    the state as ``text_place_armed``.
+    """
+    from argumentation_analysis.reporting.restitution.text_place import (
+        parse_text_place_value,
+        text_place_from_env,
+    )
+
+    if context:
+        raw = context.get("text_place")
+        if raw is not None:
+            return parse_text_place_value(str(raw))
+    return text_place_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -544,6 +562,14 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the carrying-fallacies arm on the state: %s", e
             )
+
+    # #4090 — the text-place arm, resolved once, before the DAG.
+    text_place = _resolve_text_place(context)
+    if state is not None:
+        try:
+            state.text_place_armed = text_place
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the text-place arm on the state: %s", e)
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

@@ -46,7 +46,7 @@ relabeled.
 """
 
 import re
-from typing import Dict, List, Mapping
+from typing import Callable, Dict, List, Mapping, Optional
 
 from .cited_units import truncate_at_boundary
 
@@ -98,9 +98,14 @@ def label_writer_prompt(
     unit_texts: Mapping[str, str],
     *,
     insert_before: str = "CONSIGNE DE RÉDACTION",
+    unit_note: Optional[Callable[[str], str]] = None,
 ) -> str:
     """Relabel every ``arg_N`` in ``prompt`` with its per-act letter and
     insert the legend before ``insert_before``.
+
+    ``unit_note`` (#4090) adds a note beside a letter in the legend, where
+    every unit the prompt names has exactly one line. Absent, the legend is
+    unchanged.
 
     A prompt with no unit id comes back unchanged — the acts legitimately
     carry none (Acte I never did, census) — so the caller's non-vacuity
@@ -120,7 +125,8 @@ def label_writer_prompt(
             if text
             else _LEGEND_MISSING
         )
-        lines.append(f"  • {letter} : {referent}")
+        note = unit_note(unit_id) if unit_note is not None else ""
+        lines.append(f"  • {letter}{note} : {referent}")
     legend = "\n".join(lines) + "\n\n"
 
     if insert_before and insert_before in labelled:

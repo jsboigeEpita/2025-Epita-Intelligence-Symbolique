@@ -155,6 +155,13 @@ from argumentation_analysis.orchestration.selection import (
     select_for_budget,
 )
 
+from .text_place import (  # #4090 — where each argument sits in the document
+    TextPlaces,
+    move_note,
+    movements_order_block,
+    moves_with_both_ends,
+    text_places_for_act,
+)
 from .text_sequence import MOVE_LABELS_FR, TextSequence, collect_text_sequence
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
 from argumentation_analysis.agents.core.governance.coalition_play import (
@@ -816,6 +823,9 @@ class Act2Evidence:
     # #4079 — the flagged passages that state a central claim. ``None`` under
     # the default arm, so every line and block stays byte-identical to main.
     carrying_fallacies: Optional[CarryingFallacyReading] = None
+    # #4090 — where the arguments sit in the document. ``None`` under the
+    # default arm: the prompt is then byte-identical to the one without it.
+    text_places: Optional[TextPlaces] = None
 
 
 @dataclass
@@ -1891,6 +1901,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # sentences themselves, bounded, never re-worded.
         document_declarations=document_declarations_note(state),
         carrying_fallacies=carrying_fallacies_for_act(state),
+        text_places=text_places_for_act(state),
     )
 
 
@@ -2508,6 +2519,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
     carrying = evidence.carrying_fallacies
+    places = evidence.text_places
     is_virtuous = vm is not None and vm.is_virtuous
     if is_virtuous:
         virtuous_section = (
@@ -2581,12 +2593,15 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                     count_line += "."
                 lines.append(count_line)
         for a in mvt.arguments:
+            _place = places.suffix(a.arg_id) if places is not None else ""
             # #3590 — une unité que le document déclare non établie rend la
             # déclaration, jamais la paraphrase déterminée.
             if a.indeterminate:
-                lines.append(indeterminate_beat_line(a.arg_id, a.indeterminate))
+                lines.append(
+                    indeterminate_beat_line(f"{a.arg_id}{_place}", a.indeterminate)
+                )
             else:
-                lines.append(f"  • {a.arg_id} : {a.description}")
+                lines.append(f"  • {a.arg_id}{_place} : {a.description}")
             if is_soutiens and a.per_argument_retained == 0:
                 # #3558 ask 2 — le verdict enregistré CHEVAUCHE la ligne qui
                 # nomme l'argument : un lecteur ne peut plus prendre un
@@ -3050,6 +3065,12 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         _chosen_moves = [
             m for i, m in enumerate(_seq.moves) if f"move_{i}" in _chosen_ids
         ]
+        if places is not None:
+            # #4090 — the strata start inside the text, so the move the text
+            # opens on was the one the block never showed.
+            _chosen_moves = moves_with_both_ends(
+                _seq.moves, _SEQUENCE_RENDER_CAP, evidence.source_length or None
+            )
         # #2896 (d): the thread's ACTORS are never raw ``arg_N`` ids. The
         # paid run's Act II printed « Plus loin, ``arg_40`` tente de… » —
         # the narrator received the machine id as an actor name and echoed
@@ -3072,7 +3093,12 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 who = "un coup non rattaché à un argument"
             else:
                 who = "coup non référencé"
-            seq_lines.append(f"  {_i}. {who} — {label} (offset {m.offset})")
+            _where = (
+                f" (offset {m.offset})"
+                if places is None
+                else move_note(places, m, _i, len(_chosen_moves))
+            )
+            seq_lines.append(f"  {_i}. {who} — {label}{_where}")
         # #3296 — the thread no longer owns a private letter map. It kept one
         # since #2896 (d) + the #2965 legend because nothing else designated
         # the actors; the per-act label table now does, at the prompt's
@@ -3093,11 +3119,18 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             seq_lines.append(
                 f"  ({_k} coups montrés sur {_n} ancrés, couvrant les "
                 f"positions {_a}–{_b} sur {_l} caractères)"
+                if places is None
+                else f"  ({_k} coups montrés sur {_n} ancrés, le premier et le "
+                "dernier compris)"
             )
         if _seq.order_differs is True:
             seq_verdict = (
                 "  L'ordre du TEXTE diffère de l'ordre d'analyse : le récit "
                 "suit l'ordre du texte, pas l'ordre des phases."
+                # #4090 — the movements above do not follow the text's order:
+                # armed, the prompt stops claiming that the narrative does.
+                if places is None
+                else "  L'ordre du TEXTE diffère de l'ordre d'analyse."
             )
         elif _seq.order_differs is False:
             seq_verdict = "  L'ordre d'analyse suit ici l'ordre du texte."
@@ -3230,6 +3263,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         "DONNÉES DU STATE (ne citer que celles-ci — extraits et procédures "
         "détectées : lectures du texte par les spécialistes, jamais des "
         "données vérifiées) :\n\n"
+        f"{movements_order_block(places)}"
         f"{chr(10).join(blocks)}\n\n"
         # #3082 — le locuteur vient du MÊME enregistrement que celui des
         # Actes I et III (valeur + provenance) : trois actes, une valeur, une

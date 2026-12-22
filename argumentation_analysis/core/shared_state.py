@@ -1648,6 +1648,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # by the speaker's flagged passages. Resolved once at pipeline setup
         # and read here by the act evidence builders, never from the environment.
         self.carrying_fallacies_armed: str = "off"
+        # #4090 — the arm that tells Acts II and III where in the document
+        # each argument sits. Same rule: resolved once at pipeline setup.
+        self.text_place_armed: str = "off"
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3530,6 +3533,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "carrying_fallacies_armed": str(
                         self.carrying_fallacies_armed or "off"
                     ),
+                    # #4090 — same reason.
+                    "text_place_armed": str(self.text_place_armed or "off"),
                 }
             )
         else:
