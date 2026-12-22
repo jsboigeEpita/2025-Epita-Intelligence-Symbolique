@@ -32,10 +32,17 @@ def _translator_stays_offline():
     async def _no_relations(input_text, arguments, relation_kind):
         return {}
 
+    async def _keep_relation(document, units, pairs, keep_label):
+        return [keep_label] * len(pairs)
+
     with patch(
         "argumentation_analysis.orchestration.structured_arg_translator."
         "_llm_extract_relations",
         _no_relations,
+    ), patch(
+        "argumentation_analysis.orchestration.structured_arg_translator."
+        "_check_relation_pairs",
+        _keep_relation,
     ):
         yield
 

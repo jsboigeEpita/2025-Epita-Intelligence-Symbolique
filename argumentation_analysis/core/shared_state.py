@@ -2258,6 +2258,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         argument_ids_absent_reason: Optional[str] = None,
         population_total: Optional[int] = None,
         dropped_unresolved: Optional[int] = None,
+        dung_counts: Optional[Dict[str, Any]] = None,
+        weighted_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add a Dung argumentation framework.
 
@@ -2290,6 +2292,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["population_total"] = population_total
         if dropped_unresolved is not None:
             entry["dropped_unresolved"] = dropped_unresolved
+        # #4059 — additive translator counts (prompt frame + relation check);
+        # stored only when set (honest absence; counts only, never text).
+        if dung_counts is not None:
+            entry["dung_counts"] = dict(dung_counts)
+        if weighted_counts is not None:
+            entry["weighted_counts"] = dict(weighted_counts)
         self.dung_frameworks[df_id] = entry
         state_logger.info(
             f"Dung framework added: {df_id} ({len(arguments)} args, {len(attacks)} attacks)"
@@ -2676,6 +2684,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         aspic_undercut_total: Optional[int] = None,
         aspic_undercut_decisions: Optional[List[Dict[str, Any]]] = None,
         aspic_undercut_reasons: Optional[List[str]] = None,
+        aspic_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add an ASPIC+ analysis result.
 
@@ -2730,6 +2739,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["aspic_undercut_decisions"] = aspic_undercut_decisions
         if aspic_undercut_reasons is not None:
             entry["aspic_undercut_reasons"] = aspic_undercut_reasons
+        # #4059 — additive translator counts (prompt frame + relation check);
+        # stored only when set (honest absence; counts only, never text).
+        if aspic_counts is not None:
+            entry["aspic_counts"] = dict(aspic_counts)
         self.aspic_results.append(entry)
         state_logger.info(f"ASPIC+ result added: {as_id} (reasoner: {reasoner_type})")
         return as_id
