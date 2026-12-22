@@ -82,15 +82,22 @@ def _completion(content: str) -> Dict[str, Any]:
 # Valid strict-schema replies, one per schema name. Every id cites arg1/arg2
 # — the inventory two arguments build — so the anti-theatre validators keep
 # the relation instead of dropping it as fabricated.
+#
+# #4054: the supports reply is now ONE ENTRY PER PASSAGE, keyed by the target,
+# each edge carrying the words of the text that show it. The quote below is
+# drawn from the ``input_text`` the loopback tests pass ("Source text
+# excerpt."), so the new quote check keeps the edge; a quote absent from the
+# document would drop it and the bipolar axis would go back to
+# no_genuine_relations.
 _RELATION_REPLIES: Dict[str, str] = {
     "structured_arg_supports": json.dumps(
         {
-            "supports": [
+            "passages": [
                 {
-                    "source": "arg1",
                     "target": "arg2",
-                    "rationale": "the first claim grounds the second",
-                }
+                    "rests_on": [{"source": "arg1", "quote": "Source text excerpt"}],
+                },
+                {"target": "arg1", "rests_on": []},
             ]
         }
     ),

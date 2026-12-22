@@ -2894,6 +2894,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         argument_ids_absent_reason: Optional[str] = None,
         population_total: Optional[int] = None,
         dropped_unresolved: Optional[int] = None,
+        supports_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add a bipolar argumentation framework result.
 
@@ -2910,6 +2911,13 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         travels in ``argument_labels`` (``{node: label}``) — same contract as
         ``add_dung_framework`` (#3009). Optional fields are stored only when
         set (honest absence).
+
+        #4054 — ``supports_counts`` is the translator's per-passage
+        denominator (asked / examined / with support / not examined, dropped
+        edges per reason). Strictly additive: stored only when set, so an
+        older entry — or a run whose supports came from the caller — carries
+        no such key, and a reader that predates it is untouched. Counts and
+        short closed-vocabulary labels only, never document text.
         """
         bp_id = self._generate_id("bipolar", self.bipolar_results)
         entry: Dict[str, Any] = {
@@ -2928,6 +2936,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["population_total"] = population_total
         if dropped_unresolved is not None:
             entry["dropped_unresolved"] = dropped_unresolved
+        if supports_counts is not None:
+            entry["supports_counts"] = supports_counts
         self.bipolar_results.append(entry)
         state_logger.info(f"Bipolar result added: {bp_id} (type: {framework_type})")
         return bp_id
