@@ -1,6 +1,9 @@
 """#3993: a retry must not erase the attempt it replaces."""
 
+import asyncio
 import json
+
+import pytest
 
 from tests.unit.scripts.test_judge_panel_resume_3981 import (
     IDS,
@@ -210,3 +213,30 @@ def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
     assert result["calls"] == 20
     assert result["kept"] == 10
     assert result["refused_by_kind"] == {"strict_refusal": 10}
+
+
+def test_interrupted_call_cannot_become_measured_on_resume(tmp_path, monkeypatch):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+
+    class Interrupted(Judge):
+        async def __call__(self, endpoint, prompt, timeout=600):
+            raise asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        _run(world, Interrupted())
+    state = json.loads((world["out"] / "attempts-state.json").read_text())
+    assert state["pending"] is True
+    assert _run(world, Judge(), ("--resume",)) == 0
+    state = json.loads((world["out"] / "attempts-state.json").read_text())
+    assert state["complete"] is False
+    judge = CycleJudge(name="test", model="model")
+    cfg = Config(
+        tag="cycle",
+        panel_file=tmp_path / "panel",
+        zeroshot_dir=tmp_path,
+        judges=[judge],
+        passes=1,
+        results_root=tmp_path,
+    )
+    monkeypatch.setattr(Config, "pass_dir", lambda self, judge, number: world["out"])
+    assert judge_attempts(cfg, IDS)["test"]["status"] == "unmeasured"
