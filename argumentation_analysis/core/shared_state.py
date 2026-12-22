@@ -1648,6 +1648,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # by the speaker's flagged passages. Resolved once at pipeline setup
         # and read here by the act evidence builders, never from the environment.
         self.carrying_fallacies_armed: str = "off"
+        # #4081 — the budgeted sites' central-claims priority THIS run ran
+        # ("off" = today's stratified selection, byte-identical). Resolved
+        # once at pipeline setup (``_resolve_budget_priority``,
+        # unified_pipeline) and recorded here so a reader — and the live act
+        # replay — can tell the arms apart. The selection seam reads this
+        # field, never the environment mid-phase; setup refuses a run that
+        # also arms ``formal_priority_armed``.
+        self.budget_priority_armed: str = "off"
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3530,6 +3538,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "carrying_fallacies_armed": str(
                         self.carrying_fallacies_armed or "off"
                     ),
+                    # #4081 — the budgeted sites' arm in the summary too:
+                    # "off" is the control, never absent.
+                    "budget_priority_armed": str(self.budget_priority_armed or "off"),
                 }
             )
         else:
