@@ -264,6 +264,7 @@ def test_the_pipeline_resolver_reads_the_context_then_the_environment(
         _resolve_text_place({})
 
     state = UnifiedAnalysisState("synthetic text")
-    assert state.text_place_armed == "off"
+    assert state.text_place_armed == ""
+    assert "text_place_armed" not in state.get_state_snapshot(summarize=True)
     state.text_place_armed = "on"
     assert state.get_state_snapshot(summarize=True)["text_place_armed"] == "on"

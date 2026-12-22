@@ -55,6 +55,11 @@ def text_place_from_env(env_var: str = TEXT_PLACE_ENV_VAR) -> str:
     return parse_text_place_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
+def text_place_state_value(arm: str) -> str:
+    """The arm as the state names it: ``""`` is the control."""
+    return "" if arm == TEXT_PLACE_OFF else arm
+
+
 def text_place_armed(state: Any) -> bool:
     """Read the arm the setup recorded on the state, never an environment pin."""
     return getattr(state, "text_place_armed", TEXT_PLACE_OFF) == TEXT_PLACE_ON

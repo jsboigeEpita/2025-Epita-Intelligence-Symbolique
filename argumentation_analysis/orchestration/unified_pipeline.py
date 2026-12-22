@@ -570,10 +570,14 @@ async def run_unified_analysis(
             )
 
     # #4090 — the text-place arm, resolved once, before the DAG.
+    from argumentation_analysis.reporting.restitution.text_place import (
+        text_place_state_value,
+    )
+
     text_place = _resolve_text_place(context)
     if state is not None:
         try:
-            state.text_place_armed = text_place
+            state.text_place_armed = text_place_state_value(text_place)
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning("Could not record the text-place arm on the state: %s", e)
 

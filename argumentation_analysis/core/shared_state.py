@@ -1651,7 +1651,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.carrying_fallacies_armed: str = ""
         # #4090 — the arm that tells Acts II and III where in the document
         # each argument sits. Same rule: resolved once at pipeline setup.
-        self.text_place_armed: str = "off"
+        self.text_place_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3536,8 +3536,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                         if self.carrying_fallacies_armed
                         else {}
                     ),
-                    # #4090 — same reason.
-                    "text_place_armed": str(self.text_place_armed or "off"),
+                    # #4090 — same rule.
+                    **(
+                        {"text_place_armed": self.text_place_armed}
+                        if self.text_place_armed
+                        else {}
+                    ),
                 }
             )
         else:
