@@ -224,6 +224,27 @@ async def test_long_text_target_wins_last_fallback_seat():
     assert target["valid"] is False
 
 
+async def test_late_support_does_not_inherit_another_units_positional_score():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "phase_quality_output": {
+                "per_argument_scores": {"argument_30": {"note_finale": 0.9}}
+            },
+            "supports": [[f"arg_{i}", f"arg_{i + 1}"] for i in range(28)]
+            + [["arg_38", "arg_28"]],
+        },
+    )
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("arg_38:")
+    )
+    assert target["confidence"] == 0.5
+
+
 async def test_stale_id_does_not_hide_exact_text_target():
     from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
 

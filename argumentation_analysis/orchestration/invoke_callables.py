@@ -4405,9 +4405,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             # the quality writer emits); the positional key only ever
             # matched by accident of the pre-#2887 prefix selection.
             confidence: float = float(
-                per_arg_scores.get(
-                    _raw_arg_ids[i], per_arg_scores.get(f"argument_{i + 1}", {})
-                ).get("note_finale", 0.5)
+                per_arg_scores.get(_raw_arg_ids[i], {}).get("note_finale", 0.5)
             )
         else:
             confidence = 0.5
