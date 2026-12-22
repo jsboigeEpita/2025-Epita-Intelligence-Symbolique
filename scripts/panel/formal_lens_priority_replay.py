@@ -12,6 +12,12 @@ sophismes target are counted inside each population:
   off           today's selection: the stratified pick the sites always made
   half_seats    at most half the seats to the targets, themselves stratified
   every_target  every target first, the rest stratified
+  pillars       the located thesis, mechanism and pillars first, one unit each
+
+``--pillars`` restricts the report to the #4064 census: claims named, units
+seated under ``off`` and ``pillars``, and claims no unit overlaps. The unit
+budget and the ``off`` population control stay in force. A document with no
+argument population is named, not counted as a panel of zeroes.
 
 Per document — labelled ``d<N>`` by panel position (``--panel-file``, or by
 default the panel the cycle recorded), ``s<N>`` by sorted file order without
@@ -129,6 +135,7 @@ def arms() -> Tuple[Tuple[str, str], ...]:
         ("off", sel.FORMAL_PRIORITY_OFF),
         ("half_seats", sel.FORMAL_PRIORITY_HALF_SEATS),
         ("every_target", sel.FORMAL_PRIORITY_EVERY_TARGET),
+        ("pillars", sel.FORMAL_PRIORITY_PILLARS),
     )
 
 
@@ -150,6 +157,102 @@ def frame_selection(ns: Any, units: Sequence[Any], arm: str) -> Any:
             largest_uncovered_stretch=stretch,
         )
     return sel.formal_lens_selection(ns, units, ic._AF_FRAME_NODE_BUDGET, arm)
+
+
+def _effective_pillar_record(
+    units: Sequence[Any], record: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Keep only the claim seats this particular selection holds."""
+    selected = {str(unit.unit_id) for unit in units}
+    seats = [
+        dict(seat)
+        for seat in record.get("formal_priority_seats") or []
+        if seat.get("unit_id") in selected
+    ]
+    return dict(record, formal_priority_seats=seats)
+
+
+def pillar_line(label: str, state: Dict[str, Any]) -> Dict[str, Any]:
+    """#4064 — central claims and their seats, in the 40-unit frame only."""
+    sel, ic = _selection(), _callables()
+    ns = SimpleNamespace(**state)
+    units = sel.merged_population_units(ns)
+    line: Dict[str, Any] = {"label": label, "units": len(units)}
+    if not units:
+        line["control"] = "no population"
+        return line
+    seats, missing, named = sel.central_claim_seats(ns, units)
+    line["claims_named"] = named
+    line["claims_without_unit"] = len(missing)
+    line["missing_claims"] = missing
+    line["arms"] = {}
+    for arm in (sel.FORMAL_PRIORITY_OFF, sel.FORMAL_PRIORITY_PILLARS):
+        if arm == sel.FORMAL_PRIORITY_PILLARS and len(units) > ic._AF_FRAME_NODE_BUDGET:
+            record = sel.formal_pillar_record(ns, units)
+            selection_arm = (
+                sel.FORMAL_PRIORITY_OFF
+                if record.get("formal_priority_fallback")
+                else arm
+            )
+        else:
+            record = {}
+            selection_arm = arm
+        result = sel.formal_lens_selection(
+            ns, units, ic._AF_FRAME_NODE_BUDGET, selection_arm
+        )
+        if len(units) <= ic._AF_FRAME_NODE_BUDGET:
+            result = replace(
+                result,
+                selected=tuple(units),
+                k=len(units),
+                n_total=len(units),
+            )
+        selected = {str(unit.unit_id) for unit in result.selected}
+        line["arms"][arm] = {
+            "claims_seated": sum(
+                len(claims) for unit_id, claims in seats.items() if unit_id in selected
+            ),
+            "units_seated": len(set(seats) & selected),
+            "unit_ids": sorted(selected),
+        }
+        if arm == sel.FORMAL_PRIORITY_OFF:
+            line["off_units_seated"] = line["arms"][arm]["units_seated"]
+        else:
+            record = _effective_pillar_record(
+                result.selected, sel.formal_pillar_record(ns, units)
+            )
+            line["record"] = record
+            line["pillars_units_seated"] = line["arms"][arm]["units_seated"]
+    line["control"] = (
+        OK
+        if recorded_ids(state, "af_family_frame") is None
+        or sorted(recorded_ids(state, "af_family_frame") or [])
+        == line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"]
+        else FAILED
+    )
+    return line
+
+
+def render_pillar_lines(lines: Sequence[Dict[str, Any]]) -> None:
+    """Counts only: no unit ids or document words in the GitHub-bound table."""
+    print("doc | claims | off seated units | pillars seated units | no unit")
+    for line in lines:
+        if not line.get("arms"):
+            print(f"{line['label']} | no population | - | - | - | {line['control']}")
+            continue
+        print(
+            f"{line['label']} | {line['claims_named']} | "
+            f"{line['off_units_seated']} | {line['pillars_units_seated']} | "
+            f"{line['claims_without_unit']}"
+        )
+    played = [line for line in lines if line.get("arms")]
+    print(
+        "TOTAL | "
+        f"{sum(line['claims_named'] for line in played)} | "
+        f"{sum(line['off_units_seated'] for line in played)} | "
+        f"{sum(line['pillars_units_seated'] for line in played)} | "
+        f"{sum(line['claims_without_unit'] for line in played)}"
+    )
 
 
 def populations(ns: Any, units: Sequence[Any], arm: str) -> Dict[str, Any]:
@@ -717,6 +820,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=False,
         help="also replay the formal outputs per arm and count the convergences",
     )
+    parser.add_argument(
+        "--pillars",
+        action="store_true",
+        default=False,
+        help="only the #4064 central-claim seat census in the AF frame",
+    )
     parser.add_argument("--ledger", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -740,9 +849,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{labels[doc]}: no recorded state — skipped")
             continue
         state = c.load_state(args.states_dir, doc)
-        lines.append(
-            asyncio.run(replay_document(labels[doc], state, args.formal, routes))
-        )
+        if args.pillars:
+            lines.append(pillar_line(labels[doc], state))
+        else:
+            lines.append(
+                asyncio.run(replay_document(labels[doc], state, args.formal, routes))
+            )
 
     print(
         c.render_provenance(
@@ -753,6 +865,24 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
     )
     print(c.labels_note(panel_path))
+    if args.pillars:
+        render_pillar_lines(lines)
+        if not lines:
+            print("no state loaded: a zero is not a measure")
+            return EXIT_NO_STATE
+        failed = [line["label"] for line in lines if line["control"] == FAILED]
+        if failed:
+            print(f"CONTROL FAILED on {len(failed)} document(s): {failed}")
+            return EXIT_CONTROL_FAILED
+        if args.out is not None:
+            c.ensure_gitignored(args.out)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(
+                json.dumps({"documents": lines}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            print(f"written: {args.out}")
+        return EXIT_OK
     for line in lines:
         print(
             f"{line['label']} units={line['units']} targets={line['targets']}"

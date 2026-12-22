@@ -51,11 +51,13 @@ __all__ = [
     "merged_population_units",
     "rests_on_unit_ids",
     "speaker_target_unit_ids",
+    "central_claim_seats",
     "formal_lens_selection",
     "FORMAL_PRIORITY_ARMS",
     "FORMAL_PRIORITY_OFF",
     "FORMAL_PRIORITY_HALF_SEATS",
     "FORMAL_PRIORITY_EVERY_TARGET",
+    "FORMAL_PRIORITY_PILLARS",
     "named_move_residue",
     "named_moves_with_retained_finding",
     "state_text_length",
@@ -943,10 +945,12 @@ def merged_population_units(
 FORMAL_PRIORITY_OFF = "off"
 FORMAL_PRIORITY_HALF_SEATS = "half_seats"
 FORMAL_PRIORITY_EVERY_TARGET = "every_target"
+FORMAL_PRIORITY_PILLARS = "pillars"
 FORMAL_PRIORITY_ARMS = (
     FORMAL_PRIORITY_OFF,
     FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_PILLARS,
 )
 
 
@@ -989,6 +993,97 @@ def speaker_target_unit_ids(
         if isinstance(target, str) and target in known:
             targets.add(target)
     return frozenset(str(t) for t in targets)
+
+
+def central_claim_seats(
+    state: Any, population: Sequence[SelectableUnit]
+) -> Tuple[Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]], int]:
+    """#4064 — one best-overlapping unit per located central claim.
+
+    The paid prototype chose the unit with the largest overlap divided by the
+    union's extent. Production reads the already-recorded extents through
+    ``unit_extent`` (the prototype re-located unit quotes instead): no text
+    search, no model, no neighbour substituted for a claim without a unit.
+    Several claims may share a unit; it still consumes one seat. A move marked
+    ``move_author=editorial`` is excluded when that optional field exists,
+    while old states without it retain their speaker default.
+
+    Returns ``(unit_id -> claim roles, claims without a unit, named count)``.
+    Indices are within role, not text order. Only opaque ids and roles cross
+    this seam; a quote or a document passage never enters the record.
+    """
+    from argumentation_analysis.agents.core.reading import defining_moves
+
+    moves = defining_moves(state)
+    counts: Dict[str, int] = {}
+    seats: Dict[str, List[Dict[str, Any]]] = {}
+    missing: List[Dict[str, Any]] = []
+    extents = {
+        str(unit.unit_id): extent
+        for unit in population
+        if (extent := unit_extent(unit, str(unit.text or ""))) is not None
+    }
+    for move in moves:
+        role = str(move.get("slot") or "")
+        if role not in ("thesis", "mechanism", "pillar"):
+            continue
+        if str(move.get("move_author") or "").strip().lower() == "editorial":
+            continue
+        index = counts.get(role, 0)
+        counts[role] = index + 1
+        claim = {"role": role, "index": index}
+        offset = move.get("offset")
+        quote = str(move.get("quote") or "")
+        if (
+            not isinstance(offset, int)
+            or isinstance(offset, bool)
+            or offset < 0
+            or not quote
+        ):
+            missing.append(claim)
+            continue
+        claim_span = (offset, offset + len(quote))
+        best: Optional[Tuple[float, str]] = None
+        for unit_id, extent in extents.items():
+            overlap = min(extent[1], claim_span[1]) - max(extent[0], claim_span[0])
+            if overlap <= 0:
+                continue
+            union = max(extent[1], claim_span[1]) - min(extent[0], claim_span[0])
+            candidate = (overlap / union, unit_id)
+            if best is None or candidate > best:
+                best = candidate
+        if best is None:
+            missing.append(claim)
+        else:
+            seats.setdefault(best[1], []).append(claim)
+    return seats, missing, sum(counts.values())
+
+
+def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[str, Any]:
+    """#4064 — the frame's opaque claim-seat record, or its visible fallback."""
+    moves = getattr(state, "defining_moves", None)
+    if isinstance(state, dict):
+        moves = state.get("defining_moves")
+    if not isinstance(moves, dict) or not isinstance(moves.get("moves"), list):
+        return {
+            "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
+            "formal_priority_fallback": "no first reading available",
+            "formal_priority_fallback_arm": FORMAL_PRIORITY_OFF,
+            "formal_priority_seats": [],
+            "formal_priority_claims_named": 0,
+            "formal_priority_claims_without_unit": [],
+        }
+    seats, missing, named = central_claim_seats(state, units)
+    rank = {str(unit.unit_id): index for index, unit in enumerate(units)}
+    return {
+        "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
+        "formal_priority_seats": [
+            {"unit_id": unit_id, "claims": claims}
+            for unit_id, claims in sorted(seats.items(), key=lambda item: rank[item[0]])
+        ],
+        "formal_priority_claims_named": named,
+        "formal_priority_claims_without_unit": missing,
+    }
 
 
 def _selection_in_text_order(
@@ -1039,15 +1134,23 @@ def formal_lens_selection(
     text_length = state_text_length(state)
     if not arm or arm == FORMAL_PRIORITY_OFF:
         return select_for_budget(units, n, text_length=text_length)
-    if arm not in (FORMAL_PRIORITY_HALF_SEATS, FORMAL_PRIORITY_EVERY_TARGET):
+    if arm not in (
+        FORMAL_PRIORITY_HALF_SEATS,
+        FORMAL_PRIORITY_EVERY_TARGET,
+        FORMAL_PRIORITY_PILLARS,
+    ):
         raise ValueError(
             f"formal_lens_selection: unknown arm {arm!r} — the arms are "
             f"{list(FORMAL_PRIORITY_ARMS)}"
         )
-    targets = speaker_target_unit_ids(state, units)
+    if arm == FORMAL_PRIORITY_PILLARS:
+        seats, _missing, _named = central_claim_seats(state, units)
+        targets = frozenset(seats)
+    else:
+        targets = speaker_target_unit_ids(state, units)
     if not targets:
         return select_for_budget(units, n, text_length=text_length)
-    if arm == FORMAL_PRIORITY_EVERY_TARGET:
+    if arm == FORMAL_PRIORITY_EVERY_TARGET or arm == FORMAL_PRIORITY_PILLARS:
         result = select_for_budget(
             units, n, text_length=text_length, priority_unit_ids=targets
         )

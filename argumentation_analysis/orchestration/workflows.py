@@ -8,7 +8,7 @@ Split from unified_pipeline.py (#310).
 import logging
 import os
 from dataclasses import replace
-from typing import Dict, Any, List, Sequence, Set
+from typing import Dict, Any, List, Optional, Sequence, Set
 
 from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowBuilder,
@@ -44,10 +44,52 @@ __all__ = [
     "get_workflow_catalog",
     "reset_workflow_catalog",
     "filter_formal_extensions",
+    "declare_formal_first_reading",
     "SKIP_PHASES_ENV_VAR",
     "read_skipped_phases",
     "apply_skipped_phases",
 ]
+
+# ---------------------------------------------------------------------------
+# #4064 — the first reading is upstream of the frame that reads it
+# ---------------------------------------------------------------------------
+
+
+def declare_formal_first_reading(
+    workflow: WorkflowDefinition, arm: Optional[str]
+) -> WorkflowDefinition:
+    """Declare the read the ``pillars`` frame makes, only when it is armed.
+
+    The default and the two fallacy-target arms keep their old DAG exactly. On
+    a workflow without a first reading, the frame's own record names the
+    absence and uses the off selection rather than adding an unrequested model
+    phase. Existing formal phases gain the producer as an optional dependency.
+    """
+    if arm != "pillars":
+        return workflow
+    names = {phase.name for phase in workflow.phases}
+    if "first_reading" not in names:
+        return workflow
+    capabilities = {
+        "belief_maintenance",
+        "dung_extensions",
+        "bipolar_argumentation",
+        "aspic_plus_reasoning",
+    }
+    workflow.phases = [
+        (
+            replace(
+                phase,
+                depends_on=[*phase.depends_on, "first_reading"],
+            )
+            if phase.capability in capabilities
+            and "first_reading" not in phase.depends_on
+            else phase
+        )
+        for phase in workflow.phases
+    ]
+    return workflow
+
 
 # ---------------------------------------------------------------------------
 # Formal extension filter — #905 parametric selector

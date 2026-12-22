@@ -225,6 +225,50 @@ def test_the_cycle_panel_is_taken_without_the_option(
     assert not [line for line in out.splitlines() if line.startswith("s")]
 
 
+def test_the_pillar_census_counts_claims_and_seats_without_document_text(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    state = _state(recorded=False)
+    state["argument_provenance"] = {
+        unit: {
+            "producer": "witness",
+            "offset": index * 100,
+            "source_quote": f"passage {unit}",
+        }
+        for index, unit in enumerate(UNITS)
+    }
+    state["defining_moves"] = {
+        "moves": [
+            {"slot": "thesis", "offset": 0, "quote": "passage u1"},
+            {"slot": "pillar", "offset": 100, "quote": "passage u2"},
+            {"slot": "pillar", "offset": 500, "quote": "absent invented words"},
+        ]
+    }
+    state["analysis_coverage"] = {"af_family_frame": {"unit_ids": list(UNITS)}}
+    _write(tmp_path, "doc_a", state)
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\n", encoding="utf-8")
+
+    code = replay.main(
+        ["--states-dir", str(tmp_path), "--panel-file", str(panel), "--pillars"]
+    )
+
+    out = capsys.readouterr().out
+    assert code == replay.EXIT_OK
+    assert "d0 | 3 | 2 | 2 | 1" in out
+    assert "TOTAL | 3 | 2 | 2 | 1" in out
+    assert "passage u1" not in out
+    assert "absent invented words" not in out
+
+
+def test_the_pillar_census_names_a_missing_first_reading() -> None:
+    sel = replay._selection()
+    line = replay.pillar_line("d0", _state(recorded=False))
+    assert line["arms"]["pillars"]["claims_seated"] == 0
+    assert line["record"]["formal_priority_fallback"] == "no first reading available"
+    assert line["record"]["formal_priority_fallback_arm"] == sel.FORMAL_PRIORITY_OFF
+
+
 def test_a_panel_file_that_cannot_be_read_is_no_measure(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

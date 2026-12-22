@@ -99,7 +99,9 @@ from argumentation_analysis.orchestration.selection import (
     FORMAL_PRIORITY_EVERY_TARGET,
     FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_OFF,
+    FORMAL_PRIORITY_PILLARS,
     formal_lens_selection,
+    formal_pillar_record,
     merged_population_units,
     named_move_residue,
     rests_on_unit_ids,
@@ -4196,11 +4198,22 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # default) it makes the call this site always made; armed, the units
         # the speaker's own sophismes target take seats first, at the same
         # budget of 10.
+        _jtms_record = (
+            formal_pillar_record(_jtms_state, _jtms_units)
+            if getattr(_jtms_state, "formal_priority_armed", "")
+            == FORMAL_PRIORITY_PILLARS
+            else None
+        )
         _jtms_selection = formal_lens_selection(
             _jtms_state,
             _jtms_units,
             10,
-            getattr(_jtms_state, "formal_priority_armed", "") or "",
+            (
+                FORMAL_PRIORITY_OFF
+                if _jtms_record is not None
+                and _jtms_record.get("formal_priority_fallback")
+                else getattr(_jtms_state, "formal_priority_armed", "") or ""
+            ),
         )
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
@@ -4218,6 +4231,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 span=_jtms_selection.span,
                 largest_uncovered_stretch=_jtms_selection.largest_uncovered_stretch,
                 unit_ids=[u.unit_id for u in _jtms_selection.selected],
+                extra_fields=_jtms_record,
             )
     else:
         _fallback_args = raw_args[:10]
@@ -11370,6 +11384,7 @@ _FORMAL_PRIORITY_ARMS_BY_VALUE = {
     "half": FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_EVERY_TARGET: FORMAL_PRIORITY_EVERY_TARGET,
     "every": FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_PILLARS: FORMAL_PRIORITY_PILLARS,
 }
 
 
@@ -15007,16 +15022,31 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
     — the insertion-order branch does not change.
     """
     if len(units) <= _AF_FRAME_NODE_BUDGET:
+        record = (
+            formal_pillar_record(state, units)
+            if getattr(state, "formal_priority_armed", "") == FORMAL_PRIORITY_PILLARS
+            else None
+        )
         kept = list(units)
         bands_covered, bands_total, span, stretch = coverage_figure(
             kept, state_text_length(state)
         )
     else:
+        record = (
+            formal_pillar_record(state, units)
+            if getattr(state, "formal_priority_armed", "") == FORMAL_PRIORITY_PILLARS
+            else None
+        )
+        selection_arm = (
+            FORMAL_PRIORITY_OFF
+            if record is not None and record.get("formal_priority_fallback")
+            else getattr(state, "formal_priority_armed", "") or ""
+        )
         result = formal_lens_selection(
             state,
             units,
             _AF_FRAME_NODE_BUDGET,
-            getattr(state, "formal_priority_armed", "") or "",
+            selection_arm,
         )
         kept = list(result.selected)
         bands_covered = result.bands_covered
@@ -15033,6 +15063,7 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
             span=span,
             largest_uncovered_stretch=stretch,
             unit_ids=[str(u.unit_id) for u in kept],
+            extra_fields=record,
         )
     return [(str(u.unit_id), str(u.text)) for u in kept]
 

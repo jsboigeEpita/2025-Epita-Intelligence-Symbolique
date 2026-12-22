@@ -478,6 +478,11 @@ async def run_unified_analysis(
     # (``formal_priority_armed``) so the selection seam never re-reads the
     # environment.
     formal_priority = _resolve_formal_priority(context)
+    from argumentation_analysis.orchestration.workflows import (
+        declare_formal_first_reading,
+    )
+
+    workflow = declare_formal_first_reading(workflow, formal_priority)
     if state is not None:
         try:
             state.formal_priority_armed = formal_priority
