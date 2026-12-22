@@ -3832,6 +3832,10 @@ def _append_judge_attempt(
         kind = "usage_limit_429"
     elif "1302" in error:
         kind = "1302"
+    elif status == 429:
+        # The g5 route words its refusal « Rate limit reached for requests »
+        # (22/12): a closed window, not an unclassified HTTP failure.
+        kind = "rate_limit_429"
     elif failover.get("refused"):
         kind = (
             "strict_refusal"

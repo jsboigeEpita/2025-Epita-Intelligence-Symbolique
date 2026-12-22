@@ -225,6 +225,94 @@ def test_runner_quota_and_resume_are_counted(tmp_path, monkeypatch):
     assert judge_attempts(cfg, IDS)["test"]["status"] == "unmeasured"
 
 
+RATE_LIMIT = (
+    '{"error":{"message":"Rate limit reached for requests",'
+    '"type":"rate_limit_error","code":null}}'
+)
+
+
+def _cycle_attempts(world, tmp_path, monkeypatch):
+    cfg = Config(
+        tag="cycle",
+        panel_file=tmp_path / "panel",
+        zeroshot_dir=tmp_path,
+        judges=[CycleJudge(name="test", model="model")],
+        passes=1,
+        results_root=tmp_path,
+    )
+    monkeypatch.setattr(Config, "pass_dir", lambda self, judge, number: world["out"])
+    return judge_attempts(cfg, IDS)["test"]
+
+
+def _limited_then_whole(tmp_path):
+    """Call 1 is refused, calls 2 to 4 are served, the rest is refused; then a
+    second invocation is served whole."""
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+
+    class Window(Judge):
+        n = 0
+
+        async def __call__(self, endpoint, prompt, timeout=600):
+            self.n += 1
+            if self.n in (2, 3, 4):
+                return await super().__call__(endpoint, prompt, timeout)
+            return {"status_code": 429, "error_body_head": RATE_LIMIT}
+
+    assert _run(world, Window()) == 2
+    assert _run(world, Judge(), ("--resume",)) == 0
+    return world
+
+
+def test_rate_limit_closes_the_window_it_follows(tmp_path, monkeypatch):
+    world = _limited_then_whole(tmp_path)
+    result = _cycle_attempts(world, tmp_path, monkeypatch)
+    assert result["status"] == "measured"
+    assert set(result["refused_by_kind"]) == {"rate_limit_429"}
+    first, second = list(result["served_before_limit"])
+    # The refusal that came first did not close a window nobody had opened.
+    assert result["served_before_limit"] == {first: 3, second: 7}
+    assert result["limit_reached"] == {first: True, second: False}
+
+
+def test_calls_served_after_the_limit_are_not_its_capacity(tmp_path, monkeypatch):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+
+    class Gap(Judge):
+        n = 0
+
+        async def __call__(self, endpoint, prompt, timeout=600):
+            self.n += 1
+            if self.n == 3:
+                return {"status_code": 429, "error_body_head": RATE_LIMIT}
+            return await super().__call__(endpoint, prompt, timeout)
+
+    assert _run(world, Gap()) == 2
+    result = _cycle_attempts(world, tmp_path, monkeypatch)
+    assert result["calls"] == 10
+    assert list(result["served_before_limit"].values()) == [2]
+    assert list(result["limit_reached"].values()) == [True]
+
+
+def test_another_http_failure_is_not_a_limit(tmp_path):
+    journal = tmp_path / "attempts.jsonl"
+    for status, body in ((429, RATE_LIMIT), (529, "overloaded"), (429, "code 1302")):
+        _append_judge_attempt(
+            journal,
+            "doc_A",
+            "run",
+            {},
+            "judge",
+            {"status_code": status, "error_body_head": body},
+            0.1,
+            {},
+        )
+    kinds = [
+        json.loads(line)["error_kind"]
+        for line in journal.read_text(encoding="utf-8").splitlines()
+    ]
+    assert kinds == ["rate_limit_429", "http_error", "1302"]
+
+
 def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
     world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
 
