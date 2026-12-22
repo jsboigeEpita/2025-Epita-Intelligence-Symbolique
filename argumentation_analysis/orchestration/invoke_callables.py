@@ -5954,7 +5954,12 @@ async def _corpus_second_reader(
     kb = [e for e in kb if e.doc_id not in exclude]
     try:
         answer = await asyncio.to_thread(
-            sr.query_corpus_for_claim, claim, kb, route, top_k=10
+            sr.query_corpus_for_claim,
+            claim,
+            kb,
+            route,
+            top_k=10,
+            expected_model=(build_stats or {}).get("answered_model", ""),
         )
     except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
         logger.warning("corpus reader: embedding failed: %s", exc)

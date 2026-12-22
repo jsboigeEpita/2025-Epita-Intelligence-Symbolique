@@ -1,5 +1,7 @@
 """Identity-gated corpus cache; all routes are in-process doubles."""
 
+from array import array
+import hashlib
 import json
 from urllib.error import HTTPError
 
@@ -9,7 +11,8 @@ from argumentation_analysis.services import semantic_retrieval as sr
 
 
 @pytest.fixture
-def route():
+def route(monkeypatch):
+    monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "synthetic-test-secret")
     return sr.EmbeddingRoute("dummy", "https://example.test/v1", "requested", "test")
 
 
@@ -46,7 +49,12 @@ def test_reuse_identity_invalidation_and_privacy(tmp_path, monkeypatch, route):
     for path in tmp_path.glob("*.json"):
         data = path.read_text(encoding="utf-8")
         assert all(text not in data for text in texts)
-        assert set(json.loads(data)) == {"model", "probe", "vectors"}
+        parsed = json.loads(data)
+        assert set(parsed) == {"model", "probe", "vectors"}
+        assert all(
+            hashlib.sha256(text.encode()).hexdigest() not in parsed["vectors"]
+            for text in texts
+        )
 
 
 def test_unnamed_model_never_reuses_cache(tmp_path, monkeypatch, route):
@@ -89,6 +97,38 @@ def test_model_change_during_build_refuses(tmp_path, monkeypatch, route):
         return sr.EmbeddingResponse([[1.0, 0.0] for _ in texts], model)
 
     monkeypatch.setattr(sr, "_post_embeddings", post)
-    with pytest.raises(ValueError, match="model changed"):
+    with pytest.raises(sr.EmbeddingBatchRefused, match="model changed") as failure:
         sr._corpus_vectors(["private"], route, {}, cache_dir=tmp_path)
+    assert failure.value.stats["probe_calls"] == 1
+    assert failure.value.stats["batches_asked"] == 1
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_query_rejects_answered_model_change(monkeypatch, route):
+    monkeypatch.setattr(
+        sr,
+        "_post_embeddings",
+        lambda _route, texts: sr.EmbeddingResponse([[1.0, 0.0]], "other"),
+    )
+    kb = [
+        sr.CorpusEntry(
+            doc_id="synthetic", start=0, end=5, vector=array("f", [1.0, 0.0])
+        )
+    ]
+    with pytest.raises(ValueError, match="model changed"):
+        sr.query_corpus_for_claim("claim", kb, route, expected_model="original")
+
+
+def test_no_passphrase_disables_persistent_cache(tmp_path, monkeypatch, route):
+    monkeypatch.delenv("TEXT_CONFIG_PASSPHRASE")
+    monkeypatch.setattr(
+        sr,
+        "_post_embeddings",
+        lambda _route, texts: sr.EmbeddingResponse(
+            [[1.0, 0.0] for _ in texts], "model"
+        ),
+    )
+    stats = {}
+    sr._corpus_vectors(["private"], route, stats, cache_dir=tmp_path)
+    assert stats["cache_state"] == "no_cache_key"
     assert list(tmp_path.iterdir()) == []
