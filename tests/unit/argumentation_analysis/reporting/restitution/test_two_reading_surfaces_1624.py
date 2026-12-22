@@ -261,11 +261,9 @@ PROSE_BASELINE = frozenset(
         # echo block from it; the read is COUNTS AND OFFSETS only — the
         # record holds no text by construction.
         "semantic_index_refs",
-        # #3547 — the JTMS counterfactual: premises whose withdrawal would
-        # drop other beliefs' only justification, read by the act3 projector
-        # (and through it the persona lookup above). Counts and texts only;
-        # the pass itself ran on a copy, the beliefs are untouched.
-        "jtms_counterfactual_withdrawals",
+        # #4060 — ``jtms_counterfactual_withdrawals`` left the prose surface:
+        # no reader states the counterfactual any more. The recorded field
+        # stays in the state for old cycles (and the credit tracer).
     }
 )
 
@@ -360,11 +358,10 @@ PROSE_ONLY = frozenset(
         # construction (ask 7), so the annexe's provenance table gains
         # nothing by attesting it.
         "semantic_index_refs",
-        # #3547 — the JTMS counterfactual: a rendering carrier (the
-        # withdrawal sentence act3 projects), not an analytical dimension —
-        # the appendix has no "disponible / mobilisée" row for it, same
-        # family as the ledger record above.
-        "jtms_counterfactual_withdrawals",
+        # #4060 — ``jtms_counterfactual_withdrawals`` left the prose surface
+        # (no reader states the counterfactual any more); the recorded field
+        # stays in the state for old cycles, read by no act and attested by
+        # no appendix row.
     }
 )
 
