@@ -53,11 +53,12 @@ that is what `teardown_dumps` counts.
 
 ## #2894 — the jpype native shutdown
 
-- **State on `main`**: dormant behind `jpype.config.onexit = False`
-  (`argumentation_analysis/core/jvm_setup.py:1393`); `destroy_jvm=False`
-  since #3628 (2r) replaced the mandatory `onexit=False`.
-- **Unpark trigger**: #2894 body — a `_JTerminate` native frame (the
-  `DestroyJavaVM` determinant measured 17/11) in a batch log.
+- **Mechanism**: the JVM creator becomes a non-daemon Java thread. Starting it
+  in a short-lived pool thread could leave an orphan that blocks native
+  destruction. The initializer starts in its caller and detaches a temporary
+  creator; native destruction is no longer disabled (#2894).
+- **Watch trigger**: a `_JTerminate` native frame in a batch log. The bounded
+  creator-thread tests exercise both a main-thread and temporary-thread start.
 - **Signature / grep**:
 
   ```text

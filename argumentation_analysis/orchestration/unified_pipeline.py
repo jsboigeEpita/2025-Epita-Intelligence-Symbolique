@@ -37,6 +37,7 @@ from argumentation_analysis.orchestration.workflow_dsl import (
 
 # Invoke callables (40+ functions)
 from argumentation_analysis.orchestration.invoke_callables import *  # noqa: F401,F403
+from argumentation_analysis.plugins.unit_cut import unit_cut_state_value
 from argumentation_analysis.plugins.widenet_occurrences import state_arm_value
 
 # State writers
@@ -129,6 +130,24 @@ def _resolve_widenet_occurrences(context: Optional[Dict[str, Any]]) -> str:
     return widenet_occurrences_from_env()
 
 
+def _resolve_unit_cut(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the arm that cuts the whole-text units, with an explicit override.
+
+    #4093 — read ONCE here, like the arms above: the writer of the units wraps
+    its call in a broad ``except``, so an unknown value read there would leave
+    the run with no whole-text unit and one warning line. The name rides the
+    state (``unit_cut_armed``) when the arm is not the control.
+    """
+    from argumentation_analysis.plugins.unit_cut import (
+        parse_unit_cut_value,
+        unit_cut_from_env,
+    )
+
+    if context and context.get("unit_cut") is not None:
+        return parse_unit_cut_value(str(context["unit_cut"]))
+    return unit_cut_from_env()
+
+
 def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
     """The formal-priority arm this run runs (#3903).
 
@@ -149,6 +168,25 @@ def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
         if raw is not None:
             return parse_formal_priority_value(str(raw))
     return formal_priority_from_env()
+
+
+def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
+    """The central-claim fallacy arm this run runs (#4079).
+
+    Same convention as ``_resolve_formal_priority``: an explicit context value
+    wins, otherwise the environment is read; an unknown value raises here, at
+    setup. The resolved arm rides the state as ``carrying_fallacies_armed``.
+    """
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_from_env,
+        parse_carrying_fallacies_value,
+    )
+
+    if context:
+        raw = context.get("carrying_fallacies")
+        if raw is not None:
+            return parse_carrying_fallacies_value(str(raw))
+    return carrying_fallacies_from_env()
 
 
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
@@ -492,11 +530,20 @@ async def run_unified_analysis(
     widenet_armed = state_arm_value(widenet_occurrences)
     if context is not None:
         context["widenet_occurrences"] = widenet_occurrences
+    # #4093 — same rule for the arm that cuts the whole-text units.
+    unit_cut = _resolve_unit_cut(context)
+    unit_cut_armed = unit_cut_state_value(unit_cut)
+    if context is not None:
+        context["unit_cut"] = unit_cut
     if state is not None:
         try:
             state.widenet_occurrences_armed = widenet_armed
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning("Could not record the occurrence arm on the state: %s", e)
+        try:
+            state.unit_cut_armed = unit_cut_armed
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the unit-cut arm on the state: %s", e)
         try:
             state.rests_on_armed = rests_on
         except Exception as e:  # noqa: BLE001 — the record is best-effort
@@ -514,6 +561,22 @@ async def run_unified_analysis(
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning(
                 "Could not record the formal-priority arm on the state: %s", e
+            )
+
+    # #4079 — the central-claim fallacy arm, resolved once, before the DAG.
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_state_value,
+    )
+
+    carrying_fallacies = _resolve_carrying_fallacies(context)
+    if state is not None:
+        try:
+            state.carrying_fallacies_armed = carrying_fallacies_state_value(
+                carrying_fallacies
+            )
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the carrying-fallacies arm on the state: %s", e
             )
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
@@ -649,6 +712,9 @@ async def run_unified_analysis(
     # control run's result keeps every key it had before the arm existed.
     if widenet_armed:
         result["widenet_occurrences_armed"] = widenet_armed
+    # #4093 — likewise for the arm that cut the whole-text units.
+    if unit_cut_armed:
+        result["unit_cut_armed"] = unit_cut_armed
     # #2344: "auto" fell back to the standard workflow. The key is present only
     # then, and carries the cause the warning log would otherwise keep alone.
     if auto_routing_error is not None:

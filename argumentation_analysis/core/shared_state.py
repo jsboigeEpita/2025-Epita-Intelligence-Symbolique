@@ -1637,6 +1637,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # census and no construction baseline, so a control run's snapshot
         # keeps every byte it had before the arm existed.
         self.widenet_occurrences_armed: str = ""
+        # #4093 — the arm this run was SET to for its whole-text units:
+        # ``blocks``, or ``""`` for the control. Same contract as the line above.
+        self.unit_cut_armed: str = ""
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once
         # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
@@ -1644,6 +1647,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection. The three formal selection sites read this field, never
         # the environment mid-phase.
         self.formal_priority_armed: str = ""
+        # #4079 — the arm that hands Acts II and III the central claims stated
+        # by the speaker's flagged passages. Resolved once at pipeline setup
+        # and read here by the act evidence builders, never from the environment.
+        # ``""`` is the control, as for the arms above.
+        self.carrying_fallacies_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3518,9 +3526,22 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                         if self.widenet_occurrences_armed
                         else {}
                     ),
+                    # #4093 — same rule for the unit-cut arm.
+                    **(
+                        {"unit_cut_armed": self.unit_cut_armed}
+                        if self.unit_cut_armed
+                        else {}
+                    ),
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
+                    # #4079 — same rule as the occurrence arm: named only when
+                    # the run was set to it.
+                    **(
+                        {"carrying_fallacies_armed": self.carrying_fallacies_armed}
+                        if self.carrying_fallacies_armed
+                        else {}
+                    ),
                 }
             )
         else:
