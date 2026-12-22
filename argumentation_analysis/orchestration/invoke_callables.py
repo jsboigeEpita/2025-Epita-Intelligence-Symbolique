@@ -18100,7 +18100,9 @@ async def _invoke_text_to_kb(
     try:
         from argumentation_analysis.plugins.text_to_kb_plugin import TextToKBPlugin
 
-        plugin = TextToKBPlugin()
+        # #4093 — the arm that places the units' borders, resolved at setup.
+        # A direct call carries no such key: the plugin reads the environment.
+        plugin = TextToKBPlugin(unit_cut=(context or {}).get("unit_cut"))
         result_json = await plugin.extract_kb(input_text, target_logic="fol")
         result = (
             json.loads(result_json) if isinstance(result_json, str) else result_json
