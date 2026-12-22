@@ -179,3 +179,34 @@ def test_runner_quota_and_resume_are_counted(tmp_path, monkeypatch):
     assert result["kept"] == 10
     assert result["refused_by_kind"] == {"usage_limit_429": 1}
     assert sorted(result["served_before_limit"].values()) == [0, 10]
+
+
+def test_strict_refusal_survives_resume(tmp_path, monkeypatch):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+
+    class Served(Judge):
+        def __init__(self, model):
+            super().__init__()
+            self.model = model
+
+        async def __call__(self, endpoint, prompt, timeout=600):
+            record = await super().__call__(endpoint, prompt, timeout)
+            record["answered_model"] = self.model
+            return record
+
+    assert _run(world, Served("glm-5.4"), ("--strict-judge",)) == 2
+    assert _run(world, Served("claude-sonnet-5-5"), ("--resume", "--strict-judge")) == 0
+    judge = CycleJudge(name="test", model="model")
+    cfg = Config(
+        tag="cycle",
+        panel_file=tmp_path / "panel",
+        zeroshot_dir=tmp_path,
+        judges=[judge],
+        passes=1,
+        results_root=tmp_path,
+    )
+    monkeypatch.setattr(Config, "pass_dir", lambda self, judge, number: world["out"])
+    result = judge_attempts(cfg, IDS)["test"]
+    assert result["calls"] == 20
+    assert result["kept"] == 10
+    assert result["refused_by_kind"] == {"strict_refusal": 10}
