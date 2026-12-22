@@ -143,6 +143,9 @@ def probe_endpoint(
         "temperature": None,
         "max_tokens": max_tokens if max_tokens is not None else judge.max_tokens,
         "stream": judge.stream,
+        # The pass's own header: a strict judge asks the hub for no
+        # substitute (claudish #1839), so the probe asks the same.
+        "no_failover": judge.strict,
     }
 
 

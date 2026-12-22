@@ -872,6 +872,37 @@ def get_sdk_facing_async_client() -> httpx.AsyncClient:
     )
 
 
+CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
+CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
+CLAUDISH_WORKSPACE_HEADER = "X-Claudish-Workspace"
+CLAUDISH_WORKSPACE_ENV = "CLAUDISH_WORKSPACE_ID"
+
+
+def sidecar_headers(base_url: str) -> Dict[str, str]:
+    """Name the seat and workspace only to a literal loopback destination.
+
+    Without CLAUDISH_WORKSPACE_ID, an installed package names its install
+    directory rather than a checkout; set the variable to override it.
+    """
+    import socket
+    from urllib.parse import urlsplit
+
+    host = (urlsplit(base_url or "").hostname or "").lower()
+    if host not in {"127.0.0.1", "localhost", "::1"}:
+        return {}
+    machine = (
+        (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
+    ).lower()
+    declared = (os.environ.get(CLAUDISH_WORKSPACE_ENV) or "").strip()
+    workspace = declared or Path(__file__).resolve().parents[3].name
+    headers = {}
+    if machine:
+        headers[CLAUDISH_MACHINE_HEADER] = machine
+    if workspace:
+        headers[CLAUDISH_WORKSPACE_HEADER] = workspace
+    return headers
+
+
 def build_async_openai_client(**client_kwargs: Any) -> Any:
     """Le seul constructeur d'``AsyncOpenAI`` hors ``create_llm_service`` (#2391).
 
@@ -899,6 +930,12 @@ def build_async_openai_client(**client_kwargs: Any) -> Any:
             "build_async_openai_client pose lui-même http_client (#2391) : "
             "un client fourni contournerait ReasoningEffortTransport"
         )
+    headers = sidecar_headers(str(client_kwargs.get("base_url") or ""))
+    if headers:
+        client_kwargs["default_headers"] = {
+            **(client_kwargs.get("default_headers") or {}),
+            **headers,
+        }
     http_client = httpx.AsyncClient(
         transport=ReasoningEffortTransport(httpx.AsyncHTTPTransport())
     )
