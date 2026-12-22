@@ -1033,13 +1033,17 @@ REGISTRY = {
         "the debate trace summary (deep-synthesis trace reader) — cap stays "
         "debt #2850",
     ),
-    ("argumentation_analysis/orchestration/invoke_callables.py", "raw_args", "10", 1): (
+    (
+        "argumentation_analysis/orchestration/invoke_callables.py",
+        "fallback_units",
+        "10",
+        1,
+    ): (
         "population_cap",
-        "STATELESS FALLBACK ONLY since #2850 slice A: with a merged state "
-        "population the jtms premises are select_for_budget(stratified) at "
-        "the same budget; this head slice survives for contexts carrying "
-        "no state object",
-        "fallback named — #2850 slice A",
+        "JTMS extract fallback without eligible supports: first 10 units; "
+        "remaining units are not analysed. Eligible supports instead use "
+        "the 30-seat support-first path (#4054).",
+        "fallback named — #2850 slice A; support counts on phase output (#4054)",
     ),
     ("argumentation_analysis/orchestration/invoke_callables.py", "raw_args", "8", 1): (
         "population_cap",
