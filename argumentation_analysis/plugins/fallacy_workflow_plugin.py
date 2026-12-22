@@ -852,7 +852,11 @@ class FallacyWorkflowPlugin:
         load_error: Optional[str] = None
         if not data and taxonomy_file_path:
             try:
-                with open(taxonomy_file_path, mode="r", encoding="utf-8") as infile:
+                # utf-8-sig: a mirror of the taxonomy may open with a BOM. Read
+                # as plain utf-8 it stays glued to the first header, no row
+                # carries a ``PK``, and the walk falls back to one-shot with
+                # nothing saying why. A file without a BOM reads the same.
+                with open(taxonomy_file_path, mode="r", encoding="utf-8-sig") as infile:
                     reader = csv.DictReader(infile)
                     data = purge_rows(list(reader))
             except FileNotFoundError:
@@ -2974,6 +2978,7 @@ class FallacyWorkflowPlugin:
                     result_json = json.dumps(result_obj, indent=2, ensure_ascii=False)
                 else:
                     result_json = json.dumps(result_obj, indent=2, ensure_ascii=False)
+                self._detach_trace_handler(file_handler)
                 self._persist_trace(trace_log_path, analysis_result, argument_text)
                 return self._mark_regime(result_json, "funnel")
 
@@ -3000,6 +3005,7 @@ class FallacyWorkflowPlugin:
                 one_shot_result = json.dumps(_os_obj, indent=2, ensure_ascii=False)
             except (json.JSONDecodeError, TypeError):
                 pass
+            self._detach_trace_handler(file_handler)
             if trace_log_path:
                 try:
                     parsed = json.loads(one_shot_result)
@@ -3023,9 +3029,22 @@ class FallacyWorkflowPlugin:
             self.logger.error(f"Analysis error: {e}", exc_info=True)
             return json.dumps({"error": str(e), "fallacies": []})
         finally:
-            if file_handler:
-                self.logger.removeHandler(file_handler)
-                file_handler.close()
+            self._detach_trace_handler(file_handler)
+
+    def _detach_trace_handler(
+        self, file_handler: Optional[logging.FileHandler]
+    ) -> None:
+        """Close the descent log, so the JSON record can take its file.
+
+        The log and the structured record share ``trace_log_path``. The log's
+        handler is opened in mode ``"w"`` and keeps its own offset: writing
+        the JSON under it, then logging one more line, puts that line at the
+        old offset and leaves the gap filled with NUL bytes, and the file no
+        longer parses. Safe to call twice.
+        """
+        if file_handler is not None:
+            self.logger.removeHandler(file_handler)
+            file_handler.close()
 
     def _attach_trace_handler(
         self, trace_log_path: Optional[str]
