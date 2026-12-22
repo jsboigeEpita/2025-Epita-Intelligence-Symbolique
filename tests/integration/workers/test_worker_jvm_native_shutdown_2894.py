@@ -1,20 +1,9 @@
 # -*- coding: utf-8 -*-
-"""#2894: the native exit shutdown runs, in its non-blocking form.
+"""#2894: the native exit hook and JVM destruction remain enabled.
 
-``initialize_jvm`` used to disable jpype's exit hook outright
-(``jpype.config.onexit = False``, #2866): the JVM died with the process and
-no native teardown ever ran. The hook is now left armed and only the form is
-pinned: jpype's ``_JTerminate`` atexit calls
-``_jpype.shutdown(config.destroy_jvm, False)``, and ``destroy_jvm = False``
-is the form measured to return — 2-3 s on ai-01's fuller child, 0.00 s
-direct on po-2023 (17/11) — while ``shutdown(True, ...)`` (``DestroyJavaVM``)
-blocks the exiting interpreter, which is the hang #2866 worked around.
-
-The witness has two halves, one child, its own interpreter: the **config**
-the initialiser leaves behind (the hook armed, the destroy form refused) and
-the **exit** itself — the hook runs at interpreter exit, so a clean return
-under the bound is the behavioural half. Born red on ``main``, where the
-workaround leaves ``onexit = False``.
+A bounded child checks both configuration and clean interpreter exit.
+The original workaround disabled native destruction; creator-thread
+lifecycle is now exercised separately by test_jvm_creator_thread_2894.
 """
 
 import sys
@@ -42,7 +31,7 @@ import logging
 logging.disable(logging.CRITICAL)
 from argumentation_analysis.core.jvm_setup import initialize_jvm
 ok = initialize_jvm()
-import jpype
+import jpype.config
 print("cfg", ok, bool(jpype.config.onexit), bool(jpype.config.destroy_jvm), flush=True)
 """
 
@@ -59,6 +48,6 @@ def test_the_exit_shutdown_is_armed_in_its_non_blocking_form():
     assert ok == "True", done.stderr[-2000:]
     # The mechanism half: the workaround left the hook disabled.
     assert onexit == "True", "#2894: the native exit hook must stay armed"
-    assert destroy == "False", "#2894: DestroyJavaVM must not run at exit — it blocks"
+    assert destroy == "True", "#2894: native JVM destruction must remain enabled"
     # The behaviour half: the hook runs at exit and returns.
     assert done.returncode == 0, done.stderr[-2000:]
