@@ -178,6 +178,51 @@ def test_two_claims_overlapping_one_unit_share_one_seat_and_keep_both_names() ->
     assert len(record["unit_ids"]) == 40
 
 
+def test_more_claims_than_seats_keep_the_budget_and_name_only_kept_seats() -> None:
+    # A budget boundary no recorded document reaches. With more claim units
+    # than seats the budget holds, the record names only the seats the frame
+    # holds, and the claim whose unit lost its seat stays counted — a claim
+    # without a unit is counted separately, and neither is replaced by a
+    # neighbour. The units the unarmed frame already holds keep their seat;
+    # the others enter in text order, so the one left out is the LAST of
+    # those in the text.
+    state = _State(arm="pillars")
+    offsets = list(range(0, 41 * 300, 300)) + [None, 60_000]
+    state.defining_moves = {
+        "status": "ok",
+        "moves": [
+            {"slot": "pillar", "offset": offset, "quote": "p" * 80}
+            for offset in offsets
+        ],
+    }
+    claim_units = [f"arg_{i}" for i in range(1, 42)]
+    control_ids = {u.unit_id for u in _control(state).selected}
+    latecomers = [unit_id for unit_id in claim_units if unit_id not in control_ids]
+    assert len(claim_units) > 40 > len(control_ids & set(claim_units)) > 0
+
+    frame = _frame(state)
+
+    record = state.coverage["af_family_frame"]
+    assert len(frame) == 40, "the budget never moves"
+    assert record["formal_priority_claims_named"] == 43
+    assert record["formal_priority_claims_without_unit"] == [
+        {"role": "pillar", "index": 41},
+        {"role": "pillar", "index": 42},
+    ]
+    seated = {seat["unit_id"] for seat in record["formal_priority_seats"]}
+    assert seated <= set(frame), "a seat the frame does not hold is not named"
+    assert seated == set(frame), "claim units fill every seat"
+    assert set(frame) == set(claim_units) - {latecomers[-1]}
+    assert set(control_ids) & set(claim_units) <= set(
+        frame
+    ), "a claim unit the unarmed frame held is never evicted"
+    seated_claims = sum(len(seat["claims"]) for seat in record["formal_priority_seats"])
+    # 40 seated + 2 without a unit + 1 lost to the budget = the 43 named.
+    assert seated_claims + len(record["formal_priority_claims_without_unit"]) + 1 == (
+        record["formal_priority_claims_named"]
+    )
+
+
 def test_the_arm_resolves_from_the_environment_and_the_context() -> None:
     assert ic.parse_formal_priority_value(" Pillars ") == "pillars"
 
