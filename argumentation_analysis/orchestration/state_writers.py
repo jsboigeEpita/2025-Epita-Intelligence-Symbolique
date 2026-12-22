@@ -4047,6 +4047,37 @@ def _write_first_reading_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "read_scope": output.get("read_scope") or {},
         "basis": FIRST_READING_BASIS,
     }
+    # #4037 — the producer's own optional keys cross when they carry
+    # something, through the same presence convention: ``dropped_slots`` and
+    # ``malformed_moves`` (#3415), the ``degraded`` cut marker (#3658) and
+    # ``editorial_moves`` (#4037). The five recorded panel cycles of c24-c27b
+    # carry none of them: the rebuild above dropped every one, so the note's
+    # « thèse centrale : aucun geste retenu » line could not fire on a
+    # recorded state — the producer wrote it and the writer lost it.
+    malformed_moves = int(output.get("malformed_moves") or 0)
+    if malformed_moves:
+        payload["malformed_moves"] = malformed_moves
+    dropped_slots = [
+        dict(entry)
+        for entry in (output.get("dropped_slots") or [])
+        if isinstance(entry, dict)
+    ]
+    if dropped_slots:
+        payload["dropped_slots"] = dropped_slots
+    editorial_moves = int(output.get("editorial_moves") or 0)
+    if editorial_moves:
+        payload["editorial_moves"] = editorial_moves
+    # #4037 review — the mixed-case count (a speaker move whose words a
+    # bracketed note repeats too) crosses through the same presence
+    # convention; the per-move ``quote_also_in_note`` flag rides in ``moves``
+    # verbatim, like ``move_author``.
+    quote_also_in_note_moves = int(output.get("quote_also_in_note_moves") or 0)
+    if quote_also_in_note_moves:
+        payload["quote_also_in_note_moves"] = quote_also_in_note_moves
+    if output.get("degraded"):
+        payload["degraded"] = True
+        if output.get("degraded_reason"):
+            payload["degraded_reason"] = output["degraded_reason"]
     if isinstance(state, dict):
         state["defining_moves"] = payload
     elif hasattr(state, "defining_moves"):

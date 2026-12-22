@@ -163,3 +163,82 @@ class TestTheCallers:
     def test_descent_still_falls_back_when_the_quote_is_absent(self):
         selection = descent_selection(DOC, "citation absente du document", window=60)
         assert selection.status == STATUS_HEAD_FALLBACK
+
+
+class TestAllOccurrences:
+    """#4037 review — ``locate_quote_offsets`` yields EVERY offset of the
+    quote through the same three passes (exact, whitespace runs, the citation
+    rule's fold), and ``locate_quote`` keeps returning exactly what it
+    returned before: the first offset, strongest pass first."""
+
+    def test_every_exact_occurrence_is_yielded_in_order(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        text = "alpha beta gamma. delta alpha beta gamma. omega alpha beta gamma."
+        expected = [text.index("alpha")]
+        expected.append(text.index("alpha", expected[0] + 1))
+        expected.append(text.index("alpha", expected[1] + 1))
+        assert locate_quote_offsets(text, "alpha beta gamma") == expected
+
+    def test_the_whitespace_pass_yields_every_match(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        text = "alpha\nbeta gamma et alpha beta gamma"
+        assert locate_quote_offsets(text, "alpha beta gamma") == [
+            0,
+            text.index("alpha beta gamma", 1),
+        ]
+
+    def test_the_fold_pass_yields_every_folded_occurrence(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        text = "L’AVENIR SE DECIDE MAINTENANT puis l'avenir se decide maintenant"
+        assert locate_quote_offsets(text, "l'avenir se decide maintenant") == [
+            0,
+            text.index("l'avenir se decide maintenant"),
+        ]
+
+    def test_the_accessor_is_the_union_of_the_three_passes(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        # one exact occurrence, one whitespace-run occurrence, one folded one
+        text = (
+            "la reforme protege les foyers modestes — la reforme\n"
+            "protege les foyers modestes — LA REFORME PROTEGE LES FOYERS MODESTES"
+        )
+        quote = "la reforme protege les foyers modestes"
+        assert locate_quote_offsets(text, quote) == [
+            0,
+            text.index("la reforme\nprotege"),
+            text.index("LA REFORME PROTEGE"),
+        ]
+
+    def test_locate_quote_still_reads_the_strongest_pass_first(self):
+        """The accessor adds the earlier fold occurrence; ``locate_quote``
+        still answers the exact match — unchanged for its other callers."""
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        text = "L’AVENIR SE DECIDE MAINTENANT puis l'avenir se decide maintenant"
+        quote = "l'avenir se decide maintenant"
+        exact = text.index(quote)
+        assert locate_quote(text, quote) == exact
+        assert locate_quote_offsets(text, quote) == [0, exact]
+
+    def test_locate_quote_is_still_minus_one_and_the_accessor_empty(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        assert locate_quote_offsets(DOC, "") == []
+        assert locate_quote_offsets("", DOC) == []
+        assert locate_quote_offsets(DOC, "   ") == []
+        assert locate_quote_offsets(DOC, "mot qui n'y est pas") == []
+        assert locate_quote(DOC, "mot qui n'y est pas") == -1
+
+    def test_the_gap_fragments_must_follow_in_order_for_each_start(self):
+        from argumentation_analysis.core.reading_window import locate_quote_offsets
+
+        quote = "Le rapport ouvre […] choisir son camp"
+        assert locate_quote_offsets(DOC, quote) == [DOC.index("Le rapport")]
+        assert locate_quote_offsets(DOC + " " + DOC, quote) == [
+            DOC.index("Le rapport"),
+            len(DOC) + 1 + DOC.index("Le rapport"),
+        ]

@@ -45,6 +45,12 @@ MOVE_AUTHOR_AUDIENCE = "audience"
 #: (« judge it as a note, and name it as one »): silence read as ``speaker``,
 #: and the note became the speaker's own move — measured on the panel.
 MOVE_AUTHOR_EDITORIAL = "editorial"
+#: #4037 — the reader's short name of the ``editorial`` author, beside the
+#: vocabulary it names. ONE spelling for every surface that prints a line
+#: owned by the document's apparatus: the first reading's note
+#: (``first_reading.first_reading_note``) and the persona header
+#: (``reading_window._anchors_header_lines``), so the two cannot drift.
+EDITORIAL_AUTHOR_LABEL_FR = "note de l'édition"
 #: The closed vocabulary, exported — the writers that gate a stored
 #: ``move_author`` (``add_argument``, ``add_fallacy``, the plugins) read THIS
 #: tuple, never a literal copy: #3390 extends it (``character``, ``audience``)
