@@ -1,0 +1,64 @@
+"""JTMS seats recorded support pairs before ordinary selection."""
+
+from argumentation_analysis.orchestration.selection import (
+    SelectableUnit,
+    jtms_support_selection,
+)
+
+
+def test_pairs_are_atomic_and_omissions_are_counted():
+    units = [
+        SelectableUnit(f"arg_{i}", f"synthetic {i}", offset=i * 10) for i in range(8)
+    ]
+    result, counts = jtms_support_selection(
+        None,
+        units,
+        3,
+        [
+            ("arg_6", "arg_7"),
+            ("arg_1", "arg_2"),
+            ("arg_6", "arg_7"),
+            ("arg_3", "missing"),
+            ("arg_4", "arg_4"),
+        ],
+    )
+    ids = {u.unit_id for u in result.selected}
+    assert {"arg_6", "arg_7"} <= ids
+    assert len(ids) == 3
+    assert counts == {"eligible": 2, "kept": 1, "omitted_budget": 1, "invalid": 2}
+
+
+async def test_real_jtms_records_support_seating(monkeypatch):
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables
+    from argumentation_analysis.orchestration.state_writers import _write_jtms_to_state
+
+    units = [
+        SelectableUnit(f"arg_{i}", f"synthetic {i}", offset=i * 10) for i in range(40)
+    ]
+    state = UnifiedAnalysisState("synthetic " * 100)
+    state.bipolar_results = [{"supports": [["arg_38", "arg_39"]]}]
+    monkeypatch.setattr(invoke_callables, "merged_population_units", lambda _: units)
+    result = await invoke_callables._invoke_jtms("synthetic", {"_state_object": state})
+    assert result["support_seats"]["kept"] == 1
+    assert any(name.startswith("arg_38:") for name in result["beliefs"])
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("arg_39:")
+    )
+    assert any(
+        any(name.startswith("arg_38:") for name in j["in_list"])
+        for j in target["justifications"]
+    )
+    _write_jtms_to_state(result, state, {})
+    assert state.get_state_snapshot()["jtms_support_seats"]["kept"] == 1
+
+
+def test_shared_endpoint_and_unpositioned_are_seated():
+    units = [SelectableUnit(f"arg_{i}", "synthetic") for i in range(5)]
+    result, counts = jtms_support_selection(
+        None, units, 3, [("arg_2", "arg_3"), ("arg_3", "arg_4")]
+    )
+    assert {u.unit_id for u in result.selected} == {"arg_2", "arg_3", "arg_4"}
+    assert counts["kept"] == 2
+    assert counts["omitted_budget"] == 0
+    assert result.span is None

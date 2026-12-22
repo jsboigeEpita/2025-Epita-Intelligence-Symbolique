@@ -102,6 +102,7 @@ from argumentation_analysis.orchestration.selection import (
     FORMAL_PRIORITY_OFF,
     FORMAL_PRIORITY_PILLARS,
     formal_lens_selection,
+    jtms_support_selection,
     formal_pillar_record,
     merged_population_units,
     named_move_residue,
@@ -4195,6 +4196,24 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # Claims stay on the extract output: they are LLM-produced facts, not the
     # argument population.
     _jtms_state = context.get("_state_object")
+    _support_pairs: List[Tuple[str, str]] = []
+    _raw_supports = context.get("supports", [])
+    if isinstance(_raw_supports, list):
+        _support_pairs.extend(
+            (str(p[0]), str(p[1]))
+            for p in _raw_supports
+            if isinstance(p, (list, tuple)) and len(p) == 2
+        )
+    _bipolar_results = getattr(_jtms_state, "bipolar_results", None) or []
+    if isinstance(_bipolar_results, list):
+        for entry in _bipolar_results:
+            if isinstance(entry, dict):
+                _support_pairs.extend(
+                    (str(p[0]), str(p[1]))
+                    for p in entry.get("supports", []) or []
+                    if isinstance(p, (list, tuple)) and len(p) == 2
+                )
+    _support_seats: Dict[str, int] = {}
     _jtms_units = merged_population_units(_jtms_state)
     if _jtms_units:
         # #3903 — the formal lenses' one selection seam. Unarmed (the
@@ -4207,7 +4226,14 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         _jtms_arm = getattr(_jtms_state, "formal_priority_armed", "") or ""
         if _jtms_arm == FORMAL_PRIORITY_PILLARS:
             _jtms_arm = FORMAL_PRIORITY_OFF
-        _jtms_selection = formal_lens_selection(_jtms_state, _jtms_units, 10, _jtms_arm)
+        if _support_pairs:
+            _jtms_selection, _support_seats = jtms_support_selection(
+                _jtms_state, _jtms_units, 30, _support_pairs, _jtms_arm
+            )
+        else:
+            _jtms_selection = formal_lens_selection(
+                _jtms_state, _jtms_units, 10, _jtms_arm
+            )
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
         # selection index: a stratified pick reorders units, so arg_{i+1}
@@ -4301,27 +4327,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # claim it reaches.
     _trigger_causes: Dict[str, str] = {}
 
-    _support_pairs: List[Tuple[str, str]] = []
-    _raw_supports = context.get("supports", [])
-    if isinstance(_raw_supports, list):
-        _support_pairs.extend(
-            (str(p[0]), str(p[1]))
-            for p in _raw_supports
-            if isinstance(p, (list, tuple)) and len(p) == 2
-        )
-    _bipolar_results = getattr(_jtms_state, "bipolar_results", None) or []
-    if isinstance(_bipolar_results, list):
-        # Recorded supports from the bipolar pass (#3547: bipolar runs
-        # BEFORE jtms — declared in the workflow — so these exist on first
-        # runs too, as well as on re-runs and pre-supplied states) — same
-        # [source, target] pair convention.
-        for _bipolar_entry in _bipolar_results:
-            if isinstance(_bipolar_entry, dict):
-                _support_pairs.extend(
-                    (str(p[0]), str(p[1]))
-                    for p in _bipolar_entry.get("supports", []) or []
-                    if isinstance(p, (list, tuple)) and len(p) == 2
-                )
+    # The same recorded pairs selected above feed the justifications here.
     for source_uid, target_uid in _support_pairs:
         source_belief = _belief_by_uid.get(source_uid)
         target_belief = _belief_by_uid.get(target_uid)
@@ -4669,6 +4675,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # #3226 — the honest absence: claims the run recorded no source for.
         # Their beliefs are unjustified (valid=None), never cascaded False.
         "claims_without_recorded_support": _claims_without_support,
+        "support_seats": _support_seats,
         "fallacies_considered": len(_jtms_fallacy_head),
         "fallacies_total": _jtms_fallacies_total,
         # #3917 — the ranks in the phase's list of the fallacies that entered

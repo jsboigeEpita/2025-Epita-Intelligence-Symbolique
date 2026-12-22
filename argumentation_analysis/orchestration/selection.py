@@ -1293,6 +1293,62 @@ def _pillar_frame_selection(
     )
 
 
+def jtms_support_selection(
+    state: Any,
+    units: Sequence[SelectableUnit],
+    n: int,
+    supports: Sequence[Tuple[str, str]],
+    arm: str = FORMAL_PRIORITY_OFF,
+) -> Tuple[SelectionResult, Dict[str, int]]:
+    """Seat whole recorded support pairs first, then targets and baseline picks.
+
+    Unknown endpoints and self-links are reported separately from pairs lost
+    to the budget; neither is evidence of a usable support in this population.
+    """
+    baseline = formal_lens_selection(state, units, n, arm)
+    by_id = {unit.unit_id: unit for unit in units}
+    chosen: Dict[str, SelectableUnit] = {}
+    eligible: List[Tuple[str, str]] = []
+    invalid = 0
+    for source, target in dict.fromkeys(supports):
+        if source == target or source not in by_id or target not in by_id:
+            invalid += 1
+            continue
+        eligible.append((source, target))
+        missing = [uid for uid in (source, target) if uid not in chosen]
+        if len(chosen) + len(missing) <= max(0, n):
+            chosen.update((uid, by_id[uid]) for uid in missing)
+    targets = speaker_target_unit_ids(state, units)
+    for unit in list(units) + list(baseline.selected):
+        if len(chosen) >= n:
+            break
+        if unit.unit_id in targets:
+            chosen.setdefault(unit.unit_id, unit)
+    for unit in baseline.selected:
+        if len(chosen) >= n:
+            break
+        chosen.setdefault(unit.unit_id, unit)
+    selected = _selection_in_text_order(list(chosen.values()), units)
+    result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    text_length = state_text_length(state)
+    if text_length is not None:
+        covered, total, span, stretch = coverage_figure(selected, text_length)
+        result = replace(
+            result,
+            bands_covered=covered,
+            bands_total=total,
+            span=span,
+            largest_uncovered_stretch=stretch,
+        )
+    kept = sum(source in chosen and target in chosen for source, target in eligible)
+    return result, {
+        "eligible": len(eligible),
+        "kept": kept,
+        "omitted_budget": len(eligible) - kept,
+        "invalid": invalid,
+    }
+
+
 def formal_lens_selection(
     state: Any,
     units: Sequence[SelectableUnit],

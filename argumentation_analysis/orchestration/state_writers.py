@@ -941,6 +941,9 @@ def _write_jtms_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
         if not isinstance(justifications, list):
             justifications = []
         state.add_jtms_belief(str(name), valid, justifications=justifications)
+    support_seats = output.get("support_seats")
+    if isinstance(support_seats, dict):
+        state.jtms_support_seats = support_seats
     # Store retraction cascade chains (#350)
     retraction_chain = output.get("retraction_chain", [])
     if isinstance(retraction_chain, list):

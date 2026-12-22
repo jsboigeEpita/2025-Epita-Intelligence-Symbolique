@@ -1488,6 +1488,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.argument_quality_scores: Dict[str, Dict[str, Any]] = {}
         # JTMS belief network (1.4.1)
         self.jtms_beliefs: Dict[str, Dict[str, Any]] = {}
+        self.jtms_support_seats: Dict[str, int] = {}
         # JTMS retraction cascade chains (#350)
         self.jtms_retraction_chain: List[Dict[str, Any]] = []
         # #3547 — counterfactual withdrawals: what would lose its only
@@ -3529,6 +3530,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "counter_arguments": self.counter_arguments,
                     "argument_quality_scores": self.argument_quality_scores,
                     "jtms_beliefs": self.jtms_beliefs,
+                    "jtms_support_seats": self.jtms_support_seats,
                     "dung_frameworks": self.dung_frameworks,
                     "governance_decisions": self.governance_decisions,
                     "debate_transcripts": self.debate_transcripts,
