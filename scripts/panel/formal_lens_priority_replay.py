@@ -222,21 +222,43 @@ def pillar_line(label: str, state: Dict[str, Any]) -> Dict[str, Any]:
     line["claims_without_unit"] = len(missing)
     line["missing_claims"] = missing
     line["arms"] = {}
+    # Which role each seated claim plays, so the table can say whether the
+    # thesis AND at least one pillar entered the frame, not only how many
+    # units did. Roles and booleans only: never an id, never a passage.
+    roles_by_unit = {
+        unit_id: {claim["role"] for claim in claims}
+        for unit_id, claims in seats.items()
+    }
     for arm in (sel.FORMAL_PRIORITY_OFF, sel.FORMAL_PRIORITY_PILLARS):
         frame = _frame_under(label, state, arm)
         selected = set(frame["unit_ids"])
+        seated_roles = set()
+        for unit_id in set(seats) & selected:
+            seated_roles |= roles_by_unit[unit_id]
         line["arms"][arm] = {
             "claims_seated": sum(
                 len(claims) for unit_id, claims in seats.items() if unit_id in selected
             ),
             "units_seated": len(set(seats) & selected),
             "unit_ids": frame["unit_ids"],
+            "thesis_in": "thesis" in seated_roles,
+            "pillar_in": "pillar" in seated_roles,
+            "thesis_and_pillar_in": "thesis" in seated_roles
+            and "pillar" in seated_roles,
         }
         if arm == sel.FORMAL_PRIORITY_OFF:
             line["off_units_seated"] = line["arms"][arm]["units_seated"]
         else:
             line["record"] = frame["record"]
             line["pillars_units_seated"] = line["arms"][arm]["units_seated"]
+    # How many passages the seating pushed out of the frame, and whether the
+    # budget held: a seat taken is a seat lost elsewhere, and the table says
+    # so instead of letting a gain read as free.
+    off_ids = set(line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"])
+    pillars_ids = set(line["arms"][sel.FORMAL_PRIORITY_PILLARS]["unit_ids"])
+    line["pushed_out"] = len(off_ids - pillars_ids)
+    line["added"] = len(pillars_ids - off_ids)
+    line["budget_held"] = len(pillars_ids) == len(off_ids)
     recorded = recorded_ids(state, "af_family_frame")
     line["control"] = (
         OK
@@ -249,24 +271,44 @@ def pillar_line(label: str, state: Dict[str, Any]) -> Dict[str, Any]:
 
 def render_pillar_lines(lines: Sequence[Dict[str, Any]]) -> None:
     """Counts only: no unit ids or document words in the GitHub-bound table."""
-    print("doc | claims | off seated units | pillars seated units | no unit")
+    print(
+        "doc | claims | off seated units | pillars seated units | no unit | "
+        "thesis+pillar in frame (off -> pillars) | passages pushed out"
+    )
+    played = [line for line in lines if line.get("arms")]
     for line in lines:
         if not line.get("arms"):
-            print(f"{line['label']} | no population | - | - | - | {line['control']}")
+            print(
+                f"{line['label']} | no population | - | - | - | {line['control']} | - | -"
+            )
             continue
+        off_arm = line["arms"]["off"]
+        pillars_arm = line["arms"]["pillars"]
+        both = "yes" if pillars_arm["thesis_and_pillar_in"] else "no"
+        both_before = "yes" if off_arm["thesis_and_pillar_in"] else "no"
         print(
             f"{line['label']} | {line['claims_named']} | "
             f"{line['off_units_seated']} | {line['pillars_units_seated']} | "
-            f"{line['claims_without_unit']}"
+            f"{line['claims_without_unit']} | {both_before} -> {both} | "
+            f"{line['pushed_out']}"
         )
-    played = [line for line in lines if line.get("arms")]
     print(
         "TOTAL | "
         f"{sum(line['claims_named'] for line in played)} | "
         f"{sum(line['off_units_seated'] for line in played)} | "
         f"{sum(line['pillars_units_seated'] for line in played)} | "
-        f"{sum(line['claims_without_unit'] for line in played)}"
+        f"{sum(line['claims_without_unit'] for line in played)} | "
+        f"{sum(1 for line in played if line['arms']['off']['thesis_and_pillar_in'])}"
+        f" -> "
+        f"{sum(1 for line in played if line['arms']['pillars']['thesis_and_pillar_in'])} | "
+        f"{sum(line['pushed_out'] for line in played)}"
     )
+    over = [line["label"] for line in played if not line["budget_held"]]
+    if over:
+        print(f"BUDGET NOT HELD on: {', '.join(over)}")
+    failed = [line["label"] for line in lines if line.get("control") == FAILED]
+    if failed:
+        print(f"off frame != the recorded frame on: {', '.join(failed)}")
 
 
 def populations(ns: Any, units: Sequence[Any], arm: str) -> Dict[str, Any]:
