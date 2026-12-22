@@ -2043,14 +2043,13 @@ class TestBipolarSupportCycleInsight:
         assert "autorité circulaire" in prompt
 
 
-class TestBipolarArticulationPointInsight:
+class TestBipolarMultiDependentInsight:
     """#1645 PR2, #4060 — the second distinctive insight: the passage several
     others rest on. A passage that at least two distinct others directly
-    support is NAMED ('point d'articulation') with its number and its
-    dependents' text, never recopied as innocuous pairs. The sole-support
-    claim is no longer told: the recorded ``articulation_points`` stay
-    readable for old cycles but the reader computes the multi-dependent unit
-    from ``supports``.
+    support is NAMED with its number and its dependents' text, never recopied
+    as innocuous pairs. The sole-support claim is no longer told: the recorded
+    ``articulation_points`` stay readable for old cycles but the reader
+    computes the multi-dependent unit from ``supports``.
     """
 
     def test_multi_dependent_passage_is_named_not_recopied(self) -> None:
@@ -2060,7 +2059,7 @@ class TestBipolarArticulationPointInsight:
         (finding,) = build_act3_evidence(
             _bipolar_state([["shared_backer", "dep_a"], ["shared_backer", "dep_b"]])
         ).structured_findings
-        assert "point d'articulation" in finding.statement
+        assert "point d'articulation" not in finding.statement
         assert "shared_backer" in finding.statement
         assert "dep_a" in finding.statement
         assert "dep_b" in finding.statement
@@ -2084,11 +2083,12 @@ class TestBipolarArticulationPointInsight:
             )
         ).structured_findings
         assert "point d'articulation" not in finding.statement
+        assert "s'appuient sur ce passage" not in finding.statement
         assert "« sole_backer » appuie « dependent_a »" in finding.statement
         for exclusive in ("seul appui", "perdre tout soutien", "s'effondrer"):
             assert exclusive not in finding.statement
 
-    def test_articulation_takes_priority_over_acyclic_recopy(self) -> None:
+    def test_multi_dependent_takes_priority_over_acyclic_recopy(self) -> None:
         """A multi-dependent passage sitting alongside ordinary supports IS
         the finding — the descriptive recopy must not dilute the named figure.
         """
@@ -2098,11 +2098,11 @@ class TestBipolarArticulationPointInsight:
             ["prop_gamma", "prop_concl"],
         ]
         (finding,) = build_act3_evidence(_bipolar_state(supports)).structured_findings
-        assert "point d'articulation" in finding.statement
+        assert "2 arguments s'appuient sur ce passage" in finding.statement
         # The ordinary acyclic pair is dropped when the figure is named.
         assert "prop_concl" not in finding.statement
 
-    def test_cycle_takes_priority_over_articulation(self) -> None:
+    def test_cycle_takes_priority_over_multi_dependent(self) -> None:
         """Priority order: cycle > multi-dependent passage > recopy. When both
         a cycle and a multi-dependent passage are present, the cycle wins and
         is the sole finding.
@@ -2119,30 +2119,30 @@ class TestBipolarArticulationPointInsight:
             )
         ).structured_findings
         assert "autorité circulaire" in finding.statement
-        # The articulation wording does not co-occur with the cycle.
-        assert "point d'articulation" not in finding.statement
+        # The multi-dependent wording does not co-occur with the cycle.
+        assert "s'appuient sur ce passage" not in finding.statement
 
-    def test_no_articulation_falls_back_to_recopy(self) -> None:
+    def test_no_multi_dependent_falls_back_to_recopy(self) -> None:
         """Backward-compat: without a multi-dependent passage the reader
-        recopies pairs. The articulation path is strictly additive.
+        recopies pairs. The multi-dependent path is strictly additive.
         """
         (finding,) = build_act3_evidence(
             _bipolar_state([["prop_alpha", "prop_beta"]])
         ).structured_findings
         assert " appuie " in finding.statement
-        assert "point d'articulation" not in finding.statement
+        assert "s'appuient sur ce passage" not in finding.statement
 
-    def test_shared_backer_is_not_a_multi_dependent_point(self) -> None:
+    def test_shared_backer_is_not_a_multi_dependent_passage(self) -> None:
         """Anti-over-detection: each backer supports only one distinct
         target, so neither is a multi-dependent passage. The reader recopies,
         never fabricates a named figure that does not hold (fail-loud #1019).
         """
         supports = [["backer_one", "shared_target"], ["backer_two", "shared_target"]]
         (finding,) = build_act3_evidence(_bipolar_state(supports)).structured_findings
-        assert "point d'articulation" not in finding.statement
+        assert "s'appuient sur ce passage" not in finding.statement
         assert " appuie " in finding.statement
 
-    def test_multi_dependent_articulation_names_the_count(self) -> None:
+    def test_multi_dependent_passage_names_the_count(self) -> None:
         """A passage several arguments rest on names the dependent count, so
         the structural weight ('how much rests on it') reaches the reader.
         """
@@ -2151,10 +2151,10 @@ class TestBipolarArticulationPointInsight:
                 [["shared_backer", "dep_a"], ["shared_backer", "dep_b"]],
             )
         ).structured_findings
-        assert "point d'articulation" in finding.statement
         assert "2 arguments s'appuient sur ce passage" in finding.statement
+        assert "point d'articulation" not in finding.statement
 
-    def test_articulation_reaches_the_act3_prompt(self) -> None:
+    def test_multi_dependent_reaches_the_act3_prompt(self) -> None:
         """DoD item 3: the insight must reach a reader that states it in the
         prose — not only the appendix.
         """
@@ -2163,11 +2163,10 @@ class TestBipolarArticulationPointInsight:
                 _bipolar_state([["shared_backer", "dep_a"], ["shared_backer", "dep_b"]])
             )
         )
-        assert "point d'articulation" in prompt
         assert "2 arguments s'appuient sur ce passage" in prompt
+        assert "point d'articulation" not in prompt
 
 
-# ---------------------------------------------------------------------------
 # #1667 axes 3/5 — ABA / SETAF / pondéré : the presence channel for the three
 # axes whose container is the ``dung_frameworks[*].formalism_specific`` sidecar
 # (there is no first-level ``aba_results`` / ``setaf_results`` /

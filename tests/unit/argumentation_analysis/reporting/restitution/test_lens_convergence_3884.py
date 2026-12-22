@@ -517,6 +517,40 @@ def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
     assert [item.unit_id for item in evidence.lens_convergences] == ["arg_1"]
 
 
+def test_the_bipolar_reading_agrees_in_number(lc: Any) -> None:
+    """#4060 — singular one, plural several, and the documented no-other case."""
+    convergence = lc.NamedConvergence(
+        unit_id="arg_1", signals=(), load_bearing=True, fragile=False, figure=""
+    )
+
+    def reading(related: tuple[str, ...]) -> str:
+        signal = lc.LensSignal(
+            lens=lc.LENS_BIPOLAR,
+            roles=(lc.ROLE_PORTEUR,),
+            detail="",
+            related=related,
+        )
+        return lc._reading(convergence, signal, name_kind=False)
+
+    assert (
+        reading(("arg_2",)) == "voit un passage sur lequel s'appuie un autre argument"
+    )
+    assert (
+        reading(("arg_2", "arg_3"))
+        == "voit un passage sur lequel s'appuient 2 autres arguments"
+    )
+    assert reading(()) == "voit un passage sur lequel d'autres arguments s'appuient"
+
+
+def test_the_bipolar_signal_detail_gives_the_count(lc: Any) -> None:
+    state = _state(**_bipolar())
+    signal = next(
+        s for s in lc.lens_signals(state)["arg_1"] if s.lens == lc.LENS_BIPOLAR
+    )
+    assert signal.detail == "2 arguments s'appuient sur ce passage"
+    assert "point d'articulation" not in signal.detail
+
+
 def test_the_sentence_alone_passes_the_reading_guards(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
     convergence = lc.resolve_convergences(

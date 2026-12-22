@@ -63,9 +63,9 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
     assert result.returncode == 0, result.stderr[-800:]
     jtms = _row(result.stdout, JTMS)
     mobile = _row(result.stdout, "3.1.5_Interface_Mobile")
-    # #4060 — the JTMS counterfactual builder emits no reader sentence: the
-    # fields are still filled and the act is still named, but the prompt
-    # column says the project has no Act III projector.
+    # #4060 — JTMS emits no Act III reader sentence: the fields are still
+    # filled and the act is still named, but the prompt column says the
+    # project has no Act III projector.
     assert jtms.count("1 of 2") == 2  # filled, named
     assert "| 1 of 2 | no Act III projector | 1 of 2 |" in jtms
     assert "n/a (channel)" in mobile
@@ -122,8 +122,8 @@ def test_synthetic_cycle_counts_filled_named_and_channels(tmp_path):
 # vocabulary ("verification_naive", the framework label; "clarte", one of the
 # nine virtue names of the quality axis).
 _PROJECTOR_FIXTURES = [
-    # #4060 — 1.4.1-JTMS has no Act III projector: its counterfactual builder
-    # returns nothing. Its recorded fields still count in the filled column.
+    # #4060 — 1.4.1-JTMS has no Act III projector: its counterfactual finding
+    # is gone. Its recorded fields still count in the filled column.
     (
         "1_2_7_argumentation_dialogique",
         {
@@ -184,7 +184,7 @@ def test_every_ported_projector_is_measured_through_the_real_prompt(tmp_path):
         assert cells[1:3] == ["1 of 7", "1 of 7"], (project, cells)
     # Projects with no Act III projector say so: a 0 there would be a number
     # the instrument cannot turn non-zero, whatever the state holds. JTMS
-    # joined them in #4060: its counterfactual reader sentence is gone.
+    # joined them in #4060: it has no Act III reader sentence.
     for project in (JTMS, "2.3.6_local_llm", "Arg_Semantic_Index"):
         cells = _cells(result.stdout, project)
         assert cells[1] == "0 of 7", cells

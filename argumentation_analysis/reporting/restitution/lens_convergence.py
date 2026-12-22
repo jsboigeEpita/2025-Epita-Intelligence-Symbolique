@@ -404,8 +404,7 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                     lens=LENS_BIPOLAR,
                     roles=(ROLE_PORTEUR,),
                     detail=(
-                        "point d'articulation : "
-                        + accord(
+                        accord(
                             len(dependents),
                             "argument s'appuie",
                             "arguments s'appuient",
@@ -944,20 +943,14 @@ def _reading(
     if signal.lens == LENS_BIPOLAR:
         if ROLE_PORTEUR not in signal.roles:
             return "voit un appui circulaire, ce passage étant soutenu par ce qu'il soutient"
+        if len(others) == 1:
+            return "voit un passage sur lequel s'appuie un autre argument"
         if others:
-            return "voit un point d'articulation sur lequel s'appuient " + (
-                "un autre argument"
-                if len(others) == 1
-                else f"{len(others)} autres arguments"
+            return (
+                f"voit un passage sur lequel s'appuient {len(others)} autres arguments"
             )
-        return "voit un point d'articulation, sans qu'aucun autre argument identifié ne s'y appuie"
+        return "voit un passage sur lequel d'autres arguments s'appuient"
     if signal.lens == LENS_JTMS:
-        if others:
-            return "voit une croyance retirée qui touche " + (
-                "un autre argument"
-                if len(others) == 1
-                else f"{len(others)} autres arguments"
-            )
         return "voit une croyance retirée sur ce passage"
     if signal.lens == LENS_ASPIC:
         return (

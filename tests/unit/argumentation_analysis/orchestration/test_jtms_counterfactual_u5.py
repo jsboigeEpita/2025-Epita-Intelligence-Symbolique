@@ -30,20 +30,14 @@ Chain under witness:
 - positive control: a fallacy on arg_2 still produces today's chain entry;
 - no side effect: ``JTMS.copy()`` mutations leave the original's labels,
   chain and trace untouched, and the counterfactual adds no chain entry;
-- render (#4060): ``build_act3_evidence`` carries no ``belief_maintenance``
-  finding and the Act III prompt states no exclusive wording — the recorded
-  field stays readable and the producer's outputs (texts, ``rest_stands``)
-  stay in the state.
+- state (#4060): the recorded withdrawals stay readable and produce no
+  ``belief_maintenance`` finding; the producer's outputs (texts,
+  ``rest_stands``) stay in the state.
 """
 
 from __future__ import annotations
 
-import types
-
 from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
-from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-    build_act3_evidence,
-)
 from argumentation_analysis.services.jtms.jtms_core import JTMS
 
 A_TEXT = "The survey shows residents want the market moved"
@@ -58,31 +52,6 @@ UNITS = [
     ("arg_4", D_TEXT),
 ]
 SUPPORTS = [["arg_1", "arg_2"], ["arg_2", "arg_3"]]
-
-# The persona players (render class): one whose quote sits on A's ground,
-# one whose quote sits elsewhere.
-GROUNDED_PLAYER = {
-    "name": "la marchande Ova",
-    "role": "commerçante",
-    "stance": "for",
-    "quote": A_TEXT[:40],
-    "offset": 10,
-    "basis": "text",
-}
-DISTANT_PLAYER = {
-    "name": "l'éclairagiste Lum",
-    "role": "technicien",
-    "stance": "against",
-    "quote": D_TEXT[:40],
-    "offset": 900,
-    "basis": "text",
-}
-PROVENANCE = {
-    "arg_1": {"producer": "llm_extract", "offset": 10, "source_quote": A_TEXT},
-    "arg_2": {"producer": "llm_extract", "offset": 300, "source_quote": B_TEXT[:30]},
-    "arg_3": {"producer": "llm_extract", "offset": 500, "source_quote": C_TEXT[:30]},
-    "arg_4": {"producer": "llm_extract", "offset": 900, "source_quote": D_TEXT},
-}
 
 
 def _belief_name(uid: str) -> str:
@@ -338,31 +307,16 @@ class TestTheFallacyRegime:
                 assert fall["unit_id"] is not None, entry
         assert result["counterfactual_premises_tested"] == 1  # arg_1 only
 
-    async def test_bookkeeping_never_reaches_the_render(self) -> None:
-        """Through the real act3 projector: the recorded withdrawals produce
-        no belief_maintenance finding at all (#4060), so the machinery's
-        names never ride a reader sentence."""
-        result = await _invoke_jtms("texte synthetique", _context(fallacy_on="arg_2"))
-        state = types.SimpleNamespace(
-            jtms_counterfactual_withdrawals=result["counterfactual_withdrawals"],
-            strategic_read={"players": []},
-            argument_provenance={},
-        )
-        evidence = build_act3_evidence(state)
-        assert not any(
-            f.capability == "belief_maintenance" for f in evidence.structured_findings
-        )
 
-
-class TestTheRestHoldsClause:
-    """#3570 minor — « le reste tient » is a claim, made only when a rest
-    exists: on a 2-belief A→B network the falls take everything else, and
-    the sentence must not claim an empty rest.
+class TestTheRestStandsFlag:
+    """#3570 minor — the producer records ``rest_stands``: false when nothing
+    else survives the withdrawal, true when an independent premise remains.
+    The flag stays in the recorded state (#4060).
     """
 
     TWO_UNITS = [("arg_1", A_TEXT), ("arg_2", B_TEXT)]
 
-    async def test_the_clause_is_not_claimed_when_nothing_else_stands(self) -> None:
+    async def test_the_flag_is_false_when_nothing_else_stands(self) -> None:
         result = await _invoke_jtms(
             "texte synthetique",
             _context(supports=[["arg_1", "arg_2"]], units=list(self.TWO_UNITS)),
@@ -370,24 +324,11 @@ class TestTheRestHoldsClause:
         entry = _premise_entry(result, "arg_1")
         assert entry is not None, result.get("counterfactual_withdrawals")
         assert _fall_names(entry) == {_belief_name("arg_2")}
-        # The producer records that no unit belief survives the withdrawal…
         assert entry["rest_stands"] is False, entry
-        # …and the render no longer states the withdrawal at all (#4060):
-        # no belief_maintenance finding is produced from the recorded field.
-        state = types.SimpleNamespace(
-            jtms_counterfactual_withdrawals=result["counterfactual_withdrawals"],
-            strategic_read={"players": []},
-            argument_provenance={},
-        )
-        evidence = build_act3_evidence(state)
-        assert not any(
-            f.capability == "belief_maintenance" for f in evidence.structured_findings
-        )
 
-    async def test_the_clause_stands_when_a_rest_exists(self) -> None:
-        """The 4-unit fixture: D stands alone, so arg_1's entry keeps the
-        clause (the pre-existing render test guards the sentence; this one
-        guards the producer's flag)."""
+    async def test_the_flag_is_true_when_a_rest_exists(self) -> None:
+        """The 4-unit fixture: D stands alone, so arg_1's entry records that
+        a rest remains."""
         result = await _invoke_jtms("texte synthetique", _context())
         entry = _premise_entry(result, "arg_1")
         assert entry is not None
@@ -462,171 +403,3 @@ class TestCopyPrimitive:
         assert {n: b.valid for n, b in copy.beliefs.items()} == {
             n: b.valid for n, b in net.beliefs.items()
         }
-
-
-class TestTheRender:
-    """#4060 — Acte III no longer states a sentence from the withdrawals.
-
-    The recorded field stays readable for the recorded cycles; the builder
-    returns nothing and the prompt states no exclusive claim.
-    """
-
-    def _state(
-        self,
-        withdrawals: list | None = None,
-        players: list | None = None,
-        provenance: dict | None = None,
-    ) -> types.SimpleNamespace:
-        if withdrawals is None:
-            withdrawals = [
-                {
-                    "premise": _belief_name("arg_1"),
-                    "premise_unit_id": "arg_1",
-                    "text": A_TEXT,
-                    "falls": [
-                        {
-                            "name": _belief_name("arg_2"),
-                            "unit_id": "arg_2",
-                            "text": B_TEXT,
-                        },
-                        {
-                            "name": _belief_name("arg_3"),
-                            "unit_id": "arg_3",
-                            "text": C_TEXT,
-                        },
-                    ],
-                }
-            ]
-        return types.SimpleNamespace(
-            jtms_counterfactual_withdrawals=withdrawals,
-            strategic_read={"players": players or []},
-            argument_provenance=dict(
-                provenance if provenance is not None else PROVENANCE
-            ),
-        )
-
-    def _finding(self, state: types.SimpleNamespace) -> list:
-        evidence = build_act3_evidence(state)
-        return [
-            finding
-            for finding in evidence.structured_findings
-            if finding.capability == "belief_maintenance"
-        ]
-
-    def test_the_recorded_withdrawals_stay_readable_and_render_nothing(self):
-        state = self._state()
-        assert state.jtms_counterfactual_withdrawals
-        assert self._finding(state) == []
-
-    def test_the_prompt_states_no_exclusive_wording(self):
-        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-            build_act3_prompt,
-        )
-
-        state = self._state(players=[DISTANT_PLAYER, GROUNDED_PLAYER])
-        prompt = build_act3_prompt(build_act3_evidence(state))
-        for phrase in (
-            "seul appui",
-            "seule justification",
-            "perdre tout soutien",
-            "le reste tient",
-            "repose sur cet appui",
-        ):
-            assert phrase not in prompt, phrase
-        for text in (A_TEXT, B_TEXT, C_TEXT):
-            assert text[:60] not in prompt, text
-
-    def test_no_withdrawal_is_honest_absence(self):
-        """Nothing falls -> no finding; and even a recorded withdrawal now
-        yields no sentence (#4060)."""
-        assert self._finding(self._state(withdrawals=[])) == []
-        assert self._finding(types.SimpleNamespace()) == []
-
-    def test_a_fall_without_text_is_skipped(self):
-        withdrawals = [
-            {
-                "premise": _belief_name("arg_1"),
-                "premise_unit_id": "arg_1",
-                "text": A_TEXT,
-                "falls": [{"name": _belief_name("arg_2"), "unit_id": "arg_2"}],
-            }
-        ]
-        assert self._finding(self._state(withdrawals=withdrawals)) == []
-
-
-class TestTheEntriesStayInStateWithoutAReaderSentence:
-    """#4060 — the measured 3- and 4-withdrawal states stay recorded in the
-    state; the reader no longer states a withdrawal sentence, capped or not.
-    """
-
-    # Disjoint premise/fall pairs (the falls of one entry are never the
-    # premises of another, so a truncated entry removes BOTH its texts).
-    E_TEXT = "The council's traffic study names the market's peak hours"
-    F_TEXT = "So the square will need wider service roads"
-    G_TEXT = "The bus line already stops two streets away"
-    H_TEXT = "So delivery vans will keep using the back lane"
-
-    @classmethod
-    def _entry(cls, i: int, premise_text: str, fall_text: str):
-        return {
-            "premise": f"arg_9{i}:synthetic",
-            "premise_unit_id": f"arg_9{i}",
-            "text": premise_text,
-            "falls": [
-                {
-                    "name": f"arg_9{i}f:synthetic",
-                    "unit_id": f"arg_9{i}f",
-                    "text": fall_text,
-                }
-            ],
-        }
-
-    @classmethod
-    def _withdrawals(cls, n: int) -> list:
-        pairs = [
-            (A_TEXT, B_TEXT),
-            (C_TEXT, D_TEXT),
-            (cls.E_TEXT, cls.F_TEXT),
-            (cls.G_TEXT, cls.H_TEXT),
-        ]
-        return [cls._entry(i, p, f) for i, (p, f) in enumerate(pairs[:n])]
-
-    @classmethod
-    def _state(cls, withdrawals: list) -> types.SimpleNamespace:
-        return types.SimpleNamespace(
-            jtms_counterfactual_withdrawals=withdrawals,
-            strategic_read={"players": []},
-            argument_provenance=dict(PROVENANCE),
-        )
-
-    @classmethod
-    def _findings(cls, n: int) -> list:
-        evidence = build_act3_evidence(cls._state(cls._withdrawals(n)))
-        return [
-            f
-            for f in evidence.structured_findings
-            if f.capability == "belief_maintenance"
-        ]
-
-    def test_three_entries_stay_in_state_and_render_nothing(self):
-        state = self._state(self._withdrawals(3))
-        assert len(state.jtms_counterfactual_withdrawals) == 3
-        assert self._findings(3) == []
-
-    def test_the_prompt_carries_no_exclusive_claim_or_withdrawal_text(self):
-        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-            build_act3_prompt,
-        )
-
-        prompt = build_act3_prompt(
-            build_act3_evidence(self._state(self._withdrawals(3)))
-        )
-        for text in (A_TEXT, C_TEXT, self.E_TEXT):
-            assert text[:60] not in prompt, text
-        for phrase in ("seule justification", "le reste tient"):
-            assert phrase not in prompt, phrase
-
-    def test_four_entries_stay_in_state_without_truncation(self):
-        state = self._state(self._withdrawals(4))
-        assert len(state.jtms_counterfactual_withdrawals) == 4
-        assert self._findings(4) == []

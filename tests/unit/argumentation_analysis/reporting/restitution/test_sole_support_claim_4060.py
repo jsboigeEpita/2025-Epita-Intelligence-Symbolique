@@ -24,9 +24,6 @@ from types import SimpleNamespace
 from typing import Any, Dict, List
 
 from argumentation_analysis.reporting.restitution import lens_convergence as lc
-from argumentation_analysis.reporting.restitution import (
-    act3_conclusion_plugin as act3_mod,
-)
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     build_act1_evidence,
     build_act1_prompt,
@@ -54,6 +51,8 @@ EXCLUSIVE_PATTERNS = (
     r"(?:dont\s+)?(?:un autre argument|le passage lui-même|\d+ autres arguments)"
     r"\s+dépend(?:ent)?",
     r"ils\s+en\s+dépendent",
+    r"point\s+d'articulation",
+    r"le\s+cas\s+de\s+[^,.;:!?()]{1,80}?\s+(?:dépend(?:ent)?|repose(?:nt)?)\b",
 )
 EXCLUSIVE_RE = re.compile("|".join(EXCLUSIVE_PATTERNS))
 
@@ -212,12 +211,11 @@ def test_a_single_recorded_support_states_no_exclusive_claim() -> None:
     assert PASSAGE in bipolar.statement and CLAIM in bipolar.statement
     assert "arg_1" not in bipolar.statement and "arg_2" not in bipolar.statement
 
-    # The recorded state fields stay readable; the builder returns nothing.
+    # The recorded state fields stay readable; no reader sentence is produced.
     assert state.bipolar_results[0]["articulation_points"] == [
         {"node": "arg_1", "dependents": ["arg_2"]}
     ]
     assert state.jtms_counterfactual_withdrawals
-    assert act3_mod._jtms_counterfactual_finding(state) is None
 
     # No lens signal on the passage for one support: the bipolar lens needs
     # at least two dependents, and the JTMS withdrawals reader is gone.
@@ -279,7 +277,7 @@ def test_a_passage_three_others_rest_on_is_named_with_its_number() -> None:
     assert HUB_TEXT in statement
     for text in DEP_TEXTS:
         assert text in statement, text
-    assert "point d'articulation" in statement
+    assert "point d'articulation" not in statement
     assert not EXCLUSIVE_RE.search(statement.lower()), statement
     prompt = build_act3_prompt(evidence)
     assert "3 arguments s'appuient sur ce passage" in prompt
@@ -329,7 +327,7 @@ def test_most_relied_on_passage_comes_first_and_the_cap_holds() -> None:
     assert "3 arguments s'appuient sur ce passage" in statement
     assert "2 arguments s'appuient sur ce passage" in statement
     assert "Passage sept" not in statement
-    assert statement.count("point d'articulation") == 2
+    assert statement.count("sur ce passage") == 2
 
 
 # --- the census over finding builders and act prompts -----------------------
@@ -349,7 +347,11 @@ def _normalize(text: str) -> str:
 
 
 def _string_literals(source: str) -> List[tuple[str, str]]:
-    """Every string literal outside docstrings: (holder, text)."""
+    """Every string literal outside docstrings: (holder, text).
+
+    An f-string is read as its constant parts joined, so a phrase split by a
+    placeholder is still one readable literal for the census.
+    """
     tree = ast.parse(source)
     doc_ids = set()
     for node in ast.walk(tree):
@@ -370,6 +372,13 @@ def _string_literals(source: str) -> List[tuple[str, str]]:
                 out.extend(holders(child, prefix + child.name + ":"))
             elif isinstance(child, ast.ClassDef):
                 out.extend(holders(child, prefix + child.name + ":"))
+            elif isinstance(child, ast.JoinedStr):
+                joined = " ".join(
+                    part.value
+                    for part in child.values
+                    if isinstance(part, ast.Constant) and isinstance(part.value, str)
+                )
+                out.append((prefix or "<module>", joined))
             elif isinstance(child, ast.Constant) and isinstance(child.value, str):
                 if id(child) not in doc_ids:
                     out.append((prefix or "<module>", child.value))
@@ -397,13 +406,18 @@ def test_the_census_patterns_catch_the_old_exclusive_sentence() -> None:
         "voit un point d'articulation, dont un autre argument dépend",
         "1 argument(s) s'appuient sur ce passage ; ils en dépendent",
         "is the only support of B",
+        "point d'articulation dont le cas de la conseillère Ada dépend",
+        "le cas de la conseillère Ada repose sur ce passage",
     ):
         assert EXCLUSIVE_RE.search(_normalize(old)), old
-    assert not EXCLUSIVE_RE.search(
-        _normalize(
-            "« A » : 3 arguments s'appuient sur ce passage (« B », « C », « D »)"
-        )
-    )
+    for current in (
+        "« A » : 3 arguments s'appuient sur ce passage (« B », « C », « D »)",
+        "« A » : 2 arguments s'appuient sur ce passage (« B », « C »), "
+        "dans le cas de la conseillère Ada",
+        "voit un passage sur lequel s'appuie un autre argument",
+        "voit un passage sur lequel s'appuient 3 autres arguments",
+    ):
+        assert not EXCLUSIVE_RE.search(_normalize(current)), current
 
 
 def test_no_finding_builder_or_act_prompt_states_exclusive_wording() -> None:

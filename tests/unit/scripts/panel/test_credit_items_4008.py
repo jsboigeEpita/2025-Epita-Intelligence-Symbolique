@@ -189,7 +189,9 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
         "le cadre ASPIC+ qualifie des attaques",
     ),
     PrintedFinding(
-        "bipolar_argumentation", "_articulation_phrase", "point d'articulation"
+        "bipolar_argumentation",
+        "_multi_dependent_phrase",
+        "s'appuient sur ce passage",
     ),
     # — the lens's statement stems read the finding (#4010) —
     PrintedFinding(
@@ -198,7 +200,7 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
         "sans ancrage externe (autorité circulaire)",
     ),
     # #4060 — belief_maintenance has no printed finding any more: the JTMS
-    # counterfactual builder returns None; its old stem stays for old cycles.
+    # counterfactual finding is gone; its old stem stays for old cycles.
     PrintedFinding(
         "aspic_plus_reasoning",
         "_aspic_finding",
@@ -581,6 +583,16 @@ def test_a_credit_on_the_statement_is_credited_to_its_lens(tmp_path: Path, lens:
     assert block["unnamed_by_code"] == {}
     assert block["lenses"][lens]["credited_docs"] == 1
     assert block["lenses"][lens]["credited_passes"] == 3
+
+
+def test_the_new_bipolar_support_stems_are_printed_and_read():
+    """#4060 — the reader's support-count sentence is named by the ledger's
+    bipolar stems, singular and plural; the old stems stay for old cycles."""
+    lens = next(l for l in ci.LENSES if l.name == "bipolar")
+    assert "s'appuient sur ce passage" in lens.stems
+    assert "s'appuie sur ce passage" in lens.stems
+    assert "bipolar" in ci.lenses_named("2 arguments s'appuient sur ce passage")
+    assert "bipolar" in ci.lenses_named("1 argument s'appuie sur ce passage")
 
 
 def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
