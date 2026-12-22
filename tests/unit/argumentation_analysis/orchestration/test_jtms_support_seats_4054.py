@@ -52,6 +52,8 @@ async def test_real_jtms_records_support_seating(monkeypatch):
     _write_jtms_to_state(result, state, {})
     assert state.get_state_snapshot()["jtms_support_seats"]["kept"] == 1
     assert state.get_state_snapshot(summarize=True)["jtms_support_seats"]["kept"] == 1
+    assert "1 de 1 supports enregistrés retenus" in state.analysis_trace[-1]["summary"]
+    assert "0 faute de place" in state.analysis_trace[-1]["summary"]
 
 
 async def test_invalid_support_does_not_expand_budget(monkeypatch):

@@ -4851,6 +4851,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             f"{_jtms_result['counter_arguments_considered']} de {_jtms_result['counter_arguments_total']} contre-arguments",
             f"{_jtms_result['claims_in_network']} de {_jtms_result['claims_total']} claims",
         ]
+        if _support_seats:
+            _disclosures.append(
+                f"{_support_seats['kept']} de {_support_seats['eligible']} "
+                f"supports enregistrés retenus ({_support_seats['omitted_budget']} "
+                f"faute de place ; {_support_seats['invalid']} invalides)"
+            )
         if claim_beliefs:
             # #3226 — the absence is part of the measurement: claims with no
             # recorded relation stay unjustified, the render says so.
