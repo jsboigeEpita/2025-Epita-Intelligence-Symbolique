@@ -88,6 +88,11 @@ def carrying_fallacies_from_env(
     return parse_carrying_fallacies_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
+def carrying_fallacies_state_value(arm: str) -> str:
+    """The arm as the state names it: ``""`` is the control."""
+    return "" if arm == CARRYING_FALLACIES_OFF else arm
+
+
 def carrying_fallacies_armed(state: Any) -> bool:
     """Read the arm the setup recorded on the state, never an environment pin."""
     return (

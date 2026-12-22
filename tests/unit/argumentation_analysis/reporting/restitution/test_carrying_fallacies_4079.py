@@ -202,8 +202,33 @@ def test_the_pipeline_resolver_reads_the_context_then_the_environment(monkeypatc
         _resolve_carrying_fallacies({})
 
     state = UnifiedAnalysisState("synthetic text")
+    assert "carrying_fallacies_armed" not in state.get_state_snapshot(summarize=True)
     state.carrying_fallacies_armed = "on"
     assert state.get_state_snapshot(summarize=True)["carrying_fallacies_armed"] == "on"
+
+
+@pytest.mark.parametrize("arm, recorded", [("on", "on"), ("off", ""), (None, "")])
+async def test_a_run_records_the_arm_it_was_set_to(monkeypatch, arm, recorded):
+    """An empty registry: no phase reaches a model, the wiring alone runs."""
+    from argumentation_analysis.core.capability_registry import CapabilityRegistry
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        run_unified_analysis,
+    )
+
+    if arm is None:
+        monkeypatch.delenv(cf.CARRYING_FALLACIES_ENV_VAR, raising=False)
+    else:
+        monkeypatch.setenv(cf.CARRYING_FALLACIES_ENV_VAR, arm)
+    state = UnifiedAnalysisState("synthetic text")
+    await run_unified_analysis(
+        "synthetic text",
+        workflow_name="spectacular",
+        registry=CapabilityRegistry(),
+        state=state,
+    )
+    assert state.carrying_fallacies_armed == recorded
+    assert cf.carrying_fallacies_armed(state) is (arm == "on")
 
 
 def _main_prompt_state() -> SimpleNamespace:

@@ -1647,7 +1647,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4079 — the arm that hands Acts II and III the central claims stated
         # by the speaker's flagged passages. Resolved once at pipeline setup
         # and read here by the act evidence builders, never from the environment.
-        self.carrying_fallacies_armed: str = "off"
+        # ``""`` is the control, as for the arms above.
+        self.carrying_fallacies_armed: str = ""
         # #4090 — the arm that tells Acts II and III where in the document
         # each argument sits. Same rule: resolved once at pipeline setup.
         self.text_place_armed: str = "off"
@@ -3528,10 +3529,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
-                    # #4079 — the act arm, named so a state without the field
-                    # cannot be mistaken for an armed run.
-                    "carrying_fallacies_armed": str(
-                        self.carrying_fallacies_armed or "off"
+                    # #4079 — same rule as the occurrence arm: named only when
+                    # the run was set to it.
+                    **(
+                        {"carrying_fallacies_armed": self.carrying_fallacies_armed}
+                        if self.carrying_fallacies_armed
+                        else {}
                     ),
                     # #4090 — same reason.
                     "text_place_armed": str(self.text_place_armed or "off"),
