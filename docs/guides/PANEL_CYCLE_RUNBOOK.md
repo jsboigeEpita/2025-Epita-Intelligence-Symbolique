@@ -357,7 +357,14 @@ wrote down, not something the cycle can prove.
   condition 2 or its counter. A family with fewer than two pass directories on
   either side is refused. Reproduce with `python scripts/panel/severe_rate.py
   --results-root <results> --before <tag> --after <tag> --judge <family>`;
-  repeat `--judge` for each family.
+  repeat `--judge` for each family. Surplus counts all S1–S5 items, not just
+  the S1–S3 that determine the state. The output names unpaired documents,
+  per-document pass coverage and recorded degraded or truncated arms; these
+  rows remain included to reproduce the historical tables. A partial pairing
+  or degraded arm limits the interpretation. The reader does not itself verify
+  provenance or independence: consult condition 2 and the recorded pass metadata.
+  More than 20 paired documents is refused rather than enumerating an unbounded
+  exact test.
   For c27b versus c28, say “fewer severe losses” only if both l6 and the
   second family decrease and at least one paired test has p ≤ 0.05; otherwise
   say “no measured change”. This rule was written before c28.

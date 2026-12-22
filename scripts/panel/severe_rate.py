@@ -11,11 +11,12 @@ from statistics import mean
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 Counts = Tuple[int, int]
+NON_ROW_FILES = frozenset({"META.json", "attempts-state.json"})
 
 
 def read_passes(
     root: Path, tag: str, family: str
-) -> Tuple[int, int, int, Dict[str, List[Counts]]]:
+) -> Tuple[int, int, int, Dict[str, List[Counts]], Dict[str, int]]:
     """Return pass count, readable/unreadable rows, and counts per document."""
     prefix = f"judge_panel_3375_{tag}_{family}_p"
     dirs = sorted(
@@ -25,9 +26,10 @@ def read_passes(
     )
     docs: Dict[str, List[Counts]] = defaultdict(list)
     valid = invalid = 0
+    limitations = {"pipeline_degraded": 0, "zeroshot_truncated": 0}
     for directory in dirs:
         for path in sorted(directory.glob("*.json")):
-            if path.name == "META.json":
+            if path.name in NON_ROW_FILES:
                 continue
             try:
                 row: Any = json.loads(path.read_text(encoding="utf-8"))
@@ -75,10 +77,12 @@ def read_passes(
                     item.get("code") in {"S1", "S2", "S3", "S4", "S5"} for item in items
                 )
                 docs[doc].append((loss, surplus))
+                for key in limitations:
+                    limitations[key] += int(bool(row.get(key)))
                 valid += 1
             except (OSError, ValueError, KeyError, TypeError):
                 invalid += 1
-    return len(dirs), valid, invalid, dict(docs)
+    return len(dirs), valid, invalid, dict(docs), limitations
 
 
 def sign_flip(differences: Sequence[float]) -> float:
@@ -104,6 +108,8 @@ def compare(root: Path, old: str, new: str, family: str) -> Dict[str, Any]:
         "after_valid": after[1],
         "before_unreadable": before[2],
         "after_unreadable": after[2],
+        "before_limitations": before[4],
+        "after_limitations": after[4],
     }
     for label, reading in (("before", before), ("after", after)):
         documents = reading[3]
@@ -124,7 +130,19 @@ def compare(root: Path, old: str, new: str, family: str) -> Dict[str, Any]:
     if not paired:
         result["refused"] = "no paired readable documents"
         return result
+    if len(paired) > 20:
+        result["refused"] = (
+            "more than 20 paired documents: exact test exceeds its bound"
+        )
+        return result
     result["paired_documents"] = len(paired)
+    for label, reading in (("before", before), ("after", after)):
+        counts = [len(reading[3][doc]) for doc in paired]
+        result[f"{label}_paired_coverage"] = {
+            "min": min(counts),
+            "max": max(counts),
+            "documents_with_one_record": sum(count == 1 for count in counts),
+        }
     result["unpaired_before"] = len(before[3].keys() - after[3].keys())
     result["unpaired_after"] = len(after[3].keys() - before[3].keys())
     for index, name in enumerate(("severe", "surplus")):
