@@ -7031,6 +7031,13 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # ``context`` lets _record_structured_arg_status label the axis "evaluated".
     # #3014: the translator reads TEXTS (LLM-facing inventory); the returned
     # pairs translate back to node ids below, exactly.
+    # #4054 ask 2 / denominator: the translator's per-passage counts ride the
+    # phase output (additive key) whether or not an edge survived — a frame
+    # where 30 of 40 passages went unexamined is a fact about the RUN, and a
+    # reader that only sees ``supports == []`` cannot tell it from a text with
+    # no support. Declared before the translator block so both return sites
+    # (handler + honest-degraded) carry it below.
+    supports_counts: Optional[Dict[str, Any]] = None
     if not supports:
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -7042,6 +7049,12 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
                 node_by_label, outcome.relations
             )
             dropped += translator_dropped
+            # getattr + dict guard: a translator outcome that predates the
+            # field (or a test double) carries none — honest absence, never a
+            # raise that would relabel a real translation as failed.
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                supports_counts = outcome_counts
             if supports:
                 context["supports"] = supports
             _propagate_structured_arg_cause(
@@ -7055,6 +7068,10 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # #3014 follow-up: endpoints that resolved to nothing are counted, never
     # dropped silently before the #1698 retention accounting.
     identity_payload["dropped_unresolved"] = dropped
+    if supports_counts is not None:
+        # Additive only: an old reader never looks the key up, an old state
+        # simply lacks it. Counts + short cause strings, never document text.
+        identity_payload["supports_counts"] = supports_counts
 
     # #1645 section A: the bipolar axis's singular contribution is the SUPPORT
     # relation. Its most distinctive structural property — a support cycle

@@ -91,6 +91,13 @@ class TranslationResult:
     relations: Any  # list | dict — the validated relations (empty when none)
     cause: str  # one of the CAUSE_* constants above
     error: str = ""  # exception type name, only when cause == translator_failed
+    # #4054 (asks 1-2): the DENOMINATOR of the reply, not only its survivors.
+    # Strictly additive and always None for the other axes, so a reader of an
+    # older state — or of an axis that still asks one open question — sees
+    # nothing new. Populated only by :func:`translate_to_bipolar_supports`,
+    # whose one-entry-per-passage reply makes "examined, no support" and
+    # "never examined" two different facts. Counts only, never document text.
+    counts: Optional[Dict[str, Any]] = None
 
 
 # Cap the argument inventory handed to the LLM so prompt + response stay bounded
@@ -115,7 +122,12 @@ def _raw_count(data: object, key: str) -> int:
 
 
 def _log_translation_yield(
-    axis: str, data: object, raw_keys: Tuple[str, ...], kept: int
+    axis: str,
+    data: object,
+    raw_keys: Tuple[str, ...],
+    kept: int,
+    raw: Optional[int] = None,
+    detail: str = "",
 ) -> None:
     """Record raw / kept / dropped for one translator call — UNCONDITIONALLY.
 
@@ -134,18 +146,24 @@ def _log_translation_yield(
     something to report cannot distinguish "nothing happened" from "the
     instrument was not reached".
 
+    ``raw`` (#4054) overrides the key-count when the reply's shape is not one
+    list per key — the per-passage supports reply nests its edges one level
+    down. ``detail`` is appended verbatim (counts only, never text).
+
     Diagnostic only: never changes what the translator returns.
     """
-    raw = sum(_raw_count(data, k) for k in raw_keys)
+    if raw is None:
+        raw = sum(_raw_count(data, k) for k in raw_keys)
     logger.info(
         "%s translator yield (#1706): raw=%d kept=%d dropped=%d [keys: %s]. "
         "raw=0 ⇒ the model proposed none; raw>0 & kept=0 ⇒ every proposal was "
-        "dropped at validation. Both report no_genuine_relations.",
+        "dropped at validation. Both report no_genuine_relations.%s",
         axis,
         raw,
         kept,
         raw - kept,
         "/".join(raw_keys),
+        detail,
     )
 
 
@@ -176,26 +194,42 @@ def _rationale() -> Dict[str, Any]:
 
 
 _STRICT_REPLY_SCHEMAS: Dict[str, Tuple[str, Dict[str, Any]]] = {
+    # #4054 ask 1 — one entry per inventory passage. The entry is keyed by the
+    # TARGET (the passage asked about) and lists the SOURCES it rests on, so
+    # an examined passage with no support is an entry with an empty
+    # ``rests_on`` — distinguishable from a passage the reply never mentions.
+    # Each edge carries the words of the text that show it (``quote``), which
+    # the validator checks against the document (ask 2).
     "supports": (
         "structured_arg_supports",
         {
             "type": "object",
             "properties": {
-                "supports": {
+                "passages": {
                     "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "source": {"type": "string"},
                             "target": {"type": "string"},
-                            "rationale": _rationale(),
+                            "rests_on": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "source": {"type": "string"},
+                                        "quote": {"type": "string"},
+                                    },
+                                    "required": ["source", "quote"],
+                                    "additionalProperties": False,
+                                },
+                            },
                         },
-                        "required": ["source", "target", "rationale"],
+                        "required": ["target", "rests_on"],
                         "additionalProperties": False,
                     },
                 }
             },
-            "required": ["supports"],
+            "required": ["passages"],
             "additionalProperties": False,
         },
     ),
@@ -469,15 +503,27 @@ async def _llm_extract_relations(
     )
 
     if relation_kind == "supports":
+        # #4054 ask 1 — the question is asked PER PASSAGE, not once per frame.
+        # The old open question (« Identify SUPPORT relations between these
+        # arguments ») let the model answer about five edges whatever the frame
+        # size, and a passage it never looked at read exactly like a passage
+        # with no support. One entry per inventory id gives the denominator.
+        # Register of the neighbours below: short, no example taken from any
+        # corpus, the « do NOT invent relations » guard stays in the closing
+        # sentence shared by every kind.
         task = (
-            "Identify SUPPORT relations between these arguments: a support is a "
-            "pair (source, target) where the source argument *reinforces or "
-            "entails* the target argument's conclusion. Only relate arguments "
-            "present in the inventory (cite by id)."
+            "For EACH argument of the inventory, report the other inventory "
+            "arguments it RESTS ON: a support is a pair (source, target) where "
+            "the source argument *reinforces or entails* the target argument's "
+            "conclusion. Give ONE entry per argument id, keyed by that "
+            "argument as the target, even when it rests on nothing (empty "
+            "rests_on). Each edge carries in `quote` the words of the source "
+            "text that show it, copied exactly. Cite only ids present in the "
+            "inventory; an argument never rests on itself."
         )
         shape = (
-            '{"supports": [{"source": "argN", "target": "argM", '
-            '"rationale": "one short sentence"}]}'
+            '{"passages": [{"target": "argN", "rests_on": [{"source": "argM", '
+            '"quote": "words of the text that show it"}]}]}'
         )
     elif relation_kind == "contraries":
         task = (
@@ -649,10 +695,54 @@ async def _llm_extract_relations(
     )
     raw = response.choices[0].message.content or ""
     data = _parse_json_from_llm(raw)
+    # #4054 ask D — a reply the cap cut short (finish reason ``length``) does
+    # not parse as JSON, so before this line it read as « the model proposed
+    # nothing » and the axis filed ``no_genuine_relations``: a statement about
+    # the text made from a statement about the token budget. The reason rides
+    # the parsed dict under a reserved key (client-side: the reply itself is
+    # untouched, so strict-schema providers never see it); every validator
+    # reads its own keys and ignores this one.
+    finish = _reply_finish_reason(response)
+    if finish and isinstance(data, dict):
+        data[_FINISH_REASON_KEY] = finish
     return data
 
 
+#: Reserved key under which :func:`_llm_extract_relations` parks the reply's
+#: finish reason on the parsed dict (never a key the model is asked for).
+_FINISH_REASON_KEY = "_finish_reason"
+
+
+def _reply_finish_reason(response: Any) -> Optional[str]:
+    """``"stop"`` / ``"length"`` / … as the endpoint reports it, else ``None``.
+
+    Reads the first choice's ``finish_reason`` the way #3658 does on the SK
+    side (a str-enum comparing equal to its value). Tolerant of any response
+    shape: an envelope that carries none answers ``None`` — unknown, never a
+    guessed ``stop``.
+    """
+    try:
+        reason = response.choices[0].finish_reason
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return None
+    return str(reason) if reason is not None else None
+
+
 def _validate_supports(
+    data: Dict[str, Any], arg_by_id: Dict[str, str]
+) -> List[List[str]]:
+    """Validate the supports reply against the real inventory (both shapes).
+
+    Thin wrapper: the #4054 per-passage shape ``{"passages": [...]}`` takes the
+    new path below; anything else falls back to the legacy flat list so an old
+    reply (a recorded state, another model) is still read as it was before.
+    """
+    if isinstance(data, dict) and isinstance(data.get("passages"), list):
+        return _validate_supports_per_passage(data, arg_by_id)[0]
+    return _validate_supports_legacy(data, arg_by_id)
+
+
+def _validate_supports_legacy(
     data: Dict[str, Any], arg_by_id: Dict[str, str]
 ) -> List[List[str]]:
     """Validate LLM support pairs against the real inventory.
@@ -660,6 +750,10 @@ def _validate_supports(
     Drops any pair whose source/target id is unknown or equal (self-support is
     meaningless). Re-maps ids → canonical argument text so the bipolar framework
     connects real nodes. Dedup preserves first-seen order.
+
+    This is the pre-#4054 contract, kept for the legacy flat-list shape only:
+    it carries no per-passage denominator, so an unexamined passage and a
+    passage with no support stay indistinguishable in it (#4054 counts).
     """
     raw = data.get("supports", []) if isinstance(data, dict) else []
     if not isinstance(raw, list):
@@ -682,6 +776,151 @@ def _validate_supports(
         seen.add(key)
         out.append([src, tgt])
     return out
+
+
+def _support_quote_found(quote: Any, input_text: str) -> bool:
+    """Does the edge's quote occur in the document text? (the #4054 ask-2 rule)
+
+    ONE existing check, not a sibling: the same normalisation the DeLP/restitution
+    quotes are measured against — case, whitespace runs, typographic apostrophes
+    and quotation marks folded, ``[…]`` read as an elision gap — through
+    :func:`quote_fidelity.occurs_in_document`, and the same floor as the judge's
+    own ``normalised_quote_in`` (a word or two is a keyword, not a citation).
+
+    The text is the WHOLE ``input_text`` the phase received, NOT the excerpt the
+    prompt showed the model: a passage beyond ``LLM_EXTRACTION_WINDOW`` still has
+    its words in the document, and dropping a true edge because it quotes outside
+    the window would re-cut the long documents this change exists to read.
+
+    Imported lazily (the pattern this module already uses for the LLM client):
+    the restitution package's ``__init__`` pulls the acts and the renderer, and
+    the orchestration layer must not pay that import to validate a graph.
+    """
+    if not input_text:
+        return False
+    from argumentation_analysis.reporting.restitution.quote_fidelity import (
+        normalised_quote_in,
+    )
+
+    return normalised_quote_in(input_text, quote)
+
+
+def _validate_supports_per_passage(
+    data: Dict[str, Any], arg_by_id: Dict[str, str], input_text: str = ""
+) -> Tuple[List[List[str]], Dict[str, Any]]:
+    """The #4054 reply: one entry per passage, each edge carrying its quote.
+
+    Returns ``(relations, counts)``. ``relations`` is the canonical
+    ``[source_text, target_text]`` pair list the bipolar callers expect —
+    direction preserved, source reinforces target, exactly as the legacy
+    validator. ``counts`` is the denominator the old shape could not produce:
+
+    - ``reply_shape``: ``"per_passage"`` (a reader that sees anything else
+      knows the examined figures below are unknown, never zero);
+    - ``passages_asked``: the inventory size — the number of passages the
+      question covered;
+    - ``entries_in_reply``: how many distinct inventory ids got an entry;
+    - ``passages_examined``: same number, the denominator of every rate;
+    - ``passages_not_examined``: ``passages_asked - entries_in_reply`` — a
+      passage the reply never mentions is NOT EXAMINED, never « no support »;
+    - ``passages_with_support``: examined passages that kept at least one edge;
+    - ``passages_without_support``: examined and empty ``rests_on``, or every
+      proposed edge dropped — an honest « looked, found none »;
+    - ``proposed_edges``: every edge the reply carried, before validation;
+    - ``kept_edges``: the survivors;
+    - ``dropped``: per-reason counts (``unknown_id``, ``self_support``,
+      ``quote_not_found``, ``duplicate``).
+
+    Drops and COUNTS every edge that fails a check: unknown id, self-support,
+    and — new in #4054 ask 2 — a quote not found in the document text. An edge
+    whose words cannot be located is never kept silently: it is the exact
+    failure mode (a model asserting a support the text does not show) that the
+    old five-edges-per-frame question made invisible.
+    """
+    counts: Dict[str, Any] = {
+        "reply_shape": "per_passage",
+        "passages_asked": len(arg_by_id),
+        "entries_in_reply": 0,
+        "passages_examined": 0,
+        "passages_not_examined": 0,
+        "passages_with_support": 0,
+        "passages_without_support": 0,
+        "proposed_edges": 0,
+        "kept_edges": 0,
+        "dropped": {
+            "unknown_id": 0,
+            "self_support": 0,
+            "quote_missing": 0,
+            "quote_not_found": 0,
+            "duplicate": 0,
+        },
+    }
+    raw = data.get("passages") if isinstance(data, dict) else None
+    out: List[List[str]] = []
+    if not isinstance(raw, list):
+        # No usable entry list: nothing was examined. Do NOT silently convert
+        # this into "every passage has no support".
+        counts["passages_not_examined"] = len(arg_by_id)
+        return out, counts
+
+    dropped = counts["dropped"]
+    seen: set[Tuple[str, str]] = set()
+    answered: set[str] = set()
+    supported: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        tgt_id = str(entry.get("target", "")).strip()
+        if tgt_id not in arg_by_id:
+            # An entry about a passage outside the inventory: not an answer
+            # about anything we asked. Counted as a dropped edge below only if
+            # it carries proposals; the entry itself is ignored (anti-théâtre).
+            for _ in _rests_on_list(entry):
+                counts["proposed_edges"] += 1
+                dropped["unknown_id"] += 1
+            continue
+        answered.add(tgt_id)
+        for proposal in _rests_on_list(entry):
+            counts["proposed_edges"] += 1
+            src_id = str(proposal.get("source", "")).strip()
+            if src_id not in arg_by_id:
+                dropped["unknown_id"] += 1
+                continue
+            if src_id == tgt_id:
+                dropped["self_support"] += 1
+                continue
+            quote = proposal.get("quote")
+            if not isinstance(quote, str) or not quote.strip():
+                # No quote at all: the edge rests on the model's word alone.
+                dropped["quote_missing"] += 1
+                continue
+            if not _support_quote_found(quote, input_text):
+                dropped["quote_not_found"] += 1
+                continue
+            src, tgt = arg_by_id[src_id], arg_by_id[tgt_id]
+            key = (src, tgt)
+            if key in seen:
+                dropped["duplicate"] += 1
+                continue
+            seen.add(key)
+            out.append([src, tgt])
+            supported.add(tgt_id)
+
+    counts["entries_in_reply"] = len(answered)
+    counts["passages_examined"] = len(answered)
+    counts["passages_not_examined"] = max(0, len(arg_by_id) - len(answered))
+    counts["passages_with_support"] = len(supported)
+    counts["passages_without_support"] = len(answered) - len(supported)
+    counts["kept_edges"] = len(out)
+    return out, counts
+
+
+def _rests_on_list(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The entry's proposals, only the well-formed dicts (tolerant, no raise)."""
+    raw = entry.get("rests_on")
+    if not isinstance(raw, list):
+        return []
+    return [p for p in raw if isinstance(p, dict)]
 
 
 def _validate_contraries(
@@ -1066,6 +1305,25 @@ async def translate_to_bipolar_supports(
     ``translator_failed`` (the call raised — ``error`` carries the type).
     Anti-théâtre #1019 / #1608: the caller labels the axis from ``cause``,
     never fabricating supports.
+
+    #4054 (asks 1, 2, D, E) — three additions over the pre-#4054 contract,
+    every one additive for a reader that only knows ``relations``/``cause``:
+
+    - The reply is asked PER PASSAGE and ``counts`` carries the denominator
+      (asked / examined / with support / not examined, plus the dropped edges
+      per reason). A passage with no entry is never counted as « no support ».
+    - Each edge must quote the words of the text that show it; an edge whose
+      quote is absent from the document is dropped and counted (ask 2).
+    - A reply cut at the token cap (finish reason ``length``) is never an
+      analytical absence. When nothing parseable came back it yields
+      ``translator_failed`` with ``error="reply_truncated"``; when some
+      entries did parse, their quote-verified edges are kept and ``counts``
+      carries ``truncated=True`` plus the passages the cut left unexamined
+      (ask D).
+    - A legacy ``{"supports": [...]}`` reply (an old cassette, another model)
+      is ACCEPTED as an unquoted legacy reply, with the examined count
+      UNKNOWN (ask E) — the old shape cannot say which passages were looked
+      at, and inventing a denominator for it would be the #1019 defect.
     """
     arg_by_id, _ = _build_inventory(arguments)
     if not arg_by_id:
@@ -1082,15 +1340,113 @@ async def translate_to_bipolar_supports(
         return TranslationResult(
             relations=[], cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
-    supports = _validate_supports(data, arg_by_id)
+
+    finish_reason = str(data.get(_FINISH_REASON_KEY)) if isinstance(data, dict) else ""
+    truncated = finish_reason == "length"
+
+    if isinstance(data, dict) and isinstance(data.get("passages"), list):
+        # New shape: the denominator exists.
+        supports, counts = _validate_supports_per_passage(data, arg_by_id, input_text)
+        counts["finish_reason"] = finish_reason or None
+        counts["truncated"] = truncated
+        dropped_detail = ", ".join(
+            f"{k}={v}" for k, v in counts["dropped"].items() if v
+        )
+        _log_translation_yield(
+            "Bipolar",
+            data,
+            ("passages",),
+            len(supports),
+            raw=counts["proposed_edges"],
+            detail=(
+                f" #4054 examined={counts['passages_examined']}/"
+                f"{counts['passages_asked']} with_support="
+                f"{counts['passages_with_support']} not_examined="
+                f"{counts['passages_not_examined']} dropped_by_reason="
+                f"{{{dropped_detail}}}"
+            ),
+        )
+        if truncated:
+            # Ask D. The entries that parsed carry quote-verified edges, so
+            # they are kept — but the frame was NOT answered as a whole, and
+            # the recorded counts say so (``truncated``, ``finish_reason``,
+            # the passages the cut left unexamined). Never a clean « no
+            # support »: that label is read downstream as a fact about the text.
+            logger.warning(
+                "Bipolar supports reply TRUNCATED at the token cap "
+                "(finish_reason=length): %d of %d passages answered, %d edge(s) "
+                "kept. The frame was not answered whole (#4054 D).",
+                counts["passages_examined"],
+                counts["passages_asked"],
+                len(supports),
+            )
+        if supports:
+            logger.info(
+                "Bipolar translator: derived %d genuine support relation(s) "
+                "from text (%d of %d passages examined).",
+                len(supports),
+                counts["passages_examined"],
+                counts["passages_asked"],
+            )
+            return TranslationResult(
+                relations=supports, cause=CAUSE_EVALUATED, counts=counts
+            )
+        return TranslationResult(
+            relations=[], cause=CAUSE_NO_GENUINE_RELATIONS, counts=counts
+        )
+
+    # Legacy shape (ask E): read it as before, examined count UNKNOWN.
+    supports = _validate_supports_legacy(data, arg_by_id)
     _log_translation_yield("Bipolar", data, ("supports",), len(supports))
+    has_flat_key = isinstance(data, dict) and "supports" in data
+    counts = {
+        # ``legacy_flat`` = the old shape was actually answered (its examined
+        # count is unknowable — the shape carries no per-passage entries).
+        # ``none_parsed`` = nothing usable came back (an unparseable body, a
+        # reply under another key): NOTHING was examined, which is a measured
+        # 0, not an unknown — conflating the two is exactly what ask 1 ends.
+        "reply_shape": "legacy_flat" if has_flat_key else "none_parsed",
+        "passages_asked": len(arg_by_id),
+        "entries_in_reply": None,
+        "passages_examined": None if has_flat_key else 0,
+        "passages_not_examined": None if has_flat_key else len(arg_by_id),
+        "passages_with_support": None,
+        "passages_without_support": None,
+        "proposed_edges": _raw_count(data, "supports"),
+        "kept_edges": len(supports),
+        "dropped": None,
+        "finish_reason": finish_reason or None,
+        "truncated": truncated,
+    }
+    if truncated and not supports:
+        # Ask D: a reply cut before any parseable entry reached us. Before
+        # #4054 this read « the model proposed none » and the axis filed
+        # ``no_genuine_relations`` — a statement about the text made from a
+        # statement about the token budget.
+        logger.warning(
+            "Bipolar supports reply TRUNCATED at the token cap "
+            "(finish_reason=length) with no parseable relation — a translation "
+            "failure, not an analytical absence (#4054 D)."
+        )
+        return TranslationResult(
+            relations=[],
+            cause=CAUSE_TRANSLATOR_FAILED,
+            error="reply_truncated",
+            counts=counts,
+        )
     if supports:
         logger.info(
-            "Bipolar translator: derived %d genuine support relation(s) from text.",
+            "Bipolar translator: derived %d genuine support relation(s) from "
+            "text (%s).",
             len(supports),
+            "legacy unquoted reply, examined count unknown",
         )
-        return TranslationResult(relations=supports, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=supports, cause=CAUSE_EVALUATED, counts=counts
+        )
+    return TranslationResult(
+        relations=[], cause=CAUSE_NO_GENUINE_RELATIONS, counts=counts
+    )
 
 
 async def translate_to_aba_contraries(
