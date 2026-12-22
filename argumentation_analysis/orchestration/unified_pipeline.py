@@ -592,7 +592,13 @@ async def run_unified_analysis(
         )
     if state is not None:
         try:
-            state.budget_priority_armed = budget_priority
+            from argumentation_analysis.orchestration.selection import (
+                budget_priority_state_value,
+            )
+
+            # "" is the control, as for the #4079 occurrence arm: a control
+            # run's summary keeps every byte it had before the arm existed.
+            state.budget_priority_armed = budget_priority_state_value(budget_priority)
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning(
                 "Could not record the budget-priority arm on the state: %s", e
@@ -723,9 +729,6 @@ async def run_unified_analysis(
         # #3903 — the formal lenses' priority arm this run ran: "off" on a
         # control run, never absent.
         "formal_priority_armed": formal_priority,
-        # #4081 — the budgeted sites' priority arm this run ran: "off" on a
-        # control run, never absent.
-        "budget_priority_armed": budget_priority,
         # #2095 item 5: the shield's verdict, read from the state instead of
         # being written and forgotten.
         "shield_verdict": _shield_verdict(state) if state is not None else None,
@@ -734,6 +737,10 @@ async def run_unified_analysis(
     # control run's result keeps every key it had before the arm existed.
     if widenet_armed:
         result["widenet_occurrences_armed"] = widenet_armed
+    # #4081 — the budgeted sites' priority arm, same rule: named only when
+    # the run was set to it.
+    if budget_priority != "off":
+        result["budget_priority_armed"] = budget_priority
     # #2344: "auto" fell back to the standard workflow. The key is present only
     # then, and carries the cause the warning log would otherwise keep alone.
     if auto_routing_error is not None:

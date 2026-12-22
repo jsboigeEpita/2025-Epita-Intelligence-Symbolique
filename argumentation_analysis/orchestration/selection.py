@@ -60,6 +60,7 @@ __all__ = [
     "budget_priority_armed",
     "budget_priority_record",
     "budget_priority_from_env",
+    "budget_priority_state_value",
     "parse_budget_priority_value",
     "budget_priority_pick_label",
     "BUDGET_PRIORITY_PICK_LABEL",
@@ -1174,17 +1175,24 @@ def budget_priority_from_env(env_var: str = BUDGET_PRIORITY_ENV_VAR) -> str:
     return parse_budget_priority_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
+def budget_priority_state_value(arm: str) -> str:
+    """The arm as the state names it: ``""`` is the control.
+
+    Same rule as the #4079 occurrence arm: a control run's summary keeps
+    every byte it had before the arm existed, so the field is empty, never
+    ``off`` (two CI guards count a non-empty default as content).
+    """
+    return "" if arm == BUDGET_PRIORITY_OFF else arm
+
+
 def budget_priority_armed(state: Any) -> bool:
     """#4081 — did the SETUP arm the central-claims priority on this state?
 
     Reads ``budget_priority_armed`` and nothing else: a state that does not
     carry the field (a bare context, a recorded state of an earlier cycle, a
-    stateless fallback) is unarmed.
+    stateless fallback) is unarmed. The field is ``""`` for the control.
     """
-    return (
-        getattr(state, "budget_priority_armed", BUDGET_PRIORITY_OFF)
-        == BUDGET_PRIORITY_CENTRAL_CLAIMS
-    )
+    return getattr(state, "budget_priority_armed", "") == BUDGET_PRIORITY_CENTRAL_CLAIMS
 
 
 #: What a prompt or a trace line calls a budgeted pick when the arm is on.

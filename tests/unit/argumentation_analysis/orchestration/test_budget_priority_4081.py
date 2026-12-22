@@ -159,7 +159,7 @@ def make_state(arm: str = "off", *, reading: bool = True) -> UnifiedAnalysisStat
                 },
             ],
         }
-    state.budget_priority_armed = arm
+    state.budget_priority_armed = sel.budget_priority_state_value(arm)
     return state
 
 
@@ -760,23 +760,41 @@ class TestPipelineSetup:
             self._run(monkeypatch, "some_claims")
 
     def test_the_control_run_records_off(self, monkeypatch: Any) -> None:
+        """The control is ``""`` and names nothing — neither in the state's
+        summary nor in the result: a control run keeps every byte it had
+        before the arm existed (the #4079 rule the two CI guards enforce)."""
         state, result = self._run(monkeypatch, None)
-        assert state.budget_priority_armed == "off"
-        assert result["budget_priority_armed"] == "off"
-        assert (
-            state.get_state_snapshot(summarize=True)["budget_priority_armed"] == "off"
-        )
+        assert state.budget_priority_armed == ""
+        assert "budget_priority_armed" not in result
+        assert "budget_priority_armed" not in state.get_state_snapshot(summarize=True)
 
     def test_the_state_records_the_arm(self, monkeypatch: Any) -> None:
         state, result = self._run(monkeypatch, "central_claims")
         assert state.budget_priority_armed == "central_claims"
         assert result["budget_priority_armed"] == "central_claims"
+        assert (
+            state.get_state_snapshot(summarize=True)["budget_priority_armed"]
+            == "central_claims"
+        )
 
     def test_the_context_override_wins(self, monkeypatch: Any) -> None:
         state, _ = self._run(
             monkeypatch, "off", context={"budget_priority": "central_claims"}
         )
         assert state.budget_priority_armed == "central_claims"
+
+    @pytest.mark.parametrize(
+        "arm, recorded",
+        [("central_claims", "central_claims"), ("off", ""), (None, "")],
+    )
+    def test_a_run_records_the_arm_it_was_set_to(
+        self, monkeypatch: Any, arm: Optional[str], recorded: str
+    ) -> None:
+        """The state value and its reader, one table — the control (off or
+        unset) is the empty string and reads as unarmed."""
+        state, _result = self._run(monkeypatch, arm)
+        assert state.budget_priority_armed == recorded
+        assert sel.budget_priority_armed(state) is (arm == "central_claims")
 
     def test_the_two_settings_refuse_to_combine(self, monkeypatch: Any) -> None:
         with pytest.raises(ValueError) as err:
@@ -797,7 +815,8 @@ class TestPipelineSetup:
             monkeypatch, None, context={"formal_priority": "half_seats"}
         )
         assert result["formal_priority_armed"] == "half_seats"
-        assert result["budget_priority_armed"] == "off"
+        assert "budget_priority_armed" not in result
+        assert state.budget_priority_armed == ""
 
 
 class TestOrderingBeforeTheReading:

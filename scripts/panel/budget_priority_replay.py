@@ -121,7 +121,8 @@ def recorded_ids(record: Any) -> Optional[List[str]]:
 
 def _state_ns(state: Dict[str, Any], arm: Optional[str] = None) -> Any:
     """A recorded state as the selection seam reads it; ``arm`` overrides the
-    resolved arm (a recorded control state carries none, or ``off``)."""
+    resolved arm, written as the state names it (``""`` is the control; a
+    recorded state of an earlier cycle carries no such field at all)."""
 
     class NS(SimpleNamespace):
         def record_analysis_coverage(self, *a: Any, **k: Any) -> None:
@@ -129,7 +130,12 @@ def _state_ns(state: Dict[str, Any], arm: Optional[str] = None) -> Any:
 
     if arm is None:
         return NS(**state)
-    return NS(**{**state, "budget_priority_armed": arm})
+    return NS(
+        **{
+            **state,
+            "budget_priority_armed": _selection().budget_priority_state_value(arm),
+        }
+    )
 
 
 def claims_of(ns: Any, units: Sequence[Any]) -> List[Dict[str, Any]]:
