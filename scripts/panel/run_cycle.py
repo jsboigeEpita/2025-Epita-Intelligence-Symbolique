@@ -398,6 +398,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--strict-judge")
     if judge.stream:
         argv.append("--judge-stream")
+    if judge.serial and not judge.batch:
+        argv.append("--judge-serial")
     return argv
 
 
@@ -604,6 +606,24 @@ def condition2_step(
     return Step(name="condition2", argv=argv, log=cfg.logs_dir / "condition2.log")
 
 
+def severe_rate_step(
+    cfg: Config, judges: Sequence[Judge], earlier: Sequence[str] = ()
+) -> Step:
+    argv = [
+        cfg.python,
+        "scripts/panel/severe_rate.py",
+        "--results-root",
+        str(cfg.results_root),
+        "--before",
+        str(cfg.compare_with_tag),
+        "--after",
+        cfg.tag,
+    ]
+    for name in [judge.name for judge in judges] + list(earlier):
+        argv += ["--judge", name]
+    return Step(name="severe_rate", argv=argv, log=cfg.logs_dir / "severe_rate.log")
+
+
 def plan(cfg: Config) -> List[Step]:
     """Every command the cycle can run, in order. ``--plan`` prints it; the
     run itself goes through the same builders."""
@@ -630,6 +650,8 @@ def plan(cfg: Config) -> List[Step]:
             )
             steps.append(trace_step(cfg, cfg.judges, earlier))
             steps.append(condition2_step(cfg, cfg.judges, earlier))
+            if cfg.compare_with_tag:
+                steps.append(severe_rate_step(cfg, cfg.judges, earlier))
     return steps
 
 
@@ -1813,6 +1835,12 @@ def run_cycle(
                 f"{cfg.logs_dir / 'condition2.log'}",
                 EXIT_STOPPED,
             )
+        if cfg.compare_with_tag:
+            rate_rc = dispatch(severe_rate_step(cfg, judged, earlier))
+            summary["severe_rate"] = {"rc": rate_rc}
+            status.event("severe_rate", rc=rate_rc)
+            if rate_rc != 0:
+                return finish(f"severe rate reader failed (rc {rate_rc})", EXIT_STOPPED)
     failed = [
         judge.name for judge, result in zip(cfg.judges, results) if not result["ok"]
     ]
