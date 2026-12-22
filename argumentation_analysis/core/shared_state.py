@@ -1637,8 +1637,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # census and no construction baseline, so a control run's snapshot
         # keeps every byte it had before the arm existed.
         self.widenet_occurrences_armed: str = ""
-        # #4093 — the arm that cut THIS run's whole-text units: ``blocks`` when
-        # it ran, ``""`` for the control. Same contract as the line above.
+        # #4093 — the arm this run was SET to for its whole-text units:
+        # ``blocks``, or ``""`` for the control. Same contract as the line above.
         self.unit_cut_armed: str = ""
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once

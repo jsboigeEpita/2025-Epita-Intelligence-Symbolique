@@ -4,6 +4,7 @@ All texts here are invented.
 """
 
 import json
+import time
 
 import pytest
 
@@ -83,6 +84,13 @@ def test_a_paragraph_border_wins_over_a_border_inside_a_paragraph():
     assert _units(f"{first}\n\n{second}") == [first, second]
 
 
+def test_a_paragraph_border_wins_over_a_better_length():
+    """Two units of four sentences are nearer the target than three and five."""
+    first = " ".join(_sentence(f"Clerk {n}") for n in range(3))
+    second = " ".join(_sentence(f"Warden {n}") for n in range(5))
+    assert _units(f"{first}\n\n{second}") == [first, second]
+
+
 def test_a_turn_opens_a_block_without_a_blank_line():
     text = (
         "MARTA: " + _sentence("The bridge") + "\n"
@@ -101,12 +109,28 @@ def test_a_tag_alone_on_its_paragraph_names_the_next_speaker():
     ]
 
 
-def test_a_tag_that_ends_the_text_is_kept():
-    text = "The bridge is closed.\n\nMARTA."
+def test_a_tag_that_ends_the_text_joins_no_unit():
+    """It names who speaks next, and nobody does."""
+    assert _units("The bridge is closed.\n\nMARTA.") == ["The bridge is closed."]
+    assert _units("MARTA.") == []
+
+
+def test_a_blank_line_of_windows_separates_two_paragraphs():
+    text = "The bridge closed.\r\n\r\nThe tunnel opened.\r\n \r\nThe ferry left."
     assert [text[start:end] for start, end in text_blocks(text)] == [
-        "The bridge is closed.",
-        "MARTA.",
+        "The bridge closed.",
+        "The tunnel opened.",
+        "The ferry left.",
     ]
+
+
+@pytest.mark.parametrize("before", ["", "\n"], ids=["in-a-line", "line-start"])
+def test_a_long_run_of_spaces_does_not_stall_the_blocks(before):
+    """Squared work takes minutes here; the bound leaves a slow machine room."""
+    text = f"The bridge closed.{before}{' ' * 200_000}The tunnel opened."
+    started = time.perf_counter()
+    text_blocks(text)
+    assert time.perf_counter() - started < 10
 
 
 def test_a_source_with_a_blank_line_after_every_line_keeps_its_paragraphs():
@@ -167,6 +191,12 @@ def test_a_sentence_longer_than_the_bound_is_one_unit():
     text = _sentence("The clerk", 400)
     assert len(text) > UNIT_MAX_CHARS
     assert _units(text) == [text]
+
+
+def test_a_sentence_longer_than_the_bound_keeps_its_neighbours_apart():
+    long = _sentence("The clerk", 400)
+    text = f"The bridge closed.\n\n{long}\n\nThe tunnel opened."
+    assert _units(text) == ["The bridge closed.", long, "The tunnel opened."]
 
 
 def test_an_empty_text_gives_no_unit():
@@ -266,12 +296,16 @@ async def test_a_run_records_the_arm_it_ran(monkeypatch, arm, recorded):
     else:
         monkeypatch.setenv(ENV, arm)
     state = UnifiedAnalysisState(_IN_WORD)
+    context = {}
     result = await run_unified_analysis(
         _IN_WORD,
         workflow_name="spectacular",
         registry=CapabilityRegistry(),
         state=state,
+        context=context,
     )
+    # The phases read the arm resolved at setup, never the environment again.
+    assert context["unit_cut"] == (arm or "markers")
     assert state.unit_cut_armed == recorded
     assert result.get("unit_cut_armed", "") == recorded
     assert ("unit_cut_armed" in result) is bool(recorded)

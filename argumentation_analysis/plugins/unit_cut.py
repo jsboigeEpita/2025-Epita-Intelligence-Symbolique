@@ -36,7 +36,9 @@ _COST_AT_BLOCK_LEANING = 0.3
 _COST_INSIDE_BLOCK = 0.5
 _COST_LEANING = 2.0
 
-_BLANK_RUN = re.compile(r"[ \t]*\n(?:[ \t]*\n)+")
+# Starts at the line end: a class of blanks before it would rescan a long run
+# of spaces from each of its positions. ``\r`` is the blank line of Windows.
+_BLANK_RUN = re.compile(r"\n(?:[ \t\r]*\n)+")
 
 # A share of blank lines above this, each followed by a lower-case letter,
 # means the source puts a blank line after every line of print.
@@ -132,7 +134,10 @@ def _block_breaks(text: str) -> List[Tuple[int, int]]:
 
 
 def text_blocks(text: str) -> List[Tuple[int, int]]:
-    """The ``(start, end)`` spans of the paragraphs and speaking turns."""
+    """The ``(start, end)`` spans of the paragraphs and speaking turns.
+
+    A speaker's tag that ends the text introduces nothing: it is no block.
+    """
     rough: List[Tuple[int, int]] = []
     last = 0
     for start, end in _block_breaks(text) + [(len(text), len(text))]:
@@ -140,7 +145,8 @@ def text_blocks(text: str) -> List[Tuple[int, int]]:
         line_at = last
         for newline in re.finditer(r"\n", text[last:start]):
             at = last + newline.end()
-            line = text[at:start].split("\n", 1)[0]
+            line_end = text.find("\n", at, start)
+            line = text[at : start if line_end < 0 else line_end]
             if speaker_tag_form(line):
                 rough.append((line_at, at))
                 line_at = at
@@ -163,8 +169,6 @@ def text_blocks(text: str) -> List[Tuple[int, int]]:
             tag_at = start
             continue
         blocks.append((start, end))
-    if tag_at >= 0:
-        blocks.append((tag_at, len(text.rstrip())))
     return blocks
 
 
@@ -238,8 +242,8 @@ def _cut_cost(sentence: _Sentence) -> float:
 def cut_units(text: str) -> List[Tuple[int, int]]:
     """The ``(start, end)`` spans of the argument units of ``text``.
 
-    The spans follow the text and cover every sentence of it. Among all the
-    ways to group consecutive sentences under :data:`UNIT_MAX_CHARS`, this is
+    The spans follow the text and cover every sentence of it, a speaker's tag
+    left alone at its end apart. Among all the ways to group consecutive sentences under :data:`UNIT_MAX_CHARS`, this is
     the cheapest: the price of a unit is its distance to the target length,
     the price of a cut is set by the place where it falls.
     """
