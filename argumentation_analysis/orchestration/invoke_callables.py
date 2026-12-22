@@ -4440,6 +4440,8 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 source_uids.extend(str(u) for u in many)
         wired = False
         for uid in source_uids:
+            if uid in _ambiguous_support_ids:
+                continue
             source_belief = _belief_by_uid.get(uid)
             if source_belief and source_belief != claim:
                 session.add_justification(
@@ -4506,7 +4508,14 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
 
         # Find which argument the fallacy undermines
         target_idx = -1
-        target_arg_text = f.get("target_argument_id") or f.get("target_argument", "")
+        target_id = f.get("target_argument_id")
+        target_arg_text = (
+            target_id
+            if isinstance(target_id, str)
+            and _raw_arg_ids.count(target_id) == 1
+            and target_id not in _ambiguous_support_ids
+            else f.get("target_argument", "")
+        )
         if target_arg_text and arg_beliefs:
             # #2968: ``target_argument`` carries the unit's own ``arg_N``
             # identifier here (#1633) and belief names are ``{unit_id}:{…}``

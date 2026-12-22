@@ -176,6 +176,46 @@ async def test_actionable_target_wins_last_fallback_seat():
     assert not any(name.startswith("arg_29:") for name in result["beliefs"])
 
 
+async def test_stale_id_does_not_hide_exact_text_target():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {
+                "arguments": [{"unit_id": "a", "text": "exact target"}]
+            },
+            "phase_hierarchical_fallacy_output": {
+                "fallacies": [
+                    {"target_argument_id": "missing", "target_argument": "exact target"}
+                ]
+            },
+        },
+    )
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("a:")
+    )
+    assert target["valid"] is False
+
+
+async def test_ambiguous_source_id_does_not_justify_claim():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {
+                "arguments": [
+                    {"unit_id": "a", "text": "first"},
+                    {"unit_id": "a", "text": "second"},
+                ],
+                "claims": [{"text": "claim", "source_unit": "a"}],
+            }
+        },
+    )
+    assert "claim" in result["claims_without_recorded_support"]
+
+
 def test_actionable_targets_precede_other_flagged_units():
     from types import SimpleNamespace
 
