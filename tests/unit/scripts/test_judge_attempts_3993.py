@@ -52,6 +52,9 @@ def test_final_attempt_must_belong_to_same_document():
     assert _attempt_matches_document(attempts, "first", "doc_A")
     assert not _attempt_matches_document(attempts, "second", "doc_A")
     assert not _attempt_matches_document(attempts, "missing", "doc_A")
+    attempts.append({"attempt_id": "latest", "document_id": "doc_A"})
+    assert not _attempt_matches_document(attempts, "first", "doc_A")
+    assert _attempt_matches_document(attempts, "latest", "doc_A")
 
 
 def test_quota_then_resume_keeps_both_attempts(tmp_path):

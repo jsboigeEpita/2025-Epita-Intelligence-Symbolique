@@ -1333,11 +1333,12 @@ def computed_pipeline_spend(
 def _attempt_matches_document(
     attempts: Sequence[Dict[str, Any]], attempt_id: Any, document_id: str
 ) -> bool:
-    return bool(attempt_id) and any(
-        attempt.get("attempt_id") == attempt_id
-        and attempt.get("document_id") == document_id
-        for attempt in attempts
-    )
+    if not attempt_id:
+        return False
+    for attempt in reversed(attempts):
+        if attempt.get("document_id") == document_id:
+            return attempt.get("attempt_id") == attempt_id
+    return False
 
 
 def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
