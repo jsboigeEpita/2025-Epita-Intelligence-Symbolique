@@ -126,10 +126,20 @@ def _patch_llm(monkeypatch, payload: Dict[str, Any]) -> None:
     async def _fake(input_text: str, arguments: List[str], relation_kind: str):
         return payload
 
+    async def _fake_check(document, units, pairs, keep_label):
+        # #4059: this file pins the #1706 yield instrument; the shared relation
+        # check (tested in test_translator_input_4059.py) accepts each pair.
+        return [keep_label] * len(pairs)
+
     monkeypatch.setattr(
         "argumentation_analysis.orchestration.structured_arg_translator."
         "_llm_extract_relations",
         _fake,
+    )
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.structured_arg_translator."
+        "_check_relation_pairs",
+        _fake_check,
     )
 
 

@@ -53,6 +53,9 @@ from argumentation_analysis.core.reading_window import (
     selected_text_and_selection,
     stratified_window_offsets,
 )
+from argumentation_analysis.orchestration.structured_arg_translator import (
+    _MAX_INVENTORY as _AF_FRAME_NODE_BUDGET,
+)
 from argumentation_analysis.plugins.identification_models import confidence_outranks
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_value_definitions_fr,
@@ -6920,8 +6923,8 @@ _DUNG_ATTACKS_DERIVED_KEY = "_dung_attacks_derived"
 
 async def _translate_dung_attacks_once(
     input_text: str, arguments: List[str]
-) -> Tuple[List[List[str]], str, str]:
-    """Run the #1698 Dung attack translator, returning ``(pairs, cause, error)``."""
+) -> Tuple[List[List[str]], str, str, Optional[Dict[str, Any]]]:
+    """Run the #1698 Dung attack translator, returning pairs/cause/error/counts."""
     try:
         from argumentation_analysis.orchestration.structured_arg_translator import (
             translate_to_dung_attacks,
@@ -6934,9 +6937,15 @@ async def _translate_dung_attacks_once(
             "translator_failed (#1698).",
             type(e).__name__,
         )
-        return [], "translator_failed", type(e).__name__
+        return [], "translator_failed", type(e).__name__, None
     relations = outcome.relations if isinstance(outcome.relations, list) else []
-    return relations, outcome.cause, outcome.error
+    counts = getattr(outcome, "counts", None)
+    return (
+        relations,
+        outcome.cause,
+        outcome.error,
+        counts if isinstance(counts, dict) else None,
+    )
 
 
 async def _derive_dung_attacks(
@@ -6974,13 +6983,25 @@ async def _derive_dung_attacks(
     """
     key = tuple(str(a) for a in arguments)
     cached = context.get(_DUNG_ATTACKS_DERIVED_KEY)
-    if not (isinstance(cached, tuple) and len(cached) == 4 and cached[0] == key):
-        relations, cause, error = await _translate_dung_attacks_once(
-            input_text, arguments
-        )
-        cached = (key, relations, cause, error)
+    if not (isinstance(cached, tuple) and len(cached) == 5 and cached[0] == key):
+        translated = await _translate_dung_attacks_once(input_text, arguments)
+        # Test doubles predating #4059 return the 3-tuple; the real translator
+        # returns counts as a fourth element.
+        if isinstance(translated, tuple) and len(translated) >= 4:
+            relations, cause, error, counts = (
+                translated[0],
+                translated[1],
+                translated[2],
+                translated[3],
+            )
+        else:
+            relations, cause, error = translated
+            counts = None
+        if not isinstance(counts, dict):
+            counts = None
+        cached = (key, relations, cause, error, counts)
         context[_DUNG_ATTACKS_DERIVED_KEY] = cached
-    _, relations, cause, error = cached
+    _, relations, cause, error, _dung_counts = cached
     _propagate_structured_arg_cause(context, capability, cause, error)
     # Unconditional (#1706 instrument): a line that only prints when there is
     # something to report cannot distinguish "no attack in the text" from "the
@@ -7485,6 +7506,7 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
     # has_genuine_input path. Caller-supplied rules are never overridden, and the
     # honest-absent gate is not modified. #3014: the inventory stays the LABELS
     # (the seam is LLM-facing) and the atomizer maps members to unit ids.
+    aspic_counts: Optional[Dict[str, Any]] = None
     if not context.get("defeasible_rules"):
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -7495,6 +7517,9 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
             derived_rules = outcome.relations
             if derived_rules:
                 context["defeasible_rules"] = derived_rules
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                aspic_counts = outcome_counts
             _propagate_structured_arg_cause(
                 context, "aspic_plus_reasoning", outcome.cause, outcome.error
             )
@@ -7503,6 +7528,9 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
             _propagate_structured_arg_cause(
                 context, "aspic_plus_reasoning", "translator_failed", type(e).__name__
             )
+    if aspic_counts is not None:
+        # #4059: additive counts on the phase output and the ASPIC+ state entry.
+        identity_payload["aspic_counts"] = aspic_counts
 
     # Build meaningful rules from upstream data
     fallacy_output = context.get("phase_hierarchical_fallacy_output", {})
@@ -8611,6 +8639,7 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
     # #3014: the translator reads TEXTS (its inventory is LLM-facing) — the
     # returned triples reference labels and translate back to node ids below,
     # exactly (same in-memory pairs, never a prefix join).
+    weighted_counts: Optional[Dict[str, Any]] = None
     if not context.get("weighted_attacks"):
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -8621,6 +8650,9 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
             derived_attacks = outcome.relations
             if derived_attacks:
                 context["weighted_attacks"] = derived_attacks
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                weighted_counts = outcome_counts
             _propagate_structured_arg_cause(
                 context, "weighted_argumentation", outcome.cause, outcome.error
             )
@@ -8676,6 +8708,8 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
     # #3014 follow-up: endpoints that resolved to nothing are counted, never
     # dropped silently before the #1698 retention accounting.
     identity_payload["dropped_unresolved"] = dropped
+    if weighted_counts is not None:
+        identity_payload["weighted_counts"] = weighted_counts
     semantics = context.get("semantics", "grounded")
 
     try:
@@ -14935,7 +14969,9 @@ async def _invoke_modal_logic(
             object.__setattr__(_modal_settings, "modal_solver", _prev_modal_solver)
 
 
-_AF_FRAME_NODE_BUDGET = 40
+# #4059: the frame's node budget is the translator's inventory cap
+# (``_MAX_INVENTORY``), imported above — one constant, so the frame can never
+# offer more units than the translators read (or vice versa).
 _AF_FRAME_COVERAGE_SITE = "af_family_frame"
 
 
@@ -15101,7 +15137,9 @@ def _af_family_frame(
         if isinstance(caller_args, list) and caller_args:
             units = merged_population_units(None, fallback_args=caller_args)
             if units:
-                pairs = [(str(u.unit_id), str(u.text)) for u in units[:40]]
+                pairs = [
+                    (str(u.unit_id), str(u.text)) for u in units[:_AF_FRAME_NODE_BUDGET]
+                ]
                 no_id_reason = None
                 population_total = len(units)
     node_by_label: Dict[str, str] = {}
@@ -15285,6 +15323,15 @@ async def _invoke_dung_extensions(
     # counted, never dropped silently (this site reads no caller attacks, so
     # the count can only come from the translator's own output).
     identity_payload["dropped_unresolved"] = dropped
+    # #4059: carry the translator's prompt/relation counts on every Dung
+    # return site (counts only, never document text).
+    _dung_cached = context.get(_DUNG_ATTACKS_DERIVED_KEY)
+    if (
+        isinstance(_dung_cached, tuple)
+        and len(_dung_cached) >= 5
+        and isinstance(_dung_cached[4], dict)
+    ):
+        identity_payload["dung_counts"] = _dung_cached[4]
 
     # I5 #1430: compare mode — run every available backend on the same AF and
     # surface agreement / disagreement (never auto-reconciled). Short-circuits
