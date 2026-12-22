@@ -1432,6 +1432,11 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
                 entries.extend(rows)
             except (OSError, ValueError, KeyError, TypeError, AttributeError):
                 measured = False
+
+        def _retried(entry: Dict[str, Any]) -> bool:
+            wait = entry.get("wait_seconds")
+            return wait is not None and wait <= jp.MAX_RATE_LIMIT_WAIT_SECONDS
+
         refused: Dict[str, int] = {}
         before_limit: Dict[str, int] = {}
         stopped: Set[str] = set()
@@ -1442,18 +1447,34 @@ def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
             invocation = entry["invocation_id"]
             if invocation not in stopped:
                 before_limit.setdefault(invocation, 0)
-                if kind == "usage_limit_429":
-                    stopped.add(invocation)
-                elif entry.get("status_code") == 200:
+                if entry.get("status_code") == 200:
                     # A returned response consumes capacity even if the judge
                     # later refuses it or the answer is empty.
                     before_limit[invocation] += 1
+                elif kind == "usage_limit_429" or (
+                    # Read on the status, so a journal written before the
+                    # rate-limit kind existed is counted too. A rate limit met
+                    # before any served call says the window has not opened
+                    # yet; after one, it closes the window unless the judge
+                    # waited and called again (#4055).
+                    entry.get("status_code") == 429
+                    and before_limit[invocation]
+                    and not _retried(entry)
+                ):
+                    stopped.add(invocation)
         families[judge.name] = {
             "status": "measured" if measured else "unmeasured",
             "calls": len(entries) if measured else None,
             "kept": kept if measured else None,
             "refused_by_kind": refused if measured else None,
             "served_before_limit": before_limit if measured else None,
+            # Whether a refusal closed the window: without one, the count above
+            # is a lower bound of the window's capacity.
+            "limit_reached": (
+                {invocation: invocation in stopped for invocation in before_limit}
+                if measured
+                else None
+            ),
         }
     return families
 

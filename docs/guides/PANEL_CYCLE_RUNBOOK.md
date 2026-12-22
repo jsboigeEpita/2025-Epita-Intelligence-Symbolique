@@ -295,9 +295,13 @@ wrote down, not something the cycle can prove.
     all are priced. Overwritten attempts are absent, so actual judge spend
     remains `unmeasured`, not zero, even when all surviving rows are priced.
     `judge_attempts` and `judge_spend.attempts_by_family` report calls, kept
-    rows, refusals by kind, and served calls before each invocation's first
-    usage-limit refusal when every pass has a complete, finalized synchronous
-    attempt journal. Missing, interrupted, pre-journal and batch histories
+    rows, refusals by kind, and served calls before the limit refusal that
+    closes each invocation's window, when every pass has a complete, finalized
+    synchronous attempt journal. A usage limit always closes the window; a
+    rate-limit 429 closes it only after a served call, since before one it
+    says the window has not opened, and only when the judge did not wait and
+    call again. `limit_reached` says which windows were
+    closed by a refusal: for the others the count is a lower bound. Missing, interrupted, pre-journal and batch histories
     remain `unmeasured`. These call counts are not a provider bill. One writer
     at a time is required for each pass directory.
   - The provider credit reading `openrouter_spent` is the fall of the provider's
