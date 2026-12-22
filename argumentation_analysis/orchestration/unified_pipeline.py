@@ -132,6 +132,25 @@ def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
     return formal_priority_from_env()
 
 
+def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
+    """The central-claim fallacy arm this run runs (#4079).
+
+    Same convention as ``_resolve_formal_priority``: an explicit context value
+    wins, otherwise the environment is read; an unknown value raises here, at
+    setup. The resolved arm rides the state as ``carrying_fallacies_armed``.
+    """
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_from_env,
+        parse_carrying_fallacies_value,
+    )
+
+    if context:
+        raw = context.get("carrying_fallacies")
+        if raw is not None:
+            return parse_carrying_fallacies_value(str(raw))
+    return carrying_fallacies_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -484,6 +503,16 @@ async def run_unified_analysis(
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning(
                 "Could not record the formal-priority arm on the state: %s", e
+            )
+
+    # #4079 — the central-claim fallacy arm, resolved once, before the DAG.
+    carrying_fallacies = _resolve_carrying_fallacies(context)
+    if state is not None:
+        try:
+            state.carrying_fallacies_armed = carrying_fallacies
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the carrying-fallacies arm on the state: %s", e
             )
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG

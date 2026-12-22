@@ -171,6 +171,7 @@ BOOKKEEPING: Tuple[str, ...] = (
     "phases_left_out",
     "rests_on_armed",
     "formal_priority_armed",
+    "carrying_fallacies_armed",
     "deanonymized",
     "workflow_results",
     "errors",
@@ -970,6 +971,7 @@ async def _drive(
     skips: Sequence[str],
     rests_on: bool,
     registry: Optional[Any],
+    carrying_fallacies: Optional[str] = None,
 ) -> Any:
     """One acts-only pipeline run over the recorded state.
 
@@ -984,6 +986,10 @@ async def _drive(
         "skip_phases": list(skips),
         "rests_on": rests_on,
     }
+    if carrying_fallacies is not None:
+        # #4079 — the arm comes from the invocation, never from the recorded
+        # state; the pipeline's resolver records it before the acts run.
+        context["carrying_fallacies"] = carrying_fallacies
     return await asyncio.wait_for(
         runtime.runner(
             text,
@@ -1009,6 +1015,7 @@ async def run_acts(
     registry: Optional[Any] = None,
     usage_reset: Optional[Callable[[], Any]] = None,
     usage_read: Optional[Callable[[], Dict[str, Any]]] = None,
+    carrying_fallacies: Optional[str] = None,
 ) -> Replayed:
     """Hydrate, clear, run the acts, and report what the run did to the state."""
     # Deep, and the snapshot too: the census is only a census if the two sides
@@ -1045,7 +1052,15 @@ async def run_acts(
     )
     try:
         result = await _drive(
-            under, obj, text, doc, workflow_name, skips, rests_on, registry
+            under,
+            obj,
+            text,
+            doc,
+            workflow_name,
+            skips,
+            rests_on,
+            registry,
+            carrying_fallacies,
         )
     except asyncio.TimeoutError:
         error = f"wall_budget({WALL_BUDGET_S:g}s)"
@@ -1603,6 +1618,7 @@ def run(
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
+    carrying_fallacies: Optional[str] = None,
 ) -> Dict[str, Any]:
     """The whole live replay: preflight, gate, control, the paid acts, the tag.
 
@@ -1858,7 +1874,15 @@ def run(
         if stopped is not None:
             copied[doc] = f"not_run: the batch stopped at {stopped}"
             continue
-        replayed = asyncio.run(run_acts(doc, states[doc], signatures[doc], rt))
+        replayed = asyncio.run(
+            run_acts(
+                doc,
+                states[doc],
+                signatures[doc],
+                rt,
+                carrying_fallacies=carrying_fallacies,
+            )
+        )
         facts = Facts(
             run_started_utc=started,
             code_sha=current_head(),
@@ -2244,6 +2268,7 @@ def main(
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
+    carrying_fallacies: Optional[str] = None,
 ) -> int:
     """Run the replay and print its summary; the report follows the tag.
 
@@ -2261,6 +2286,7 @@ def main(
         results_root=results_root,
         probe=probe,
         variants=variants,
+        carrying_fallacies=carrying_fallacies,
     )
     tag = Path(destination)
     if tag.is_dir():
@@ -2328,6 +2354,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
+    parser.add_argument("--carrying-fallacies", choices=("off", "on"), default=None)
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
         variants = parse_pin_variants(args.pin_variant)
@@ -2365,6 +2392,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         sys.argv[1:] if argv is None else argv,
         probe=bool(args.probe),
         variants=variants or None,
+        carrying_fallacies=args.carrying_fallacies,
     )
 
 

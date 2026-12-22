@@ -8,6 +8,7 @@ and evidence-line suffixes live here because both act writers consume them.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -27,25 +28,35 @@ CLAIM_READING_CAP = 180
 CLAIM_ROLES = ("thesis", "mechanism", "pillar")
 
 # The ordered fact and its two degenerate cases, one producer for both acts.
+BLOCK_HEAD = "PROCÉDÉS ET AFFIRMATIONS CENTRALES — "
 BLOCK_ALL = (
-    "PROCÉDÉS ET AFFIRMATIONS CENTRALES : chaque passage relevé énonce au moins "
-    "une affirmation centrale ; sa ligne « Procédé » la nomme. Il n'y a donc "
-    "aucune hiérarchie à établir entre les passages."
+    BLOCK_HEAD + "tous les passages qui portent un procédé du locuteur énoncent une "
+    "affirmation centrale (thèse, mécanisme ou pilier) : la ligne de chacun la "
+    "nomme. Il n'y a donc aucune hiérarchie à établir entre les passages."
 )
 BLOCK_NONE = (
-    "PROCÉDÉS ET AFFIRMATIONS CENTRALES : aucune affirmation centrale n'a été "
-    "lue dans les passages relevés. Il n'y a donc aucune hiérarchie à établir "
-    "entre les passages."
+    BLOCK_HEAD + "aucun des passages qui portent un procédé du locuteur n'énonce "
+    "d'affirmation centrale : aucune affirmation centrale n'a été lue dans ces "
+    "passages. Il n'y a donc aucune hiérarchie à établir entre les passages."
 )
-BLOCK_MIXED = (
-    "PROCÉDÉS ET AFFIRMATIONS CENTRALES : les procédés placés sur ce sur quoi "
-    "l'argument repose (thèse, mécanisme ou pilier) sont nommés sur leurs "
-    "lignes ci-dessous."
+BLOCK_MIXED_SINGULAR = (
+    "d'abord le passage qui porte un procédé du locuteur et énonce une "
+    "affirmation centrale (thèse, mécanisme ou pilier) : sa ligne la nomme."
+)
+BLOCK_MIXED_PLURAL = (
+    "d'abord les passages qui portent un procédé du locuteur et énoncent une "
+    "affirmation centrale (thèse, mécanisme ou pilier) : la ligne de chacun la "
+    "nomme."
 )
 BLOCK_MIXED_INSTRUCTION = (
-    "Consigne : traite d'abord ce premier groupe et dis en une phrase ce sur "
-    "quoi l'argument y repose. Le procédé porte sur le passage : ne conclus "
-    "pas que l'affirmation centrale tombe avec lui."
+    "Consigne : traite d'abord ce premier groupe et dis en une phrase sur quoi "
+    "repose l'argument dans ces passages. Le procédé porte sur le passage : ne "
+    "conclus pas que l'affirmation centrale tombe avec lui."
+)
+BLOCK_MIXED_INSTRUCTION_ONE = (
+    "Consigne : traite d'abord ce passage et dis en une phrase sur quoi repose "
+    "l'argument. Le procédé porte sur le passage : ne conclus pas que "
+    "l'affirmation centrale tombe avec lui."
 )
 
 
@@ -68,6 +79,13 @@ def parse_carrying_fallacies_value(
         "(arms: ['off', 'on']) — refusing to run an ambiguous arm "
         "of the paired draw"
     )
+
+
+def carrying_fallacies_from_env(
+    env_var: str = CARRYING_FALLACIES_ENV_VAR,
+) -> str:
+    """Read the switch once, at pipeline setup; never from an act."""
+    return parse_carrying_fallacies_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
 def carrying_fallacies_armed(state: Any) -> bool:
@@ -181,10 +199,13 @@ def read_carrying_fallacies(state: Any) -> CarryingFallacyReading:
 
 
 def bounded_claim_reading(claim: CarryingClaim) -> str:
-    """The claim's own recorded reading, bounded for a prompt; no raw id."""
-    return truncate_at_boundary(
+    """The claim's own recorded reading, bounded and quotation-safe."""
+    text = truncate_at_boundary(
         claim.reading or "lecture non enregistrée", CLAIM_READING_CAP
     )
+    # One evidence line: a reading that carries a paragraph break must not
+    # turn into a second line the writer could take for another instruction.
+    return " ".join(text.split())
 
 
 def claim_sentence(claim: CarryingClaim) -> str:
@@ -198,23 +219,52 @@ def claim_sentence(claim: CarryingClaim) -> str:
 
 
 def claim_suffix(claims: Tuple[CarryingClaim, ...]) -> str:
-    """The exact addition to one Act II/III procédé line when armed."""
-    return " " + " ".join(claim_sentence(claim) for claim in claims) if claims else ""
+    """The exact addition to one Act II/III procédé line when armed.
+
+    A dash separates it from the line's own text, which may or may not end
+    with punctuation; the suffix is empty when the passage states no claim.
+    """
+    if not claims:
+        return ""
+    return " — " + " ".join(claim_sentence(claim) for claim in claims)
+
+
+def carrying_fallacies_for_act(state: Any) -> Optional[CarryingFallacyReading]:
+    """The reader's result only under the armed state; ``None`` keeps main."""
+    return read_carrying_fallacies(state) if carrying_fallacies_armed(state) else None
 
 
 def ordered_fact(reading: CarryingFallacyReading) -> str:
     """The ordered fact, or one of its two no-hierarchy cases, in plain French."""
     total = len(reading.flagged_units)
     carrying = reading.units_stating_claims
-    if total == 0:
+    if reading.reading_absence is not None or total == 0:
         return ""
     if carrying == total:
         return BLOCK_ALL
     if carrying == 0:
         return BLOCK_NONE
     others = total - carrying
-    return (
-        f"{BLOCK_MIXED} {others} autre(s) passage(s) relevé(s) : pour chacun, "
-        "aucune affirmation centrale n'a été lue dans ce passage.\n"
-        f"{BLOCK_MIXED_INSTRUCTION}"
+    first = BLOCK_MIXED_SINGULAR if carrying == 1 else BLOCK_MIXED_PLURAL
+    instruction = (
+        BLOCK_MIXED_INSTRUCTION_ONE if carrying == 1 else BLOCK_MIXED_INSTRUCTION
     )
+    if others == 1:
+        rest = (
+            f"Ensuite {others} autre passage porte un procédé du locuteur ; "
+            "aucune affirmation centrale n'a été lue dans ce passage."
+        )
+    else:
+        rest = (
+            f"Ensuite {others} autres passages portent un procédé du locuteur ; "
+            "pour chacun, aucune affirmation centrale n'a été lue dans ce passage."
+        )
+    return f"{BLOCK_HEAD}{first} {rest}\n{instruction}"
+
+
+def carrying_fallacies_block(reading: Optional[CarryingFallacyReading]) -> str:
+    """The one block both acts insert; empty under off and under no result."""
+    if reading is None:
+        return ""
+    fact = ordered_fact(reading)
+    return fact + "\n\n" if fact else ""

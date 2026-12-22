@@ -1634,6 +1634,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection. The three formal selection sites read this field, never
         # the environment mid-phase.
         self.formal_priority_armed: str = ""
+        # #4079 — the arm that hands Acts II and III the central claims stated
+        # by the speaker's flagged passages. Resolved once at pipeline setup
+        # and read here by the act evidence builders, never from the environment.
+        self.carrying_fallacies_armed: str = "off"
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3504,6 +3508,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
+                    # #4079 — the act arm, named so a state without the field
+                    # cannot be mistaken for an armed run.
+                    "carrying_fallacies_armed": str(
+                        self.carrying_fallacies_armed or "off"
+                    ),
                 }
             )
         else:
