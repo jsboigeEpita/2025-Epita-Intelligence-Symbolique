@@ -20,9 +20,9 @@ A thing that fails one of the three stays where the persona put it: the check
 only ever REMOVES a false absence, it never confirms a true one, and a failed
 call leaves the field as it was, with its status on the record.
 
-The three prompts are the ones measured on 72 recorded fields (#3748, comment
-of 22/12): 36 of 40 flags right on the first reading of the test cycles, 38 of
-45 on the second, and both known relayed errors flagged in both.
+Measured by hand on the recorded fields of three cycles, through the route a run
+takes: 36 of 45 flags right over two readings, and both known relayed errors
+flagged (#3748). A wrong flag costs one true remark, never a false statement.
 
 Off by default (``ARGUMENTATION_BLIND_SPOT_CHECK``): the switch follows the
 setup convention of the other arms — resolved once by ``unified_pipeline``,
@@ -119,8 +119,8 @@ CONFIRM_PROMPT = """You get a passage of a document with one part marked by [[[ 
 answers by reading the marked part aloud. Must the critic give in?
 First write, in at most 25 words, what the marked part says about the thing: who does \
 or undergoes what. Then answer.
-- yes: the marked part speaks of this very thing, under any name (merchant seamen are \
-civilian crews), even if briefly or to deny it;
+- yes: the marked part speaks of this very thing, under any name (night nurses are \
+hospital staff), even if briefly or to deny it;
 - no: it speaks of its opposite, of a near subject, of the same people in another role, \
 of a case that did not happen, or of something from which the thing could only be \
 guessed.
