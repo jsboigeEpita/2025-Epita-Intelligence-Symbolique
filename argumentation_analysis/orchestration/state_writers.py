@@ -1290,7 +1290,16 @@ def _write_camembert_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> N
         if isinstance(configured_model, str) and configured_model
         else None
     )
-    state.neural_phase_status = str(output.get("status") or "ran")
+    if output.get("status"):
+        state.neural_phase_status = str(output["status"])
+    elif output.get("error"):
+        state.neural_phase_status = "unavailable"
+    elif output.get("extraction_method") == "widenet_timeout_camembert":
+        state.neural_phase_status = "timeout"
+    elif output.get("degraded"):
+        state.neural_phase_status = "degraded"
+    else:
+        state.neural_phase_status = "ran"
     events = output.get("finish_reason_events")
     counts = output.get("finish_reason_counts")
     if isinstance(events, list) and isinstance(counts, dict):

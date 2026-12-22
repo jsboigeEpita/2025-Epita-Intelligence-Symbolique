@@ -787,10 +787,19 @@ def pipeline_full_text(
     neural_status = st.get("neural_phase_status")
     if isinstance(neural_status, str) and neural_status:
         configured = st.get("neural_configured_model")
-        configured = (
-            configured
-            if isinstance(configured, str) and configured
-            else "non renseigné"
+
+        def safe_model(value: Any) -> str:
+            if not isinstance(value, str) or not value:
+                return "non renseigné"
+            if len(value) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/@+-]+", value):
+                return "identifiant non affichable"
+            return value
+
+        configured = safe_model(configured)
+        neural_status = (
+            neural_status
+            if neural_status in {"ran", "degraded", "unavailable", "timeout"}
+            else "inconnu"
         )
         events = st.get("neural_finish_reason_events") or []
         responses = [
@@ -811,7 +820,10 @@ def pipeline_full_text(
             or any(not model for model in event["served_models"])
             for event in responses
         )
-        served = ", ".join(models + (["non observé"] if unknown else []))
+        served = ", ".join(
+            [safe_model(model) for model in models]
+            + (["non observé"] if unknown else [])
+        )
         body.extend(
             [
                 "### Provenance du détecteur neuronal",
