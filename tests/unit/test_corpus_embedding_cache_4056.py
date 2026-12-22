@@ -275,3 +275,17 @@ def test_incompatible_float_layout_is_refused(
     assert stats["cache_read_stop"] == "unreadable_segment"
     assert stats["segments_read"] == 0
     assert stats["batches_asked"] == 1
+
+
+def test_finite_input_that_overflows_float32_is_refused(tmp_path, monkeypatch, route):
+    def post(_route, texts):
+        vectors = [
+            [1.0, 0.0] if text == sr.CORPUS_IDENTITY_PROBE else [1e100, 0.0]
+            for text in texts
+        ]
+        return sr.EmbeddingResponse(vectors, "model")
+
+    monkeypatch.setattr(sr, "_post_embeddings", post)
+    with pytest.raises(sr.EmbeddingBatchRefused, match="float32 range"):
+        sr._corpus_vectors(["private"], route, {}, cache_dir=tmp_path)
+    assert list(tmp_path.iterdir()) == []

@@ -596,9 +596,15 @@ def _corpus_vectors(
                 raise identity_error(
                     "embedding dimension or values changed during corpus build"
                 )
-            delta = {
-                key: array("f", vector) for (key, _), vector in zip(missing, response)
-            }
+            try:
+                delta = {
+                    key: array("f", vector)
+                    for (key, _), vector in zip(missing, response)
+                }
+            except OverflowError as exc:
+                raise identity_error("embedding values exceed float32 range") from exc
+            if any(not all(math.isfinite(x) for x in v) for v in delta.values()):
+                raise identity_error("embedding values exceed float32 range")
             added.update(delta)
             if cipher is not None and stats["cache_write_error"] is None:
                 destination = (
