@@ -143,6 +143,77 @@ def test_delay_validation_and_serial_flag(tmp_path):
     assert "--judge-serial" not in _judge_argv(cfg, CycleJudge(name="x", model="m"), 1)
 
 
+@pytest.mark.parametrize("header", ["121", "http-date"])
+def test_long_retry_after_stops_and_records_requested_wait(tmp_path, header, capsys):
+    from email.utils import formatdate
+    import time
+
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    calls, waits = [], []
+    if header == "http-date":
+        header = formatdate(time.time() + 3600, usegmt=True)
+
+    async def call(endpoint, prompt, timeout):
+        calls.append(prompt)
+        return {
+            "status_code": 429,
+            "error_body_head": "Rate limit reached for requests",
+            "retry_after": header,
+        }
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    assert (
+        asyncio.run(
+            jp.run(
+                _argv(world, extra=("--judge-serial",)), judge_call=call, sleep=sleep
+            )
+        )
+        == 2
+    )
+    entries = [
+        json.loads(line)
+        for line in (world["out"] / "attempts.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    assert len(calls) == len(entries) == 1
+    assert entries[0]["wait_seconds"] > 120
+    assert not waits
+    assert "exceeds 120s; stopping" in capsys.readouterr().out
+
+
+def test_120_seconds_is_allowed_and_announced(tmp_path, capsys):
+    world = _with_panel_file(make_world(tmp_path, ids=IDS), ids=IDS)
+    calls, waits = [], []
+    judge = Judge()
+
+    async def call(endpoint, prompt, timeout):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return {
+                "status_code": 429,
+                "error_body_head": "Rate limit reached for requests",
+                "retry_after": "120",
+            }
+        return await judge(endpoint, prompt, timeout)
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    assert (
+        asyncio.run(
+            jp.run(
+                _argv(world, extra=("--judge-serial",)), judge_call=call, sleep=sleep
+            )
+        )
+        == 0
+    )
+    assert waits == [120]
+    assert "refusal 1: waiting 120.0s" in capsys.readouterr().out
+
+
 def test_retry_after_reaches_both_http_transports(monkeypatch):
     import httpx
     from tests.unit.scripts.test_judge_stream_3942 import (

@@ -4621,6 +4621,17 @@ async def run(
             ledger_state(False)
             if wait is None:
                 return result, attempt, duration
+            if wait > 120:
+                rate_limit_exhausted = True
+                print(
+                    f"[{doc_id}] request-rate refusal {refusals}: requested {wait:.1f}s exceeds 120s; stopping",
+                    flush=True,
+                )
+                return result, attempt, duration
+            print(
+                f"[{doc_id}] request-rate refusal {refusals}: waiting {wait:.1f}s",
+                flush=True,
+            )
             await sleep(wait)
 
     # #3497 — the whole panel through ONE batch when the flag is set: one
