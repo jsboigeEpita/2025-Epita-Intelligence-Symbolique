@@ -536,10 +536,16 @@ async def run_unified_analysis(
             )
 
     # #4079 — the central-claim fallacy arm, resolved once, before the DAG.
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_state_value,
+    )
+
     carrying_fallacies = _resolve_carrying_fallacies(context)
     if state is not None:
         try:
-            state.carrying_fallacies_armed = carrying_fallacies
+            state.carrying_fallacies_armed = carrying_fallacies_state_value(
+                carrying_fallacies
+            )
         except Exception as e:  # noqa: BLE001 — the record is best-effort
             logger.warning(
                 "Could not record the carrying-fallacies arm on the state: %s", e
