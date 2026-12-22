@@ -1,7 +1,7 @@
 """Free replay: do the formal lenses examine the passages the fallacy lens flags? (#3903)
 
     python scripts/panel/formal_lens_priority_replay.py --states-dir <cycle>/states \\
-        [--panel-file <panel.txt>] [--formal] [--out <gitignored file>]
+        [--panel-file <panel.txt>] [--formal] [--pillars] [--out <gitignored file>]
 
 No model call, no JVM. Each recorded state is replayed through the
 production selection seam of the three formal sites (JTMS, the ASPIC+ rule
@@ -12,6 +12,13 @@ sophismes target are counted inside each population:
   off           today's selection: the stratified pick the sites always made
   half_seats    at most half the seats to the targets, themselves stratified
   every_target  every target first, the rest stratified
+  pillars       the located thesis, mechanism and pillars first in the 40-unit
+                frame, one unit each; the two seated sites keep ``off``'s pick
+
+``--pillars`` restricts the report to the #4064 census: claims named, units
+seated under ``off`` and ``pillars``, and claims no unit overlaps. The unit
+budget and the ``off`` population control stay in force. A document with no
+argument population is named, not counted as a panel of zeroes.
 
 Per document — labelled ``d<N>`` by panel position (``--panel-file``, or by
 default the panel the cycle recorded), ``s<N>`` by sorted file order without
@@ -129,6 +136,7 @@ def arms() -> Tuple[Tuple[str, str], ...]:
         ("off", sel.FORMAL_PRIORITY_OFF),
         ("half_seats", sel.FORMAL_PRIORITY_HALF_SEATS),
         ("every_target", sel.FORMAL_PRIORITY_EVERY_TARGET),
+        ("pillars", sel.FORMAL_PRIORITY_PILLARS),
     )
 
 
@@ -152,16 +160,174 @@ def frame_selection(ns: Any, units: Sequence[Any], arm: str) -> Any:
     return sel.formal_lens_selection(ns, units, ic._AF_FRAME_NODE_BUDGET, arm)
 
 
+class _PillarReplayState(SimpleNamespace):
+    """A recorded state plus the production recorder's sink (#4064).
+
+    The replay measures the PRODUCTION frame site (``_af_frame_pairs``) rather
+    than a re-implementation of its branches: the budget split, the fallback
+    and the record are then the ones a paid run writes, and the ``off`` frame
+    it returns is the byte-identity witness against the recorded one.
+    """
+
+    def __init__(self, **state: Any) -> None:
+        super().__init__(**state)
+        self.coverage_record: Dict[str, Any] = {}
+
+    def record_analysis_coverage(
+        self,
+        phase: str,
+        k: int,
+        n_total: int,
+        bands_covered: int,
+        bands_total: int,
+        span: Any = None,
+        largest_uncovered_stretch: Any = None,
+        unit_ids: Any = None,
+        extra_fields: Any = None,
+    ) -> None:
+        if phase == _callables()._AF_FRAME_COVERAGE_SITE:
+            self.coverage_record = dict(extra_fields or {})
+            self.coverage_record["unit_ids"] = [str(u) for u in unit_ids or []]
+
+
+def _frame_under(label: str, state: Dict[str, Any], arm: str) -> Dict[str, Any]:
+    """The production AF frame under one arm, and the record it wrote."""
+    ns = _PillarReplayState(**state)
+    ns.formal_priority_armed = arm
+    sel, ic = _selection(), _callables()
+    units = sel.merged_population_units(ns)
+    kept = [unit_id for unit_id, _text in ic._af_frame_pairs(units, ns)]
+    return {
+        "label": label,
+        "unit_ids": sorted(kept),
+        "record": ns.coverage_record,
+        "units": units,
+    }
+
+
+def pillar_line(label: str, state: Dict[str, Any]) -> Dict[str, Any]:
+    """#4064 — central claims and their seats, in the 40-unit frame only.
+
+    ``off`` and ``pillars`` both go through ``_af_frame_pairs``: the off row
+    is also the control against the frame the cycle recorded.
+    """
+    sel = _selection()
+    probe = _PillarReplayState(**state)
+    units = sel.merged_population_units(probe)
+    line: Dict[str, Any] = {"label": label, "units": len(units)}
+    if not units:
+        line["control"] = "no population"
+        return line
+    seats, missing, named = sel.central_claim_seats(probe, units)
+    line["claims_named"] = named
+    line["claims_without_unit"] = len(missing)
+    line["missing_claims"] = missing
+    line["arms"] = {}
+    # Which role each seated claim plays, so the table can say whether the
+    # thesis AND at least one pillar entered the frame, not only how many
+    # units did. Roles and booleans only: never an id, never a passage.
+    roles_by_unit = {
+        unit_id: {claim["role"] for claim in claims}
+        for unit_id, claims in seats.items()
+    }
+    for arm in (sel.FORMAL_PRIORITY_OFF, sel.FORMAL_PRIORITY_PILLARS):
+        frame = _frame_under(label, state, arm)
+        selected = set(frame["unit_ids"])
+        seated_roles = set()
+        for unit_id in set(seats) & selected:
+            seated_roles |= roles_by_unit[unit_id]
+        line["arms"][arm] = {
+            "claims_seated": sum(
+                len(claims) for unit_id, claims in seats.items() if unit_id in selected
+            ),
+            "units_seated": len(set(seats) & selected),
+            "unit_ids": frame["unit_ids"],
+            "thesis_in": "thesis" in seated_roles,
+            "pillar_in": "pillar" in seated_roles,
+            "thesis_and_pillar_in": "thesis" in seated_roles
+            and "pillar" in seated_roles,
+        }
+        if arm == sel.FORMAL_PRIORITY_OFF:
+            line["off_units_seated"] = line["arms"][arm]["units_seated"]
+        else:
+            line["record"] = frame["record"]
+            line["pillars_units_seated"] = line["arms"][arm]["units_seated"]
+    # How many passages the seating pushed out of the frame, and whether the
+    # budget held: a seat taken is a seat lost elsewhere, and the table says
+    # so instead of letting a gain read as free.
+    off_ids = set(line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"])
+    pillars_ids = set(line["arms"][sel.FORMAL_PRIORITY_PILLARS]["unit_ids"])
+    line["pushed_out"] = len(off_ids - pillars_ids)
+    line["added"] = len(pillars_ids - off_ids)
+    line["budget_held"] = len(pillars_ids) == len(off_ids)
+    recorded = recorded_ids(state, "af_family_frame")
+    line["control"] = (
+        OK
+        if recorded is None
+        or sorted(recorded) == line["arms"][sel.FORMAL_PRIORITY_OFF]["unit_ids"]
+        else FAILED
+    )
+    return line
+
+
+def render_pillar_lines(lines: Sequence[Dict[str, Any]]) -> None:
+    """Counts only: no unit ids or document words in the GitHub-bound table."""
+    print(
+        "doc | claims | off seated units | pillars seated units | no unit | "
+        "thesis+pillar in frame (off -> pillars) | passages pushed out"
+    )
+    played = [line for line in lines if line.get("arms")]
+    for line in lines:
+        if not line.get("arms"):
+            print(f"{line['label']} | no population | - | - | - | - | -")
+            continue
+        off_arm = line["arms"]["off"]
+        pillars_arm = line["arms"]["pillars"]
+        both = "yes" if pillars_arm["thesis_and_pillar_in"] else "no"
+        both_before = "yes" if off_arm["thesis_and_pillar_in"] else "no"
+        print(
+            f"{line['label']} | {line['claims_named']} | "
+            f"{line['off_units_seated']} | {line['pillars_units_seated']} | "
+            f"{line['claims_without_unit']} | {both_before} -> {both} | "
+            f"{line['pushed_out']}"
+        )
+    print(
+        "TOTAL | "
+        f"{sum(line['claims_named'] for line in played)} | "
+        f"{sum(line['off_units_seated'] for line in played)} | "
+        f"{sum(line['pillars_units_seated'] for line in played)} | "
+        f"{sum(line['claims_without_unit'] for line in played)} | "
+        f"{sum(1 for line in played if line['arms']['off']['thesis_and_pillar_in'])}"
+        f" -> "
+        f"{sum(1 for line in played if line['arms']['pillars']['thesis_and_pillar_in'])} | "
+        f"{sum(line['pushed_out'] for line in played)}"
+    )
+    over = [line["label"] for line in played if not line["budget_held"]]
+    if over:
+        print(f"BUDGET NOT HELD on: {', '.join(over)}")
+    failed = [line["label"] for line in lines if line.get("control") == FAILED]
+    if failed:
+        print(f"off frame != the recorded frame on: {', '.join(failed)}")
+
+
 def populations(ns: Any, units: Sequence[Any], arm: str) -> Dict[str, Any]:
     """What the three sites examine on ``units`` under ``arm``. The ASPIC+
-    rule selection draws from the frame's units, as the site does."""
+    rule selection draws from the frame's units, as the site does.
+
+    #4064 — ``pillars`` moves the frame alone, as ``_invoke_jtms`` and
+    ``_invoke_aspic`` read it: under that arm the two seated sites draw the
+    UNARMED selection, the rules from the frame the arm built. Handing the
+    arm to the seam here as it stands would name seats a paid run never
+    draws; the witness ties this row to the sites' own records.
+    """
     sel = _selection()
     frame = frame_selection(ns, units, arm)
     frame_ids = {str(u.unit_id) for u in frame.selected}
     frame_units = [u for u in units if str(u.unit_id) in frame_ids]
+    seats_arm = sel.FORMAL_PRIORITY_OFF if arm == sel.FORMAL_PRIORITY_PILLARS else arm
     return {
-        "jtms": sel.formal_lens_selection(ns, units, JTMS_BUDGET, arm),
-        "aspic": sel.formal_lens_selection(ns, frame_units, ASPIC_BUDGET, arm),
+        "jtms": sel.formal_lens_selection(ns, units, JTMS_BUDGET, seats_arm),
+        "aspic": sel.formal_lens_selection(ns, frame_units, ASPIC_BUDGET, seats_arm),
         "af_family_frame": frame,
     }
 
@@ -717,6 +883,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=False,
         help="also replay the formal outputs per arm and count the convergences",
     )
+    parser.add_argument(
+        "--pillars",
+        action="store_true",
+        default=False,
+        help="only the #4064 central-claim seat census in the AF frame",
+    )
     parser.add_argument("--ledger", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
@@ -740,9 +912,12 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"{labels[doc]}: no recorded state — skipped")
             continue
         state = c.load_state(args.states_dir, doc)
-        lines.append(
-            asyncio.run(replay_document(labels[doc], state, args.formal, routes))
-        )
+        if args.pillars:
+            lines.append(pillar_line(labels[doc], state))
+        else:
+            lines.append(
+                asyncio.run(replay_document(labels[doc], state, args.formal, routes))
+            )
 
     print(
         c.render_provenance(
@@ -753,6 +928,24 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
     )
     print(c.labels_note(panel_path))
+    if args.pillars:
+        render_pillar_lines(lines)
+        if not lines:
+            print("no state loaded: a zero is not a measure")
+            return EXIT_NO_STATE
+        failed = [line["label"] for line in lines if line["control"] == FAILED]
+        if failed:
+            print(f"CONTROL FAILED on {len(failed)} document(s): {failed}")
+            return EXIT_CONTROL_FAILED
+        if args.out is not None:
+            c.ensure_gitignored(args.out)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(
+                json.dumps({"documents": lines}, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            print(f"written: {args.out}")
+        return EXIT_OK
     for line in lines:
         print(
             f"{line['label']} units={line['units']} targets={line['targets']}"

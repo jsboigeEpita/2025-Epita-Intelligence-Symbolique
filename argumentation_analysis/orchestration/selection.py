@@ -51,11 +51,16 @@ __all__ = [
     "merged_population_units",
     "rests_on_unit_ids",
     "speaker_target_unit_ids",
+    "central_claim_seats",
+    "first_reading_absence",
     "formal_lens_selection",
+    "formal_pillar_record",
+    "pillar_record_for_selection",
     "FORMAL_PRIORITY_ARMS",
     "FORMAL_PRIORITY_OFF",
     "FORMAL_PRIORITY_HALF_SEATS",
     "FORMAL_PRIORITY_EVERY_TARGET",
+    "FORMAL_PRIORITY_PILLARS",
     "named_move_residue",
     "named_moves_with_retained_finding",
     "state_text_length",
@@ -943,10 +948,12 @@ def merged_population_units(
 FORMAL_PRIORITY_OFF = "off"
 FORMAL_PRIORITY_HALF_SEATS = "half_seats"
 FORMAL_PRIORITY_EVERY_TARGET = "every_target"
+FORMAL_PRIORITY_PILLARS = "pillars"
 FORMAL_PRIORITY_ARMS = (
     FORMAL_PRIORITY_OFF,
     FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_PILLARS,
 )
 
 
@@ -991,6 +998,210 @@ def speaker_target_unit_ids(
     return frozenset(str(t) for t in targets)
 
 
+def central_claim_seats(
+    state: Any, population: Sequence[SelectableUnit]
+) -> Tuple[Dict[str, List[Dict[str, Any]]], List[Dict[str, Any]], int]:
+    """#4064 — one best-overlapping unit per located central claim.
+
+    The paid prototype chose the unit with the largest overlap divided by the
+    union's extent. Production reads the already-recorded extents through
+    ``unit_extent`` (the prototype re-located unit quotes instead): no text
+    search, no model, no neighbour substituted for a claim without a unit.
+    Several claims may share a unit; it still consumes one seat. An editorial
+    move is excluded through the reading's own predicate (#4067 on main):
+    ``speaker_moves`` keeps the speaker default on old states and on a future
+    writer that drops the editorial moves entirely, so the arm behaves the
+    same with and without that field. The index is the claim's rank WITHIN
+    ITS ROLE, counted over every speaker move of that role in the reading's
+    document order — a claim without a located passage still consumes its
+    rank, so a seated pillar's index never shifts because another one was
+    unlocated or lost to a seat shortage.
+
+    Returns ``(unit_id -> claim roles, claims without a unit, named count)``.
+    Only opaque ids and roles cross this seam; a quote or a document passage
+    never enters the record.
+    """
+    from argumentation_analysis.agents.core.reading import speaker_moves
+
+    moves = speaker_moves(state)
+    indices: Dict[int, Dict[str, Any]] = {}
+    counts: Dict[str, int] = {}
+    for move in moves:
+        role = str(move.get("slot") or "")
+        if role not in ("thesis", "mechanism", "pillar"):
+            continue
+        indices[id(move)] = {"role": role, "index": counts.get(role, 0)}
+        counts[role] = counts.get(role, 0) + 1
+    seats: Dict[str, List[Dict[str, Any]]] = {}
+    missing: List[Dict[str, Any]] = []
+    extents = {
+        str(unit.unit_id): extent
+        for unit in population
+        if (extent := unit_extent(unit, str(unit.text or ""))) is not None
+    }
+    for move in moves:
+        if id(move) not in indices:
+            continue
+        claim = dict(indices[id(move)])
+        offset = move.get("offset")
+        quote = str(move.get("quote") or "")
+        if (
+            not isinstance(offset, int)
+            or isinstance(offset, bool)
+            or offset < 0
+            or not quote
+        ):
+            missing.append(claim)
+            continue
+        claim_span = (offset, offset + len(quote))
+        best: Optional[Tuple[float, str]] = None
+        for unit_id, extent in extents.items():
+            overlap = min(extent[1], claim_span[1]) - max(extent[0], claim_span[0])
+            if overlap <= 0:
+                continue
+            union = max(extent[1], claim_span[1]) - min(extent[0], claim_span[0])
+            candidate = (overlap / union, unit_id)
+            if best is None or candidate > best:
+                best = candidate
+        if best is None:
+            missing.append(claim)
+        else:
+            seats.setdefault(best[1], []).append(claim)
+    return seats, missing, sum(counts.values())
+
+
+def first_reading_record(state: Any) -> Optional[Dict[str, Any]]:
+    """The state's first-reading record, one accessor for the dict or the object.
+
+    ``None`` means the state never carried the producer's record at all — a
+    workflow without the ``first_reading`` phase, or a bare context.
+    """
+    record = getattr(state, "defining_moves", None)
+    if isinstance(state, dict):
+        record = state.get("defining_moves")
+    return record if isinstance(record, dict) else None
+
+
+#: #4064 — the sentence the record carries when the pillars arm found no
+#: reading to seat. One spelling, the one the issue asks for.
+PILLARS_FALLBACK = "no first reading available"
+
+
+def first_reading_absence(state: Any) -> Optional[str]:
+    """#4064 — why the pillars arm has no first reading to seat, or ``None``.
+
+    The producer discriminates ``status`` on purpose (#3096): a reading that
+    ran and failed must never read as "completed, nothing found". The reason
+    returned here is therefore the record's own, never one invented here:
+
+    * ``None`` — a reading is available: it kept at least one move, or it ran
+      to ``ok`` and found none (an available reading that names no central
+      claim is the record's ``claims_named: 0``, not a fallback);
+    * ``"absent"`` — the state carries no reading record (a workflow without
+      the ``first_reading`` phase, a bare context);
+    * a status — the reading did not produce one: the untouched ``no_llm``
+      default (phase skipped, ablated, no provider), or a run that stopped
+      (``timeout``, ``llm_error``, ``parse_error``, ``phase_failed`` …);
+    * ``"malformed"`` — a record whose ``moves`` is not a list cannot be read
+      as a reading.
+
+    A reading with moves is available whatever its status: a reply cut at its
+    cap keeps the objects written before the cut, and those are the speaker's.
+    """
+    record = first_reading_record(state)
+    if record is None:
+        return "absent"
+    status = str(record.get("status") or "").strip() or "no_llm"
+    moves = record.get("moves")
+    if not isinstance(moves, list):
+        return "malformed"
+    if moves or status == "ok":
+        return None
+    return status
+
+
+def formal_pillar_record(state: Any, units: Sequence[SelectableUnit]) -> Dict[str, Any]:
+    """#4064 — the frame's opaque claim-seat record, or its visible fallback.
+
+    The fallback is a fact about the READING, not a silent switch: the arm is
+    named as asked, ``formal_priority_fallback`` says the absence in one
+    spelling, ``formal_priority_fallback_reason`` carries the reading's own
+    status, and ``formal_priority_fallback_arm`` names the selection that
+    ran. No document text: unit ids, roles and ranks only.
+    """
+    reason = first_reading_absence(state)
+    if reason is not None:
+        return {
+            "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
+            "formal_priority_fallback": PILLARS_FALLBACK,
+            "formal_priority_fallback_reason": reason,
+            "formal_priority_fallback_arm": FORMAL_PRIORITY_OFF,
+            "formal_priority_seats": [],
+            "formal_priority_claims_named": 0,
+            "formal_priority_claims_without_unit": [],
+        }
+    seats, missing, named = central_claim_seats(state, units)
+    rank = {str(unit.unit_id): index for index, unit in enumerate(units)}
+    return {
+        "formal_priority_arm": FORMAL_PRIORITY_PILLARS,
+        "formal_priority_seats": [
+            {"unit_id": unit_id, "claims": claims}
+            for unit_id, claims in sorted(seats.items(), key=lambda item: rank[item[0]])
+        ],
+        "formal_priority_claims_named": named,
+        "formal_priority_claims_without_unit": missing,
+    }
+
+
+def pillar_record_for_selection(
+    record: Dict[str, Any], selected: Sequence[SelectableUnit]
+) -> Dict[str, Any]:
+    """#4064 — the record restricted to the seats this ONE selection holds.
+
+    The record is written beside the units the frame ACTUALLY submitted: a
+    claim whose unit lost its seat to the budget (more claim units than
+    seats) is not named as seated. Only the SEAT list is cut — the claim
+    stays counted in ``formal_priority_claims_named``.
+    """
+    kept = {str(unit.unit_id) for unit in selected}
+    return dict(
+        record,
+        formal_priority_seats=[
+            seat
+            for seat in record.get("formal_priority_seats") or []
+            if seat.get("unit_id") in kept
+        ],
+    )
+
+
+def pillar_seat_selection(
+    state: Any, units: Sequence[SelectableUnit], n: int
+) -> Tuple[SelectionResult, Optional[Dict[str, Any]]]:
+    """#4064 — the frame selection under the resolved arm, and its claim record.
+
+    One call for the AF frame: the arm is read from the state (never the
+    environment), a missing first reading runs the ``off`` frame through the
+    SAME predicate the record reports, and the record is cut to the units the
+    selection actually kept. ``record`` is ``None`` under every other arm, so
+    an unarmed site writes exactly what it wrote before.
+    """
+    if getattr(state, "formal_priority_armed", "") != FORMAL_PRIORITY_PILLARS:
+        return (
+            formal_lens_selection(
+                state, units, n, getattr(state, "formal_priority_armed", "") or ""
+            ),
+            None,
+        )
+    record = formal_pillar_record(state, units)
+    arm = (
+        FORMAL_PRIORITY_OFF
+        if record.get("formal_priority_fallback")
+        else FORMAL_PRIORITY_PILLARS
+    )
+    result = formal_lens_selection(state, units, n, arm)
+    return result, pillar_record_for_selection(record, result.selected)
+
+
 def _selection_in_text_order(
     selected: Sequence[SelectableUnit], units: Sequence[SelectableUnit]
 ) -> List[SelectableUnit]:
@@ -1004,6 +1215,82 @@ def _selection_in_text_order(
         return (0, int(unit.offset or 0), rank[str(unit.unit_id)])
 
     return sorted(selected, key=_key)
+
+
+def _pillar_frame_selection(
+    state: Any,
+    units: Sequence[SelectableUnit],
+    n: int,
+    text_length: Optional[int],
+    targets: FrozenSet[str],
+) -> SelectionResult:
+    """The measured #4064 frame: ``off`` plus one unit per central claim.
+
+    The paid prototype kept the recorded 40-unit frame and made room by
+    dropping non-claim units at even intervals, preferring units no detected
+    speaker's fallacy targets. This is deliberately NOT the generic
+    ``priority_unit_ids`` swap, whose victim order is text-distance based:
+    the arm shipped here is the arm that was measured. The baseline remains
+    the exact unarmed selection, and no non-claim unit is added.
+    """
+    baseline = select_for_budget(units, n, text_length=text_length)
+    if n <= 0 or not targets:
+        return baseline
+    selected = list(baseline.selected)
+    selected_ids = {str(unit.unit_id) for unit in selected}
+    # A claim unit carries an offset (it has an extent to overlap with), so
+    # whenever one is missing from the baseline the baseline is full of
+    # positioned units: the offset-less tail never holds a seat here.
+    additions = [
+        unit
+        for unit in _selection_in_text_order(units, units)
+        if str(unit.unit_id) in targets and str(unit.unit_id) not in selected_ids
+    ]
+    if not additions:
+        return replace(baseline, priority_taken=len(selected_ids & targets))
+    protected = speaker_target_unit_ids(state, units)
+    victims = [
+        unit
+        for unit in selected
+        if str(unit.unit_id) not in targets and str(unit.unit_id) not in protected
+    ]
+    drop = min(len(additions), max(0, len(selected) + len(additions) - n))
+    if len(victims) < drop:
+        victims += [
+            unit
+            for unit in selected
+            if str(unit.unit_id) not in targets
+            and str(unit.unit_id) in protected
+            and unit not in victims
+        ]
+    drop = min(drop, len(victims))
+    dropped = (
+        {str(victims[int(j * len(victims) / drop)].unit_id) for j in range(drop)}
+        if drop
+        else set()
+    )
+    # More claims than seats is a real budget boundary: the claim units enter
+    # in text order and the record only names those actually kept.
+    room = max(0, n - (len(selected) - len(dropped)))
+    additions = additions[:room]
+    selected = [unit for unit in selected if str(unit.unit_id) not in dropped]
+    selected = _selection_in_text_order(selected + additions, units)
+    result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    if text_length is not None:
+        bands_covered, bands_total, span, stretch = coverage_figure(
+            selected, text_length
+        )
+        result = replace(
+            result,
+            bands_covered=bands_covered,
+            bands_total=bands_total,
+            span=span,
+            largest_uncovered_stretch=stretch,
+        )
+    return replace(
+        result,
+        priority_taken=sum(1 for unit in selected if str(unit.unit_id) in targets),
+    )
 
 
 def formal_lens_selection(
@@ -1033,20 +1320,32 @@ def formal_lens_selection(
     Both armed results report the coverage of the units they FINALLY hold:
     ``every_target`` returns the selector's own figure — it counts the bands
     of the picks after the swap (#3915) — and ``half_seats`` is measured with
-    ``coverage_figure`` on the union of its two selections. The unarmed
-    result is returned untouched — its figure is the recorded one.
+    ``coverage_figure`` on the union of its two selections. ``pillars`` keeps
+    the unarmed frame and makes room at even intervals, as the paid prototype
+    did. The unarmed result is returned untouched — its figure is the recorded
+    one.
     """
     text_length = state_text_length(state)
     if not arm or arm == FORMAL_PRIORITY_OFF:
         return select_for_budget(units, n, text_length=text_length)
-    if arm not in (FORMAL_PRIORITY_HALF_SEATS, FORMAL_PRIORITY_EVERY_TARGET):
+    if arm not in (
+        FORMAL_PRIORITY_HALF_SEATS,
+        FORMAL_PRIORITY_EVERY_TARGET,
+        FORMAL_PRIORITY_PILLARS,
+    ):
         raise ValueError(
             f"formal_lens_selection: unknown arm {arm!r} — the arms are "
             f"{list(FORMAL_PRIORITY_ARMS)}"
         )
-    targets = speaker_target_unit_ids(state, units)
+    if arm == FORMAL_PRIORITY_PILLARS:
+        seats, _missing, _named = central_claim_seats(state, units)
+        targets = frozenset(seats)
+    else:
+        targets = speaker_target_unit_ids(state, units)
     if not targets:
         return select_for_budget(units, n, text_length=text_length)
+    if arm == FORMAL_PRIORITY_PILLARS:
+        return _pillar_frame_selection(state, units, n, text_length, targets)
     if arm == FORMAL_PRIORITY_EVERY_TARGET:
         result = select_for_budget(
             units, n, text_length=text_length, priority_unit_ids=targets
