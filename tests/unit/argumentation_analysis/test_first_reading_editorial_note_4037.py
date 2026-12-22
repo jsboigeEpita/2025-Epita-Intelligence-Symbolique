@@ -866,6 +866,19 @@ class TestAQuoteSeenOnceIsUnchanged:
         assert "quote_also_in_note_moves" not in payload
 
 
+class TestTheExactQuoteOutranksALookAlike:
+    def test_an_earlier_folded_look_alike_does_not_take_the_position(self):
+        """The fold finds the capitals first; the exact words come later. The
+        position stays the locator's own answer, the exact quote."""
+        shouted = "Je le dis : L’AVENIR SE DECIDE MAINTENANT, ici et pas demain."
+        exact = "Et je repete : l'avenir se decide maintenant, voila tout."
+        raw_text = "\n\n".join([shouted, exact, _SPEECH_1])
+        thesis, payload, _result = _single_thesis(_FOLD_QUOTE, raw_text)
+        assert thesis["offset"] == raw_text.index(_FOLD_QUOTE)
+        assert "quote_also_in_note" not in thesis
+        assert "quote_also_in_note_moves" not in payload
+
+
 class TestTheOtherTwoLocatorPassesReachTheSpeechToo:
     def test_whitespace_pass_reaches_the_speech_when_the_exact_pass_hits_the_note(
         self,

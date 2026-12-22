@@ -119,6 +119,7 @@ from argumentation_analysis.core.reading_window import (
     WindowSelection,
     folded_words,
     inventory_budget,
+    locate_quote,
     locate_quote_offsets,
     per_argument_unit_budget,
     pillar_budget,
@@ -1373,11 +1374,12 @@ def quote_placement(raw_text: str, quote: str) -> Optional[Dict[str, Any]]:
 
     * ``placement="editorial"`` — EVERY occurrence lies inside a note: the
       editor's or translator's voice, never the speaker's, ``offset`` is the
-      first occurrence;
+      position :func:`locate_quote` gives;
     * ``placement="speaker"`` — at least one occurrence lies outside every
-      note: the speaker said these words, ``offset`` is the FIRST occurrence
-      OUTSIDE the notes, and ``also_in_note`` is ``True`` exactly in the
-      mixed case (a note repeats the same words too).
+      note: the speaker said these words, ``offset`` is the position
+      :func:`locate_quote` gives when it lies outside the notes, else the
+      FIRST occurrence OUTSIDE them, and ``also_in_note`` is ``True`` exactly
+      in the mixed case (a note repeats the same words too).
 
     Deterministic and local: no model call, no network, no RNG.
     """
@@ -1395,15 +1397,19 @@ def quote_placement(raw_text: str, quote: str) -> Optional[Dict[str, Any]]:
             inside.append(offset)
         else:
             outside.append(offset)
+    # The union is sorted by position, so a folded look-alike standing earlier
+    # would outrank the exact quote. The locator's own answer (strongest pass
+    # first) stays the position whenever it lies on the right side.
+    primary = locate_quote(text, needle)
     if not outside:
         return {
             "placement": MOVE_AUTHOR_EDITORIAL,
-            "offset": inside[0],
+            "offset": primary if primary in inside else inside[0],
             "also_in_note": False,
         }
     return {
         "placement": MOVE_AUTHOR_SPEAKER,
-        "offset": outside[0],
+        "offset": primary if primary in outside else outside[0],
         "also_in_note": bool(inside),
     }
 
