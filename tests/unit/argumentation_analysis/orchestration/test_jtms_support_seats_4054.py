@@ -97,6 +97,45 @@ async def test_stateless_fallback_counts_kept_support():
     }
 
 
+async def test_stateless_fallback_seats_late_support_endpoints():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "supports": [["arg_38", "arg_39"]],
+        },
+    )
+    assert result["support_seats"]["kept"] == 1
+    assert any(name.startswith("arg_38:") for name in result["beliefs"])
+    assert any(name.startswith("arg_39:") for name in result["beliefs"])
+    assert len(result["beliefs"]) == 30
+
+
+async def test_stateless_fallback_prioritizes_speaker_target_after_support():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "supports": [["arg_38", "arg_39"]],
+            "phase_hierarchical_fallacy_output": {
+                "fallacies": [
+                    {"target_argument_id": "arg_37", "move_author": "speaker"},
+                    {"target_argument_id": "arg_36", "move_author": "reported"},
+                ]
+            },
+        },
+    )
+    names = result["beliefs"]
+    assert any(name.startswith("arg_37:") for name in names)
+    assert not any(name.startswith("arg_36:") for name in names)
+
+
 def test_shared_endpoint_and_unpositioned_are_seated():
     units = [SelectableUnit(f"arg_{i}", "synthetic") for i in range(5)]
     result, counts = jtms_support_selection(

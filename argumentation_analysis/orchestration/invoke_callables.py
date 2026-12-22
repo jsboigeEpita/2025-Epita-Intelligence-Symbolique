@@ -4191,8 +4191,8 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         ]
 
     # #2850 slice A — argument beliefs come from the MERGED population (both
-    # producers), stratified at the same budget (10) — this phase used to read
-    # the extract output alone, so belief premises covered the opening only.
+    # producers). With eligible supports, seat their endpoints within 30 slots;
+    # otherwise retain the existing ten-slot formal selection.
     # Claims stay on the extract output: they are LLM-produced facts, not the
     # argument population.
     _jtms_state = context.get("_state_object")
@@ -4264,32 +4264,54 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 unit_ids=[u.unit_id for u in _jtms_selection.selected],
             )
     else:
-        _fallback_args = raw_args[:10]
-        _raw_arg_texts = [_text(a) for a in _fallback_args]
-        # Stateless fallback: the extract order makes index and id coincide,
-        # as before #2887 (pattern of :755's own-id-first read).
-        _raw_arg_ids = [
+        # Keep IDs tied to their original extract positions, even after seating.
+        fallback_units = [
             (
-                str(a.get("unit_id") or f"arg_{i + 1}")
-                if isinstance(a, dict)
-                else f"arg_{i + 1}"
-            )
-            for i, a in enumerate(_fallback_args)
-        ]
-        if _support_pairs:
-            all_ids = {
                 (
                     str(a.get("unit_id") or f"arg_{i + 1}")
                     if isinstance(a, dict)
                     else f"arg_{i + 1}"
-                )
-                for i, a in enumerate(raw_args)
+                ),
+                _text(a),
+            )
+            for i, a in enumerate(raw_args)
+        ]
+        all_ids = {uid for uid, _ in fallback_units}
+        eligible = [
+            (s, t)
+            for s, t in dict.fromkeys(_support_pairs)
+            if s != t and s in all_ids and t in all_ids
+        ]
+        if eligible:
+            from argumentation_analysis.core.fallacy_attribution import is_speaker_move
+
+            chosen_ids: Set[str] = set()
+            for source, target in eligible:
+                missing = {source, target} - chosen_ids
+                if len(chosen_ids) + len(missing) <= 30:
+                    chosen_ids.update(missing)
+            targets = {
+                str(f.get("target_argument_id"))
+                for f in detected_fallacies
+                if isinstance(f, dict) and is_speaker_move(f)
             }
-            eligible = [
-                (s, t)
-                for s, t in dict.fromkeys(_support_pairs)
-                if s != t and s in all_ids and t in all_ids
+            for uid, _ in fallback_units:
+                if len(chosen_ids) >= 30:
+                    break
+                if uid in targets:
+                    chosen_ids.add(uid)
+            for uid, _ in fallback_units:
+                if len(chosen_ids) >= 30:
+                    break
+                chosen_ids.add(uid)
+            selected_fallback = [
+                (uid, text) for uid, text in fallback_units if uid in chosen_ids
             ]
+        else:
+            selected_fallback = fallback_units[:10]
+        _raw_arg_ids = [uid for uid, _ in selected_fallback]
+        _raw_arg_texts = [text for _, text in selected_fallback]
+        if _support_pairs:
             kept = sum(s in _raw_arg_ids and t in _raw_arg_ids for s, t in eligible)
             _support_seats = {
                 "eligible": len(eligible),
