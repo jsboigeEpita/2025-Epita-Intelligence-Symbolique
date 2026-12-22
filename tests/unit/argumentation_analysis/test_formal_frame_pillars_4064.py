@@ -138,10 +138,82 @@ def test_off_remains_byte_identical_to_the_direct_control(monkeypatch: Any) -> N
     frame = _frame(state)
 
     assert frame == [u.unit_id for u in _control(state).selected]
-    assert "formal_priority_seats" not in state.coverage["af_family_frame"]
+    assert not [
+        key
+        for key in state.coverage["af_family_frame"]
+        if key.startswith("formal_priority")
+    ], "the default writes no claim record"
     assert all(
         call["priority_unit_ids"] is None for call in calls
     ), "the default arm never passes a priority set — the unarmed call's shape"
+
+
+def _real_state(*, n_units: int, arm: str) -> Any:
+    """The production state, not the stub: the frame's real recorder writes it."""
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+
+    state = UnifiedAnalysisState("x" * RAW_LEN)
+    state.identified_arguments = {
+        f"arg_{i}": f"invented unit {i}" for i in range(1, n_units + 1)
+    }
+    state.argument_provenance = {
+        f"arg_{i}": {
+            "offset": (i - 1) * 300,
+            "source_quote": "p" * 80,
+            "producer": "witness",
+        }
+        for i in range(1, n_units + 1)
+    }
+    state.defining_moves = {
+        "status": "ok",
+        "moves": [
+            {"slot": "thesis", "offset": 0, "quote": "p" * 80},
+            {"slot": "mechanism", "offset": 300, "quote": "p" * 80},
+            {"slot": "pillar", "offset": 24000, "quote": "p" * 80},
+        ],
+    }
+    state.formal_priority_armed = arm
+    return state
+
+
+@pytest.mark.parametrize("n_units", [90, 3], ids=["over-budget", "at-or-under"])
+def test_off_writes_the_record_main_wrote(n_units: int) -> None:
+    """#4064 ask 4 on the RECORD, both budget branches, production recorder.
+
+    The stub above mirrors the neighbor's and writes ``span`` where the real
+    recorder writes ``span_start``/``span_end``, so key sets are compared on
+    the real state. At or under the budget the frame never runs the selector:
+    the selector-based witnesses cannot see that branch, and a reading IS
+    present here, so an arm check that leaked would write a claim record on
+    states ``main`` never touched.
+    """
+    state = _real_state(n_units=n_units, arm="off")
+    units = sel.merged_population_units(state)
+
+    frame = [unit_id for unit_id, _text in ic._af_frame_pairs(units, state)]
+
+    # What main's site wrote: the same recorder call with NO extra field,
+    # made on a second real state from the unarmed selection's own figures.
+    control = _real_state(n_units=n_units, arm="off")
+    kept = list(sel.merged_population_units(control))
+    if len(kept) > 40:
+        kept = list(_control(control).selected)
+    assert [u.unit_id for u in kept] == frame
+    bands_covered, bands_total, span, stretch = sel.coverage_figure(kept, RAW_LEN)
+    control.record_analysis_coverage(
+        "af_family_frame",
+        len(kept),
+        len(units),
+        bands_covered,
+        bands_total,
+        span=span,
+        largest_uncovered_stretch=stretch,
+        unit_ids=[str(u.unit_id) for u in kept],
+    )
+
+    assert state.analysis_coverage["af_family_frame"] == (
+        control.analysis_coverage["af_family_frame"]
+    )
 
 
 def test_a_claim_without_an_extracted_unit_is_counted_not_replaced() -> None:
@@ -327,6 +399,66 @@ def test_a_missing_first_reading_falls_back_visibly_to_off() -> None:
     assert record["formal_priority_seats"] == []
     assert record["formal_priority_claims_named"] == 0
     assert record["formal_priority_claims_without_unit"] == []
+
+
+@pytest.mark.parametrize(
+    "reading, reason",
+    [
+        (None, "absent"),  # a workflow without the phase
+        ({"status": "no_llm", "moves": []}, "no_llm"),  # phase skipped / no provider
+        ({"status": "timeout", "moves": []}, "timeout"),
+        ({"status": "llm_error", "moves": []}, "llm_error"),
+        ({"status": "parse_error", "moves": []}, "parse_error"),
+        ({"status": "phase_failed", "moves": []}, "phase_failed"),
+        ({"status": "empty_input", "moves": []}, "empty_input"),  # nothing to read
+        ({"status": "ok"}, "malformed"),  # a record whose moves are not a list
+        ({}, "malformed"),  # neither a status nor a move list: not a reading
+    ],
+    ids=[
+        "no-phase",
+        "no_llm",
+        "timeout",
+        "llm_error",
+        "parse_error",
+        "phase_failed",
+        "empty_input",
+        "malformed",
+        "not-a-reading",
+    ],
+)
+def test_the_absence_is_named_with_the_readings_own_reason(
+    reading: Any, reason: str
+) -> None:
+    # A reading that RAN and failed must never read as "completed, nothing
+    # found": the reason is the producer's own, and the frame is off's.
+    state = _State(reading=False, arm="pillars")
+    if reading is not None:
+        state.defining_moves = reading
+    control = _frame(_State(reading=False, arm="off"))
+
+    assert _frame(state) == control
+    record = state.coverage["af_family_frame"]
+    assert record["formal_priority_fallback"] == "no first reading available"
+    assert record["formal_priority_fallback_reason"] == reason
+    assert record["formal_priority_fallback_arm"] == "off"
+    assert record["formal_priority_seats"] == []
+
+
+def test_a_reading_that_kept_no_move_is_available_not_a_fallback() -> None:
+    # The producer's statuses are {ok, empty_input, parse_error, llm_error,
+    # timeout, phase_failed, no_llm}. Of those, ok with an empty move list is
+    # a reading that RAN and found nothing central: that is claims_named: 0,
+    # NOT "no first reading available". ``empty_input`` means the read never
+    # happened (empty text) and is named above, as is any unknown status.
+    state = _State(reading=False, arm="pillars")
+    state.defining_moves = {"status": "ok", "moves": []}
+
+    _frame(state)
+
+    record = state.coverage["af_family_frame"]
+    assert "formal_priority_fallback" not in record
+    assert record["formal_priority_claims_named"] == 0
+    assert record["formal_priority_seats"] == []
 
 
 @pytest.mark.parametrize("raw", ["maybe", "pillar", "true", "1"])
