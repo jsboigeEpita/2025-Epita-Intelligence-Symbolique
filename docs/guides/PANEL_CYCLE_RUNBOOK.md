@@ -265,6 +265,27 @@ without the runner has no record; the runner says so (`pipeline_unrecorded` in
 `status.jsonl`) and the commit of its states is then whatever the operator
 wrote down, not something the cycle can prove.
 
+### The arms of a paired run
+
+A paired run changes one thing between its two arms. Four switches do it by the
+value of an environment variable, with the same code on both sides:
+
+| Variable | Values | What the arm changes |
+|---|---|---|
+| `ARGUMENTATION_SKIP_PHASES` | phase names, separated by commas | the named phases are left out of the workflow (#3377) |
+| `ARGUMENTATION_RESTS_ON` | `on` / `off` | the per-argument selection follows the recorded « rests on » links (#3511) |
+| `ARGUMENTATION_FORMAL_PRIORITY` | `off`, `half_seats`, `every_target`, `pillars` | which units take the formal lenses' seats (#3903, #4064) |
+| `ARGUMENTATION_WIDENET_OCCURRENCES` | `off`, `per_quote` | the fallacy descent opens one branch per passage instead of one per taxonomy node (#4066) |
+
+Unset means today's behaviour. An unknown value or phase name stops the run
+at setup, before any call. Each switch is read once per run, and the state names
+the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
+`widenet_occurrences_armed`): read it before comparing two draws.
+
+Set an arm in the launcher of that run, on that run's command, never in the
+seat's `.env`: the loader would arm every later cycle of the seat, and the
+series would change without a line saying so.
+
 ## 4. Read the cycle
 
 - The native-failure watch: `pipeline.json` carries `native_watch` — the
