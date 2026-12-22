@@ -404,6 +404,13 @@ python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
 `--pass-dir` takes the passes of both families in one run, or one family per
 run: the ledger keeps the tag's other family either way.
 
+That command files a new cycle. After a change of the reader itself, refile
+every block with `scripts/panel/regenerate_credit_ledger.py` instead: the
+passes of c23b, c24 and c25 were re-verified under #3968, and a plain run on
+the original directories loses up to a fifth of their items. A new cycle takes
+one line in its `RUNS`; a block without a line turns
+`test_regenerate_credit_ledger_3883.py` red.
+
 A lens that is present, discriminates, is printed in the judged text and is
 credited by no pass is **latent**: its finding reaches the reader in a form the
 judge does not credit. That is an orchestration defect (#3882), not a lens one.
