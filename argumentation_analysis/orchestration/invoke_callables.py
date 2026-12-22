@@ -7,6 +7,7 @@ Split from unified_pipeline.py (#310).
 """
 
 import asyncio
+import threading
 import contextvars
 import hashlib
 import json
@@ -5707,6 +5708,9 @@ _CORPUS_KB_HOLDER: Dict[Tuple[str, str, str, str], List[Any]] = {}
 #: status names it (``skipped: corpus_failed (cached)``). The value is the
 #: exception's ``Type: message`` so the cached skip stays self-describing.
 _CORPUS_KB_FAILED: Dict[Tuple[str, str, str, str], str] = {}
+# Hold this only in worker threads: concurrent first readers must not each
+# embed the corpus, and waiting for another build must not block asyncio.
+_CORPUS_KB_BUILD_LOCK = threading.Lock()
 
 
 def _load_corpus_definitions(
@@ -5902,40 +5906,41 @@ async def _corpus_second_reader(
     config_file = app_settings.config_file_enc
     definitions_path = str(config_file)
     key = (route.base_url, route.model, route.source, definitions_path)
-    kb = _CORPUS_KB_HOLDER.get(key)
-    if kb is None and key in _CORPUS_KB_FAILED:
-        # Remembered build failure (#3548 item 35, R1206): the cycle does not
-        # re-pay the embedding POSTs for every document — name it and stop.
-        return {
-            "status": "skipped: corpus_failed (cached)",
-            "reason": _CORPUS_KB_FAILED[key],
-        }
-    if kb is None:
-        # The decrypt stays OUTSIDE the guard: a corpus that cannot be read
-        # fails the reader as it always did — only the EMBEDDING transport
-        # failure is caught, cached and named (#3548 item 35).
-        entries = _load_corpus_definitions(config_file, passphrase)
-        try:
-            built, reason = sr.build_corpus_kb(entries, route)
-        except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
-            # #3548 item 35 (R1206): the build rides the reader's failure
-            # contract. A transport failure here is remembered for the process
-            # and named; the document's OWN spans are still returned next to
-            # corpus_status (the reader runs first so the corpus never costs
-            # the spans their say — and a corpus failure must not either).
-            logger.warning("corpus reader: KB build failed: %s", exc)
-            _CORPUS_KB_FAILED[key] = f"{type(exc).__name__}: {exc}"
-            return {
-                "status": "skipped: corpus_failed",
-                "reason": f"{type(exc).__name__}: {exc}",
-            }
-        if not built:
-            return {
-                "status": "skipped: no_corpus",
-                "reason": reason or "no corpus document yielded a chunk",
-            }
-        _CORPUS_KB_HOLDER[key] = built
-        kb = built
+
+    def load_or_build() -> Tuple[Optional[List[Any]], Optional[Dict[str, Any]]]:
+        # Serialize cache misses in worker threads, not on the event loop.
+        with _CORPUS_KB_BUILD_LOCK:
+            cached = _CORPUS_KB_HOLDER.get(key)
+            if cached is not None:
+                return cached, None
+            if key in _CORPUS_KB_FAILED:
+                return None, {
+                    "status": "skipped: corpus_failed (cached)",
+                    "reason": _CORPUS_KB_FAILED[key],
+                }
+            # Keep loading outside the build exception handler as before.
+            entries = _load_corpus_definitions(config_file, passphrase)
+            try:
+                built, reason = sr.build_corpus_kb(entries, route)
+            except Exception as exc:  # noqa: BLE001 — named build failure
+                logger.warning("corpus reader: KB build failed: %s", exc)
+                _CORPUS_KB_FAILED[key] = f"{type(exc).__name__}: {exc}"
+                return None, {
+                    "status": "skipped: corpus_failed",
+                    "reason": f"{type(exc).__name__}: {exc}",
+                }
+            if not built:
+                return None, {
+                    "status": "skipped: no_corpus",
+                    "reason": reason or "no corpus document yielded a chunk",
+                }
+            _CORPUS_KB_HOLDER[key] = built
+            return built, None
+
+    kb, skip = await asyncio.to_thread(load_or_build)
+    if skip is not None:
+        return skip
+    assert kb is not None
     # Exclusion by id at QUERY TIME, for this document alone (the extract
     # suffix reduces to the base opaque id): the analysed document never
     # answers its own query, and the cached KB serves every document of the
