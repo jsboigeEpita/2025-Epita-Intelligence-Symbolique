@@ -227,8 +227,11 @@ def test_shared_client_only_names_loopback(monkeypatch, url, named):
     monkeypatch.setenv(jp.CLAUDISH_WORKSPACE_ENV, "test-workspace")
     client = build_async_openai_client(base_url=url, api_key="synthetic")
     headers = received.get("default_headers", {})
-    assert (jp.CLAUDISH_MACHINE_HEADER in headers) == named
-    assert (jp.CLAUDISH_WORKSPACE_HEADER in headers) == named
+    assert ("X-Claudish-Machine" in headers) == named
+    assert ("X-Claudish-Workspace" in headers) == named
+    if named:
+        assert headers["X-Claudish-Machine"] == "test-seat"
+        assert headers["X-Claudish-Workspace"] == "test-workspace"
     asyncio.run(client["http_client"].aclose())
 
 

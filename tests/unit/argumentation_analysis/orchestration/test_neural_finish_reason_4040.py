@@ -148,6 +148,38 @@ def test_cache_roundtrip_preserves_served_model_without_configured_fallback():
     assert "cached_served_model" not in (old.metadata or {})
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("served", ["served-model", None])
+async def test_cached_model_is_consumed_by_plugin(served):
+    import json
+    from semantic_kernel.contents import ChatMessageContent
+    from argumentation_analysis.services.llm_cache import (
+        _deserialize_response,
+        _serialize_response,
+    )
+
+    original = ChatMessageContent(
+        role="assistant",
+        content="synthetic",
+        inner_content=SimpleNamespace(model=served),
+    )
+    restored = _deserialize_response(
+        json.loads(json.dumps(_serialize_response([original])))
+    )
+    plugin = object.__new__(FallacyWorkflowPlugin)
+    plugin.finish_reason_events = []
+    plugin.logger = logging.getLogger(__name__)
+    plugin._cap_state = {}
+
+    async def cached_response(_):
+        return restored
+
+    await plugin._llm_call_with_cap_refusal(cached_response, None, "one-shot")
+    assert plugin.finish_reason_events[0]["served_models"] == [served]
+    counts = _summarize_neural_finish_reasons(plugin.finish_reason_events)
+    assert counts["one-shot"]["models"] == {served or "unknown": 1}
+
+
 def test_old_cache_entry_has_unknown_finish_reason():
     from argumentation_analysis.services.llm_cache import _deserialize_response
 
