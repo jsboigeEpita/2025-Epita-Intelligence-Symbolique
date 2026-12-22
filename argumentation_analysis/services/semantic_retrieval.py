@@ -498,36 +498,52 @@ def _corpus_vectors(
         if not model
         else "no_cache_key" if not secret else "new_generation"
     )
+    parent = ""
     if model and secret and directory.exists():
-        # Newest valid generation only; incompatible generations remain untouched.
-        for path in sorted(directory.glob(route_key + "-*.json"), reverse=True)[:1]:
+        # Only the newest chain can be adopted; never fall back to an old space.
+        candidates = sorted(directory.glob(route_key + "-*.json"), reverse=True)
+        if candidates:
+            path: Optional[Path] = candidates[0]
+            seen: set[str] = set()
             try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                old_probe = data["probe"]
-                if (
-                    data["model"] != model
-                    or len(old_probe) != dimension
-                    or not all(math.isfinite(x) for x in old_probe)
-                    or _cosine(probe, old_probe) < 0.9999
-                ):
-                    continue
-                values = data["vectors"]
-                if not isinstance(values, dict):
-                    continue
-                if any(
-                    not isinstance(v, list)
-                    or len(v) != dimension
-                    or not all(
-                        isinstance(x, (int, float)) and math.isfinite(x) for x in v
-                    )
-                    for v in values.values()
-                ):
-                    continue
-                cached = values
+                while path:
+                    if path.name in seen:
+                        raise ValueError("cyclic cache chain")
+                    seen.add(path.name)
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    old_probe = data["probe"]
+                    if (
+                        data["model"] != model
+                        or len(old_probe) != dimension
+                        or not all(math.isfinite(x) for x in old_probe)
+                        or _cosine(probe, old_probe) < 0.9999
+                    ):
+                        raise ValueError("cache identity mismatch")
+                    values = data["vectors"]
+                    if not isinstance(values, dict) or any(
+                        not isinstance(v, list)
+                        or len(v) != dimension
+                        or not all(
+                            isinstance(x, (int, float)) and math.isfinite(x) for x in v
+                        )
+                        for v in values.values()
+                    ):
+                        raise ValueError("invalid cached vectors")
+                    for key, vector in values.items():
+                        cached.setdefault(key, vector)
+                    previous = data.get("parent", "")
+                    if previous and (
+                        not isinstance(previous, str)
+                        or Path(previous).name != previous
+                        or not previous.startswith(route_key + "-")
+                        or not previous.endswith(".json")
+                    ):
+                        raise ValueError("invalid cache parent")
+                    path = directory / previous if previous else None
+                parent = candidates[0].name
                 stats["cache_state"] = "reused"
-                break
             except (OSError, ValueError, TypeError, KeyError):
-                continue
+                cached = {}
     keys = [
         hmac.new(secret, text.encode("utf-8"), hashlib.sha256).hexdigest()
         for text in texts
@@ -558,18 +574,27 @@ def _corpus_vectors(
                 raise identity_error(
                     "embedding dimension or values changed during corpus build"
                 )
-            added.update((key, vector) for (key, _), vector in zip(missing, response))
+            delta = {key: vector for (key, _), vector in zip(missing, response)}
+            added.update(delta)
+            if model and secret:
+                directory.mkdir(parents=True, exist_ok=True)
+                destination = (
+                    directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.json"
+                )
+                temporary = destination.with_suffix(".pending")
+                with temporary.open("x", encoding="utf-8") as handle:
+                    json.dump(
+                        {
+                            "model": model,
+                            "probe": probe,
+                            "vectors": delta,
+                            "parent": parent,
+                        },
+                        handle,
+                    )
+                os.rename(temporary, destination)
+                parent = destination.name
         result.extend((cached if key in cached else added)[key] for key in batch_keys)
-    if model and secret and added:
-        directory.mkdir(parents=True, exist_ok=True)
-        # Publish only a complete generation; an interrupted temporary is never read.
-        destination = directory / f"{route_key}-{time.time_ns()}-{uuid4().hex}.json"
-        temporary = destination.with_suffix(".pending")
-        with temporary.open("x", encoding="utf-8") as handle:
-            json.dump(
-                {"model": model, "probe": probe, "vectors": {**cached, **added}}, handle
-            )
-        os.rename(temporary, destination)
     return result
 
 

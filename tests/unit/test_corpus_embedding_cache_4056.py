@@ -50,7 +50,7 @@ def test_reuse_identity_invalidation_and_privacy(tmp_path, monkeypatch, route):
         data = path.read_text(encoding="utf-8")
         assert all(text not in data for text in texts)
         parsed = json.loads(data)
-        assert set(parsed) == {"model", "probe", "vectors"}
+        assert set(parsed) == {"model", "probe", "vectors", "parent"}
         assert all(
             hashlib.sha256(text.encode()).hexdigest() not in parsed["vectors"]
             for text in texts
@@ -117,6 +117,35 @@ def test_query_rejects_answered_model_change(monkeypatch, route):
     ]
     with pytest.raises(ValueError, match="model changed"):
         sr.query_corpus_for_claim("claim", kb, route, expected_model="original")
+
+
+def test_failed_build_preserves_only_completed_batches(tmp_path, monkeypatch, route):
+    texts = [f"private input {i}" for i in range(40)]
+    calls = []
+    fail = [True]
+
+    def post(_route, inputs):
+        calls.append(list(inputs))
+        if inputs != [sr.CORPUS_IDENTITY_PROBE] and len(inputs) == 8 and fail[0]:
+            raise HTTPError("https://example.test", 400, "refused", None, None)
+        return sr.EmbeddingResponse([[1.0, 0.0] for _ in inputs], "model")
+
+    monkeypatch.setattr(sr, "_post_embeddings", post)
+    with pytest.raises(sr.EmbeddingBatchRefused):
+        sr._corpus_vectors(texts, route, {}, cache_dir=tmp_path)
+    assert len(list(tmp_path.glob("*.json"))) == 1
+    fail[0] = False
+    calls.clear()
+    stats = {}
+    assert len(sr._corpus_vectors(texts, route, stats, cache_dir=tmp_path)) == 40
+    assert [len(call) for call in calls] == [1, 8]
+    assert stats["batches_cached"] == 1
+    files = list(tmp_path.glob("*.json"))
+    assert len(files) == 2
+    assert sorted(len(json.loads(path.read_text())["vectors"]) for path in files) == [
+        8,
+        32,
+    ]
 
 
 def test_no_passphrase_disables_persistent_cache(tmp_path, monkeypatch, route):
