@@ -114,6 +114,23 @@ async def test_stateless_fallback_seats_late_support_endpoints():
     assert len(result["beliefs"]) == 30
 
 
+async def test_stateless_fallback_does_not_exceed_budget_with_duplicate_ids():
+    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+
+    arguments = [{"unit_id": "same", "text": f"duplicate {i}"} for i in range(35)]
+    arguments.append({"unit_id": "other", "text": "other"})
+    result = await _invoke_jtms(
+        "synthetic",
+        {
+            "phase_extract_output": {"arguments": arguments},
+            "supports": [["same", "other"]],
+        },
+    )
+    assert len(result["beliefs"]) <= 30
+    assert result["support_seats"]["kept"] == 0
+    assert result["support_seats"]["invalid"] == 1
+
+
 async def test_stateless_fallback_prioritizes_speaker_target_after_support():
     from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
 

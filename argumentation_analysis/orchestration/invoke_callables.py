@@ -4214,6 +4214,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                     if isinstance(p, (list, tuple)) and len(p) == 2
                 )
     _support_seats: Dict[str, int] = {}
+    _ambiguous_support_ids: Set[str] = set()
     _jtms_units = merged_population_units(_jtms_state)
     if _jtms_units:
         # #3903 — the formal lenses' one selection seam. Unarmed (the
@@ -4276,7 +4277,14 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             )
             for i, a in enumerate(raw_args)
         ]
-        all_ids = {uid for uid, _ in fallback_units}
+        seen_ids: Set[str] = set()
+        duplicate_ids: Set[str] = set()
+        for uid, _ in fallback_units:
+            if uid in seen_ids:
+                duplicate_ids.add(uid)
+            seen_ids.add(uid)
+        _ambiguous_support_ids = duplicate_ids
+        all_ids = seen_ids - duplicate_ids
         eligible = [
             (s, t)
             for s, t in dict.fromkeys(_support_pairs)
@@ -4304,9 +4312,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 if len(chosen_ids) >= 30:
                     break
                 chosen_ids.add(uid)
-            selected_fallback = [
-                (uid, text) for uid, text in fallback_units if uid in chosen_ids
-            ]
+            selected_fallback = []
+            selected_ids: Set[str] = set()
+            for uid, text in fallback_units:
+                if uid in chosen_ids and uid not in selected_ids:
+                    selected_fallback.append((uid, text))
+                    selected_ids.add(uid)
         else:
             selected_fallback = fallback_units[:10]
         _raw_arg_ids = [uid for uid, _ in selected_fallback]
@@ -4384,6 +4395,8 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
 
     # The same recorded pairs selected above feed the justifications here.
     for source_uid, target_uid in _support_pairs:
+        if source_uid in _ambiguous_support_ids or target_uid in _ambiguous_support_ids:
+            continue
         source_belief = _belief_by_uid.get(source_uid)
         target_belief = _belief_by_uid.get(target_uid)
         if source_belief and target_belief and source_belief != target_belief:
