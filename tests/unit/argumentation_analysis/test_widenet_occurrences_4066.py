@@ -1,0 +1,231 @@
+"""Free witnesses for per-occurrence wide-net branches (#4066)."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import create_autospec
+
+import pytest
+from semantic_kernel.contents import FunctionCallContent
+from semantic_kernel.kernel import Kernel
+
+from argumentation_analysis.core.reading_window import descent_selection, locate_quote
+from argumentation_analysis.orchestration.invoke_callables import _merge_fallacy_results
+from argumentation_analysis.orchestration.state_writers import (
+    _write_hierarchical_fallacy_to_state,
+)
+from argumentation_analysis.orchestration.unified_pipeline import (
+    _resolve_widenet_occurrences,
+)
+from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+    FallacyWorkflowPlugin,
+)
+from argumentation_analysis.plugins.widenet_occurrences import (
+    parse_widenet_occurrences_value,
+)
+
+_LEAF = "11"
+_NAME = "Attaque témoin"
+_FILLER = "la procédure suit son cours, avec plusieurs étapes; le dossier avance. "
+_QUOTE_A = "Première clause distincte du témoin, avec une attaque contre la personne."
+_QUOTE_B = "Seconde clause distincte du témoin, avec une autre attaque de la personne."
+_TAXONOMY = [
+    {
+        "PK": _LEAF,
+        "path": "1.1",
+        "depth": "2",
+        "text_fr": _NAME,
+        "text_en": _NAME,
+        "desc_fr": "Attaque la personne",
+        "desc_en": "Attacks the person",
+        "example_fr": "",
+        "example_en": "",
+        "nom_vulgarisé": _NAME,
+    }
+]
+
+
+def _text() -> str:
+    start = 1000
+    text = (_FILLER * 60)[:start] + _QUOTE_A
+    text += (_FILLER * 60)[: 2600 - len(text)]
+    return text + _QUOTE_B + (_FILLER * 10)
+
+
+class _ScriptedService:
+    service_id = "occurrence-witness"
+
+    def __init__(self, replies, confirm=True):
+        self.replies = replies
+        self.confirm = confirm
+        self.descent_prompts = []
+
+    async def get_chat_message_content(self, chat_history=None, **kwargs):
+        prompt = str(chat_history.messages[-1].content)
+        return json.dumps(
+            [
+                {
+                    "fallacy_name": _NAME,
+                    "root_category": _NAME,
+                    "confidence": 0.9,
+                    "quote": quote,
+                }
+                for quote in self.replies
+                if quote in prompt
+            ]
+        )
+
+    async def get_chat_message_contents(self, chat_history=None, **kwargs):
+        self.descent_prompts.append(str(chat_history.messages[-1].content))
+        if not self.confirm:
+            return []
+        prompt = self.descent_prompts[-1]
+        quote = _QUOTE_A if _QUOTE_A in prompt else _QUOTE_B
+        return [
+            SimpleNamespace(
+                items=[
+                    FunctionCallContent(
+                        name="confirm_fallacy",
+                        arguments=json.dumps(
+                            {
+                                "node_pk": _LEAF,
+                                "matches": True,
+                                "justification": quote,
+                                "confidence": 0.9,
+                            }
+                        ),
+                    )
+                ]
+            )
+        ]
+
+
+class _RecordingState:
+    def __init__(self):
+        self.reading_window_status = {}
+
+    def record_reading_window(self, site, selection, extra=None):
+        entry = {
+            "status": getattr(selection, "status", str(selection)),
+            "offset": getattr(selection, "offset", 0),
+            "window": getattr(selection, "window", 0),
+        }
+        entry.update(extra or {})
+        self.reading_window_status[site] = entry
+
+
+def _plugin(service, arm="per_quote", state=None):
+    plugin = FallacyWorkflowPlugin(
+        master_kernel=create_autospec(Kernel, instance=True),
+        llm_service=service,
+        taxonomy_data=_TAXONOMY,
+        reading_state=state,
+        widenet_occurrences=arm,
+    )
+    plugin.descent_sequential = True
+    return plugin
+
+
+async def _run(arm="per_quote", replies=None, service=None, state=None):
+    service = service or _ScriptedService(replies or [_QUOTE_A, _QUOTE_B])
+    plugin = _plugin(service, arm, state)
+    payload = json.loads(await plugin.run_guided_analysis(_text()))
+    assert "error" not in payload, payload
+    return payload, service, plugin
+
+
+async def test_per_quote_gives_two_windows_two_leaves_and_two_state_entries():
+    payload, service, _ = await _run()
+    assert payload["branches_explored"] == 2
+    assert len(payload["fallacies"]) == 2
+    assert {f["taxonomy_pk"] for f in payload["fallacies"]} == {_LEAF}
+    offsets = {o["window_offset"] for o in payload["branch_outcomes"]}
+    assert len(offsets) == 2
+    assert any(_QUOTE_A in p for p in service.descent_prompts)
+    assert any(_QUOTE_B in p for p in service.descent_prompts)
+    state = SimpleNamespace(identified_arguments={}, add_fallacy=lambda **kw: None)
+    calls = []
+    state.add_fallacy = lambda **kw: calls.append(kw)
+    _write_hierarchical_fallacy_to_state(payload, state, {})
+    assert len(calls) == 2
+
+
+async def test_off_keeps_one_branch_and_one_leaf():
+    payload, service, _ = await _run("off")
+    assert payload["branches_explored"] == 1
+    assert len(payload["fallacies"]) == 1
+    assert len({o["window_offset"] for o in payload["branch_outcomes"]}) == 1
+
+
+def test_supersession_is_scoped_to_the_same_occurrence():
+    tracker = FallacyWorkflowPlugin._BranchSupersessionTracker(
+        SimpleNamespace(
+            get_node=lambda pk: {
+                "1": {"path": "1", "depth": 1},
+                _LEAF: {"path": "1.1", "depth": 2},
+            }[pk]
+        ),
+        per_occurrence=True,
+    )
+    tracker.register(_LEAF, 2, 0.9, "11@100:140")
+    assert tracker.check_superseded("1", 1, "11@500:540") is None
+    assert tracker.check_superseded("1", 1, "11@120:160") == _LEAF
+
+
+async def test_overlapping_quotes_give_one_branch():
+    service = _ScriptedService([_QUOTE_A, _QUOTE_A[5:]], confirm=False)
+    payload, _, _ = await _run(service=service)
+    assert len(payload["branch_outcomes"]) == 1
+
+
+async def test_cap_cuts_further_occurrences_before_first_occurrences():
+    service = _ScriptedService([_QUOTE_A, _QUOTE_B], confirm=False)
+    plugin = _plugin(service)
+    plugin.MAX_CANDIDATES = 1
+    payload = json.loads(await plugin.run_guided_analysis(_text()))
+    assert len(payload["branch_outcomes"]) == 1
+    assert (
+        payload["branch_outcomes"][0]["window_offset"]
+        == descent_selection(_text(), _QUOTE_A).offset
+    )
+
+
+async def test_record_counts_drops_and_carries_no_quote_text():
+    state = _RecordingState()
+    payload, _, _ = await _run("off", state=state)
+    entry = state.reading_window_status["fallacy_widenet"]
+    assert entry["raw_candidates"] == 2
+    assert entry["raw_candidates_by_chunk"] == {0: 2}
+    record = entry["occurrences_by_pk"][_LEAF]
+    assert record["raw_count"] == 2
+    assert len(record["discarded"]) == 1
+    assert record["discarded"][0]["located"]["start"] == locate_quote(_text(), _QUOTE_B)
+    encoded = json.dumps(entry, ensure_ascii=False)
+    assert _QUOTE_A not in encoded and _QUOTE_B not in encoded
+    assert "quote" not in encoded
+
+
+def test_unknown_setting_value_refuses_before_the_dag(monkeypatch):
+    with pytest.raises(ValueError, match="not a recognised arm"):
+        parse_widenet_occurrences_value("sometimes")
+    monkeypatch.setenv("ARGUMENTATION_WIDENET_OCCURRENCES", "sometimes")
+    with pytest.raises(ValueError, match="ARGUMENTATION_WIDENET_OCCURRENCES"):
+        _resolve_widenet_occurrences({})
+
+
+def test_downstream_merge_retains_both_armed_occurrences_only():
+    first = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.9,
+        "widenet_occurrence_key": "11@10:30",
+    }
+    second = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.8,
+        "widenet_occurrence_key": "11@500:520",
+    }
+    assert len(_merge_fallacy_results([first, second], [])) == 2
+    unarmed = [
+        dict(first, widenet_occurrence_key=""),
+        dict(second, widenet_occurrence_key=""),
+    ]
+    assert len(_merge_fallacy_results(unarmed, [])) == 1

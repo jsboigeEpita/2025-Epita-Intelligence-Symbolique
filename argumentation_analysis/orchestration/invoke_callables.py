@@ -56,6 +56,7 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.orchestration.structured_arg_translator import (
     _MAX_INVENTORY as _AF_FRAME_NODE_BUDGET,
 )
+from argumentation_analysis.plugins.widenet_occurrences import merge_identity
 from argumentation_analysis.plugins.identification_models import confidence_outranks
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_value_definitions_fr,
@@ -9692,6 +9693,7 @@ async def _invoke_hierarchical_fallacy(
             # (wide-net head, descent prompts, one-shot fallback) record
             # into the #1737 table so the acts can say them.
             reading_state=reading_state_from_context(context),
+            widenet_occurrences=str(context.get("widenet_occurrences") or "off"),
         )
 
         # RA-4 #1049 item 3: inject strategic directives into LLM prompt
@@ -9970,38 +9972,40 @@ def _merge_fallacy_results(
             if path not in current:
                 current.append(path)
 
-    seen: Dict[str, Dict[str, Any]] = {}
+    seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for f in wide_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, document_site)
-        if pk not in seen:
-            seen[pk] = f
+        if key not in seen:
+            seen[key] = f
         elif confidence_outranks(
-            f.get("confidence"), seen.get(pk, {}).get("confidence")
+            f.get("confidence"), seen.get(key, {}).get("confidence")
         ):
             # The winner replaces the entry; the loser's tags move with it.
-            _absorb(f, seen[pk].get("detection_paths"))
-            seen[pk] = f
+            _absorb(f, seen[key].get("detection_paths"))
+            seen[key] = f
 
     for f in per_arg_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, second_site)
-        if pk not in seen:
-            seen[pk] = f
+        if key not in seen:
+            seen[key] = f
             continue
-        prev = seen[pk]
+        prev = seen[key]
         if confidence_outranks(f.get("confidence"), prev.get("confidence")):
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, prev.get("detection_paths"))
-            seen[pk] = f
+            seen[key] = f
         else:
             _absorb(prev, f.get("detection_paths"))
 

@@ -1627,6 +1627,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection seam reads this flag, never the environment mid-phase
         # (PR #3621 review).
         self.rests_on_armed: bool = False
+        self.widenet_occurrences_armed: str = "off"
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once
         # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
@@ -3500,6 +3501,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # the same reason as the phases left out: an arm that is
                     # not named is indistinguishable from the control.
                     "rests_on_armed": bool(self.rests_on_armed),
+                    "widenet_occurrences_armed": str(
+                        self.widenet_occurrences_armed or "off"
+                    ),
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),

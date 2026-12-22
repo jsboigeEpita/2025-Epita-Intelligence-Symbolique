@@ -110,6 +110,18 @@ def _resolve_rests_on(context: Optional[Dict[str, Any]]) -> bool:
     return rests_on_enabled()
 
 
+def _resolve_widenet_occurrences(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the occurrence arm before the DAG, with an explicit override."""
+    from argumentation_analysis.plugins.widenet_occurrences import (
+        parse_widenet_occurrences_value,
+        widenet_occurrences_from_env,
+    )
+
+    if context and context.get("widenet_occurrences") is not None:
+        return parse_widenet_occurrences_value(str(context["widenet_occurrences"]))
+    return widenet_occurrences_from_env()
+
+
 def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
     """The formal-priority arm this run runs (#3903).
 
@@ -466,7 +478,11 @@ async def run_unified_analysis(
     # state — or the judges' tracer — can tell the arms of the paired
     # draw apart (review, point 2).
     rests_on = _resolve_rests_on(context)
+    widenet_occurrences = _resolve_widenet_occurrences(context)
+    if context is not None:
+        context["widenet_occurrences"] = widenet_occurrences
     if state is not None:
+        state.widenet_occurrences_armed = widenet_occurrences
         try:
             state.rests_on_armed = rests_on
         except Exception as e:  # noqa: BLE001 — the record is best-effort
