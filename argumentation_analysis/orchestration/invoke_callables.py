@@ -9998,11 +9998,22 @@ def _merge_fallacy_results(
             continue
         key = (pk, occurrence)
         _settle(f, second_site)
+        # #4066 — a second-list entry that names no passage (the per-argument
+        # walk is never armed) is placed by LEAF, as before the arm: it meets
+        # the leaf's first entry, whichever passage that entry names.
+        if key not in seen:
+            key = next((known for known in seen if known[0] == pk), key)
         if key not in seen:
             seen[key] = f
             continue
         prev = seen[key]
-        if confidence_outranks(f.get("confidence"), prev.get("confidence")):
+        if occurrence or not key[1]:
+            outranks = confidence_outranks(f.get("confidence"), prev.get("confidence"))
+        else:
+            # A passage-keyed entry is a document occurrence: one that names
+            # no passage never replaces it — it adds its path and nothing more.
+            outranks = False
+        if outranks:
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, prev.get("detection_paths"))
             seen[key] = f
@@ -10699,9 +10710,8 @@ async def _walk_single_fallacy_unit(
             # document-scoped (every line renders "k of N chars"
             # against the document) — a unit-relative read recorded
             # there would render as a false document bound.
-            # #4066 — the per-argument pass reads the resolved run arm too.
-            # It may recover a document occurrence, but it must not silently
-            # run a different pooling rule than the document pass.
+            # #4066 — the caller pins off: the arm's keys are document-
+            # absolute, so a unit's occurrence must not pretend to be one.
             widenet_occurrences=widenet_occurrences,
         )
 
@@ -11078,7 +11088,6 @@ async def _invoke_hierarchical_fallacy_per_argument(
             # #3747 — and the unit's stated author rides the same walk, from
             # the same provenance: the extraction's reading of whose move
             # the unit is, told as one reading. None stated ⇒ untold.
-            _widenet_arm = context.get("widenet_occurrences")
             return await _walk_single_fallacy_unit(
                 arg_text,
                 arg_id,
@@ -11089,13 +11098,12 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
                 stated_author=_stated_author_for_unit(state_obj, arg_id),
-                # Omitted for an old caller double: its historical environment-
-                # resolved default applies, never an invented new value.
-                **(
-                    {"widenet_occurrences": _widenet_arm}
-                    if _widenet_arm is not None
-                    else {}
-                ),
+                # #4066 — the arm's occurrence keys are DOCUMENT-absolute;
+                # this walk reads a unit. Its extra branches would be measured
+                # again in the document funnel and its offsets would not be
+                # comparable, so the per-argument walk stays on today's leaf-
+                # keyed rule even while the document run is armed.
+                widenet_occurrences="off",
             )
 
         # Parallel execution via asyncio.gather
@@ -11143,18 +11151,18 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 if method:
                     methods_used.add(method)
 
-        # Dedup by (taxonomy_pk, source_arg_id, occurrence) — keep highest
-        # confidence (#3029: None-safe ordering — an unmeasured entry never
-        # crashes the dedup nor evicts a measured one; confidence_outranks).
-        # #4066 — under per_quote, two confirmed occurrences of one leaf
-        # inside ONE unit are two findings, not a duplicate to collapse.
-        seen: Dict[tuple[str, str, str], Dict[str, Any]] = {}
+        # Dedup by (taxonomy_pk, source_arg_id) — keep highest confidence
+        # (#3029: None-safe ordering — an unmeasured entry never crashes the
+        # dedup nor evicts a measured one; confidence_outranks).
+        seen: Dict[tuple[str, str], Dict[str, Any]] = {}
         deduped: List[Dict[str, Any]] = []
         for f in all_fallacies:
             if not isinstance(f, dict):
                 continue
-            pk, occurrence = merge_identity(f)
-            key = (pk, occurrence, str(f.get("source_arg_id") or ""))
+            key: tuple[str, str] = (
+                str(f.get("taxonomy_pk") or f.get("fallacy_type") or ""),
+                str(f.get("source_arg_id") or ""),
+            )
             if key in seen and not confidence_outranks(
                 f.get("confidence"), seen[key].get("confidence")
             ):
@@ -11164,10 +11172,10 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 x
                 for x in deduped
                 if (
-                    *merge_identity(x),
+                    str(x.get("taxonomy_pk") or x.get("fallacy_type") or ""),
                     str(x.get("source_arg_id") or ""),
                 )
-                != (pk, occurrence, key[2])
+                != key
             ]
             deduped.append(f)
 

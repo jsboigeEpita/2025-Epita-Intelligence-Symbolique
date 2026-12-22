@@ -883,6 +883,9 @@ class FallacyWorkflowPlugin:
             if widenet_occurrences is None
             else parse_widenet_occurrences_value(widenet_occurrences)
         )
+        # #4066 — a direct construction keeps the environment contract; the
+        # per-argument walk pins ``off`` itself, because its occurrences are
+        # unit-relative and cannot be compared with document-absolute keys.
         self._wide_net_occurrences: List[WideNetOccurrence] = []
         # #3376 — the evidence the wide net returned, per candidate PK. A
         # side table, never the return value: ``_wide_net_candidates`` still

@@ -54,47 +54,69 @@ def _text() -> str:
 
 
 class _ScriptedService:
+    """A scripted stand-in: the wide net answers with fixed (name, quote) pairs
+    that occur in the chunk, the descent with a fixed plan of tool calls."""
+
     service_id = "occurrence-witness"
 
-    def __init__(self, replies, confirm=True):
+    def __init__(self, replies, confirm=True, named=None):
         self.replies = replies
         self.confirm = confirm
         self.descent_prompts = []
+        self.plan = []
+        # (taxonomy name, quote) pairs for a wide net that names two nodes.
+        self.named = named
 
     async def get_chat_message_content(self, chat_history=None, **kwargs):
         prompt = str(chat_history.messages[-1].content)
+        named = self.named or [(_NAME, quote) for quote in self.replies]
         return json.dumps(
             [
                 {
-                    "fallacy_name": _NAME,
-                    "root_category": _NAME,
+                    "fallacy_name": name,
+                    "root_category": name,
                     "confidence": 0.9,
                     "quote": quote,
                 }
-                for quote in self.replies
+                for name, quote in named
                 if quote in prompt
             ]
         )
 
     async def get_chat_message_contents(self, chat_history=None, **kwargs):
         self.descent_prompts.append(str(chat_history.messages[-1].content))
-        if not self.confirm:
+        call = None
+        if self.plan:
+            spec = self.plan.pop(0)
+            call = (
+                {
+                    "name": "confirm_fallacy",
+                    "arguments": {
+                        key: value for key, value in spec.items() if key != "name"
+                    },
+                }
+                if spec
+                else None
+            )
+        elif self.confirm:
+            prompt = self.descent_prompts[-1]
+            quote = _QUOTE_A if _QUOTE_A in prompt else _QUOTE_B
+            call = {
+                "name": "confirm_fallacy",
+                "arguments": {
+                    "node_pk": _LEAF,
+                    "matches": True,
+                    "justification": quote,
+                    "confidence": 0.9,
+                },
+            }
+        if call is None:
             return []
-        prompt = self.descent_prompts[-1]
-        quote = _QUOTE_A if _QUOTE_A in prompt else _QUOTE_B
         return [
             SimpleNamespace(
                 items=[
                     FunctionCallContent(
-                        name="confirm_fallacy",
-                        arguments=json.dumps(
-                            {
-                                "node_pk": _LEAF,
-                                "matches": True,
-                                "justification": quote,
-                                "confidence": 0.9,
-                            }
-                        ),
+                        name=call["name"], arguments=json.dumps(call["arguments"])
                     )
                 ]
             )
@@ -213,6 +235,77 @@ def test_supersession_is_scoped_to_the_same_occurrence():
     assert tracker.check_superseded("1", 1, "11@120:160") == _LEAF
 
 
+async def test_branch_supersession_only_cuts_the_same_occurrence():
+    """A leaf confirmed at passage A does not abandon its ancestor at B.
+
+    Three levels, so the ancestor is confirmable in its own right (the funnel
+    refuses a confirmation shallower than ``MIN_CONFIRM_DEPTH``). The wide net
+    names the leaf at quote A and its parent at a second quote. Under
+    ``per_quote`` the parent's branch reads its own window and confirms: it is
+    a second fallacy, not a duplicate of the leaf's. Run in order (sequential
+    descent), so the leaf's confirmation is already registered when the
+    parent's branch starts.
+    """
+
+    async def run(parent_quote):
+        service = _ScriptedService(
+            [],
+            named=[("Feuille témoin", _QUOTE_A), ("Parent témoin", parent_quote)],
+        )
+        plugin = FallacyWorkflowPlugin(
+            master_kernel=create_autospec(Kernel, instance=True),
+            llm_service=service,
+            taxonomy_data=[
+                {
+                    "PK": "1",
+                    "path": "1",
+                    "depth": "1",
+                    "text_fr": "Racine témoin",
+                    "desc_fr": "Racine",
+                },
+                {
+                    "PK": "11",
+                    "path": "1.1",
+                    "depth": "2",
+                    "text_fr": "Parent témoin",
+                    "desc_fr": "Parent",
+                },
+                {
+                    "PK": "111",
+                    "path": "1.1.1",
+                    "depth": "3",
+                    "text_fr": "Feuille témoin",
+                    "desc_fr": "Feuille",
+                },
+            ],
+            widenet_occurrences="per_quote",
+        )
+        plugin.descent_sequential = True
+        service.plan = [
+            {"name": "confirm_fallacy", "node_pk": "111", "matches": True},
+            {"name": "confirm_fallacy", "node_pk": "11", "matches": True},
+        ]
+        payload = json.loads(await plugin.run_guided_analysis(_text()))
+        assert "error" not in payload, payload
+        return payload
+
+    # Distinct passages: the parent's branch survives and confirms.
+    distinct = await run(_QUOTE_B)
+    assert distinct["branches_explored"] == 2
+    assert [o["action"] for o in distinct["branch_outcomes"]] == [
+        "confirmed",
+        "confirmed",
+    ]
+    assert [f["taxonomy_pk"] for f in distinct["fallacies"]] == ["111", "11"]
+    # Same passage: the parent's branch is abandoned, as under ``off``.
+    same = await run(_QUOTE_A)
+    assert [o["action"] for o in same["branch_outcomes"]] == [
+        "confirmed",
+        "superseded",
+    ]
+    assert [f["taxonomy_pk"] for f in same["fallacies"]] == ["111"]
+
+
 async def test_overlapping_quotes_give_one_branch():
     service = _ScriptedService([_QUOTE_A, _QUOTE_A[5:]], confirm=False)
     payload, _, _ = await _run(service=service)
@@ -288,6 +381,36 @@ def test_unknown_setting_value_refuses_before_the_dag(monkeypatch):
         _resolve_widenet_occurrences({})
 
 
+async def test_per_argument_walk_keeps_the_control_arm(monkeypatch):
+    """The arm keys a passage in the coordinates of the text it was given.
+
+    A unit's offsets cannot be compared with the document's, so the union
+    would merge different passages by accident or keep one passage twice.
+    The per-argument walk therefore stays ``off`` while the document run is
+    armed, and its findings keep today's leaf-keyed rule in the merge.
+    """
+    from argumentation_analysis.orchestration import invoke_callables as ic
+
+    calls = []
+
+    async def walk(*args, **kwargs):
+        calls.append(kwargs)
+        return {"fallacies": [], "source_arg_id": args[1]}
+
+    monkeypatch.setattr(ic, "_walk_single_fallacy_unit", walk)
+    monkeypatch.setattr(
+        ic, "_extract_arguments_for_parallel", lambda text, ctx: [("arg_1", "a unit")]
+    )
+    monkeypatch.setattr(
+        "argumentation_analysis.core.llm_service.create_llm_service",
+        lambda **kwargs: SimpleNamespace(ai_model_id="fake", mode="off"),
+    )
+    await ic._invoke_hierarchical_fallacy_per_argument(
+        "a unit", {"widenet_occurrences": "per_quote"}
+    )
+    assert calls[0]["widenet_occurrences"] == "off"
+
+
 def test_downstream_merge_retains_both_armed_occurrences_only():
     first = {
         "taxonomy_pk": _LEAF,
@@ -305,3 +428,25 @@ def test_downstream_merge_retains_both_armed_occurrences_only():
         dict(second, widenet_occurrence_key=""),
     ]
     assert len(_merge_fallacy_results(unarmed, [])) == 1
+
+
+def test_unplaced_per_argument_detection_does_not_replace_a_located_one():
+    """An armed document's passage survives an unplaced per-unit detection.
+
+    Before the occurrence merge, a higher-confidence unit answer replaced the
+    document's located finding by PK alone; the reading then credited the
+    document with a window that no longer belonged to its finding.
+    """
+    located = {
+        "taxonomy_pk": _LEAF,
+        "confidence": 0.8,
+        "widenet_occurrence_key": "11@500:520",
+    }
+    unit = {"taxonomy_pk": _LEAF, "confidence": 0.99}
+    merged = _merge_fallacy_results([located], [unit])
+    assert len(merged) == 1
+    assert merged[0]["widenet_occurrence_key"] == "11@500:520"
+    assert merged[0]["detection_paths"] == [
+        "fallacy_descent",
+        "fallacy_per_argument",
+    ]
