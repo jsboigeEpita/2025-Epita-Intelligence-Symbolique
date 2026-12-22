@@ -398,6 +398,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--strict-judge")
     if judge.stream:
         argv.append("--judge-stream")
+    if judge.serial and not judge.batch:
+        argv.append("--judge-serial")
     return argv
 
 

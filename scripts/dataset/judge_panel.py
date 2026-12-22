@@ -70,6 +70,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import random
 import shlex
@@ -79,6 +80,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import (
     Any,
@@ -1648,7 +1650,11 @@ async def _call_judge_streamed(
             ),
         }
     if status != 200:
-        return {"status_code": status, "error_body_head": head}
+        return {
+            "status_code": status,
+            "error_body_head": head,
+            "retry_after": response_headers.get("Retry-After"),
+        }
     folded = read_openai_stream(lines)
     notice, notice_problem = judge_failover.decode_notice(
         response_headers.get(judge_failover.NOTICE_HEADER)
@@ -1789,6 +1795,7 @@ async def call_judge(
         return {
             "status_code": response.status_code,
             "error_body_head": response.text[:500],
+            "retry_after": response.headers.get("Retry-After"),
         }
     body = response.json()
     # #3852 — a route with a failover cascade says its substitution in a
@@ -3814,6 +3821,21 @@ def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:
     return {"sha256": hashlib.sha256(data).hexdigest(), "lines": data.count(b"\n")}
 
 
+def _retry_delay(value: Any, fallback: float) -> float:
+    """Honor a valid Retry-After (seconds or HTTP date), else use backoff."""
+    try:
+        delay = float(value)
+    except (TypeError, ValueError):
+        try:
+            date = parsedate_to_datetime(str(value))
+            if date.tzinfo is None:
+                return fallback
+            delay = max(0.0, date.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError):
+            return fallback
+    return delay if math.isfinite(delay) and delay >= 0 else fallback
+
+
 def _append_judge_attempt(
     path: Path,
     document_id: str,
@@ -3823,6 +3845,7 @@ def _append_judge_attempt(
     record: Dict[str, Any],
     elapsed: float,
     failover: Dict[str, Any],
+    wait_seconds: Optional[float] = None,
 ) -> str:
     """Append one observed return without recording prompt or answer text."""
     attempt_id = uuid.uuid4().hex
@@ -3830,6 +3853,8 @@ def _append_judge_attempt(
     error = str(record.get("error_body_head") or "").lower()
     if status == 429 and "usage limit reached" in error:
         kind = "usage_limit_429"
+    elif status == 429 and "rate limit reached for requests" in error:
+        kind = "request_rate_limit_429"
     elif "1302" in error:
         kind = "1302"
     elif failover.get("refused"):
@@ -3860,6 +3885,7 @@ def _append_judge_attempt(
             failover.get("refused_kind") if failover.get("refused") else None
         ),
         "elapsed_seconds": round(elapsed, 3),
+        "wait_seconds": wait_seconds,
         "prompt_tokens": record.get("prompt_tokens"),
         "completion_tokens": record.get("completion_tokens"),
         "resume_identity": identity,
@@ -3876,6 +3902,7 @@ async def run(
     judge_call: Callable[..., Any] = call_judge,
     document_loader: Optional[Callable[[Sequence[str]], Dict[str, str]]] = None,
     judge_batch_call: Callable[..., Any] = call_judge_batch,
+    sleep: Callable[..., Any] = asyncio.sleep,
 ) -> int:
     parser = argparse.ArgumentParser(description="#3375 blind judge — v1 panel")
     parser.add_argument(
@@ -3945,6 +3972,11 @@ async def run(
         "is refused, with or without a failover notice, across families and "
         "within one; the pass then exits 2 and is replayed. Without it, a "
         "third family is counted and flagged (#3852)",
+    )
+    parser.add_argument(
+        "--judge-serial",
+        action="store_true",
+        help="Retry request-rate limits for serial judges (#4055).",
     )
     parser.add_argument(
         "--judge-stream",
@@ -4537,32 +4569,56 @@ async def run(
     # Persist a failed validation even when every final row is reused.
     ledger_state(False)
 
+    rate_limit_exhausted = False
+
     async def recorded_call(doc_id: str) -> Tuple[Dict[str, Any], str, float]:
-        ledger_state(True)
-        start = time.time()
-        try:
-            result = await judge_call(endpoint, prompts[doc_id], args.timeout)
-        except Exception as exc:
-            result = {"status_code": 0, "error_body_head": repr(exc)}
-        duration = time.time() - start
-        decision = judge_failover.assess(
-            result,
-            pipeline_model,
-            arm_models=arm_models,
-            strict_model=args.judge_model if args.strict_judge else None,
-        )
-        attempt = _append_judge_attempt(
-            args.out_dir / "attempts.jsonl",
-            doc_id,
-            invocation_id,
-            identity,
-            args.judge_model,
-            result,
-            duration,
-            decision,
-        )
-        ledger_state(False)
-        return result, attempt, duration
+        nonlocal rate_limit_exhausted
+        refusals = 0
+        while True:
+            ledger_state(True)
+            start = time.time()
+            try:
+                result = await judge_call(endpoint, prompts[doc_id], args.timeout)
+            except Exception as exc:
+                result = {"status_code": 0, "error_body_head": repr(exc)}
+            duration = time.time() - start
+            error = str(result.get("error_body_head") or "").lower()
+            rate_limit = (
+                args.judge_serial
+                and result.get("status_code") == 429
+                and "usage limit reached" not in error
+                and "rate limit reached for requests" in error
+            )
+            if rate_limit:
+                refusals += 1
+                if refusals == 4:
+                    rate_limit_exhausted = True
+            wait = (
+                _retry_delay(result.get("retry_after"), float(5 * 2 ** (refusals - 1)))
+                if rate_limit and refusals < 4
+                else None
+            )
+            decision = judge_failover.assess(
+                result,
+                pipeline_model,
+                arm_models=arm_models,
+                strict_model=args.judge_model if args.strict_judge else None,
+            )
+            attempt = _append_judge_attempt(
+                args.out_dir / "attempts.jsonl",
+                doc_id,
+                invocation_id,
+                identity,
+                args.judge_model,
+                result,
+                duration,
+                decision,
+                wait,
+            )
+            ledger_state(False)
+            if wait is None:
+                return result, attempt, duration
+            await sleep(wait)
 
     # #3497 — the whole panel through ONE batch when the flag is set: one
     # submit (or a resume via --batch-id), one waiter, one retrieval; every
@@ -4595,7 +4651,7 @@ async def run(
         if previous is not None and not any(unjudged_documents([previous])):
             rows.append(previous)
             continue
-        if quota_exhausted:
+        if quota_exhausted or rate_limit_exhausted:
             if previous is not None:
                 rows.append(previous)
             continue
@@ -4817,6 +4873,7 @@ async def run(
             + (" --allow-degraded-arm" if args.allow_degraded_arm else "")
             + (" --strict-judge" if args.strict_judge else "")
             + (" --judge-stream" if args.judge_stream else "")
+            + (" --judge-serial" if args.judge_serial else "")
             # #3497 — the recorded line re-runs the SAME route: the batch
             # flag and a non-default budget ride in the command; a resumed
             # run re-runs as a resume of the same batch.
@@ -4843,8 +4900,9 @@ async def run(
         str(doc["opaque_id"]) for doc in documents if doc["opaque_id"] not in present
     ]
     if missing:
+        reason = "request-rate refusals" if rate_limit_exhausted else "quota exhaustion"
         table += "\n## Documents not called\n\n" + "".join(
-            f"- {doc_id}: not called after quota exhaustion\n" for doc_id in missing
+            f"- {doc_id}: not called after {reason}\n" for doc_id in missing
         )
     _atomic_text(args.out_dir / "TABLE.md", table)
     meta["finalized"] = True
