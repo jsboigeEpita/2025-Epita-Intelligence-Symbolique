@@ -91,6 +91,12 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     resolve_convergences,
     split_coverage_findings,
 )
+from .carrying_fallacies import (  # #4079 — the state's flagged claims
+    CarryingFallacyReading,
+    carrying_fallacies_block,
+    carrying_fallacies_for_act,
+    claim_suffix,
+)
 from .native_dung import (  # #1912: single shared decoder — see native_dung.py
     decode_accepted_members,
     decode_native_dung,
@@ -807,6 +813,9 @@ class Act2Evidence:
     # discriminates nothing examined. Its « consistent » output is not
     # presented as a finding — it stays a coverage, and says so.
     lens_coverage: List[FormalFinding] = field(default_factory=list)
+    # #4079 — the flagged passages that state a central claim. ``None`` under
+    # the default arm, so every line and block stays byte-identical to main.
+    carrying_fallacies: Optional[CarryingFallacyReading] = None
 
 
 @dataclass
@@ -1881,6 +1890,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # #3590 rework (R1170) — same single-producer rule: the declaring
         # sentences themselves, bounded, never re-worded.
         document_declarations=document_declarations_note(state),
+        carrying_fallacies=carrying_fallacies_for_act(state),
     )
 
 
@@ -2497,6 +2507,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     """
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
+    carrying = evidence.carrying_fallacies
     is_virtuous = vm is not None and vm.is_virtuous
     if is_virtuous:
         virtuous_section = (
@@ -2622,6 +2633,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                     lines.append(observation)
             else:
                 lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
+            claim_note = (
+                claim_suffix(carrying.claims_by_unit.get(a.arg_id, ()))
+                if carrying is not None
+                else ""
+            )
             for fl in a.fallacies:
                 # #2031: the dotted taxonomy address never enters the evidence
                 # — the reader gets the NAMES (type, root, branch since #3224);
@@ -2631,11 +2647,16 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # under the same attack word. The justification carries the
                 # device's discursive function; the consigne asks the
                 # conductor to name that function BEFORE judging fault.
+                justification_line = f"Justification : {fl.justification}"
                 lines.append(
                     f"      Procédé : "
                     f"{fallacy_taxonomy_label(fl.type, fl.family, fl.taxonomy_path, quoted=True)} "
                     f"— {detector_confidence_note(fl.confidence)}. "
-                    f"Justification : {fl.justification}"
+                    # #4079 — a claim note follows a dash; an empty justification
+                    # otherwise leaves a doubled space before it. Under off the
+                    # line is untouched, trailing space included.
+                    f"{justification_line.rstrip() if claim_note else justification_line}"
+                    f"{claim_note}"
                 )
             for cov_proc in a.coverage_procedes:
                 # #3505 part 2 — a fallacy the coverage walk retained travels
@@ -2643,7 +2664,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # channel the writer names: same label producer, same standing
                 # rule, its explanation, the attribution inside the line. No
                 # consigne sentence rides on it — the channel is the binding.
-                lines.append(f"      {cov_proc}")
+                lines.append(f"      {cov_proc}{claim_note}")
             for ca in a.counter_args:
                 # #1668/#3328 leg 2: strategy is free text; only a KNOWN enum
                 # value prints (its French name), anything else renders as an
@@ -2802,6 +2823,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             + "\n".join(oth_lines)
             + "\n\n"
         )
+
+    # --- #4079: the ordered fact about the flagged central claims ---
+    # Empty under off, without a first reading and without a speaker's fallacy.
+    carrying_block = carrying_fallacies_block(carrying)
 
     # --- #2928: the Dung-arbitration statement (éclairage, jamais un filtre) ---
     # Right after the fallacy-statement family of blocks: it speaks ABOUT the
@@ -3234,6 +3259,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{unattributed_block}"
         f"{reported_block}"
         f"{other_voice_block}"
+        f"{carrying_block}"
         f"{arbitration_block}"
         f"TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
         f"{formal_block}\n\n"
