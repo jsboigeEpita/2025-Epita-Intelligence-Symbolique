@@ -974,7 +974,14 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     if not isinstance(metadata, dict):
         metadata = {}
     # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
-    metadata_view = reader_metadata_view(metadata)
+    # The registry's catch-all category is not an unknown document genre.
+    # Omit it only from Act I; other metadata views retain their contract.
+    act1_metadata = {
+        key: value
+        for key, value in metadata.items()
+        if not (key == "discourse_type" and str(value).strip().lower() == "other")
+    }
+    metadata_view = reader_metadata_view(act1_metadata)
 
     stakes_obj = getattr(state, "stakes_and_stakeholders", {}) or {}
     has_stakes = isinstance(stakes_obj, dict) and bool(

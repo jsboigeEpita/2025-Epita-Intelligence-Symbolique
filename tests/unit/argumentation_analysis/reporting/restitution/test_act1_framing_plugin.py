@@ -168,6 +168,23 @@ class TestSpectrumDerivation:
 
 
 class TestKnownGenreGeneralSpectrum:
+    @pytest.mark.parametrize("value", ["other", " Other "])
+    def test_catch_all_discourse_type_is_omitted_from_act1(self, value):
+        state = _state(
+            source_metadata={"discourse_type": value},
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"},
+        )
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "parliamentary debate" in prompt
+        assert "type de discours" not in prompt
+        assert "other" not in prompt.lower()
+
+    def test_specific_discourse_type_remains_visible(self):
+        state = _state(source_metadata={"discourse_type": "scientific"})
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "type de discours" in prompt
+        assert "scientific" in prompt
+
     def test_known_unmatched_genre_is_not_called_unknown(self):
         state = _state(
             stakes_and_stakeholders={"discursive_arena": "parliamentary debate"}
