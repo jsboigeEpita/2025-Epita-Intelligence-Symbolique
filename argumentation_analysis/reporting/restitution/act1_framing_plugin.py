@@ -72,6 +72,12 @@ from argumentation_analysis.agents.core.reading import (
 from .act_refusal import is_act_refusal
 from .arena_record import ArenaRecord, build_arena_record, format_arena_line
 from .figure_scales import score_with_scale  # #3394 — scales ride the figures
+from .first_page import (
+    document_fields,
+    first_page_armed,
+    found_families_block,
+    strategic_block,
+)
 from .fr_accord import accord
 from .speaker_record import (
     SpeakerRecord,
@@ -315,6 +321,10 @@ class Act1Evidence:
     # rendered through it, so no place the document contradicts reaches the
     # prompt — not in the players' names, nor in the engine's lines.
     arena_place_check: Optional[ArenaPlaceCheck] = None
+    # #4126 — the arm that writes this page from the document's matter, and the
+    # families found in the text, which it announces instead of a genre's.
+    plain_page: bool = False
+    found_families: str = ""
 
 
 @dataclass
@@ -973,8 +983,12 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     metadata = getattr(state, "source_metadata", {}) or {}
     if not isinstance(metadata, dict):
         metadata = {}
+    # #4126 — the arm mentions no field the record leaves empty.
+    plain_page = first_page_armed(state)
     # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
-    metadata_view = reader_metadata_view(metadata)
+    metadata_view = reader_metadata_view(
+        document_fields(metadata) if plain_page else metadata
+    )
 
     stakes_obj = getattr(state, "stakes_and_stakeholders", {}) or {}
     has_stakes = isinstance(stakes_obj, dict) and bool(
@@ -1065,6 +1079,8 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         semantic_index_refs=list(getattr(state, "semantic_index_refs", None) or []),
         # #3989 — the confrontation's record, for the strategic block below.
         arena_place_check=place_check,
+        plain_page=plain_page,
+        found_families=found_families_block(state) if plain_page else "",
     )
 
 
@@ -1215,6 +1231,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     The prompt varies with the evidence (hence with the corpus) — it is not a
     static template (#1108/#405).
     """
+    if evidence.plain_page:
+        return _build_plain_prompt(evidence)
     # --- Mode vertueux (spec §5) — anticipation qui ne se concrétise pas ---
     vm = evidence.virtuous_mode
     is_virtuous = vm is not None and vm.is_virtuous
@@ -1445,6 +1463,90 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  générique recyclable.\n"
         "- Rédige en français, markdown léger (titres thématiques en ###). "
         "300-600 mots selon la richesse réelle.\n"
+    )
+
+
+def _build_plain_prompt(evidence: Act1Evidence) -> str:
+    """The same four passages, from the document's matter (#4126).
+
+    What the control says about the record (empty fields, a genre no table
+    knows, the basis of each player, the names of the voting rules) is not
+    handed over, so no rule has to tell the writer what to do with it.
+    """
+    opaque_block = "" if evidence.deanonymized else f"{_OPAQUE_ID_DIRECTIVE}\n\n"
+    fields = "\n".join(f"  - {k} : {v}" for k, v in evidence.metadata.items())
+    stakes = [f"  - {_truncate(s, _STAKE_CAP)}" for s in evidence.stakes]
+    if evidence.rhetorical_register:
+        stakes.append(f"  Registre rhétorique : {evidence.rhetorical_register}")
+    stakes.append(f"  {format_arena_line(evidence.arena)}")
+    stakes.append(f"  {format_speaker_line(evidence.speaker)}")
+    placed = {
+        str(player.get("name") or "").strip().casefold()
+        for player in evidence.strategic_read.get("players") or []
+        if isinstance(player, dict)
+    }
+    parties = [
+        _format_stakeholder_line(sh)
+        for sh in evidence.stakeholders
+        if sh.name.strip().casefold() not in placed
+    ]
+    if parties:
+        stakes.append("  Parties engagées, d'après l'extracteur :")
+        stakes.extend(f"  {line}" for line in parties)
+    families = evidence.found_families or (
+        "  (aucune : les détecteurs n'ont relevé aucun sophisme dans ce texte ;"
+        " dis-le en une phrase)"
+    )
+    corpus = _format_corpus_echo_block(evidence.semantic_index_refs)
+    echo = f"[ÉCHO DU CORPUS — similarité calculée]\n{corpus}\n\n" if corpus else ""
+    return (
+        "Tu es l'auteur de l'ACTE I d'un rapport qui analyse un document : la\n"
+        "première page. Le lecteur ne connaît ni le document ni l'analyse. Après\n"
+        "l'avoir lue, il sait quel texte il aborde, ce qui s'y joue et ce qu'il\n"
+        "doit surveiller. Quatre passages en prose :\n"
+        "1. Le texte (genre, locuteur, canal, moment) ; 2. Les enjeux (ce qui se\n"
+        "joue, pour qui, quelle asymétrie) ; 3. Ce qu'il faut surveiller : les\n"
+        "familles de sophismes relevées dans ce texte ; 4. La lecture\n"
+        "stratégique, déjà donnée ci-dessous : tu la rends lisible, tu n'en\n"
+        "produis pas une autre.\n\n"
+        f"{opaque_block}"
+        f"[LE TEXTE — fiche enregistrée]\n{fields or '  (pas de fiche)'}\n\n"
+        "[SITUATION HISTORIQUE — savoir du modèle, qui ne vient pas du texte]\n"
+        f"{_format_historical_block(evidence.historical_context)}\n\n"
+        "[LES ENJEUX — lus dans le texte par un modèle]\n"
+        + "\n".join(stakes)
+        + "\n\n[FAMILLES DE SOPHISMES RELEVÉES DANS CE TEXTE — par les détecteurs]\n"
+        f"{families}\n\n"
+        "[LECTURE STRATÉGIQUE]\n"
+        f"{strategic_block(evidence.strategic_read, evidence.arena_place_check)}\n\n"
+        f"{echo}"
+        "CONSIGNE DE RÉDACTION :\n"
+        "- OUVRE sur le document : qui parle, où, quand, dans quel genre de\n"
+        "  discours. Une arène INFÉRÉE du texte ne s'annonce jamais comme vérifiée.\n"
+        f"{speaker_naming_rule(evidence.speaker)}\n"
+        "- Une information que ces blocs ne donnent pas ne s'invente pas et ne se\n"
+        "  signale pas.\n"
+        "- Pour les familles, dis avec tes mots ce que les deux ou trois plus\n"
+        "  fréquentes font à celui qui écoute ; cite les autres en une phrase.\n"
+        "  L'Acte II montre les passages.\n"
+        "- Une position citée du texte se reprend avec sa citation, telle quelle.\n"
+        "  Pour les autres parties, que le texte les nomme ou non, dis UNE fois que\n"
+        "  l'analyse leur prête leur position, sans l'avoir vérifiée dans le texte.\n"
+        "- Donne le résultat calculé comme un résultat : quelle option l'emporte,\n"
+        "  qui gagnerait à cacher sa préférence.\n"
+        f"{ABSENCE_CLAIM_RULE}\n"
+        "- TERMINE par LA QUESTION INTERPRÉTATIVE du document : ce que l'analyse\n"
+        "  doit éclaircir et que la conclusion tranchera sur CE texte. Une question\n"
+        "  qui irait à n'importe quel discours est un échec. En DERNIÈRE ligne de\n"
+        "  prose, au format exact :\n"
+        "  QUESTION INTERPRÉTATIVE : <la question en une phrase>\n"
+        "- Si cette page annonce des points que la suite devra TRANCHER (un\n"
+        "  dilemme, une incohérence, une affirmation à éprouver sur le texte),\n"
+        "  liste-les APRÈS la question, un par ligne, au plus 3, au format exact :\n"
+        "  POINT À TRANCHER : <le point, en une phrase>\n"
+        "  N'écris aucune ligne de ce type si rien n'est annoncé.\n"
+        "- Rédige en français, en paragraphes, markdown léger (titres thématiques\n"
+        "  en ###). 250 à 450 mots selon la richesse réelle.\n"
     )
 
 

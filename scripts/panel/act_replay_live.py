@@ -184,6 +184,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "budget_priority_armed",
     # #3748 — the blind-spot check's arm, resolved at pipeline setup too.
     "blind_spot_check_armed",
+    # #4126 — the first act's matter, resolved at pipeline setup too.
+    "first_page_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.

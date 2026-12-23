@@ -62,6 +62,7 @@ from .dung_reader import citable_appendix_refs, demote_uncitable_dung_refs
 # finding the act never refused.
 from .act3_conclusion_plugin import build_act3_evidence
 from .act3_render_contract import RefusedFinding, annex_findings_of
+from .first_page import strategic_ledger
 from .reading_record import (
     build_reading_record,
     format_coverage_ledger,
@@ -360,6 +361,7 @@ def render_spectacular_restitution(
         reading_ledger=(
             format_reading_ledger(build_reading_record(state))
             + format_coverage_ledger(state)
+            + strategic_ledger(state)
         ),
     )
 

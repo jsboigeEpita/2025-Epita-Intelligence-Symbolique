@@ -267,7 +267,7 @@ wrote down, not something the cycle can prove.
 
 ### The arms of a paired run
 
-A paired run changes one thing between its two arms. Eight switches do it by the
+A paired run changes one thing between its two arms. Nine switches do it by the
 value of an environment variable, with the same code on both sides:
 
 | Variable | Values | What the arm changes |
@@ -280,14 +280,15 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_CARRYING_FALLACIES` | `off`, `on` | Acts II and III receive which passages carrying a fallacy of the speaker state a central claim, with the claim named (#4079) |
 | `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
 | `ARGUMENTATION_BLIND_SPOT_CHECK` | `off`, `withdraw` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748) |
+| `ARGUMENTATION_FIRST_PAGE` | `full`, `plain` | the first act is written from the document's matter: the genre on record, the fallacy families found in the text, the strategic result as a result; the voting rules and the ballots go to the folded appendix (#4126) |
 
 Unset means today's behaviour. An unknown value or phase name stops the run
 at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
-`budget_priority_armed`, `blind_spot_check_armed`): read it before comparing two
-draws. The unit cut changes every unit, so its two arms share no record: compare
-the panel's figures, never one unit with another.
+`budget_priority_armed`, `blind_spot_check_armed`, `first_page_armed`): read it
+before comparing two draws. The unit cut changes every unit, so its two arms
+share no record: compare the panel's figures, never one unit with another.
 
 Set an arm in the launcher of that run, on that run's command, never in the
 seat's `.env`: the loader would arm every later cycle of the seat, and the

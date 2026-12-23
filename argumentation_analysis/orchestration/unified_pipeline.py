@@ -230,6 +230,26 @@ def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     return blind_spot_check_from_env()
 
 
+def _resolve_first_page(context: Optional[Dict[str, Any]]) -> str:
+    """The matter this run's first act is written from (#4126).
+
+    Same convention as ``_resolve_carrying_fallacies``: an explicit
+    ``context["first_page"]`` wins, otherwise the environment is read, and an
+    unknown value raises here, at setup. The arm rides the state as
+    ``first_page_armed``, where the act's evidence builder reads it.
+    """
+    from argumentation_analysis.reporting.restitution.first_page import (
+        first_page_from_env,
+        parse_first_page_value,
+    )
+
+    if context:
+        raw = context.get("first_page")
+        if raw is not None:
+            return parse_first_page_value(str(raw))
+    return first_page_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -667,6 +687,18 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
+
+    # #4126 — the first act's matter, resolved once here, before the DAG.
+    from argumentation_analysis.reporting.restitution.first_page import (
+        first_page_state_value,
+    )
+
+    first_page = _resolve_first_page(context)
+    if state is not None:
+        try:
+            state.first_page_armed = first_page_state_value(first_page)
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the first-page arm on the state: %s", e)
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

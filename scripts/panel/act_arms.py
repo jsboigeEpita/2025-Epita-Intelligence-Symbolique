@@ -22,6 +22,11 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         "withdraw from the personas' blind spots what the whole document speaks "
         "of (#3748); adds short calls, counted in the bound",
     ),
+    "first_page": (
+        ("full", "plain"),
+        "write the first act from the document's matter: the genre on record, the "
+        "families found in the text, the strategic result as a result (#4126)",
+    ),
 }
 
 
