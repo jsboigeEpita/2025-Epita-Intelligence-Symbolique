@@ -16959,6 +16959,18 @@ async def _invoke_narrative_synthesis(
     }
 
 
+def _opening_asker() -> Optional[Callable[[str], Awaitable[str]]]:
+    """The caller of the question on an act's openings (#4090)."""
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        CHECK_MAX_TOKENS,
+    )
+
+    ask, _reason = _build_persona_callable(
+        "opening_check", max_completion_tokens=CHECK_MAX_TOKENS
+    )
+    return ask
+
+
 async def _invoke_act2_narrative(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -16974,6 +16986,9 @@ async def _invoke_act2_narrative(
     generator returns ``status="unavailable"`` fail-loud — the renderer reports
     the gap honestly (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
         build_act2_narrative,
@@ -17101,7 +17116,9 @@ async def _invoke_act2_narrative(
         )
 
     return {
-        "act2_narrative": result.narrative,
+        "act2_narrative": await checked_act(
+            state, "act2_narrative", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -17913,6 +17930,9 @@ async def _invoke_act1_framing(
     callable from a kernel + default service. Absent service → fail-loud
     unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
         build_act1_framing,
@@ -18020,7 +18040,9 @@ async def _invoke_act1_framing(
         )
 
     return {
-        "act1_framing": result.narrative,
+        "act1_framing": await checked_act(
+            state, "act1_framing", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -18050,6 +18072,9 @@ async def _invoke_act3_conclusion(
     resolved into an async callable from a kernel + default service (FB-32
     idiom). Absent service → fail-loud unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
         build_act3_conclusion,
@@ -18176,7 +18201,9 @@ async def _invoke_act3_conclusion(
         )
 
     return {
-        "act3_conclusion": result.narrative,
+        "act3_conclusion": await checked_act(
+            state, "act3_conclusion", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),

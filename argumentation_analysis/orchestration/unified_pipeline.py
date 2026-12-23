@@ -210,6 +210,24 @@ def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
     return budget_priority_from_env()
 
 
+def _resolve_opening_check(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run checks what its acts place at the opening (#4090).
+
+    Same convention: ``context["opening_check"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        opening_check_from_env,
+        parse_opening_check_value,
+    )
+
+    if context:
+        raw = context.get("opening_check")
+        if raw is not None:
+            return parse_opening_check_value(str(raw))
+    return opening_check_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -667,6 +685,15 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
+
+    # #4090 — the check on the acts' openings, resolved once here, before the DAG.
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        opening_check_state_value,
+    )
+
+    opening_check = opening_check_state_value(_resolve_opening_check(context))
+    if state is not None:
+        state.opening_check_armed = opening_check
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
