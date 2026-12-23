@@ -492,6 +492,77 @@ def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     return found
 
 
+def _undercut_record(
+    state: Any, decision: Mapping[str, Any], target: str
+) -> Tuple[Tuple[str, str, str], ...]:
+    """Resolve an undercut to its source, refusing ambiguous historical joins."""
+    atom = decision.get("counter_atom")
+    counter_id = decision.get("counter_id")
+    if not atom:
+        return (
+            ((f"counter:{counter_id}", f"unit:{target}", "attack"),)
+            if isinstance(counter_id, str)
+            and counter_id.strip()
+            and not counter_id.startswith("#")
+            else ()
+        )
+    from argumentation_analysis.orchestration.invoke_callables import _pl_atom
+
+    counters = _read(state, "counter_arguments") or []
+    matches = [
+        c
+        for c in counters
+        if isinstance(c, Mapping)
+        and isinstance(c.get("counter_content"), str)
+        and c.get("target_arg_id") == target
+        and _pl_atom(c["counter_content"], prefix="wk_ca") == atom
+    ]
+    if len(matches) != 1:
+        return ()
+    counter = matches[0]
+    original = counter.get("original_argument")
+    fallacies = _read(state, "identified_fallacies") or {}
+    if not isinstance(fallacies, Mapping):
+        fallacies = {}
+    source_id = counter.get("source_fallacy_id")
+    if source_id or (isinstance(original, str) and original.startswith("[FALLACY:")):
+        if source_id and not isinstance(source_id, str):
+            return ()
+        if source_id:
+            ids = (
+                [source_id]
+                if source_id in fallacies
+                and isinstance(fallacies[source_id], Mapping)
+                and fallacies[source_id].get("target_argument_id") == target
+                else []
+            )
+        else:
+            ids = [
+                key
+                for key, value in fallacies.items()
+                if isinstance(key, str)
+                and key
+                and isinstance(value, Mapping)
+                and value.get("target_argument_id") == target
+                and isinstance(value.get("justification"), str)
+                and value["justification"]
+                and isinstance(original, str)
+                and original
+                == f"[FALLACY: {value.get('type', '')}] {value['justification'][:100]}"
+            ]
+        return (
+            ((f"fallacy:{ids[0]}", f"unit:{target}", "detection"),)
+            if len(ids) == 1
+            else ()
+        )
+    stored_id = counter.get("id")
+    return (
+        ((f"counter:{stored_id}", f"unit:{target}", "attack"),)
+        if isinstance(stored_id, str) and stored_id.strip()
+        else ()
+    )
+
+
 def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """Unit-anchored undercuts, rebuts and undermines; never unresolved attacks."""
     found: Dict[str, List[LensSignal]] = {}
@@ -535,12 +606,7 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             target = str(decision.get("target_unit") or "")
             if not target or target not in units:
                 continue
-            counter_id = decision.get("counter_id")
-            records = (
-                ((f"counter:{counter_id}", f"unit:{target}", "attack"),)
-                if isinstance(counter_id, str) and counter_id.strip()
-                else ()
-            )
+            records = _undercut_record(state, decision, target)
             found.setdefault(target, []).append(
                 LensSignal(
                     lens=LENS_ASPIC,

@@ -2187,6 +2187,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         validation: Optional[Dict[str, Any]] = None,
         target_unresolved_reason: Optional[str] = None,
         attacked_component: Optional[str] = None,
+        source_fallacy_id: Optional[str] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2229,6 +2230,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["target_unresolved_reason"] = target_unresolved_reason
         if attacked_component:
             entry["attacked_component"] = attacked_component
+        if source_fallacy_id:
+            entry["source_fallacy_id"] = source_fallacy_id
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id

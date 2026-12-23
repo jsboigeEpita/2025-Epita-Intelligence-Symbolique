@@ -160,6 +160,70 @@ def test_aspic_and_dung_same_attack_is_one_record_but_counter_is_distinct():
     assert unidentified == {}
 
 
+def test_fallacy_sourced_undercut_is_not_independent_of_detection():
+    from argumentation_analysis.orchestration.invoke_callables import _pl_atom
+
+    counter = {
+        "id": "ca_1",
+        "target_arg_id": "a",
+        "counter_content": "an invented objection",
+        "original_argument": "[FALLACY: example] an invented justification",
+    }
+    state = {
+        "identified_fallacies": {
+            "f1": {
+                "type": "example",
+                "justification": "an invented justification",
+                "target_argument_id": "a",
+            }
+        },
+        "counter_arguments": [counter],
+        "aspic_results": [
+            {
+                "aspic_undercut_decisions": [
+                    {
+                        "target_unit": "a",
+                        "counter_atom": _pl_atom(
+                            counter["counter_content"], prefix="wk_ca"
+                        ),
+                        "counter_id": "#0",
+                    }
+                ]
+            }
+        ],
+    }
+    fallacy = lc._fallacy_signals(state, {"a"})["a"][0]
+    aspic = lc._aspic_signals(state, {"a"})["a"][0]
+    delp = lc.LensSignal(
+        lc.LENS_DELP, (lc.ROLE_FRAGILE,), "", records=(("delp:q", "unit:a", "verdict"),)
+    )
+    routes = {
+        name: lc.LensRoute(name, lc.ROUTE_OWN_FORM, 1, 1)
+        for name in (lc.LENS_ASPIC, lc.LENS_FALLACY, lc.LENS_DELP)
+    }
+    assert aspic.records == fallacy.records
+    assert not lc.resolve_convergences(
+        {}, routes, signals={"a": [aspic, fallacy, delp]}
+    )
+    counter["original_argument"] = "an unrelated argument"
+    aspic = lc._aspic_signals(state, {"a"})["a"][0]
+    assert (
+        len(lc.resolve_convergences({}, routes, signals={"a": [aspic, fallacy, delp]}))
+        == 1
+    )
+    counter["source_fallacy_id"] = "f1"
+    assert lc._aspic_signals(state, {"a"})["a"][0].records == fallacy.records
+    counter["source_fallacy_id"] = "missing"
+    assert not lc._aspic_signals(state, {"a"})["a"][0].records
+    del counter["source_fallacy_id"]
+    counter["original_argument"] = "[FALLACY: example] an invented justification"
+    state["identified_fallacies"]["f2"] = dict(state["identified_fallacies"]["f1"])
+    assert not lc._aspic_signals(state, {"a"})["a"][0].records
+    del state["identified_fallacies"]["f2"]
+    state["counter_arguments"].append(dict(counter, id="ca_2"))
+    assert not lc._aspic_signals(state, {"a"})["a"][0].records
+
+
 def test_missing_fallacy_identity_is_unidentified():
     state = {
         "identified_arguments": {"a": {}},
