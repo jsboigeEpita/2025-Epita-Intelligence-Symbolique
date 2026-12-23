@@ -11916,6 +11916,7 @@ _NONVERBAL_MOVE_INSTRUCTION = (
     "quote its exact source span. An audience reaction belongs to the "
     "audience, never the speaker. At most 12 such units for the whole "
     "document; group repeated directions by scene instead of listing each. "
+    "Omit move_type and staged_claim for other arguments. "
 )
 
 
@@ -11944,7 +11945,7 @@ def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -
         + lang_clause
         + " Respond with ONLY a JSON object:\n"
         '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
-        '"move_type": "non_verbal (only for a staged move)", '
+        '"move_type": "non_verbal", '
         '"staged_claim": "the claim it stages (only for a staged move)", '
         f'"move_author": "{move_author_values()}"}}], '
         '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '

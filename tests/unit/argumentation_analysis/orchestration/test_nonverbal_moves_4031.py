@@ -46,6 +46,14 @@ def test_four_sourced_moves_reach_population_and_keep_authorship():
         "thèse mise en scène" in text for text in state.identified_arguments.values()
     )
     assert len(merged_population_units(state)) >= 4
+    from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+        build_act2_evidence,
+        build_act2_prompt,
+    )
+
+    prompt = build_act2_prompt(build_act2_evidence(state))
+    assert "Geste non verbal (audience)" in prompt
+    assert "The assembly is united" in prompt
     assert "The assembly is united" not in str(
         sanitize_state(state.get_state_snapshot(summarize=False))["argument_provenance"]
     )

@@ -2319,7 +2319,7 @@ def _write_fact_extraction_to_state(
                         refused[form] = refused.get(form, 0) + 1
                         continue
                     arg_text = (
-                        f"Geste non verbal : {text} — thèse mise en scène : {staged_claim}"
+                        f"Geste non verbal ({arg['move_author']}) : {text} — thèse mise en scène : {staged_claim}"
                         if is_nonverbal
                         else text
                     )
