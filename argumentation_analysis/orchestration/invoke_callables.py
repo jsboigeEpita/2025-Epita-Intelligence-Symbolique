@@ -16958,6 +16958,18 @@ def _document_reader() -> Optional[Callable[[str], Awaitable[str]]]:
     return ask
 
 
+def _opening_asker() -> Optional[Callable[[str], Awaitable[str]]]:
+    """The caller of the question on an act's openings (#4090)."""
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        CHECK_MAX_TOKENS,
+    )
+
+    ask, _reason = _build_persona_callable(
+        "opening_check", max_completion_tokens=CHECK_MAX_TOKENS
+    )
+    return ask
+
+
 async def _invoke_act2_narrative(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -16975,6 +16987,9 @@ async def _invoke_act2_narrative(
     """
     from argumentation_analysis.reporting.restitution.document_reading import (
         act_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
     )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
@@ -17105,7 +17120,9 @@ async def _invoke_act2_narrative(
         )
 
     return {
-        "act2_narrative": result.narrative,
+        "act2_narrative": await checked_act(
+            state, "act2_narrative", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -17920,6 +17937,9 @@ async def _invoke_act1_framing(
     from argumentation_analysis.reporting.restitution.document_reading import (
         act_prompt,
     )
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
         build_act1_framing,
@@ -18029,7 +18049,9 @@ async def _invoke_act1_framing(
         )
 
     return {
-        "act1_framing": result.narrative,
+        "act1_framing": await checked_act(
+            state, "act1_framing", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -18061,6 +18083,9 @@ async def _invoke_act3_conclusion(
     """
     from argumentation_analysis.reporting.restitution.document_reading import (
         act_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
     )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
@@ -18190,7 +18215,9 @@ async def _invoke_act3_conclusion(
         )
 
     return {
-        "act3_conclusion": result.narrative,
+        "act3_conclusion": await checked_act(
+            state, "act3_conclusion", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),

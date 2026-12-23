@@ -686,6 +686,8 @@ _STRUCT_LIST_SCRUB = {
     # #4114 — each line of the act writers' reading carries a passage of the
     # document and a sentence about it. Same verdict: the count crosses.
     "document_reading": ("lines",),
+    # #4090 — each entry is a sentence of an act that speaks of the document.
+    "opening_checks": ("sentences",),
 }
 
 

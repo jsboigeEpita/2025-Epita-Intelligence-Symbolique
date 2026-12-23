@@ -170,6 +170,8 @@ WRITTEN_BACK: Tuple[str, ...] = (
     # #4114 — the reading handed to the act writers, made by the first act that
     # asks for it when the arm runs.
     "document_reading",
+    # #4090 — what the check on the openings found, written by each act.
+    "opening_checks",
 )
 
 #: Keys the replay's own machinery moves — the run's bookkeeping, not the
@@ -189,6 +191,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "blind_spot_check_armed",
     # #4114 — what the act writers read, resolved at pipeline setup too.
     "acts_read_armed",
+    # #4090 — the check on the openings, resolved at pipeline setup too.
+    "opening_check_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.
@@ -564,9 +568,12 @@ VARIANT_PINS = frozenset(
 
 
 def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
-    """The calls the armed settings may add to one document (#3748, #4114)."""
+    """The calls the armed settings may add to one document (#3748, #4114, #4090)."""
     from argumentation_analysis.agents.core.context import blind_spot_check as check
-    from argumentation_analysis.reporting.restitution import document_reading
+    from argumentation_analysis.reporting.restitution import (
+        document_reading,
+        opening_check,
+    )
 
     asked = arms or {}
     added = 0
@@ -574,6 +581,8 @@ def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
         added += check.MAX_CALLS
     if asked.get("acts_read") == document_reading.ACTS_READ_READING:
         added += document_reading.MAX_READING_CALLS
+    if asked.get("opening_check") == opening_check.OPENING_CHECK_WITHDRAW:
+        added += opening_check.MAX_CALLS
     return added
 
 
@@ -726,6 +735,11 @@ def clear_acts(state: Any) -> None:
     # #3748 — the check belongs to the act it fed: a record left in place would
     # filter the live act's fields under a control that never ran the check.
     state.blind_spot_checks = {}
+    # #4090 — same reason: the sentences of a recorded act are not the live one's.
+    state.opening_checks = {}
+    # #4114 — the reading belongs to the acts it was made for: a control replay
+    # must not carry one its writers never saw.
+    state.document_reading = {}
     if isinstance(getattr(state, "restitution_acts_degraded", None), dict):
         state.restitution_acts_degraded = {}
 
@@ -789,6 +803,10 @@ def recorded_payload(state: Mapping[str, Any], act: str) -> Dict[str, Any]:
         # #3748 — an armed record's act was printed from this: without it the
         # identity control could not give such a record back.
         payload["blind_spot_checks"] = state["blind_spot_checks"]
+    if act == "act3_conclusion" and state.get("opening_checks"):
+        # #4090 — same reason: the record covers the three acts, the last one
+        # carries it.
+        payload["opening_checks"] = state["opening_checks"]
     return payload
 
 

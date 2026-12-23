@@ -1678,6 +1678,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # for word, how many fell, the calls it took. Written by the first act
         # that asks for it, read by the three; empty when the arm did not run.
         self.document_reading: Dict[str, Any] = {}
+        # #4090 — the arm that checks what an act places at the opening of the
+        # document. Resolved once at pipeline setup
+        # (``_resolve_opening_check``); ``""`` is the control.
+        self.opening_check_armed: str = ""
+        # #4090 — what that check found: counts per act, and each sentence asked
+        # about with its place. Written by the three act invokers when the arm
+        # runs; empty otherwise.
+        self.opening_checks: Dict[str, Any] = {}
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3586,6 +3594,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"acts_read_armed": self.acts_read_armed}
                         if self.acts_read_armed
+                        else {}
+                    ),
+                    # #4090 — same rule.
+                    **(
+                        {"opening_check_armed": self.opening_check_armed}
+                        if self.opening_check_armed
                         else {}
                     ),
                 }
