@@ -89,6 +89,19 @@ def test_identity_captures_switches_without_copying_credentials(tmp_path):
         pipeline_identity(panel, "head-a", {"ARGUMENTATION_UNCLASSIFIED": "x"})
 
 
+def test_identity_rejects_missing_fields_even_when_current_value_is_none(tmp_path):
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\n", encoding="utf-8")
+    current = pipeline_identity(panel, "head-a", {})
+    previous = {**current, "settings": dict(current["settings"])}
+    del previous["settings"]["ARGUMENTATION_UNIT_CUT"]
+    del previous["openrouter_enabled"]
+    assert identity_changes(previous, current) == [
+        "openrouter_enabled",
+        "ARGUMENTATION_UNIT_CUT",
+    ]
+
+
 def test_environment_prefers_exported_setting_over_dotenv(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text(
         'ARGUMENTATION_UNIT_CUT=blocks\nOPENAI_CHAT_MODEL_ID="file-model"\n',

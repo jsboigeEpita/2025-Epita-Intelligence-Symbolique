@@ -1089,7 +1089,7 @@ def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Lis
     differences = [
         name
         for name in ("head", "panel_sha256", "openrouter_enabled")
-        if before.get(name) != after.get(name)
+        if name not in before or name not in after or before[name] != after[name]
     ]
     left, right = before.get("settings"), after.get("settings")
     if not isinstance(left, dict) or not isinstance(right, dict):
@@ -1097,7 +1097,7 @@ def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Lis
     differences.extend(
         name
         for name in sorted(left.keys() | right.keys())
-        if left.get(name) != right.get(name)
+        if name not in left or name not in right or left[name] != right[name]
     )
     return differences
 
