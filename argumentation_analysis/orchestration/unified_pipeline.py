@@ -686,9 +686,7 @@ async def run_unified_analysis(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
 
-    # #4090 — the check on the acts' openings, resolved once here,
-    # before the DAG. Not best-effort: an armed run that cannot record its arm
-    # must not start.
+    # #4090 — the check on the acts' openings, resolved once here, before the DAG.
     from argumentation_analysis.reporting.restitution.opening_check import (
         opening_check_state_value,
     )
@@ -696,8 +694,6 @@ async def run_unified_analysis(
     opening_check = opening_check_state_value(_resolve_opening_check(context))
     if state is not None:
         state.opening_check_armed = opening_check
-    elif opening_check:
-        raise ValueError("opening_check=withdraw needs a state that holds the document")
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

@@ -167,9 +167,13 @@ async def test_the_sentences_over_the_bound_stay_and_are_counted():
     assert state.opening_checks["acts"]["a"]["unread"] == 2
 
 
-async def test_an_armed_run_without_a_document_raises():
-    with pytest.raises(ValueError, match="no document"):
-        await oc.checked_act(_state(raw_text=" "), "a", FALSE, lambda: None)
+async def test_a_state_without_a_document_keeps_the_act_and_asks_nothing():
+    def never():
+        raise AssertionError("no document, and a caller was built")
+
+    state = _state(raw_text=" ")
+    assert await oc.checked_act(state, "a", FALSE, never) == FALSE
+    assert state.opening_checks["acts"]["a"]["unread"] == 1
 
 
 # --- the record -------------------------------------------------------------
@@ -210,10 +214,11 @@ def test_the_export_keeps_the_count_and_no_sentence():
 
 def test_the_arm_is_named_closed_and_read_at_setup(monkeypatch):
     monkeypatch.delenv(oc.OPENING_CHECK_ENV_VAR, raising=False)
-    assert _resolve_opening_check(None) == "off"
-    monkeypatch.setenv(oc.OPENING_CHECK_ENV_VAR, "withdraw")
     assert _resolve_opening_check(None) == "withdraw"
     assert _resolve_opening_check({"opening_check": "off"}) == "off"
+    monkeypatch.setenv(oc.OPENING_CHECK_ENV_VAR, "off")
+    assert _resolve_opening_check(None) == "off"
+    assert _resolve_opening_check({"opening_check": "withdraw"}) == "withdraw"
     assert oc.opening_check_state_value("off") == ""
     assert oc.opening_check_state_value("withdraw") == "withdraw"
     with pytest.raises(ValueError, match=oc.OPENING_CHECK_ENV_VAR):
@@ -234,6 +239,11 @@ def test_every_act_goes_through_the_check(act, invoker):
     assert source.count(call) == 1
 
 
-def test_the_replay_counts_the_checks_calls():
-    assert check_call_bound({"opening_check": "withdraw"}) == oc.MAX_CALLS
-    assert check_call_bound({"opening_check": "off"}) == 0
+def test_the_replay_counts_the_checks_calls(monkeypatch):
+    def added(arm, env=""):
+        monkeypatch.setenv(oc.OPENING_CHECK_ENV_VAR, env)
+        named = {} if arm is None else {"opening_check": arm}
+        return check_call_bound({"blind_spot_check": "off", **named})
+
+    assert added("withdraw", env="off") == added(None) == oc.MAX_CALLS
+    assert added("off") == added(None, env="off") == 0

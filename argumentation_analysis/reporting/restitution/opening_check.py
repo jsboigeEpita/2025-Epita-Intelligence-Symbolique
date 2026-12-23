@@ -13,8 +13,11 @@ made by code, on the verb alone. The question is wrong on a few true sentences
 true detail and never prints a false one. That is why nothing is sent back to
 the writer: a finding handed to it gets relayed when it is wrong (#3748).
 
-Off by default (``ARGUMENTATION_OPENING_CHECK``), resolved once at pipeline
-setup and carried by the state, like the arms around it.
+On by default: over four draws of the panel read by hand (#4090), 9 of the 20
+sentences that said how the document opens were false without the check, 1 of 11
+with it. ``ARGUMENTATION_OPENING_CHECK=off`` is the control. The switch is
+resolved once at pipeline setup and carried by the state, like the arms around
+it.
 """
 
 from __future__ import annotations
@@ -137,10 +140,10 @@ LlmCallable = Callable[[str], Awaitable[str]]
 
 
 def parse_opening_check_value(raw: str, *, env_var: str = OPENING_CHECK_ENV_VAR) -> str:
-    """The arm a raw value names; empty is the control, unknown raises."""
+    """The arm a raw value names; empty is the check, unknown raises."""
     value = (raw or "").strip().lower()
     if not value:
-        return OPENING_CHECK_OFF
+        return OPENING_CHECK_WITHDRAW
     if value not in OPENING_CHECK_VALUES:
         raise ValueError(
             f"{env_var}={raw!r}: expected one of {', '.join(OPENING_CHECK_VALUES)}"
@@ -236,18 +239,15 @@ async def checked_act(
     """The act as printed: as written, minus the openings the document refutes.
 
     ``build_ask`` builds the question's own caller, only when the arm runs and
-    a sentence is there to ask about. Never raises on a failed call: the
-    sentence stays, and the state's record says ``unread``. An armed run whose
-    state holds no document raises, like the reading arm: its report would be
-    read as the arm's result.
+    a sentence is there to ask about. Never raises, on a failed call or on a
+    state that holds no document: the sentence stays, and the state's record
+    says ``unread``.
     """
     if not opening_check_armed(state) or not text:
         return text
     document = (getattr(state, "raw_text", "") or "").strip()
-    if not document:
-        raise ValueError("opening_check=withdraw, and the state holds no document")
     placed = placed_sentences(text)
-    ask = build_ask() if placed else None
+    ask = build_ask() if placed and document else None
     asked = placed[:MAX_SENTENCES] if ask is not None else []
     places = await asyncio.gather(
         *[_place_of(text[a:b].strip(), document, ask) for a, b, _ in asked if ask]

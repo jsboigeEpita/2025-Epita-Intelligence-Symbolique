@@ -25,8 +25,8 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
     "opening_check": (
         ("off", "withdraw"),
         "confront what an act places at the opening with the start of the "
-        "document, and withdraw the place when it is elsewhere (#4090); adds "
-        "one short call per such sentence, counted in the bound",
+        "document, and withdraw the place when it is elsewhere (#4090); on when "
+        "left out, one short call per such sentence, counted in the bound",
     ),
 }
 
