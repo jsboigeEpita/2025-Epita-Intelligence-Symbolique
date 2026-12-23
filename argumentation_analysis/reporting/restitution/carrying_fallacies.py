@@ -19,6 +19,7 @@ from argumentation_analysis.orchestration.selection import (
     first_reading_absence,
     merged_population_units,
     speaker_target_unit_ids,
+    unit_states_claim,
 )
 
 CARRYING_FALLACIES_OFF = "off"
@@ -180,12 +181,10 @@ def read_carrying_fallacies(state: Any) -> CarryingFallacyReading:
         found: List[CarryingClaim] = []
         if extent is not None:
             for claim in located:
-                claim_start, claim_end = claim["extent"]
-                overlap = min(extent[1], claim_end) - max(extent[0], claim_start)
-                if overlap <= 0:
-                    continue
-                shorter = min(extent[1] - extent[0], claim_end - claim_start)
-                if overlap * 2 >= shorter:
+                # #4081 — the rule lives in ``selection.unit_states_claim``:
+                # one spelling, shared with the replay that counts a claim as
+                # examined.
+                if unit_states_claim(extent, claim["extent"]):
                     found.append(
                         CarryingClaim(
                             role=str(claim["role"]),

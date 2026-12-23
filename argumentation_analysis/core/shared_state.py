@@ -1652,6 +1652,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # and read here by the act evidence builders, never from the environment.
         # ``""`` is the control, as for the arms above.
         self.carrying_fallacies_armed: str = ""
+        # #4081 — the budgeted sites' central-claims priority THIS run ran
+        # (``""`` = today's stratified selection, byte-identical). Resolved
+        # once at pipeline setup (``_resolve_budget_priority``,
+        # unified_pipeline) and recorded here so a reader — and the live act
+        # replay — can tell the arms apart. The selection seam reads this
+        # field, never the environment mid-phase; setup refuses a run that
+        # also arms ``formal_priority_armed``.
+        self.budget_priority_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3540,6 +3548,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"carrying_fallacies_armed": self.carrying_fallacies_armed}
                         if self.carrying_fallacies_armed
+                        else {}
+                    ),
+                    # #4081 — same rule as the two arms above: named only when
+                    # the run was set to it, so a control run's summary keeps
+                    # every byte it had before the arm.
+                    **(
+                        {"budget_priority_armed": self.budget_priority_armed}
+                        if self.budget_priority_armed
                         else {}
                     ),
                 }

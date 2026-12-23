@@ -95,6 +95,11 @@ from argumentation_analysis.orchestration.selection import (
     SelectableUnit,
     anchored_unit_record,
     anchored_units_for_named_moves,
+    budget_priority_armed,
+    budget_priority_pick_label,
+    budget_priority_record,
+    budgeted_selection,
+    central_claim_priority_ids,
     coverage_figure,
     FORMAL_PRIORITY_ARMS,
     FORMAL_PRIORITY_EVERY_TARGET,
@@ -984,9 +989,10 @@ async def _invoke_quality_evaluator(
     )
     state_obj = context.get("_state_object")
     _population = merged_population_units(state_obj, fallback_args=extract_args)
-    _selection = select_for_budget(
-        _population, 8, text_length=state_text_length(state_obj)
-    )
+    # #4081 — the budget (8) stays; the resolved arm decides the picks. Armed,
+    # the passage that states each central claim takes a seat the stratified
+    # pass left out.
+    _selection = budgeted_selection(state_obj, _population, 8)
     raw_args = [
         {"text": u.text, "source_quote": u.source_quote, "unit_id": u.unit_id}
         for u in _selection.selected
@@ -1001,6 +1007,8 @@ async def _invoke_quality_evaluator(
             span=_selection.span,
             largest_uncovered_stretch=_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _selection.selected],
+            # #4081 — off: None, the record's exact former shape.
+            extra_fields=budget_priority_record(state_obj, _selection.priority_taken),
         )
 
     # (#289) Read fallacy output to penalize arguments affected by fallacies
@@ -2217,10 +2225,11 @@ async def _invoke_counter_argument(
             # both phases see the same units); the positional arg_{i+1} key
             # the old sweep minted is replaced by the unit's own id.
             _ca_state = context.get("_state_object")
-            _ca_selection = select_for_budget(
+            # #4081 — same seam, same budget of 10.
+            _ca_selection = budgeted_selection(
+                _ca_state,
                 merged_population_units(_ca_state, fallback_args=arguments),
                 10,
-                text_length=state_text_length(_ca_state),
             )
             if _ca_state is not None and hasattr(_ca_state, "record_analysis_coverage"):
                 _ca_state.record_analysis_coverage(
@@ -2232,6 +2241,9 @@ async def _invoke_counter_argument(
                     span=_ca_selection.span,
                     largest_uncovered_stretch=_ca_selection.largest_uncovered_stretch,
                     unit_ids=[u.unit_id for u in _ca_selection.selected],
+                    extra_fields=budget_priority_record(
+                        _ca_state, _ca_selection.priority_taken
+                    ),
                 )
 
             # (#289) Read quality scores to prioritize weakest arguments
@@ -2739,8 +2751,11 @@ async def _invoke_debate_analysis(
                 and _deb_units
                 and hasattr(_deb_state, "record_analysis_coverage")
             ):
-                _deb_selection = select_for_budget(
-                    _deb_units, 6, text_length=state_text_length(_deb_state)
+                # #4081 — same seam, same budget of 6.
+                _deb_selection = budgeted_selection(_deb_state, _deb_units, 6)
+                # #4081 — the header names the pick that was made.
+                _deb_pick_label = budget_priority_pick_label(
+                    _deb_state, "sélection stratifiée"
                 )
                 _deb_argument_lines = [
                     f"  A{i + 1}. {u.text}"
@@ -2755,6 +2770,9 @@ async def _invoke_debate_analysis(
                     span=_deb_selection.span,
                     largest_uncovered_stretch=_deb_selection.largest_uncovered_stretch,
                     unit_ids=[u.unit_id for u in _deb_selection.selected],
+                    extra_fields=budget_priority_record(
+                        _deb_state, _deb_selection.priority_taken
+                    ),
                 )
             else:
                 _deb_argument_lines = [
@@ -2768,7 +2786,7 @@ async def _invoke_debate_analysis(
                     "ARGUMENTS identified"
                     + (
                         f" ({_deb_selection.k} de {_deb_selection.n_total} "
-                        "unités de la population, sélection stratifiée)"
+                        f"unités de la population, {_deb_pick_label})"
                         if _deb_selection is not None
                         else ""
                     )
@@ -2951,7 +2969,7 @@ async def _invoke_debate_analysis(
         if _deb_cov:
             _deb_bits.append(
                 f"{_deb_cov.get('k')} de {_deb_cov.get('N')} unités débattues "
-                "(sélection stratifiée)"
+                f"({_deb_pick_label})"
             )
         if _deb_fallacies_ctx:
             _deb_bits.append(
@@ -3070,6 +3088,18 @@ def _record_governance_vote_population(
             voted, state_text_length(state)
         )
         record["N"] = len(units)
+        # #4081 — the vote has no selection of its own: its options ARE
+        # quality's scored units, so the central-claims arm reaches the vote
+        # THROUGH quality. The count is measured on the voted units (the
+        # priority seats among them), never a fabricated selection. Unarmed,
+        # the record keeps exactly its former keys.
+        _priority = budget_priority_record(state, 0)
+        if _priority is not None:
+            _priority_ids = central_claim_priority_ids(state, units)
+            _priority["budget_priority_seats_taken"] = sum(
+                1 for u in voted if str(u.unit_id) in _priority_ids
+            )
+            record.update(_priority)
         if state is not None and hasattr(state, "record_analysis_coverage"):
             state.record_analysis_coverage(
                 "governance_vote",
@@ -3080,6 +3110,7 @@ def _record_governance_vote_population(
                 span=span,
                 largest_uncovered_stretch=stretch,
                 unit_ids=record["unit_ids"],
+                extra_fields=_priority,
             )
         return record
     # No visible population: k and the ids are all that can be proven. No N —
@@ -3496,9 +3527,8 @@ async def _invoke_governance(
     _gov_state = context.get("_state_object")
     _gov_units = merged_population_units(_gov_state)
     if _gov_units:
-        _gov_selection = select_for_budget(
-            _gov_units, 6, text_length=state_text_length(_gov_state)
-        )
+        # #4081 — same seam, same budget of 6.
+        _gov_selection = budgeted_selection(_gov_state, _gov_units, 6)
         for i, _gov_unit in enumerate(_gov_selection.selected):
             positions[f"agent_{i+1}"] = _gov_unit.text
         if _gov_state is not None and hasattr(_gov_state, "record_analysis_coverage"):
@@ -3511,6 +3541,9 @@ async def _invoke_governance(
                 span=_gov_selection.span,
                 largest_uncovered_stretch=_gov_selection.largest_uncovered_stretch,
                 unit_ids=[u.unit_id for u in _gov_selection.selected],
+                extra_fields=budget_priority_record(
+                    _gov_state, _gov_selection.priority_taken
+                ),
             )
     elif arguments:
         for i, arg in enumerate(arguments[:6]):
@@ -4207,7 +4240,15 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         _jtms_arm = getattr(_jtms_state, "formal_priority_armed", "") or ""
         if _jtms_arm == FORMAL_PRIORITY_PILLARS:
             _jtms_arm = FORMAL_PRIORITY_OFF
-        _jtms_selection = formal_lens_selection(_jtms_state, _jtms_units, 10, _jtms_arm)
+        if budget_priority_armed(_jtms_state):
+            # #4081 — the budgeted arm, measured by the same replay rule as
+            # every other site. The pipeline refuses a run that arms both
+            # switches, so this cannot shadow an armed formal arm.
+            _jtms_selection = budgeted_selection(_jtms_state, _jtms_units, 10)
+        else:
+            _jtms_selection = formal_lens_selection(
+                _jtms_state, _jtms_units, 10, _jtms_arm
+            )
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
         # selection index: a stratified pick reorders units, so arg_{i+1}
@@ -4224,6 +4265,9 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 span=_jtms_selection.span,
                 largest_uncovered_stretch=_jtms_selection.largest_uncovered_stretch,
                 unit_ids=[u.unit_id for u in _jtms_selection.selected],
+                extra_fields=budget_priority_record(
+                    _jtms_state, _jtms_selection.priority_taken
+                ),
             )
     else:
         _fallback_args = raw_args[:10]
@@ -4807,10 +4851,11 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # the unit's own id (the extract-era positional arg_{i+1} key named
     # another unit under a stratified pick — the #2895 family).
     _atms_state = context.get("_state_object")
-    _atms_selection = select_for_budget(
+    # #4081 — same seam, same budget of 8.
+    _atms_selection = budgeted_selection(
+        _atms_state,
         merged_population_units(_atms_state, fallback_args=raw_args[:8]),
         8,
-        text_length=state_text_length(_atms_state),
     )
     if _atms_state is not None and hasattr(_atms_state, "record_analysis_coverage"):
         _atms_state.record_analysis_coverage(
@@ -4822,6 +4867,9 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             span=_atms_selection.span,
             largest_uncovered_stretch=_atms_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _atms_selection.selected],
+            extra_fields=budget_priority_record(
+                _atms_state, _atms_selection.priority_taken
+            ),
         )
     arg_names: list[str] = []
     arg_ids: list[str] = []
@@ -12407,11 +12455,13 @@ async def _invoke_propositional_logic(
     # document's tail was rationed away by it. Floored at 10, so a document
     # at or under five capacity-chunks draws the same units as before, byte
     # for byte. The stratified pick still decides WHICH units; nothing here
-    # steers by the first reading (#3511's seam is untouched).
-    _pl_selection = select_for_budget(
+    # steers by the first reading (#3511's seam is untouched), except under
+    # the budget-priority arm (#4081): ``budgeted_selection`` then seats the
+    # central claims first, at the same budget.
+    _pl_selection = budgeted_selection(
+        state_obj,
         _pl_units,
         logic_unit_budget(state_text_length(state_obj) or len(input_text)),
-        text_length=state_text_length(state_obj),
     )
     _pl_targets = [u.text for u in _pl_selection.selected]
 
@@ -12682,6 +12732,9 @@ async def _invoke_propositional_logic(
                                     _pl_selection.largest_uncovered_stretch
                                 ),
                                 unit_ids=[u.unit_id for u in _pl_selection.selected],
+                                extra_fields=budget_priority_record(
+                                    state_obj, _pl_selection.priority_taken
+                                ),
                             )
                             # #3136 — the formulas below come from these
                             # units, not from the head: record the units
@@ -13624,10 +13677,12 @@ async def _invoke_fol_reasoning(
     # #3537 (R1224, item 21a) — same k(L) budget as the PL selection above,
     # on the document's own length (``input_text`` may carry the retrieval's
     # stratified head here; ``_doc_text_fol`` is the document).
-    _fol_selection = select_for_budget(
+    # #4081 — through ``budgeted_selection``: the stratified pick, unless the
+    # budget-priority arm seats the central claims first (same budget).
+    _fol_selection = budgeted_selection(
+        state_obj,
         _fol_units,
         logic_unit_budget(state_text_length(state_obj) or len(_doc_text_fol)),
-        text_length=state_text_length(state_obj),
     )
     _fol_targets = [u.text for u in _fol_selection.selected]
 
@@ -13934,6 +13989,9 @@ async def _invoke_fol_reasoning(
                                     unit_ids=[
                                         u.unit_id for u in _fol_selection.selected
                                     ],
+                                    extra_fields=budget_priority_record(
+                                        state_obj, _fol_selection.priority_taken
+                                    ),
                                 )
                                 # #3136 — every FOL formula below comes from
                                 # these units; pass 1 only fixed the
@@ -14665,9 +14723,9 @@ async def _invoke_nl_to_logic(
     _ntl_units = _ntl_merged or [
         SelectableUnit(unit_id=f"arg_{i+1}", text=str(a)) for i, a in enumerate(args)
     ]
-    _ntl_selection = select_for_budget(
-        _ntl_units, 6, text_length=state_text_length(_ntl_state)
-    )
+    # #4081 — same entry point: with the budget-priority arm the central
+    # claims are seated first, at the same budget of 6.
+    _ntl_selection = budgeted_selection(_ntl_state, _ntl_units, 6)
     if _ntl_state is not None and hasattr(_ntl_state, "record_analysis_coverage"):
         _ntl_state.record_analysis_coverage(
             "nl_to_logic",
@@ -14678,6 +14736,9 @@ async def _invoke_nl_to_logic(
             span=_ntl_selection.span,
             largest_uncovered_stretch=_ntl_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _ntl_selection.selected],
+            extra_fields=budget_priority_record(
+                _ntl_state, _ntl_selection.priority_taken
+            ),
         )
     translator = NLToLogicTranslator(max_retries=3, logic_type=logic_type)
     # #3377 — the KB is built by a reader that knows the situation. The note is
@@ -18926,11 +18987,12 @@ async def _invoke_stakes_extractor(
     # wiring as jtms/quality/PL/FOL/NL→logic. The extractor's own ``[:30]``
     # stays as a stateless no-op guard: with a population the selection
     # happens here, once, and records its coverage under "stakes".
+    # #4081 — with the budget-priority arm, the central claims are seated
+    # first, at the same budget of 30. The record deliberately carries no
+    # ``largest_uncovered_stretch`` (as before).
     _stakes_units = merged_population_units(state)
     if _stakes_units:
-        _stakes_selection = select_for_budget(
-            _stakes_units, 30, text_length=state_text_length(state)
-        )
+        _stakes_selection = budgeted_selection(state, _stakes_units, 30)
         arguments = [{"text": u.text} for u in _stakes_selection.selected]
         if hasattr(state, "record_analysis_coverage"):
             state.record_analysis_coverage(
@@ -18941,6 +19003,9 @@ async def _invoke_stakes_extractor(
                 _stakes_selection.bands_total,
                 span=_stakes_selection.span,
                 unit_ids=[u.unit_id for u in _stakes_selection.selected],
+                extra_fields=budget_priority_record(
+                    state, _stakes_selection.priority_taken
+                ),
             )
     elif isinstance(raw_args, dict):
         arguments = [
