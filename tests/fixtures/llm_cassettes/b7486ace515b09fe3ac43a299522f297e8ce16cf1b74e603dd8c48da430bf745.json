@@ -1,0 +1,36 @@
+{
+  "key": "b7486ace515b09fe3ac43a299522f297e8ce16cf1b74e603dd8c48da430bf745",
+  "value": {
+    "id": "msg_011Ci3p4tctrV6a2psbrVHur",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'option C (format hybride) est présentée comme un compromis équilibré entre visibilité et pédagogie.\\n2. L'option B consiste à investir les 2000 euros dans du matériel pédagogique (échiquiers neufs, horloges, supports de cours).\\n3. Justification de l'option B : les échiquiers actuels sont usés.\\n4. L'option C répartit les fonds entre un tournoi réduit (1000 euros) et du matériel pédagogique (1000 euros).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351435,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 728,
+      "prompt_tokens": 409,
+      "total_tokens": 1137,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

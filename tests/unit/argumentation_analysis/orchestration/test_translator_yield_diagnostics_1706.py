@@ -42,6 +42,15 @@ from argumentation_analysis.orchestration.structured_arg_translator import (
 _INVENTORY = ["alpha claim", "beta claim"]  # → ids arg1, arg2
 _UNKNOWN = "arg99"  # never in the inventory → every item is dropped
 
+# #4054 — the bipolar axis now checks each edge's quote against the document
+# text. This is INVENTED text (no corpus, no real names); the quote below is
+# copied from it so a genuine edge survives the check.
+_DOC_TEXT = (
+    "The second claim follows from the first because the ledger entry records "
+    "the same transfer twice."
+)
+_DOC_QUOTE = "the ledger entry records the same transfer twice"
+
 # axis label, translate fn, payload key, one fabricated item, one genuine item
 _AXES: List[Tuple[str, Any, str, Dict[str, Any], Dict[str, Any]]] = [
     (
@@ -117,11 +126,54 @@ def _patch_llm(monkeypatch, payload: Dict[str, Any]) -> None:
     async def _fake(input_text: str, arguments: List[str], relation_kind: str):
         return payload
 
+    async def _fake_check(document, units, pairs, keep_label):
+        # #4059: this file pins the #1706 yield instrument; the shared relation
+        # check (tested in test_translator_input_4059.py) accepts each pair.
+        return [keep_label] * len(pairs)
+
     monkeypatch.setattr(
         "argumentation_analysis.orchestration.structured_arg_translator."
         "_llm_extract_relations",
         _fake,
     )
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.structured_arg_translator."
+        "_check_relation_pairs",
+        _fake_check,
+    )
+
+
+def _as_reply(key: str, items: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """Shape a fixture list the way the axis's prompt now asks for it.
+
+    #4054: the bipolar axis asks ONE ENTRY PER PASSAGE, each edge carrying the
+    words of the text that show it, and ``raw`` is the number of EDGES
+    proposed (not of entries). The legacy flat ``{"supports": [...]}`` shape
+    these tests used to feed still parses (ask E) but would no longer measure
+    the same reply: the fabricated/genuine items below are rewritten as a
+    per-passage reply whose quotes come from the fixture's own document text,
+    so a genuine edge survives and a fabricated id is still dropped for the
+    same reason as before.
+    """
+    if key != "supports":
+        return {key: items}
+    return {
+        "passages": [
+            {
+                "target": "arg2",
+                "rests_on": [
+                    {"source": item.get("source", ""), "quote": _DOC_QUOTE}
+                    for item in items
+                ],
+            },
+            {"target": "arg1", "rests_on": []},
+        ]
+    }
+
+
+def _text_for(key: str) -> str:
+    """The document each axis runs on. Only the bipolar quote check reads it."""
+    return _DOC_TEXT if key == "supports" else "text"
 
 
 def _yield_counts(lines: List[str]) -> Tuple[int, int, int]:
@@ -143,8 +195,8 @@ class TestYieldIsReportedOnEveryAxis:
         self, axis, fn, key, fabricated, genuine, monkeypatch, yield_lines
     ):
         """Situation 1: the model proposed nothing."""
-        _patch_llm(monkeypatch, {key: []})
-        result = await fn("text", _INVENTORY)
+        _patch_llm(monkeypatch, _as_reply(key, []))
+        result = await fn(_text_for(key), _INVENTORY)
         assert result.cause == CAUSE_NO_GENUINE_RELATIONS
         assert _yield_counts(yield_lines) == (0, 0, 0)
 
@@ -156,8 +208,8 @@ class TestYieldIsReportedOnEveryAxis:
         This is the case an un-instrumented axis could not distinguish from
         situation 1 — the arming input, not a restatement of the guard.
         """
-        _patch_llm(monkeypatch, {key: [fabricated, fabricated]})
-        result = await fn("text", _INVENTORY)
+        _patch_llm(monkeypatch, _as_reply(key, [fabricated, fabricated]))
+        result = await fn(_text_for(key), _INVENTORY)
         assert result.cause == CAUSE_NO_GENUINE_RELATIONS  # same cause as above
         assert _yield_counts(yield_lines) == (2, 0, 2)
 
@@ -165,8 +217,8 @@ class TestYieldIsReportedOnEveryAxis:
         self, axis, fn, key, fabricated, genuine, monkeypatch, yield_lines
     ):
         """A surviving item is reported as kept, not dropped — no free pass."""
-        _patch_llm(monkeypatch, {key: [genuine, fabricated]})
-        result = await fn("text", _INVENTORY)
+        _patch_llm(monkeypatch, _as_reply(key, [genuine, fabricated]))
+        result = await fn(_text_for(key), _INVENTORY)
         assert result.relations, f"{axis}: genuine item should have survived"
         assert _yield_counts(yield_lines) == (2, 1, 1)
 
@@ -179,7 +231,7 @@ class TestYieldIsReportedOnEveryAxis:
         sake of a counter.
         """
         _patch_llm(monkeypatch, {key: {"not": "a list"}})
-        result = await fn("text", _INVENTORY)
+        result = await fn(_text_for(key), _INVENTORY)
         assert result.cause == CAUSE_NO_GENUINE_RELATIONS
         assert _yield_counts(yield_lines) == (0, 0, 0)
 
@@ -193,13 +245,13 @@ class TestYieldResolvesTheAmbiguity:
     async def test_same_cause_different_diagnostic(
         self, axis, fn, key, fabricated, genuine, monkeypatch, yield_lines
     ):
-        _patch_llm(monkeypatch, {key: []})
-        silent = await fn("text", _INVENTORY)
+        _patch_llm(monkeypatch, _as_reply(key, []))
+        silent = await fn(_text_for(key), _INVENTORY)
         silent_line = [ln for ln in yield_lines if "yield (#1706)" in ln][0]
 
         yield_lines.clear()
-        _patch_llm(monkeypatch, {key: [fabricated]})
-        dropped = await fn("text", _INVENTORY)
+        _patch_llm(monkeypatch, _as_reply(key, [fabricated]))
+        dropped = await fn(_text_for(key), _INVENTORY)
         dropped_line = [ln for ln in yield_lines if "yield (#1706)" in ln][0]
 
         # The ambiguity is real: the API cannot tell these apart …

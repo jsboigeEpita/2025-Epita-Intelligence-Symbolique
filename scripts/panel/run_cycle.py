@@ -20,6 +20,11 @@ that sequence with the stops a paid run has already cost us:
 - **nothing paid on an unjudgeable cycle** — every panel document must have
   its zero-shot answer before the pipeline starts, and the OpenRouter key
   must have more left than ``--min-credit``;
+- **nothing paid on a cycle whose comparison is already refused** (#4026) —
+  the zero-shot directory is read before the pipeline starts: a directory
+  mixing two zero-shot prompts stops the cycle, and a compared tag judged
+  against another prompt than this cycle's is refused before the first
+  paid step (the same check ``condition2`` applies to the pair);
 - **no paid judge on a failed batch** (R1149) — a pipeline exit code other
   than 0 stops the cycle;
 - **one commit per cycle** — ``HEAD`` is read before and after the pipeline;
@@ -58,7 +63,8 @@ as an event: ``credit_before``, ``credit_after_pipeline`` after a pipeline
 stage, ``credit_after`` at the end), ``cycle.json`` (the record of the last
 invocation that RAN a paid step — the pipeline or a judge pass: its command
 and commit, exit codes, credit before and after, the cycle's spend and the
-two provider deltas it is made of, and the pipeline record),
+two provider deltas it is made of, the pipeline record and the zero-shot
+prompt the cycle was judged against),
 ``cycle_free.json`` (the record of the last invocation that ran no paid step:
 same shape, written beside the paid record, never over it) and
 ``trace.jsonl``. The judge's own directories keep their names,
@@ -85,7 +91,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -94,6 +100,7 @@ from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
+from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
 PASS_PREFIX = "judge_panel_3375"
 PIPELINE_RECORD = "pipeline.json"
@@ -391,6 +398,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--strict-judge")
     if judge.stream:
         argv.append("--judge-stream")
+    if judge.serial and not judge.batch:
+        argv.append("--judge-serial")
     return argv
 
 
@@ -597,6 +606,24 @@ def condition2_step(
     return Step(name="condition2", argv=argv, log=cfg.logs_dir / "condition2.log")
 
 
+def severe_rate_step(
+    cfg: Config, judges: Sequence[Judge], earlier: Sequence[str] = ()
+) -> Step:
+    argv = [
+        cfg.python,
+        "scripts/panel/severe_rate.py",
+        "--results-root",
+        str(cfg.results_root),
+        "--before",
+        str(cfg.compare_with_tag),
+        "--after",
+        cfg.tag,
+    ]
+    for name in [judge.name for judge in judges] + list(earlier):
+        argv += ["--judge", name]
+    return Step(name="severe_rate", argv=argv, log=cfg.logs_dir / "severe_rate.log")
+
+
 def plan(cfg: Config) -> List[Step]:
     """Every command the cycle can run, in order. ``--plan`` prints it; the
     run itself goes through the same builders."""
@@ -623,6 +650,8 @@ def plan(cfg: Config) -> List[Step]:
             )
             steps.append(trace_step(cfg, cfg.judges, earlier))
             steps.append(condition2_step(cfg, cfg.judges, earlier))
+            if cfg.compare_with_tag:
+                steps.append(severe_rate_step(cfg, cfg.judges, earlier))
     return steps
 
 
@@ -758,6 +787,45 @@ def missing_zeroshot(cfg: Config, panel: Sequence[str]) -> List[str]:
         if not answer:
             missing.append(doc)
     return missing
+
+
+def comparator_reading(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """#4026 — the zero-shot prompt this cycle is judged against, read from
+    the arm's stamp on every panel answer (the judge's own reader).
+
+    A directory mixing two prompts raises ``ValueError``: the cycle stops
+    here, before the pipeline is paid, instead of at the judge's dry-run
+    after it. The reading is recorded in the cycle record under
+    ``zeroshot_prompt`` (``jp.ZEROSHOT_PROMPT_KEY``) — the key
+    :func:`compared_comparator_prompt` reads back from a compared tag.
+    """
+    from scripts.dataset import judge_panel as jp
+
+    return jp.zeroshot_prompt_reading(cfg.zeroshot_dir, panel)
+
+
+def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
+    """The zero-shot prompt a compared tag was judged against (#4026).
+
+    The name its cycle record carries — the paid record first, the free one
+    then — or ``unstamped`` when it carries none: every cycle recorded
+    before #4026 was judged against the generic prompt, and the comparison
+    reads the two names as one comparator.
+    """
+    from scripts.dataset import judge_panel as jp
+
+    if cycle_dir is not None:
+        for name in (CYCLE_RECORD, FREE_RECORD):
+            path = cycle_dir / name
+            if not path.is_file():
+                continue
+            try:
+                record = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(record, dict):
+                return jp.recorded_comparator_prompt(record)
+    return jp.UNSTAMPED_PROMPT
 
 
 def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
@@ -1284,6 +1352,133 @@ def computed_pipeline_spend(
     }
 
 
+def _attempt_matches_document(
+    attempts: Sequence[Dict[str, Any]], attempt_id: Any, document_id: str
+) -> bool:
+    if not attempt_id:
+        return False
+    for attempt in reversed(attempts):
+        if attempt.get("document_id") == document_id:
+            return attempt.get("attempt_id") == attempt_id
+    return False
+
+
+def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """Count recorded attempts, refusing incomplete or malformed histories."""
+    from scripts.dataset import judge_panel as jp
+
+    families: Dict[str, Any] = {}
+    for judge in cfg.judges:
+        entries: List[Dict[str, Any]] = []
+        kept = 0
+        # A pass must have finalized metadata and a complete synchronous ledger.
+        measured = cfg.passes > 0
+        for number in range(1, cfg.passes + 1):
+            directory = cfg.pass_dir(judge, number)
+            try:
+                state = json.loads(
+                    (directory / "attempts-state.json").read_text(encoding="utf-8")
+                )
+                meta = json.loads((directory / "META.json").read_text(encoding="utf-8"))
+                lines = (
+                    (directory / "attempts.jsonl")
+                    .read_text(encoding="utf-8")
+                    .splitlines()
+                )
+                rows = [json.loads(line) for line in lines]
+                ids = [row["attempt_id"] for row in rows]
+                if (
+                    not state.get("complete")
+                    or meta.get("finalized") is not True
+                    or not isinstance(meta.get("record_runs"), dict)
+                    or state.get("pending")
+                    or state.get("journal")
+                    != jp._attempt_journal_fingerprint(directory / "attempts.jsonl")
+                    or not ids
+                    or len(ids) != len(set(ids))
+                ):
+                    raise ValueError("incomplete ledger")
+                if any(
+                    row["resume_identity"] != meta["resume_identity"]
+                    or row["document_id"] not in panel
+                    or not row["invocation_id"]
+                    for row in rows
+                ):
+                    raise ValueError("invalid attempt provenance")
+                for doc in panel:
+                    row_path = directory / f"{doc}.json"
+                    if not row_path.is_file() and any(
+                        attempt["document_id"] == doc for attempt in rows
+                    ):
+                        raise ValueError("attempt has no finalized document row")
+                    if row_path.is_file():
+                        final = json.loads(row_path.read_text(encoding="utf-8"))
+                        record_run = final.get("record_run")
+                        if (
+                            final.get("opaque_id") != doc
+                            or not isinstance(record_run, dict)
+                            or record_run.get("identity") != meta["resume_identity"]
+                            or meta["record_runs"].get(doc) != record_run
+                        ):
+                            raise ValueError("final row provenance is inconsistent")
+                        if not _attempt_matches_document(
+                            rows, final.get("attempt_id"), doc
+                        ):
+                            raise ValueError(
+                                "final row is not linked to its document's attempt"
+                            )
+                        if not any(jp.unjudged_documents([final])):
+                            kept += 1
+                entries.extend(rows)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                measured = False
+
+        def _retried(entry: Dict[str, Any]) -> bool:
+            wait = entry.get("wait_seconds")
+            return wait is not None and wait <= jp.MAX_RATE_LIMIT_WAIT_SECONDS
+
+        refused: Dict[str, int] = {}
+        before_limit: Dict[str, int] = {}
+        stopped: Set[str] = set()
+        for entry in entries:
+            kind = entry.get("error_kind")
+            if kind:
+                refused[kind] = refused.get(kind, 0) + 1
+            invocation = entry["invocation_id"]
+            if invocation not in stopped:
+                before_limit.setdefault(invocation, 0)
+                if entry.get("status_code") == 200:
+                    # A returned response consumes capacity even if the judge
+                    # later refuses it or the answer is empty.
+                    before_limit[invocation] += 1
+                elif kind == "usage_limit_429" or (
+                    # Read on the status, so a journal written before the
+                    # rate-limit kind existed is counted too. A rate limit met
+                    # before any served call says the window has not opened
+                    # yet; after one, it closes the window unless the judge
+                    # waited and called again (#4055).
+                    entry.get("status_code") == 429
+                    and before_limit[invocation]
+                    and not _retried(entry)
+                ):
+                    stopped.add(invocation)
+        families[judge.name] = {
+            "status": "measured" if measured else "unmeasured",
+            "calls": len(entries) if measured else None,
+            "kept": kept if measured else None,
+            "refused_by_kind": refused if measured else None,
+            "served_before_limit": before_limit if measured else None,
+            # Whether a refusal closed the window: without one, the count above
+            # is a lower bound of the window's capacity.
+            "limit_reached": (
+                {invocation: invocation in stopped for invocation in before_limit}
+                if measured
+                else None
+            ),
+        }
+    return families
+
+
 def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     """Price the stored pass records, not an inferred provider bill."""
     priced: List[float] = []
@@ -1451,6 +1646,53 @@ def run_cycle(
             EXIT_STOPPED,
         )
 
+    # #4026 — the comparator's prompt is read from the zero-shot files
+    # themselves, before anything is paid: the judge's dry-run would refuse a
+    # mixed directory only after the pipeline was paid, and condition 2
+    # would refuse a pair judged against two prompts only after the judges
+    # were. A comparator change is a series break: the new comparator's
+    # first cycle runs without --compare-with-tag.
+    try:
+        comparator = comparator_reading(cfg, panel)
+    except ValueError as exc:
+        status.event("comparator_refused", reason=str(exc))
+        return finish(f"the zero-shot arm cannot be judged: {exc}", EXIT_STOPPED)
+    summary["zeroshot_prompt"] = comparator
+    # ``Status.event`` takes the event's name positionally: the reading's own
+    # ``name`` rides under ``prompt``.
+    status.event(
+        "comparator_prompt",
+        prompt=comparator["name"],
+        sha256=comparator["sha256"],
+        stamped=comparator["stamped"],
+        unstamped=comparator["unstamped"],
+    )
+    if cfg.compare_with_tag:
+        from scripts.panel.condition2 import _reject_variant
+
+        try:
+            _reject_variant(cfg.previous_cycle_dir)
+            if cfg.stage != "pipeline":
+                _reject_variant(cfg.cycle_dir)
+        except SystemExit as refused:
+            return finish(str(refused), EXIT_STOPPED)
+        compared = compared_comparator_prompt(cfg.previous_cycle_dir)
+        try:
+            refuse_comparator_mix(
+                compared,
+                str(comparator["name"]),
+                side_a=f"tag {cfg.compare_with_tag}",
+                side_b=f"tag {cfg.tag} (this cycle)",
+            )
+        except SystemExit as refused:
+            status.event(
+                "comparator_refused",
+                compared=compared,
+                current=comparator["name"],
+                reason=str(refused),
+            )
+            return finish(str(refused), EXIT_STOPPED)
+
     if cfg.stage in ("all", "pipeline"):
         remaining = (summary["credit_before"] or {}).get("limit_remaining")
         if isinstance(remaining, (int, float)) and remaining <= cfg.min_credit:
@@ -1568,7 +1810,9 @@ def run_cycle(
     summary["judges"] = {
         judge.name: result for judge, result in zip(cfg.judges, results)
     }
+    summary["judge_attempts"] = judge_attempts(cfg, panel)
     summary["judge_spend"] = judge_stage_spend(cfg, panel)
+    summary["judge_spend"]["attempts_by_family"] = summary["judge_attempts"]
     status.event("judge_spend", **summary["judge_spend"])
     judged = [judge for judge, result in zip(cfg.judges, results) if result["ok"]]
     if judged and cfg.passes >= 2:
@@ -1612,6 +1856,12 @@ def run_cycle(
                 f"{cfg.logs_dir / 'condition2.log'}",
                 EXIT_STOPPED,
             )
+        if cfg.compare_with_tag:
+            rate_rc = dispatch(severe_rate_step(cfg, judged, earlier))
+            summary["severe_rate"] = {"rc": rate_rc}
+            status.event("severe_rate", rc=rate_rc)
+            if rate_rc != 0:
+                return finish(f"severe rate reader failed (rc {rate_rc})", EXIT_STOPPED)
     failed = [
         judge.name for judge, result in zip(cfg.judges, results) if not result["ok"]
     ]

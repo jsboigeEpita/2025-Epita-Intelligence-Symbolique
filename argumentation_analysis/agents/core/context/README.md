@@ -4,7 +4,7 @@ Parent : `agents/core/` ([`../README.md`](../README.md)). Enregistrement : [`../
 
 ## Rôle et frontière
 
-3 modules (667 lignes) — l'axe **« ce que le modèle sait du monde, dit avant l'analyse »** : un **historien** situe le document (période, lieu, acteurs, enjeux d'alors), un **stratège** énonce la configuration du jeu (joueurs, options, ordres de préférence). Ils écrivent dans l'état **avant** l'analyse, chacun avec **un consommateur de production** — un producteur que personne ne lit est le défaut `act1_framing` que l'issue nomme.
+7 modules : les deux personas, le contrat commun (`__init__.py`) et quatre instruments qui les confrontent au document ou lisent leur réponse — l'axe **« ce que le modèle sait du monde, dit avant l'analyse »** : un **historien** situe le document (période, lieu, acteurs, enjeux d'alors), un **stratège** énonce la configuration du jeu (joueurs, options, ordres de préférence). Ils écrivent dans l'état **avant** l'analyse, chacun avec **un consommateur de production** — un producteur que personne ne lit est le défaut `act1_framing` que l'issue nomme.
 
 Ce ne sont **pas** des `BaseAgent` : la logique vit dans des modules à LLM injectable, exposés par le seam standard — `_invoke_historical_context` / `_invoke_strategic_read` (`orchestration/invoke_callables.py`), enregistrés une fois dans `registry_setup.py`, écrits par `CAPABILITY_STATE_WRITERS` (`state_writers.py`), demandés par les phases `historian` et `strategist` (`workflows.py`).
 
@@ -14,21 +14,31 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 
 ## Composants publics
 
-**`historian.py`** (276 l.) — le producteur de `state.historical_context`
+**`historian.py`** — le producteur de `state.historical_context`
 
 - Prompt anglais, sortie JSON française : `situation` + `items[{claim, confidence, supports}]` ;
 - `MAX_ITEMS` (8), `_PROMPT_MAX_STAKES` (6), `_clamp_confidence` (illisible ⇒ 0,0) ;
 - `build_historical_context(state, llm_callable=None)` : lit via le sélecteur #1737 (`selected_text`, `LLM_EXTRACTION_WINDOW`, site `"historian"`), statut discriminé `ok` / `no_llm` / `parse_error` / `llm_error` ;
 - `context_note(state)` : la note que le consommateur lit — `""` quand il n'y a rien (une note vide qui afficherait un en-tête annoncerait une provenance qu'elle n'a pas).
 
-**`strategist.py`** (321 l.) — le producteur de `state.strategic_read`
+**`strategist.py`** — le producteur de `state.strategic_read`
 
 - Le modèle **énonce** la configuration (joueurs, options, classements complets) ; l'issue du jeu est **calculée**, jamais affirmée ;
 - `compute_manipulability(preferences, options)` : gagnant de Condorcet, pivots d'un joueur (« vote stratégique »), coalitions de deux (« fausse coalition ») — via `governance.social_choice.condorcet_winner`, la forme adaptée du prototype étudiant 2.1.6 (aléa numpy retiré) ;
 - Le **bribery** n'est pas implémenté : il exige un budget que le profil ne porte pas, et en inventer un serait la fabrication que l'issue interdit ;
 - `_normalise_ballot` : un classement partiel est complété **déterministement** (options nommées d'abord, le reste dans l'ordre déclaré).
 
-**`__init__.py`** (70 l.) — `MODEL_KNOWLEDGE_BASIS`, `MODEL_KNOWLEDGE_LABEL_FR`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant) ; `ABSENCE_CLAIM_RULE` (#3748) — la règle de négation de #3461 en **un** texte : le prompt de l'historien et celui de l'Acte I lisent cette constante, et l'Acte I la rend octet pour octet comme il la rendait en ligne (ses sauts de ligne font partie du texte).
+**`blind_spot_check.py`** (#3748) — la relecture du document avant de dire qu'il se tait
+
+- Chaque persona liste ce que la thèse **laisse de côté** (`blind_spot`), et l'Acte III l'imprime comme une absence. Personne n'avait relu le document : sur 4 affirmations fausses remontées à la main dans les cycles c23 à c27b, 3 étaient recopiées de ce champ ;
+- `check_blind_spots` découpe le champ en sujets, cherche chacun dans le document **entier**, et retire un sujet dès que le document contient le passage cité. Se tromper coûte une remarque juste, jamais une phrase fausse ;
+- `blind_spots_for_act` : ce que l'Acte III lit — les sujets restants, et rien sur les sujets retirés : lui donner leur passage a produit 3 à 5 phrases fausses sur 16. Sans contrôle, le prompt garde chacun de ses octets ;
+- Éteint par défaut : `ARGUMENTATION_BLIND_SPOT_CHECK=withdraw` l'arme ([table des bras](../../../../docs/guides/PANEL_CYCLE_RUNBOOK.md)). L'appel est dans `_invoke_act3_conclusion`, pour qu'un rejeu des actes sur un état enregistré le fasse aussi ;
+- `cap_blind_spot` : le plafond du champ, coupé à une fin de phrase ou de mot, pour les deux personas.
+
+**`arena_place.py`** (#3989) — le lieu de l'arène confronté au lieu que le document énonce ; **`stated_dates.py`** (#3479) — les dates que le document porte, lues sans modèle, qui bornent la datation de l'historien ; **`_json_reply.py`** (#3576) — la lecture d'une réponse JSON, avec une seule reprise du même prompt en cas de réponse mal formée.
+
+**`__init__.py`** — `MODEL_KNOWLEDGE_BASIS`, `MODEL_KNOWLEDGE_LABEL_FR`, `TEXT_BASIS`, `stamp_basis` (jamais de mutation de l'item de l'appelant) ; `ABSENCE_CLAIM_RULE` (#3748) — la règle de négation de #3461 en **un** texte : le prompt de l'historien et celui de l'Acte I lisent cette constante, et l'Acte I la rend octet pour octet comme il la rendait en ligne (ses sauts de ligne font partie du texte).
 
 ## Consommateurs (le paquet n'existe que par eux)
 

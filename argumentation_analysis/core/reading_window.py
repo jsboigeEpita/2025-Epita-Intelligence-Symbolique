@@ -33,7 +33,7 @@ import asyncio
 import re
 from collections.abc import Mapping as _MappingABC
 from dataclasses import dataclass
-from typing import Any, Awaitable, Dict, List, Mapping, Sequence, Tuple
+from typing import Any, Awaitable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 _STRIDE = 500
 _PUNCT_RE = re.compile(r"[,;:]")
@@ -70,6 +70,11 @@ WIDE_NET_WINDOW = 8000
 #: The LLM extraction window — the excerpt of source text an
 #: extraction/detection prompt reads on (#2850's measured 3000).
 LLM_EXTRACTION_WINDOW = 3000
+#: #4059 — the formal relation translators read the document WHOLE up to this
+#: declared budget (the 179,139-character panel document is the size to hold;
+#: 240,000 leaves margin). Above it, `selected_text` keeps the old 3,000-char
+#: window and the translation counts record the cut (`document_cut`, chars).
+RELATION_TRANSLATOR_DOCUMENT_BUDGET = 240_000
 #: The logic reading window — the document excerpt a logic phase
 #: translates (atoms, signature, reasoning).
 LOGIC_READING_WINDOW = 4000
@@ -499,12 +504,27 @@ def _anchors_header_lines(moves: Sequence[Mapping[str, Any]]) -> List[str]:
     local move beside the ones the document makes elsewhere ». Without the
     role, a pillar would arrive as an ordinary ``claim`` and the persona
     would not know the passage carries the thesis.
+
+    #4037 — a move the first reading filed ``editorial`` (its quote lies
+    inside a bracketed note of the document, the editor's or translator's
+    voice) prints as « note de l'édition », whatever kind the entry carried:
+    the persona reads it as context about the document, never as the
+    speaker's thesis, mechanism or move. Unmarked moves keep the old line,
+    byte for byte.
     """
+    from argumentation_analysis.core.fallacy_attribution import (
+        EDITORIAL_AUTHOR_LABEL_FR,
+        MOVE_AUTHOR_EDITORIAL,
+        move_author_of,
+    )
+
     lines: List[str] = []
     for move in moves:
         kind = str(move.get("kind") or "move")
         slot = str(move.get("slot") or "").strip()
-        if slot == "pillar":
+        if move_author_of(move) == MOVE_AUTHOR_EDITORIAL:
+            label = EDITORIAL_AUTHOR_LABEL_FR
+        elif slot == "pillar":
             label = f"{_PERSONA_SLOT_LABELS_FR[slot]} ({kind})"
         elif slot in _PERSONA_SLOT_LABELS_FR:
             label = _PERSONA_SLOT_LABELS_FR[slot]
@@ -925,6 +945,10 @@ def locate_quote(text: str, quote: str) -> int:
     the previous one's end, exactly as ``occurs_in_document`` requires. The
     returned offset addresses the document (``text[offset:]`` starts the
     passage), never a folded copy.
+
+    #4037 review — the SAME three passes, read as ALL occurrences, live in
+    :func:`locate_quote_offsets`. This function's return is unchanged for
+    its callers: the first offset, strongest pass first.
     """
     if not text or not quote:
         return -1
@@ -942,6 +966,95 @@ def locate_quote(text: str, quote: str) -> int:
     return _locate_folded(text, needle)
 
 
+def locate_quote_offsets(text: str, quote: str) -> List[int]:
+    """#4037 review — EVERY offset at which the document carries ``quote``.
+
+    The same three passes, the same rules, as :func:`locate_quote` — exact,
+    whitespace runs, the citation rule's fold — read as the union of ALL
+    occurrences, sorted in document order. :func:`locate_quote` is untouched
+    for its own callers (it returns the FIRST offset, strongest pass first);
+    this accessor exists because one position cannot tell an author when the
+    same words stand in two voices (the speech and a bracketed note).
+
+    Each offset is a document offset of the START of an occurrence: the
+    exact pass yields every ``text.find`` position, the whitespace pass every
+    match of the same ``\\s+``-joined pattern (overlaps included), the fold
+    pass every first-fragment position from which the citation rule's
+    fragments follow in order. The union is deduplicated and sorted — an
+    occurrence found by two passes is one occurrence.
+    """
+    if not text or not quote:
+        return []
+    needle = quote.strip()
+    if not needle:
+        return []
+    found: set = set()
+    start = 0
+    while True:
+        index = text.find(needle, start)
+        if index < 0:
+            break
+        found.add(index)
+        start = index + 1
+    tokens = [re.escape(token) for token in needle.split()]
+    if tokens:
+        pattern = re.compile(r"\s+".join(tokens))
+        position = 0
+        while position <= len(text):
+            match = pattern.search(text, position)
+            if not match:
+                break
+            found.add(match.start())
+            position = match.start() + 1
+    found.update(_locate_folded_offsets(text, needle))
+    return sorted(found)
+
+
+def _locate_folded_offsets(text: str, needle: str) -> List[int]:
+    """EVERY citation-rule occurrence of ``needle`` in ``text``, in order.
+
+    The SAME fragments :func:`occurs_in_document` searches for, in the SAME
+    folded document, in the SAME order — read through ``folded_with_offsets``,
+    which keeps every folded character's original position. For each
+    position of the first fragment, the remaining fragments must follow in
+    order, each greedily at its earliest place (the earliest place always
+    leaves the most room, so this finds a placement when one exists). The
+    offsets returned are DOCUMENT offsets of the first fragment's first
+    character — never offsets into the folded copy. The first of them is
+    exactly what :func:`_locate_folded` returns, and the list is empty
+    exactly when it returns -1.
+    """
+    from argumentation_analysis.reporting.restitution.quote_fidelity import (
+        citation_fragments,
+        folded_with_offsets,
+    )
+
+    fragments = citation_fragments(needle)
+    if not fragments:
+        return []
+    haystack, offsets = folded_with_offsets(text)
+    if not haystack:
+        return []
+    located: List[int] = []
+    search_from = 0
+    while True:
+        first = haystack.find(fragments[0], search_from)
+        if first < 0:
+            break
+        search_from = first + 1
+        cursor = first + len(fragments[0])
+        placed = True
+        for fragment in fragments[1:]:
+            found = haystack.find(fragment, cursor)
+            if found < 0:
+                placed = False
+                break
+            cursor = found + len(fragment)
+        if placed:
+            located.append(offsets[first])
+    return located
+
+
 def _locate_folded(text: str, needle: str) -> int:
     """The citation-rule pass of :func:`locate_quote` — the rule, with a map.
 
@@ -952,32 +1065,20 @@ def _locate_folded(text: str, needle: str) -> int:
     construction (one fold, one fragment producer, one search), and the
     answer is the DOCUMENT offset of the first fragment's first character —
     never an offset into the folded copy.
-    """
-    from argumentation_analysis.reporting.restitution.quote_fidelity import (
-        citation_fragments,
-        folded_with_offsets,
-    )
 
-    fragments = citation_fragments(needle)
-    if not fragments:
-        return -1
-    haystack, offsets = folded_with_offsets(text)
-    if not haystack:
-        return -1
-    cursor = 0
-    first = -1
-    for fragment in fragments:
-        found = haystack.find(fragment, cursor)
-        if found < 0:
-            return -1
-        if first < 0:
-            first = found
-        cursor = found + len(fragment)
-    return offsets[first]
+    #4037 review — one search, two readings: the offsets come from
+    :func:`_locate_folded_offsets`, whose first entry is this pass's answer
+    (the greedy earliest placement succeeds exactly when one exists).
+    """
+    located = _locate_folded_offsets(text, needle)
+    return located[0] if located else -1
 
 
 def descent_selection(
-    text: str, quote: str, window: int = DESCENT_WINDOW
+    text: str,
+    quote: str,
+    window: int = DESCENT_WINDOW,
+    quote_offset: Optional[int] = None,
 ) -> WindowSelection:
     """#3376 — WHERE the taxonomy descent reads for one candidate.
 
@@ -996,8 +1097,8 @@ def descent_selection(
         raise ValueError(f"window must be positive, got {window}")
     if not text or not text.strip():
         return WindowSelection(0, window, STATUS_EMPTY_INPUT)
-    index = locate_quote(text, quote)
-    if index < 0:
+    index = quote_offset if quote_offset is not None else locate_quote(text, quote)
+    if index < 0 or index >= len(text):
         head = head_selection(text, window)
         return WindowSelection(head.offset, head.window, STATUS_HEAD_FALLBACK)
     length = len(text)
@@ -1010,14 +1111,19 @@ def descent_selection(
 
 
 def descent_text_and_selection(
-    text: str, quote: str, window: int = DESCENT_WINDOW
+    text: str,
+    quote: str,
+    window: int = DESCENT_WINDOW,
+    quote_offset: Optional[int] = None,
 ) -> Tuple[str, WindowSelection]:
-    """#3376 — the slice a descent prompt carries, and the selection that made it.
+    """#3376 — the slice a descent prompt carries, and its selection.
 
-    Same contract as ``selected_text_and_selection``: one implementation of
-    the slice, so the prompt cannot read a window the record does not name.
+    ``quote_offset`` is the occurrence address the wide net already resolved.
+    Without it, the historical ``locate_quote`` call remains the only rule.
+    Under the per-quote arm, a later identical quote must not silently recenter
+    its branch on the first passage (#4066).
     """
-    selection = descent_selection(text, quote, window)
+    selection = descent_selection(text, quote, window, quote_offset=quote_offset)
     return text[selection.offset : selection.offset + selection.window], selection
 
 

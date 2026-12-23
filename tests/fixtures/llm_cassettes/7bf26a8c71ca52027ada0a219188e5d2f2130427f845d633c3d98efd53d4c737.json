@@ -1,0 +1,36 @@
+{
+  "key": "7bf26a8c71ca52027ada0a219188e5d2f2130427f845d633c3d98efd53d4c737",
+  "value": {
+    "id": "msg_011Ci3pZNRG3RfnN3Lmz3eLK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation accepte que le climat a toujours changé, mais conteste la conclusion implicite selon laquelle le changement actuel n'aurait rien d'exceptionnel, en opposant la vitesse du changement actuel, ce qui touche directement la thèse attribuée à l'adversaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351821,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 374,
+      "prompt_tokens": 609,
+      "total_tokens": 983,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

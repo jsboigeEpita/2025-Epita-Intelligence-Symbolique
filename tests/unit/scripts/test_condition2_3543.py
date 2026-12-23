@@ -25,6 +25,23 @@ from scripts.dataset import judge_panel as jp  # noqa: E402
 from scripts.panel import condition2  # noqa: E402
 from scripts.panel import run_cycle  # noqa: E402
 
+
+@pytest.mark.parametrize("marker", [{"LLM_ANTHROPIC_THINKING": None}, {}, None])
+def test_variant_never_becomes_a_series_step(tmp_path, marker):
+    cycle = tmp_path / "cycle"
+    cycle.mkdir()
+    record = cycle / "pipeline.json"
+    record.write_text(json.dumps({"pin_variant": marker}), encoding="utf-8")
+    with pytest.raises(SystemExit, match="variant"):
+        condition2.build({}, cycle_dir=cycle)
+    with pytest.raises(SystemExit, match="variant"):
+        condition2.build({}, counter_source_dir=cycle)
+    with pytest.raises(SystemExit, match="variant"):
+        condition2.build_baseline({}, cycle_dir=cycle)
+    record.write_text("{}", encoding="utf-8")
+    condition2._reject_variant(cycle)  # ordinary historical cycle is accepted
+
+
 S = "PIPELINE_SUPPLIES"
 WG = "PIPELINE_SUPPLIES_WITH_GAP"
 P = "PARITY"

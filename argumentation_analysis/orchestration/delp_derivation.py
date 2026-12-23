@@ -28,7 +28,7 @@ The inventory
 -------------
 The ids are the translator's own (``structured_arg_translator._build_inventory``):
 the arguments are cleaned (strip, drop the empty) over ALL of them and THEN
-capped at ``_MAX_INVENTORY`` (20). A reader that capped first would number the
+capped at ``_MAX_INVENTORY`` (40 since #4059). A reader that capped first would number the
 same ids differently as soon as one argument is blank, so the cap is imported
 from the translator instead of being written here.
 

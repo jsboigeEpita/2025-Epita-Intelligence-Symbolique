@@ -2113,6 +2113,8 @@ class DeepSynthesisAgent(BaseAgent):
         # a population, so the old head slices are dead code, removed.
         from argumentation_analysis.orchestration.selection import (
             SelectableUnit,
+            budget_priority_record,
+            budgeted_selection,
             merged_population_units,
             select_for_budget,
             state_text_length,
@@ -2126,8 +2128,12 @@ class DeepSynthesisAgent(BaseAgent):
         if not isinstance(_prov, dict):
             _prov = {}
         if _syn_units:
-            _syn_args_selection = select_for_budget(
-                _syn_units, max_items_per_field, text_length=state_text_length(state)
+            # #4081 — with the budget-priority arm, the central claims are
+            # seated first at the same per-field budget; the fallacy lines
+            # below stay on ``select_for_budget`` (a fallacy population, not
+            # a passage lens, is out of #4081's list).
+            _syn_args_selection = budgeted_selection(
+                state, _syn_units, max_items_per_field
             )
             # #2967 — the budget is an allocation: a cited unit (attack
             # target, counter target, governance winner) reaches the writer
@@ -2162,6 +2168,9 @@ class DeepSynthesisAgent(BaseAgent):
                     _syn_args_selection.bands_total,
                     span=_syn_args_selection.span,
                     unit_ids=[u.unit_id for u in _syn_args_selection.selected],
+                    extra_fields=budget_priority_record(
+                        state, _syn_args_selection.priority_taken
+                    ),
                 )
 
         fallacies = getattr(state, "identified_fallacies", {}) or {}
@@ -2297,6 +2306,7 @@ class DeepSynthesisAgent(BaseAgent):
         from argumentation_analysis.agents.core.reading import (
             defining_moves as _defining_moves,
             first_reading_note as _first_reading_note,
+            is_editorial_move,
         )
 
         _reading_moves = _defining_moves(state)
@@ -2340,6 +2350,11 @@ class DeepSynthesisAgent(BaseAgent):
             for _move_index, _i in enumerate(_selected):
                 _move = _reading_moves[_i]
                 _offset = _move.get("offset")
+                # #4037 — a move filed ``editorial`` (its quote lies inside a
+                # bracketed note of the document) is the apparatus's voice:
+                # the line says so, so the writer reads it as context about
+                # the document and never as the speaker's thesis or move.
+                _editorial = is_editorial_move(_move)
                 _add(
                     "defining_moves",
                     _move_index,
@@ -2352,7 +2367,11 @@ class DeepSynthesisAgent(BaseAgent):
                         else "offset=absent"
                     ),
                     note=(
-                        "LECTURE PREMIÈRE — geste du texte, pas un verdict "
+                        "NOTE DE L'ÉDITION — passage entre crochets de l'éditeur "
+                        "ou du traducteur : un contexte sur le document, pas un "
+                        "geste du locuteur"
+                        if _editorial
+                        else "LECTURE PREMIÈRE — geste du texte, pas un verdict "
                         "d'instrument"
                     ),
                 )

@@ -453,6 +453,21 @@ def test_each_way_a_seat_can_bend_an_act_is_refused_by_name(
     assert named in verdict.refusals[0]
 
 
+def test_declared_thinking_variant_is_checked_against_the_seat() -> None:
+    name = "LLM_ANTHROPIC_THINKING"
+    recorded = _recorded_environment({name: "enabled"})
+    unset = seat(pins={})
+    assert not live.gate(recorded, INVENTED_MODEL, unset).ok
+    assert live.gate(recorded, INVENTED_MODEL, unset, {name: None}).ok
+    assert not live.gate(recorded, INVENTED_MODEL, unset, {name: "disabled"}).ok
+    assert not live.gate(recorded, INVENTED_MODEL, unset, {"LLM_SEED": None}).ok
+    with pytest.raises(ValueError):
+        live.parse_pin_variants([f"{name}=", f"{name}=enabled"])
+    with pytest.raises(ValueError):
+        live.parse_pin_variants(["LLM_SEED=1"])
+    assert live.parse_pin_variants([f"{name}="]) == {name: None}
+
+
 def test_a_clean_seat_passes() -> None:
     verdict = live.gate(None, INVENTED_MODEL, seat())
 
@@ -699,6 +714,60 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
         "formal_priority_armed",
     ]
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
+
+
+def test_the_control_reverts_the_occurrence_arm_a_seat_environment_sets(
+    tmp_path: Path, base: live.Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4066: pipeline setup writes the occurrence arm on the state.
+
+    A seat testing the armed funnel carries the switch in its environment.
+    The record, produced by the control, has no opinion on the arm, so the
+    tag must keep the record's (its absence) as it does for
+    ``formal_priority_armed``, instead of failing on a key outside its sets.
+    """
+    cycle = build_cycle(tmp_path)
+    monkeypatch.setenv("ARGUMENTATION_WIDENET_OCCURRENCES", "per_quote")
+
+    row = _control(cycle, DOCS[0], base)
+
+    assert row["ok"] is True, row
+    assert row["state"]["equal"] is True
+    assert row["unexpected"] == []
+    assert "widenet_occurrences_armed" in row["reverted"]
+    assert set(row["reverted"]) <= set(live.BOOKKEEPING)
+
+
+def test_the_control_gives_back_a_record_the_blind_spot_check_ran_on(
+    tmp_path: Path, base: live.Runtime
+) -> None:
+    """#3748: the check's record is part of what Act III left on the state."""
+    cycle = build_cycle(tmp_path)
+    doc = DOCS[0]
+    path = _path(cycle, doc)
+    record = _record(cycle, doc)
+    record["blind_spot_checks"] = {"status": {"historian": "ok"}, "things": []}
+    path.write_bytes(live.writer_bytes(_dump(record)))
+
+    replayed = live.recorded_payload(record, "act3_conclusion")
+
+    assert replayed["blind_spot_checks"] == record["blind_spot_checks"]
+    row = _control(cycle, doc, base)
+    assert row["unexpected"] == []
+    assert row["state"]["equal"] is True, row
+
+
+def test_a_live_act_never_reads_the_check_of_the_act_it_replaces(
+    base: live.Runtime,
+) -> None:
+    """#3748: a check left on the state would rewrite the persona fields a
+    control re-draw prints, though the control never ran one."""
+    state = base.state_class("")
+    state.blind_spot_checks = {"status": {"historian": "ok"}, "things": [{}]}
+
+    live.clear_acts(state)
+
+    assert state.blind_spot_checks == {}
 
 
 def test_a_state_byte_moved_by_hand_fails_the_control(
@@ -1169,6 +1238,36 @@ def test_the_run_writes_a_tag_the_judges_stage_reads(
     assert report["self_check"]["guard"]["would_refuse"] is False
 
 
+def test_variant_is_stamped_in_report_pipeline_and_live_signatures(
+    tmp_path: Path, rig: tuple
+) -> None:
+    runtime, harness = rig
+    cycle = build_cycle(tmp_path)
+    tag = tmp_path / "panel_cycles" / "variant"
+    variant = {"LLM_ANTHROPIC_THINKING": None}
+    report = live.run(
+        cycle,
+        tag,
+        list(DOCS),
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+        variants=variant,
+    )
+    assert report["ok"] is True, report.get("refused")
+    assert report["pin_variant"] == variant
+    assert (
+        json.loads((tag / "pipeline.json").read_text(encoding="utf-8"))["pin_variant"]
+        == variant
+    )
+    for doc in DOCS:
+        signature = json.loads(
+            (tag / "signatures" / f"signature_{doc}.json").read_text(encoding="utf-8")
+        )
+        assert signature["act_replay"]["pin_variant"] == variant
+    assert harness.paid() == len(DOCS) * len(c.ACTS)  # stub calls only
+
+
 def test_a_probe_replays_the_named_document_and_names_the_rest(
     tmp_path: Path, rig: tuple
 ) -> None:
@@ -1309,6 +1408,66 @@ def test_a_tag_whose_self_check_fails_keeps_rc_one(
 # ---------------------------------------------------------------------------
 # 9. #3658 item 46g — the paid run declares its bound and its inputs held
 # ---------------------------------------------------------------------------
+
+
+def test_the_check_arm_reaches_the_pipeline_the_tag_and_the_bound(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """#3748: the switch, its record and its calls, on a live re-draw.
+
+    Act III's stand-in answers what the armed invoker returns. The records are
+    written as they were before the check existed: the document whose act found
+    nothing gains no empty key.
+    """
+    from argumentation_analysis.agents.core.context.blind_spot_check import MAX_CALLS
+
+    runtime, harness = rig
+    cycle = build_cycle(tmp_path)
+    for doc in DOCS:
+        record, signature = _record(cycle, doc), _record(cycle, doc, "signature")
+        for key in ("blind_spot_checks", "blind_spot_check_armed"):
+            del record[key], signature["state"][key]
+        _path(cycle, doc).write_text(_dump(record), encoding="utf-8")
+        (cycle / "signatures" / f"signature_{doc}.json").write_text(
+            _dump(signature), encoding="utf-8"
+        )
+    tag = tmp_path / "panel_cycles" / "checked"
+    found = {"status": {"historian": "ok"}, "things": [{"verdict": "left_out"}]}
+    contexts: List[Any] = []
+    act3 = harness.providers["act3_conclusion"]
+    plain = act3.invoke
+
+    async def invoke(input_text: Any, context: Any = None) -> Any:
+        contexts.append(context)
+        answer = await plain(input_text, context)
+        return {**answer, "blind_spot_checks": found if len(contexts) == 1 else {}}
+
+    act3.invoke = invoke
+
+    report = live.run(
+        cycle,
+        tag,
+        list(DOCS),
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+        arms={"blind_spot_check": "withdraw"},
+    )
+
+    assert report["ok"] is True, report
+    assert {context["blind_spot_check"] for context in contexts} == {"withdraw"}
+    assert report["act_arms"] == {"blind_spot_check": "withdraw"}
+    pipeline = json.loads((tag / "pipeline.json").read_text(encoding="utf-8"))
+    assert pipeline["act_arms"] == {"blind_spot_check": "withdraw"}
+    assert (
+        report["call_budget"]["per_document"] == live.ACT_CALLS_PER_DOCUMENT + MAX_CALLS
+    )
+    first, second = (_record(tag, doc) for doc in DOCS[:2])
+    assert first["blind_spot_checks"] == found
+    assert "blind_spot_checks" not in second
+    assert "blind_spot_check_armed" not in first, "the record's bookkeeping stands"
+    signature = _record(tag, DOCS[0], "signature")
+    assert signature["act_replay"]["act_arms"] == {"blind_spot_check": "withdraw"}
 
 
 def test_the_run_announces_its_call_bound_before_the_first_call(

@@ -1,0 +1,36 @@
+{
+  "key": "f21a64f91c12b2730a26e51f35e68f145e815b7a777423885a18dee52c712c3f",
+  "value": {
+    "id": "msg_011Ci3otY37UQLjy5eXbSAbA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"L'option C (répartir la somme à moitié entre fonds livre et espace numérique) est préférable, car elle permet de servir les deux publics sans en favoriser un.\", \"digressions\": \"La description de l'option B (« créer un espace numérique avec des ordinateurs en libre accès, pour réduire la fracture numérique du quartier ») ne soutient pas la thèse en faveur de l'option C ; elle présente une alternative écartée sans servir l'argumentation.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351295,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 510,
+      "prompt_tokens": 453,
+      "total_tokens": 963,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

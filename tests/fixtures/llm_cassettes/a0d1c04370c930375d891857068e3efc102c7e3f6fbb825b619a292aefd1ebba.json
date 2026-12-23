@@ -1,0 +1,36 @@
+{
+  "key": "a0d1c04370c930375d891857068e3efc102c7e3f6fbb825b619a292aefd1ebba",
+  "value": {
+    "id": "msg_011Ci3obv9B35iSksZDSJe2w",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Le soleil qui brille est un indice courant de beau temps, donc la conclusion découle raisonnablement de la prémisse, même si l'inférence reste non déductive et révisable (un soleil peut briller avec du vent froid ou une pluie fine).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351068,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 325,
+      "prompt_tokens": 449,
+      "total_tokens": 774,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

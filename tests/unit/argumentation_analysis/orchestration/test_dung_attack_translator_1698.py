@@ -78,10 +78,19 @@ def _patch_llm(monkeypatch, payload: Dict[str, Any]) -> None:
     async def _fake(input_text: str, arguments: List[str], relation_kind: str):
         return payload
 
+    async def _fake_check(document, units, pairs, keep_label):
+        # #4059: the shared relation check accepts each validated attack pair.
+        return [keep_label] * len(pairs)
+
     monkeypatch.setattr(
         "argumentation_analysis.orchestration.structured_arg_translator."
         "_llm_extract_relations",
         _fake,
+    )
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.structured_arg_translator."
+        "_check_relation_pairs",
+        _fake_check,
     )
 
 
@@ -486,10 +495,18 @@ class TestTheDerivationIsSharedNotRepeated:
             calls["n"] += 1
             return {"attacks": [{"source": "arg2", "target": "arg1"}]}
 
+        async def _fake_check(document, units, pairs, keep_label):
+            return [keep_label] * len(pairs)
+
         monkeypatch.setattr(
             "argumentation_analysis.orchestration.structured_arg_translator."
             "_llm_extract_relations",
             _fake,
+        )
+        monkeypatch.setattr(
+            "argumentation_analysis.orchestration.structured_arg_translator."
+            "_check_relation_pairs",
+            _fake_check,
         )
         ctx = _context_that_feeds_the_synthetic_producer()
         await _run_axis("_invoke_dung_extensions", ctx)

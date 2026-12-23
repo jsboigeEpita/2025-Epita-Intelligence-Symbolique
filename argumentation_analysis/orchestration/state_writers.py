@@ -1284,6 +1284,27 @@ def _write_camembert_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> N
     """
     if not output or not isinstance(output, dict):
         return
+    configured_model = output.get("configured_model")
+    state.neural_configured_model = (
+        configured_model
+        if isinstance(configured_model, str) and configured_model
+        else None
+    )
+    if output.get("status"):
+        state.neural_phase_status = str(output["status"])
+    elif output.get("error"):
+        state.neural_phase_status = "unavailable"
+    elif output.get("extraction_method") == "widenet_timeout_camembert":
+        state.neural_phase_status = "timeout"
+    elif output.get("degraded"):
+        state.neural_phase_status = "degraded"
+    else:
+        state.neural_phase_status = "ran"
+    events = output.get("finish_reason_events")
+    counts = output.get("finish_reason_counts")
+    if isinstance(events, list) and isinstance(counts, dict):
+        state.neural_finish_reason_events = events
+        state.neural_finish_reason_counts = counts
     detected = output.get("detected_fallacies")
     if not isinstance(detected, dict):
         return
@@ -1387,6 +1408,11 @@ def _write_hierarchical_fallacy_to_state(
         # conversational lane (#1633 site 3) — see
         # ``resolve_fallacy_target_arg_id`` for the order and its rationale.
         target_arg_id = resolve_fallacy_target_arg_id(state, f)
+        occurrence_kwargs = (
+            {"widenet_occurrence_key": f["widenet_occurrence_key"]}
+            if f.get("widenet_occurrence_key")
+            else {}
+        )
         state.add_fallacy(
             fallacy_type=fallacy_type,
             justification=full_justification,
@@ -1409,6 +1435,8 @@ def _write_hierarchical_fallacy_to_state(
             # #3789 — the reply fields that were not text, by type received;
             # absent stays absent (a reply that was all text has no note).
             unreadable_fields=unreadable_fields,
+            # absent stays the historical call shape, including old states.
+            **occurrence_kwargs,
             # #3917 — the rank in the PHASE's list, so the JTMS head the run
             # applied can be replayed from the state (the dict keeps insertion
             # order, the phase had its own).
@@ -1753,6 +1781,8 @@ def _write_aspic_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
         # #1649 (State on 15/11): persist the undercut ledger — a cycle
         # reading should not need the log line.
         **_aspic_undercut_fields(output),
+        # #4059: additive prompt/relation counts (counts only, no text).
+        **_relation_counts_field(output, "aspic_counts"),
     )
 
 
@@ -1916,6 +1946,36 @@ def _write_probabilistic_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     )
 
 
+def _relation_counts_field(output: Any, key: str) -> Dict[str, Any]:
+    """#4059 — pass a translator's counts dict through to the curated entry.
+
+    Same honesty rule as :func:`_identity_counts`: absent or malformed on the
+    output ⇒ the key stays OUT (an older payload, a caller-supplied graph, or a
+    run whose translator never ran writes nothing — never a fabricated 0).
+    Counts only: document text never rides this path.
+    """
+    if not isinstance(output, dict):
+        return {}
+    value = output.get(key)
+    if isinstance(value, dict) and value:
+        return {key: dict(value)}
+    return {}
+
+
+def _supports_counts_field(output: Any) -> Dict[str, Any]:
+    """#4054 — the supports denominator, int/dict-guarded for the pass-through.
+
+    Same honesty rule as :func:`_identity_counts`: absent or malformed on the
+    output ⇒ the key stays OUT of the entry (an older payload, a caller-supplied
+    graph, or a run whose translator never ran writes nothing — never a
+    fabricated 0). The value is a flat dict of counts and short cause strings
+    (``reply_shape``, ``passages_asked``, ``passages_examined``,
+    ``passages_not_examined``, ``passages_with_support``, dropped-per-reason),
+    never document text, so it survives the state scrub by construction.
+    """
+    return _relation_counts_field(output, "supports_counts")
+
+
 def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     """Write bipolar argumentation results to UnifiedAnalysisState."""
     _record_structured_arg_status(state, "bipolar_argumentation", output, ctx)
@@ -1952,6 +2012,7 @@ def _write_bipolar_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> Non
         argument_labels=output.get("argument_labels") or None,
         argument_ids_absent_reason=output.get("argument_ids_absent_reason"),
         **_identity_counts(output),
+        **_supports_counts_field(output),
     )
 
 
@@ -2661,6 +2722,7 @@ def _write_dung_extensions_to_state(
             argument_labels=labels,
             argument_ids_absent_reason=absent_reason,
             **_identity_counts(output),
+            **_relation_counts_field(output, "dung_counts"),
         )
     ]
     # Store additional semantics if computed
@@ -2676,6 +2738,7 @@ def _write_dung_extensions_to_state(
                         argument_labels=labels,
                         argument_ids_absent_reason=absent_reason,
                         **_identity_counts(output),
+                        **_relation_counts_field(output, "dung_counts"),
                     )
                 )
     # #1698 (R791 item 1): the honest submitted/retained/dropped accounting
@@ -3029,6 +3092,7 @@ def _write_weighted_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> No
         argument_labels=output.get("argument_labels") or None,
         argument_ids_absent_reason=output.get("argument_ids_absent_reason"),
         **_identity_counts(output),
+        **_relation_counts_field(output, "weighted_counts"),
     )
     # #1648 Wave-2 sidecar: preserve the per-attack weight the handler
     # returns under ``output["attacks"]`` (and the aggregate statistics
@@ -3342,7 +3406,10 @@ def _write_act2_narrative_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act2_narrative", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        # Do not let a previous successful act hide this invocation's refusal.
+        state.act2_narrative = ""
+    elif isinstance(narrative, str) and narrative:
         state.act2_narrative = narrative
     # #1608 — persist the degradation motifs so they reach the state instead
     # of dying in the return value (the acts return ``degraded`` as a dict;
@@ -3360,11 +3427,16 @@ def _persist_act_degraded_reasons(state: Any, capability: str, output: Any) -> N
     if not isinstance(output, dict):
         return
     reasons = output.get("degraded_reasons")
-    if not isinstance(reasons, dict) or not reasons:
+    if not isinstance(reasons, dict):
         return
     rstd = getattr(state, "restitution_acts_degraded", None)
-    if isinstance(rstd, dict):
+    if not isinstance(rstd, dict):
+        return
+    if reasons:
         rstd[capability] = dict(reasons)
+    elif output.get("status") == "woven" and output.get(capability):
+        # A later clean act supersedes this capability's old failure only.
+        rstd.pop(capability, None)
 
 
 def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
@@ -3378,7 +3450,13 @@ def _write_act1_framing_to_state(output: Any, state: Any, ctx: dict[str, Any]) -
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act1_framing", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act1_framing = ""
+        if hasattr(state, "interpretive_question"):
+            state.interpretive_question = ""
+        if hasattr(state, "announced_checks"):
+            state.announced_checks = []
+    elif isinstance(narrative, str) and narrative:
         state.act1_framing = narrative
     # #1914 — the interpretive question the framing closed on rides the same
     # output; persisted onto the state for build_act3_evidence to read (the
@@ -3417,8 +3495,15 @@ def _write_act3_conclusion_to_state(
     if not output or not isinstance(output, dict):
         return
     narrative = output.get("act3_conclusion", "")
-    if isinstance(narrative, str) and narrative:
+    if output.get("status") == "refused":
+        state.act3_conclusion = ""
+    elif isinstance(narrative, str) and narrative:
         state.act3_conclusion = narrative
+    # #3748 — the record the act was printed from. The invoker already left it on
+    # the state it read; this is what a recorded act's payload goes through.
+    checks = output.get("blind_spot_checks")
+    if isinstance(checks, dict) and checks:
+        state.blind_spot_checks = checks
     _persist_act_degraded_reasons(state, "act3_conclusion", output)  # #1608 motifs
 
 
@@ -3990,6 +4075,37 @@ def _write_first_reading_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "read_scope": output.get("read_scope") or {},
         "basis": FIRST_READING_BASIS,
     }
+    # #4037 — the producer's own optional keys cross when they carry
+    # something, through the same presence convention: ``dropped_slots`` and
+    # ``malformed_moves`` (#3415), the ``degraded`` cut marker (#3658) and
+    # ``editorial_moves`` (#4037). The five recorded panel cycles of c24-c27b
+    # carry none of them: the rebuild above dropped every one, so the note's
+    # « thèse centrale : aucun geste retenu » line could not fire on a
+    # recorded state — the producer wrote it and the writer lost it.
+    malformed_moves = int(output.get("malformed_moves") or 0)
+    if malformed_moves:
+        payload["malformed_moves"] = malformed_moves
+    dropped_slots = [
+        dict(entry)
+        for entry in (output.get("dropped_slots") or [])
+        if isinstance(entry, dict)
+    ]
+    if dropped_slots:
+        payload["dropped_slots"] = dropped_slots
+    editorial_moves = int(output.get("editorial_moves") or 0)
+    if editorial_moves:
+        payload["editorial_moves"] = editorial_moves
+    # #4037 review — the mixed-case count (a speaker move whose words a
+    # bracketed note repeats too) crosses through the same presence
+    # convention; the per-move ``quote_also_in_note`` flag rides in ``moves``
+    # verbatim, like ``move_author``.
+    quote_also_in_note_moves = int(output.get("quote_also_in_note_moves") or 0)
+    if quote_also_in_note_moves:
+        payload["quote_also_in_note_moves"] = quote_also_in_note_moves
+    if output.get("degraded"):
+        payload["degraded"] = True
+        if output.get("degraded_reason"):
+            payload["degraded_reason"] = output["degraded_reason"]
     if isinstance(state, dict):
         state["defining_moves"] = payload
     elif hasattr(state, "defining_moves"):
@@ -4007,13 +4123,26 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
     if not output or not isinstance(output, dict):
         return
     # #3488 item 113 — the producer's whole payload crosses, key for key:
-    # ``single_passage_unsat`` and ``cross_batch_pairs_not_decided`` name
-    # what the note must say and were dropped here, and
     # ``candidate_pairs`` is the count that tells a ``checked`` record with
     # nothing to oppose from one with pairs opposed and none inconsistent.
     # A producer that never computed the count wrote no key (or ``None``):
     # the state says unknown, it never invents a measured zero.
+    # #4062 — the retired fields: ``batches`` and
+    # ``cross_batch_pairs_not_decided`` name a plan of several translation
+    # lots that no longer exists (ONE call per document), and
+    # ``single_passage_unsat`` made a translation failure a finding. They
+    # are NOT written any more; a state recorded before the change still
+    # carries them, and the note reads those. ``solo_unsat`` only COUNTS a
+    # passage set aside, and ``pairs_not_decided`` names what no pair
+    # verdict decided — the counts a ``checked`` status rests on.
     candidates = output.get("candidate_pairs")
+
+    def _count_or_none(key: str) -> Optional[int]:
+        """A count the producer did not compute stays unknown (``None``):
+        the state never invents a measured zero (#3488 item 113)."""
+        value = output.get(key)
+        return None if value is None else int(value)
+
     payload = {
         "status": str(output.get("status") or "unreachable"),
         "reason": str(output.get("reason") or ""),
@@ -4022,13 +4151,13 @@ def _write_cross_passage_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "unquoted_slots": list(output.get("unquoted_slots") or []),
         "pairs_decided": int(output.get("pairs_decided") or 0),
         "findings": [f for f in (output.get("findings") or []) if isinstance(f, dict)],
-        "single_passage_unsat": [
-            str(i) for i in (output.get("single_passage_unsat") or [])
-        ],
-        "cross_batch_pairs_not_decided": int(
-            output.get("cross_batch_pairs_not_decided") or 0
-        ),
-        "batches": int(output.get("batches") or 0),
+        "solo_unsat": [str(i) for i in (output.get("solo_unsat") or [])],
+        "pairs_not_decided": _count_or_none("pairs_not_decided"),
+        "passages_left_out": _count_or_none("passages_left_out"),
+        "links_count": _count_or_none("links_count"),
+        "links_satisfiable": output.get("links_satisfiable"),
+        "links_legible": output.get("links_legible"),
+        "reply_cut": _count_or_none("reply_cut"),
         "candidate_pairs": None if candidates is None else int(candidates),
         "basis": "cross_passage_consistency",
     }

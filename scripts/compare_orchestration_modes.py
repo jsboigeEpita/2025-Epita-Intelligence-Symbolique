@@ -1921,6 +1921,18 @@ async def run_hierarchical_bridge_mode(
             )
         )
 
+    # A summary explicitly reporting no completed phase and a failure can
+    # still carry a useful strategic diagnostic, but it is not a verdict.
+    # Missing or malformed counts are not evidence of this measured state.
+    completed = summary.get("completed")
+    failed = summary.get("failed")
+    failed_without_product = (
+        type(completed) is int and completed == 0 and type(failed) is int and failed > 0
+    )
+    bridge_diagnostic = verdict_artifact if failed_without_product else None
+    if failed_without_product:
+        verdict_artifact = None
+
     if panel_mode and state is not None:
         # The bridge's own plan asks for the restitution acts (#3471): the
         # engine runs them as phases, so a run cut by the budget keeps the
@@ -1969,6 +1981,7 @@ async def run_hierarchical_bridge_mode(
                 len(result.get("objectives", [])) if isinstance(result, dict) else 0
             ),
             "verdict_artifact": verdict_artifact,
+            "bridge_diagnostic": bridge_diagnostic,
         },
     )
 

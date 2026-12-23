@@ -1,0 +1,36 @@
+{
+  "key": "274c5039563013ee0b96764a9875aa0257f71328099e607a99ff1d133121852c",
+  "value": {
+    "id": "msg_011Ci3paFKtkfVYS6j3BMpEp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Les points 1 et 2 (nécessité et avantage économique à long terme) sont répétés à l'identique en substance dans la phrase d'ouverture et la phrase finale de l'argument. Le point 3 ne fait que reformuler la conclusion de ces deux points combinés, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351834,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 709,
+      "prompt_tokens": 644,
+      "total_tokens": 1353,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

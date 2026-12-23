@@ -1,0 +1,36 @@
+{
+  "key": "18735b4bed3df9223cb21676a99e61cd2de11d5ee3d3ce65ec01e648c85f6428",
+  "value": {
+    "id": "msg_011Ci3oVJdaJnYa7xcXpHWky",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Personne n'a proposé de supprimer les retraites, seulement de les réformer différemment. » ; conclusion « La position de l'opposition est caricaturée : son argument relève de l'homme de paille. ». Verdict de structure : saut_logique. La prémisse ne dit rien de l'argument effectivement avancé par l'opposition, donc elle ne permet pas d'établir qu'il s'agit d'un homme de paille. La conclusion ne découle pas des prémisses, ce qui correspond à un saut logique net (score 0.0).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350979,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 452,
+      "prompt_tokens": 425,
+      "total_tokens": 877,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

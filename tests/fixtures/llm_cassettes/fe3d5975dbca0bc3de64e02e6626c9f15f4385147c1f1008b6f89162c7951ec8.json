@@ -1,0 +1,36 @@
+{
+  "key": "fe3d5975dbca0bc3de64e02e6626c9f15f4385147c1f1008b6f89162c7951ec8",
+  "value": {
+    "id": "msg_011Ci3oTtRmJ5fwYphZynwkH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La critique porte directement sur la fiabilité de la projection du ministre en contestant ses hypothèses de croissance de 1.8 %, ce qui attaque précisément la thèse que la projection est fiable et que la conclusion sur le déficit est valide.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350959,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 281,
+      "prompt_tokens": 716,
+      "total_tokens": 997,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,14 +1,14 @@
 {
   "key": "5a4576dd7153bdc425e5f340b32d67810c32942bb16baf9752e4221d378a04ac",
   "value": {
-    "id": "msg_011ChkmGammPYGskBJuGuw1e",
+    "id": "msg_011Ci3ojp2YZAEbHPivc4qKD",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"L'unanimité des experts est une raison probabiliste, non déductive : elle ne garantit pas que la conclusion « C'est vrai » soit vraie, et le connecteur « donc » ne crée pas d'inférence valide, d'autant que l'argument 2 présuppose sans justification que seul l'avis d'un expert compte.\"}\n```",
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le consensus d'experts est un indice probabiliste et non une garantie, donc la conclusion « C'est vrai » ne découle pas logiquement de la prémisse, et la seconde affirmation (« si vous n'êtes pas expert, votre avis ne compte pas ») relève de l'appel à l'autorité sans combler ce saut.\"}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1796573426,
+    "created": 1797351175,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 267,
+      "completion_tokens": 346,
       "prompt_tokens": 493,
-      "total_tokens": 760,
+      "total_tokens": 839,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

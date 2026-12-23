@@ -28,18 +28,11 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
 from tqdm.auto import tqdm
 
 from argumentation_analysis.core import tweety_assembly
-
-
-class JVMStartupTimeoutError(TimeoutError):
-    """Exception raised when JVM startup exceeds the configured timeout."""
-
-    pass
 
 
 class TweetyClasspathVersionError(RuntimeError):
@@ -67,9 +60,6 @@ class TweetyClasspathVersionError(RuntimeError):
             f"présente (JVM_TWEETY_VERSION)"
         )
 
-
-# Default timeout for JVM startup (can be overridden via settings)
-DEFAULT_JVM_STARTUP_TIMEOUT_SECONDS = 60
 
 logger = logging.getLogger("Orchestration.JPype.Setup")
 try:
@@ -1238,11 +1228,6 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
             logger.critical("Échec du téléchargement des JARs Tweety. Arrêt.")
             return False
 
-        # Couche 2: Prise de contrôle explicite du cycle de vie de la JVM
-        # La forme d'arrêt natif est fixée plus bas (`destroy_jvm = False`,
-        # #2894) : le hook de sortie reste armé, seule la forme bloquante
-        # (`DestroyJavaVM`) est refusée.
-        pass
 
         java_home = find_valid_java_home()
         if not java_home:
@@ -1316,13 +1301,9 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
 
             jvm_options = get_jvm_options()
 
-            # #2866: without ``DestroyJavaVM`` at exit (the destroy form
-            # refused below, #2894), Java's shutdown hooks never run, so
-            # Tweety's ``deleteOnExit`` files outlived the process
-            # (measured: 3 left on 3, versus 1 on 3 with the destroy). The
-            # JVM now writes its temporaries in a per-process directory that
-            # a Python atexit handler removes — the sweep no longer depends
-            # on the native destroy this module refuses.
+            # #2866: retain the per-process sweep even with native destroy:
+            # the previous measurement left a temporary file in one of three
+            # runs with destroy enabled. The sweep does not rely on Java hooks.
             process_tmp_dir = tempfile.mkdtemp(prefix="jvm-tmp-")
             atexit.register(shutil.rmtree, process_tmp_dir, True)
             jvm_options.append(f"-Djava.io.tmpdir={process_tmp_dir}")
@@ -1338,59 +1319,30 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
                 f"Appel à jpype.startJVM sur le point d'être exécuté depuis le thread ID: {current_thread_id}"
             )
 
-            # Get timeout from settings or use default
-            startup_timeout = getattr(
-                settings.jvm,
-                "startup_timeout_seconds",
-                DEFAULT_JVM_STARTUP_TIMEOUT_SECONDS,
+            # The JVM creator becomes Java's non-daemon main thread. A
+            # temporary executor leaves that thread behind and can block native
+            # shutdown (#2894). Its context manager also waited on timeout, so
+            # the former timeout did not actually bound a stuck startup.
+            jpype.startJVM(
+                *jvm_options,
+                classpath=classpath,
+                jvmpath=jvm_path_explicit,
+                ignoreUnrecognized=True,
+                convertStrings=False,
             )
-
-            def _do_start_jvm():
-                """Inner function to start JVM for timeout wrapper."""
-                jpype.startJVM(
-                    *jvm_options,
-                    classpath=classpath,
-                    jvmpath=jvm_path_explicit,
-                    ignoreUnrecognized=True,
-                    convertStrings=False,
-                )
-
-            # Execute JVM startup with timeout to prevent silent hangs
-            try:
-                with ThreadPoolExecutor(max_workers=1) as executor:
-                    future = executor.submit(_do_start_jvm)
-                    future.result(timeout=startup_timeout)
-            except FuturesTimeoutError:
-                logger.critical(
-                    f"JVM startup timed out after {startup_timeout} seconds. "
-                    "Possible causes: slow disk, corrupted JARs, or JVM crash."
-                )
-                raise JVMStartupTimeoutError(
-                    f"JVM startup exceeded timeout of {startup_timeout} seconds"
-                )
 
             logger.info(
                 f"Appel à jpype.startJVM terminé (Thread ID: {current_thread_id})."
             )
             _JVM_INITIALIZED_THIS_SESSION = True
-            # #2894: jpype's atexit ``_JTerminate`` calls the native
-            # ``_jpype.shutdown(config.destroy_jvm, False)``. What blocks
-            # an exiting interpreter in the lock env is ``DestroyJavaVM``
-            # — ``shutdown(True, ...)`` never returns from one — while the
-            # reference-queue-only form ``shutdown(False, False)`` does
-            # (measured 17/11: 2-3 s on ai-01 in the main thread and in an
-            # atexit handler, 0.00 s direct on po-2023). The lock-env exit
-            # hang #2866 worked around with ``onexit = False`` was that
-            # destroy call, not the hook itself. The hook therefore stays
-            # armed and only the form is pinned: Java-side references are
-            # released at exit without deadlocking. The #2866 tmpdir
-            # sweeper stays — without ``DestroyJavaVM`` no Java shutdown
-            # hook runs, so Tweety's ``deleteOnExit`` files still need the
-            # Python-side sweep. An explicit ``shutdown_jvm()`` reads the
-            # same config and is non-blocking for the same reason.
-            from jpype import config as _jpype_config
+            # A temporary caller may end before interpreter shutdown (for
+            # example a synchronous web dependency). Detach the JVM creator
+            # immediately, including when later configuration fails. JPype
+            # reattaches later Java calls as needed. The Python main thread
+            # instead remains the creator until it exits (#2894).
+            if threading.current_thread() is not threading.main_thread():
+                jpype.java.lang.Thread.detach()
 
-            _jpype_config.destroy_jvm = False
             logger.info("[SUCCESS] JVM démarrée avec succès.")
 
             # Auto-detect and configure external reasoning tools (issue #27)

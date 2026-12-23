@@ -1,0 +1,36 @@
+{
+  "key": "cd62dfcdf81e8521a76296bcb786ef77c2f9eed2b6456fd5d0d387a8707e8603",
+  "value": {
+    "id": "msg_011Ci3otLExLoDYc76oa9oNa",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : l'anaphore « servir les deux publics » (et « sans en favoriser un ») renvoie à des publics jamais explicitement nommés dans le texte, si bien que le lecteur doit deviner leur identité. Verdict d'opacité : résolvable_contexte. L'obstacle est donc résolvable par le contexte et le sens reste globalement accessible, ce qui correspond au niveau 0.5. Point d'attention : l'identification de l'obstacle le qualifie de « non résolvable », alors que le verdict le classe « résolvable_contexte » ; le score suit le verdict.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351292,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 573,
+      "prompt_tokens": 429,
+      "total_tokens": 1002,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

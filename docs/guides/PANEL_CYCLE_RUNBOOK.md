@@ -135,7 +135,17 @@ after 360 s (600 s at most, by design). A g5 judgement takes longer: on 08/12,
 `timeout` bounds the whole call. A streamed answer carries no failover notice:
 the chunks' `model` and the `x-claudish-served-model` header are what the
 strict rule reads. Before a g5 pass, send one one-word streamed call: if it is
-not served by `glm-5.4`, the plan is exhausted and the pass waits.
+not served by `glm-5.4`, the plan is exhausted and the pass waits. The call is
+`scripts/panel/judge_route_probe.py --judge "<the pass's spec>"`, run between
+passes and never beside one (the hub refuses concurrent calls). It sends the
+pass's own request: route, output budget, stream flag and timeout, through
+`call_judge`, with a one-word prompt. Exit 0 = served by the requested model,
+2 = the pass waits (refused, 1302, the « 5 hour » wall, another model), 3 =
+the answer was cut at the output cap before any text. 3 is a verdict on the
+probe, not on the route: from 16/12 to 20/12 an ad hoc probe asked for 16
+tokens, `glm-5.4` spent them reasoning, and its empty text was read as « g5
+is down ». With the budget raised, the same route answered « ok »,
+`finish_reason: stop`, in 2.8 s.
 
 A third family, `mf` = `mmc@MiniMax-M3.1-Flash`, was added on 10/12 (user
 decision A9 (b), #3965): GLM stays the planned second family as soon as it
@@ -255,6 +265,34 @@ without the runner has no record; the runner says so (`pipeline_unrecorded` in
 `status.jsonl`) and the commit of its states is then whatever the operator
 wrote down, not something the cycle can prove.
 
+### The arms of a paired run
+
+A paired run changes one thing between its two arms. Eight switches do it by the
+value of an environment variable, with the same code on both sides:
+
+| Variable | Values | What the arm changes |
+|---|---|---|
+| `ARGUMENTATION_SKIP_PHASES` | phase names, separated by commas | the named phases are left out of the workflow (#3377) |
+| `ARGUMENTATION_RESTS_ON` | `on` / `off` | the per-argument selection follows the recorded « rests on » links (#3511) |
+| `ARGUMENTATION_FORMAL_PRIORITY` | `off`, `half_seats`, `every_target`, `pillars` | which units take the formal lenses' seats (#3903, #4064) |
+| `ARGUMENTATION_WIDENET_OCCURRENCES` | `off`, `per_quote` | the fallacy descent opens one branch per passage instead of one per taxonomy node (#4066) |
+| `ARGUMENTATION_UNIT_CUT` | `markers`, `blocks` | where the whole-text units start and end: at a connective's match, or at a paragraph, a turn, or a sentence that stands on its own (#4093) |
+| `ARGUMENTATION_CARRYING_FALLACIES` | `off`, `on` | Acts II and III receive which passages carrying a fallacy of the speaker state a central claim, with the claim named (#4079) |
+| `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
+| `ARGUMENTATION_BLIND_SPOT_CHECK` | `off`, `withdraw` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748) |
+
+Unset means today's behaviour. An unknown value or phase name stops the run
+at setup, before any call. Each switch is read once per run, and the state names
+the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
+`widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
+`budget_priority_armed`, `blind_spot_check_armed`): read it before comparing two
+draws. The unit cut changes every unit, so its two arms share no record: compare
+the panel's figures, never one unit with another.
+
+Set an arm in the launcher of that run, on that run's command, never in the
+seat's `.env`: the loader would arm every later cycle of the seat, and the
+series would change without a line saying so.
+
 ## 4. Read the cycle
 
 - The native-failure watch: `pipeline.json` carries `native_watch` — the
@@ -284,6 +322,16 @@ wrote down, not something the cycle can prove.
     `judge_spend.stored_records_cost_usd` sums surviving judge rows only when
     all are priced. Overwritten attempts are absent, so actual judge spend
     remains `unmeasured`, not zero, even when all surviving rows are priced.
+    `judge_attempts` and `judge_spend.attempts_by_family` report calls, kept
+    rows, refusals by kind, and served calls before the limit refusal that
+    closes each invocation's window, when every pass has a complete, finalized
+    synchronous attempt journal. A usage limit always closes the window; a
+    rate-limit 429 closes it only after a served call, since before one it
+    says the window has not opened, and only when the judge did not wait and
+    call again. `limit_reached` says which windows were
+    closed by a refusal: for the others the count is a lower bound. Missing, interrupted, pre-journal and batch histories
+    remain `unmeasured`. These call counts are not a provider bill. One writer
+    at a time is required for each pass directory.
   - The provider credit reading `openrouter_spent` is the fall of the provider's
     `limit_remaining` over the cycle, and `openrouter_spent_field` says which
     field it reads. The change of each provider field is recorded under its
@@ -334,6 +382,24 @@ wrote down, not something the cycle can prove.
   stop is the expected signal that the pair cannot be read officially, not
   a defect; the reading itself stays diagnostic in `condition2.json` and
   the log's `hold:` lines.
+- `logs/severe_rate.log` compares the recorded passes after condition 2 (#4072).
+  It averages losses and surplus per valid record within each paired document,
+  then across documents; unreadable records are counted separately, not as zero.
+  The exact two-sided paired sign-flip test is diagnostic and does not change
+  condition 2 or its counter. A family with fewer than two pass directories on
+  either side is refused. Reproduce with `python scripts/panel/severe_rate.py
+  --results-root <results> --before <tag> --after <tag> --judge <family>`;
+  repeat `--judge` for each family. Surplus counts all S1–S5 items, not just
+  the S1–S3 that determine the state. The output names unpaired documents,
+  per-document pass coverage and recorded degraded or truncated arms; these
+  rows remain included to reproduce the historical tables. A partial pairing
+  or degraded arm limits the interpretation. The reader does not itself verify
+  provenance or independence: consult condition 2 and the recorded pass metadata.
+  More than 20 paired documents is refused rather than enumerating an unbounded
+  exact test.
+  For c27b versus c28, say “fewer severe losses” only if both l6 and the
+  second family decrease and at least one paired test has p ≤ 0.05; otherwise
+  say “no measured change”. This rule was written before c28.
 - An Anthropic judge's cost is in its pass tables (`judge_cost` per row); it
   is not on the OpenRouter key.
 
@@ -387,6 +453,13 @@ python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
 
 `--pass-dir` takes the passes of both families in one run, or one family per
 run: the ledger keeps the tag's other family either way.
+
+That command files a new cycle. After a change of the reader itself, refile
+every block with `scripts/panel/regenerate_credit_ledger.py` instead: the
+passes of c23b, c24 and c25 were re-verified under #3968, and a plain run on
+the original directories loses up to a fifth of their items. A new cycle takes
+one line in its `RUNS`; a block without a line turns
+`test_regenerate_credit_ledger_3883.py` red.
 
 A lens that is present, discriminates, is printed in the judged text and is
 credited by no pass is **latent**: its finding reaches the reader in a form the

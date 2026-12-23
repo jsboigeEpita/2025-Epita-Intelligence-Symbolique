@@ -1,0 +1,36 @@
+{
+  "key": "1e3716d1a88243d960f6ea676b6ab5a4681d956b694bed8719486de4e8679642",
+  "value": {
+    "id": "msg_011Ci3pTZjyg1gfi2ERf9Szf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La peine de mort est dissuasive : elle prévient les crimes les plus graves, comme le meurtre de masse.\\n2. La peine de mort est une sanction nécessaire dans certains cas extrêmes.\\n3. Objection rapportée des opposants : le système judiciaire peut se tromper.\\n4. Réfutation de l'objection : les avancées en ADN réduisent considérablement le risque d'erreur judiciaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351742,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 522,
+      "prompt_tokens": 416,
+      "total_tokens": 938,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

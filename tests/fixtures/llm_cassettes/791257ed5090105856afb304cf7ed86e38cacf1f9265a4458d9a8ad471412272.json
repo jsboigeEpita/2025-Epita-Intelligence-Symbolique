@@ -1,0 +1,36 @@
+{
+  "key": "791257ed5090105856afb304cf7ed86e38cacf1f9265a4458d9a8ad471412272",
+  "value": {
+    "id": "msg_011Ci3oodZMgUUiKvT9SafTT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) investir la totalité des 2000 € dans du matériel pédagogique et des échiquiers neufs (option B) ; (2) organiser un tournoi inter-villes avec buffet et prix pour augmenter la visibilité du club (option A). Ces deux points portent sur des usages différents des fonds et ne se recouvrent pas en substance. Le point 3 est tronqué (« Adopter un format »), donc son contenu et les éventuelles reprises ne sont pas vérifiables. Le verdict d'étape 2 signale une redondance sémantique, mais je ne peux pas localiser les points qui se répètent à partir du texte fourni. Score retenu : 0.5, faute de preuve de reprises multiples dans la partie visible.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351229,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 806,
+      "prompt_tokens": 446,
+      "total_tokens": 1252,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

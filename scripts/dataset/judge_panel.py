@@ -25,7 +25,13 @@ What it refuses, and why (each refusal is a witness in
 - a total that folds ``None`` into a sum (#3950): the judge's line spans the
   rows that carry a figure, says how many it spans and why, and prints no
   figure at all when nothing was measured — an unpriced model is named as
-  such, not read as ``0.0000 $`` under a « mesuré » label.
+  such, not read as ``0.0000 $`` under a « mesuré » label;
+- a zero-shot directory mixing two prompts (#4026) — the arm stamps each
+  answer with the brief it was given, and a table built on two briefs would
+  read as built on one; the stamp's name is recorded in every row, the META
+  and the table (``unstamped`` for answers produced before the stamp
+  existed, never rewritten as ``generic``; witness in
+  ``tests/unit/scripts/test_briefed_zeroshot_4026.py``).
 
 The judge sees the SOURCE DOCUMENT as a third prompt block: an M2 is a claim
 the document contradicts, and without the document the single-pass reading
@@ -35,6 +41,10 @@ persisted — no file, no log, no test output carries it (dataset privacy
 rule 5). The WHOLE document rides in the prompt or that document fails
 loudly: an excerpt would let the judge verify quotes against a slice the
 campaign itself never read.
+
+A pass directory has exactly one writer at a time: an invocation, resume, or
+rerender must start only after the previous writer has finished. The attempt
+journal does not serialize concurrent writers (#3993).
 
 Blindness, stated honestly: the two texts are shown as ``Texte 1`` and
 ``Texte 2``, their side of the pairing drawn per document from a seed that
@@ -60,6 +70,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import random
 import shlex
@@ -67,7 +78,9 @@ import shutil
 import sys
 import tempfile
 import time
+import uuid
 from collections import Counter
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import (
     Any,
@@ -84,6 +97,13 @@ from typing import (
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
+from argumentation_analysis.core.utils.network_utils import (  # noqa: E402
+    CLAUDISH_MACHINE_ENV,
+    CLAUDISH_MACHINE_HEADER,
+    CLAUDISH_WORKSPACE_ENV,
+    CLAUDISH_WORKSPACE_HEADER,
+    sidecar_headers,
+)
 from argumentation_analysis.evaluation.model_family import (  # noqa: E402
     assert_judge_differs,
     model_family,
@@ -101,6 +121,11 @@ from scripts.dataset.render_campaign_reading_folder import (  # noqa: E402
     SIGNATURES_DIR as _FICHE_SIGNATURES_DIR,
     STATES_DIR as _FICHE_STATES_DIR,
     ZEROSHOT_DIR as _FICHE_ZEROSHOT_DIR,
+)
+from scripts.dataset.zeroshot_prompt import (  # noqa: E402
+    UNSTAMPED_PROMPT,
+    refuse_comparator_mix,
+    same_comparator,
 )
 
 RESULTS_ROOT = REPO_ROOT / "argumentation_analysis" / "evaluation" / "results"
@@ -918,6 +943,81 @@ def zeroshot_provenance_models(
     return models
 
 
+# #4026 — the key a judge's META and a cycle record both carry the
+# comparator's stamp under: ``{"name": ..., "sha256": ...}``.
+ZEROSHOT_PROMPT_KEY = "zeroshot_prompt"
+
+
+def zeroshot_record_prompt(record: Mapping[str, Any]) -> Dict[str, Optional[str]]:
+    """The prompt stamp of ONE zero-shot record: ``{"name", "sha256"}``.
+
+    The arm writes ``prompt_name``/``prompt_sha256`` in each answer's
+    provenance (#4026). A record produced before the stamp existed carries
+    neither: it is read ``unstamped``, never ``generic`` — the reader says
+    what it measured, and the equivalence of the two names lives in the
+    comparison (``zeroshot_prompt.same_comparator``), not in the record.
+    """
+    provenance = record.get("provenance")
+    provenance = provenance if isinstance(provenance, dict) else {}
+    name = provenance.get("prompt_name")
+    if not isinstance(name, str) or not name:
+        return {"name": UNSTAMPED_PROMPT, "sha256": None}
+    sha = provenance.get("prompt_sha256")
+    return {"name": name, "sha256": sha if isinstance(sha, str) and sha else None}
+
+
+def zeroshot_prompt_reading(zeroshot_dir: Path, panel: Sequence[str]) -> Dict[str, Any]:
+    """The ONE prompt the panel's zero-shot answers were produced under (#4026).
+
+    Reads the arm's stamp on every panel record (an absent record is
+    skipped: the caller refuses it by name). A directory whose records carry
+    two different stamps — two names, or one name over two templates — is
+    REFUSED: a table built on it would read as built on one comparator while
+    some of its documents were compared with another. Returns the stamp
+    (``name``, ``sha256``) and how many records carried one (``stamped``) or
+    none (``unstamped``).
+    """
+    stamps: Dict[str, Dict[str, Optional[str]]] = {}
+    for doc_id in panel:
+        path = zeroshot_dir / f"{doc_id}.json"
+        if path.exists():
+            stamps[doc_id] = zeroshot_record_prompt(load_json(path))
+    distinct = {json.dumps(stamp, sort_keys=True) for stamp in stamps.values()}
+    if len(distinct) > 1:
+        by_name: Dict[str, List[str]] = {}
+        for doc_id, stamp in stamps.items():
+            by_name.setdefault(str(stamp["name"]), []).append(doc_id)
+        raise ValueError(
+            f"the zero-shot directory {zeroshot_dir} mixes prompts (#4026): "
+            + "; ".join(
+                f"`{name}` on {len(doc_ids)} document(s)"
+                for name, doc_ids in sorted(by_name.items())
+            )
+            + " — a panel is judged against ONE comparator; give the "
+            "directory of one arm"
+        )
+    stamp = next(iter(stamps.values()), {"name": UNSTAMPED_PROMPT, "sha256": None})
+    stamped = sum(1 for value in stamps.values() if value["name"] != UNSTAMPED_PROMPT)
+    return {
+        "name": stamp["name"],
+        "sha256": stamp["sha256"],
+        "stamped": stamped,
+        "unstamped": len(stamps) - stamped,
+    }
+
+
+def recorded_comparator_prompt(record: Mapping[str, Any]) -> str:
+    """The comparator prompt name a judge's META or a cycle record names.
+
+    ``unstamped`` when it names none: a pass, a consensus or a cycle
+    recorded before #4026 was judged against the generic prompt — the only
+    one that existed — and the comparison reads the two as one comparator.
+    """
+    stamp = record.get(ZEROSHOT_PROMPT_KEY) if isinstance(record, Mapping) else None
+    name = stamp.get("name") if isinstance(stamp, Mapping) else None
+    return name if isinstance(name, str) and name else UNSTAMPED_PROMPT
+
+
 def arm_costs(
     signature: Dict[str, Any],
     zeroshot: Dict[str, Any],
@@ -1381,34 +1481,47 @@ async def call_judge_batch(
             await transport.aclose()
 
 
-#: The header the claudish hub reads to attribute a call to a seat. Without it,
-#: a judge pass sent through the seat's loopback sidecar reaches the hub as an
-#: anonymous hop (measured by the claudish lane on 06/12: 24 judge requests
-#: with no seat).
-CLAUDISH_MACHINE_HEADER = "X-Claudish-Machine"
-CLAUDISH_MACHINE_ENV = "CLAUDISH_MACHINE_ID"
+#: The header that asks the claudish hub to serve a call by the requested
+#: model or refuse it at once, with the nominal's own status (claudish #1839).
+#: A strict judge refuses any record another model served (#3887); without
+#: the header, the hub's failover still runs the substitute to the end. On
+#: 21/12, 9 of 10 g5 calls were answered by another model, about 6 minutes
+#: each, and all 9 were refused. A hub that does not know the header ignores
+#: it, so the request is otherwise unchanged.
+CLAUDISH_NO_FAILOVER_HEADER = "x-claudish-no-failover"
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 
-def sidecar_headers(base_url: str) -> Dict[str, str]:
-    """Name the seat to the loopback sidecar, and to nothing else.
-
-    The machine id is ``CLAUDISH_MACHINE_ID`` when set, otherwise the
-    lowercased hostname (the fleet's ids, e.g. ``myia-ai-01``). A route that
-    is not loopback is a provider's, and gets no header: a third party has no
-    use for the seat's name.
-    """
+def _is_loopback(base_url: str) -> bool:
+    """``True`` when the route's host is the seat's own sidecar."""
     from urllib.parse import urlsplit
 
     host = (urlsplit(base_url or "").hostname or "").lower()
-    if host not in _LOOPBACK_HOSTS:
-        return {}
-    import socket
+    return host in _LOOPBACK_HOSTS
 
-    machine = (
-        (os.environ.get(CLAUDISH_MACHINE_ENV) or "").strip() or socket.gethostname()
-    ).lower()
-    return {CLAUDISH_MACHINE_HEADER: machine} if machine else {}
+
+#: The marker that ends a judge prompt: everything after its LAST occurrence
+#: is the source document (``build_judge_prompt``).
+_DOCUMENT_MARKER = "\n## Document\n"
+
+
+def judge_session_id(prompt: str) -> str:
+    """A stable and opaque session id for one judge prompt.
+
+    The claudish hub keeps a request's prompt-cache affinity for the backend
+    only when the request carries a session id. Reported by the claudish
+    lane, measured on 19/12: the panel's judge sent 600 requests in the day
+    through the seat's loopback sidecar, 11.0 M input tokens were read
+    uncached, and cache reads stood at 18 %.
+
+    The id derives from the document block of the prompt — the text after
+    the LAST ``\\n## Document\\n``, as ``build_judge_prompt`` writes it; the
+    whole prompt when the marker is absent — so every call on one source
+    document shares one id, whatever the two texts it compares. The document
+    itself never leaves the process in it: 16 hex digits of its SHA-256.
+    """
+    block = prompt.rsplit(_DOCUMENT_MARKER, 1)[-1]
+    return "judge-" + hashlib.sha256(block.encode("utf-8")).hexdigest()[:16]
 
 
 #: #3942 — the header in which the claudish route names the model that served.
@@ -1538,7 +1651,11 @@ async def _call_judge_streamed(
             ),
         }
     if status != 200:
-        return {"status_code": status, "error_body_head": head}
+        error_record = {"status_code": status, "error_body_head": head}
+        retry_after = response_headers.get("Retry-After")
+        if retry_after is not None:
+            error_record["retry_after"] = retry_after
+        return error_record
     folded = read_openai_stream(lines)
     notice, notice_problem = judge_failover.decode_notice(
         response_headers.get(judge_failover.NOTICE_HEADER)
@@ -1624,6 +1741,10 @@ async def call_judge(
     Anthropic's native ``/messages`` and the OpenAI-compatible
     ``/chat/completions`` return their text and their token counts under
     different names; both are normalised here so the table has one shape.
+
+    On the sidecar route alone, the OpenAI-compatible wire also carries a
+    session id (``judge_session_id``) for the hub's cache affinity. It is
+    transport: the judge reads the same prompt on every route.
     """
     import httpx
 
@@ -1641,9 +1762,24 @@ async def call_judge(
             "messages": [{"role": "user", "content": prompt}],
             "max_completion_tokens": judge_budget(endpoint),
         }
+        # Cache affinity on the sidecar route: the hub forwards it to the
+        # backend only when the request carries a session id, and reads it in
+        # Claude Code's form — a JSON STRING under ``metadata.user_id`` (a
+        # bare string is ignored). It is set before the stream branch, so a
+        # streamed call carries it too. Any other route sends today's bytes:
+        # the judge's input is not touched here.
+        if _is_loopback(endpoint.get("base_url") or ""):
+            payload["metadata"] = {
+                "user_id": json.dumps({"session_id": judge_session_id(prompt)})
+            }
         headers = {"Authorization": f"Bearer {endpoint['api_key']}"}
         url = f"{endpoint['base_url'].rstrip('/')}/chat/completions"
     headers.update(sidecar_headers(endpoint.get("base_url") or ""))
+    # claudish #1839 — a strict judge asks the sidecar for no substitute. The
+    # flag rides on the endpoint (``no_failover``), and a provider route never
+    # gets the header, as it gets no seat name.
+    if endpoint.get("no_failover") and _is_loopback(endpoint.get("base_url") or ""):
+        headers[CLAUDISH_NO_FAILOVER_HEADER] = "1"
     # #3423 — the sampling temperature rides on the endpoint. ``None`` leaves
     # the provider's default, which is what every pass before #3423 ran on.
     if endpoint.get("temperature") is not None:
@@ -1657,10 +1793,14 @@ async def call_judge(
     async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(url, json=payload, headers=headers)
     if response.status_code != 200:
-        return {
+        error_record: Dict[str, Any] = {
             "status_code": response.status_code,
             "error_body_head": response.text[:500],
         }
+        retry_after = response.headers.get("Retry-After")
+        if retry_after is not None:
+            error_record["retry_after"] = retry_after
+        return error_record
     body = response.json()
     # #3852 — a route with a failover cascade says its substitution in a
     # response header, never in the text: a consumer reads a notice in the
@@ -2109,6 +2249,12 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
         f"- Pipeline : `{meta['pipeline_model']}` (famille "
         f"`{meta['pipeline_family']}`) — la différence de famille est vérifiée"
     )
+    # #4026 — printed only when recorded: a pass from before the stamp
+    # carries nothing to say here, and writing `generic` on its behalf would
+    # be a claim its meta never made.
+    comparator = meta.get(ZEROSHOT_PROMPT_KEY)
+    if isinstance(comparator, dict) and comparator.get("name"):
+        lines.append(_comparator_line(comparator, len(rows)))
     lines.append(f"- Graine du tirage A/B : `{meta['seed']}` (par document)")
     lines.append(f"- Température du juge : {_temperature_label(meta)}")
     # #3887 — printed only when recorded: a pass from before the flag ran at
@@ -2127,6 +2273,31 @@ def _header_lines(rows: Sequence[Dict[str, Any]], meta: Dict[str, Any]) -> List[
     )
     lines.append(f"- Commande : `{meta['command']}`")
     return lines
+
+
+def _comparator_line(stamp: Mapping[str, Any], documents: int) -> str:
+    """The table's line on the zero-shot comparator's prompt (#4026).
+
+    A table is read for a margin over the zero-shot; which brief that
+    zero-shot was given decides what the margin means, so the header says
+    it. ``unstamped`` is printed as read — the answers were produced before
+    the stamp existed — and is never rewritten as ``generic``.
+    """
+    name = str(stamp.get("name"))
+    if name == UNSTAMPED_PROMPT:
+        return (
+            f"- Consigne du zero-shot comparé : `unstamped` — les {documents} "
+            "réponse(s) zero-shot jugées portent l'empreinte d'aucune consigne "
+            "(produites avant #4026) ; ce tableau ne les attribue à aucune"
+        )
+    sha = stamp.get("sha256")
+    fingerprint = f" (empreinte `{str(sha)[:12]}`)" if sha else ""
+    return (
+        f"- Consigne du zero-shot comparé : `{name}`{fingerprint} — les "
+        f"{documents} réponse(s) zero-shot jugées ont été produites sous "
+        "cette consigne (#4026) ; lu sur une autre consigne, ce tableau "
+        "n'est pas ce tableau"
+    )
 
 
 def _temperature_label(meta: Dict[str, Any]) -> str:
@@ -2491,7 +2662,20 @@ def _dominant_nature(rows: Sequence[Dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 
 META_FILENAME = "META.json"
-_NON_ROW_FILES = frozenset({META_FILENAME})
+_NON_ROW_FILES = frozenset({META_FILENAME, "attempts-state.json"})
+
+
+def _refuse_directory_comparator_mix(left: Path, right: Path) -> None:
+    """Compare recorded provenance before producing a stability report."""
+
+    def prompt(directory: Path) -> str:
+        meta_path = directory / META_FILENAME
+        meta = load_json(meta_path) if meta_path.exists() else {}
+        return recorded_comparator_prompt(meta)
+
+    refuse_comparator_mix(
+        prompt(left), prompt(right), side_a=str(left), side_b=str(right)
+    )
 
 
 def _refuse_unreadable_notice(row: Dict[str, Any]) -> None:
@@ -2857,6 +3041,8 @@ def reverify(
     Nothing is written before every check passes, and what is written lands
     in one go: the destination appears whole or not at all.
     """
+    if compare_with is not None:
+        _refuse_directory_comparator_mix(out_dir, compare_with)
     if destination.exists():
         raise SystemExit(f"{out_dir}: the destination already exists: {destination}")
     if destination.resolve().is_relative_to(out_dir.resolve()):
@@ -3179,6 +3365,7 @@ def _write_stability(
     other_dir: Path,
     panel: Optional[Sequence[str]],
 ) -> None:
+    _refuse_directory_comparator_mix(out_dir, other_dir)
     for name, content in stability_outputs(
         out_dir.name, rows, other_dir.name, load_rows(other_dir, panel)
     ).items():
@@ -3437,13 +3624,28 @@ def build_consensus(
     # exit, not a partial agreement presented as one.
     pass_records: List[Optional[Any]] = []
     pass_rules: List[Optional[Any]] = []
+    pass_prompts: List[str] = []
     for pass_dir in pass_dirs:
         pass_meta_path = pass_dir / META_FILENAME
         pass_meta = load_json(pass_meta_path) if pass_meta_path.exists() else {}
         pass_records.append(pass_meta.get("pipeline_run"))
         pass_rules.append(pass_meta.get("reverified_rule"))
+        pass_prompts.append(recorded_comparator_prompt(pass_meta))
     if len({json.dumps(rule, sort_keys=True) for rule in pass_rules}) != 1:
         raise SystemExit("the consensus mixes re-verification rules")
+    # #4026 — the passes judged against ONE zero-shot prompt, or the consensus
+    # is no reading: its META carries the first pass's comparator, so passes
+    # judged against another would read as that one. `unstamped` and
+    # `generic` are one comparator here too (passes re-run after the stamp
+    # beside passes stored before it).
+    if not all(same_comparator(name, pass_prompts[0]) for name in pass_prompts):
+        mixed = ", ".join(
+            f"{path.name}: `{name}`" for path, name in zip(pass_dirs, pass_prompts)
+        )
+        raise SystemExit(
+            "the consensus mixes passes judged against different zero-shot "
+            f"prompts (#4026) — {mixed}"
+        )
     # #3543 item 2 — the refusal reads the PRESENCE of records, whichever
     # pass carries them: the old ``pass_records[0] is not None`` gate stayed
     # silent when the FIRST pass lacked the record and a later one had it,
@@ -3631,11 +3833,100 @@ def _atomic_text(path: Path, text: str) -> None:
     os.replace(temporary, path)
 
 
+def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:
+    """Fingerprint exact journal bytes; an absent journal represents no entries."""
+    data = path.read_bytes() if path.is_file() else b""
+    if data and not data.endswith(b"\n"):
+        raise ValueError("attempt journal has an incomplete line")
+    return {"sha256": hashlib.sha256(data).hexdigest(), "lines": data.count(b"\n")}
+
+
+#: #4055 — a longer requested wait stops the pass instead of sleeping.
+MAX_RATE_LIMIT_WAIT_SECONDS = 120
+
+
+def _retry_delay(value: Any, fallback: float) -> float:
+    """Honor a valid Retry-After (seconds or HTTP date), else use backoff."""
+    try:
+        delay = float(value)
+    except (TypeError, ValueError):
+        try:
+            date = parsedate_to_datetime(str(value))
+            if date.tzinfo is None:
+                return fallback
+            delay = max(0.0, date.timestamp() - time.time())
+        except (TypeError, ValueError, OverflowError):
+            return fallback
+    return delay if math.isfinite(delay) and delay >= 0 else fallback
+
+
+def _append_judge_attempt(
+    path: Path,
+    document_id: str,
+    invocation_id: str,
+    identity: Dict[str, Any],
+    requested_model: str,
+    record: Dict[str, Any],
+    elapsed: float,
+    failover: Dict[str, Any],
+    wait_seconds: Optional[float] = None,
+) -> str:
+    """Append one observed return without recording prompt or answer text."""
+    attempt_id = uuid.uuid4().hex
+    status = record.get("status_code")
+    error = str(record.get("error_body_head") or "").lower()
+    if status == 429 and "usage limit reached" in error:
+        kind = "usage_limit_429"
+    elif status == 429 and "rate limit reached for requests" in error:
+        kind = "request_rate_limit_429"
+    elif "1302" in error:
+        kind = "1302"
+    elif failover.get("refused"):
+        kind = (
+            "strict_refusal"
+            if failover.get("refused_kind") == "strict"
+            else "failover_refusal"
+        )
+    elif is_empty_length_stop(record):
+        kind = "empty_length_stop"
+    elif status == 0:
+        kind = "network"
+    elif status != 200:
+        kind = "http_error"
+    else:
+        kind = None
+    entry = {
+        "attempt_id": attempt_id,
+        "invocation_id": invocation_id,
+        "document_id": document_id,
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "requested_model": requested_model,
+        "answered_model": record.get("answered_model"),
+        "failover_models": list(failover.get("models") or []),
+        "status_code": status,
+        "error_kind": kind,
+        "refusal_kind": (
+            failover.get("refused_kind") if failover.get("refused") else None
+        ),
+        "elapsed_seconds": round(elapsed, 3),
+        "wait_seconds": wait_seconds,
+        "prompt_tokens": record.get("prompt_tokens"),
+        "completion_tokens": record.get("completion_tokens"),
+        "resume_identity": identity,
+    }
+    with path.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    return attempt_id
+
+
 async def run(
     argv: Optional[List[str]] = None,
     judge_call: Callable[..., Any] = call_judge,
     document_loader: Optional[Callable[[Sequence[str]], Dict[str, str]]] = None,
     judge_batch_call: Callable[..., Any] = call_judge_batch,
+    sleep: Callable[..., Any] = asyncio.sleep,
 ) -> int:
     parser = argparse.ArgumentParser(description="#3375 blind judge — v1 panel")
     parser.add_argument(
@@ -3705,6 +3996,11 @@ async def run(
         "is refused, with or without a failover notice, across families and "
         "within one; the pass then exits 2 and is replayed. Without it, a "
         "third family is counted and flagged (#3852)",
+    )
+    parser.add_argument(
+        "--judge-serial",
+        action="store_true",
+        help="Retry request-rate limits for serial judges (#4055).",
     )
     parser.add_argument(
         "--judge-stream",
@@ -3806,6 +4102,11 @@ async def run(
             f"{' and '.join(modes)} are different reads of the same rows: pick one"
         )
     if args.rerender or args.consensus or args.reverify:
+        if args.compare_with is not None:
+            # A consensus inherits its first pass's provenance, not any stale
+            # metadata already present in its destination.
+            source = args.consensus[0] if args.consensus else args.out_dir
+            _refuse_directory_comparator_mix(source, args.compare_with)
         if args.reverify:
             # #3968 — the citation rule changed, so every stored answer is
             # re-verified from the three texts it was judged on. Free: no
@@ -3874,6 +4175,13 @@ async def run(
     pipeline_model, run_head = resolve_run_pricing(
         args.signatures_dir, args.zeroshot_dir
     )
+    # #4026 — the ONE prompt the panel's zero-shot answers were produced
+    # under, read from the arm's stamp BEFORE any call: a directory mixing
+    # two prompts is refused here (two comparators in one table would read
+    # as one), and the name is then written in every row, the META and the
+    # table, so a reading built on one directory never reads as built on
+    # the other.
+    comparator = zeroshot_prompt_reading(args.zeroshot_dir, panel)
     # #3816 — the guard also reads the model the ARM ran on, not only the
     # zero-shot it is compared with: an arm of the judge's family passes the
     # zero-shot comparison whenever the zero-shot is a third family, and the
@@ -3947,6 +4255,10 @@ async def run(
                 "zeroshot_text": zeroshot.get("answer") or "",
                 "document_text": document_texts[doc_id],
                 "zeroshot": zeroshot,
+                # #4026 — the stamp of THIS document's zero-shot answer; it
+                # rides in the row (the directory is uniform: refused above
+                # when it is not).
+                "zeroshot_prompt": zeroshot_record_prompt(zeroshot),
                 "costs": arm_costs(signature, zeroshot, pipeline_model),
                 # #3458 — the judge reads the arm's health itself, per
                 # document, from the same state dump the fiche reads; the
@@ -4029,6 +4341,7 @@ async def run(
         },
     }
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    invocation_id = uuid.uuid4().hex
     invocation = {
         "started_at": started_at,
         "command": shlex.join(
@@ -4094,6 +4407,15 @@ async def run(
             flush=True,
         )
         print(f"judge output budget: {args.judge_max_tokens} tokens", flush=True)
+        print(
+            f"zero-shot prompt: {comparator['name']}"
+            + (
+                f" (sha256 {comparator['sha256'][:12]})"
+                if comparator["sha256"]
+                else " (the answers carry no stamp: produced before #4026)"
+            ),
+            flush=True,
+        )
         print(f"candidate documents: {len(documents)}", flush=True)
         for doc in documents:
             doc_id = doc["opaque_id"]
@@ -4208,6 +4530,9 @@ async def run(
         "temperature": args.judge_temperature,
         "max_tokens": args.judge_max_tokens,
         "stream": bool(args.judge_stream),
+        # claudish #1839 — a strict judge refuses any substitute, so it asks
+        # the hub for none. Derived from ``strict``, already in the identity.
+        "no_failover": bool(args.strict_judge),
     }
     if args.judge_stream and (batch_route or endpoint["family"] == "anthropic"):
         # #3942 — the stream reader folds the OpenAI-compatible wire only.
@@ -4226,9 +4551,114 @@ async def run(
         # and the gates stay the synchronous ones.
         endpoint["route"] = "anthropic-batch"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    # A non-resume invocation may not certify an existing, possibly interrupted
+    # or pre-ledger history merely by replacing its rows and metadata.
+    prior_output = any(args.out_dir.iterdir())
+    ledger_path = args.out_dir / "attempts.jsonl"
+    try:
+        _attempt_journal_fingerprint(ledger_path)
+    except ValueError as exc:
+        raise SystemExit(
+            "refused: incomplete attempt journal; preserve the pass directory "
+            "and investigate before retrying"
+        ) from exc
     meta_path = args.out_dir / META_FILENAME
     # Invalidate any previous finalization before changing any row.
     _atomic_text(meta_path, json.dumps({"resume_identity": identity}, indent=1))
+
+    # A pending marker makes an interruption between send and append visible.
+    # A pre-ledger resume or a batch route cannot prove its complete history.
+    ledger_state_path = args.out_dir / "attempts-state.json"
+    ledger_complete = not args.resume and not batch_route and not prior_output
+    if args.resume and ledger_state_path.is_file():
+        try:
+            old_state = load_json(ledger_state_path)
+            ledger_complete = (
+                bool(old_state.get("complete"))
+                and not old_state.get("pending")
+                and old_state.get("journal")
+                == _attempt_journal_fingerprint(ledger_path)
+                and not batch_route
+            )
+        except (OSError, ValueError, AttributeError):
+            ledger_complete = False
+
+    def ledger_state(pending: bool) -> None:
+        _atomic_text(
+            ledger_state_path,
+            json.dumps(
+                {
+                    "complete": ledger_complete,
+                    "pending": pending,
+                    "journal": _attempt_journal_fingerprint(ledger_path),
+                }
+            ),
+        )
+
+    # Persist a failed validation even when every final row is reused.
+    ledger_state(False)
+
+    rate_limit_exhausted = False
+
+    async def recorded_call(doc_id: str) -> Tuple[Dict[str, Any], str, float]:
+        nonlocal rate_limit_exhausted
+        refusals = 0
+        while True:
+            ledger_state(True)
+            start = time.time()
+            try:
+                result = await judge_call(endpoint, prompts[doc_id], args.timeout)
+            except Exception as exc:
+                result = {"status_code": 0, "error_body_head": repr(exc)}
+            duration = time.time() - start
+            error = str(result.get("error_body_head") or "").lower()
+            rate_limit = (
+                args.judge_serial
+                and result.get("status_code") == 429
+                and "usage limit reached" not in error
+                and "rate limit reached for requests" in error
+            )
+            if rate_limit:
+                refusals += 1
+                if refusals == 4:
+                    rate_limit_exhausted = True
+            wait = (
+                _retry_delay(result.get("retry_after"), float(5 * 2 ** (refusals - 1)))
+                if rate_limit and refusals < 4
+                else None
+            )
+            decision = judge_failover.assess(
+                result,
+                pipeline_model,
+                arm_models=arm_models,
+                strict_model=args.judge_model if args.strict_judge else None,
+            )
+            attempt = _append_judge_attempt(
+                args.out_dir / "attempts.jsonl",
+                doc_id,
+                invocation_id,
+                identity,
+                args.judge_model,
+                result,
+                duration,
+                decision,
+                wait,
+            )
+            ledger_state(False)
+            if wait is None:
+                return result, attempt, duration
+            if wait > MAX_RATE_LIMIT_WAIT_SECONDS:
+                rate_limit_exhausted = True
+                print(
+                    f"[{doc_id}] request-rate refusal {refusals}: requested {wait:.1f}s exceeds {MAX_RATE_LIMIT_WAIT_SECONDS}s; stopping",
+                    flush=True,
+                )
+                return result, attempt, duration
+            print(
+                f"[{doc_id}] request-rate refusal {refusals}: waiting {wait:.1f}s",
+                flush=True,
+            )
+            await sleep(wait)
 
     # #3497 — the whole panel through ONE batch when the flag is set: one
     # submit (or a resume via --batch-id), one waiter, one retrieval; every
@@ -4261,7 +4691,7 @@ async def run(
         if previous is not None and not any(unjudged_documents([previous])):
             rows.append(previous)
             continue
-        if quota_exhausted:
+        if quota_exhausted or rate_limit_exhausted:
             if previous is not None:
                 rows.append(previous)
             continue
@@ -4273,10 +4703,7 @@ async def run(
             }
         empty_length_retry: Optional[Dict[str, Any]] = None
         if batch_records is None:
-            try:
-                record = await judge_call(endpoint, prompts[doc_id], args.timeout)
-            except Exception as exc:  # network-level: named, never silent
-                record = {"status_code": 0, "error_body_head": repr(exc)}
+            record, attempt_id, _ = await recorded_call(doc_id)
             if is_empty_length_stop(record):
                 # #3887 (c24) — an empty answer stopped as a cut is retried
                 # once, and the first attempt rides in the row. The batch
@@ -4296,10 +4723,7 @@ async def run(
                     flush=True,
                 )
                 t0 = time.time()
-                try:
-                    record = await judge_call(endpoint, prompts[doc_id], args.timeout)
-                except Exception as exc:  # network-level: named, never silent
-                    record = {"status_code": 0, "error_body_head": repr(exc)}
+                record, attempt_id, _ = await recorded_call(doc_id)
         elapsed = (
             batch_elapsed if batch_records is not None else round(time.time() - t0, 1)
         )
@@ -4312,6 +4736,9 @@ async def run(
             record.get("answer") or "",
         )
         row["costs"] = doc["costs"]
+        # #4026 — the comparator this row was judged against, on the row: a
+        # reader of one record sees which brief the zero-shot was given.
+        row["zeroshot_prompt"] = dict(doc["zeroshot_prompt"])
         # #3458 — the arm's health rides in the record: a degraded doc's
         # state is never read as a pipeline loss/win without this flag.
         row["pipeline_degraded"] = doc["health"]["pipeline_degraded"]
@@ -4349,6 +4776,8 @@ async def run(
             arm_models=arm_models,
             strict_model=args.judge_model if args.strict_judge else None,
         )
+        if batch_records is None:
+            row["attempt_id"] = attempt_id
         row["failover_notice"] = record.get("failover_notice")
         row["failover_notice_problem"] = record.get("failover_notice_problem")
         row["failover_models"] = list(failover["models"])
@@ -4450,6 +4879,14 @@ async def run(
         # the prompt carried it. Its own record, apart from ``pipeline_run``,
         # which the consensus compares whole.
         "zeroshot_input": zeroshot_input_record(documents, args.zeroshot_dir),
+        # #4026 — WHICH prompt the zero-shot answers were given, as the arm
+        # stamped them. ``unstamped`` for answers produced before the stamp
+        # existed (judged against the generic prompt, the only one there
+        # was) — recorded as read, never rewritten.
+        ZEROSHOT_PROMPT_KEY: {
+            "name": comparator["name"],
+            "sha256": comparator["sha256"],
+        },
         "judge_host": endpoint.get("host"),
         "judge_route": endpoint.get("route"),
         # Replayable as typed (#2353): the panel selectors ride in the
@@ -4476,6 +4913,7 @@ async def run(
             + (" --allow-degraded-arm" if args.allow_degraded_arm else "")
             + (" --strict-judge" if args.strict_judge else "")
             + (" --judge-stream" if args.judge_stream else "")
+            + (" --judge-serial" if args.judge_serial else "")
             # #3497 — the recorded line re-runs the SAME route: the batch
             # flag and a non-default budget ride in the command; a resumed
             # run re-runs as a resume of the same batch.
@@ -4502,8 +4940,9 @@ async def run(
         str(doc["opaque_id"]) for doc in documents if doc["opaque_id"] not in present
     ]
     if missing:
+        reason = "request-rate refusals" if rate_limit_exhausted else "quota exhaustion"
         table += "\n## Documents not called\n\n" + "".join(
-            f"- {doc_id}: not called after quota exhaustion\n" for doc_id in missing
+            f"- {doc_id}: not called after {reason}\n" for doc_id in missing
         )
     _atomic_text(args.out_dir / "TABLE.md", table)
     meta["finalized"] = True

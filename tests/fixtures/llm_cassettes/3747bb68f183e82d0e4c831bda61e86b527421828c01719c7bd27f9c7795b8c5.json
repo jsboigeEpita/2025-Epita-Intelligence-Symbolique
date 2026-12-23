@@ -1,0 +1,36 @@
+{
+  "key": "3747bb68f183e82d0e4c831bda61e86b527421828c01719c7bd27f9c7795b8c5",
+  "value": {
+    "id": "msg_011Ci3oTDA7HNCpJZ9AgNM4J",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La réforme des retraites est nécessaire, car tous les pays européens l'ont déjà faite et le système s'effondrera dans cinq ans si l'on n'agit pas maintenant.\", \"main_thesis\": \"Les arguments avancés pour justifier la réforme des retraites (comparaison avec les autres pays européens et appel à la peur) sont fallacieux, car ils ne tiennent pas compte des différences structurelles entre les systèmes de retraite.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350950,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 435,
+      "prompt_tokens": 539,
+      "total_tokens": 974,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

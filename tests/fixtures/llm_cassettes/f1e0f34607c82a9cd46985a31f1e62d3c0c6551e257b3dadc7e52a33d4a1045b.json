@@ -1,0 +1,36 @@
+{
+  "key": "f1e0f34607c82a9cd46985a31f1e62d3c0c6551e257b3dadc7e52a33d4a1045b",
+  "value": {
+    "id": "msg_011Ci3pU5QRdijQPFDCT7NZt",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La peine de mort sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse.\\n2. Le risque d'erreur judiciaire (condamnation d'innocents), soulevé par les opposants, est considérablement réduit par les avancées de la preuve ADN.\\n3. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351750,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 415,
+      "total_tokens": 909,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

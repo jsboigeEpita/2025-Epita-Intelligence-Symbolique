@@ -1,0 +1,36 @@
+{
+  "key": "aa5eeb9cbe51c3044f7f7cdbd6878f155daaf9f3b50abccd4ac7b7f33c40f867",
+  "value": {
+    "id": "msg_011Ci3pSUzhXo2yeADP3wWvP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort prévient (dissuade) les crimes les plus graves, comme le meurtre de masse. Digression localisée : une phrase sur les erreurs judiciaires et la réduction de ce risque grâce à l'ADN, qui traite de la fiabilité du système judiciaire et non de l'effet dissuasif. Cette digression est unique et isolée ; l'argumentation reste centrée sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 393,
+      "prompt_tokens": 458,
+      "total_tokens": 851,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

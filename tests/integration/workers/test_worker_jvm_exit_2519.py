@@ -1,15 +1,11 @@
 # -*- coding: utf-8 -*-
 """#2519: a process whose main thread never calls Java exits.
 
-Originally fixed by attaching the exiting thread to the JVM so that jpype's
-``_JTerminate`` could run. Since #2894 ``initialize_jvm`` keeps that native
-shutdown armed and pins its form (``jpype.config.destroy_jvm = False``, the
-measured non-blocking one), so the hook runs at exit and returns; before
-that, #2866 had disabled it outright (``onexit = False``) and the JVM died
-with the process. The guards stay because they witness the guarantee itself,
-not the mechanism: a process that started the JVM and never called Java from
-its main thread still exits — the xdist controller, a pytest session that
-runs no test, a script that uses Java from other threads only.
+Since #4084 the JVM starts in the calling thread; a temporary thread that
+starts it detaches before ending. Native JVM destruction is no longer disabled.
+These guards witness the exit guarantee rather than a particular shutdown
+mechanism: a process that starts the JVM from either the main thread or another
+thread still exits, including when its main thread never calls Java.
 
 Each case runs in its own interpreter: the hang is at interpreter exit, which
 the test process cannot reach for itself.

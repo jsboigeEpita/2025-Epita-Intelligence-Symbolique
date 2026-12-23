@@ -1,0 +1,36 @@
+{
+  "key": "3b58c046a349bc8d8dc875213b4018d257b7906812b374df6677312d2548cf2b",
+  "value": {
+    "id": "msg_011Ci3pZ22v7D7BhFiEAYYQ6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La crise climatique est minimisée : son ampleur ou le rôle des activités humaines seraient surestimés, cette position s'appuyant sur des données sélectives.\", \"main_thesis\": \"La transition énergétique est non seulement nécessaire, mais aussi économiquement avantageuse à long terme.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351817,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 553,
+      "prompt_tokens": 506,
+      "total_tokens": 1059,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

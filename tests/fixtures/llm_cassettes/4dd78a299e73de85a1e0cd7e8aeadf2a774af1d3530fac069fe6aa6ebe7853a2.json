@@ -1,0 +1,36 @@
+{
+  "key": "4dd78a299e73de85a1e0cd7e8aeadf2a774af1d3530fac069fe6aa6ebe7853a2",
+  "value": {
+    "id": "msg_011Ci3pSDmAfNwxpdaZPAkch",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le pronom « Elle » renvoie implicitement à la peine capitale, sujet de tout l'argument (condamnation d'innocents, criminels irrécupérables, dissuasion), et « Position opposée » ne peut pas être la dissuasion, donc le lecteur peut inférer l'antécédent à partir du contexte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351725,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 617,
+      "prompt_tokens": 617,
+      "total_tokens": 1234,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

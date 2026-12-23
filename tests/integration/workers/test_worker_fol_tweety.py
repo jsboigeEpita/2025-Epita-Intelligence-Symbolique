@@ -995,8 +995,9 @@ async def fol_agent_with_kernel(jvm_session):
     les ``requires_api`` du module gardent leur skip keyless (conftest.py
     évalue la clé à chaque setup) et pour qu'un test qui appellerait vraiment
     l'API échoue bruyamment (401) au lieu de se cacher derrière un défaut de
-    configuration. Absence réelle seulement : une OPENAI_API_KEY vide doit
-    continuer à lever (#2281, empty != absent), et une config OpenRouter
+    configuration. Une clé absente ou explicitement vide utilise cette clé
+    de construction uniquement dans la fixture ; la validation de production
+    des clés vides (#2281) reste inchangée. Une config OpenRouter complète
     n'est pas touchée.
     """
     logger.info(f"--- DEBUT FIXTURE 'fol_agent_with_kernel' ---")
@@ -1006,7 +1007,7 @@ async def fol_agent_with_kernel(jvm_session):
     config = UnifiedConfig()
     with pytest.MonkeyPatch.context() as mp:
         _no_key_at_all = (
-            "OPENAI_API_KEY" not in os.environ
+            not os.getenv("OPENAI_API_KEY")
             and not (
                 os.getenv("OPENROUTER_API_KEY") and os.getenv("OPENROUTER_BASE_URL")
             )

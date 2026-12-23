@@ -1,0 +1,36 @@
+{
+  "key": "26a7e66da54267ba15a014237f7ad2c208bff39013da145a0fa1e64e6bddac35",
+  "value": {
+    "id": "msg_011Ci3pTA5gTnciHyc7B89MT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"pas_de_refutation\", \"reasoning\": \"L'argument concède explicitement l'irréversibilité et le risque d'erreur fatale, qui sont le cœur de la position adverse, et ses contre-arguments (criminels irrécupérables, coût des procédures) ne réfutent pas ces prémisses.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351738,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 669,
+      "prompt_tokens": 593,
+      "total_tokens": 1262,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

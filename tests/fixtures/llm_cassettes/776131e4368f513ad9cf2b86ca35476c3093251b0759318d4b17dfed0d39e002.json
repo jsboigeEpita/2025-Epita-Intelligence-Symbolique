@@ -1,0 +1,36 @@
+{
+  "key": "776131e4368f513ad9cf2b86ca35476c3093251b0759318d4b17dfed0d39e002",
+  "value": {
+    "id": "msg_011Ci3p3byzn3YYTKWBcdDPR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'option A (tournoi inter-villes avec buffet et prix pour 2000 euros) est justifiée, car elle augmentera la visibilité du club et recrutera de nouveaux membres.\", \"digressions\": \"Option B : investir les 2000 euros en matériel pédagogique (échiquiers neufs, horloges, supports de cours), car les échiquiers actuels sont usés. Cette proposition alternative ne soutient pas la thèse de l'option A. La mention « Trois options divergentes s'affrontent » annonce une troisième option qui n'est jamais présentée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351417,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 566,
+      "prompt_tokens": 486,
+      "total_tokens": 1052,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,4 +1,4 @@
-"""#3544 — the bipolar articulation sentence names TEXT and the player, not bare ids.
+"""#3544 — the bipolar multi-dependent sentence names TEXT and the player, not bare ids.
 
 The planted op-ed (issue ask 1): six units on a town's bridge budget. The
 aside — « the last inspection report is a year old and found no fault » — is
@@ -73,7 +73,7 @@ GROUNDED_PLAYER = {
     "basis": "text",
 }
 # Quotes claim A (arg_3, offset 700) — the claim ONLY the aside supports: the
-# case rests on the articulation point through its dependent.
+# case rests on the multi-dependent passage through its dependent.
 DEPENDENT_PLAYER = {
     "name": "la maire Sol",
     "role": "élue locale",
@@ -122,7 +122,7 @@ def _bipolar_statement(state: types.SimpleNamespace) -> str:
     return ""
 
 
-class TestArticulationText:
+class TestMultiDependentText:
     def test_the_statement_names_the_texts_not_the_ids(self):
         statement = _bipolar_statement(_state(players=[GROUNDED_PLAYER]))
         assert ASIDE in statement, statement
@@ -133,7 +133,8 @@ class TestArticulationText:
         statement = _bipolar_statement(
             _state(players=[DISTANT_PLAYER, GROUNDED_PLAYER])
         )
-        assert "la conseillère Ada" in statement, statement
+        assert ", dans le cas de la conseillère Ada" in statement, statement
+        assert "point d'articulation" not in statement, statement
         assert "Bolt" not in statement, statement
 
     def test_the_statement_names_the_player_whose_quote_carries_a_dependent(self):
@@ -142,25 +143,26 @@ class TestArticulationText:
         statement = _bipolar_statement(
             _state(players=[DISTANT_PLAYER, DEPENDENT_PLAYER])
         )
-        assert "la maire Sol" in statement, statement
+        assert ", dans le cas de la maire Sol" in statement, statement
+        assert "point d'articulation" not in statement, statement
         assert "Bolt" not in statement, statement
 
     def test_no_recorded_player_names_no_player(self):
         statement = _bipolar_statement(_state(players=[]))
         assert ASIDE in statement, statement
-        assert "dont le cas de" not in statement, statement
+        assert "dans le cas de" not in statement, statement
 
     def test_no_strategic_read_names_no_player(self):
         state = _state(players=[])
         delattr(state, "strategic_read")
         statement = _bipolar_statement(state)
         assert ASIDE in statement, statement
-        assert "dont le cas de" not in statement, statement
+        assert "dans le cas de" not in statement, statement
 
     def test_an_unlocated_player_is_not_named(self):
         unlocated = dict(GROUNDED_PLAYER, offset=None)
         statement = _bipolar_statement(_state(players=[unlocated]))
-        assert "dont le cas de" not in statement, statement
+        assert "dans le cas de" not in statement, statement
 
     def test_an_unrelated_anchor_is_not_the_players_ground(self):
         """#3556 minor: the marker reaches act III.
@@ -172,7 +174,7 @@ class TestArticulationText:
         """
         unrelated = dict(GROUNDED_PLAYER, anchor=ANCHOR_UNRELATED)
         statement = _bipolar_statement(_state(players=[unrelated]))
-        assert "dont le cas de" not in statement, statement
+        assert "dans le cas de" not in statement, statement
         assert ASIDE in statement, statement
 
     def test_an_unlabelled_dependent_falls_back_to_its_id(self):
@@ -186,7 +188,7 @@ class TestArticulationText:
     def test_an_unprovenanced_point_names_no_player(self):
         statement = _bipolar_statement(_state(players=[GROUNDED_PLAYER], provenance={}))
         assert ASIDE in statement, statement
-        assert "dont le cas de" not in statement, statement
+        assert "dans le cas de" not in statement, statement
 
 
 class TestCycleText:
@@ -195,7 +197,7 @@ class TestCycleText:
             players=[],
             cycles=[["arg_1", "arg_6"]],
         )
-        # Drop the articulation points so the cycle branch is the finding.
+        # Clear the recorded articulation points so the cycle branch is the finding.
         state.bipolar_results[0]["articulation_points"] = []
         statement = _bipolar_statement(state)
         assert RESERVES in statement, statement
@@ -216,10 +218,9 @@ class TestPromptHop:
         assert ASIDE in prompt
         assert "la conseillère Ada" in prompt
 
-    def test_the_act3_prompt_carries_the_figure(self):
-        # Positive control (the issue's ask): « point d'articulation » is in
-        # the assembled prompt on ``main`` too — this reproduces the measured
-        # reader hop (8/8 panel docs with points) and must STAY green.
+    def test_the_act3_prompt_carries_the_support_count(self):
+        # #4060: the reader is told what the lens recorded — the count and
+        # the dependent texts — and the old figure wording is gone.
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             build_act3_prompt,
         )
@@ -227,4 +228,6 @@ class TestPromptHop:
         prompt = build_act3_prompt(
             build_act3_evidence(_state(players=[GROUNDED_PLAYER]))
         )
-        assert "point d'articulation" in prompt
+        assert "2 arguments s'appuient sur ce passage" in prompt
+        assert ", dans le cas de la conseillère Ada" in prompt
+        assert "point d'articulation" not in prompt

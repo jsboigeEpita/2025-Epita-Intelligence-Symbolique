@@ -27,6 +27,10 @@ NAME_REWORDED = "Archivistes et greffiers municipaux"
 #: space and a line break.
 TEXT_SPACED = "Le comité  des\nusagers a publié son avis. Le préfet l'a commenté."
 
+#: The c26 shape, invented: the reply's name is a given name and a surname;
+#: the document carries the surname alone.
+TEXT_SURNAME = "Brennot a demandé le retrait du texte avant la fin du mois."
+
 
 def _write_state(directory, doc, raw_text, players):
     payload = {
@@ -67,6 +71,31 @@ class TestTheInstrumentFollowsTheProducer:
 
         assert summary["causes"]["whitespace"] == 1
         assert summary["flips_up"][0]["offset_after"] == TEXT_SPACED.find("comité")
+
+    def test_a_surname_naming_flips_with_its_cause(self, tmp_path):
+        players = [{"name": "Camille Brennot", "role": "élue municipale"}]
+        summary, rows_by_doc = replay.measure(
+            _states_dir(tmp_path, players, TEXT_SURNAME)
+        )
+
+        assert summary["causes"]["surname"] == 1
+        assert summary["flips_up"][0]["offset_after"] == TEXT_SURNAME.find("Brennot")
+        assert rows_by_doc["alpha"][0]["named_after"] is True
+
+    def test_a_three_token_personal_name_flips_with_the_surname_cause(self, tmp_path):
+        """#3556 (c26, item 199) — the instrument follows the producer's
+        shape guard: a personal name of three tokens or more flips on the
+        same ``surname`` cause, and a descriptive label does not flip."""
+        players = [{"name": "Camille A. Brennot", "role": "élue municipale"}]
+        summary, rows_by_doc = replay.measure(
+            _states_dir(tmp_path, players, TEXT_SURNAME)
+        )
+
+        assert summary["causes"]["surname"] == 1
+        assert summary["flips_up"][0]["offset_after"] == TEXT_SURNAME.find("Brennot")
+        assert rows_by_doc["alpha"][0]["named_after"] is True
+        assert replay.cause_of("Camille A. Brennot", TEXT_SURNAME) == "surname"
+        assert replay.cause_of("Auditoire de Brennot", TEXT_SURNAME) == "none"
 
     def test_a_quoted_player_is_not_part_of_the_no_quote_population(self, tmp_path):
         players = [
@@ -174,3 +203,6 @@ class TestTheCauseNamesTheStep:
         assert replay.cause_of("Préfet", TEXT_SPACED) == "plain"
         assert replay.cause_of("", TEXT_REWORDED) == "no_name"
         assert replay.cause_of("Commission des finances", TEXT_REWORDED) == "none"
+        assert replay.cause_of("Camille Brennot", TEXT_SURNAME) == "surname"
+        # The step that finds the surname: an ordinary word is not one.
+        assert replay.cause_of("Camille Rivière", "Le texte suit la rivière.") == "none"

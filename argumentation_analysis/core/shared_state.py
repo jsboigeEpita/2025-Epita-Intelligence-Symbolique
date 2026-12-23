@@ -1021,6 +1021,7 @@ class RhetoricalAnalysisState:
         register_test: str = "",
         unreadable_fields: Optional[Dict[str, str]] = None,
         phase_index: Optional[int] = None,
+        widenet_occurrence_key: str = "",
     ) -> str:
         """Ajoute un sophisme identifié et retourne son ID.
 
@@ -1090,6 +1091,8 @@ class RhetoricalAnalysisState:
         self._refuse_field_name_as_content("add_fallacy", justification)
         fallacy_id = self._generate_id("fallacy", self.identified_fallacies)
         entry: Dict[str, Any] = {"type": fallacy_type, "justification": justification}
+        if widenet_occurrence_key:
+            entry["widenet_occurrence_key"] = widenet_occurrence_key
         if phase_index is not None:
             entry["phase_index"] = int(phase_index)
         if family:
@@ -1513,6 +1516,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.semantic_priority_spans: List[Tuple[int, int]] = []
         # Neural fallacy detection scores (2.3.2 CamemBERT)
         self.neural_fallacy_scores: List[Dict[str, Any]] = []
+        self.neural_finish_reason_events: List[Dict[str, Any]] = []
+        self.neural_finish_reason_counts: Dict[str, Any] = {}
+        self.neural_configured_model: Optional[str] = None
+        self.neural_phase_status: Optional[str] = None
         # Track A: Tweety handler results (#55-#62)
         self.ranking_results: List[Dict[str, Any]] = []
         self.aspic_results: List[Dict[str, Any]] = []
@@ -1625,6 +1632,16 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection seam reads this flag, never the environment mid-phase
         # (PR #3621 review).
         self.rests_on_armed: bool = False
+        # #4066 — the wide-net occurrence arm THIS run ran: ``per_quote`` when
+        # the arm ran, ``""`` otherwise (the arm flags' empty default, #3511
+        # and #3903). Pipeline setup writes it
+        # (``_resolve_widenet_occurrences``); an empty value fills no state
+        # census and no construction baseline, so a control run's snapshot
+        # keeps every byte it had before the arm existed.
+        self.widenet_occurrences_armed: str = ""
+        # #4093 — the arm this run was SET to for its whole-text units:
+        # ``blocks``, or ``""`` for the control. Same contract as the line above.
+        self.unit_cut_armed: str = ""
         # #3903 — the arm of the formal lenses' shared priority set THIS run
         # ran (the units the speaker's own sophismes target). Resolved once
         # at pipeline setup (``_resolve_formal_priority``, unified_pipeline)
@@ -1632,6 +1649,27 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # selection. The three formal selection sites read this field, never
         # the environment mid-phase.
         self.formal_priority_armed: str = ""
+        # #4079 — the arm that hands Acts II and III the central claims stated
+        # by the speaker's flagged passages. Resolved once at pipeline setup
+        # and read here by the act evidence builders, never from the environment.
+        # ``""`` is the control, as for the arms above.
+        self.carrying_fallacies_armed: str = ""
+        # #4081 — the budgeted sites' central-claims priority THIS run ran
+        # (``""`` = today's stratified selection, byte-identical). Resolved
+        # once at pipeline setup (``_resolve_budget_priority``,
+        # unified_pipeline) and recorded here so a reader — and the live act
+        # replay — can tell the arms apart. The selection seam reads this
+        # field, never the environment mid-phase; setup refuses a run that
+        # also arms ``formal_priority_armed``.
+        self.budget_priority_armed: str = ""
+        # #3748 — the arm that confronts the personas' blind spots with the
+        # whole document before Act III prints them. Resolved once at pipeline
+        # setup (``_resolve_blind_spot_check``); ``""`` is the control.
+        self.blind_spot_check_armed: str = ""
+        # #3748 — what that check found: ``status`` per persona and one entry
+        # per thing a persona said was left out. Written by Act III's invoker
+        # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
+        self.blind_spot_checks: Dict[str, Any] = {}
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -1693,9 +1731,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # own passages (defining_moves slots) translated into a propositional
         # theory, decided by the wired reasoner. ``status`` is tri-state:
         # ``inconsistent`` = the solver implicated two positioned passages
-        # (``findings`` carries both quotes and offsets), ``checked`` = no
-        # inconsistency established, ``undecided``/``unreachable`` = the
-        # named absence (#1941), never a fabricated verdict. Consumed by the
+        # (``findings`` carries both quotes and offsets), ``checked`` = every
+        # candidate pair decided and none contradicts (the note says NOTHING
+        # to the writer, #4062), ``undecided``/``unreachable`` = the named
+        # absence (#1941), never a fabricated verdict. Consumed by the
         # Act II/III evidence builders, which render the pair or the absence.
         self.cross_passage_consistency: Dict[str, Any] = {
             "status": "unreachable",
@@ -2256,6 +2295,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         argument_ids_absent_reason: Optional[str] = None,
         population_total: Optional[int] = None,
         dropped_unresolved: Optional[int] = None,
+        dung_counts: Optional[Dict[str, Any]] = None,
+        weighted_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add a Dung argumentation framework.
 
@@ -2288,6 +2329,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["population_total"] = population_total
         if dropped_unresolved is not None:
             entry["dropped_unresolved"] = dropped_unresolved
+        # #4059 — additive translator counts (prompt frame + relation check);
+        # stored only when set (honest absence; counts only, never text).
+        if dung_counts is not None:
+            entry["dung_counts"] = dict(dung_counts)
+        if weighted_counts is not None:
+            entry["weighted_counts"] = dict(weighted_counts)
         self.dung_frameworks[df_id] = entry
         state_logger.info(
             f"Dung framework added: {df_id} ({len(arguments)} args, {len(attacks)} attacks)"
@@ -2674,6 +2721,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         aspic_undercut_total: Optional[int] = None,
         aspic_undercut_decisions: Optional[List[Dict[str, Any]]] = None,
         aspic_undercut_reasons: Optional[List[str]] = None,
+        aspic_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add an ASPIC+ analysis result.
 
@@ -2728,6 +2776,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["aspic_undercut_decisions"] = aspic_undercut_decisions
         if aspic_undercut_reasons is not None:
             entry["aspic_undercut_reasons"] = aspic_undercut_reasons
+        # #4059 — additive translator counts (prompt frame + relation check);
+        # stored only when set (honest absence; counts only, never text).
+        if aspic_counts is not None:
+            entry["aspic_counts"] = dict(aspic_counts)
         self.aspic_results.append(entry)
         state_logger.info(f"ASPIC+ result added: {as_id} (reasoner: {reasoner_type})")
         return as_id
@@ -2892,6 +2944,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         argument_ids_absent_reason: Optional[str] = None,
         population_total: Optional[int] = None,
         dropped_unresolved: Optional[int] = None,
+        supports_counts: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add a bipolar argumentation framework result.
 
@@ -2908,6 +2961,13 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         travels in ``argument_labels`` (``{node: label}``) — same contract as
         ``add_dung_framework`` (#3009). Optional fields are stored only when
         set (honest absence).
+
+        #4054 — ``supports_counts`` is the translator's per-passage
+        denominator (asked / examined / with support / not examined, dropped
+        edges per reason). Strictly additive: stored only when set, so an
+        older entry — or a run whose supports came from the caller — carries
+        no such key, and a reader that predates it is untouched. Counts and
+        short closed-vocabulary labels only, never document text.
         """
         bp_id = self._generate_id("bipolar", self.bipolar_results)
         entry: Dict[str, Any] = {
@@ -2926,6 +2986,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["population_total"] = population_total
         if dropped_unresolved is not None:
             entry["dropped_unresolved"] = dropped_unresolved
+        if supports_counts is not None:
+            entry["supports_counts"] = supports_counts
         self.bipolar_results.append(entry)
         state_logger.info(f"Bipolar result added: {bp_id} (type: {framework_type})")
         return bp_id
@@ -3475,9 +3537,43 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # the same reason as the phases left out: an arm that is
                     # not named is indistinguishable from the control.
                     "rests_on_armed": bool(self.rests_on_armed),
+                    # #4066 — named when, and only when, the arm ran: a control
+                    # run's summary keeps every byte it had before the arm.
+                    **(
+                        {"widenet_occurrences_armed": self.widenet_occurrences_armed}
+                        if self.widenet_occurrences_armed
+                        else {}
+                    ),
+                    # #4093 — same rule for the unit-cut arm.
+                    **(
+                        {"unit_cut_armed": self.unit_cut_armed}
+                        if self.unit_cut_armed
+                        else {}
+                    ),
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
+                    # #4079 — same rule as the occurrence arm: named only when
+                    # the run was set to it.
+                    **(
+                        {"carrying_fallacies_armed": self.carrying_fallacies_armed}
+                        if self.carrying_fallacies_armed
+                        else {}
+                    ),
+                    # #4081 — same rule as the two arms above: named only when
+                    # the run was set to it, so a control run's summary keeps
+                    # every byte it had before the arm.
+                    **(
+                        {"budget_priority_armed": self.budget_priority_armed}
+                        if self.budget_priority_armed
+                        else {}
+                    ),
+                    # #3748 — same rule: named only when the run was set to it.
+                    **(
+                        {"blind_spot_check_armed": self.blind_spot_check_armed}
+                        if self.blind_spot_check_armed
+                        else {}
+                    ),
                 }
             )
         else:
@@ -3492,6 +3588,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "transcription_segments": self.transcription_segments,
                     "semantic_index_refs": self.semantic_index_refs,
                     "neural_fallacy_scores": self.neural_fallacy_scores,
+                    "neural_finish_reason_events": self.neural_finish_reason_events,
+                    "neural_finish_reason_counts": self.neural_finish_reason_counts,
+                    "neural_configured_model": self.neural_configured_model,
+                    "neural_phase_status": self.neural_phase_status,
                     "ranking_results": self.ranking_results,
                     "aspic_results": self.aspic_results,
                     "belief_revision_results": self.belief_revision_results,

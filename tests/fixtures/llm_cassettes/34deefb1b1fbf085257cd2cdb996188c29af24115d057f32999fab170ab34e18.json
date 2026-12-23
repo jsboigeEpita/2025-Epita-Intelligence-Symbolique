@@ -1,0 +1,36 @@
+{
+  "key": "34deefb1b1fbf085257cd2cdb996188c29af24115d057f32999fab170ab34e18",
+  "value": {
+    "id": "msg_011Ci3pVP17mgYqNi9ZAHh44",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux points distincts : (1) le coût des appels et procédures dépasse souvent celui d'un emprisonnement à vie (argument économique) ; (2) la peine de mort est irréversible, donc toute erreur judiciaire est fatale. Redondance localisée : l'argument économique est formulé deux fois, sans apport nouveau ni clarification, soit une seule idée répétée. La reprise est isolée et ne touche pas le point 2, d'où un score intermédiaire et non le minimum.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351768,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 781,
+      "prompt_tokens": 432,
+      "total_tokens": 1213,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

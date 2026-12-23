@@ -1,0 +1,36 @@
+{
+  "key": "e9e5880c1e19dbe0a8c987359678ec95d9b050406f3a998c4b90f0a93d958cef",
+  "value": {
+    "id": "msg_011Ci3oTCH2YRWcYTCZEDWUk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La réforme des retraites n'est pas nécessaire (position implicite : l'auteur conteste la thèse du Premier ministre et l'inférence fondée sur l'exemple des autres pays européens)\", \"main_thesis\": \"La réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350952,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 901,
+      "prompt_tokens": 479,
+      "total_tokens": 1380,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "key": "8ec2f9d1a9ff48e19eb1ff49d5a70ee4a5d58dbede0c61d0af4ea3d12c5f2693",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "function_calls": [
+        {
+          "id": "toolu_01UGjxqLKTBhnhuaL4mYYNrx",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"1360\", \"matches\": true, \"justification\": \"The unit imputes a moral defect (contempt for the common good) to everyone who favours a night closure, instead of answering their argument about rest at night. The claim is categorical (\\\"Les partisans ... m\\u00e9prisent\\\"), not modal or conditional, so the attribution of motive is the fallacy. The frame does not settle the matter: the preceding sentences set out the gardien's argument (night belongs to everyone's rest), and the unit ignores it. Its attack is on the opponents' character rather than on the argument. Move author: the unit is introduced by \\\"Il ajoute que\\\", a narrated speech of a participant in the debate, not the document's narrator, so the move is reported.\", \"move_author\": \"reported\", \"move_author_label\": \"l'un des partisans de la fontaine ouverte la nuit\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011Ci3okx7VHVerFAWjuGhTR",
+        "created": 1797351195,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5934,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1306,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

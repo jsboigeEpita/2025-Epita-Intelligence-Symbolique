@@ -1,0 +1,36 @@
+{
+  "key": "928ddd2d1d668e26a0dd9d0e96a4379393400233ea20d8ea9f44f6d7d54989f3",
+  "value": {
+    "id": "msg_011Ci3ot1oBnMTTzDfdH9W47",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Élargir le fonds de livres jeunesse est le besoin prioritaire, car le fonds actuel vieillit et les plus jeunes lecteurs sont les plus nombreux.\", \"digressions\": \"« Option B : créer un espace numérique avec des ordinateurs en libre accès, pour réduire la fracture numérique du quartier » présente une alternative concurrente qui ne soutient pas la thèse. « Trois usages sont en concurrence » annonce un troisième usage jamais décrit et ne sert pas l'argument.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351287,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 572,
+      "prompt_tokens": 498,
+      "total_tokens": 1070,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

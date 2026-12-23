@@ -184,17 +184,13 @@ class TestTheProducerCarriesTheField:
         assert strategist.blind_spot == ""
 
     async def test_the_answer_is_capped_at_the_named_bound(self):
-        from argumentation_analysis.agents.core.context.historian import (
-            BLIND_SPOT_CAP as HISTORIAN_CAP,
-        )
-        from argumentation_analysis.agents.core.context.strategist import (
-            BLIND_SPOT_CAP as STRATEGIST_CAP,
+        # #3748 — one bound and one cut for the two personas: they ride the
+        # same prompt, and the cut never falls inside a word.
+        from argumentation_analysis.agents.core.context.blind_spot_check import (
+            BLIND_SPOT_CAP,
         )
 
-        assert (
-            HISTORIAN_CAP == STRATEGIST_CAP
-        ), "one bound for the two personas — they ride the same prompt"
-        long_answer = "x" * (HISTORIAN_CAP + 50)
+        long_answer = "un mot " * BLIND_SPOT_CAP
         historian = await build_historical_context(
             _state(), _llm({"situation": "", "blind_spot": long_answer, "items": []})
         )
@@ -211,11 +207,14 @@ class TestTheProducerCarriesTheField:
             ),
         )
 
-        assert len(historian.blind_spot) == HISTORIAN_CAP, (
-            "the cap is applied at the producer: an uncapped sentence would "
-            "crowd the Acte III prompt it rides"
-        )
-        assert len(strategist.blind_spot) == STRATEGIST_CAP
+        for persona in (historian, strategist):
+            assert 0 < len(persona.blind_spot) <= BLIND_SPOT_CAP, (
+                "the cap is applied at the producer: an uncapped sentence would "
+                "crowd the Acte III prompt it rides"
+            )
+            whole = persona.blind_spot.removesuffix(" […]")
+            assert whole != persona.blind_spot, "a cut is marked"
+            assert set(whole.split()) == {"un", "mot"}
 
 
 # ============================================================================

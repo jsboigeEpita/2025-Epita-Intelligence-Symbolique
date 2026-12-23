@@ -1,0 +1,36 @@
+{
+  "key": "83887445af4827d5440cb80d4440d4b139199293d1fd57ab45c0f02fe8cbf4c7",
+  "value": {
+    "id": "msg_011Ci3pUHG4aztRurNsTufUX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse 1) les avancées en ADN réduisent considérablement le risque d'erreur judiciaire ; prémisse 2) la peine sert de dissuasion contre les crimes les plus graves (texte tronqué) ; conclusion : l'argument de l'erreur judiciaire ne suffit pas à rejeter la peine capitale. Verdict de structure : progression_logique. Les prémisses affaiblissent l'argument de l'erreur judiciaire et y ajoutent une justification dissuasive, ce qui permet d'en tirer la conclusion par une inférence réelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 650,
+      "prompt_tokens": 459,
+      "total_tokens": 1109,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

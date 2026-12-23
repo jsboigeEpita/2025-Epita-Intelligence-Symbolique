@@ -127,38 +127,29 @@ def synthetic_ledger(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
 
 
 def _state(**extra: Any) -> Dict[str, Any]:
-    """A minimal state: two units, and no lens but the ones a case adds."""
+    """A minimal state: three units, and no lens but the ones a case adds."""
     state: Dict[str, Any] = {
-        "identified_arguments": {"arg_1": "une affirmation", "arg_2": "une autre"},
+        "identified_arguments": {
+            "arg_1": "une affirmation",
+            "arg_2": "une autre",
+            "arg_3": "une troisième",
+        },
         "identified_fallacies": {},
     }
     state.update(extra)
     return state
 
 
-def _bipolar(node: str = "arg_1", dependent: str = "arg_2") -> Dict[str, Any]:
+def _bipolar(node: str = "arg_1") -> Dict[str, Any]:
+    """Two distinct dependents for ``node`` — the #4060 multi-support unit."""
     return {
         "bipolar_results": [
             {
                 "id": "b1",
-                "arguments": ["arg_1", "arg_2"],
-                "supports": [],
+                "arguments": ["arg_1", "arg_2", "arg_3"],
+                "supports": [[node, "arg_2"], [node, "arg_3"]],
                 "support_cycles": [],
-                "articulation_points": [{"node": node, "dependents": [dependent]}],
-            }
-        ]
-    }
-
-
-def _jtms(premise: str = "arg_1", falls: str = "arg_2") -> Dict[str, Any]:
-    return {
-        "jtms_counterfactual_withdrawals": [
-            {
-                "premise": "une prémisse",
-                "premise_unit_id": premise,
-                "text": "une phrase",
-                "falls": [{"name": "une conclusion", "unit_id": falls, "text": "x"}],
-                "rest_stands": True,
+                "articulation_points": [],
             }
         ]
     }
@@ -211,6 +202,13 @@ def _dung(target: str = "arg_1", attacker: str = "arg_2") -> Dict[str, Any]:
             }
         }
     }
+
+
+def test_undercut_is_attributed_to_the_report(lc: Any) -> None:
+    signals = lc._aspic_signals(_state(**_aspic()), {"arg_1", "arg_2", "arg_3"})
+    assert signals["arg_1"][0].detail == (
+        "une objection formulée par ce rapport attaque l'inférence qui part de ce passage"
+    )
 
 
 # --- the routes the ledger gives -------------------------------------------
@@ -304,22 +302,22 @@ def test_one_family_can_be_named(lc: Any) -> None:
 
 def test_three_lenses_on_one_passage_are_a_convergence(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
+    state = _state(**_bipolar(), **_fallacy(), **_aspic())
     found = lc.resolve_convergences(state, routes)
     assert [item.unit_id for item in found] == ["arg_1"]
-    assert set(found[0].lenses) == {"bipolar", "jtms", "aspic"}
+    assert set(found[0].lenses) == {"bipolar", "fallacy", "aspic"}
 
 
 def test_two_lenses_carry_no_convergence(lc: Any) -> None:
     """The control: two instruments agreeing is not a convergence."""
     routes = lc.credit_routes(LEDGER)
-    state = _state(**_bipolar(), **_jtms())
+    state = _state(**_bipolar(), **_fallacy())
     assert lc.resolve_convergences(state, routes) == []
 
 
 def test_a_coverage_lens_never_counts(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
+    state = _state(**_bipolar(), **_fallacy(), **_aspic())
     routes = dict(routes)
     routes["aspic"] = lc.LensRoute(
         lens="aspic",
@@ -340,13 +338,13 @@ def test_a_credited_lens_that_discriminates_nothing_never_counts(lc: Any) -> Non
         discriminates=0,
         credited_passes=2,
     )
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
+    state = _state(**_bipolar(), **_fallacy(), **_aspic())
     assert lc.resolve_convergences(state, routes) == []
 
 
 def test_a_signal_on_an_unknown_unit_is_not_told(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
-    state = _state(**_bipolar(node="arg_99"), **_jtms(premise="arg_99"), **_aspic())
+    state = _state(**_bipolar(node="arg_99"), **_fallacy(target="arg_99"), **_aspic())
     assert lc.resolve_convergences(state, routes) == []
 
 
@@ -355,7 +353,7 @@ def test_a_reported_sophisme_is_not_the_speaker_s_crack(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
     state = _state(
         **_bipolar(),
-        **_jtms(),
+        **_aspic(),
         **_fallacy(author="reported"),
     )
     assert lc.resolve_convergences(state, routes) == []
@@ -363,7 +361,7 @@ def test_a_reported_sophisme_is_not_the_speaker_s_crack(lc: Any) -> None:
 
 def test_the_figure_says_what_the_passage_is(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
-    state = _state(**_bipolar(), **_jtms(), **_aspic())
+    state = _state(**_bipolar(), **_fallacy(), **_aspic())
     found = lc.resolve_convergences(state, routes)
     assert found[0].load_bearing is True
     assert found[0].fragile is True
@@ -475,7 +473,7 @@ def test_a_writer_that_ignores_the_block_still_names_the_lenses(
     import asyncio
 
     prompts: list[str] = []
-    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state = _passage_state(**_bipolar(), **_fallacy(), **_aspic())
 
     async def llm(prompt: str) -> str:
         return await _write(prompts, prompt)
@@ -483,7 +481,7 @@ def test_a_writer_that_ignores_the_block_still_names_the_lenses(
     result = asyncio.run(build_act2_narrative(_bag(state), llm_callable=llm))
     act = result.narrative
     assert "argumentation bipolaire" in act
-    assert "maintenance des croyances (JTMS)" in act
+    assert "détection de sophismes" in act
     assert "argumentation défaisable (ASPIC+)" in act
     assert "clef de voûte fissurée" in act
     assert "La harde traverse la clairière au petit matin" in act
@@ -499,7 +497,7 @@ def test_two_lenses_add_nothing_to_the_act(
     import asyncio
 
     prompts: list[str] = []
-    state = _passage_state(**_bipolar(), **_jtms())
+    state = _passage_state(**_bipolar(), **_fallacy())
 
     async def llm(prompt: str) -> str:
         return await _write(prompts, prompt)
@@ -515,7 +513,7 @@ def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
 ) -> None:
     """The retrait is pure: no block, no consigne, and the JARGON rule keeps
     its bytes — the exception is gone, not counterweighed."""
-    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state = _passage_state(**_bipolar(), **_fallacy(), **_aspic())
     evidence = build_act2_evidence(state)
     prompt = build_act2_prompt(evidence)
     assert "CONVERGENCE NOMMÉE" not in prompt
@@ -526,10 +524,44 @@ def test_the_prompt_no_longer_asks_the_writer_to_name_the_convergence(
     assert [item.unit_id for item in evidence.lens_convergences] == ["arg_1"]
 
 
+def test_the_bipolar_reading_agrees_in_number(lc: Any) -> None:
+    """#4060 — singular one, plural several, and the documented no-other case."""
+    convergence = lc.NamedConvergence(
+        unit_id="arg_1", signals=(), load_bearing=True, fragile=False, figure=""
+    )
+
+    def reading(related: tuple[str, ...]) -> str:
+        signal = lc.LensSignal(
+            lens=lc.LENS_BIPOLAR,
+            roles=(lc.ROLE_PORTEUR,),
+            detail="",
+            related=related,
+        )
+        return lc._reading(convergence, signal, name_kind=False)
+
+    assert (
+        reading(("arg_2",)) == "voit un passage sur lequel s'appuie un autre argument"
+    )
+    assert (
+        reading(("arg_2", "arg_3"))
+        == "voit un passage sur lequel s'appuient 2 autres arguments"
+    )
+    assert reading(()) == "voit un passage sur lequel d'autres arguments s'appuient"
+
+
+def test_the_bipolar_signal_detail_gives_the_count(lc: Any) -> None:
+    state = _state(**_bipolar())
+    signal = next(
+        s for s in lc.lens_signals(state)["arg_1"] if s.lens == lc.LENS_BIPOLAR
+    )
+    assert signal.detail == "2 arguments s'appuient sur ce passage"
+    assert "point d'articulation" not in signal.detail
+
+
 def test_the_sentence_alone_passes_the_reading_guards(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
     convergence = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )[0]
     anchor = lc.verbatim_anchor(PASSAGE, DOC)
     sentence = lc.render_convergence_sentence(convergence, anchor)
@@ -569,9 +601,9 @@ def test_a_paraphrase_the_document_does_not_carry_designates_nothing(
     assert lc.verbatim_anchor(PARAPHRASE_ONLY, DOC) == ""
     routes = lc.credit_routes(LEDGER)
     convergence = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )[0]
-    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state = _passage_state(**_bipolar(), **_fallacy(), **_aspic())
     state["identified_arguments"]["arg_1"] = PARAPHRASE_ONLY
     out, motif = lc.apply_convergence_sentences(
         NO_BEAT, _Evidence([convergence]), state
@@ -587,12 +619,12 @@ def test_the_beat_that_designates_the_passage_receives_the_sentence(
     the sentence closes the beat, never a heading."""
     routes = lc.credit_routes(LEDGER)
     convergences = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )
     out, motif = lc.apply_convergence_sentences(
         BEAT,
         _Evidence(convergences),
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()),
     )
     assert "Lectures convergentes" not in out
     assert "Trois lectures convergent" in out
@@ -610,7 +642,7 @@ def test_the_closing_paragraph_comes_after_the_count_line(
     import asyncio
 
     prompts: list[str] = []
-    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state = _passage_state(**_bipolar(), **_fallacy(), **_aspic())
 
     async def llm(prompt: str) -> str:
         return await _write(prompts, prompt)
@@ -625,9 +657,9 @@ def test_the_closing_paragraph_comes_after_the_count_line(
 def test_the_graft_is_idempotent(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
     convergences = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )
-    state = _passage_state(**_bipolar(), **_jtms(), **_aspic())
+    state = _passage_state(**_bipolar(), **_fallacy(), **_aspic())
     once, motif = lc.apply_convergence_sentences(
         NO_BEAT, _Evidence(convergences), state
     )
@@ -654,12 +686,12 @@ def test_a_sentence_the_act_would_not_read_the_same_without_is_refused(
     monkeypatch.setattr(lc, "ReadabilityGate", _Gate)
     routes = lc.credit_routes(LEDGER)
     convergences = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )
     out, motif = lc.apply_convergence_sentences(
         NO_BEAT,
         _Evidence(convergences),
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()),
     )
     assert out == NO_BEAT
     assert "phrase refusée" in motif
@@ -669,12 +701,12 @@ def test_a_sentence_the_act_would_not_read_the_same_without_is_refused(
 def test_the_motif_carries_counts_and_never_the_passage(lc: Any) -> None:
     routes = lc.credit_routes(LEDGER)
     convergences = lc.resolve_convergences(
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()), routes
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()), routes
     )
     _out, motif = lc.apply_convergence_sentences(
         NO_BEAT,
         _Evidence(convergences),
-        _passage_state(**_bipolar(), **_jtms(), **_aspic()),
+        _passage_state(**_bipolar(), **_fallacy(), **_aspic()),
     )
     assert "phrase de convergence écrite par le code" in motif
     assert "clairière" not in motif

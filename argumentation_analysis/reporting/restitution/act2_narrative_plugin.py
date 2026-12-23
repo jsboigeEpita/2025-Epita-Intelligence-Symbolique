@@ -54,6 +54,7 @@ from .unit_labels import (  # #3296 — per-act label table + legend
     RAW_UNIT_ID_RE,
     label_writer_prompt,
 )
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
@@ -89,6 +90,12 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     load_credit_ledger,
     resolve_convergences,
     split_coverage_findings,
+)
+from .carrying_fallacies import (  # #4079 — the state's flagged claims
+    CarryingFallacyReading,
+    carrying_fallacies_block,
+    carrying_fallacies_for_act,
+    claim_suffix,
 )
 from .native_dung import (  # #1912: single shared decoder — see native_dung.py
     decode_accepted_members,
@@ -126,6 +133,7 @@ from .reading_record import (
 )
 from .global_projection import GlobalFinding, project_global_findings
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .act_refusal import is_act_refusal
 from .movement_render_contract import (  # #3560
     MOVEMENT_COUNT_RULE,
     apply_render_contract,
@@ -805,6 +813,9 @@ class Act2Evidence:
     # discriminates nothing examined. Its « consistent » output is not
     # presented as a finding — it stays a coverage, and says so.
     lens_coverage: List[FormalFinding] = field(default_factory=list)
+    # #4079 — the flagged passages that state a central claim. ``None`` under
+    # the default arm, so every line and block stays byte-identical to main.
+    carrying_fallacies: Optional[CarryingFallacyReading] = None
 
 
 @dataclass
@@ -1879,6 +1890,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # #3590 rework (R1170) — same single-producer rule: the declaring
         # sentences themselves, bounded, never re-worded.
         document_declarations=document_declarations_note(state),
+        carrying_fallacies=carrying_fallacies_for_act(state),
     )
 
 
@@ -2495,6 +2507,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     """
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
+    carrying = evidence.carrying_fallacies
     is_virtuous = vm is not None and vm.is_virtuous
     if is_virtuous:
         virtuous_section = (
@@ -2620,6 +2633,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                     lines.append(observation)
             else:
                 lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
+            claim_note = (
+                claim_suffix(carrying.claims_by_unit.get(a.arg_id, ()))
+                if carrying is not None
+                else ""
+            )
             for fl in a.fallacies:
                 # #2031: the dotted taxonomy address never enters the evidence
                 # — the reader gets the NAMES (type, root, branch since #3224);
@@ -2629,11 +2647,16 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # under the same attack word. The justification carries the
                 # device's discursive function; the consigne asks the
                 # conductor to name that function BEFORE judging fault.
+                justification_line = f"Justification : {fl.justification}"
                 lines.append(
                     f"      Procédé : "
                     f"{fallacy_taxonomy_label(fl.type, fl.family, fl.taxonomy_path, quoted=True)} "
                     f"— {detector_confidence_note(fl.confidence)}. "
-                    f"Justification : {fl.justification}"
+                    # #4079 — a claim note follows a dash; an empty justification
+                    # otherwise leaves a doubled space before it. Under off the
+                    # line is untouched, trailing space included.
+                    f"{justification_line.rstrip() if claim_note else justification_line}"
+                    f"{claim_note}"
                 )
             for cov_proc in a.coverage_procedes:
                 # #3505 part 2 — a fallacy the coverage walk retained travels
@@ -2641,7 +2664,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # channel the writer names: same label producer, same standing
                 # rule, its explanation, the attribution inside the line. No
                 # consigne sentence rides on it — the channel is the binding.
-                lines.append(f"      {cov_proc}")
+                lines.append(f"      {cov_proc}{claim_note}")
             for ca in a.counter_args:
                 # #1668/#3328 leg 2: strategy is free text; only a KNOWN enum
                 # value prints (its French name), anything else renders as an
@@ -2800,6 +2823,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             + "\n".join(oth_lines)
             + "\n\n"
         )
+
+    # --- #4079: the ordered fact about the flagged central claims ---
+    # Empty under off, without a first reading and without a speaker's fallacy.
+    carrying_block = carrying_fallacies_block(carrying)
 
     # --- #2928: the Dung-arbitration statement (éclairage, jamais un filtre) ---
     # Right after the fallacy-statement family of blocks: it speaks ABOUT the
@@ -3232,6 +3259,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{unattributed_block}"
         f"{reported_block}"
         f"{other_voice_block}"
+        f"{carrying_block}"
         f"{arbitration_block}"
         f"TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
         f"{formal_block}\n\n"
@@ -3251,6 +3279,8 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{global_block}\n\n"
         f"{quality_note}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
+        "- Raconte les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
         "- Pour chaque mouvement, écris un paragraphe qui tisse en UN battement : "
         "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
         "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
@@ -3269,6 +3299,8 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         # absent, et une ligne à deux noms a la branche du conflit.
         f"{speaker_naming_rule(evidence.speaker)}\n"
         f"{READING_BASIS_RULE}\n"
+        # #3748 — an analysis gap is not proof of absence from the text.
+        f"{ABSENCE_SCOPE_RULE}"
         # #3237 — the cause rule Act III already carried, from the same
         # father (fol_cause): Act II receives the recorded causes on its
         # evidence lines; without the rule that binds the prose to them, it
@@ -3594,6 +3626,23 @@ async def build_act2_narrative(
                 **({cut_code("act2_narrative"): outcome.cut} if outcome.cut else {}),
             },
         )
+    # A refusal consumes the same single retry as the existing prose checks.
+    # Never dress or append deterministic material to a refusal.
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
+        retry = await weave_act2_narrative_retry(evidence, llm_callable, [], [])
+        if not retry.narrative or is_act_refusal(retry.narrative):
+            detail = (
+                retry.failure if not retry.narrative else "second refus du rédacteur"
+            )
+            return Act2Result(
+                narrative="",
+                status="refused",
+                degraded={
+                    "act2_narrative": f"Récit refusé par le rédacteur ; relance : {detail}."
+                },
+            )
+        outcome = retry
     # #3658 item 46a — the cut of the draft the READER receives. Tracked
     # through the retry below: a cut first draft that the retry replaces is
     # not the reader's text, and a cut retry that is not kept changes nothing.
@@ -3613,14 +3662,14 @@ async def build_act2_narrative(
     _letter_retry_motif = ""
     _first_flagged = _dressed.superlative_sentences
     _first_letters = _dressed.letter_sentences
-    if _dressed.superlative_note or _first_letters:
+    if not refusal_retry_used and (_dressed.superlative_note or _first_letters):
         from .readability_gate import designation_letter_retry_motif
         from .whole_scope_superlative_check import superlative_retry_motif
 
         _retry = await weave_act2_narrative_retry(
             evidence, llm_callable, _first_flagged, _first_letters
         )
-        if _retry.narrative:
+        if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act2_prose(_retry.narrative, state, evidence)
             _before_total = len(_first_flagged) + len(_first_letters)
             _after_total = len(_second.superlative_sentences) + len(
@@ -3640,13 +3689,14 @@ async def build_act2_narrative(
                     "Acte II", len(_first_letters), len(_dressed.letter_sentences)
                 )
         else:
+            retry_failure = "refus du rédacteur" if _retry.narrative else _retry.failure
             if _first_flagged:
                 _retry_motif = superlative_retry_motif(
-                    "Acte II", len(_first_flagged), failure=_retry.failure
+                    "Acte II", len(_first_flagged), failure=retry_failure
                 )
             if _first_letters:
                 _letter_retry_motif = designation_letter_retry_motif(
-                    "Acte II", len(_first_letters), failure=_retry.failure
+                    "Acte II", len(_first_letters), failure=retry_failure
                 )
         # The excerpt of the FIRST draft stays on the trace: the retained
         # draft's own flags are logged below, and the motive is a code literal

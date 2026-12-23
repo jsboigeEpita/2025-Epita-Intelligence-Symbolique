@@ -57,6 +57,15 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
+from argumentation_analysis.agents.core.context.blind_spot_check import (
+    HISTORIAN,
+    STRATEGIST,
+    blind_spots_for_act,
+)
+from argumentation_analysis.agents.core.logic.bipolar_insight import (
+    detect_multi_dependent_supports,
+)
 from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_ALL,
     COVER_NONE,
@@ -77,6 +86,7 @@ from .arena_record import (  # #3073: shared arena record with act1
     ArenaRecord,
     build_arena_record,
     format_arena_line,
+    is_fiction_arena,
 )
 from .speaker_record import (  # #3082: shared speaker record with act1/act2
     SpeakerRecord,
@@ -108,6 +118,12 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .carrying_fallacies import (  # #4079 — the state's flagged claims
+    CarryingFallacyReading,
+    carrying_fallacies_block,
+    carrying_fallacies_for_act,
+    claim_suffix,
+)
 from .cited_units import (  # #2965 (Acte III slice) — same budget as Act II
     CITED_UNIT_TEXT_CAP,
     act2_joined_unit_ids,
@@ -155,6 +171,7 @@ from .global_projection import (
     project_global_findings,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
+from .act_refusal import is_act_refusal
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
@@ -234,18 +251,12 @@ _SUPPORT_PAIR_CAP = 3
 # most this many named groups in the prose. Smaller than _SUPPORT_PAIR_CAP: a
 # cycle is a stronger, more specific statement than a support pair.
 _SUPPORT_CYCLE_CAP = 2
-# #1645 PR2 — articulation points (sole-supporter) cap, same rationale.
-_ARTICULATION_CAP = 2
-# #3547 — counterfactual withdrawals (what falls when one premise is
-# withdrawn). The measured panel states carry up to THREE withdrawals on a
-# single document (c14/c17 shapes). This axis had borrowed _ARTICULATION_CAP
-# (2), so a third withdrawal never reached the writer — silently: the state
-# said three, the prompt said two. Sized on the measured shapes; the cap still
-# bounds the block beyond them.
-_COUNTERFACTUAL_ENTRY_CAP = 3
+# #1645 PR2 — passages several others rest on, most relied-on first (#4060),
+# cap, same rationale.
+_MULTI_DEPENDENT_CAP = 2
 # #1646 — minimal-retraction insight: at most this many distinct rupture
 # beliefs named in the prose (the cardinality is the headline; the beliefs are
-# the evidence). Small, same rationale as the cycle/articulation caps.
+# the evidence). Small, same rationale as the cycle/multi-dependent caps.
 _RETRACTION_CAP = 3
 _ASPIC_MEMBER_CAP = 120
 _ASPIC_MEMBERS_SHOWN = 4
@@ -335,7 +346,7 @@ _ABSENT_DIMENSION_LABELS: Dict[str, str] = {
     # of the ``belief_maintenance`` phase now reaches the absence ledger
     # (#3087's contract: the keys ARE the membership table) — before this
     # entry a timed-out jtms phase left no ledger entry whatever.
-    "belief_maintenance": "la maintenance des croyances (ce qui tomberait sans une prémisse)",
+    "belief_maintenance": "la maintenance des croyances",
     # #2952 — the three axes wired into Acte III by the sidecar/native
     # projectors.
     # #3087 — this map's KEYS are the absence-ledger membership table: the
@@ -908,6 +919,9 @@ class Act3Evidence:
     # source for the per-act label table's legend. The ids stay in the
     # evidence layer; the writer's prompt alone reads them as letters.
     unit_texts: Dict[str, str] = field(default_factory=dict)
+    # #4079 — the flagged passages that state a central claim. ``None`` keeps
+    # every prompt line byte-identical to main under the default arm.
+    carrying_fallacies: Optional[CarryingFallacyReading] = None
 
 
 @dataclass
@@ -1888,58 +1902,50 @@ def _player_for_point(
     return None
 
 
-def _articulation_phrase(
+def _multi_dependent_phrase(
     node: str, dependents: List[str], player: Optional[str] = None
 ) -> str:
-    """French prose naming a sole-supporter articulation point (#1645 PR2).
+    """French prose naming a passage several other arguments rest on (#4060).
 
-    The figure: an argument that is the ONLY backer of one or more others, so
-    removing it would collapse their support — the "remark presented as
-    incidental that structurally carries the weight" (issue B-insight-3).
-    Naming the figure (``point d'articulation``) is the projection no other
-    axis produces; the dependent count conveys how much rests on it.
+    The lens says what it DID record: a passage that at least two distinct
+    others rest on, with their number and their text. It is a positive
+    finding — one more support found elsewhere does not refute it — replacing
+    the sole-support claim that held 12 times out of 76 (#4060). No figure is
+    named: the dependent count conveys how many recorded arguments rest on it.
 
     #3544 — the node and its dependents arrive as TEXT (resolved through the
     entry's ``argument_labels`` by the caller), and ``player`` names whose
-    case depends on the point when the strategist's players carry the
-    ground; ``None`` names no player.
+    case the strategist's players carry; ``None`` names no player.
     """
     node_t = _truncate(node, _SUPPORT_NODE_CAP)
     deps_t = [_truncate(d, _SUPPORT_NODE_CAP) for d in dependents if d]
-    figure = (
-        f"point d'articulation dont le cas de {player} dépend"
-        if player
-        else "point d'articulation"
-    )
-    if len(deps_t) == 1:
-        return (
-            f"« {node_t} » est le seul appui de « {deps_t[0]} » : le retirer "
-            f"lui ferait perdre tout soutien ({figure})"
-        )
     listed = ", ".join(f"« {d} »" for d in deps_t)
-    return (
-        f"« {node_t} » est le seul appui de {len(deps_t)} arguments ({listed}) : "
-        f"le retirer ferait s'effondrer leur soutien ({figure})"
-    )
+    count = len(deps_t)
+    noun = "argument" if count == 1 else "arguments"
+    relation = "s'appuie sur ce passage" if count == 1 else "s'appuient sur ce passage"
+    tail = f", dans le cas de {player}" if player else ""
+    return f"« {node_t} » : {count} {noun} {relation} ({listed}){tail}"
 
 
 def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the SUPPORT relation — what bipolar argumentation alone says.
 
     Dung frameworks carry attacks only; ``supports`` is the relation no other
-    axis in the pipeline computes. Its two distinctive structural properties,
-    both NAMED here (not recopied) when populated (#1645):
+    axis in the pipeline computes. Its two structural insights, both NAMED
+    here (not recopied) when populated:
     1. **support cycles** (circular authority) — arguments backing each other
-       with no external anchor;
-    2. **articulation points** — an argument that is the SOLE support of one or
-       more others, so removing it collapses their support.
+       with no external anchor (#1645);
+    2. **passages several others rest on** — a passage that at least two
+       distinct others directly support, computed from the recorded
+       ``supports`` (#4060; the sole-support articulation points recorded in
+       the state stay readable for old cycles but are no longer read).
     Both are invisible to attack-only frameworks and to LLM fallacy detection.
-    When neither is present, the support pairs are projected descriptively as a
-    fallback.
+    When neither is present, the support pairs are projected descriptively as
+    a fallback, with their labels resolved to text.
 
-    Returns ``None`` when no well-formed pair AND no cycle/articulation exists
-    (fail-loud #1019: an empty support set is an honest absence, never a
-    fabricated sentence).
+    Returns ``None`` when no well-formed pair AND no cycle/multi-dependent
+    support exists (fail-loud #1019: an empty support set is an honest
+    absence, never a fabricated sentence).
     """
     entries = getattr(state, "bipolar_results", None) or []
     if not isinstance(entries, list):
@@ -1950,8 +1956,8 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     # structural fact the text does not contain, so naming it is not a recopy
     # (anti-pendulum C: "si le texte le dit, on mesure une recopie").
     # #3544 — the cycle's nodes render as TEXT through the entry's labels,
-    # exactly like the articulation phrase below (ids give the writer nothing
-    # to describe — the #3156 lesson).
+    # exactly like the multi-dependent phrase below (ids give the writer
+    # nothing to describe — the #3156 lesson).
     cycle_parts: List[str] = []
     for entry in entries:
         if not isinstance(entry, dict):
@@ -1981,62 +1987,73 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             statement=" ; ".join(cycle_parts),
         )
 
-    # Second insight (#1645 PR2, B-insight-3): articulation points = sole
-    # supporter. NAME the figure ("point d'articulation") — the gap between
-    # structural weight and displayed importance. Same anti-recopy rationale.
+    # Second insight (#1645 PR2, #4060): the passages several others rest on,
+    # read from the recorded ``supports`` edges (at least two distinct
+    # dependents, self-edges excluded) and ordered most relied-on first.
     # #3544 — the node and its dependents render as TEXT through the entry's
     # ``argument_labels`` (falling back to the id when no label exists), and
-    # the phrase names the player whose case carries the point when the
-    # strategist's players locate the ground.
-    articulation_parts: List[str] = []
+    # the phrase names the player whose case the strategist's players carry
+    # when they locate the ground.
+    multi_dependent_parts: List[str] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
         entry_labels = entry.get("argument_labels")
         labels = entry_labels if isinstance(entry_labels, dict) else {}
-        for ap in entry.get("articulation_points") or []:
-            if not isinstance(ap, dict):
-                continue
-            node_id = str(ap.get("node", "")).strip()
+        supports = entry.get("supports") or []
+        if not isinstance(supports, (list, tuple)):
+            supports = []
+        for point in detect_multi_dependent_supports(supports):
+            node_id = str(point.get("node", "")).strip()
             if not node_id:
                 continue
-            deps_raw = ap.get("dependents") or []
-            dep_ids = [str(d).strip() for d in deps_raw if str(d).strip()]
+            deps_raw = point.get("dependents")
+            raw_dependents = deps_raw if isinstance(deps_raw, (list, tuple)) else []
+            dep_ids = [str(d).strip() for d in raw_dependents if str(d).strip()]
             deps = [_resolve_unit_label(labels, d) for d in dep_ids]
             if deps:
-                articulation_parts.append(
-                    _articulation_phrase(
+                multi_dependent_parts.append(
+                    _multi_dependent_phrase(
                         _resolve_unit_label(labels, node_id),
                         deps,
                         _player_for_point(state, node_id, dep_ids),
                     )
                 )
-                if len(articulation_parts) >= _ARTICULATION_CAP:
+                if len(multi_dependent_parts) >= _MULTI_DEPENDENT_CAP:
                     break
-        if len(articulation_parts) >= _ARTICULATION_CAP:
+        if len(multi_dependent_parts) >= _MULTI_DEPENDENT_CAP:
             break
-    if articulation_parts:
+    if multi_dependent_parts:
         return StructuredArgFinding(
             capability="bipolar_argumentation",
             label=_axis_label("bipolar_argumentation"),
-            statement=" ; ".join(articulation_parts),
+            statement=" ; ".join(multi_dependent_parts),
         )
 
-    # Fallback (no cycle, no articulation): descriptive projection of the pairs.
+    # Fallback (no cycle, no multi-dependent supporter): descriptive projection
+    # of the pairs, their endpoints resolved to their labels when known.
     pairs: List[str] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
+        entry_labels = entry.get("argument_labels")
+        labels = entry_labels if isinstance(entry_labels, dict) else {}
         supports = entry.get("supports") or []
-        if not isinstance(supports, list):
+        if not isinstance(supports, (list, tuple)):
             continue
         for pair in supports:
             if not isinstance(pair, (list, tuple)) or len(pair) != 2:
                 continue
-            source = _truncate(str(pair[0]).strip(), _SUPPORT_NODE_CAP)
-            target = _truncate(str(pair[1]).strip(), _SUPPORT_NODE_CAP)
-            if not source or not target:
+            source_id = str(pair[0]).strip()
+            target_id = str(pair[1]).strip()
+            if not source_id or not target_id:
                 continue
+            source = _truncate(
+                _resolve_unit_label(labels, source_id), _SUPPORT_NODE_CAP
+            )
+            target = _truncate(
+                _resolve_unit_label(labels, target_id), _SUPPORT_NODE_CAP
+            )
             pairs.append(f"« {source} » appuie « {target} »")
             if len(pairs) >= _SUPPORT_PAIR_CAP:
                 break
@@ -2048,72 +2065,6 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
         capability="bipolar_argumentation",
         label=_axis_label("bipolar_argumentation"),
         statement="; ".join(pairs),
-    )
-
-
-def _jtms_counterfactual_finding(state: Any) -> Optional[StructuredArgFinding]:
-    """Project the counterfactual the JTMS pass measured on a copy (#3547).
-
-    Today the pipeline retracts a belief only when a fallacy targets it — the
-    retraction chain names what DID fall. This axis names the other direction,
-    which no other axis computes: which premises CARRY weight they never
-    display, in the sense that withdrawing one would drop other beliefs' only
-    justification. The records carry text (never a bare id — the #3156
-    lesson) and unit ids for the persona lookup; a withdrawal record is
-    rendered as the issue's canonical sentence: premise named, falls named,
-    the rest holding. The persona names the strategist's player whose case
-    rests on the ground, when the players locate it (#3544's convention).
-
-    Returns ``None`` when no withdrawal drops anything (an honest absence —
-    no premise carries that weight), never a fabricated sentence.
-    """
-    entries = getattr(state, "jtms_counterfactual_withdrawals", None) or []
-    if not isinstance(entries, list):
-        return None
-    parts: List[str] = []
-    for entry in entries:
-        if not isinstance(entry, dict) or len(parts) >= _COUNTERFACTUAL_ENTRY_CAP:
-            continue
-        premise = _truncate(str(entry.get("text") or "").strip(), _SUPPORT_NODE_CAP)
-        if not premise:
-            continue
-        fall_texts = [
-            _truncate(str(f.get("text") or "").strip(), _SUPPORT_NODE_CAP)
-            for f in entry.get("falls") or []
-            if isinstance(f, dict) and str(f.get("text") or "").strip()
-        ]
-        if not fall_texts:
-            continue
-        listed = " et ".join(f"« {t} »" for t in fall_texts)
-        verb = (
-            "perd sa seule justification"
-            if len(fall_texts) == 1
-            else "perdent leur seule justification"
-        )
-        sentence = f"si « {premise} » est retiré, {listed} {verb}"
-        # #3570 minor — « le reste tient » is a claim, made only when a rest
-        # exists: on a 2-belief A→B network the falls take everything else.
-        # The flag defaults True, so states recorded before it render as they
-        # always did.
-        if entry.get("rest_stands", True):
-            sentence += " ; le reste tient"
-        premise_id = entry.get("premise_unit_id")
-        fall_ids = [
-            str(f.get("unit_id"))
-            for f in entry.get("falls") or []
-            if isinstance(f, dict) and f.get("unit_id")
-        ]
-        if isinstance(premise_id, str) and premise_id:
-            player = _player_for_point(state, premise_id, fall_ids)
-            if player:
-                sentence += f" (le cas de {player} repose sur cet appui)"
-        parts.append(sentence)
-    if not parts:
-        return None
-    return StructuredArgFinding(
-        capability="belief_maintenance",
-        label=_axis_label("belief_maintenance"),
-        statement=" ; ".join(parts),
     )
 
 
@@ -3302,10 +3253,9 @@ def _collect_structured_arg_findings(state: Any) -> List[StructuredArgFinding]:
     for projector in (
         _aspic_finding,
         _bipolar_finding,
-        # #3547 — the JTMS counterfactual: premises whose withdrawal would
-        # drop other beliefs' only justification. Same contract — ``None``
-        # when no premise carries that weight.
-        _jtms_counterfactual_finding,
+        # #4060 — no JTMS counterfactual finding: its exclusivity claim read
+        # one recorded support edge. The recorded field stays readable for
+        # old cycles; the absent axis stays labelled.
         _belief_revision_finding,
         # #1667 axes 3/5 — the three axes whose container is the
         # ``formalism_specific`` sidecar (no first-level ``*_results`` exists).
@@ -3502,6 +3452,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     if not isinstance(metadata, dict):
         metadata = {}
     metadata_view = reader_metadata_view(metadata)
+    blind_spots = blind_spots_for_act(state)
 
     args = getattr(state, "identified_arguments", {}) or {}
     fallacies = getattr(state, "identified_fallacies", {}) or {}
@@ -3915,12 +3866,9 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         # named part of each persona's read. Strip-and-keep only — capping
         # happened at the producer (BLIND_SPOT_CAP), a reader that re-capped
         # would say a different sentence from the one recorded.
-        historical_blind_spot=str(
-            (getattr(state, "historical_context", {}) or {}).get("blind_spot", "") or ""
-        ).strip(),
-        strategic_blind_spot=str(
-            (getattr(state, "strategic_read", {}) or {}).get("blind_spot", "") or ""
-        ).strip(),
+        # #3748 — minus what the check found in the document, when it ran.
+        historical_blind_spot=blind_spots[HISTORIAN],
+        strategic_blind_spot=blind_spots[STRATEGIST],
         metadata=metadata_view,
         arena=build_arena_record(state),
         speaker=build_speaker_record(state),
@@ -3928,6 +3876,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         # #3395 (acts slice) — the one producer renders the block; the act
         # never re-words the moves in its own vocabulary.
         first_reading=first_reading_note(state),
+        carrying_fallacies=carrying_fallacies_for_act(state),
     )
 
 
@@ -4063,6 +4012,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     letter table, one legend, no id the writer ever sees.
     """
     verdict = evidence.verdict
+    carrying = evidence.carrying_fallacies
 
     # --- Synthèse honnête (gated) ---
     if verdict is not None:
@@ -4149,7 +4099,24 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # on every line would bury the document-grounded detail.
         _defined_labels = set()
         _weak_lines = []
-        for wp in evidence.weak_points[:8]:
+        # #4079 — armed, the procédés placed on a central claim come first
+        # (stable: document order stays inside each group) and every one of
+        # their lines is kept, since the block says each line names its claim;
+        # the ordinary cap of 8 is unchanged under off.
+        _weak_points = evidence.weak_points
+        _weak_cap = 8
+        if carrying is not None:
+
+            def _on_claim(point: Any) -> bool:
+                return point.source == "fallacy" and bool(
+                    carrying.has_claim.get(point.target_arg_id)
+                )
+
+            _weak_points = sorted(
+                evidence.weak_points, key=lambda wp: 0 if _on_claim(wp) else 1
+            )
+            _weak_cap = max(_weak_cap, sum(1 for wp in _weak_points if _on_claim(wp)))
+        for wp in _weak_points[:_weak_cap]:
             # #3231 — only a fallacy point carries a detector's confidence
             # (a Dung/PL/FOL verdict is a computation, not a measurement —
             # it has no confidence to print); among them, unmeasured is
@@ -4167,6 +4134,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             if wp.definition and wp.label not in _defined_labels:
                 _defined_labels.add(wp.label)
                 line += f" ({wp.definition})"
+            if carrying is not None and wp.source == "fallacy":
+                line += claim_suffix(carrying.claims_by_unit.get(wp.target_arg_id, ()))
             _weak_lines.append(line)
         weaknesses_lines = "\n".join(_weak_lines)
     else:
@@ -4174,6 +4143,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "  (aucun point faible localisé — texte vertueux : titre sur la "
             "robustesse formelle et la tenue des schemes)"
         )
+    # #4079 — one ordered fact, shared with Act II; empty under off.
+    carrying_block = carrying_fallacies_block(carrying)
     # #3180 — reported detections are not weaknesses, but they were found: say
     # so with their third-party author rather than silently dropping them.
     reported_block = ""
@@ -4695,6 +4666,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[VERDICT GATED — plafond de claim honnête]\n{synthesis_block}\n\n"
         f"[CE QUI TIENT — forces (qualité)]\n{strengths_lines}\n\n"
         f"[CE QUI NE TIENT PAS — faiblesses localisées]\n{weaknesses_lines}\n\n"
+        f"{carrying_block}"
         f"{reported_block}"
         f"{annex_ref_rule}"
         f"[CONTRE-POINTS — ce qui affaiblit les revendications]\n{counters_lines}\n\n"
@@ -4711,7 +4683,15 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[DIMENSIONS NON ÉVALUÉES — à dire, jamais à taire]\n{absence_block}\n\n"
         f"{what_next_block}\n\n"
         "CONSIGNE DE RÉDACTION :\n"
-        f"{consigne_virtue}"
+        "- Présente les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        + (
+            "- Analyse les gestes argumentatifs des personnages comme écriture "
+            "dramatique, sans les attribuer à l'auteur.\n"
+            if is_fiction_arena(evidence.arena)
+            else ""
+        )
+        + f"{consigne_virtue}"
         "- Rédige 3 paragraphes thématiques (un par battement), en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
@@ -4833,13 +4813,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  par contraste »), sans citer le texte à l'appui et sans le\n"
         "  présenter comme une extraction. Une ligne « aucune tache aveugle\n"
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
-        "- QUESTION — PORTÉE D'UNE ABSENCE : une absence que tu constates ne\n"
-        "  porte JAMAIS sur le texte, toujours sur ce que l'analyse en a\n"
-        "  porté. Dis ce que les unités analysées n'établissent pas (« les\n"
-        "  revendications citées ici n'en portent pas la trace nette »),\n"
-        "  jamais que le texte ne le montre ou ne le contient pas. Tu n'as lu\n"
-        "  que ces unités : une absence dans l'analyse n'est pas une absence\n"
-        "  dans le texte.\n"
+        f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
         "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
@@ -5688,6 +5662,22 @@ async def build_act3_conclusion(
                 **({cut_code("act3_conclusion"): outcome.cut} if outcome.cut else {}),
             },
         )
+    # Share the existing bounded writer retry with an explicit refusal.
+    refusal_retry_used = is_act_refusal(outcome.narrative)
+    if refusal_retry_used:
+        retry = await weave_act3_conclusion_retry(evidence, llm_callable, [])
+        if not retry.narrative or is_act_refusal(retry.narrative):
+            detail = (
+                retry.failure if not retry.narrative else "second refus du rédacteur"
+            )
+            return Act3Result(
+                narrative="",
+                status="refused",
+                degraded={
+                    "act3_conclusion": f"Conclusion refusée par le rédacteur ; relance : {detail}."
+                },
+            )
+        outcome = retry
     # #3658 item 46a — the cut of the draft the READER receives, tracked
     # through the retry exactly as Act II does (a replaced draft's cut is not
     # the reader's, an unkept retry's cut changes nothing).
@@ -5713,6 +5703,7 @@ async def build_act3_conclusion(
     # the retained draft's counts.
     _retry_motif = ""
     _virtue_retry_motif = ""
+    _retry_refused = False
     _first_superlative = _dressed.superlative_sentences
     _first_virtue = _dressed.virtue_sentences
     # #3393 (item 7) — the letters ride the SAME bounded call as the two
@@ -5720,7 +5711,9 @@ async def build_act3_conclusion(
     # cost comparison already sees a printed letter (a designation leak,
     # #2980/#3317) through ``designation_leak_count``.
     _first_letters = _dressed.letter_sentences
-    if _dressed.superlative_note or _dressed.virtue_note or _first_letters:
+    if not refusal_retry_used and (
+        _dressed.superlative_note or _dressed.virtue_note or _first_letters
+    ):
         from .readability_gate import designation_leak_count
         from .virtue_attribution_check import (
             flatten_unit_scores,
@@ -5743,7 +5736,7 @@ async def build_act3_conclusion(
             ),
             letter_flagged=_first_letters,
         )
-        if _retry.narrative:
+        if _retry.narrative and not is_act_refusal(_retry.narrative):
             _second = _dress_act3_prose(_retry.narrative, state, evidence)
             _before_total = (
                 len(_first_superlative)
@@ -5772,13 +5765,15 @@ async def build_act3_conclusion(
                     "Acte III", len(_first_virtue), len(_dressed.virtue_sentences)
                 )
         else:
+            _retry_refused = bool(_retry.narrative)
+            retry_failure = "refus du rédacteur" if _retry_refused else _retry.failure
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
-                    "Acte III", len(_first_superlative), failure=_retry.failure
+                    "Acte III", len(_first_superlative), failure=retry_failure
                 )
             if _first_virtue:
                 _virtue_retry_motif = virtue_localisation_retry_motif(
-                    "Acte III", len(_first_virtue), failure=_retry.failure
+                    "Acte III", len(_first_virtue), failure=retry_failure
                 )
         logger.info(
             "Acte III bounded writer retry (#3343/#3358): %s | %s | lettres: %d | "
@@ -5911,6 +5906,10 @@ async def build_act3_conclusion(
     # fabrication notes (#2046), never a reader note.
     if _retry_motif:
         degraded["act3_superlative_retry"] = _retry_motif
+    if _retry_refused:
+        degraded["act3_retry_refused"] = (
+            "La relance du rédacteur a refusé ; le premier texte est conservé."
+        )
     # #3358 — the unbacked-localisation read of the retained draft (the
     # reader sees the sentence; the report says the localisation has no
     # measured unit at its back — the same contract as the whole-scope

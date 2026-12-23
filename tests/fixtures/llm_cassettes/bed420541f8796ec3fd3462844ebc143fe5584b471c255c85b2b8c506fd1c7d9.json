@@ -1,0 +1,36 @@
+{
+  "key": "bed420541f8796ec3fd3462844ebc143fe5584b471c255c85b2b8c506fd1c7d9",
+  "value": {
+    "id": "msg_011Ci3oSRBPezwUgFqPQ546H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"1) Référence non résolvable : « les différences structurelles entre les systèmes » ne précise pas quels systèmes sont comparés (le système de retraites français et lequel d'autre ?), et le lecteur ne peut pas retrouver l'antécédent dans le texte. 2) Jargon non défini : « sophisme naturaliste » est employé sans explication, et la notion n'est pas expliquée dans le passage. »}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350941,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 647,
+      "prompt_tokens": 549,
+      "total_tokens": 1196,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

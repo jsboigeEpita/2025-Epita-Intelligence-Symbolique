@@ -28,8 +28,11 @@ bool — is UNMEASURED, never a default value), and
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 MOVE_AUTHOR_SPEAKER = "speaker"
 MOVE_AUTHOR_REPORTED = "reported"
@@ -42,6 +45,12 @@ MOVE_AUTHOR_AUDIENCE = "audience"
 #: (« judge it as a note, and name it as one »): silence read as ``speaker``,
 #: and the note became the speaker's own move — measured on the panel.
 MOVE_AUTHOR_EDITORIAL = "editorial"
+#: #4037 — the reader's short name of the ``editorial`` author, beside the
+#: vocabulary it names. ONE spelling for every surface that prints a line
+#: owned by the document's apparatus: the first reading's note
+#: (``first_reading.first_reading_note``) and the persona header
+#: (``reading_window._anchors_header_lines``), so the two cannot drift.
+EDITORIAL_AUTHOR_LABEL_FR = "note de l'édition"
 #: The closed vocabulary, exported — the writers that gate a stored
 #: ``move_author`` (``add_argument``, ``add_fallacy``, the plugins) read THIS
 #: tuple, never a literal copy: #3390 extends it (``character``, ``audience``)
@@ -342,29 +351,82 @@ def move_author_on_frame(
     return move_author_without_editorial_frame(author, label, provenance_author)
 
 
+def _anchored_unit_note(raw: str, state: Any, unit_id: str) -> Optional[bool]:
+    """#3741 — the document fact for an ANCHORED unit, ``None`` for any other id.
+
+    An anchored unit (#3518, ``reading_N``) carries its position in the unit
+    the ONE producer builds and nowhere else — the state's provenance holds
+    the extraction's units only — so a reader that goes through provenance
+    alone reads it as unplaced, and unplaced read as "frame never measured".
+    The record then travels unchanged through the door and a note's sentence
+    stays filed as the speaker's own move. Measured, free, on the recorded
+    states of ten panel cycles: all 352 records targeting an anchored unit
+    had the frame read as unmeasured, and eight of them lie in a note. The
+    position is read through that producer
+    (``selection.anchored_unit_record``), as the walk's own resolver does.
+
+    The import is local: ``selection`` reads the state module this one
+    serves. A malformed STATE (a field of the wrong shape) is not a
+    measurement — ``None`` and a warning naming the field, never a raise on
+    the write path. Anything else is a defect of the reader itself and
+    raises: a blanket catch would file a broken producer under "no note".
+    """
+    from argumentation_analysis.orchestration.selection import (
+        anchored_unit_record,
+    )
+
+    try:
+        record = anchored_unit_record(state, unit_id)
+    except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        logger.warning(
+            "anchored unit note unavailable for %s: %s: %s",
+            unit_id,
+            type(exc).__name__,
+            exc,
+        )
+        return None
+    if not isinstance(record, dict):
+        return None
+    offset = record.get("offset")
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        return None
+    from argumentation_analysis.agents.core.reading.first_reading import (
+        unit_editorial_span,
+    )
+
+    span = unit_editorial_span(raw, offset, "", record.get("source_quote"))
+    return span is not None
+
+
 def unit_editorial_note(state: Any, unit_id: Any) -> Optional[bool]:
     """#3919 — does the document put ``unit_id`` entirely inside a note?
 
     ``None`` when the fact is not measurable on this state: no raw text, no
-    provenance entry, no integer offset, or no identified unit text. The same
+    position, or (for an extracted unit) no identified unit text. The same
     arithmetic the descent's frame uses (``first_reading.unit_editorial_span``,
     imported locally because ``first_reading`` imports the state module this
     one serves).
+
+    #3741 — the unit is placed the way the walk places it: the provenance
+    entry when it carries an integer offset, else the record of an anchored
+    unit (:func:`_anchored_unit_note`). An anchored unit is measured on its
+    anchor, exactly as an extracted one is on its text: the same door, the
+    same document fact, whichever producer cut the unit.
     """
     if not isinstance(unit_id, str) or not unit_id:
-        return None
-    provenance = getattr(state, "argument_provenance", None)
-    if not isinstance(provenance, dict):
-        return None
-    entry = provenance.get(unit_id)
-    if not isinstance(entry, dict):
-        return None
-    offset = entry.get("offset")
-    if not isinstance(offset, int) or isinstance(offset, bool):
         return None
     raw = getattr(state, "raw_text", "")
     if not isinstance(raw, str) or not raw:
         return None
+    provenance = getattr(state, "argument_provenance", None)
+    entry = provenance.get(unit_id) if isinstance(provenance, dict) else None
+    offset: Any = None
+    source_quote: Any = None
+    if isinstance(entry, dict):
+        offset = entry.get("offset")
+        source_quote = entry.get("source_quote")
+    if not isinstance(offset, int) or isinstance(offset, bool):
+        return _anchored_unit_note(raw, state, unit_id)
     units = getattr(state, "identified_arguments", None)
     if not isinstance(units, dict) or unit_id not in units:
         return None
@@ -372,12 +434,7 @@ def unit_editorial_note(state: Any, unit_id: Any) -> Optional[bool]:
         unit_editorial_span,
     )
 
-    span = unit_editorial_span(
-        raw,
-        offset,
-        str(units[unit_id]),
-        entry.get("source_quote"),
-    )
+    span = unit_editorial_span(raw, offset, str(units[unit_id]), source_quote)
     return span is not None
 
 

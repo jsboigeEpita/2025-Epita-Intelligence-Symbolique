@@ -19,13 +19,15 @@ and `AGENTS.md` first if you have not.
      with `git -C <worktree>` context: from the worktree root).
 2. **No spend.** No LLM or network model call, no paid run, no cassette re-record. The checkout's `.env` holds live keys
    and the loaders read it: before running repository code that could build an LLM client, read that code. If a measure
-   cannot be had for free, stop and report.
+   cannot be had for free, stop and report. Never print the environment or a difference between environments; print only
+   variable names and value lengths.
 3. **Shell.** Never `cd <path>` and never `rm` inside a compound command. Use `git -C <absolute path>` and absolute paths.
    Delete only files you created, by name, one command each. Never `git checkout -- <file>`. Never force-push.
    Never `git checkout` / `git switch` / `git pull` in the main clone: a paid pipeline may run from it and the
    coordinator moves it. Code or doc changes go in a worktree under `.tmp/wt/`, created by an isolated
    `git worktree add .tmp/wt/<name> -b <branch> origin/main` command (after `git fetch origin`).
-4. **GitHub writes.** `gh auth switch -u jsboigeEpita` immediately before every gh or git write. Push with an explicit
+4. **GitHub writes.** Never `gh auth switch`: the active account is shared by every lane on the seat. Put the owner's
+   token on each write call only: `GH_TOKEN=$(gh auth token -u jsboigeEpita) gh ...` or `... git push`. Push with an explicit
    refspec. Never merge. Never close or edit an issue or PR unless your brief says so. Prefer one bulk gh call to a
    per-item loop. For tracker posts, `scripts/coordination/post_tracker.py` does not switch anything globally: pass
    `--user <account>` and it injects that account's token into the environment of that single `gh` call, without

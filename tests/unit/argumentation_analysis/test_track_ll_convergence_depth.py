@@ -290,7 +290,7 @@ class TestInvokeJTMSBeliefNaming:
                 "claims": [],
             },
             "phase_hierarchical_fallacy_output": {
-                "fallacies": [{"fallacy_type": "bias", "explanation": "biased"}]
+                "fallacies": [{"fallacy_type": "bias", "target_argument_id": "arg_1"}]
             },
         }
         result = await _invoke_jtms("input", context)

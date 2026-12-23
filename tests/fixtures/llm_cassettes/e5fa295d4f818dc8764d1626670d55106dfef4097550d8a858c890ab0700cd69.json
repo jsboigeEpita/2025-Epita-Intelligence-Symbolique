@@ -1,0 +1,36 @@
+{
+  "key": "e5fa295d4f818dc8764d1626670d55106dfef4097550d8a858c890ab0700cd69",
+  "value": {
+    "id": "msg_011Ci3oSaTk3pLMYgc3J7NwW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La comparaison avec les autres pays européens ne justifie pas la nécessité de la réforme des retraites, car elle ignore les différences structurelles entre les systèmes de retraite.\", \"digressions\": \"La phrase « affirmer que \\\"si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans\\\" est un appel à la peur classique » porte sur un autre argument (l'effondrement annoncé du système) et ne sert pas la critique de la comparaison européenne.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350943,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 628,
+      "prompt_tokens": 487,
+      "total_tokens": 1115,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

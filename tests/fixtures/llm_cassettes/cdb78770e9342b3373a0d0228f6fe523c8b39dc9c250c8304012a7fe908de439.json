@@ -1,0 +1,36 @@
+{
+  "key": "cdb78770e9342b3373a0d0228f6fe523c8b39dc9c250c8304012a7fe908de439",
+  "value": {
+    "id": "msg_011Ci3pU3JRmfu4Gr1hXneis",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse sur les avancées de l'ADN réduisant le risque d'erreur affaiblit directement l'argument de l'erreur judiciaire, ce qui justifie la conclusion plus modeste selon laquelle cet argument seul ne suffit pas à rejeter la peine capitale.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351750,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 648,
+      "prompt_tokens": 702,
+      "total_tokens": 1350,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

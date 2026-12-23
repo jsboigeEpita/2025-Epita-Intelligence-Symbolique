@@ -1,0 +1,36 @@
+{
+  "key": "bdd8f7be9032b38a807ab6c64d569b41eb488ee9ba4a619a3f045b5b9291c9d4",
+  "value": {
+    "id": "msg_011Ci3p4DzwDS5VchBSubM9d",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_chain\": true, \"premises\": \"Le tournoi inter-villes avec buffet et prix (2000 euros) augmentera la visibilité du club et recrutera de nouveaux membres.\", \"conclusion\": \"L'option A (organiser le tournoi inter-villes avec buffet et prix) est justifiée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797351425,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 366,
+      "prompt_tokens": 527,
+      "total_tokens": 893,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

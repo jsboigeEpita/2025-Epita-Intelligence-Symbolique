@@ -56,6 +56,64 @@ def _write(directory, doc, state):
     )
 
 
+# --- #3741: an anchored unit — the first reading's move is its whole position --
+
+_EXTRACTED_UNIT = (
+    "votre raisonnement ne tient pas, vous répétez une objection déjà réfutée"
+)
+_NOTE_MOVE = "ce passage reprend une objection déjà réfutée dans la première édition"
+_TURN_MOVE = "la réplique qui répond refuse l'accusation et en nomme l'auteur"
+_ANCHORED_DOC = (
+    "PREMIER ORATEUR : " + _EXTRACTED_UNIT + ".\n\n"
+    "[Le traducteur signale que "
+    + _NOTE_MOVE
+    + " et que les versions publiées divergent.]\n\n"
+    "SECOND ORATEUR : " + _TURN_MOVE + ".\n"
+)
+
+
+def _anchored_state(raw, move_quote):
+    """A state whose ``editorial`` record targets an ANCHORED unit (#3518): no
+    provenance entry, no identified text — the move is its whole position. The
+    id is the producer's, derived here as the door derives it. The extracted
+    unit states its extent: with an unknown one, a lone unit owns every
+    passage and the producer anchors nothing."""
+    from types import SimpleNamespace
+
+    from argumentation_analysis.orchestration.selection import (
+        anchored_units_for_named_moves,
+        merged_population_units,
+    )
+
+    state = {
+        "raw_text": raw,
+        "identified_arguments": {"arg_1": _EXTRACTED_UNIT},
+        "argument_provenance": {
+            "arg_1": {
+                "producer": "llm_extract",
+                "offset": raw.find(_EXTRACTED_UNIT),
+                "source_quote": _EXTRACTED_UNIT,
+            }
+        },
+        "defining_moves": {
+            "moves": [
+                {"kind": "claim", "offset": raw.find(move_quote), "quote": move_quote}
+            ]
+        },
+        "identified_fallacies": {},
+    }
+    view = SimpleNamespace(**state)
+    (unit,) = anchored_units_for_named_moves(view, merged_population_units(view))
+    state["identified_fallacies"]["fallacy_1"] = {
+        "type": "Appel à la personne",
+        "justification": "Une justification synthétique du geste.",
+        "target_argument_id": unit.unit_id,
+        "move_author": "editorial",
+        "move_author_label": "",
+    }
+    return state
+
+
 class TestTheClasses:
     def test_outside_every_note_is_counted_and_the_replacement_is_named(self):
         one = census.measure(_state(_PLAIN, _UNIT))
@@ -89,6 +147,24 @@ class TestTheClasses:
         one = census.measure(_state(_PLAIN, _UNIT))
         assert one["classes"]["inside"] == 1
         assert one["classes"]["outside"] == 0
+
+    # --- #3741 — an ANCHORED unit has no provenance entry (#3518) -------------
+
+    def test_a_record_on_an_anchored_unit_inside_a_note_is_inside(self):
+        """Born red on ``main`` (#3741): the anchored unit's position rides the
+        first reading's move, which the census's view did not carry — the
+        record was classed ``unmeasured``."""
+        one = census.measure(_anchored_state(_ANCHORED_DOC, _NOTE_MOVE))
+        assert one["editorial"] == 1
+        assert one["classes"]["inside"] == 1
+        assert one["classes"]["unmeasured"] == 0
+
+    def test_a_record_on_an_anchored_unit_outside_a_note_is_outside(self):
+        """The symmetric class is measured too: an anchored unit is placed
+        wherever its anchor is, not only inside a note."""
+        one = census.measure(_anchored_state(_ANCHORED_DOC, _TURN_MOVE))
+        assert one["classes"]["outside"] == 1
+        assert one["classes"]["unmeasured"] == 0
 
 
 class TestTheLabels:

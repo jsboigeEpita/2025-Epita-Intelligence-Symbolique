@@ -1,0 +1,36 @@
+{
+  "key": "eb78db2a1e13420e09b6583a2a0b41cc304bbe7a93a56d3460b04ca49d88f742",
+  "value": {
+    "id": "msg_011Ci3oVwydqixeysaxgfdLj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise directement l'usage de l'argument « pensez à vos enfants » pour défendre la réforme, en le qualifiant d'appel à l'émotion qui détourne du financement, ce qui correspond à la position adverse identifiée, même si la mention de la suppression des retraites relève d'un homme de paille secondaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1797350988,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 508,
+      "prompt_tokens": 614,
+      "total_tokens": 1122,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

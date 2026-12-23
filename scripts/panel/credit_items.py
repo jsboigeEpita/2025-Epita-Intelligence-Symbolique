@@ -19,7 +19,8 @@ For each document and lens it records three things:
   verdict   what the lens's recorded output says, read by a closed rule:
             ``discriminates`` (an inconsistency, a non-valid modal base, an
             excluded or eliminated argument, an attack, a decided DeLP query,
-            a JTMS belief out or withdrawn), ``consistent_only`` (it ran and
+            a JTMS belief out or withdrawn — the ATMS nodes stored beside them
+            are not JTMS beliefs, #4007), ``consistent_only`` (it ran and
             found nothing that tells arguments apart), ``undecided`` (it ran
             and decided nothing), ``unread`` (present, no rule yet), or
             ``absent`` (no output)
@@ -53,6 +54,14 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from argumentation_analysis.agents.core.logic.bipolar_insight import (  # noqa: E402
+    detect_multi_dependent_supports,
+)
+from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    _aspic_signals,
+    _identified_units,
+    _jtms_signals,
+)
 
 DISCRIMINATES = "discriminates"
 CONSISTENT_ONLY = "consistent_only"
@@ -63,6 +72,13 @@ VERDICTS = (DISCRIMINATES, CONSISTENT_ONLY, UNDECIDED, UNREAD, ABSENT)
 
 SURPLUS_CODES = ("S1", "S2", "S3", "S4", "S5")
 UNNAMED = "unnamed"
+
+# ``_write_atms_to_state`` (orchestration/state_writers.py) stores each ATMS
+# node as a belief named ``ATMS:{node}`` "for compatibility" (#292); its
+# ``valid`` means "has at least one consistent environment", not that a JTMS
+# belief holds. ``add_jtms_belief`` keys ``jtms_beliefs`` by a generated id and
+# keeps that name inside the entry (#4007).
+ATMS_PREFIX = "ATMS:"
 
 PASS_DIR = re.compile(
     r"^judge_panel_(?P<seed>\d+)_(?P<tag>.+)_(?P<family>[a-z0-9]+)_p(?P<n>\d+)$"
@@ -168,8 +184,10 @@ def _aspic(state: Dict[str, Any]) -> str:
     rows = [r for r in state.get("aspic_results") or [] if isinstance(r, dict)]
     if not rows:
         return ABSENT
-    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+    if _aspic_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+        return UNDECIDED
     return CONSISTENT_ONLY if any(r.get("extensions") for r in rows) else UNDECIDED
 
 
@@ -177,20 +195,32 @@ def _bipolar(state: Dict[str, Any]) -> str:
     rows = [r for r in state.get("bipolar_results") or [] if isinstance(r, dict)]
     if not rows:
         return ABSENT
-    if any(r.get("support_cycles") or r.get("articulation_points") for r in rows):
-        return DISCRIMINATES
-    return CONSISTENT_ONLY if any(r.get("supports") for r in rows) else UNDECIDED
+    for row in rows:
+        supports = row.get("supports")
+        multi = isinstance(supports, (list, tuple)) and bool(
+            detect_multi_dependent_supports(supports)
+        )
+        if row.get("support_cycles") or multi:
+            return DISCRIMINATES
+    return CONSISTENT_ONLY if any(row.get("supports") for row in rows) else UNDECIDED
 
 
 def _jtms(state: Dict[str, Any]) -> str:
+    # The ATMS writer's nodes ride ``jtms_beliefs`` (#292) but are not the JTMS
+    # phase's beliefs: a node without a consistent environment is not a
+    # withdrawn or killed JTMS unit. An entry without a name is read as before.
     beliefs = [
-        b for b in (state.get("jtms_beliefs") or {}).values() if isinstance(b, dict)
+        b
+        for b in (state.get("jtms_beliefs") or {}).values()
+        if isinstance(b, dict) and not str(b.get("name") or "").startswith(ATMS_PREFIX)
     ]
     withdrawals = state.get("jtms_counterfactual_withdrawals") or []
     if not beliefs and not withdrawals:
         return ABSENT
-    if withdrawals:
+    if _jtms_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if withdrawals or any(b.get("valid") is False for b in beliefs):
+        return UNDECIDED
     return _verdict_of(b.get("valid") for b in beliefs)
 
 
@@ -216,9 +246,34 @@ class Lens:
 # The stems follow the names the render itself gives each axis
 # (``act3_conclusion_plugin``: ``_AXIS_LABELS_FR``, ``_AXIS_CLAIM_MARKERS``,
 # ``_ABSENT_DIMENSION_LABELS``, and the finding phrases of the structured
-# readers, e.g. « point d'articulation » for the bipolar one). A stem the
+# readers, e.g. « s'appuient sur ce passage » for the bipolar one; the old
+# « point d'articulation » stem stays for old cycles). A stem the
 # render never prints makes a lens look unrendered: the census on c23b's
-# judged texts is the positive control (``tests/unit/scripts/panel``).
+# judged texts is the positive control (``tests/unit/scripts/panel``). The
+# reverse holds too (#4008): a finding the render prints without a stem makes
+# a credit look unnamed — ``PRINTED_FINDINGS`` in
+# ``tests/unit/scripts/panel/test_credit_items_4008.py`` reads each finding
+# statement against its lens and names the ones no stem names.
+#
+# #4010, the rules on the stems:
+# - A statement stem names a phrase one producer prints, never ordinary prose:
+#   « autorité circulaire » (the support cycle), « seule justification » (the
+#   JTMS counterfactual), « excluent mutuellement » (the ASPIC+ contested
+#   sets) and « rétractation minimale » (the minimal retraction) were added
+#   that way. The support pairs (« A » appuie « B ») stay deliberately
+#   unnamed — the census says so — because « appuie » is an ordinary verb,
+#   which the plugin's own prompt also uses.
+# - « solveur sat », « eprover », « prover9 » and « paralogisme » are kept by
+#   design: they are ``_AXIS_CLAIM_MARKERS``, the lexicon by which a
+#   conclusion ASSERTS an axis, so a credit quoting that assertion is
+#   attributed. No producer prints them.
+# - Dropped: the three stems of the render's absence tables (no producer
+#   prints them), « ranking » (it only ever names identifiers) and « maintien
+#   de la vérité » (no producer at all).
+# - Accepted gaps, rendered findings credited to no lens until one is given
+#   (a separate issue, opened when a judge credit names one):
+#   ``delp_fol_coverage``, ``aba_reasoning``, ``setaf_reasoning``,
+#   ``weighted_argumentation``, ``eaf_reasoning``, ``adf_reasoning``.
 LENSES: Tuple[Lens, ...] = (
     Lens(
         "propositional",
@@ -239,9 +294,24 @@ LENSES: Tuple[Lens, ...] = (
         ("dung", "argumentation abstraite", "extension", "préféré", "preferred"),
         _dung,
     ),
-    Lens("delp", "S2", ("delp", "décision dialectique", "requêtes défaisables"), _delp),
     Lens(
-        "aspic", "S2", ("aspic", "argumentation défaisable", "règles strictes"), _aspic
+        "delp",
+        "S2",
+        # The axis label, then the verdict statement's head (#4008).
+        (
+            "delp",
+            "décision dialectique",
+            "requêtes défaisables",
+            "dialectique défaisable",
+        ),
+        _delp,
+    ),
+    Lens(
+        "aspic",
+        "S2",
+        # The axis label, then the contested-sets statement (#4010).
+        ("aspic", "argumentation défaisable", "excluent mutuellement"),
+        _aspic,
     ),
     Lens(
         "bipolar",
@@ -251,14 +321,18 @@ LENSES: Tuple[Lens, ...] = (
             "relations de soutien",
             "point d'articulation",
             "perdre tout soutien",
-            "appui mutuel",
+            "s'appuient sur ce passage",
+            "s'appuie sur ce passage",
+            # The support cycle's named figure (#4010).
+            "autorité circulaire",
         ),
         _bipolar,
     ),
     Lens(
         "jtms",
         "S3",
-        ("jtms", "maintenance des croyances", "maintien de la vérité"),
+        # « seule justification » is the counterfactual statement (#4010).
+        ("jtms", "maintenance des croyances", "seule justification"),
         _jtms,
     ),
     Lens(
@@ -276,12 +350,13 @@ LENSES: Tuple[Lens, ...] = (
         ),
         _present("argument_quality_scores"),
     ),
-    Lens("ranking", "S3", ("classement", "ranking"), _present("ranking_results")),
+    Lens("ranking", "S3", ("classement",), _present("ranking_results")),
     Lens("probabilistic", "S3", ("probabilis",), _present("probabilistic_results")),
+    # « rétractation minimale » is the minimal-retraction statement (#4010).
     Lens(
         "belief_revision",
         "S3",
-        ("révision des croyances", "point de rupture minimal", "belief revision"),
+        ("révision des croyances", "belief revision", "rétractation minimale"),
         _present("belief_revision_results"),
     ),
 )

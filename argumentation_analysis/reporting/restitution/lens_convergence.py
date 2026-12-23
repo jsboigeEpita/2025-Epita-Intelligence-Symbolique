@@ -57,6 +57,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.agents.core.logic.bipolar_insight import (
+    detect_multi_dependent_supports,
+)
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move
 from argumentation_analysis.orchestration.delp_derivation import (
     COVER_PARTIAL_JOIN,
@@ -105,9 +108,12 @@ FIGURE_CRACKED = "point fragile"
 _FIGURE_PHRASES: Dict[str, Tuple[str, str]] = {
     FIGURE_KEYSTONE: (
         "une clef de voûte fissurée",
-        "un passage dont d'autres dépendent, et qui est lui-même fissuré",
+        "un passage sur lequel d'autres arguments s'appuient, et qui est lui-même fissuré",
     ),
-    FIGURE_SUPPORT: ("un appui partagé", "un passage dont d'autres dépendent"),
+    FIGURE_SUPPORT: (
+        "un appui partagé",
+        "un passage sur lequel d'autres arguments s'appuient",
+    ),
     FIGURE_CRACKED: ("un point fragile", "un passage qui tient mal"),
 }
 
@@ -365,40 +371,45 @@ def _identified_units(state: Any) -> Set[str]:
 
 
 def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
-    """The bipolar lens: the passages other arguments lean on.
+    """The bipolar lens: the passages several other arguments rest on (#4060).
 
-    An articulation point is a passage whose removal detaches its dependents:
-    it carries them, and it is itself fragile. A support cycle is a passage
-    kept up by what it keeps up: fragile, and carrying nothing.
+    Read from the recorded ``supports`` edges: a passage that at least two
+    distinct others directly support carries them (``ROLE_PORTEUR`` only — a
+    further support found elsewhere does not refute it, so it is never called
+    fragile for carrying them). A support cycle is a passage kept up by what
+    it keeps up: fragile, and carrying nothing.
     """
     found: Dict[str, List[LensSignal]] = {}
     for entry in _read(state, "bipolar_results") or []:
         if not isinstance(entry, Mapping):
             continue
-        for point in entry.get("articulation_points") or []:
-            if not isinstance(point, Mapping):
-                continue
+        supports = entry.get("supports") or []
+        if not isinstance(supports, (list, tuple)):
+            supports = []
+        for point in detect_multi_dependent_supports(supports):
             node = str(point.get("node") or "")
             if not node or node not in units:
                 continue
+            raw = point.get("dependents")
+            raw_dependents = raw if isinstance(raw, (list, tuple)) else []
             dependents = tuple(
                 str(dependent)
-                for dependent in (point.get("dependents") or [])
+                for dependent in raw_dependents
                 if str(dependent) in units
             )
-            roles = (ROLE_PORTEUR, ROLE_FRAGILE) if dependents else (ROLE_PORTEUR,)
+            if not dependents:
+                continue
             found.setdefault(node, []).append(
                 LensSignal(
                     lens=LENS_BIPOLAR,
-                    roles=roles,
+                    roles=(ROLE_PORTEUR,),
                     detail=(
-                        "point d'articulation : "
-                        + (
-                            f"{len(dependents)} argument(s) s'appuient sur ce "
-                            "passage ; ils en dépendent"
-                            if dependents
-                            else "aucun argument ne s'y appuie"
+                        accord(
+                            len(dependents),
+                            "argument s'appuie",
+                            "arguments s'appuient",
                         )
+                        + " sur ce passage"
                     ),
                     related=dependents,
                 )
@@ -420,43 +431,65 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
 
 
 def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
-    """The JTMS lens: the premises other arguments' justifications rest on."""
+    """Invalid unit beliefs not already targeted by a recorded fallacy.
+
+    ATMS beliefs use a different validity semantics. Counterfactual withdrawals
+    do not establish exclusive support and are not convergence signals (#4060).
+    """
     found: Dict[str, List[LensSignal]] = {}
-    for entry in _read(state, "jtms_counterfactual_withdrawals") or []:
-        if not isinstance(entry, Mapping):
-            continue
-        premise = str(entry.get("premise_unit_id") or "")
-        if not premise or premise not in units:
-            continue
-        falls = tuple(
-            str(fall.get("unit_id") or "")
-            for fall in (entry.get("falls") or [])
-            if isinstance(fall, Mapping) and str(fall.get("unit_id") or "") in units
-        )
-        found.setdefault(premise, []).append(
-            LensSignal(
-                lens=LENS_JTMS,
-                roles=(ROLE_PORTEUR,),
-                detail=(
-                    "prémisse : en la retirant, "
-                    + (
-                        f"{len(falls)} argument(s) perd(ent) sa (leur) justification"
-                        if falls
-                        else "un argument perd sa justification"
-                    )
-                ),
-                related=falls,
+    fallacies = _read(state, "identified_fallacies") or {}
+    targeted = (
+        {
+            str(record.get("target_argument_id") or "")
+            for record in fallacies.values()
+            if isinstance(record, Mapping)
+        }
+        if isinstance(fallacies, Mapping)
+        else set()
+    )
+    beliefs = _read(state, "jtms_beliefs") or {}
+    if isinstance(beliefs, Mapping):
+        for belief in beliefs.values():
+            if not isinstance(belief, Mapping) or belief.get("valid") is not False:
+                continue
+            name = belief.get("name")
+            if not isinstance(name, str) or name.startswith("ATMS:") or ":" not in name:
+                continue
+            unit = name.split(":", 1)[0]
+            if unit not in units or unit in targeted:
+                continue
+            found.setdefault(unit, []).append(
+                LensSignal(
+                    lens=LENS_JTMS,
+                    roles=(ROLE_FRAGILE,),
+                    detail="la croyance correspondant à ce passage a été retirée",
+                )
             )
-        )
     return found
 
 
 def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
-    """The ASPIC+ lens: the passages whose inference an objection attacks."""
+    """Unit-anchored undercuts, rebuts and undermines; never unresolved attacks."""
     found: Dict[str, List[LensSignal]] = {}
     for entry in _read(state, "aspic_results") or []:
         if not isinstance(entry, Mapping):
             continue
+        for attack in entry.get("attacks") or []:
+            if not isinstance(attack, Mapping):
+                continue
+            scope = attack.get("scope")
+            target = attack.get("target")
+            if not isinstance(target, str) or scope not in ("rebut", "undermine"):
+                continue
+            if target not in units:
+                continue
+            found.setdefault(target, []).append(
+                LensSignal(
+                    lens=LENS_ASPIC,
+                    roles=(ROLE_FRAGILE,),
+                    detail="une objection attaque ce passage dans le cadre ASPIC+",
+                )
+            )
         for decision in entry.get("aspic_undercut_decisions") or []:
             if not isinstance(decision, Mapping):
                 continue
@@ -467,7 +500,7 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
-                    detail="une objection attaque l'inférence qui part de ce passage",
+                    detail="une objection formulée par ce rapport attaque l'inférence qui part de ce passage",
                 )
             )
     return found
@@ -626,10 +659,10 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
     """Every lens signal the state carries, by unit id.
 
     The readers are the ones the acts already use: the bipolar framework's
-    articulation points and support cycles, the JTMS counterfactual
-    withdrawals, the ASPIC+ undercut decisions, the DeLP derivation joined to
-    the units (#3855, #3906), the native Dung decoder, and the speaker's own
-    sophismes.
+    multi-dependent supports and support cycles (#4060), the JTMS reader (its
+    counterfactual withdrawals reader is gone, #4060), the ASPIC+ undercut
+    decisions, the DeLP derivation joined to the units (#3855, #3906), the
+    native Dung decoder, and the speaker's own sophismes.
     """
     view = _state_view(state)
     units = _identified_units(view)
@@ -958,27 +991,15 @@ def _reading(
     if signal.lens == LENS_BIPOLAR:
         if ROLE_PORTEUR not in signal.roles:
             return "voit un appui circulaire, ce passage étant soutenu par ce qu'il soutient"
+        if len(others) == 1:
+            return "voit un passage sur lequel s'appuie un autre argument"
         if others:
-            return "voit un point d'articulation, dont " + (
-                "un autre argument dépend"
-                if len(others) == 1
-                else f"{len(others)} autres arguments dépendent"
+            return (
+                f"voit un passage sur lequel s'appuient {len(others)} autres arguments"
             )
-        if signal.related:
-            # The only dependent is the passage itself (#3875).
-            return "voit un point d'articulation, dont le passage lui-même dépend"
-        return "voit un point d'articulation, sans qu'aucun argument identifié ne s'y appuie"
+        return "voit un passage sur lequel d'autres arguments s'appuient"
     if signal.lens == LENS_JTMS:
-        if others:
-            return "voit une prémisse sans laquelle " + (
-                "un autre argument perd sa justification"
-                if len(others) == 1
-                else f"{len(others)} autres arguments perdent leur justification"
-            )
-        if signal.related:
-            # The only unit that falls is the passage itself (#3875).
-            return "voit une prémisse sans laquelle le passage perd sa propre justification"
-        return "voit une prémisse dont rien d'identifié ne dépend"
+        return "voit une croyance retirée sur ce passage"
     if signal.lens == LENS_ASPIC:
         return (
             "isole une objection qui attaque l'enchaînement du raisonnement "
