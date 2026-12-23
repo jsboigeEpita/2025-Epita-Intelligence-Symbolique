@@ -127,6 +127,28 @@ def test_normal_failure_is_not_monitored_stop(monkeypatch, tmp_path):
     assert result.returncode == 7 and not result.monitored_stop
 
 
+def test_reader_failure_harvests_after_child_finishes(monkeypatch, tmp_path):
+    process = FakeProcess()
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    stops = []
+    monkeypatch.setattr(monitor, "stop_tree", lambda p: stops.append(p))
+    produced = tmp_path / "finished"
+    harvested = []
+
+    def reader(pid):
+        produced.write_text("complete", encoding="utf-8")
+        process.code = 0
+        raise OSError("memory reader failed")
+
+    def harvest():
+        if produced.exists():
+            harvested.append(produced.read_text(encoding="utf-8"))
+
+    with pytest.raises(OSError, match="memory reader failed"):
+        monitor.run_monitored(["fake"], harvest, tmp_path / "log.csv", reader=reader)
+    assert harvested == ["complete"] and stops == [process]
+
+
 def test_callback_failure_cleans_up(monkeypatch, tmp_path):
     process = FakeProcess()
     monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)

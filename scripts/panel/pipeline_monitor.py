@@ -11,6 +11,7 @@ An inaccessible process makes its tree measurement unavailable rather than zero.
 from __future__ import annotations
 
 import csv
+import logging
 import os
 import signal
 import subprocess
@@ -163,10 +164,15 @@ def run_monitored(
         )
         low_since = None
         reason = None
+        reader_failed = False
         try:
             while process.poll() is None:
                 harvest()
-                sample = reader(process.pid)
+                try:
+                    sample = reader(process.pid)
+                except BaseException:
+                    reader_failed = True
+                    raise
                 now = monotonic()
                 writer.writerow(
                     [
@@ -179,6 +185,7 @@ def run_monitored(
                 log.flush()
                 if min_available_gb is not None:
                     if sample.available is None:
+                        reader_failed = True
                         raise RuntimeError("available memory measurement unavailable")
                     if sample.available < min_available_gb * 1_000_000_000:
                         if low_since is None:
@@ -189,6 +196,7 @@ def run_monitored(
                         low_since = None
                 if max_commit_gb is not None:
                     if sample.commit is None:
+                        reader_failed = True
                         raise RuntimeError("tree commit measurement unavailable")
                     if sample.commit > max_commit_gb * 1_000_000_000:
                         reason = "max_commit_gb"
@@ -199,5 +207,14 @@ def run_monitored(
             harvest()
             return Result(process.poll(), reason)
         except BaseException:
-            stop_tree(process)
+            try:
+                stop_tree(process)
+            finally:
+                if reader_failed:
+                    try:
+                        harvest()
+                    except Exception:
+                        logging.exception(
+                            "Final harvest after memory reader failure failed"
+                        )
             raise
