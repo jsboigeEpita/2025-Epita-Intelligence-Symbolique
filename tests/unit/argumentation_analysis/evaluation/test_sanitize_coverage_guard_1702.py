@@ -356,6 +356,11 @@ def _canaried_state() -> UnifiedAnalysisState:
         },
         "basis": "first_reading",
     }
+    # #4038 — sourced thesis observations carry model prose and document text.
+    s.thesis_evidence = {
+        "items": [{"reading": NL, "quote": NL2, "relation": "weakens"}],
+        "dropped_quotes": 1,
+    }
     # #3432 — the cross-passage consistency record: each finding carries BOTH
     # quotes of a contradicted pair as verbatim document spans (the document's
     # own words, like defining_moves' quotes above), so the findings list is
@@ -668,6 +673,7 @@ WRITTEN_TOP_LEVEL_FIELDS = frozenset(
         # canaried above and reduced to counts by _STRUCT_LIST_SCRUB: the
         # quotes are verbatim document spans, the readings model prose.
         "defining_moves",
+        "thesis_evidence",
         # #3432 — the cross-passage consistency record (each finding carries
         # both quotes of a contradicted pair), canaried above and reduced to
         # a count by _STRUCT_LIST_SCRUB, same verdict as defining_moves.

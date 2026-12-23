@@ -329,6 +329,13 @@ specialist sees it. Your job, in this order:
    the argument lives, and an argument whose anchor you cannot quote verbatim
    is omitted rather than guessed.
 
+4. Separately, identify at most three concrete details in the document that
+   bear on its central thesis: a number, count, qualification, gap between
+   cause and remedy, or an admission. For each, explain briefly how it bears
+   on the thesis and choose exactly one relation: supports, weakens, does not
+   bear, cannot tell. Quote the document verbatim. Do not claim the thesis is
+   false; these are observations about its own evidence, not lens verdicts.
+
 Hard rules:
 - One call, one pass. Say what the text DOES, not what it should have done.
 - No verdict. Never say whether a move is a fallacy, valid, good or bad: the
@@ -354,6 +361,9 @@ Answer in French, with ONLY this JSON — no fences, no commentary:
  "pillars": [{{"kind": "claim|concession|device|audience|threat|dilemma|other",
               "reading": "one sentence naming what the thesis rests on",
               "quote": "a verbatim span of the document, usually far from the thesis"}}],
+ "thesis_evidence": [{{"reading": "how this detail bears on the thesis",
+                      "relation": "supports|weakens|does not bear|cannot tell",
+                      "quote": "a verbatim span of the document"}}],
  "moves": [{{"kind": "concession|device|claim|audience|threat|dilemma|other",
              "reading": "one sentence naming the move",
              "quote": "a verbatim span of the document, 8 to 40 words — the argument's anchor"}}]}}
@@ -479,6 +489,8 @@ class FirstReading:
     """
 
     moves: List[DefiningMove] = field(default_factory=list)
+    thesis_evidence: List[Dict[str, str]] = field(default_factory=list)
+    thesis_evidence_dropped_quotes: int = 0
     dropped_quotes: int = 0
     malformed_moves: int = 0
     dropped_slots: List[Dict[str, str]] = field(default_factory=list)
@@ -511,6 +523,12 @@ class FirstReading:
             "read_scope": dict(self.read_scope),
             "basis": FIRST_READING_BASIS,
         }
+        if self.thesis_evidence:
+            payload["thesis_evidence"] = [dict(entry) for entry in self.thesis_evidence]
+        if self.thesis_evidence_dropped_quotes:
+            payload["thesis_evidence_dropped_quotes"] = (
+                self.thesis_evidence_dropped_quotes
+            )
         if self.malformed_moves:
             payload["malformed_moves"] = self.malformed_moves
         if self.dropped_slots:
@@ -892,7 +910,13 @@ def _parse_answer(content: str, max_pillars: int) -> Tuple[Dict[str, Any], int]:
         malformed += pillar_bad
         if recovered_pillars:
             spliced["pillars"] = recovered_pillars[:max_pillars]
+        recovered_evidence, evidence_bad = _salvage_array(text, "thesis_evidence")
+        malformed += evidence_bad
+        if recovered_evidence:
+            spliced["thesis_evidence"] = recovered_evidence[:3]
         for key, obj in objects:
+            if any(obj == entry for entry in recovered_evidence):
+                continue
             # R1144 — the key that named a slot object is how salvage knows
             # it is the thesis or the mechanism, never a local move. Without
             # it the recovered object came back anonymous ("autre"), losing
@@ -1049,7 +1073,9 @@ async def build_first_reading(
             or isinstance(parsed.get("mechanism"), dict)
             or (isinstance(_pillars, list) and bool(_pillars))
         )
-        if raw_moves is None and not has_slot:
+        if raw_moves is None and not has_slot and not isinstance(
+            parsed.get("thesis_evidence"), list
+        ):
             # Nothing readable: a clean answer with no entry at all, or a
             # malformed one the salvage could not save anything from. The
             # malformed count says which of the two it was.
@@ -1070,6 +1096,32 @@ async def build_first_reading(
                     cap=cut_cap, kept_nothing=True
                 )
             return result
+
+        evidence = parsed.get("thesis_evidence")
+        if isinstance(evidence, list):
+            for entry in evidence[:3]:
+                if not isinstance(entry, dict):
+                    continue
+                reading = entry.get("reading")
+                relation = entry.get("relation")
+                quote = entry.get("quote")
+                if not isinstance(quote, str) or not quote_occurs_in(raw_text, quote):
+                    result.thesis_evidence_dropped_quotes += 1
+                    continue
+                if (
+                    not isinstance(reading, str)
+                    or not reading.strip()
+                    or relation
+                    not in ("supports", "weakens", "does not bear", "cannot tell")
+                ):
+                    continue
+                result.thesis_evidence.append(
+                    {
+                        "reading": reading.strip(),
+                        "relation": relation,
+                        "quote": quote.strip(),
+                    }
+                )
 
         moves: List[DefiningMove] = []
         dropped = 0
@@ -2134,7 +2186,15 @@ def first_reading_note(state: Any) -> str:
     scope = record.get("read_scope") or {}
     dropped = record.get("dropped_quotes") or 0
 
-    if not moves:
+    evidence_record = (
+        state.get("thesis_evidence")
+        if isinstance(state, dict)
+        else getattr(state, "thesis_evidence", None)
+    )
+    evidence = (
+        evidence_record.get("items", []) if isinstance(evidence_record, dict) else []
+    )
+    if not moves and not (status == "ok" and evidence):
         detail = str(record.get("error") or "").strip()
         if status in ("", "no_llm"):
             # #3658 item 42 — the « aucun lecteur » sentence is a claim about
@@ -2225,6 +2285,17 @@ def first_reading_note(state: Any) -> str:
         f"  Portée : {extent}.",
         order_line,
     ]
+    if evidence:
+        lines.append(
+            "  Constats de première lecture sur la thèse (pas des verdicts "
+            "d'instrument, ni la preuve que la thèse est fausse) :"
+        )
+        for entry in evidence:
+            if isinstance(entry, dict):
+                lines.append(
+                    f"  - {entry.get('relation')} : {entry.get('reading')} "
+                    f"— « {entry.get('quote')} »"
+                )
     if truncating:
         lines.append(
             f"  {len(moves)} gestes nommés, {len(shown_idx)} montrés ici — "

@@ -1727,6 +1727,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "read_scope": {},
             "basis": "first_reading",
         }
+        # Sourced thesis observations are not descriptive defining moves.
+        self.thesis_evidence: Dict[str, Any] = {"items": [], "dropped_quotes": 0}
         # #3432 (ask 6b) — the cross-passage consistency check: the thesis's
         # own passages (defining_moves slots) translated into a propositional
         # theory, decided by the wired reasoner. ``status`` is tri-state:

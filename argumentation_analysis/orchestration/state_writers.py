@@ -4075,6 +4075,19 @@ def _write_first_reading_to_state(output: Any, state: Any, ctx: dict[str, Any]) 
         "read_scope": output.get("read_scope") or {},
         "basis": FIRST_READING_BASIS,
     }
+    evidence = [
+        dict(entry)
+        for entry in (output.get("thesis_evidence") or [])
+        if isinstance(entry, dict)
+    ]
+    evidence_record = {
+        "items": evidence,
+        "dropped_quotes": int(output.get("thesis_evidence_dropped_quotes") or 0),
+    }
+    if isinstance(state, dict):
+        state["thesis_evidence"] = evidence_record
+    elif hasattr(state, "thesis_evidence"):
+        state.thesis_evidence = evidence_record
     # #4037 — the producer's own optional keys cross when they carry
     # something, through the same presence convention: ``dropped_slots`` and
     # ``malformed_moves`` (#3415), the ``degraded`` cut marker (#3658) and

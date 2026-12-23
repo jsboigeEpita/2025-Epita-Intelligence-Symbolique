@@ -664,6 +664,7 @@ _STRUCT_LIST_SCRUB = {
     # ``dropped_quotes`` and ``read_scope`` (ints/bools) survive — the record
     # of whether the document was read whole is not corpus text.
     "defining_moves": ("moves",),
+    "thesis_evidence": ("items",),
     # #3432 — the cross-passage record's findings carry BOTH sides of a
     # contradicted pair as verbatim document spans. Same verdict as
     # ``defining_moves`` above: the count of located contradictions crosses,

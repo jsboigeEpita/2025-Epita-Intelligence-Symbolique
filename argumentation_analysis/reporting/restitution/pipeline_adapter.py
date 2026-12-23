@@ -272,6 +272,44 @@ def build_restitution_acts(
         for act in (act1, _read("act2_narrative"), _read("act3_conclusion"))
     )
 
+    evidence_record = (
+        state.get("thesis_evidence")
+        if isinstance(state, dict)
+        else getattr(state, "thesis_evidence", None)
+    )
+    if act2 and isinstance(evidence_record, dict):
+        labels = {
+            "supports": "pèse en faveur de la thèse",
+            "weakens": "pèse contre la conclusion du document",
+            "does not bear": "ne porte pas sur la thèse",
+            "cannot tell": "a un rapport indéterminé avec la thèse",
+        }
+        items = evidence_record.get("items")
+        lines = []
+        if isinstance(items, list):
+            for item in items[:3]:
+                if not isinstance(item, dict):
+                    continue
+                relation, reading, quote = (
+                    item.get("relation"),
+                    item.get("reading"),
+                    item.get("quote"),
+                )
+                if (
+                    isinstance(relation, str)
+                    and relation in labels
+                    and isinstance(reading, str)
+                    and isinstance(quote, str)
+                    and reading
+                    and quote
+                ):
+                    lines.append(f"- {labels[relation]} : {reading} — « {quote} »")
+        if lines:
+            act2 += (
+                "\n\n**Ce que le document apporte à sa thèse** (première lecture) :\n\n"
+                + "\n".join(lines)
+            )
+
     return RestitutionActs(
         act1_framing=act1,
         act2_narrative=act2,
