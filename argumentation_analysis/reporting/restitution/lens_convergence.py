@@ -815,20 +815,18 @@ def resolve_convergences(
     found_signals = lens_signals(state) if signals is None else signals
     found: List[NamedConvergence] = []
     for unit in sorted(found_signals):
-        kept: List[LensSignal] = []
-        seen: Set[str] = set()
+        eligible: List[LensSignal] = []
         for lens in LENS_ORDER:
             route = routes.get(lens)
             if route is None or route.route == ROUTE_COVERAGE:
                 continue
             if not route.discriminates:
                 continue
-            for signal in found_signals[unit]:
-                if signal.lens != lens or lens in seen:
-                    continue
-                kept.append(signal)
-                seen.add(lens)
-        if len(seen) < minimum:
+            eligible.extend(
+                signal for signal in found_signals[unit] if signal.lens == lens
+            )
+        kept = _independent_signals(eligible)
+        if len(kept) < minimum:
             continue
         roles = {role for signal in kept for role in signal.roles}
         load_bearing = ROLE_PORTEUR in roles

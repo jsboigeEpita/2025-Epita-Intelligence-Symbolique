@@ -71,3 +71,25 @@ def test_matching_requires_distinct_records_per_lens():
         == 3
     )
     assert lc._independent_signals([signal("a")]) == []
+
+
+def test_resolver_excludes_shared_and_unidentified_records():
+    lenses = (lc.LENS_ASPIC, lc.LENS_DELP, lc.LENS_DUNG)
+    routes = {name: lc.LensRoute(name, lc.ROUTE_OWN_FORM, 1, 1) for name in lenses}
+    r1 = ("unit:a", "unit:x", "attack")
+    r2 = ("delp:q", "unit:x", "verdict")
+    r3 = ("unit:b", "unit:x", "attack")
+
+    def sig(lens, *records):
+        return lc.LensSignal(lens, (lc.ROLE_FRAGILE,), "", records=records)
+
+    shared = [sig(lenses[0], r1), sig(lenses[1], r2, r3), sig(lenses[2], r1)]
+    assert lc.resolve_convergences({}, routes, signals={"x": shared}) == []
+    independent = [sig(lenses[0], r1), sig(lenses[1], r2), sig(lenses[2], r3)]
+    assert len(lc.resolve_convergences({}, routes, signals={"x": independent})) == 1
+    assert (
+        lc.resolve_convergences(
+            {}, routes, signals={"x": independent[:2] + [sig(lenses[2])]}
+        )
+        == []
+    )
