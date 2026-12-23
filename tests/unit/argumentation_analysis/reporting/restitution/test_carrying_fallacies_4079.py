@@ -20,8 +20,8 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
-from argumentation_analysis.reporting.restitution.reading_record import (
-    READING_BASIS_RULE,
+from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
+    restore_former_wording,
 )
 
 
@@ -335,19 +335,7 @@ def test_off_keeps_each_prompt_byte_identical_to_main(
     )
 
     prompt = builder[1](builder[0](state))
-    # #4115 deliberately renames the passage the pipeline adds after the prose
-    # (« Bornes de lecture du run » -> « Ce qui a été lu et examiné ») and says
-    # what it now holds; put the former lines back to compare the baseline.
-    reworded = READING_BASIS_RULE.splitlines()[-5:]
-    former = [
-        "  caractères ou d'unités ne sort de toi. Le passage « Bornes de lecture",
-        "  du run », ajouté après ton texte, porte les lignes de l'enregistrement",
-        "  telles quelles — chaque borne sous l'étiquette de son site. Ta prose",
-        "  peut NOMMER ce que chaque lecture a alimenté ; les nombres viennent du",
-        "  passage, jamais de toi.",
-    ]
-    assert prompt.count("\n".join(reworded)) == 1
-    prompt = prompt.replace("\n".join(reworded), "\n".join(former), 1)
+    prompt = restore_former_wording(prompt, act)
 
     import hashlib
 

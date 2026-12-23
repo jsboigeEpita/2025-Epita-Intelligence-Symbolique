@@ -4026,8 +4026,7 @@ _WEAVING_RULE = (
     "- INTERDIT : numéroter en « Sophisme 1: » / « Argument 2: ». Donne aux\n"
     "  blocs des titres THÉMATIQUES en ### (ex. « Ce qui tient », « Ce qui\n"
     "  dérape et comment le contrer », « Les coups suivants probables »).\n"
-    "- Le verdict formel appuie un battement narratif ; ce n'est jamais une\n"
-    "  sous-section isolée."
+    "- Un résultat formel ne fait jamais une sous-section isolée."
 )
 
 _FAIL_LOUD_INSTRUCTION = (
@@ -4036,9 +4035,8 @@ _FAIL_LOUD_INSTRUCTION = (
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
     "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
     "  qualité n'est pas concluable sur ce run »), ne le simule JAMAIS.\n"
-    "- Si aucun point faible n'est localisé (texte vertueux), titre sur les\n"
-    "  forces — la robustesse formelle, la tenue des schemes. Ne fabrique pas\n"
-    "  de sophisme pour remplir un bloc."
+    "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
+    "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
 
 
@@ -4151,8 +4149,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     if is_virtuous:
         virtuous_section = (
             "MODE VIRTUEUX (spec §5) — DÉCISION DE TITRE :\n"
-            "Le TITRE de l'Acte III porte sur ce qui TIENT : les vertus mesurées,\n"
-            "la robustesse formelle, la tenue des schemes. Le pipeline n'a localisé\n"
+            "Le TITRE de l'Acte III porte sur ce qui TIENT : les vertus mesurées.\n"
+            "Le pipeline n'a localisé\n"
             "AUCUN sophisme sur ce texte — ce n'est pas un manque à combler, c'est\n"
             "le résultat honnête. Ne fabrique JAMAIS de sophisme ni de point faible\n"
             "pour remplir un battement (anti-pendule #1019/#369). Si un battement\n"
@@ -4255,10 +4253,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             _weak_lines.append(line)
         weaknesses_lines = "\n".join(_weak_lines)
     else:
-        weaknesses_lines = (
-            "  (aucun point faible localisé — texte vertueux : titre sur la "
-            "robustesse formelle et la tenue des schemes)"
-        )
+        weaknesses_lines = "  (aucun point faible localisé)"
     # #4079 — one ordered fact, shared with Act II; empty under off.
     carrying_block = carrying_fallacies_block(carrying)
     # #3180 — reported detections are not weaknesses, but they were found: say
@@ -4737,8 +4732,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "   catalogue de labels techniques. Les sophismes/contre-arguments sont\n"
         "   nommés par ce qu'ils signifient pour le lecteur.\n"
         "3. Comment se faire son avis : ce que le lecteur doit recevoir avec\n"
-        "   prudence, ce qui est solide, et pourquoi. La machinerie formelle\n"
-        "   (solveur, cadre de Dung) est un APPUI lisible, jamais un titre.\n\n"
+        "   prudence, ce qui est solide, et pourquoi.\n\n"
         f"{opaque_block}"
         f"{_WEAVING_RULE}\n\n"
         f"{_FAIL_LOUD_INSTRUCTION}\n\n"
@@ -4834,11 +4828,13 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # #3237 — the cause rule is now the shared constant from fol_cause
         # (the vocabulary's one home): Act II misstated a recorded cause
         # because only this act carried the rule. Same words, one father.
-        "- Le verdict formel (Tweety/Dung) est un APPUI, jamais un titre. "
-        f"{FORMAL_CAUSE_NAMING_RULE} « l'analyse formelle confirme la cohérence de ce\n"
-        "  raisonnement » (théorie consistante — un résultat aussi) et « le cadre\n"
-        "  d'argumentation isole cette revendication comme rejetée » restent\n"
-        "  disponibles — toujours au service du jugement du lecteur, jamais en\n"
+        # #4125 — a ready-made sentence said that a consistent theory « confirms »
+        # the reasoning. The record classes that result as non-discriminating.
+        # A second one described the ROLE of the formal verdict (« un APPUI »)
+        # even when no result decides: 9 last acts of 27 recited it to the reader.
+        f"- {FORMAL_CAUSE_NAMING_RULE} « le cadre\n"
+        "  d'argumentation isole cette revendication comme rejetée » reste\n"
+        "  disponible — toujours au service du jugement du lecteur, jamais en\n"
         "  sous-section isolée.\n"
         "- Respecte STRICTEMENT le plafond de claim de la bande : ne formule rien\n"
         "  au-delà de ce qu'elle autorise.\n"
