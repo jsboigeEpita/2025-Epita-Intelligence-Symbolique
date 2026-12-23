@@ -71,6 +71,19 @@ SITE_LABELS_FR = {
     "counter": "contre-argumentation",
 }
 
+#: The steps that record how many units they examined (``analysis_coverage``)
+#: and are not a reading site above.
+_COVERAGE_LABELS_FR = {
+    "stakes": "extraction des enjeux",
+    "quality": "évaluation de la qualité",
+    "debate": "débat contradictoire",
+    "aspic": "argumentation structurée (ASPIC+)",
+    "af_family_frame": "réseau des attaques entre arguments",
+    "governance_vote": "vote sur les arguments",
+    "synthesis_args": "synthèse — arguments",
+    "synthesis_fallacies": "synthèse — sophismes",
+}
+
 # The French label a reader understands, per producer of the run's units —
 # one table, the way sites have theirs (#3099 rework). A producer the table
 # does not carry keeps its raw id rather than being dropped: an unnamed
@@ -749,6 +762,38 @@ def format_reading_ledger(record: ReadingRecord) -> List[str]:
         return []
     lines = [format_reading_line(line, record.source_chars) for line in record.lines]
     return lines + ([record.basis] if record.basis else [])
+
+
+def format_coverage_ledger(state: Any) -> List[str]:
+    """How many units each step examined — for the folded appendix (#4121).
+
+    Act I closed on these figures, as a range « selon les modules » (#3159).
+    They are provenance: each step's own count, with the part of the text its
+    units span, then how many stakes the record holds against how many units
+    were read for them, two figures a report once took for one another.
+    """
+    table = getattr(state, "analysis_coverage", None)
+    if not isinstance(table, dict):
+        return []
+    parts: List[str] = []
+    for phase, fig in sorted(table.items()):
+        if not isinstance(fig, dict) or "k" not in fig or phase == "anchor_census":
+            continue
+        label = _COVERAGE_LABELS_FR.get(phase) or SITE_LABELS_FR.get(phase, phase)
+        part = f"{label} {fig['k']} sur {fig.get('N', '?')}"
+        if "span_start" in fig and "span_end" in fig:
+            part += f" ({fig['span_start']:.2f}–{fig['span_end']:.2f} du texte)"
+        parts.append(part)
+    lines = ["Unités examinées à chaque étape : " + " ; ".join(parts)] if parts else []
+    # #2979: units LOCATED in the text, not units a step examined.
+    census = table.get("anchor_census")
+    if isinstance(census, dict) and census.get("N"):
+        lines.append(f"Unités situées dans le texte : {census['k']} sur {census['N']}")
+    stakes = getattr(state, "stakes_and_stakeholders", None)
+    recorded = stakes.get("stakes") if isinstance(stakes, dict) else None
+    if isinstance(recorded, list) and recorded:
+        lines.append(f"Enjeux enregistrés : {len(recorded)}")
+    return lines
 
 
 #: A numeric reading-bound shape: "500 des 12000 caractères", "4000 caractères",

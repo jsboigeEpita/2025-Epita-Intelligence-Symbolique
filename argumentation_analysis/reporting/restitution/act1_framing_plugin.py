@@ -87,7 +87,6 @@ from .reading_record import (
     bound_removal_motif,
     remove_restated_bounds,
     restated_bound_sentences,
-    SITE_LABELS_FR,
 )
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
 
@@ -290,28 +289,6 @@ class Act1Evidence:
     spectrum_available: bool = True  # False when taxonomy could not load
     # Game-theoretic
     stakeholders: List[StakeholderInfo] = field(default_factory=list)
-    arg_count: int = 0
-    # #2850 slice A — the two-producer split behind the one count. Zero on a
-    # state whose units carry no provenance (pre-slice-A states): the single
-    # figure stays the render, never a guessed split.
-    arg_count_llm: int = 0
-    arg_count_heuristic: int = 0
-    # #2850 slice A — the per-phase coverage figure, rendered ONCE (Act I's
-    # inventory line): {phase: {"k": …, "N": …, "bands_covered": …,
-    # "bands_total": …}}. Empty map → no sentence, never a fabricated one.
-    analysis_coverage: Dict[str, Dict[str, int]] = field(default_factory=dict)
-    # #3159 (R1108) — how many stakes the RECORD holds. The coverage map's
-    # ``stakes.k`` counts the units the stakes extractor read (30 on doc_B);
-    # the record's stakes list held 6. The old sentence gave the 30 bare and
-    # the render said « L'extracteur dégage trente enjeux » — a figure the
-    # record contradicts by five. Zero = the record names none, and the
-    # sentence says nothing about a count.
-    stakes_count: int = 0
-    # #2850 lot 8 — the clause saying what the extraction's k stratified
-    # windows read (chars of the union, window count), from the reading
-    # record's ``fact_extraction`` entry. Empty when the read was one window
-    # or covered the document: the sentence then stays as it was.
-    extraction_reading: str = ""
     # DERIVED virtuous flag (spec §5.1) — when the state characterises the text
     # as virtuous, the spectrum framing shifts from "what to watch for" to
     # "what could derail but doesn't" (anticipation that did not materialise).
@@ -1053,27 +1030,7 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     spectrum_available = bool(families)
     expected_spectrum, spectrum_general = _derive_expected_spectrum(families, genre)
 
-    args = getattr(state, "identified_arguments", {}) or {}
-    arg_count = len(args) if isinstance(args, dict) else 0
-    # #2850 slice A — the count now says TWO figures, not one sum: the two
-    # producers under one key were invisible, and "94 extraits" read as one
-    # extraction (#2848's opening finding). Attribution comes from the
-    # provenance side-table; units without a producer entry count in neither
-    # figure (the sum can be < arg_count — that gap is the pre-provenance
-    # population, stated by not guessing it).
-    provenance = getattr(state, "argument_provenance", {}) or {}
-    arg_count_llm = sum(
-        1 for p in provenance.values() if p.get("producer") == "llm_extract"
-    )
-    arg_count_heuristic = sum(
-        1 for p in provenance.values() if p.get("producer") == "kb_heuristic"
-    )
-
     virtuous_mode = detect_virtuous_mode(state)
-
-    # #3159 (R1108) — the stakes the RECORD holds, read off its own list. One
-    # reader, two callers (#3200 re-renders the passage at assembly).
-    stakes_count = record_stakes_count(state)
 
     return Act1Evidence(
         metadata=metadata_view,
@@ -1088,14 +1045,6 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         spectrum_general=spectrum_general,
         spectrum_available=spectrum_available,
         stakeholders=stakeholders,
-        arg_count=arg_count,
-        arg_count_llm=arg_count_llm,
-        arg_count_heuristic=arg_count_heuristic,
-        analysis_coverage=dict(getattr(state, "analysis_coverage", {}) or {}),
-        stakes_count=stakes_count,
-        # #2850 lot 8 — pre-built clause: one producer, one sentence across
-        # the prompt, the graft and the assembly-time refresh.
-        extraction_reading=extraction_reading_clause(state),
         virtuous_mode=virtuous_mode,
         deanonymized=bool(getattr(state, "deanonymized", True)),
         # #3377 — the two persona reads, taken as they are. Never merged into
@@ -1153,71 +1102,6 @@ _FAIL_LOUD_INSTRUCTION = (
 )
 
 
-def coverage_range_sentence(
-    coverage_map: Dict[str, Dict[str, int]],
-    stakes_count: int = 0,
-    extraction_reading: str = "",
-) -> str:
-    """The coverage range, computed here so the writer only has to copy it (#3159).
-
-    ``k`` is read over the phases that counted *examined* units; the anchor
-    census is a located-unit count and the stakes axis is counted apart (it is
-    not an analysis phase — R1107 doc_B: phases at 6..15, stakes at 30, and the
-    writer said « from 8 to 10 »). One single k across the phases yields one
-    figure, never a degenerate range.
-
-    #3159 R1108 — the stakes clause carries BOTH figures with their units:
-    ``stakes.k`` is how many units the stakes extractor READ (30 on doc_B),
-    while the record's stakes list held 6. The old clause (« Les enjeux,
-    comptés à part : 30 ») gave a bare number; the writer read it as thirty
-    stakes and the render said « L'extracteur dégage trente enjeux », a figure
-    the record contradicts by five. ``stakes_count`` is the record's list
-    length — zero means the record names none and no count is said.
-
-    #3293 — ``governance_vote`` is excluded too, for the same reason as
-    ``stakes``: the sentence says what each module SELECTED, and the vote
-    consumed the quality phase's population instead of selecting one.
-    """
-    figures = {
-        phase: fig
-        for phase, fig in coverage_map.items()
-        if isinstance(fig, dict) and "k" in fig
-        # #3293 — ``governance_vote`` joins ``stakes`` in the exclusions: this
-        # sentence reports what each MODULE SELECTED (« selon les modules »),
-        # while the vote CONSUMES the quality phase's population. Its k is not
-        # a selection, so letting it move the min..max would change the Act I
-        # sentence on every run where governance is derivable. The key stays in
-        # the per-key coverage list, named for what it is.
-        and phase not in ("anchor_census", "stakes", "governance_vote")
-    }
-    ks = [int(fig["k"]) for fig in figures.values() if isinstance(fig.get("k"), int)]
-    if not ks:
-        return ""
-    lo, hi = min(ks), max(ks)
-    if lo == hi:
-        sentence = f"Couverture : {accord(lo, 'unité', 'unités')} dans chaque module qui a rendu un compte."
-    else:
-        sentence = f"Couverture : de {lo} à {hi} unités selon les modules."
-    stakes = coverage_map.get("stakes")
-    if isinstance(stakes, dict) and isinstance(stakes.get("k"), int):
-        sentence += (
-            " Les enjeux sont comptés à part : l'extracteur d'enjeux a lu "
-            f"{accord(stakes['k'], 'unité', 'unités')}"
-        )
-        if stakes_count > 0:
-            sentence += (
-                f", et le registre en nomme "
-                f"{accord(stakes_count, 'enjeu', 'enjeux')}"
-            )
-        sentence += "."
-    # #2850 lot 8 — the extraction's own bound, pre-built by
-    # :func:`extraction_reading_clause` (counts from the reading record).
-    # Appended here so every caller — prompt, graft, assembly-time refresh —
-    # speaks the ONE sentence, never three variants a writer could diverge on.
-    sentence += extraction_reading
-    return sentence
-
-
 #: A woven range over unit counts — « de 6 à 10 unités », « entre 6 et 15
 #: unités », « 6 à 15 unités ». A range is the one coverage figure the writer
 #: can only DERIVE (the state holds per-phase k's, never a range), and it is
@@ -1257,15 +1141,11 @@ def _number_free_coverage_range(sentence: str) -> Optional[str]:
 
 
 def restated_coverage_range_sentences(text: str) -> List[str]:
-    """The woven sentences that restate the coverage range (#3159, R1108).
+    """The woven sentences that state a range of units read (#3159, R1108).
 
-    The range is said by the pipeline's sentence only. #3175 wrote that
-    sentence into the prompt and told the writer to copy it verbatim; the very
-    next render said « de 6 à 10 unités » over a record at 6..15. An
-    instruction the writer can ignore is not a guarantee — so the caller
-    removes these sentences (same enforcement shape as #3134/#1605: the
-    pipeline's line replaces the woven one, the event is logged, never a
-    reader note).
+    A writer once said « de 6 à 10 unités » over a record at 6..15. It is given
+    no such figure (#4121), so a range it states is invented: the caller
+    removes the sentence and logs it, never a reader note.
     """
     caught: List[str] = []
     for sentence in _SENTENCE_SPLIT_RE.split(text or ""):
@@ -1278,11 +1158,9 @@ def restated_coverage_range_sentences(text: str) -> List[str]:
 def act1_restated_sentences(text: str) -> List[str]:
     """Act I's TWO bound grammars, caught together (#2850 lot 8).
 
-    The coverage range (#3159) is the act's own figure; since lot 8 the
-    coverage sentence also carries the extraction's char bound (« X des Y
-    caractères en N fenêtres »), so a woven restatement of THAT bound is
-    caught by the record's own detector — imported, not re-written locally:
-    two grammars caught, one mechanism.
+    A range of units (#3159) by the act's own detector, a bound in characters
+    (« X des Y caractères en N fenêtres ») by the record's — imported, not
+    re-written locally: two grammars caught, one mechanism.
     """
     caught = restated_coverage_range_sentences(text)
     caught += [s for s in restated_bound_sentences(text) if s not in caught]
@@ -1300,207 +1178,35 @@ def _number_free_act1(sentence: str) -> Optional[str]:
     return _number_free_coverage_range(sentence) or _number_free_bound(sentence)
 
 
-#: Reader-facing heading of the grafted coverage line, #3159.
-#: #3225 — the issue number left the heading: the reader surface carries no
-#: issue number, and the writer copies prompt tokens. #4115 — « (chiffres du
-#: pipeline) » left it too: the reader has no pipeline.
-COVERAGE_HEADING = "Couverture de l'analyse"
+#: The heading Act I printed its reading figures under until #4121. Recorded
+#: acts still carry it, alone on its line, or opening a paragraph the writer
+#: copied from its instructions (« Couverture de l'analyse (…) : … »).
+_FORMER_COVERAGE_HEADING_RE = re.compile(
+    r"^\s*(?:#{1,6}\s*)?\**\s*Couverture de l['’]analyse\s*(?:[(:*].*)?$"
+)
 
 
-def format_coverage_passage(sentence: str) -> str:
-    """The coverage passage the act grafts after its prose — record only.
+def strip_coverage_passage(narrative: str) -> str:
+    """An act without the reading figures it used to print (#4121).
 
-    Empty when the state carries no coverage map: no figure → no sentence,
-    never a fabricated range (the rule's absent case, as in #3134).
+    « Couverture : de 6 à 40 unités selon les modules » closed the first page
+    of every report, in words the reader is never given. The figures are in the
+    folded appendix (:func:`reading_record.format_coverage_ledger`). A block is
+    its heading line and the lines under it, up to the next blank one.
     """
-    if not (sentence or "").strip():
-        return ""
-    return f"**{COVERAGE_HEADING}**\n{sentence.strip()}"
-
-
-def insert_coverage_passage(narrative: str, passage: str) -> str:
-    """Graft the passage after the prose, BEFORE the closing question (#3159).
-
-    Act I closes on its ``QUESTION INTERPRÉTATIVE`` line — the prompt asks for
-    it as the LAST line and Act III binds its response beat to it — so the
-    passage goes just above it. No marker: the passage closes the act.
-    """
-    if not passage:
-        return narrative
-    matches = list(_QUESTION_LINE_RE.finditer(narrative or ""))
-    if not matches:
-        return (narrative or "").rstrip() + "\n\n" + passage
-    start = matches[-1].start()
-    head = (narrative or "")[:start].rstrip()
-    tail = (narrative or "")[start:].strip()
-    return f"{head}\n\n{passage}\n\n{tail}"
-
-
-def _state_field(state: Any, key: str) -> Any:
-    """Read one field off a state object or a plain dict (both shapes reach us)."""
-    if isinstance(state, dict):
-        return state.get(key)
-    return getattr(state, key, None)
-
-
-def record_stakes_count(state: Any) -> int:
-    """How many stakes the record holds (#3159), read off its own list.
-
-    Single reader for the two callers that need the figure: Act I's evidence
-    (the prompt's stakes clause) and the assembly-time re-render (#3200). The
-    described entries drop records whose text is unusable, so counting the
-    description list would undercount the record.
-    """
-    stakes_obj = _state_field(state, "stakes_and_stakeholders")
-    records = stakes_obj.get("stakes") if isinstance(stakes_obj, dict) else None
-    return len(records) if isinstance(records, list) else 0
-
-
-def extraction_reading_clause(state: Any) -> str:
-    """#2850 lot 8 — what the extraction's k stratified windows read, in counts.
-
-    Read from the record's own ``fact_extraction`` entry (the ``windows`` /
-    ``chars_read`` extras), never recomputed. The clause exists only when the
-    record says SEVERAL windows AND a partial union: a one-window read keeps
-    the sentence as it was, and a union that covered the document says whole,
-    never a partial bound. Empty clause → nothing appended — the absent case
-    forbids invention, same as every record-driven sentence here.
-    """
-    table = _state_field(state, "reading_window_status")
-    entry = table.get("fact_extraction") if isinstance(table, dict) else None
-    if not isinstance(entry, dict):
-        return ""
-    windows = int(entry.get("windows", 0) or 0)
-    chars_read = int(entry.get("chars_read", 0) or 0)
-    source_chars = len(_state_field(state, "raw_text") or "")
-    if windows <= 1 or chars_read <= 0 or source_chars <= 0:
-        return ""
-    if chars_read >= source_chars:
-        return ""
-    return (
-        f" L'extraction LLM a lu {chars_read} des {source_chars} caractères "
-        f"({accord(windows, 'fenêtre')})."
-    )
-
-
-def refresh_coverage_passage(narrative: str, state: Any) -> str:
-    """Re-graft the coverage passage from the FINAL coverage map (#3200).
-
-    Act I grafts this passage when it runs, and it runs at DAG level 5
-    (``workflows.build_spectacular_workflow``) while most phases that record
-    coverage — ``fol``/``pl``/``quality`` at level 3, ``counter`` at 4,
-    ``debate`` at 6, ``deep_synthesis`` and ``governance`` at 7 — run later.
-    The sentence claims « selon les modules » about the WHOLE analysis, so its
-    figures are only true of the finished run: R1109 rendered « de 6 à 10 »
-    while the final map held ``synthesis_args`` / ``synthesis_fallacies`` at
-    15 (6..15).
-
-    The repair is a placement, not a rule: the passage is recomputed HERE, at
-    the single assembly point, from the state the report is rendered from —
-    the same map the report's reading record shows. The passage is replaced,
-    never dropped; an act that carries none gets one, and a state with no
-    coverage map leaves the act untouched (no figure → no sentence, the #3159
-    absent case). When the map is unchanged since Act I the two sentences are
-    identical, so the output is byte-equal to the original.
-    """
-    if not (narrative or "").strip():
-        return narrative
-    coverage_map = _state_field(state, "analysis_coverage")
-    if not isinstance(coverage_map, dict):
-        return narrative
-    sentence = coverage_range_sentence(
-        coverage_map,
-        record_stakes_count(state),
-        extraction_reading_clause(state),
-    )
-    if not sentence:
-        return narrative
-    lines = narrative.split("\n")
-    # #3393 — the FIRST occurrence becomes the fresh sentence, and every
-    # LATER one is deleted with its paragraph. The writer sometimes copies
-    # the section the prompt names (:1040) into its own prose, truncated —
-    # on the panel the reader then read the section twice, the second copy
-    # cut short. One section, said once, at its first position: a render
-    # that carries a single occurrence renders exactly as before.
-    out: List[str] = []
-    replaced = False
-    index = 0
-    while index < len(lines):
-        if COVERAGE_HEADING in lines[index]:
-            end = index + 1
-            while end < len(lines) and lines[end].strip():
-                end += 1
-            if not replaced:
-                out.extend([f"**{COVERAGE_HEADING}**", sentence.strip()])
-                replaced = True
-            index = end
-        else:
-            out.append(lines[index])
-            index += 1
-    if replaced:
-        return "\n".join(out)
-    return insert_coverage_passage(narrative, format_coverage_passage(sentence))
-
-
-def _strip_coverage_blocks(narrative: str, keep_first: bool) -> str:
-    """Delete coverage blocks from an act's text, keeping the first optionally.
-
-    Same paragraph-span rule as the #3393 dedup: a block is its heading line
-    plus the non-empty lines that follow it.
-    """
-    if COVERAGE_HEADING not in (narrative or ""):
-        return narrative
-    lines = (narrative or "").split("\n")
-    out: List[str] = []
-    kept = False
-    index = 0
-    while index < len(lines):
-        if COVERAGE_HEADING in lines[index]:
-            end = index + 1
-            while end < len(lines) and lines[end].strip():
-                end += 1
-            if keep_first and not kept:
-                out.extend(lines[index:end])
-                kept = True
-            index = end
-        else:
-            out.append(lines[index])
-            index += 1
-    return "\n".join(out)
-
-
-def dedupe_coverage_passage_across_acts(
-    act1: str, act2: str, act3: str
-) -> Tuple[str, str, str]:
-    """#3394 cycle 2 — the coverage section prints ONCE in the full text.
-
-    The #3393 dedup runs on Act I alone; the cycle-2 census measured the
-    writer copying the section into Acts II and III too — the full text then
-    carried it up to three times, each copy competing with the refreshed
-    one. Called at the single assembly point (``pipeline_adapter``) where
-    all three acts are in hand:
-
-    - Act I's block (refreshed by ``refresh_coverage_passage``) is canonical
-      when present; every later act's copy is stripped;
-    - with no Act I block (degraded run, or no coverage map and no copy),
-      the FIRST block across II → III stays and every other is stripped.
-
-    No insertion, no rewrite: what stays is the writer's own placement,
-    untouched — only the repeats go.
-    """
-    if act1 and COVERAGE_HEADING in act1:
-        return (
-            act1,
-            _strip_coverage_blocks(act2, keep_first=False),
-            _strip_coverage_blocks(act3, keep_first=False),
-        )
-    if act2 and COVERAGE_HEADING in act2:
-        return (
-            act1,
-            _strip_coverage_blocks(act2, keep_first=True),
-            _strip_coverage_blocks(act3, keep_first=False),
-        )
-    return act1, act2, _strip_coverage_blocks(act3, keep_first=True)
+    kept: List[str] = []
+    in_block = False
+    for line in (narrative or "").split("\n"):
+        if _FORMER_COVERAGE_HEADING_RE.match(line):
+            in_block = True
+            while kept and not kept[-1].strip():
+                kept.pop()
+            continue
+        if in_block and line.strip():
+            continue
+        in_block = False
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def build_act1_prompt(evidence: Act1Evidence) -> str:
@@ -1614,94 +1320,10 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         )
     else:
         gt_block = "  (parties engagées non extraites — cadrage stratégique limité)"
-    # #2850 slice A — the inventory says the TWO figures when provenance
-    # exists (a by LLM extraction, b by heuristic reading), and carries the
-    # coverage sentence ONCE for the whole Acts: each selecting phase's k/N
-    # over its bands. No provenance → the single figure, as before.
-    if evidence.arg_count_llm or evidence.arg_count_heuristic:
-        gt_note = (
-            f"Inventaire argumentatif : "
-            f"{accord(evidence.arg_count, 'argument extrait', 'arguments extraits')} "
-            f"({evidence.arg_count_llm} par extraction LLM, "
-            f"{evidence.arg_count_heuristic} par lecture heuristique du texte)."
-        )
-    else:
-        gt_note = (
-            f"Inventaire argumentatif : "
-            f"{accord(evidence.arg_count, 'argument extrait', 'arguments extraits')}."
-        )
-    coverage_map = evidence.analysis_coverage
-    if coverage_map:
-        # Review #2887: the bands are FIXED TEXT positions (thirds of the
-        # source), so "1/3 tiers du texte" says head-bound, and the span —
-        # the exact (start, end) fraction the selected units occupy — is
-        # what a thin spread cannot saturate. No span key = no selected unit
-        # carried an offset: the sentence lends no extent it cannot ground.
-        def _coverage_fig(phase: str, fig: Any) -> str:
-            # #3393 — the phase reaches the writer (and the render, which
-            # copies the prompt's parenthesis) under its READER label: a
-            # state key here is internal vocabulary on the reader surface
-            # (#3311's class, this block's instance — the gate WARNed about
-            # each of them on 9 of 9 renders). The table's fallback keeps an
-            # unmapped key traceable rather than dropping the module.
-            part = f"{SITE_LABELS_FR.get(phase, phase)} : {fig['k']}/{fig['N']} unités"
-            # #2973 — une phase sans bandes (le recensement des ancres,
-            # anchor_census) n'emprunte pas de tiers de texte : bands_total
-            # à 0 dit « pas de concept de bandes ici », pas « 0 bandes
-            # couvertes sur 0 ».
-            if fig.get("bands_total"):
-                part += f", {fig['bands_covered']}/{fig['bands_total']} tiers du texte"
-            if "span_start" in fig and "span_end" in fig:
-                # French prose reads a comma decimal (« 0,05 »), Python
-                # formats a dot — translate at the render, the state keeps
-                # the float.
-                part += (
-                    f", couvrant {fig['span_start']:.2f} à "
-                    f"{fig['span_end']:.2f} du texte"
-                ).replace(".", ",")
-            return part
-
-        # #2979 review (ai-01, R1072): the anchor census counts units LOCATED
-        # in the text, not units EXAMINED by a phase. Left in the coverage
-        # parenthesis it reads as one more analysis — the « localisée ≠
-        # examinée » confusion #2966 removed from Act II (84 units « qui
-        # tiennent » against 10 examined). It leaves the list and gets its
-        # own clause, worded as anchoring.
-        coverage_parts = [
-            _coverage_fig(phase, fig)
-            for phase, fig in sorted(coverage_map.items())
-            if phase != "anchor_census" and isinstance(fig, dict) and "k" in fig
-        ]
-        anchor_fig = coverage_map.get("anchor_census")
-        if isinstance(anchor_fig, dict) and "k" in anchor_fig:
-            located = anchor_fig["k"]
-            total = anchor_fig["N"]
-            clause = f" Ancrage dans le texte : {located}/{total} unités localisées"
-            missing = total - located
-            if missing > 0:
-                clause += f" ({missing} sans position, lecture heuristique)"
-            gt_note += clause + "."
-        if coverage_parts:
-            gt_note += " Couverture de l'analyse (" + " ; ".join(coverage_parts) + ")."
-            # #3159 — the range used to be DERIVED BY THE WRITER from the
-            # per-phase list, and it contradicted the list it summarised:
-            # R1107 doc_B carried phases at 6..15 (stakes 30 apart) and the
-            # render said « from 8 to 10 units ». A summary the writer can
-            # recompute is a summary it can get wrong; the producer writes it.
-            # #3159 R1108 — writing it was not enough: told to copy it verbatim,
-            # the next render said « de 6 à 10 unités ». The passage below is
-            # now GRAFTED after the prose by the producer, and the woven range
-            # is removed, so the writer is asked to restate none of it.
-            range_sentence = coverage_range_sentence(
-                coverage_map, evidence.stakes_count, evidence.extraction_reading
-            )
-            if range_sentence:
-                gt_note += (
-                    " "
-                    + range_sentence
-                    + f" (chiffres du pipeline — rendus sous « {COVERAGE_HEADING} » "
-                    "après ta prose : ne les reformule pas.)"
-                )
+    # #4121: no figure of the reading here. Which reader extracted the units,
+    # how many are located and how many each step examined are the folded
+    # appendix's (``format_coverage_ledger``): writers printed that paragraph,
+    # word for word, on the first page, and even the bare count of arguments.
 
     opaque_block = f"{_OPAQUE_ID_DIRECTIVE}\n\n" if not evidence.deanonymized else ""
 
@@ -1759,7 +1381,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"partie dit SA provenance : « le texte dit » = citation vérifiée "
         f"contre le document, « savoir du modèle » = lecture sans citation, "
         f"que le texte n'a pas vérifiée, « sans rapport » = citation "
-        f"retrouvée mais pas pour ce joueur (#3430, #3461, #3556)]\n{gt_block}\n{gt_note}\n{strategic_block}\n\n"
+        f"retrouvée mais pas pour ce joueur (#3430, #3461, #3556)]\n{gt_block}\n{strategic_block}\n\n"
         f"{corpus_section}"
         "CONSIGNE DE RÉDACTION :\n"
         "- Rédige 4 paragraphes thématiques (un par battement), en prose lisible,\n"
@@ -1951,15 +1573,10 @@ async def build_act1_framing(
     # guillemets and reads as the paraphrase it is.
     narrative, _quote_motif = sanitize_act_quotes(narrative, state, "Acte I")
 
-    # #3159 (R1108) — the coverage range is the pipeline's sentence, not the
-    # writer's. #3175 had the producer write it and told the writer to copy it;
-    # the very next render (Sonnet) said « de 6 à 10 unités » over a record at
-    # 6..15. Enforcement is the #3134/#1605 shape: a woven range restatement is
-    # removed, the pipeline's sentence is grafted after the prose, the removal
-    # is logged — never a reader note.
-    coverage_sentence = coverage_range_sentence(
-        evidence.analysis_coverage, evidence.stakes_count, evidence.extraction_reading
-    )
+    # #3159 (R1108) — a range of units read is a figure the writer can only
+    # invent: it is given none, and a sentence that states one is removed. The
+    # figures are in the folded appendix (#4121), and the removal is logged,
+    # never a reader note.
     # #3310 — same enforcement, same repair as the other two acts: the NUMBER
     # leaves a sentence the next one needs as its antecedent, and the cut owns
     # its separator. Act I speaks the range grammar AND, since #2850 lot 8,
@@ -1974,15 +1591,12 @@ async def build_act1_framing(
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
             "act1 woven coverage-range restatement: %d sentence(s) removed, "
-            "%d bound(s) withdrawn in place (the pipeline's sentence carries "
-            "the figures): %s",
+            "%d bound(s) withdrawn in place (the appendix carries the "
+            "figures): %s",
             _bound_removal.removed,
             _bound_removal.withdrawn,
             bound_removal_motif(_bound_removal),
         )
-    narrative = insert_coverage_passage(
-        narrative, format_coverage_passage(coverage_sentence)
-    )
 
     gate = ReadabilityGate()
     verdict = gate.check_body(narrative)
