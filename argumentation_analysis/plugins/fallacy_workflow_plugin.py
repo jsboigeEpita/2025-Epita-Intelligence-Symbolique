@@ -3032,10 +3032,21 @@ class FallacyWorkflowPlugin:
                 )
 
             # Phase 1: Wide-net candidate selection (#578)
-            candidate_pks = await self._wide_net_candidates(argument_text)
+            #
+            # #4040 — a navigator that holds no node cannot turn an answer into
+            # a candidate, so the pass is not made: its replies were thrown away
+            # whatever they said. Measured on nine documents of one cycle, on
+            # the self-hosted tier: 52 such calls, 48 of them cancelled at the
+            # per-call limit, and on the longest document they took the whole
+            # budget of the phase, so the one-shot never ran.
+            if self.taxonomy_navigator.taxonomy_data:
+                candidate_pks = await self._wide_net_candidates(argument_text)
+            else:
+                candidate_pks = []
             if not candidate_pks:
                 self.logger.info(
-                    "Wide-net produced no candidates — falling back to one-shot"
+                    "No wide-net candidates (taxonomy: %s) — falling back to one-shot",
+                    self.taxonomy_state,
                 )
                 _fallback = self._mark_fallback(
                     await self._run_one_shot(
