@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from scripts.panel.run_cycle import finished_signature
+from scripts.panel.run_cycle import finished_signature, pipeline_problem
 
 
 @pytest.mark.parametrize(
@@ -29,3 +29,22 @@ def test_missing_or_unreadable_signature_is_not_complete(tmp_path):
     assert not finished_signature(path)
     path.write_text("{", encoding="utf-8")
     assert not finished_signature(path)
+
+
+def test_aggregated_record_rejects_mixed_heads():
+    record = {
+        "head": "same",
+        "head_after": "same",
+        "rc": 0,
+        "harvest": {"missing": 0, "stale": 0},
+        "runs": [
+            {"head": "same", "head_after": "same"},
+            {"head": "same", "head_after": "same"},
+        ],
+    }
+    assert pipeline_problem(record) is None
+    record["runs"][1]["head"] = "different"
+    assert "HEAD changed" in pipeline_problem(record)
+    record["runs"][1]["head"] = "same"
+    record["runs"][1]["head_after"] = "different"
+    assert "HEAD changed" in pipeline_problem(record)

@@ -958,6 +958,18 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
+    runs = record.get("runs")
+    if runs is not None:
+        if not isinstance(runs, list) or not runs:
+            return "pipeline runs missing or malformed"
+        expected = record.get("head")
+        if not expected or any(
+            not isinstance(run, dict)
+            or run.get("head") != expected
+            or run.get("head_after") != expected
+            for run in runs
+        ):
+            return "HEAD changed between or during pipeline runs"
     rc, harvested = record.get("rc"), record.get("harvest") or {}
     if rc != 0:
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
