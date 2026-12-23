@@ -152,6 +152,7 @@ class TestTheHarnessHandsTheJudgeAState:
         class _FakeState:
             fallacies_detected = 2
             fallacy_analysis_errors = []
+            agent_invocation_errors = {}
             consistency_score = None
             agent_results = {
                 "informal": {
