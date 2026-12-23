@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -202,8 +203,11 @@ def test_runner_resumes_only_existing_synchronous_serial_pass(tmp_path):
 
 @pytest.fixture
 def _short_waits(monkeypatch):
+    """The module's own ``time``, never ``time.sleep`` itself: ``jp.time`` is the
+    process-wide module, and a daemon thread left by another test would fill the
+    list without a pause."""
     waited = []
-    monkeypatch.setattr(jp.time, "sleep", waited.append)
+    monkeypatch.setattr(jp, "time", SimpleNamespace(sleep=waited.append))
     return waited
 
 
