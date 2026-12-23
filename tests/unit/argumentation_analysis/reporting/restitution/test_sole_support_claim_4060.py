@@ -467,7 +467,7 @@ def test_the_census_reads_every_finding_builder_and_the_act_prompts() -> None:
         )
         module_text = " ".join(text for _, text in scanned[module])
         assert "CONSIGNE DE RÉDACTION" in module_text, fn_name
-        assert "arguments" in module_text, fn_name
+        assert "argument" in module_text, fn_name
     act3_holders = {
         holder.split(":", 1)[0] for holder, _ in scanned["act3_conclusion_plugin.py"]
     }

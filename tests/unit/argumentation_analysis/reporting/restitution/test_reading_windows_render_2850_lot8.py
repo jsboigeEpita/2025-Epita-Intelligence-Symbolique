@@ -3,10 +3,8 @@
 The mechanics live in ``orchestration`` (the k windows, the union payload);
 these witnesses pin what the READER receives: the reading record's line says
 the union and the window count (« 9000 des 56430 caractères en 3 fenêtres »),
-and Act I's coverage sentence carries the extraction's own bound as a clause
-pre-built from the record — one producer, one sentence, never a figure the
-writer could restate (the woven restatement is withdrawn by the act's union
-detector, pinned here too).
+and a woven statement of that bound is withdrawn from Act I by the act's union
+detector. The line itself is printed in the folded appendix (#4121).
 """
 
 from __future__ import annotations
@@ -16,8 +14,6 @@ from typing import Any
 
 from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
     act1_restated_sentences,
-    coverage_range_sentence,
-    extraction_reading_clause,
     _number_free_act1,
 )
 from argumentation_analysis.reporting.restitution.reading_record import (
@@ -84,36 +80,8 @@ class TestReadingRecordLine:
         assert line.chars_read == 9000
 
 
-class TestAct1CoverageClause:
-    def test_clause_built_from_the_record(self) -> None:
-        clause = extraction_reading_clause(_state(windows=3, chars_read=9000))
-        assert clause == (
-            " L'extraction LLM a lu 9000 des 56430 caractères (3 fenêtres)."
-        )
-
-    def test_clause_rides_the_coverage_sentence(self) -> None:
-        sentence = coverage_range_sentence(
-            {"quality": {"k": 5}},
-            0,
-            extraction_reading_clause(_state(windows=3, chars_read=9000)),
-        )
-        assert sentence.endswith(
-            "L'extraction LLM a lu 9000 des 56430 caractères (3 fenêtres)."
-        ), sentence
-
-    def test_no_clause_when_one_window(self) -> None:
-        assert extraction_reading_clause(_state(windows=1)) == ""
-
-    def test_no_clause_when_the_union_covered_the_document(self) -> None:
-        assert extraction_reading_clause(_state(windows=3, chars_read=56430)) == ""
-
-    def test_no_clause_without_a_record_entry(self) -> None:
-        assert extraction_reading_clause(SimpleNamespace(raw_text="x")) == ""
-
-
 class TestAct1RestatementWithdrawal:
-    """The clause grafts a NEW numeric figure into Act I — a woven copy of it
-    must be withdrawn, exactly as a coverage-range copy already is."""
+    """A bound in characters is withdrawn from the prose like a range of units."""
 
     def test_a_woven_extraction_bound_is_caught(self) -> None:
         prose = (
