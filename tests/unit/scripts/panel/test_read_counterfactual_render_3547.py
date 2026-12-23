@@ -130,6 +130,15 @@ class TestScoping:
         reading = read_render(render)
         assert reading.dependence is False
 
+    def test_prose_after_the_passage_that_replaced_it_is_out_of_scope(self):
+        # #4115 — the bounds block became « Ce qui a été lu et examiné »;
+        # recorded acts keep the former heading, so both markers stand.
+        render = (
+            "Analyse liminaire.\n\n**Ce qui a été lu et examiné**\n"
+            "Le passage A soutient la conclusion B."
+        )
+        assert read_render(render).dependence is False
+
     def test_section_title_carrying_the_verb_does_not_fire(self):
         render = (
             "### Ce que le texte soutient réellement\n"

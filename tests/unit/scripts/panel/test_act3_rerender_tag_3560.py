@@ -30,7 +30,6 @@ import pytest
 from argumentation_analysis.evaluation.sanitize_state import sanitize_state
 from argumentation_analysis.reporting.restitution.act3_render_contract import (
     UNCOUNTED_SECTION_HEADING,
-    UNCOUNTED_SECTION_LEAD,
     apply_act3_render_contract,
     read_act3_render_contract,
     render_act3_count_line,
@@ -65,15 +64,11 @@ def _evidence(raw: Any = None) -> SimpleNamespace:
 
 
 COUNT_LINE = render_act3_count_line(read_act3_render_contract(PROSE, _evidence()))
+#: An act recorded before #4115 ends with this line; the re-render drops it.
 RECORDED = PROSE + "\n" + COUNT_LINE
-SECTION = (
-    "\n\n"
-    + UNCOUNTED_SECTION_HEADING
-    + "\n\n"
-    + UNCOUNTED_SECTION_LEAD
-    + "\n\n"
-    + f"- **{LENS}** — {STATEMENT}"
-)
+SECTION = "\n\n" + UNCOUNTED_SECTION_HEADING + "\n\n" + f"- **{LENS}** — {STATEMENT}"
+#: The act the tag holds: the recorded prose, then the section.
+RE_RENDERED = PROSE + SECTION
 #: A count line that no longer describes the evidence — the act the reader
 #: received, and not the act today's contract would write.
 STALE_LINE = COUNT_LINE.replace("1 constat formel", "2 constats formels")
@@ -208,7 +203,7 @@ def test_the_fixture_carries_a_finding_the_gate_admits() -> None:
     """The section exists: without it, every witness below would pass on a
     re-render that added nothing."""
     after, motif = apply_act3_render_contract(RECORDED, _evidence())
-    assert after == RECORDED + SECTION
+    assert after == RE_RENDERED
     assert STATEMENT in after
     assert motif
 
@@ -219,7 +214,7 @@ def test_the_fixture_carries_a_finding_the_gate_admits() -> None:
 
 
 @pytest.mark.parametrize("nested", [False, True])
-def test_the_tag_act_is_the_recorded_act_followed_by_the_section(
+def test_the_tag_act_is_the_recorded_prose_followed_by_the_section(
     tmp_path: Path, nested: bool
 ) -> None:
     cycle = Cycle(tmp_path).add("doc_A", nested=nested).finish()
@@ -229,7 +224,7 @@ def test_the_tag_act_is_the_recorded_act_followed_by_the_section(
 
     tag_state = _json(cycle.tag_dir() / "states" / "state_full_doc_A.json")
     inner = tag_state["state"] if nested else tag_state
-    assert inner[tag_mod.ACT] == RECORDED + SECTION
+    assert inner[tag_mod.ACT] == RE_RENDERED
     # The source is never written to.
     assert cycle.snapshot() == before
 
@@ -263,7 +258,7 @@ def test_the_signature_keeps_the_arm_and_records_the_new_length(
     assert tag["llm_usage"] == source["llm_usage"]
     assert tag["opaque_id"] == source["opaque_id"]
     assert tag["state"]["act3_conclusion"] == {
-        "length": len(RECORDED) + len(SECTION),
+        "length": len(RE_RENDERED),
         "stripped": True,
     }
     block = tag[tag_mod.BLOCK]
@@ -353,7 +348,7 @@ def test_the_judges_stage_gates_read_the_tag(tmp_path: Path) -> None:
     assert verdict.pairs_ok == 2
 
 
-def test_the_judged_text_is_the_source_s_plus_the_section(tmp_path: Path) -> None:
+def test_the_judged_text_is_the_source_s_with_the_act_in_place(tmp_path: Path) -> None:
     from scripts.dataset import judge_panel as judged
 
     cycle = Cycle(tmp_path).add("doc_A").finish()
@@ -366,11 +361,12 @@ def test_the_judged_text_is_the_source_s_plus_the_section(tmp_path: Path) -> Non
     tag_signature = _json(cycle.tag_dir() / "signatures" / "signature_doc_A.json")
     source_text = judged.pipeline_text_from_state(source_state, source_signature)
     tag_text = judged.pipeline_text_from_state(tag_state, tag_signature)
-    # The section lands inside the act's own block: the text is the source's,
-    # with the section in it, and nothing else.
+    # The act stands in its own block: the text is the source's, with the
+    # section where the count line was, and nothing else.
     assert SECTION in tag_text
     assert SECTION not in source_text
-    assert tag_text.replace(SECTION, "", 1) == source_text
+    assert COUNT_LINE in source_text and COUNT_LINE not in tag_text
+    assert tag_text.replace(RE_RENDERED, RECORDED, 1) == source_text
 
 
 def test_the_arm_s_health_reads_as_the_source_s(tmp_path: Path) -> None:
@@ -685,7 +681,7 @@ def test_a_judged_text_that_is_not_isolated_is_refused(
     assert record["self_checked"] is False
     report = _json(cycle.tag_dir() / tag_mod.REPORT)
     assert any(
-        "not the source's followed by the section" in problem
+        "not the source's with the re-rendered act in place" in problem
         for problem in report["problems"]
     )
 

@@ -11,12 +11,14 @@ The contract, modelled on #3580's Act II contract and bounded by what #3580
 learned:
 
 * the prompt carries ONE clause per lens, teaching the counted form;
-* the producer appends ONE line stating the population handed over, per lens —
-  structure ONLY, never a « treated » count: no lexical measure of « rendered »
-  is proven on this channel (64b's probes read 0 of 10 and were classed an
-  unproven instrument — which is why 64c was read by eye), and a treatment
-  number over an unproven measure is what #3580 refused;
-* the motif records the counts alone, filed under ``act3_render_contract``.
+* the producer states the population handed over, per lens — structure ONLY,
+  never a « treated » count: no lexical measure of « rendered » is proven on
+  this channel (64b's probes read 0 of 10 and were classed an unproven
+  instrument — which is why 64c was read by eye), and a treatment number over
+  an unproven measure is what #3580 refused;
+* the counts are filed in the motif, under ``act3_render_contract``. Until
+  #4115 the act printed them too (« (Compte du récit : … remis au rédacteur
+  …) »): the reader has no writer to be told about, so the act holds none.
 
 All synthetic: no corpus text, no document identifier, no source name.
 """
@@ -100,16 +102,17 @@ class TestThePromptContract:
         assert _CLAUSE_MARK not in prompt
 
 
-class TestTheProducersLine:
-    """The producer states the population handed over — structure only."""
+class TestTheProducersCount:
+    """The producer states the population handed over — structure only, in the
+    motif, never in the act (#4115)."""
 
-    def test_an_uncounted_act_gets_the_line_and_the_motif(self) -> None:
+    def test_an_uncounted_act_gets_the_motif_and_no_count_line(self) -> None:
         result = _run(_two_lens_state())
-        assert "(Compte du récit : " in result.narrative
-        assert "2 constats formels remis au rédacteur" in result.narrative
-        assert f"{_BIPOLAR_NAME} : 1" in result.narrative
-        assert f"{_ASPIC_NAME} : 1" in result.narrative
-        assert "act3_render_contract" in result.degraded
+        motif = result.degraded["act3_render_contract"]
+        assert motif.count("1 constat formel remis au rédacteur") == 2
+        assert _BIPOLAR_NAME in motif and _ASPIC_NAME in motif
+        assert "Compte du récit" not in result.narrative
+        assert "rédacteur" not in result.narrative
 
     def test_the_motif_is_the_audit_trace_and_nothing_else(self) -> None:
         result = _run(_two_lens_state())
@@ -120,19 +123,7 @@ class TestTheProducersLine:
         assert "un_appui" not in motif
         assert "derivation_1" not in motif
 
-    def test_the_line_never_states_a_treated_count(self) -> None:
-        """The decision's point 2: structure only, never a « treated » count."""
-        result = _run(_two_lens_state())
-        line = next(
-            ln
-            for ln in result.narrative.splitlines()
-            if ln.startswith("(Compte du récit")
-        )
-        assert "traité" not in line
-        assert "repris" not in line
-        assert "traités" not in line
-
-    def test_a_writer_that_counted_gets_neither_line_nor_motif(self) -> None:
+    def test_a_writer_that_counted_gets_no_motif(self) -> None:
         result = _run(
             _two_lens_state(),
             _counted_sentence(
@@ -140,21 +131,20 @@ class TestTheProducersLine:
                 "et 1 constat de l'argumentation défaisable non repris sur 1.",
             ),
         )
-        assert "(Compte du récit : " not in result.narrative
         assert "act3_render_contract" not in result.degraded
 
-    def test_only_the_silent_lens_is_stated_again(self) -> None:
-        """The line adds what is missing, never a second opinion (Act II's rule)."""
+    def test_only_the_silent_lens_is_stated(self) -> None:
+        """The count adds what is missing, never a second opinion (Act II's rule)."""
         result = _run(
             _two_lens_state(),
             _counted_sentence(
                 "1 constat des relations de soutien entre arguments non repris sur 1."
             ),
         )
-        assert "1 constat formel remis au rédacteur" in result.narrative
-        assert f"{_ASPIC_NAME} : 1" in result.narrative
-        assert f"{_BIPOLAR_NAME} : 1" not in result.narrative
-        assert "act3_render_contract" in result.degraded
+        motif = result.degraded["act3_render_contract"]
+        assert "1 constat formel remis au rédacteur" in motif
+        assert _ASPIC_NAME in motif
+        assert _BIPOLAR_NAME not in motif
 
     def test_a_total_that_disagrees_with_the_population_is_corrected(self) -> None:
         result = _run(
@@ -163,10 +153,10 @@ class TestTheProducersLine:
                 "1 constat des relations de soutien entre arguments non repris sur 3."
             ),
         )
-        assert "(Compte du récit : " in result.narrative
+        motif = result.degraded["act3_render_contract"]
         # The lens is named with the population the prompt handed over.
-        assert f"{_BIPOLAR_NAME} : 1" in result.narrative
-        assert "total du rédacteur : 3" in result.degraded["act3_render_contract"]
+        assert "total du rédacteur : 3 pour 1 constat formel remis" in motif
+        assert _BIPOLAR_NAME in motif
 
     def test_a_count_above_the_population_is_not_a_count(self) -> None:
         """The writer claims more drops than the prompt handed over — impossible."""
@@ -176,13 +166,28 @@ class TestTheProducersLine:
                 "2 constats des relations de soutien entre arguments non repris sur 1."
             ),
         )
-        assert "constats formels remis au rédacteur" in result.narrative
         assert "compte du rédacteur : 2" in result.degraded["act3_render_contract"]
 
-    def test_a_state_without_formal_findings_gets_no_line(self) -> None:
+    def test_a_state_without_formal_findings_files_nothing(self) -> None:
         result = _run(_rich_state())
-        assert "(Compte du récit : " not in result.narrative
         assert "act3_render_contract" not in result.degraded
+
+    def test_the_count_line_of_a_recorded_act_leaves_when_it_is_read_again(
+        self,
+    ) -> None:
+        """The acts recorded before #4115 end with it: read again, the contract
+        recognises its own line and takes it off, the prose untouched."""
+        from argumentation_analysis.reporting.restitution.act3_render_contract import (
+            act3_prose_of,
+            read_act3_render_contract,
+            render_act3_count_line,
+        )
+
+        evidence = build_act3_evidence(_two_lens_state())
+        prose = "Le récit ne dit rien de plus."
+        line = render_act3_count_line(read_act3_render_contract(prose, evidence))
+        assert act3_prose_of(prose + "\n" + line, evidence) == prose
+        assert act3_prose_of(prose, evidence) == prose
 
 
 class TestTheContractModule:

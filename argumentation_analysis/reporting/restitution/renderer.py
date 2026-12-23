@@ -105,6 +105,7 @@ class RestitutionReportRenderer:
         state: Optional[Mapping[str, Any]] = None,
         include_full_state_json: bool = False,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
+        reading_ledger: Optional[Sequence[str]] = None,
     ) -> RenderedReport:
         """Render the full restitution report.
 
@@ -113,10 +114,13 @@ class RestitutionReportRenderer:
             state: optional shared-state mapping for the folded appendix.
             include_full_state_json: opt-in full-state appendix (gitignored path
                 only). Forwarded to :func:`~.appendix.render_appendix`.
-            refused_findings: the formal findings the act refused (#3560) —
-                printed in the annex that closes the document. The caller
-                computes them from the same evidence the act was built on;
-                the renderer only places them.
+            refused_findings: the formal findings the act does not print whole
+                (#3560, #4115) — printed in the annex that closes the
+                document. The caller computes them from the same evidence the
+                act was built on; the renderer only places them.
+            reading_ledger: every recorded reading, one line each (#4115) —
+                placed in the folded appendix; Act III says it in two or three
+                sentences.
         """
         body_parts: list[str] = []
         thin_notes: list[str] = []
@@ -221,6 +225,7 @@ class RestitutionReportRenderer:
             include_full_state_json,
             contract_findings,
             refused_findings,
+            reading_ledger,
         )
         return RenderedReport(markdown=doc, verdict=verdict)
 
@@ -235,6 +240,7 @@ class RestitutionReportRenderer:
         include_full_state_json: bool,
         contract_findings: Optional[List[Any]] = None,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
+        reading_ledger: Optional[Sequence[str]] = None,
     ) -> str:
         source = (acts.source_id or "corpus_anonyme").strip()
         parts: list[str] = []
@@ -266,13 +272,14 @@ class RestitutionReportRenderer:
                 include_full_state_json=include_full_state_json,
                 gate_block=self._render_verdict_block(verdict),
                 contract_findings=contract_findings,
+                reading_ledger=reading_ledger,
             )
         )
 
-        # #3560 (item 108): the formal findings the act refused — a second
-        # fold, beside the dimensional appendix. The act does not change: the
-        # section's note says the refused live here, and the annex holds
-        # them, verbatim, under their frame and with their class.
+        # #3560 (item 108), #4115: the formal findings the act does not print
+        # whole — a second fold, beside the dimensional appendix. The act does
+        # not change; the annex holds them, verbatim, under their frame and
+        # with their class.
         annex = render_refused_annex(refused_findings or [])
         if annex:
             parts.append(annex)
@@ -310,6 +317,7 @@ def render_restitution_report(
     include_full_state_json: bool = False,
     gate: Optional[ReadabilityGate] = None,
     refused_findings: Optional[Sequence[RefusedFinding]] = None,
+    reading_ledger: Optional[Sequence[str]] = None,
 ) -> RenderedReport:
     """Shorthand entry point: render a restitution report in one call.
 
@@ -318,12 +326,14 @@ def render_restitution_report(
     generators R2/R3/R4 populate it). Returns the rendered markdown *and* the
     gate verdict so the caller can branch on readability.
 
-    ``refused_findings`` are the formal findings the act refused (#3560): the
-    document closes on the annex that prints them.
+    ``refused_findings`` are the formal findings the act does not print whole
+    (#3560): the document closes on the annex that prints them.
+    ``reading_ledger`` is every recorded reading, for the folded appendix (#4115).
     """
     return RestitutionReportRenderer(gate=gate).render(
         acts,
         state=state,
         include_full_state_json=include_full_state_json,
         refused_findings=refused_findings,
+        reading_ledger=reading_ledger,
     )

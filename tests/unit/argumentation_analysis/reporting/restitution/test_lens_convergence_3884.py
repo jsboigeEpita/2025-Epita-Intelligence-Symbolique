@@ -589,7 +589,9 @@ def test_a_quote_cut_inside_a_word_costs_one_word_and_not_the_passage(
     lc: Any,
 ) -> None:
     anchor = lc.verbatim_anchor(PARAPHRASE_WITH_QUOTE, DOC)
-    assert anchor
+    # #4115 — the document runs on inside the clause: the quote says it stops.
+    assert anchor.endswith(lc.CUT_MARKER)
+    anchor = anchor[: -len(lc.CUT_MARKER)]
     assert anchor in DOC
     assert anchor.startswith("Les villageois contestent le compte")
     assert not anchor.endswith("ga")

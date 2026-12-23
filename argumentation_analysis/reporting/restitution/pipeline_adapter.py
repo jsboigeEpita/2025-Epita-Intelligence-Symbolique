@@ -69,7 +69,8 @@ from .dung_reader import citable_appendix_refs, demote_uncitable_dung_refs
 # was built on), never from the appendix mapping, so the annex cannot list a
 # finding the act never refused.
 from .act3_conclusion_plugin import build_act3_evidence
-from .act3_render_contract import RefusedFinding, refused_findings_of
+from .act3_render_contract import RefusedFinding, annex_findings_of
+from .reading_record import build_reading_record, format_reading_ledger
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +152,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         "act2_render_contract",
         # #3560 ask 3 — twin of the appendix set, Act III's count line.
         "act3_render_contract",
+        # #4115 — twin of the appendix set: a withdrawn sentence is recorded
+        # there; ``act3_claim_blocked_all`` alone still reaches the reader.
+        "act3_claim_blocked",
         # #3884 — twin of the appendix set: the convergence sentence rides the
         # act, the motif that says the code grafted it (counts, never a
         # passage) is archived.
@@ -296,10 +300,11 @@ def build_restitution_acts(
 
 
 def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
-    """The formal findings the act refused — the annex's content (#3560).
+    """The formal findings the act does not print whole — the annex's content
+    (#3560, #4115).
 
     Rebuilt from the FULL state (the one the act was built on), never from
-    the appendix mapping: the annex must list what the act refused, and the
+    the appendix mapping: the annex must list what the act left out, and the
     act's own evidence is the only authority on that. The contract strips
     and re-applies itself, so the reading is the producer's.
 
@@ -314,7 +319,7 @@ def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
     except Exception as exc:  # pragma: no cover — the evidence is optional
         logger.warning("refused findings not computed (no annex): %s", exc)
         return None
-    return refused_findings_of(act3, evidence)
+    return annex_findings_of(act3, evidence)
 
 
 def render_spectacular_restitution(
@@ -365,8 +370,12 @@ def render_spectacular_restitution(
         state=appendix_state,
         include_full_state_json=include_full_state_json,
         # #3560 (item 108): the annex closes the document with what the act
-        # refused. Read from the full state, on the act as it is rendered.
+        # does not print whole. Read from the full state, on the act as it is
+        # rendered.
         refused_findings=_refused_findings(state, acts.act3_conclusion),
+        # #4115: the reading record needs the full state too — the appendix
+        # mapping does not carry the tables it resolves.
+        reading_ledger=format_reading_ledger(build_reading_record(state)),
     )
 
     if output_path:

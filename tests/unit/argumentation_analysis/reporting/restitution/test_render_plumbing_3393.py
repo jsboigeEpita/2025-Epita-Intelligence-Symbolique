@@ -47,7 +47,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.reading_record import (
     build_reading_record,
+    READER_BOUNDS_HEADING,
     format_reader_bounds_passage,
+    format_reading_ledger,
 )
 
 
@@ -104,14 +106,14 @@ class TestBoundsPrintedOnce:
             build_act3_conclusion(state, llm_callable=_stub_llm(_WOVEN_3))
         )
         combined = act2.narrative + "\n\n" + act3.narrative
-        assert combined.count("**Bornes de lecture du run**") == 1, (
-            "the reading bounds are printed "
-            f"{combined.count('**Bornes de lecture du run**')} times across "
-            "the acts — a reserve is said once"
+        heading = f"**{READER_BOUNDS_HEADING}**"
+        assert combined.count(heading) == 1, (
+            f"the reading bounds are printed {combined.count(heading)} times "
+            "across the acts — a reserve is said once"
         )
         # The one print closes the report, where #3134's §4 gate reads it.
-        assert "**Bornes de lecture du run**" not in act2.narrative
-        assert "**Bornes de lecture du run**" in act3.narrative
+        assert heading not in act2.narrative
+        assert heading in act3.narrative
 
 
 # ============================================================================
@@ -257,12 +259,16 @@ class TestOversizedWindowReadsTheDocument:
         state.reading_window_status = {
             "fact_extraction": {"status": "selected", "offset": 0, "window": 8000}
         }
-        passage = format_reader_bounds_passage(build_reading_record(state))
-        assert "document lu en entier (921 caractères)" in passage
-        assert "8000" not in passage, (
-            "the window is the requested size, not a read size — it does "
-            "not belong in the reader's bounds"
-        )
+        record = build_reading_record(state)
+        ledger = "\n".join(format_reading_ledger(record))
+        assert "document lu en entier (921 caractères)" in ledger
+        passage = format_reader_bounds_passage(record)
+        assert "Le document a été lu en entier." in passage
+        for surface in (ledger, passage):
+            assert "8000" not in surface, (
+                "the window is the requested size, not a read size — it does "
+                "not belong in the reader's bounds"
+            )
 
 
 # ============================================================================
@@ -291,8 +297,7 @@ class TestSpansShareOneConvention:
         """On main the basis line took the max START offset for its end
         (0.00–0.75 next to site lines saying 0.00–1.00)."""
         state = UnifiedAnalysisState("x" * 10_000)
-        # The passage renders when it has at least one reading line; the
-        # basis line rides under it.
+        # The ledger has at least one reading line; the basis line closes it.
         state.reading_window_status = {
             "fact_extraction": {"status": "selected", "offset": 0, "window": 3000}
         }
@@ -306,8 +311,8 @@ class TestSpansShareOneConvention:
             producer="llm_extract",
             offset=7500,
         )
-        passage = format_reader_bounds_passage(build_reading_record(state))
-        assert "0.00–1.00" in passage, (
+        ledger = "\n".join(format_reading_ledger(build_reading_record(state)))
+        assert "0.00–1.00" in ledger, (
             "the basis line must end where the last unit ENDS — the same "
             "convention the site lines use"
         )

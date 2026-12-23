@@ -1300,12 +1300,11 @@ def _number_free_act1(sentence: str) -> Optional[str]:
     return _number_free_coverage_range(sentence) or _number_free_bound(sentence)
 
 
-#: Reader-facing heading of the grafted coverage line, #3159. Same shape as
-#: ``reading_record.READER_BOUNDS_HEADING``: the provenance is part of the
-#: heading, so the reader knows the figures are the pipeline's, not the prose's.
+#: Reader-facing heading of the grafted coverage line, #3159.
 #: #3225 — the issue number left the heading: the reader surface carries no
-#: issue number, and the writer copies prompt tokens.
-COVERAGE_HEADING = "Couverture de l'analyse (chiffres du pipeline)"
+#: issue number, and the writer copies prompt tokens. #4115 — « (chiffres du
+#: pipeline) » left it too: the reader has no pipeline.
+COVERAGE_HEADING = "Couverture de l'analyse"
 
 
 def format_coverage_passage(sentence: str) -> str:

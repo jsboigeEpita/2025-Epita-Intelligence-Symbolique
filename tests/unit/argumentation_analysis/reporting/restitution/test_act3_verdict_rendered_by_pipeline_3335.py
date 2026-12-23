@@ -60,13 +60,12 @@ _VIRTUES = ("pertinence", "refutation_constructive", "redondance_faible")
 _VERDICT = (
     "Le discours tient sur pertinence (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités) ; "
     "réfutation constructive (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités) ; "
-    "faible redondance (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités). "
-    "Aucune autre vertu ne se dit du discours."
+    "faible redondance (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités)."
 )
 
-#: The heading the grafted passage carries, so the reader knows whose figures
-#: these are.
-_VERDICT_HEADING = "Verdict sur les vertus (chiffres du pipeline)"
+#: The heading the grafted passage carries. « (chiffres du pipeline) » left it
+#: with #4115: the reader has no pipeline to be told about.
+_VERDICT_HEADING = "Verdict sur les vertus"
 
 #: R1132a's shape, synthetic (model prose, no corpus sentence): the paraphrase
 #: and the pipeline's own closing clause, in one beat.
@@ -195,7 +194,10 @@ class TestThePromptStopsAskingForACopy:
         )
         assert "«" not in sentence and "»" not in sentence, sentence
         assert sentence.startswith("Le discours tient sur faible redondance ")
-        assert "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)" in sentence
+        assert (
+            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)"
+            in sentence
+        )
 
 
 class TestTheAbsentBranchIsUntouched:
