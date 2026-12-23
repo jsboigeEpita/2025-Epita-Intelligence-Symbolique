@@ -1097,8 +1097,8 @@ _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
     "  ne l'invente JAMAIS.\n"
-    "- Le spectre est soit dérivé du genre, soit général (genre inconnu) — la\n"
-    "  note ci-dessous dit lequel. Ne prétends pas une dérivation que tu n'as pas."
+    "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
+    "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas."
 )
 
 
@@ -1282,11 +1282,19 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             f"  - {f.name_fr} (sévérité {score_with_scale(f.severity_weight, 1.0, decimals=1, direction='plus haut = plus grave')})"
             for f in evidence.expected_spectrum
         )
-        spectrum_note = (
-            "Spectre : GÉNÉRAL (genre non renseigné → toutes les familles, "
-            "ordre de sévérité). Dis-le honnêtement : on ne sait pas quel "
-            "genre c'est, donc on guette large."
-        )
+        if evidence.genre and evidence.genre != _GENRE_UNKNOWN:
+            spectrum_note = (
+                "Spectre : GÉNÉRAL (genre renseigné, "
+                "mais aucun contexte de la taxonomie ne lui correspond ; "
+                "toutes les familles, par ordre de sévérité). Ne présente pas "
+                "cette liste comme dérivée du genre."
+            )
+        else:
+            spectrum_note = (
+                "Spectre : GÉNÉRAL (genre non renseigné → toutes les familles, "
+                "ordre de sévérité). Dis-le honnêtement : on ne sait pas quel "
+                "genre c'est, donc on guette large."
+            )
     else:
         spectrum_block = "\n".join(
             f"  - {f.name_fr} — {accord(len(f.matched_contexts), 'contexte attendu', 'contextes attendus')} : "
