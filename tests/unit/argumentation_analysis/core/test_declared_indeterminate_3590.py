@@ -491,6 +491,7 @@ class TestTheExtractionPrompt:
         constants: an instruction appended UNCONDITIONALLY breaks it."""
         from argumentation_analysis.orchestration.invoke_callables import (
             _MOVE_AUTHOR_INSTRUCTION,
+            _NONVERBAL_MOVE_INSTRUCTION,
             _OPPOSING_POSITIONS_INSTRUCTION,
             _QUESTION_FORCE_INSTRUCTION,
             _fact_extraction_system_content,
@@ -507,10 +508,13 @@ class TestTheExtractionPrompt:
             "(3) noting rhetorical strategies used (without labeling them as fallacies). "
             + _OPPOSING_POSITIONS_INSTRUCTION
             + _MOVE_AUTHOR_INSTRUCTION
+            + _NONVERBAL_MOVE_INSTRUCTION
             + _QUESTION_FORCE_INSTRUCTION
             + ""
             + " Respond with ONLY a JSON object:\n"
             '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
+            '"move_type": "non_verbal (only for a staged move)", '
+            '"staged_claim": "the claim it stages (only for a staged move)", '
             # #3754 — the closed vocabulary, read from the table.
             '"move_author": "speaker|reported|character|audience|editorial"}], '
             '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
