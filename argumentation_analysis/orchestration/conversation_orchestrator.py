@@ -767,23 +767,36 @@ class ConversationOrchestrator:
             )
             return {"error": "agent_exception"}
 
-        self.state.agent_invocation_errors.pop(agent_key, None)
-        adapted = self._adapt_real_result(agent_key, raw_result)
+        # State updates can fail after modifying counters or inserting a result.
+        # Preserve the pre-step state so those partial writes are not reported.
+        before_update = {
+            key: value.copy() if isinstance(value, (dict, list)) else value
+            for key, value in vars(self.state).items()
+        }
+        try:
+            adapted = self._adapt_real_result(agent_key, raw_result)
+            if agent_key == "informal":
+                self.state.update_from_informal(adapted)
+            elif agent_key == "fol_logic":
+                self.state.update_from_fol(adapted)
+            elif agent_key == "synthesis":
+                self.state.update_from_synthesis(adapted)
+        except Exception:
+            vars(self.state).clear()
+            vars(self.state).update(before_update)
+            self.state.agent_invocation_errors[agent_key] = "result_processing_error"
+            self.conv_logger.log_agent_message(
+                agent_name, "Agent result processing failed", "error"
+            )
+            return {"error": "result_processing_error"}
 
+        self.state.agent_invocation_errors.pop(agent_key, None)
         self.conv_logger.log_tool_call(
             agent_name,
             f"real_{agent_key}_analysis",
             {"text_length": len(text)},
             adapted,
         )
-
-        # Update state
-        if agent_key == "informal":
-            self.state.update_from_informal(adapted)
-        elif agent_key == "fol_logic":
-            self.state.update_from_fol(adapted)
-        elif agent_key == "synthesis":
-            self.state.update_from_synthesis(adapted)
         self.state.agents_active += 1
 
         self.conv_logger.log_agent_message(

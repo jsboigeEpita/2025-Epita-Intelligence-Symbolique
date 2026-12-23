@@ -261,6 +261,55 @@ async def test_invocation_failure_is_classified_without_exception_body(
     assert not attempts
 
 
+@pytest.mark.parametrize("stage", ["adapt", "state_update"])
+async def test_processing_failure_is_safe_and_not_counted(
+    fake_kernel, monkeypatch, capsys, caplog, stage
+):
+    from argumentation_analysis.orchestration.conversation_orchestrator import (
+        ConversationOrchestrator,
+    )
+
+    marker = "synthetic-private-exception-marker"
+    reports = []
+    original_report = ConversationOrchestrator.generate_report
+
+    def capture_report(self):
+        report = original_report(self)
+        reports.append(report)
+        return report
+
+    monkeypatch.setattr(ConversationOrchestrator, "generate_report", capture_report)
+    if stage == "adapt":
+        original = ConversationOrchestrator._adapt_real_result
+
+        def fail_adapt(self, key, result):
+            if key == "informal":
+                raise ValueError(marker)
+            return original(self, key, result)
+
+        monkeypatch.setattr(ConversationOrchestrator, "_adapt_real_result", fail_adapt)
+    else:
+        original_update = AnalysisState.update_from_informal
+
+        def fail_after_update(self, result):
+            original_update(self, result)
+            raise ValueError(marker)
+
+        monkeypatch.setattr(AnalysisState, "update_from_informal", fail_after_update)
+    result = await harness.run_conversation_real_mode(
+        TEXT, "corpus_A", kernel_factory=fake_kernel()
+    )
+    assert result.error == "informal: result_processing_error"
+    assert result.success is False
+    assert result.extra_metrics["steps_completed"] == ["fol_logic"]
+    assert result.phases_completed == 1
+    assert result.fallacy_count is None
+    assert reports and marker not in reports[0]
+    assert marker not in json.dumps(result.to_dict())
+    assert marker not in capsys.readouterr().out
+    assert marker not in caplog.text
+
+
 async def test_a_budget_breach_keeps_the_steps_that_finished(fake_kernel):
     result = await harness.run_conversation_real_mode(
         TEXT,
