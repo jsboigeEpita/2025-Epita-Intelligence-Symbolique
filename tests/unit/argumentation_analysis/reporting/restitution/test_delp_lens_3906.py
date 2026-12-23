@@ -175,6 +175,21 @@ def _state(*, delp: bool = True, **delp_kwargs: Any) -> Dict[str, Any]:
     return state
 
 
+def test_delp_verdict_record_keeps_query_without_polarity() -> None:
+    positive = lc._delp_signals(_state(), {"arg_1", "arg_2", "arg_3"})
+    negative = lc._delp_signals(
+        _state(query="~compte_juste(registre)"), {"arg_1", "arg_2", "arg_3"}
+    )
+    expected = (("delp:compte_juste(registre)", "unit:arg_1", "verdict"),)
+    assert positive["arg_1"][0].records == expected
+    assert negative["arg_1"][0].records == expected
+    both_camps = lc._delp_signals(
+        _state(sources=[["arg1"], ["arg1"], ["arg1"]]),
+        {"arg_1", "arg_2", "arg_3"},
+    )
+    assert both_camps["arg_1"][0].records == expected
+
+
 def _delp(state: Any) -> Dict[str, Any]:
     """The DeLP signals of a state, by unit."""
     return {

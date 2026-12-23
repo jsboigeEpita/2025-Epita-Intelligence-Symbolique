@@ -216,6 +216,7 @@ class LensSignal:
     detail: str
     related: Tuple[str, ...] = ()
     kind: str = ""
+    records: Tuple[Tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -553,6 +554,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     record = read_delp_record(view)
     roles_by_unit: Dict[str, Set[str]] = {}
     outcomes_by_unit: Dict[str, Set[str]] = {}
+    records_by_unit: Dict[str, Set[Tuple[str, str, str]]] = {}
     for entry in answers:
         answer = str(entry.get("answer") or "").strip().upper()
         if answer not in _DELP_DECIDED:
@@ -581,6 +583,12 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                     continue
                 roles_by_unit.setdefault(unit, set()).add(role)
                 outcomes_by_unit.setdefault(unit, set()).add(outcome)
+                atom = query[1]
+                if query[2]:
+                    atom += "(" + ",".join(query[2]) + ")"
+                records_by_unit.setdefault(unit, set()).add(
+                    (f"delp:{atom}", f"unit:{unit}", "verdict")
+                )
     found: Dict[str, List[LensSignal]] = {}
     for unit, roles in roles_by_unit.items():
         outcome = _delp_outcome(outcomes_by_unit[unit])
@@ -592,6 +600,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 ),
                 detail=f"une règle tirée de ce passage soutient une conclusion ({outcome})",
                 kind=outcome,
+                records=tuple(sorted(records_by_unit[unit])),
             )
         ]
     return found
