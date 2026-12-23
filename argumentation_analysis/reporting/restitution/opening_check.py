@@ -74,8 +74,8 @@ Réponds par un objet JSON et rien d'autre :
 {{"passage": "les mots du début qui le disent, copiés tels quels, ou null", "figure": "oui" ou "non"}}"""
 
 #: « s'ouvre sur un … », « ouvre son propos par la … », « commence par une … ».
-#: The words after the preposition must start a noun phrase: « commence par
-#: rappeler » has no verb the code could put in its place.
+#: The words after the preposition must start a noun phrase; the infinitives
+#: are the next table's.
 _PLACED = re.compile(
     r"(?<!n['’])(?<!ne )\b(?P<verb>(?i:s['’]ouvre|ouvre|commence|débute))"
     r"(?P<kept>\s+(?:donc|ainsi|alors|aussi))?"
@@ -85,6 +85,39 @@ _PLACED = re.compile(
     r"|quatre|plusieurs)\s|l['’]|d['’]|«|[A-ZÀ-Ý]))"
 )
 _REPLACEMENT = "présente"
+
+#: « le texte commence par nier que … » loses its place as « le texte nie
+#: que … ». The verbs of the recorded acts and their neighbours; another
+#: infinitive has no form here, and its sentence stays as written.
+_DOES = {
+    "accuser": "accuse",
+    "admettre": "admet",
+    "affirmer": "affirme",
+    "concéder": "concède",
+    "constater": "constate",
+    "contester": "conteste",
+    "dire": "dit",
+    "dresser": "dresse",
+    "définir": "définit",
+    "dénoncer": "dénonce",
+    "déclarer": "déclare",
+    "imputer": "impute",
+    "nier": "nie",
+    "opposer": "oppose",
+    "poser": "pose",
+    "présenter": "présente",
+    "rappeler": "rappelle",
+    "reconnaître": "reconnaît",
+    "redéfinir": "redéfinit",
+    "refuser": "refuse",
+    "rejeter": "rejette",
+    "reprendre": "reprend",
+}
+_BEGINS_BY = re.compile(
+    r"(?<!n['’])(?<!ne )\b(?i:commence|débute)"
+    r"(?P<kept>\s+(?:donc|ainsi|alors|aussi))?(?:\s+d['’]abord)?"
+    rf"\s+par\s+(?P<infinitive>{'|'.join(_DOES)})\b"
+)
 
 #: Subjects that are a part of the text, or the report itself.
 _NOT_THE_DOCUMENT = re.compile(
@@ -142,7 +175,8 @@ def placed_sentences(text: str) -> List[Tuple[int, int, "re.Match[str]"]]:
     first match is the one the question is about.
     """
     found: List[Tuple[int, int, "re.Match[str]"]] = []
-    for match in _PLACED.finditer(text):
+    matches = [*_PLACED.finditer(text), *_BEGINS_BY.finditer(text)]
+    for match in sorted(matches, key=lambda one: one.start()):
         start = 0
         for end_mark in _SENTENCE_END.finditer(text, 0, match.start()):
             start = end_mark.end()
@@ -156,7 +190,9 @@ def placed_sentences(text: str) -> List[Tuple[int, int, "re.Match[str]"]]:
 
 def withdraw_place(match: "re.Match[str]") -> str:
     """What replaces the matched words: the claim is presented, not placed."""
-    return _REPLACEMENT + (match["kept"] or "")
+    infinitive = match.groupdict().get("infinitive")
+    verb = _DOES[infinitive] if infinitive else _REPLACEMENT
+    return verb + (match["kept"] or "")
 
 
 def document_start(document: str) -> str:

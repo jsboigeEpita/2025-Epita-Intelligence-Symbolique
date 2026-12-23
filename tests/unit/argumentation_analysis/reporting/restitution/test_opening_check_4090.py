@@ -109,6 +109,11 @@ def test_a_short_document_shows_at_least_a_paragraph():
             "Dans ce mouvement, le texte présente des chiffres.",
         ),
         ("L'orateur commence d'abord par ce cas.", "L'orateur présente ce cas."),
+        (
+            "Le texte commence par dire qu'il manque un pont.",
+            "Le texte dit qu'il manque un pont.",
+        ),
+        ("Il commence donc par rappeler une dette.", "Il rappelle donc une dette."),
     ],
 )
 async def test_the_verb_is_rewritten(written, printed):
@@ -121,7 +126,8 @@ async def test_the_verb_is_rewritten(written, printed):
     [
         "Le deuxième mouvement s'ouvre sur une promesse.",
         "Ce passage commence par une image.",
-        "Le texte commence par rappeler une dette.",
+        "Ce passage commence par nier une dette.",
+        "Le texte commence par saluer la salle.",
         "Le texte ne s'ouvre pas sur une concession.",
         "Le texte n'ouvre sur aucune suite.",
         "Le texte affirme d'emblée une dette.",
