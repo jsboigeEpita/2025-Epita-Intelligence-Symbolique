@@ -1345,6 +1345,10 @@ def assemble(
             codes[act] = {CODE_PHASE_FAILED: "no_call"}
         elif calls == 0:
             codes[act] = {CODE_PHASE_FAILED: "no_text"}
+        elif not after_text:
+            # The phase came back and the act is empty: the writer refused it
+            # twice. The act's own map says why; the replay has to count it.
+            codes[act] = {CODE_PHASE_FAILED: "no_act"}
         if act in codes:
             degraded.append(act)
         row["acts"][act] = {
@@ -2057,13 +2061,13 @@ def run(
             1
             for row in assembled_rows
             for act in row.get("acts", {}).values()
-            if act.get("status") == "completed"
+            if act.get("status") == "completed" and not act.get("codes")
         ),
         "acts_degraded": [
             row["doc"]
             for row in assembled_rows
             for act in row.get("acts", {}).values()
-            if act.get("status") != "completed"
+            if act.get("status") != "completed" or act.get("codes")
         ],
         "control_documents": len(control_rows),
         "control_ok": sum(1 for row in control_rows if row["ok"]),
