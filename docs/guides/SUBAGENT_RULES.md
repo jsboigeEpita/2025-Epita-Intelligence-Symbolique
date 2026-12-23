@@ -19,7 +19,8 @@ and `AGENTS.md` first if you have not.
      with `git -C <worktree>` context: from the worktree root).
 2. **No spend.** No LLM or network model call, no paid run, no cassette re-record. The checkout's `.env` holds live keys
    and the loaders read it: before running repository code that could build an LLM client, read that code. If a measure
-   cannot be had for free, stop and report.
+   cannot be had for free, stop and report. Never print the environment or a difference between environments; print only
+   variable names and value lengths.
 3. **Shell.** Never `cd <path>` and never `rm` inside a compound command. Use `git -C <absolute path>` and absolute paths.
    Delete only files you created, by name, one command each. Never `git checkout -- <file>`. Never force-push.
    Never `git checkout` / `git switch` / `git pull` in the main clone: a paid pipeline may run from it and the

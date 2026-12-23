@@ -170,6 +170,31 @@ def no_proposition_outcome(reason: Any) -> Dict[str, Any]:
     }
 
 
+#: #4107 — the ends of a branch that ARE a verdict on the text: a model read
+#: the node's own conditions against the passage and answered. Every other end
+#: (a timeout, an error, the call budget, a reply without a function call) says
+#: the question was not settled.
+WALK_VERDICT_ACTIONS = frozenset(
+    {
+        "confirmed",
+        "concluded_no_fallacy",
+        "legitimate_in_register",
+        "refuted_by_document",
+        "refused",
+    }
+)
+
+
+def every_branch_gave_a_verdict(outcomes: List[Dict[str, Any]]) -> bool:
+    """#4107 — whether a walk settled its passage, read on its own record.
+
+    False on an empty record: a walk with no branch settled nothing.
+    """
+    return bool(outcomes) and all(
+        outcome.get("action") in WALK_VERDICT_ACTIONS for outcome in outcomes
+    )
+
+
 def _move_author_pair(payload: Dict[str, object]) -> Tuple[str, str]:
     """#3180 — whose move the fallacy is, read one way at every detection site.
 
@@ -2945,7 +2970,9 @@ class FallacyWorkflowPlugin:
         2. Slave selects candidate branches (via explore_branch calls)
         3. For each candidate, iterative deepening with double-selection
         4. Parallel exploration of up to MAX_BRANCHES branches
-        5. If no result, fall back to one-shot full-taxonomy approach
+        5. If no result, fall back to one-shot full-taxonomy approach. A unit
+           (``allow_no_proposition``) whose branches all gave a verdict is
+           settled and gets no such call (#4107)
 
         FB-30 (#1107): the mechanical per-level beam descent is removed.
         Agentic navigation in step 3 now has no depth cap (taxonomy leaves are
@@ -3032,10 +3059,21 @@ class FallacyWorkflowPlugin:
                 )
 
             # Phase 1: Wide-net candidate selection (#578)
-            candidate_pks = await self._wide_net_candidates(argument_text)
+            #
+            # #4040 — a navigator that holds no node cannot turn an answer into
+            # a candidate, so the pass is not made: its replies were thrown away
+            # whatever they said. Measured on nine documents of one cycle, on
+            # the self-hosted tier: 52 such calls, 48 of them cancelled at the
+            # per-call limit, and on the longest document they took the whole
+            # budget of the phase, so the one-shot never ran.
+            if self.taxonomy_navigator.taxonomy_data:
+                candidate_pks = await self._wide_net_candidates(argument_text)
+            else:
+                candidate_pks = []
             if not candidate_pks:
                 self.logger.info(
-                    "Wide-net produced no candidates — falling back to one-shot"
+                    "No wide-net candidates (taxonomy: %s) — falling back to one-shot",
+                    self.taxonomy_state,
                 )
                 _fallback = self._mark_fallback(
                     await self._run_one_shot(
@@ -3179,7 +3217,17 @@ class FallacyWorkflowPlugin:
                     f"extra branch(es) (RA-3 #1048 item 2)"
                 )
 
-            if identified:
+            # #4107 — a unit the walk settled stays settled. When every branch
+            # had answered "no fallacy", the one-shot below was still called,
+            # and its prompt must name one: on nine documents of one cycle it
+            # filed 45 findings, 21 false and 14 right as read by hand, against
+            # 4 and 25 of 34 for the walk's own. The document pass keeps its
+            # fallback: it was not measured, and a wide net of twenty
+            # candidates does not settle a whole document.
+            unit_cleared = allow_no_proposition and every_branch_gave_a_verdict(
+                branch_outcomes
+            )
+            if identified or unit_cleared:
                 # #3453 — None-safe: a measured confirmation outranks an
                 # unmeasured one (the dedup's own rule, confidence_outranks).
                 identified.sort(
@@ -3235,7 +3283,16 @@ class FallacyWorkflowPlugin:
             self.logger.info(
                 "No fallacies found via iterative deepening — falling back to one-shot"
             )
-            one_shot_result = await self._run_one_shot(argument_text)
+            # #4107 — with what the branches were handed. The two other routes
+            # to this call pass these; this one passed the bare text, and that
+            # alone made 13 false findings where the full call made 1 (43
+            # units). A document pass has none of them: its prompt is the same.
+            one_shot_result = await self._run_one_shot(
+                argument_text,
+                _statements,
+                document_frame=_frame,
+                allow_no_proposition=allow_no_proposition,
+            )
             # FB-35 (#1121): surface the descent-call diagnostic on the one-shot
             # fallback too. ``descent_calls_made`` is always injected (it records
             # how many calls the iterative descent consumed before giving up),

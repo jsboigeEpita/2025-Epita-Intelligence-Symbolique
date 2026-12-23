@@ -378,6 +378,92 @@ class TestInvokeCamemBERTFallacy:
         assert "401" in result.get("error", "")
 
 
+class TestTheRegimeChoosesThePath4040:
+    """#4040 — the regime selects one pass or the funnel; both get the taxonomy.
+
+    The default used to be reached by withholding the taxonomy: a wide net over
+    an empty navigator, then a prompt asking for "the exact name as it appears
+    in the taxonomy below" above nothing. 10 of the 22 labels of nine
+    documents named no node.
+    """
+
+    @staticmethod
+    async def _run(monkeypatch, regime):
+        from argumentation_analysis.orchestration.unified_pipeline import (
+            _invoke_camembert_fallacy,
+        )
+
+        if regime is None:
+            monkeypatch.delenv("TAXONOMY_REGIME", raising=False)
+        else:
+            monkeypatch.setenv("TAXONOMY_REGIME", regime)
+        plugin = MagicMock()
+        plugin.finish_reason_events = []
+        plugin.run_guided_analysis = AsyncMock(
+            return_value=json.dumps(
+                {
+                    "fallacies": [],
+                    "exploration_method": "one_shot",
+                    "analysis_regime": regime or "one_shot",
+                }
+            )
+        )
+        built = MagicMock(return_value=plugin)
+        env = {
+            "SELF_HOSTED_LLM_ENDPOINT": "http://localhost:5000/v1",
+            "SELF_HOSTED_LLM_MODEL": "test-model",
+        }
+        with _patch_invokecallables_env_get(env), mocked_sys_modules_window(
+            {
+                "openai": MagicMock(AsyncOpenAI=MagicMock()),
+                "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),
+                "semantic_kernel.connectors.ai.open_ai": MagicMock(
+                    OpenAIChatCompletion=MagicMock()
+                ),
+                "argumentation_analysis.plugins.fallacy_workflow_plugin": MagicMock(
+                    FallacyWorkflowPlugin=built
+                ),
+            },
+        ):
+            result = await _invoke_camembert_fallacy("Un texte.", {})
+        return result, built.call_args.kwargs, plugin.run_guided_analysis.await_args
+
+    @pytest.mark.parametrize(
+        "regime, one_shot", [(None, True), ("one_shot", True), ("funnel", False)]
+    )
+    async def test_the_path_follows_the_regime_and_the_taxonomy_is_there(
+        self, monkeypatch, regime, one_shot
+    ):
+        from argumentation_analysis.utils.taxonomy_loader import get_taxonomy_path
+
+        result, construction, call = await self._run(monkeypatch, regime)
+
+        assert call.kwargs["use_one_shot"] is one_shot
+        assert construction["taxonomy_file_path"] == str(get_taxonomy_path())
+        assert result["analysis_regime"] == (regime or "one_shot")
+        # One pass that was selected is not a degraded funnel.
+        assert "degraded" not in result
+
+    def test_the_limit_follows_the_number_of_rounds(self):
+        """A 30-chunk document had 29 replies after 600 s on the real engine."""
+        from argumentation_analysis.core.reading_window import (
+            K_CALL_CONCURRENCY,
+            WHOLE_TEXT_CALL_CAPACITY,
+        )
+        from argumentation_analysis.orchestration.invoke_callables import (
+            _neural_reading_limit_s,
+        )
+
+        thirty_chunks = 30 * WHOLE_TEXT_CALL_CAPACITY
+        assert _neural_reading_limit_s(2_000, "one_shot") == 300.0
+        assert _neural_reading_limit_s(thirty_chunks, "one_shot") > 650.0
+        assert _neural_reading_limit_s(thirty_chunks, "funnel") == 300.0
+        one_more_round = thirty_chunks + K_CALL_CONCURRENCY * WHOLE_TEXT_CALL_CAPACITY
+        assert _neural_reading_limit_s(
+            one_more_round, "one_shot"
+        ) > _neural_reading_limit_s(thirty_chunks, "one_shot")
+
+
 class TestCamemBERTRegistryRegistration:
     """Tests for neural_fallacy_detection registration in setup_registry."""
 

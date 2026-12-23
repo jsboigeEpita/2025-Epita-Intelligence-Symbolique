@@ -124,6 +124,7 @@ from scripts.dataset.render_campaign_reading_folder import (  # noqa: E402
 )
 from scripts.dataset.zeroshot_prompt import (  # noqa: E402
     UNSTAMPED_PROMPT,
+    refuse_comparator_mix,
     same_comparator,
 )
 
@@ -2664,6 +2665,19 @@ META_FILENAME = "META.json"
 _NON_ROW_FILES = frozenset({META_FILENAME, "attempts-state.json"})
 
 
+def _refuse_directory_comparator_mix(left: Path, right: Path) -> None:
+    """Compare recorded provenance before producing a stability report."""
+
+    def prompt(directory: Path) -> str:
+        meta_path = directory / META_FILENAME
+        meta = load_json(meta_path) if meta_path.exists() else {}
+        return recorded_comparator_prompt(meta)
+
+    refuse_comparator_mix(
+        prompt(left), prompt(right), side_a=str(left), side_b=str(right)
+    )
+
+
 def _refuse_unreadable_notice(row: Dict[str, Any]) -> None:
     """The rule of #3859 applied to a stored row, at read time.
 
@@ -3027,6 +3041,8 @@ def reverify(
     Nothing is written before every check passes, and what is written lands
     in one go: the destination appears whole or not at all.
     """
+    if compare_with is not None:
+        _refuse_directory_comparator_mix(out_dir, compare_with)
     if destination.exists():
         raise SystemExit(f"{out_dir}: the destination already exists: {destination}")
     if destination.resolve().is_relative_to(out_dir.resolve()):
@@ -3349,6 +3365,7 @@ def _write_stability(
     other_dir: Path,
     panel: Optional[Sequence[str]],
 ) -> None:
+    _refuse_directory_comparator_mix(out_dir, other_dir)
     for name, content in stability_outputs(
         out_dir.name, rows, other_dir.name, load_rows(other_dir, panel)
     ).items():
@@ -4085,6 +4102,11 @@ async def run(
             f"{' and '.join(modes)} are different reads of the same rows: pick one"
         )
     if args.rerender or args.consensus or args.reverify:
+        if args.compare_with is not None:
+            # A consensus inherits its first pass's provenance, not any stale
+            # metadata already present in its destination.
+            source = args.consensus[0] if args.consensus else args.out_dir
+            _refuse_directory_comparator_mix(source, args.compare_with)
         if args.reverify:
             # #3968 — the citation rule changed, so every stored answer is
             # re-verified from the three texts it was judged on. Free: no

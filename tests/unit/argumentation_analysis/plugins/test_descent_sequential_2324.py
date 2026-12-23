@@ -37,7 +37,15 @@ _CANDIDATES = ["pk_1", "pk_2", "pk_3"]
 
 
 def _plugin() -> FallacyWorkflowPlugin:
-    return FallacyWorkflowPlugin(master_kernel=None, llm_service=object())
+    # Les candidats viennent de nœuds : un navigateur vide ne lance pas le
+    # premier balayage (#4040).
+    nodes = [
+        {"PK": pk, "path": pk, "depth": "1", "text_fr": f"Nœud {pk}"}
+        for pk in _CANDIDATES
+    ]
+    return FallacyWorkflowPlugin(
+        master_kernel=None, llm_service=object(), taxonomy_data=nodes
+    )
 
 
 async def _wide_net(self, argument_text: str) -> List[str]:

@@ -1632,14 +1632,19 @@ async def run_conversation_real_mode(
     setup_failures = conv_state["real_agent_setup_failures"]
     results = state.agent_results
     errors = list(state.fallacy_analysis_errors)
-    informal_decided = "informal" in results and (
-        state.fallacies_detected > 0 or not errors
+    informal_decided = (
+        "informal" in results
+        and "informal" not in state.agent_invocation_errors
+        and (state.fallacies_detected > 0 or not errors)
     )
     completed = [
         step
         for step in CONVERSATION_REAL_STEPS
-        if (step == "informal" and informal_decided)
-        or (step == "fol_logic" and step in results)
+        if step not in state.agent_invocation_errors
+        and (
+            (step == "informal" and informal_decided)
+            or (step == "fol_logic" and step in results)
+        )
     ]
     missing = []
     for step in CONVERSATION_REAL_STEPS:
@@ -1647,6 +1652,8 @@ async def run_conversation_real_mode(
             continue
         if step in setup_failures:
             missing.append(f"{step}: {setup_failures[step]}")
+        elif step in state.agent_invocation_errors:
+            missing.append(f"{step}: {state.agent_invocation_errors[step]}")
         elif step == "informal" and errors:
             missing.append(f"informal: analysis failed: {errors[0]}")
         else:
@@ -1914,6 +1921,18 @@ async def run_hierarchical_bridge_mode(
             )
         )
 
+    # A summary explicitly reporting no completed phase and a failure can
+    # still carry a useful strategic diagnostic, but it is not a verdict.
+    # Missing or malformed counts are not evidence of this measured state.
+    completed = summary.get("completed")
+    failed = summary.get("failed")
+    failed_without_product = (
+        type(completed) is int and completed == 0 and type(failed) is int and failed > 0
+    )
+    bridge_diagnostic = verdict_artifact if failed_without_product else None
+    if failed_without_product:
+        verdict_artifact = None
+
     if panel_mode and state is not None:
         # The bridge's own plan asks for the restitution acts (#3471): the
         # engine runs them as phases, so a run cut by the budget keeps the
@@ -1962,6 +1981,7 @@ async def run_hierarchical_bridge_mode(
                 len(result.get("objectives", [])) if isinstance(result, dict) else 0
             ),
             "verdict_artifact": verdict_artifact,
+            "bridge_diagnostic": bridge_diagnostic,
         },
     )
 
