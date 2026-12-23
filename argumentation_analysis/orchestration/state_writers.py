@@ -21,6 +21,9 @@ from argumentation_analysis.agents.core.context.arena_place import (
     ARENA_PLACE_CHECK_KEY,
     confront_arena_place,
 )
+from argumentation_analysis.core.fallacy_attribution import (
+    settle_reported_moves,  # #3747
+)
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -3921,6 +3924,9 @@ def _write_stakes_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
         state["stakes_and_stakeholders"] = record
     elif hasattr(state, "stakes_and_stakeholders"):
         state.stakes_and_stakeholders = record
+        # #3747 — the speaker may be named here for the first time: a fallacy
+        # record that names him as the third party he reports is re-read.
+        settle_reported_moves(state)
 
 
 def _persisted_status(output: dict[str, Any]) -> str:

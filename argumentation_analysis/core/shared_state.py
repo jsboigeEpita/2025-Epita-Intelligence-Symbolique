@@ -12,9 +12,8 @@ from .fallacy_attribution import (
     AUTHOR_DISAGREEMENT_KEY,  # #3747
     MOVE_AUTHORS,
     move_author_disagreement,  # #3747
-    move_author_on_frame,
+    move_author_on_document,
     normalize_register_test,
-    unit_editorial_note,
 )
 
 # Logger spécifique pour l'état
@@ -1131,13 +1130,10 @@ class RhetoricalAnalysisState:
             _stated_prov = _prov_entry.get("move_author")
             if isinstance(_stated_prov, str):
                 _provenance_author = _stated_prov
-        _author, _author_label, _author_refusal = move_author_on_frame(
-            move_author,
-            move_author_label,
-            _provenance_author,
-            unit_editorial_note(
-                self, target_arg_id if isinstance(target_arg_id, str) else ""
-            ),
+        # #3747 — hors note, un ``reported`` qui ne nomme aucun tiers, ou qui
+        # nomme l'orateur lui-même, cède aussi la place à l'extraction.
+        _author, _author_label, _author_refusal = move_author_on_document(
+            self, target_arg_id, move_author, move_author_label
         )
         if _author:
             entry["move_author"] = _author
