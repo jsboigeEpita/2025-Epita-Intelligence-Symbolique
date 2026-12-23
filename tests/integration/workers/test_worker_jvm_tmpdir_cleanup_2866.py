@@ -1,12 +1,10 @@
 # -*- coding: utf-8 -*-
 """#2866: the JVM's temporary files do not outlive the process.
 
-With the destroy form refused at exit (``jpype.config.destroy_jvm = False``,
-set by ``initialize_jvm`` since #2894; before that the whole hook was
-disabled, ``onexit = False``, #2866), ``DestroyJavaVM`` never runs, so Java's
-shutdown hooks never run either, and Tweety's ``deleteOnExit`` files stayed
-behind — measured on the fix's first head: 3 temp files left on 3 created,
-versus 1 on 3 with the destroy still active.
+The earlier shutdown workaround disabled native destruction and left Tweety's
+``deleteOnExit`` files behind. #4084 restored native destruction, but one of
+three measured files still remained without the per-process sweep; the sweep
+therefore remains necessary.
 
 ``initialize_jvm`` therefore points ``java.io.tmpdir`` at a per-process
 directory that a Python ``atexit`` handler removes. Born red on ``36d829eeb``
@@ -55,8 +53,8 @@ print("tmpdir", str(System.getProperty("java.io.tmpdir")), flush=True)
 
 def test_the_java_tmpdir_is_swept_at_process_exit():
     """The child creates a ``deleteOnExit`` file, exits, and the directory
-    ``java.io.tmpdir`` pointed at is gone: the sweep no longer relies on the
-    native shutdown ``initialize_jvm`` disables."""
+    ``java.io.tmpdir`` pointed at is gone: the sweep does not rely on native
+    shutdown removing every temporary file."""
     done = run_bounded(
         [sys.executable, "-c", _WITNESS],
         _BOUND,
