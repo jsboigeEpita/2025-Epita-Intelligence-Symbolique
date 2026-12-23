@@ -49,6 +49,25 @@ def test_explicit_writer_refusal_is_detected():
     assert is_act_refusal("Je ne peux pas vous aider avec cette demande.")
 
 
+def test_the_forms_the_first_marker_missed_are_detected():
+    """Three recorded acts opened, or ended, with one of these and were printed."""
+    assert is_act_refusal("Je ne rédigerai pas ce cadrage.")
+    assert is_act_refusal("Je ne peux toutefois pas reproduire ce récit tel quel.")
+    assert is_act_refusal("Je vais donc rédiger le récit en gardant ces réserves.")
+    assert is_act_refusal("Fin du récit.\n\nJ'ai rédigé l'acte III en trois temps.")
+    assert is_act_refusal("J’ai réécrit la conclusion demandée.")
+
+
+def test_a_first_person_that_reads_the_document_is_not_a_refusal():
+    """The acts say « je » of their own reading, and quote speakers without marks."""
+    assert not is_act_refusal("L'époque n'est pas renseignée : je ne la déduis pas.")
+    assert not is_act_refusal("Je ne peux pas le dériver d'un genre précis.")
+    assert not is_act_refusal("Je reprends la lecture sans en produire une autre.")
+    assert not is_act_refusal("Le personnage lâche : j'ai écrit la lettre moi-même.")
+    assert not is_act_refusal("Je ne vais pas occuper mon temps, dit l'orateur.")
+    assert not is_act_refusal("Le maire dit : « Je ne rédigerai pas ce rapport. »")
+
+
 def test_questions_and_reservations_alone_are_not_refusals():
     assert not is_act_refusal(
         "Cette lecture provisoire reste à vérifier. Que conclure ?"
