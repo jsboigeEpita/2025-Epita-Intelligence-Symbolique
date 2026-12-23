@@ -204,6 +204,13 @@ def _dung(target: str = "arg_1", attacker: str = "arg_2") -> Dict[str, Any]:
     }
 
 
+def test_undercut_is_attributed_to_the_report(lc: Any) -> None:
+    signals = lc._aspic_signals(_state(**_aspic()), {"arg_1", "arg_2", "arg_3"})
+    assert signals["arg_1"][0].detail == (
+        "une objection formulée par ce rapport attaque l'inférence qui part de ce passage"
+    )
+
+
 # --- the routes the ledger gives -------------------------------------------
 
 
