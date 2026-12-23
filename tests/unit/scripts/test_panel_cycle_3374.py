@@ -1028,7 +1028,12 @@ class World:
     def write_kb(self, doc: str, age_seconds: float = 0.0) -> None:
         for path in self.kb_files(doc):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}", encoding="utf-8")
+            payload = (
+                '{"outcome": {"status": "ok"}}'
+                if path.name.startswith("signature_")
+                else "{}"
+            )
+            path.write_text(payload, encoding="utf-8")
             if age_seconds:
                 old = time.time() - age_seconds
                 os.utime(path, (old, old))
@@ -1397,7 +1402,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         record = {
             **HEAD,
             "head_after": HEAD["head"],
@@ -1417,7 +1422,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         summary = world.run()
         assert summary["exit_code"] == 0
         assert summary["pipeline"] is None
@@ -1478,7 +1483,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         summary = world.run()
@@ -1493,7 +1498,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2, 3):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         world.run()
@@ -1503,7 +1508,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC, BATCH), stage="consensus")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2, 3):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         write_pass(world.cfg.pass_dir(BATCH, 1), map(judged_row, PANEL))
