@@ -107,3 +107,38 @@ def test_record_table_retains_shared_readers_and_missing_emitted_signals():
     readers, unidentified = lc.lens_record_table(signals)
     assert readers == {record: {lc.LENS_DUNG, lc.LENS_ASPIC}}
     assert unidentified == {lc.LENS_JTMS: 1}
+
+
+def test_aspic_and_dung_same_attack_is_one_record_but_counter_is_distinct():
+    frame = {
+        "name": "verification_grounded",
+        "arguments": ["a", "b"],
+        "attacks": [["a", "b"]],
+        "extensions": {"all_members": ["a"]},
+    }
+    state = lc._state_view(
+        {
+            "dung_frameworks": {"f": frame},
+            "aspic_results": [
+                {
+                    "attacks": [
+                        {"scope": "rebut", "target": "b", "attacker_premises": ["a"]}
+                    ],
+                    "aspic_undercut_decisions": [
+                        {"target_unit": "b", "counter_id": "ca_3"},
+                        {"target_unit": "b", "counter_id": "ca_3"},
+                    ],
+                }
+            ],
+        }
+    )
+    signals = (
+        lc._dung_signals(state, {"a", "b"})["b"]
+        + lc._aspic_signals(state, {"a", "b"})["b"]
+    )
+    table, unidentified = lc.lens_record_table({"b": signals})
+    assert table == {
+        ("unit:a", "unit:b", "attack"): {lc.LENS_DUNG, lc.LENS_ASPIC},
+        ("counter:ca_3", "unit:b", "attack"): {lc.LENS_ASPIC},
+    }
+    assert unidentified == {}
