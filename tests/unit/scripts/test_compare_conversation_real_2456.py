@@ -220,6 +220,47 @@ async def test_a_failed_informal_analysis_is_no_step_and_no_count(
     )
 
 
+@pytest.mark.parametrize(
+    "failure, category",
+    [(RuntimeError, "agent_exception"), (asyncio.TimeoutError, "timeout")],
+)
+async def test_invocation_failure_is_classified_without_exception_body(
+    fake_kernel, monkeypatch, failure, category
+):
+    from argumentation_analysis.orchestration.conversation_orchestrator import (
+        ConversationOrchestrator,
+    )
+
+    import socket
+
+    attempts = []
+
+    def no_network(*args, **kwargs):
+        attempts.append(True)
+        raise AssertionError("network forbidden")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", no_network)
+    original = ConversationOrchestrator._invoke_real_agent
+
+    async def invoke(self, agent_key, agent, text):
+        if agent_key == "informal":
+            raise failure("private exception content")
+        return await original(self, agent_key, agent, text)
+
+    monkeypatch.setattr(ConversationOrchestrator, "_invoke_real_agent", invoke)
+    result = await harness.run_conversation_real_mode(
+        TEXT, "corpus_A", kernel_factory=fake_kernel()
+    )
+    assert result.success is False
+    assert result.terminates is True
+    assert (result.phases_completed, result.phases_total) == (1, 2)
+    assert result.extra_metrics["steps_completed"] == ["fol_logic"]
+    assert result.error == f"informal: {category}"
+    assert "private exception content" not in json.dumps(result.to_dict())
+    assert not attempts
+
+
 async def test_a_budget_breach_keeps_the_steps_that_finished(fake_kernel):
     result = await harness.run_conversation_real_mode(
         TEXT,

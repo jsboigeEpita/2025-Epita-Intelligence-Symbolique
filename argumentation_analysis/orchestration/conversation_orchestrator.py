@@ -165,6 +165,8 @@ class AnalysisState:
         # #2456: why the informal analysis failed, when it did. Its failures
         # are not fallacies, so they are not in ``fallacies_detected``.
         self.fallacy_analysis_errors: List[str] = []
+        # Closed categories only: provider exception bodies can contain secrets.
+        self.agent_invocation_errors: Dict[str, str] = {}
 
     def update_from_informal(self, result: Dict[str, Any]):
         """Met à jour l'état avec résultats d'analyse informelle."""
@@ -755,16 +757,17 @@ class ConversationOrchestrator:
                 timeout=timeout,
             )
         except asyncio.TimeoutError:
+            self.state.agent_invocation_errors[agent_key] = "timeout"
+            self.conv_logger.log_agent_message(agent_name, "Agent timed out", "error")
+            return {"error": "timeout"}
+        except Exception:
+            self.state.agent_invocation_errors[agent_key] = "agent_exception"
             self.conv_logger.log_agent_message(
-                agent_name, f"Agent timed out after {timeout}s", "error"
+                agent_name, "Agent invocation failed", "error"
             )
-            return {"error": f"Timeout after {timeout}s"}
-        except Exception as e:
-            self.conv_logger.log_agent_message(
-                agent_name, f"Agent error: {str(e)[:200]}", "error"
-            )
-            return {"error": str(e)}
+            return {"error": "agent_exception"}
 
+        self.state.agent_invocation_errors.pop(agent_key, None)
         adapted = self._adapt_real_result(agent_key, raw_result)
 
         self.conv_logger.log_tool_call(

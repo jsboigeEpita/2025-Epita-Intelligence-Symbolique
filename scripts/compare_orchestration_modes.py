@@ -1647,6 +1647,8 @@ async def run_conversation_real_mode(
             continue
         if step in setup_failures:
             missing.append(f"{step}: {setup_failures[step]}")
+        elif step in state.agent_invocation_errors:
+            missing.append(f"{step}: {state.agent_invocation_errors[step]}")
         elif step == "informal" and errors:
             missing.append(f"informal: analysis failed: {errors[0]}")
         else:
