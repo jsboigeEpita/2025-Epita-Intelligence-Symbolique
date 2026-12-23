@@ -413,6 +413,10 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                         + " sur ce passage"
                     ),
                     related=dependents,
+                    records=tuple(
+                        (f"unit:{node}", f"unit:{dependent}", "support")
+                        for dependent in dependents
+                    ),
                 )
             )
         for cycle in entry.get("support_cycles") or []:
@@ -426,6 +430,18 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                         roles=(ROLE_FRAGILE,),
                         detail="appui circulaire : ce passage est soutenu par ce qu'il soutient",
                         related=tuple(other for other in members if other != node),
+                        records=tuple(
+                            sorted(
+                                {
+                                    (f"unit:{edge[0]}", f"unit:{edge[1]}", "support")
+                                    for edge in supports
+                                    if isinstance(edge, (list, tuple))
+                                    and len(edge) == 2
+                                    and edge[0] in members
+                                    and edge[1] in members
+                                }
+                            )
+                        ),
                     )
                 )
     return found
@@ -484,11 +500,26 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 continue
             if target not in units:
                 continue
+            premises = attack.get("attacker_premises")
+            records = (
+                tuple(
+                    sorted(
+                        {
+                            (f"unit:{source}", f"unit:{target}", "attack")
+                            for source in premises
+                            if isinstance(source, str) and source in units
+                        }
+                    )
+                )
+                if isinstance(premises, (list, tuple))
+                else ()
+            )
             found.setdefault(target, []).append(
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
                     detail="une objection attaque ce passage dans le cadre ASPIC+",
+                    records=records,
                 )
             )
         for decision in entry.get("aspic_undercut_decisions") or []:
@@ -497,11 +528,18 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             target = str(decision.get("target_unit") or "")
             if not target or target not in units:
                 continue
+            counter_id = decision.get("counter_id")
+            records = (
+                ((f"counter:{counter_id}", f"unit:{target}", "attack"),)
+                if isinstance(counter_id, str) and counter_id.strip()
+                else ()
+            )
             found.setdefault(target, []).append(
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
                     detail="une objection formulée par ce rapport attaque l'inférence qui part de ce passage",
+                    records=records,
                 )
             )
     return found
@@ -633,7 +671,7 @@ def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
     fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, Mapping):
         return found
-    for record in fallacies.values():
+    for record_id, record in fallacies.items():
         if not isinstance(record, Mapping):
             continue
         target = str(record.get("target_argument_id") or "")
@@ -650,6 +688,11 @@ def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                     "un sophisme y est enregistré" + (f" ({kind})" if kind else "")
                 ),
                 kind=kind,
+                records=(
+                    ((f"fallacy:{record_id}", f"unit:{target}", "detection"),)
+                    if str(record_id).strip()
+                    else ()
+                ),
             )
         )
     return found
