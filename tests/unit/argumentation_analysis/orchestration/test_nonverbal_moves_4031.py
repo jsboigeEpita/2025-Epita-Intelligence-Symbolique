@@ -1,6 +1,7 @@
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.evaluation.sanitize_state import sanitize_state
 from argumentation_analysis.orchestration.invoke_callables import (
+    _extract_arguments_for_parallel,
     _normalize_items_with_quotes,
 )
 from argumentation_analysis.orchestration.state_writers import (
@@ -46,6 +47,13 @@ def test_four_sourced_moves_reach_population_and_keep_authorship():
         "thèse mise en scène" in text for text in state.identified_arguments.values()
     )
     assert len(merged_population_units(state)) >= 4
+    fallacy_inputs = _extract_arguments_for_parallel(
+        state.raw_text, {"_state_object": state}
+    )
+    assert any(
+        "Geste non verbal (audience)" in text and "The assembly is united" in text
+        for _, text in fallacy_inputs
+    )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         build_act2_evidence,
         build_act2_prompt,
