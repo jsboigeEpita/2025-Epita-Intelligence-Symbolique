@@ -376,16 +376,7 @@ def _identified_units(state: Any) -> Set[str]:
     return set()
 
 
-def _count_filtered(
-    filtered: Optional[Dict[str, int]], lens: str, count: int = 1
-) -> None:
-    if filtered is not None:
-        filtered[lens] = filtered.get(lens, 0) + count
-
-
-def _bipolar_signals(
-    state: Any, units: Set[str], filtered: Optional[Dict[str, int]] = None
-) -> Dict[str, List[LensSignal]]:
+def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The bipolar lens: the passages several other arguments rest on (#4060).
 
     Read from the recorded ``supports`` edges: a passage that at least two
@@ -404,7 +395,6 @@ def _bipolar_signals(
         for point in detect_multi_dependent_supports(supports):
             node = str(point.get("node") or "")
             if not node or node not in units:
-                _count_filtered(filtered, LENS_BIPOLAR)
                 continue
             raw = point.get("dependents")
             raw_dependents = raw if isinstance(raw, (list, tuple)) else []
@@ -414,7 +404,6 @@ def _bipolar_signals(
                 if str(dependent) in units
             )
             if not dependents:
-                _count_filtered(filtered, LENS_BIPOLAR)
                 continue
             found.setdefault(node, []).append(
                 LensSignal(
@@ -439,7 +428,6 @@ def _bipolar_signals(
             if not isinstance(cycle, (list, tuple)):
                 continue
             members = tuple(str(node) for node in cycle if str(node) in units)
-            _count_filtered(filtered, LENS_BIPOLAR, len(cycle) - len(members))
             for node in members:
                 found.setdefault(node, []).append(
                     LensSignal(
@@ -464,9 +452,7 @@ def _bipolar_signals(
     return found
 
 
-def _jtms_signals(
-    state: Any, units: Set[str], filtered: Optional[Dict[str, int]] = None
-) -> Dict[str, List[LensSignal]]:
+def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """Invalid unit beliefs not already targeted by a recorded fallacy.
 
     ATMS beliefs use a different validity semantics. Counterfactual withdrawals
@@ -495,7 +481,6 @@ def _jtms_signals(
             if unit in targeted:
                 continue
             if unit not in units:
-                _count_filtered(filtered, LENS_JTMS)
                 continue
             found.setdefault(unit, []).append(
                 LensSignal(
@@ -507,9 +492,7 @@ def _jtms_signals(
     return found
 
 
-def _aspic_signals(
-    state: Any, units: Set[str], filtered: Optional[Dict[str, int]] = None
-) -> Dict[str, List[LensSignal]]:
+def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """Unit-anchored undercuts, rebuts and undermines; never unresolved attacks."""
     found: Dict[str, List[LensSignal]] = {}
     for entry in _read(state, "aspic_results") or []:
@@ -523,7 +506,6 @@ def _aspic_signals(
             if scope not in ("rebut", "undermine"):
                 continue
             if not isinstance(target, str) or target not in units:
-                _count_filtered(filtered, LENS_ASPIC)
                 continue
             premises = attack.get("attacker_premises")
             records = (
@@ -552,7 +534,6 @@ def _aspic_signals(
                 continue
             target = str(decision.get("target_unit") or "")
             if not target or target not in units:
-                _count_filtered(filtered, LENS_ASPIC)
                 continue
             counter_id = decision.get("counter_id")
             records = (
@@ -670,9 +651,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     return found
 
 
-def _dung_signals(
-    state: Any, units: Set[str], filtered: Optional[Dict[str, int]] = None
-) -> Dict[str, List[LensSignal]]:
+def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The Dung lens: the passages the grounded extension settles against."""
     found: Dict[str, List[LensSignal]] = {}
     records_by_target: Dict[str, Set[Tuple[str, str, str]]] = {}
@@ -697,7 +676,6 @@ def _dung_signals(
     for argument, _label in decode_native_dung(state).rejected_by_arg.items():
         unit = str(argument)
         if unit not in units:
-            _count_filtered(filtered, LENS_DUNG)
             continue
         found.setdefault(unit, []).append(
             LensSignal(
@@ -710,9 +688,7 @@ def _dung_signals(
     return found
 
 
-def _fallacy_signals(
-    state: Any, units: Set[str], filtered: Optional[Dict[str, int]] = None
-) -> Dict[str, List[LensSignal]]:
+def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The fallacy lens: the passages a sophisme targets.
 
     Only the speaker's own sophismes count: a figure the text reports or
@@ -729,7 +705,6 @@ def _fallacy_signals(
             continue
         target = str(record.get("target_argument_id") or "")
         if not target or target not in units:
-            _count_filtered(filtered, LENS_FALLACY)
             continue
         kind = str(record.get("type") or "").strip()
         found.setdefault(target, []).append(
@@ -768,36 +743,18 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
     decisions, the DeLP derivation joined to the units (#3855, #3906), the
     native Dung decoder, and the speaker's own sophismes.
     """
-    return _read_lens_signals(state, None)
-
-
-def _read_lens_signals(
-    state: Any, filtered: Optional[Dict[str, int]]
-) -> Dict[str, List[LensSignal]]:
     view = _state_view(state)
     units = _identified_units(view)
-    if not units and filtered is None:
+    if not units:
         return {}
     return _merge(
-        _bipolar_signals(view, units, filtered),
-        _jtms_signals(view, units, filtered),
-        _aspic_signals(view, units, filtered),
+        _bipolar_signals(view, units),
+        _jtms_signals(view, units),
+        _aspic_signals(view, units),
         _delp_signals(state, units),
-        _dung_signals(view, units, filtered),
-        _fallacy_signals(view, units, filtered),
+        _dung_signals(view, units),
+        _fallacy_signals(view, units),
     )
-
-
-def lens_signal_census(
-    state: Any,
-) -> Tuple[Dict[str, List[LensSignal]], Dict[str, int]]:
-    """Return signals and unidentified candidates, including filtered targets."""
-    filtered: Dict[str, int] = {}
-    signals = _read_lens_signals(state, filtered)
-    _, unidentified = lens_record_table(signals)
-    for lens, count in filtered.items():
-        unidentified[lens] = unidentified.get(lens, 0) + count
-    return signals, unidentified
 
 
 def lens_record_table(

@@ -160,29 +160,6 @@ def test_aspic_and_dung_same_attack_is_one_record_but_counter_is_distinct():
     assert unidentified == {}
 
 
-def test_census_counts_candidates_with_unidentified_targets_without_convergence():
-    state = {
-        "identified_arguments": {"a": {}},
-        "identified_fallacies": {
-            "f1": {"target_argument_id": "missing"},
-            "f2": {"target_argument_id": "a"},
-        },
-        "aspic_results": [
-            {
-                "aspic_undercut_decisions": [
-                    {"target_unit": "missing", "counter_id": "ca_1"},
-                    {"target_unit": "a"},
-                ]
-            }
-        ],
-    }
-    signals, unidentified = lc.lens_signal_census(state)
-    assert unidentified[lc.LENS_FALLACY] == 1
-    assert unidentified[lc.LENS_ASPIC] == 2
-    assert len(signals["a"]) == 2
-    assert lc.lens_signals(state) == signals
-
-
 def test_missing_fallacy_identity_is_unidentified():
     state = {
         "identified_arguments": {"a": {}},
@@ -191,7 +168,8 @@ def test_missing_fallacy_identity_is_unidentified():
             "": {"target_argument_id": "a"},
         },
     }
-    signals, unidentified = lc.lens_signal_census(state)
+    signals = lc.lens_signals(state)
+    _, unidentified = lc.lens_record_table(signals)
     assert len(signals["a"]) == 2
     assert all(not signal.records for signal in signals["a"])
     assert unidentified[lc.LENS_FALLACY] == 2
