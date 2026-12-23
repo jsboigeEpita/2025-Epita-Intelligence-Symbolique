@@ -87,6 +87,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -829,12 +830,7 @@ def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
     return jp.UNSTAMPED_PROMPT
 
 
-def finished_signature(path: Path) -> bool:
-    """Only a readable signature with a successful outcome is complete."""
-    try:
-        signature = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return False
+def _finished_signature_data(signature: Any) -> bool:
     if not isinstance(signature, dict):
         return False
     outcome = signature.get("outcome")
@@ -842,6 +838,27 @@ def finished_signature(path: Path) -> bool:
         "ok",
         "non_argumentative",
     )
+
+
+def finished_signature(path: Path) -> bool:
+    """Only a readable signature with a successful outcome is complete."""
+    try:
+        return _finished_signature_data(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return False
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Publish a complete file in the same directory, never a partial marker."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(data)
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
 
 
 def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[str]:
@@ -859,13 +876,20 @@ def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[
         try:
             if state.stat().st_mtime < started or signature.stat().st_mtime < started:
                 continue
-            if not finished_signature(signature):
+            signature_bytes = signature.read_bytes()
+            state_bytes = state.read_bytes()
+            if not _finished_signature_data(json.loads(signature_bytes)):
                 continue
-            # A parse check avoids preserving a partially written state.
-            json.loads(state.read_text(encoding="utf-8"))
-            shutil.copy2(state, target_state)
-            # The signature is the completion marker and is copied last.
-            shutil.copy2(signature, target_signature)
+            # Do not publish a partial state or bytes changed while reading.
+            json.loads(state_bytes)
+            if (
+                signature.read_bytes() != signature_bytes
+                or state.read_bytes() != state_bytes
+            ):
+                continue
+            _atomic_write(target_state, state_bytes)
+            # A complete signature is the completion marker; publish it last.
+            _atomic_write(target_signature, signature_bytes)
         except (OSError, ValueError):
             continue
         copied.append(doc)

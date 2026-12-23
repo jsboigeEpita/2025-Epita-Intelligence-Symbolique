@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from scripts.panel import run_cycle
 from scripts.panel.run_cycle import (
     finished_signature,
     harvest_finished,
@@ -63,6 +64,35 @@ def test_incremental_harvest_keeps_only_fresh_finished_pairs(tmp_path):
         "value": 1
     }
     assert not (cfg.signatures_dir / "signature_b.json").exists()
+
+
+def test_interrupted_publication_never_exposes_partial_signature(tmp_path, monkeypatch):
+    cfg = SimpleNamespace(
+        kb_root=tmp_path / "kb",
+        states_dir=tmp_path / "cycle" / "states",
+        signatures_dir=tmp_path / "cycle" / "signatures",
+    )
+    states = cfg.kb_root / "state_dumps"
+    signatures = cfg.kb_root / "signatures"
+    states.mkdir(parents=True)
+    signatures.mkdir(parents=True)
+    (states / "state_full_a.json").write_text("{}", encoding="utf-8")
+    (signatures / "signature_a.json").write_text(
+        '{"outcome": {"status": "ok"}}', encoding="utf-8"
+    )
+    replace = run_cycle.os.replace
+
+    def fail_signature(source, target):
+        if target.name == "signature_a.json":
+            raise OSError("simulated interruption")
+        replace(source, target)
+
+    monkeypatch.setattr(run_cycle.os, "replace", fail_signature)
+    assert harvest_finished(cfg, ["a"], time.time() - 1) == []
+    assert not (cfg.signatures_dir / "signature_a.json").exists()
+    assert list(cfg.signatures_dir.iterdir()) == []
+    monkeypatch.setattr(run_cycle.os, "replace", replace)
+    assert harvest_finished(cfg, ["a"], time.time() - 1) == ["a"]
 
 
 def test_identity_captures_switches_without_copying_credentials(tmp_path):
