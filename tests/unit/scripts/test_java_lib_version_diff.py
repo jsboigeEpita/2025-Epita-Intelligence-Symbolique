@@ -15,6 +15,7 @@ same code path a 40 kB class would.
 
 import io
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -346,7 +347,7 @@ def test_get_classifies_a_404_as_absent_and_does_not_retry(monkeypatch):
         raise jld.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
 
     monkeypatch.setattr(jld.urllib.request, "urlopen", not_found)
-    monkeypatch.setattr(jld.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(jld, "time", SimpleNamespace(sleep=lambda _s: None))
     assert jld._get("http://repo/x", timeout=1) == (None, jld.FETCH_ABSENT)
     assert len(calls) == 1, "retrying a permanent answer blurs the distinction"
 
@@ -360,7 +361,7 @@ def test_get_retries_a_transient_failure_then_reports_unreachable(monkeypatch):
         raise OSError("Connection reset by peer")
 
     monkeypatch.setattr(jld.urllib.request, "urlopen", reset)
-    monkeypatch.setattr(jld.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(jld, "time", SimpleNamespace(sleep=lambda _s: None))
     assert jld._get("http://repo/x", timeout=1, attempts=3) == (
         None,
         jld.FETCH_UNREACHABLE,
@@ -384,7 +385,7 @@ def test_get_recovers_when_a_retry_succeeds(monkeypatch):
         return _Resp(b"PKcontent")
 
     monkeypatch.setattr(jld.urllib.request, "urlopen", flaky)
-    monkeypatch.setattr(jld.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(jld, "time", SimpleNamespace(sleep=lambda _s: None))
     assert jld._get("http://repo/x", timeout=1) == (b"PKcontent", jld.FETCH_OK)
     assert len(calls) == 2
 
