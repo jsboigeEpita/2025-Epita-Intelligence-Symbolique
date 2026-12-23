@@ -15,10 +15,11 @@ import os
 import signal
 import subprocess
 import time
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Optional, Sequence
+from typing import Callable, Mapping, Optional, Sequence
 
 try:
     import psutil
@@ -107,6 +108,9 @@ def run_monitored(
     harvest: Callable[[], None],
     memory_csv: Path,
     *,
+    cwd: Optional[Path] = None,
+    env: Optional[Mapping[str, str]] = None,
+    command_log: Optional[Path] = None,
     min_available_gb: Optional[float] = None,
     max_commit_gb: Optional[float] = None,
     interval: float = 5.0,
@@ -116,7 +120,10 @@ def run_monitored(
 ) -> Result:
     """Run command, harvest periodically and finally, returning stop separately.
 
-    CSV is appended with UTC time and byte measurements; blank means unknown.
+    ``env`` is the complete subprocess environment, as in subprocess.run; callers
+    assemble inherited variables and Step overrides. If supplied, command_log is
+    overwritten and receives both stdout and stderr. CSV is appended with UTC
+    time and byte measurements; blank means unknown.
     Missing required measurements raise an error, never silently disable a limit.
     Callback, logging and reader errors trigger best-effort cleanup and propagate.
     No timeout is implied; a stop request may leave an uncontained descendant.
@@ -131,12 +138,25 @@ def run_monitored(
         raise RuntimeError("tree commit measurement is unavailable on this platform")
     memory_csv = Path(memory_csv)
     memory_csv.parent.mkdir(parents=True, exist_ok=True)
-    with memory_csv.open("a", newline="", encoding="utf-8") as log:
+    with ExitStack() as stack:
+        log = stack.enter_context(memory_csv.open("a", newline="", encoding="utf-8"))
+        output = None
+        if command_log is not None:
+            command_log = Path(command_log)
+            command_log.parent.mkdir(parents=True, exist_ok=True)
+            output = stack.enter_context(command_log.open("w", encoding="utf-8"))
         writer = csv.writer(log)
         if log.tell() == 0:
             writer.writerow(["time", "commit", "resident", "available"])
             log.flush()
-        process = subprocess.Popen(command, start_new_session=(os.name != "nt"))
+        process = subprocess.Popen(
+            command,
+            cwd=cwd,
+            env=env,
+            stdout=output,
+            stderr=subprocess.STDOUT if output is not None else None,
+            start_new_session=(os.name != "nt"),
+        )
         low_since = None
         reason = None
         try:

@@ -1,5 +1,9 @@
 import csv
+import json
+import os
 import subprocess
+import sys
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -149,3 +153,65 @@ def test_stop_tree_requests_child_and_root_termination(monkeypatch, platform):
             monitor.signal.SIGKILL,
         ]
         assert process.code == -9
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows process tree witness")
+def test_real_windows_tree_stop_and_step_io(tmp_path):
+    psutil = pytest.importorskip("psutil")
+    ready = tmp_path / "ready.json"
+    command_log = tmp_path / "logs" / "pipeline.log"
+    env = dict(os.environ, MONITOR_TEST_VALUE="step-environment")
+    script = """
+import json, os, pathlib, subprocess, sys, time
+child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])
+print('stdout-marker', flush=True)
+print('stderr-marker', file=sys.stderr, flush=True)
+path = pathlib.Path(sys.argv[1])
+tmp = path.with_suffix('.tmp')
+tmp.write_text(json.dumps({'pid': child.pid, 'cwd': os.getcwd(),
+                           'env': os.environ['MONITOR_TEST_VALUE']}))
+tmp.replace(path)
+time.sleep(120)
+"""
+    found = {}
+    deadline = time.monotonic() + 20
+
+    def harvest():
+        if ready.exists() and not found.get("child"):
+            data = json.loads(ready.read_text())
+            found.update(data)
+            found["child"] = psutil.Process(data["pid"])
+        if time.monotonic() > deadline:
+            raise TimeoutError("child did not become ready")
+
+    def reader(pid):
+        found.setdefault("root", psutil.Process(pid))
+        return monitor.Memory(2_000_000_000 if found.get("child") else 0, 0, 1)
+
+    try:
+        result = monitor.run_monitored(
+            [sys.executable, "-c", script, str(ready)],
+            harvest,
+            tmp_path / "memory.csv",
+            cwd=tmp_path,
+            env=env,
+            command_log=command_log,
+            interval=0.05,
+            reader=reader,
+            max_commit_gb=1,
+        )
+        assert result.stop_reason == "max_commit_gb"
+        assert os.path.samefile(found["cwd"], tmp_path)
+        assert found["env"] == "step-environment"
+        assert "stdout-marker" in command_log.read_text()
+        assert "stderr-marker" in command_log.read_text()
+        gone, alive = psutil.wait_procs([found["root"], found["child"]], timeout=10)
+        assert len(gone) == 2 and not alive
+    finally:
+        for key in ("child", "root"):
+            proc = found.get(key)
+            if proc is not None:
+                try:
+                    proc.kill()
+                except psutil.Error:
+                    pass
