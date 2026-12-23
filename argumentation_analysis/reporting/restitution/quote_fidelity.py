@@ -22,7 +22,8 @@ delegates to them instead of carrying a second copy.
 
 **Three labels, at write time.** Every span is one of
 
-* ``verbatim`` — a substring of the document (gap-aware);
+* ``verbatim`` — a substring of the document (gap-aware, a bare ``…``
+  included);
 * ``translation`` — not in the document, and the document's language differs
   from the report's, so the span can only be a rendering of the original;
 * ``unverified`` — neither: same-language prose that the document does not
@@ -66,6 +67,16 @@ _SPAN_RE = re.compile(r"«([^«»]{1,4000})»")
 #: the one marker the project already prints when a producer bounds a quote
 #: (``cited_units.CUT_MARKER``).
 _GAP_RE = re.compile(r"\[\s*(?:…|\.\.\.)\s*\]")
+
+#: The other way a writer shortens a quotation: a bare ``…`` or ``...``, at
+#: its edge or inside it. Read as a gap by the RENDER only, see
+#: :func:`_is_shortened_verbatim`.
+_BARE_ELLIPSIS_RE = re.compile(r"…|\.{3,}")
+
+#: Each piece left by a bare ellipsis carries at least this many characters,
+#: the floor :func:`normalised_quote_in` already asks of a whole citation:
+#: under it, ``la… guerre`` would be a quotation of every document.
+_SHORTENED_PIECE_FLOOR = 8
 
 #: A French rendering printed right after the closing guillemet — the form
 #: ask 3 of #3389 asks for: ``« original » (trad. : …)``.
@@ -250,6 +261,29 @@ def occurs_in_document(span: Any, document: Any) -> bool:
     return True
 
 
+def _is_shortened_verbatim(span: str, document: str) -> bool:
+    """True for the document's own words cut by a BARE ellipsis.
+
+    ``« We have good evidence for believing… »`` is an exact quotation in the
+    ordinary typography of a shortened one. Compared as a whole it misses, by
+    its last character alone, and it lost its guillemets: the reader then
+    met raw foreign words in the middle of a French sentence.
+
+    The pieces obey the gap rule of :func:`occurs_in_document` (in order, no
+    approximation) and each one reaches :data:`_SHORTENED_PIECE_FLOOR`. The
+    judge's :func:`normalised_quote_in` does not read this form: accepting
+    more of a judge's items is a change of the panel's series, decided there.
+    """
+    without_gaps = _GAP_RE.sub("\0", span)
+    if not _BARE_ELLIPSIS_RE.search(without_gaps):
+        return False
+    marked = _BARE_ELLIPSIS_RE.sub("\0", without_gaps).replace("\0", " […] ")
+    pieces = _fragments(marked)
+    if not pieces or min(len(piece) for piece in pieces) < _SHORTENED_PIECE_FLOOR:
+        return False
+    return occurs_in_document(marked, document)
+
+
 def normalised_quote_in(text: Any, quote: Any) -> bool:
     """The judge's check (#3375) expressed on this module's rule.
 
@@ -303,7 +337,7 @@ def classify_span(
     report_language: str = REPORT_LANGUAGE,
 ) -> str:
     """``verbatim`` / ``translation`` / ``unverified`` for one span."""
-    if occurs_in_document(span, document):
+    if occurs_in_document(span, document) or _is_shortened_verbatim(span, document):
         return VERBATIM
     doc_lang = document_language(document) if lang is None else lang
     # #3425 — the two "no listed language" answers are NOT interchangeable:
