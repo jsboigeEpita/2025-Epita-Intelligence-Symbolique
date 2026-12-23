@@ -833,18 +833,18 @@ def _independent_signals(signals: Sequence[LensSignal]) -> List[LensSignal]:
     for signal in signals:
         if signal.records:
             by_lens.setdefault(signal.lens, []).append(signal)
+    table, _ = lens_record_table({"unit": list(signals)})
     record_owner: Dict[Tuple[str, str, str], str] = {}
 
     def assign(lens: str, visited: Set[Tuple[str, str, str]]) -> bool:
-        for signal in by_lens[lens]:
-            for record in signal.records:
-                if record in visited:
-                    continue
-                visited.add(record)
-                owner = record_owner.get(record)
-                if owner is None or assign(owner, visited):
-                    record_owner[record] = lens
-                    return True
+        for record, readers in table.items():
+            if lens not in readers or record in visited:
+                continue
+            visited.add(record)
+            owner = record_owner.get(record)
+            if owner is None or assign(owner, visited):
+                record_owner[record] = lens
+                return True
         return False
 
     for lens in by_lens:

@@ -95,6 +95,22 @@ def test_resolver_excludes_shared_and_unidentified_records():
     )
 
 
+def test_convergence_depends_on_shared_record_table(monkeypatch):
+    lenses = (lc.LENS_DELP, lc.LENS_DUNG, lc.LENS_FALLACY)
+    routes = {name: lc.LensRoute(name, lc.ROUTE_OWN_FORM, 1, 1) for name in lenses}
+    signals = [
+        lc.LensSignal(lens, (lc.ROLE_FRAGILE,), "", records=((source, "unit:x", kind),))
+        for lens, source, kind in (
+            (lc.LENS_DELP, "delp:q", "verdict"),
+            (lc.LENS_DUNG, "unit:a", "attack"),
+            (lc.LENS_FALLACY, "fallacy:f", "detection"),
+        )
+    ]
+    assert len(lc.resolve_convergences({}, routes, signals={"x": signals})) == 1
+    monkeypatch.setattr(lc, "lens_record_table", lambda _: ({}, {}))
+    assert lc.resolve_convergences({}, routes, signals={"x": signals}) == []
+
+
 def test_record_table_retains_shared_readers_and_missing_emitted_signals():
     record = ("unit:a", "unit:b", "attack")
     signals = {
