@@ -739,8 +739,8 @@ def format_reader_bounds_passage(record: ReadingRecord) -> str:
     if not record.lines:
         return ""
     sentences = [_document_read_sentence(record), *_examined_sentences(record)]
-    text = " ".join(sentence for sentence in sentences if sentence)
-    return f"**{READER_BOUNDS_HEADING}**\n{text}" if text else ""
+    passage = " ".join(sentence for sentence in sentences if sentence)
+    return f"**{READER_BOUNDS_HEADING}**\n{passage}" if passage else ""
 
 
 def format_reading_ledger(record: ReadingRecord) -> List[str]:
