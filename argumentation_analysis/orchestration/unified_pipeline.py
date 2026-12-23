@@ -216,7 +216,7 @@ def _resolve_acts_read(context: Optional[Dict[str, Any]]) -> str:
     Same convention as the arms around it: ``context["acts_read"]`` wins,
     otherwise the environment is read, and an unknown value raises at setup.
     """
-    from argumentation_analysis.reporting.restitution.document_in_hand import (
+    from argumentation_analysis.reporting.restitution.document_reading import (
         acts_read_from_env,
         parse_acts_read_value,
     )
@@ -688,7 +688,7 @@ async def run_unified_analysis(
 
     # #4114 — what the act writers read, resolved once here, before the DAG.
     # Not best-effort: an armed run that cannot record its arm must not start.
-    from argumentation_analysis.reporting.restitution.document_in_hand import (
+    from argumentation_analysis.reporting.restitution.document_reading import (
         acts_read_state_value,
     )
 
@@ -696,7 +696,7 @@ async def run_unified_analysis(
     if state is not None:
         state.acts_read_armed = acts_read
     elif acts_read:
-        raise ValueError("acts_read=document needs a state that holds the document")
+        raise ValueError("acts_read=reading needs a state that holds the document")
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

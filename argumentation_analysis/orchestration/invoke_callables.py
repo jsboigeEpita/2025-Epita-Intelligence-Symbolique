@@ -16946,6 +16946,18 @@ async def _invoke_narrative_synthesis(
     }
 
 
+def _document_reader() -> Optional[Callable[[str], Awaitable[str]]]:
+    """The caller of the act writers' whole-document reading (#4114)."""
+    from argumentation_analysis.reporting.restitution.document_reading import (
+        READING_MAX_TOKENS,
+    )
+
+    ask, _reason = _build_persona_callable(
+        "document_reading", max_completion_tokens=READING_MAX_TOKENS
+    )
+    return ask
+
+
 async def _invoke_act2_narrative(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -16961,8 +16973,8 @@ async def _invoke_act2_narrative(
     generator returns ``status="unavailable"`` fail-loud — the renderer reports
     the gap honestly (anti-pendule #1019/#369).
     """
-    from argumentation_analysis.reporting.restitution.document_in_hand import (
-        with_document,
+    from argumentation_analysis.reporting.restitution.document_reading import (
+        act_prompt,
     )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
@@ -17040,11 +17052,13 @@ async def _invoke_act2_narrative(
         )
         settings = pin_settled_cap_spelling(settings, flipped)
 
+        sent = await act_prompt(state, prompt, _document_reader)
+
         async def _ask(settings_obj: Any) -> Any:
             return await kernel.invoke_prompt(
                 function_name="act2_narrative_conducted",
                 plugin_name="restitution",
-                prompt=with_document(state, prompt),
+                prompt=sent,
                 settings=settings_obj,
             )
 
@@ -17903,8 +17917,8 @@ async def _invoke_act1_framing(
     callable from a kernel + default service. Absent service → fail-loud
     unavailable (anti-pendule #1019/#369).
     """
-    from argumentation_analysis.reporting.restitution.document_in_hand import (
-        with_document,
+    from argumentation_analysis.reporting.restitution.document_reading import (
+        act_prompt,
     )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
@@ -17977,11 +17991,13 @@ async def _invoke_act1_framing(
         )
         settings = pin_settled_cap_spelling(settings, flipped)
 
+        sent = await act_prompt(state, prompt, _document_reader)
+
         async def _ask(settings_obj: Any) -> Any:
             return await kernel.invoke_prompt(
                 function_name="act1_framing_conducted",
                 plugin_name="restitution",
-                prompt=with_document(state, prompt),
+                prompt=sent,
                 settings=settings_obj,
             )
 
@@ -18043,8 +18059,8 @@ async def _invoke_act3_conclusion(
     resolved into an async callable from a kernel + default service (FB-32
     idiom). Absent service → fail-loud unavailable (anti-pendule #1019/#369).
     """
-    from argumentation_analysis.reporting.restitution.document_in_hand import (
-        with_document,
+    from argumentation_analysis.reporting.restitution.document_reading import (
+        act_prompt,
     )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
@@ -18117,11 +18133,13 @@ async def _invoke_act3_conclusion(
         )
         settings = pin_settled_cap_spelling(settings, flipped)
 
+        sent = await act_prompt(state, prompt, _document_reader)
+
         async def _ask(settings_obj: Any) -> Any:
             return await kernel.invoke_prompt(
                 function_name="act3_conclusion_conducted",
                 plugin_name="restitution",
-                prompt=with_document(state, prompt),
+                prompt=sent,
                 settings=settings_obj,
             )
 

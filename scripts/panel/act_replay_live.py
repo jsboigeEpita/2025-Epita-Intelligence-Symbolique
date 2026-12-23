@@ -167,6 +167,9 @@ WRITTEN_BACK: Tuple[str, ...] = (
     # #3748 — what the blind-spot check found, written by Act III's invoker
     # when its arm runs: the act was printed from it.
     "blind_spot_checks",
+    # #4114 — the reading handed to the act writers, made by the first act that
+    # asks for it when the arm runs.
+    "document_reading",
 )
 
 #: Keys the replay's own machinery moves — the run's bookkeeping, not the
@@ -561,11 +564,17 @@ VARIANT_PINS = frozenset(
 
 
 def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
-    """The calls the blind-spot check may add to one document (#3748)."""
+    """The calls the armed settings may add to one document (#3748, #4114)."""
     from argumentation_analysis.agents.core.context import blind_spot_check as check
+    from argumentation_analysis.reporting.restitution import document_reading
 
-    armed = (arms or {}).get("blind_spot_check") == check.BLIND_SPOT_CHECK_WITHDRAW
-    return check.MAX_CALLS if armed else 0
+    asked = arms or {}
+    added = 0
+    if asked.get("blind_spot_check") == check.BLIND_SPOT_CHECK_WITHDRAW:
+        added += check.MAX_CALLS
+    if asked.get("acts_read") == document_reading.ACTS_READ_READING:
+        added += document_reading.MAX_READING_CALLS
+    return added
 
 
 def parse_pin_variants(items: Sequence[str]) -> Dict[str, Optional[str]]:

@@ -23,8 +23,9 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         "of (#3748); adds short calls, counted in the bound",
     ),
     "acts_read": (
-        ("records", "document"),
-        "put the whole document in front of the three act writers (#4114)",
+        ("records", "reading"),
+        "hand the three act writers a checked reading of the whole document "
+        "(#4114); adds one or two calls, counted in the bound",
     ),
 }
 

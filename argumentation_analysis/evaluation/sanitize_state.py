@@ -683,6 +683,9 @@ _STRUCT_LIST_SCRUB = {
     # document's own words for a thing found. Same verdict: the count crosses,
     # no wording does; ``status`` is a closed vocabulary per persona.
     "blind_spot_checks": ("things",),
+    # #4114 — each line of the act writers' reading carries a passage of the
+    # document and a sentence about it. Same verdict: the count crosses.
+    "document_reading": ("lines",),
 }
 
 
