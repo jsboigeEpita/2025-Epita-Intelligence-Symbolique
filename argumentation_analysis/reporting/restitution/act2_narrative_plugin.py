@@ -729,7 +729,7 @@ class Act2Evidence:
     other_voice_fallacies: List[FallacyEvidence] = field(default_factory=list)
     # DERIVED virtuous flag (spec §5.1) — when the state characterises the text
     # as virtuous, the narrative leads with WHY THE ARGUMENTATION HOLDS (the
-    # soutiens movement becomes the centrepiece; formal tenue is the proof).
+    # soutiens movement becomes the centrepiece, told by its measured virtues).
     virtuous_mode: Optional[VirtuousModeAssessment] = None
     # Epic #1258 / Track 1 #1259 — when True, build_act2_prompt DROPS the
     # opaque-ID directive so the readable restitution names the real argument.
@@ -2514,9 +2514,8 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             "MODE VIRTUEUX (spec §5) — LE RÉCIT MÈNE AVEC POURQUOI ÇA TIENT :\n"
             "Ce texte est caractérisé comme vertueux (zéro sophisme localisé +\n"
             "vertus mesurées). Le mouvement des soutiens est le CENTRE du récit,\n"
-            "pas un résidu. Tisse d'abord ce qui tient : le caractère (vertus),\n"
-            "la cohérence, et — si le solveur a validé des inférences — la tenue\n"
-            "formelle comme PREUVE que l'argumentation ne dérape pas. Peu (aucun)\n"
+            "pas un résidu. Tisse d'abord ce qui tient : le caractère (vertus).\n"
+            "Peu (aucun)\n"
             "contre-argument ne mord : c'est le résultat honnête, ne le présente\n"
             "pas comme un manque. Ne fabrique JAMAIS de dérapage pour équilibrer.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
