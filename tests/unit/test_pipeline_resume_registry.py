@@ -12,8 +12,9 @@ def identity():
     return {
         "head": "a" * 40,
         "panel_sha256": "b" * 64,
-        "settings_sha256": "c" * 64,
-        "route_sha256": "d" * 64,
+        "settings": {name: None for name in resume._SETTINGS},
+        "openrouter_enabled": False,
+        "anthropic_key_present": False,
     }
 
 
@@ -25,7 +26,18 @@ def test_interruption_and_resume(tmp_path, identity):
         resume.start(path, identity)
     with pytest.raises(resume.ResumeError, match="interrupted"):
         resume.require_judgeable(path, identity)
-    resume.finish(path, identity, run, identity["head"], 137, "interrupted", ["doc1"])
+    with pytest.raises(resume.ResumeError, match="unknown"):
+        resume.finish(
+            path, identity, run, identity["head"], 137, "interrupted", ["doc1"]
+        )
+    resume.finish(path, identity, run, None, 137, "interrupted", ["doc1"])
+    assert resume.read(path, identity)["runs"][0]["head_after"] is None
+    for operation in (resume.start, resume.pending, resume.require_judgeable):
+        with pytest.raises(resume.ResumeError, match="HEAD"):
+            operation(path, identity)
+    with pytest.raises(resume.ResumeError, match="evidence"):
+        resume.reconcile_interrupted(path, identity, run, identity["head"], "")
+    resume.reconcile_interrupted(path, identity, run, identity["head"], "f" * 64)
     assert resume.pending(path, identity) == ["doc2", "doc3"]
     with pytest.raises(resume.ResumeError, match="incomplete"):
         resume.require_judgeable(path, identity)
@@ -42,10 +54,24 @@ def test_identity_refusals(tmp_path, identity):
     with pytest.raises(resume.ResumeError, match="identity"):
         resume.initialize(path, {}, ["doc1"])
     resume.initialize(path, identity, ["doc1"])
-    for key in identity:
+    for key in ("head", "panel_sha256"):
         changed = dict(identity, **{key: "f" * len(identity[key])})
         with pytest.raises(resume.ResumeError, match=key):
             resume.start(path, changed)
+    changed = dict(
+        identity, settings={**identity["settings"], "ARGUMENTATION_UNIT_CUT": "changed"}
+    )
+    with pytest.raises(resume.ResumeError, match="ARGUMENTATION_UNIT_CUT"):
+        resume.start(path, changed)
+    changed = dict(identity, openrouter_enabled=True)
+    with pytest.raises(resume.ResumeError, match="openrouter_enabled"):
+        resume.start(path, changed)
+    changed = dict(
+        identity, settings={**identity["settings"], "OPENAI_API_KEY": "secret"}
+    )
+    with pytest.raises(resume.ResumeError, match="unclassified"):
+        resume.start(path, changed)
+    assert "secret" not in path.read_text(encoding="utf-8")
     with pytest.raises(resume.ResumeError, match="identity"):
         resume.read(path, {"head": identity["head"]})
     assert resume.read(path, identity)["runs"] == []
