@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, NamedTuple, Optional
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 from argumentation_analysis.core.shared_state import unit_extent
 
@@ -154,6 +154,11 @@ class ReadingRecord:
     lines: List[ReadingLine] = field(default_factory=list)
     source_chars: int = 0
     basis: str = ""
+    # #4115 — the two numbers the reader is told: how many passages each of
+    # these searches examined one by one, out of how many. ``None`` when the
+    # run recorded neither a coverage nor a units line for it.
+    fallacy_examined: Optional[Tuple[int, int]] = None
+    logic_examined: Optional[Tuple[int, int]] = None
 
     @property
     def truncated_lines(self) -> List[ReadingLine]:
@@ -435,6 +440,42 @@ def _whole_text_basis(state: Any, source_chars: int) -> str:
     return f"{head}, {bands}/3 bandes, étendue {span_lo:.2f}–{span_hi:.2f}"
 
 
+def _examined_units(
+    state: Any,
+    phases: Sequence[str],
+    lines: Sequence[ReadingLine],
+    sites: Sequence[str],
+) -> Optional[Tuple[int, int]]:
+    """#4115 — how many units these phases examined one by one, out of how many.
+
+    ``analysis_coverage`` is the record of what was SUBMITTED (``unit_ids``)
+    and of the population it was drawn from (``N``); two phases that read the
+    same units count them once. The units lines answer only when no coverage
+    exists, and only when their own numbers can hold: a line that says « 15
+    units out of 11 » took its total from another population, and no sentence
+    is written over it.
+    """
+    coverage = getattr(state, "analysis_coverage", None)
+    ids: Set[str] = set()
+    counted = 0
+    total = 0
+    for phase in phases:
+        entry = coverage.get(phase) if isinstance(coverage, dict) else None
+        if not isinstance(entry, dict):
+            continue
+        counted = max(counted, int(entry.get("k", 0) or 0))
+        total = max(total, int(entry.get("N", 0) or 0))
+        ids.update(str(unit) for unit in entry.get("unit_ids") or [])
+    if total:
+        return max(counted, len(ids)), max(total, len(ids))
+    readable = [
+        (line.units, line.unit_total)
+        for line in lines
+        if line.site in sites and 0 < line.units <= line.unit_total
+    ]
+    return max(readable) if readable else None
+
+
 def build_reading_record(state: Any) -> ReadingRecord:
     """Resolve the state's recorded selections into one record (no LLM)."""
     record = ReadingRecord(source_chars=len(getattr(state, "raw_text", "") or ""))
@@ -466,6 +507,15 @@ def build_reading_record(state: Any) -> ReadingRecord:
     if local_line is not None:
         record.lines.append(local_line)
     record.basis = _whole_text_basis(state, record.source_chars)
+    record.fallacy_examined = _examined_units(
+        state, ("fallacy_per_argument",), record.lines, ("fallacy_per_argument",)
+    )
+    record.logic_examined = _examined_units(
+        state,
+        ("propositional_logic", "fol_reasoning"),
+        record.lines,
+        ("propositional_logic_units", "fol_reasoning_units"),
+    )
     return record
 
 
@@ -603,30 +653,102 @@ def format_reading_block(record: ReadingRecord) -> str:
 # the three fallacy lines into one "initial detection" carrying the descent's
 # 500; Haiku had them right; Opus quoted none. A bound that depends on which
 # model paraphrases the record is not a bound the pipeline guarantees — so the
-# numbers the reader receives are the record's own lines, grafted AFTER the
-# woven prose, and the prose restates none (``restated_bound_sentences``
-# below removes any that does, #1605 enforcement shape: the record's sentence
+# numbers the reader receives come from the record, grafted AFTER the woven
+# prose, and the prose restates none (``restated_bound_sentences`` below
+# removes any that does, #1605 enforcement shape: the record's sentence
 # replaces the woven one, the event is logged, never a reader note).
+# #4115 — the passage used to print every recorded line: 440 words a report,
+# about windows, offsets and formula inventories, on the last page. The reader
+# is told what decides how far to trust the act — was the document read whole,
+# and how many passages were examined one by one. Every recorded line stays,
+# word for word, in the folded appendix (:func:`format_reading_ledger`).
 # #3225 — the heading carries no issue number: the vocabulary check FAILs
 # them, and a heading the code itself violates is a check nobody heeds.
-READER_BOUNDS_HEADING = "Bornes de lecture du run"
+READER_BOUNDS_HEADING = "Ce qui a été lu et examiné"
+
+#: The heading the passage carried until #4115 — recorded acts still do.
+FORMER_READER_BOUNDS_HEADING = "Bornes de lecture du run"
+
+#: The sites whose read says how much of the document the arguments come from,
+#: in the order they are asked.
+_DOCUMENT_READ_SITES = ("fact_extraction", "first_reading")
+
+#: The statuses under which a site did read its window.
+_READ_STATUSES = frozenset(
+    {"selected", "whole_document", "short_input", "no_punctuated_span_found"}
+)
+
+
+def _document_read_sentence(record: ReadingRecord) -> str:
+    """Whether the document was read whole — ``""`` when no line says it."""
+    by_site = {line.site: line for line in record.lines}
+    for site in _DOCUMENT_READ_SITES:
+        line = by_site.get(site)
+        if line is None or line.status not in _READ_STATUSES:
+            continue
+        read = line.chars_read or line.window
+        if read <= 0 or record.source_chars <= 0:
+            continue
+        if read >= record.source_chars:
+            return "Le document a été lu en entier."
+        return (
+            f"Les arguments ont été cherchés dans {read} des "
+            f"{record.source_chars} caractères du document, pas au-delà."
+        )
+    return ""
+
+
+def _examined_sentences(record: ReadingRecord) -> List[str]:
+    """How many passages each search examined one by one, and what a passage
+    left aside means."""
+    searches = [
+        (name, count)
+        for name, count in (
+            ("la recherche de sophismes", record.fallacy_examined),
+            ("la traduction en logique", record.logic_examined),
+        )
+        if count is not None
+    ]
+    if not searches:
+        return []
+    clauses: List[str] = []
+    for rank, (name, (read, total)) in enumerate(searches):
+        verb = " a examiné un par un" if rank == 0 else ""
+        noun = accord(total, "passage retenu", "passages retenus")
+        if read < total:
+            share = f"{read} des {noun}" if total > 1 else f"{read} sur {total}"
+        else:
+            share = "chacun des " + noun if total > 1 else "le seul passage retenu"
+        clauses.append(f"{name}{verb} {share}")
+    text = ", ".join(clauses)
+    sentences = [text[0].upper() + text[1:] + "."]
+    if any(read < total for _name, (read, total) in searches):
+        sentences.append(
+            "Un passage laissé de côté n'est pas un passage jugé solide : il n'a "
+            "pas été examiné de cette façon."
+        )
+    return sentences
 
 
 def format_reader_bounds_passage(record: ReadingRecord) -> str:
-    """The bounds passage the acts graft after their prose — record only.
+    """The passage the act grafts after its prose — from the record only.
 
-    Empty when nothing was recorded: the rule's absent case (no line → no
-    bound) extends to the passage itself.
+    Two to three plain sentences (#4115). Empty when nothing was recorded:
+    the rule's absent case (no line → no bound) extends to the passage itself.
     """
     if not record.lines:
         return ""
-    lines = "\n".join(
-        f"- {format_reading_line(ln, record.source_chars)}" for ln in record.lines
-    )
-    passage = f"**{READER_BOUNDS_HEADING}**\n{lines}"
-    if record.basis:
-        passage += f"\n- {record.basis}"
-    return passage
+    sentences = [_document_read_sentence(record), *_examined_sentences(record)]
+    passage = " ".join(sentence for sentence in sentences if sentence)
+    return f"**{READER_BOUNDS_HEADING}**\n{passage}" if passage else ""
+
+
+def format_reading_ledger(record: ReadingRecord) -> List[str]:
+    """Every recorded reading, one line each — for the folded appendix (#4115)."""
+    if not record.lines:
+        return []
+    lines = [format_reading_line(line, record.source_chars) for line in record.lines]
+    return lines + ([record.basis] if record.basis else [])
 
 
 #: A numeric reading-bound shape: "500 des 12000 caractères", "4000 caractères",
@@ -820,7 +942,7 @@ def bound_removal_motif(removal: BoundRemoval) -> str:
 # bound fed, and from the basis line, which says what the rest rests on.
 # #3134 — and it comes from the pipeline, not from the model: no character
 # or unit count is restated by the prose, the passage grafted after the
-# text carries the record's lines as they are.
+# text says what the record measured (#4115: in two or three sentences).
 READING_BASIS_RULE = (
     "- LES BORNES DE LECTURE SE DISENT PAR LES LIGNES LECTURES DU RUN ci-dessus :\n"
     "  une ligne « lecture de k des N caractères » dit que le spécialiste a lu\n"
@@ -831,9 +953,9 @@ READING_BASIS_RULE = (
     "  celle du document entier. Aucune ligne → aucune borne à citer : n'en\n"
     "  fabrique aucune.\n"
     "- NE REFORMULE AUCUN CHIFFRE DE BORNE DANS TA PROSE : aucun compte de\n"
-    "  caractères ou d'unités ne sort de toi. Le passage « Bornes de lecture\n"
-    "  du run », ajouté après ton texte, porte les lignes de l'enregistrement\n"
-    "  telles quelles — chaque borne sous l'étiquette de son site. Ta prose\n"
-    "  peut NOMMER ce que chaque lecture a alimenté ; les nombres viennent du\n"
-    "  passage, jamais de toi."
+    "  caractères ou d'unités ne sort de toi. Le passage « Ce qui a été lu et\n"
+    "  examiné », ajouté après ton texte, dit au lecteur ce qui a été lu et\n"
+    "  combien de passages ont été examinés. Ta prose peut NOMMER ce que\n"
+    "  chaque lecture a alimenté ; les nombres viennent du passage, jamais de\n"
+    "  toi."
 )

@@ -13,9 +13,15 @@ So the section is bounded by the reader's own gate:
 
 * a statement enters the act when the gate, reading it alone, finds nothing,
   AND when its bullet adds no hit to any detector of the act;
-* a statement the gate refuses is counted — in the section's note and in the
-  motif — never dropped silently;
+* a statement the gate refuses is counted in the motif and printed in the
+  annex — never dropped silently;
 * the section says what it is, never what the prose did with the findings.
+
+Since #4115 the section is what it carries: no lead announcing it, no note
+counting what stayed out, no count line above it. And a finding may give the
+reader a form of its own — a support relation as one sentence quoting the
+document — or none at all: a pair of arguments backing one another teaches the
+reader nothing, the annex holds it.
 
 The new symbols are imported INSIDE the tests that read them, so that this
 file collects on the parent and its witnesses redden on their assertions.
@@ -50,7 +56,9 @@ from .test_act3_conclusion_plugin import (
 #: The section as the reader meets it — pinned as a literal, never imported:
 #: the wording is the contract.
 _HEADING = "### Ce que les cadres formels établissent"
-_LEAD = (
+
+#: What the acts recorded before #4115 carry under that heading.
+_FORMER_LEAD = (
     "Les constats formels établis pour ce document, tels que l'analyse "
     "formelle les formule :"
 )
@@ -59,8 +67,11 @@ _LEAD = (
 _BIPOLAR_NAME = "les relations de soutien entre arguments"
 _ASPIC_NAME = "l'argumentation défaisable"
 
-#: What each fixture's projector states — one support relation per state.
-_CLEAN_SUPPORT = "« un_appui » appuie « une_riposte »"
+#: A passage two arguments rest on, in a document written here — and the one
+#: sentence the act prints of it.
+_PASSAGE = "Le port nourrit la ville depuis trois siècles"
+_DOCUMENT = f"{_PASSAGE}. Le reste du propos en découle, dit la voix."
+_SUPPORT_READ = f"2 arguments s'appuient sur le passage qui dit « {_PASSAGE} »."
 _SUPPORT_WITH_IDS = "« arg_7 » appuie « arg_8 »"
 
 _TWO_LENS_COUNT_LINE = (
@@ -76,15 +87,28 @@ _ASPIC_RESULTS = [
 ]
 
 
+def _supported_state() -> SimpleNamespace:
+    """One passage of the document, and the two arguments that rest on it."""
+    state = _bipolar_state(
+        [["le_port", "la_route"], ["le_port", "le_quai"]], raw_text=_DOCUMENT
+    )
+    state.bipolar_results[0]["argument_labels"] = {
+        "le_port": _PASSAGE + ".",
+        "la_route": "La route suit le port.",
+        "le_quai": "Le quai doit être refait.",
+    }
+    return state
+
+
 def _two_lens_state() -> SimpleNamespace:
     """Two lenses, both stated in words a reader can resolve."""
-    state = _bipolar_state([["un_appui", "une_riposte"]])
+    state = _supported_state()
     state.aspic_results = _ASPIC_RESULTS
     return state
 
 
 def _mixed_state() -> SimpleNamespace:
-    """Bipolar names its nodes by raw ids (refused); ASPIC+ is clean (carried)."""
+    """Bipolar holds one pair (annex only); ASPIC+ is clean (carried)."""
     state = _bipolar_state([["arg_7", "arg_8"]])
     state.aspic_results = _ASPIC_RESULTS
     return state
@@ -117,11 +141,11 @@ def _hits(body: str) -> Tuple[Any, ...]:
 
 
 class TestAnUncountedFindingReachesTheAct:
-    def test_each_admitted_statement_is_a_bullet_of_the_section(self) -> None:
+    def test_each_admitted_finding_is_a_bullet_of_the_section(self) -> None:
         result = _run(_two_lens_state())
         section = _section(result.narrative)
-        assert section.startswith(_HEADING + "\n\n" + _LEAD)
-        assert f"- **{_BIPOLAR_NAME}** — {_CLEAN_SUPPORT}" in section
+        assert section.startswith(_HEADING + "\n\n- **")
+        assert f"- **{_BIPOLAR_NAME}** — {_SUPPORT_READ}" in section
         aspic = next(
             line
             for line in section.splitlines()
@@ -129,57 +153,37 @@ class TestAnUncountedFindingReachesTheAct:
         )
         assert "s'excluent mutuellement" in aspic
 
-    def test_the_section_closes_the_act_after_the_count_line(self) -> None:
-        result = _run(_two_lens_state())
-        assert result.narrative.index(_TWO_LENS_COUNT_LINE) < result.narrative.index(
-            _HEADING
-        )
+    def test_the_section_holds_its_bullets_and_nothing_else(self) -> None:
+        """#4115 — no lead, no note: what is not a finding is not printed."""
+        for state in (_two_lens_state(), _mixed_state()):
+            lines = _section(_run(state).narrative).splitlines()
+            rest = [ln for ln in lines[1:] if ln.strip()]
+            assert rest and all(ln.startswith("- **") for ln in rest)
 
     def test_the_woven_prose_is_not_rewritten(self) -> None:
         result = _run(_two_lens_state())
         head = result.narrative[: result.narrative.index(_HEADING)]
         assert _WOVEN_CONCLUSION in head
-        assert head.rstrip().endswith(_TWO_LENS_COUNT_LINE)
+        assert "Compte du récit" not in result.narrative
 
 
 class TestTheGateBoundsTheSection:
-    def test_a_statement_with_a_raw_id_is_counted_not_copied(self) -> None:
+    def test_a_pair_is_counted_not_copied(self) -> None:
         result = _run(_mixed_state())
         assert _SUPPORT_WITH_IDS not in result.narrative
         assert "arg_7" not in result.narrative
-        assert "(1 constat sur 2 n'est pas recopié" in result.narrative
+        assert "recopié" not in result.narrative
         motif = result.degraded["act3_render_contract"]
         assert "1 constat formel porté dans l'acte" in motif
-        assert "1 constat formel compté, non porté (identifiants internes : 1)" in motif
+        assert "1 constat formel compté, non porté (relevé du cadre : 1)" in motif
 
-    def test_when_nothing_can_be_carried_the_act_keeps_its_count_line_only(
-        self,
-    ) -> None:
+    def test_when_nothing_can_be_carried_the_act_is_the_prose(self) -> None:
         result = _run(_bipolar_state([["arg_7", "arg_8"]]))
         assert _HEADING not in result.narrative
-        assert (
-            "(Compte du récit : 1 constat formel remis au rédacteur" in result.narrative
-        )
+        assert "Compte du récit" not in result.narrative
         motif = result.degraded["act3_render_contract"]
         assert "porté dans l'acte" not in motif
-        assert "1 constat formel compté, non porté (identifiants internes : 1)" in motif
-
-    def test_the_count_line_is_the_line_the_contract_already_wrote(self) -> None:
-        """The section adds to the act; it does not edit what #3843 appended."""
-        from argumentation_analysis.reporting.restitution.act3_render_contract import (
-            read_act3_render_contract,
-            render_act3_count_line,
-        )
-
-        evidence = build_act3_evidence(_two_lens_state())
-        reading = read_act3_render_contract(_WOVEN_CONCLUSION, evidence)
-        result = _run(_two_lens_state())
-        line = next(
-            line
-            for line in result.narrative.splitlines()
-            if line.startswith("(Compte du récit")
-        )
-        assert line == render_act3_count_line(reading)
+        assert "1 constat formel compté, non porté (relevé du cadre : 1)" in motif
 
     def test_the_section_adds_no_hit_to_the_act(self) -> None:
         result = _run(_two_lens_state())
@@ -280,7 +284,7 @@ class TestARefusedStatementIsCountedUnderItsClass:
         assert self._refused(statement) == {"éléments techniques": 1}
 
     def test_a_statement_the_gate_admits_is_refused_by_no_class(self) -> None:
-        assert self._refused(_CLEAN_SUPPORT) == {}
+        assert self._refused("« un appui » appuie « une riposte »") == {}
 
 
 class TestTheSectionNeverJudgesTheProse:
@@ -294,10 +298,10 @@ class TestTheSectionNeverJudgesTheProse:
     )
 
     def test_a_distorting_prose_stays_beside_the_measured_statement(self) -> None:
-        result = _run(_bipolar_state([["un_appui", "une_riposte"]]), self._DISTORTING)
+        result = _run(_supported_state(), self._DISTORTING)
         head, _, section = result.narrative.partition(_HEADING)
         assert self._DISTORTING in head
-        assert _CLEAN_SUPPORT in section
+        assert _SUPPORT_READ in section
 
     def test_nothing_in_the_section_tells_what_the_prose_did(self) -> None:
         result = _run(_mixed_state())
@@ -319,7 +323,7 @@ class TestTheSectionNeverJudgesTheProse:
         motif = result.degraded["act3_render_contract"]
         assert motif.startswith("Acte III : ")
         assert motif.endswith("(#3560)")
-        assert "un_appui" not in motif
+        assert "arg_7" not in motif
         assert "derivation" not in motif
 
 
@@ -355,47 +359,43 @@ class TestApplyingTheContractTwice:
         assert motif_again == motif
 
 
-class TestTheProducersOwnWords:
-    @pytest.mark.parametrize(("left", "total"), [(1, 2), (1, 1), (3, 6)])
-    def test_the_refusal_note_is_gate_clean(self, left: int, total: int) -> None:
-        from argumentation_analysis.reporting.restitution.act3_render_contract import (
-            _refusal_note,
-        )
+class TestAnActRecordedBefore4115:
+    """The recorded acts carry the count line, the lead and the note. Read
+    again, the contract recognises all three as its own."""
 
-        note = _refusal_note(left, total)
-        assert readability_gate.ReadabilityGate().check_body(note).reasons == []
-        assert all(not hit for hit in _hits(note))
-
-    def test_the_note_agrees_in_number(self) -> None:
-        from argumentation_analysis.reporting.restitution.act3_render_contract import (
-            _refusal_note,
-        )
-
-        assert _refusal_note(1, 2) == (
+    def _former(self) -> str:
+        return (
+            f"{_WOVEN_CONCLUSION}\n{_TWO_LENS_COUNT_LINE}\n\n{_HEADING}\n\n"
+            f"{_FORMER_LEAD}\n\n- **{_ASPIC_NAME}** — un énoncé d'alors.\n\n"
             "(1 constat sur 2 n'est pas recopié : tel qu'il est formulé, "
             "il ne se lit pas en prose ; il vit en annexe.)"
         )
-        assert _refusal_note(3, 6) == (
-            "(3 constats sur 6 ne sont pas recopiés : tels qu'ils sont "
-            "formulés, ils ne se lisent pas en prose ; ils vivent en annexe.)"
-        )
 
-    def test_the_note_points_at_the_annex(self) -> None:
-        """The counted are not dropped: the note says where they live."""
+    def test_it_reads_as_the_live_act(self) -> None:
+        evidence = build_act3_evidence(_two_lens_state())
+        live, motif = apply_act3_render_contract(_WOVEN_CONCLUSION, evidence)
+        again, motif_again = apply_act3_render_contract(self._former(), evidence)
+        assert again == live
+        assert motif_again == motif
+
+    def test_a_heading_of_the_writer_s_own_is_never_cut(self) -> None:
         from argumentation_analysis.reporting.restitution.act3_render_contract import (
-            _refusal_note,
+            act3_prose_of,
         )
 
-        assert "annexe" in _refusal_note(1, 2)
-        assert "annexe" in _refusal_note(3, 6)
+        evidence = build_act3_evidence(_two_lens_state())
+        own = f"{_WOVEN_CONCLUSION}\n\n{_HEADING}\n\nLe rédacteur parle ici."
+        assert act3_prose_of(own, evidence) == own
 
-    def test_the_heading_and_the_lead_are_gate_clean(self) -> None:
+
+class TestTheProducersOwnWords:
+    def test_the_heading_is_gate_clean(self) -> None:
         gate = readability_gate.ReadabilityGate()
-        assert gate.check_body(_HEADING + "\n\n" + _LEAD).reasons == []
+        assert gate.check_body(_HEADING).reasons == []
 
     def test_no_carried_statement_means_no_section(self) -> None:
         from argumentation_analysis.reporting.restitution.act3_render_contract import (
             render_act3_uncounted_section,
         )
 
-        assert render_act3_uncounted_section([], {"identifiants internes": 2}) == ""
+        assert render_act3_uncounted_section([]) == ""

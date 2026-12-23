@@ -19,9 +19,10 @@ be read refuses the run, exit ``2``):
   count. Anything else is not the act the reader received: the document is
   **refused**, its pair copied as recorded, and the gap named — never
   painted over;
-* **isolation** — the re-rendered act must be the recorded act followed by
-  the section, byte for byte. A contract that rewrites the prose is a gap
-  too;
+* **isolation** — the re-rendered act must be the recorded prose followed by
+  the section, byte for byte. The count line a recorded act ends with leaves
+  with the re-render: the contract no longer prints it (#4115). A contract
+  that rewrites the prose is a gap too;
 * what the section carries and refuses (per class), the act's length and its
   §4 gate verdict, before and after.
 
@@ -46,8 +47,8 @@ here.
 
 Before the record says rc 0, the tag is read back **through the cycle's and
 the judge's own entry points**: the preflight, the pipeline record rule, the
-harvest, the judged text (the source's text plus the section, or the source's
-text unchanged), the arm health, the arm's model and the pins — each equal
+harvest, the judged text (the source's text with the section in place of the
+count line, or the source's text unchanged), the arm health, the arm's model and the pins — each equal
 to what the same reader says of the source, apart from the section.
 
 Exit codes: ``0`` the tag is written and reads back judgeable (a refused
@@ -139,7 +140,7 @@ GAP_FIDELITY = (
     "would not start from the act the reader received"
 )
 GAP_ISOLATION = (
-    "not isolated: the re-rendered act is not the recorded act followed by "
+    "not isolated: the re-rendered act is not the recorded prose followed by "
     "the section — the contract rewrote the prose"
 )
 GAP_ALREADY = (
@@ -281,8 +282,11 @@ def read_one(raw: Mapping[str, Any], label: str, doc: str) -> Row:
         gate_after=_band(verdict),
         motif=motif,
     )
-    if after == recorded:
-        # Nothing to add: the act already reads as the contract renders it.
+    # Without the count line it was recorded with, when that is all the
+    # contract had appended (#4115).
+    prose = recorded[: -len(line) - 1] if fidelity == FIDELITY_OK else recorded
+    if after in (recorded, prose):
+        # Nothing to add: no section, or the act already carries today's.
         return row
     if UNCOUNTED_SECTION_HEADING in recorded:
         row.status, row.gap = REFUSED, GAP_ALREADY
@@ -290,9 +294,9 @@ def read_one(raw: Mapping[str, Any], label: str, doc: str) -> Row:
     if fidelity == FIDELITY_FAILED:
         row.status, row.gap = REFUSED, GAP_FIDELITY
         return row
-    suffix = after[len(recorded) :]
+    suffix = after[len(prose) :]
     if not (
-        after.startswith(recorded)
+        after.startswith(prose)
         and suffix.startswith("\n\n" + UNCOUNTED_SECTION_HEADING)
     ):
         row.status, row.gap = REFUSED, GAP_ISOLATION
@@ -698,15 +702,18 @@ def self_check(
             continue
         row = by_doc[doc]
         if row.status == RE_RENDERED:
-            section = str(tag_state.get(ACT) or "")[
-                len(str(source_state.get(ACT) or "")) :
-            ]
+            tag_act = str(tag_state.get(ACT) or "")
+            source_act = str(source_state.get(ACT) or "")
+            # Read on the file, against the act this run rendered: its prose
+            # was checked against the recorded one (``read_one``).
             if (
-                tag_text.count(section) != 1
-                or tag_text.replace(section, "", 1) != source_text
+                tag_act != row.rendered
+                or tag_text.count(tag_act) != 1
+                or tag_text.replace(tag_act, source_act, 1) != source_text
             ):
                 problems.append(
-                    f"{label}: the judged text is not the source's followed by the section"
+                    f"{label}: the judged text is not the source's with the "
+                    "re-rendered act in place"
                 )
         elif tag_text != source_text:
             problems.append(

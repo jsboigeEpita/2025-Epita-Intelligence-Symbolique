@@ -8,12 +8,17 @@ right; Opus (R1105c) quoted none. A bound that depends on which model
 paraphrases the record is not a bound the pipeline guarantees.
 
 The repair is deterministic: the numbers the reader receives come from
-the record's own lines (``format_reading_line``), grafted as a closing
-passage after the woven prose; the weaving rule forbids restating a
-numeric bound in the prose; and any woven sentence that restates one is
-removed before the passage is grafted (the #1605 enforcement shape —
-the record's sentence replaces the woven one, the event is logged, the
-reader gets the passage, never a repair note).
+the record, grafted as a closing passage after the woven prose; the weaving
+rule forbids restating a numeric bound in the prose; and any woven sentence
+that restates one is removed before the passage is grafted (the #1605
+enforcement shape — the record's sentence replaces the woven one, the event
+is logged, the reader gets the passage, never a repair note).
+
+#4115 — the passage used to be the record's own lines, one per organ (440
+words a report, « traduction logique de tête (FOL) : lecture de … »). The
+reader now gets what was read and how many passages were examined, in two or
+three sentences; the lines themselves are in the folded appendix
+(``format_reading_ledger``), where every bound keeps its own label.
 
 Everything here is offline: real ``UnifiedAnalysisState`` objects, an
 async LLM stub returning recorded synthetic prose, no network.
@@ -29,6 +34,11 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_conclusion,
+)
+from argumentation_analysis.reporting.restitution.reading_record import (
+    build_reading_record,
+    format_reader_bounds_passage,
+    format_reading_ledger,
 )
 
 _SOURCE_CHARS = 12_000
@@ -105,26 +115,38 @@ class TestActThree:
         result = _act3(_state(), _WOVEN_MISBOUND)
         assert "détection initiale de sophismes" not in result.narrative
 
-    def test_the_reader_passage_carries_every_site_under_its_own_label(self):
-        result = _act3(_state(), _WOVEN_MISBOUND)
-        narrative = result.narrative
-        assert "Bornes de lecture du run" in narrative
-        # The wide net — the bound the render omitted — says its 8000.
-        # #3394 cycle 2: the label speaks to the reader (premier balayage),
-        # not in the organ's code name (large filet).
-        assert "détection de sophismes — premier balayage du texte entier" in narrative
-        assert "lecture de 8000 des 12000 caractères" in narrative
-        # The descent keeps its own 500, under its own label.
-        assert "détection de sophismes — examen approfondi par fenêtres" in narrative
-        assert "lecture de 500 des 12000 caractères" in narrative
-        # The per-argument reading speaks in units, the extraction in chars.
-        assert "10 unités sur 91 lues" in narrative
-        assert "lecture de 3000 des 12000 caractères" in narrative
+    def test_the_reader_passage_says_what_was_read_and_examined(self):
+        narrative = _act3(_state(), _WOVEN_MISBOUND).narrative
+        assert "**Ce qui a été lu et examiné**" in narrative
+        assert (
+            "Les arguments ont été cherchés dans 3000 des 12000 caractères du "
+            "document, pas au-delà." in narrative
+        )
+        assert (
+            "La recherche de sophismes a examiné un par un 10 des 91 passages "
+            "retenus." in narrative
+        )
+        assert "Un passage laissé de côté n'est pas un passage jugé solide" in (
+            narrative
+        )
+        # No organ name, no window size: they are the appendix's.
+        assert "8000" not in narrative
+        assert "balayage" not in narrative
+
+    def test_every_site_keeps_its_own_label_in_the_ledger(self):
+        # The bound the R1105b render merged into one: each site says its own.
+        ledger = "\n".join(format_reading_ledger(build_reading_record(_state())))
+        assert "détection de sophismes — premier balayage du texte entier" in ledger
+        assert "lecture de 8000 des 12000 caractères" in ledger
+        assert "détection de sophismes — examen approfondi par fenêtres" in ledger
+        assert "lecture de 500 des 12000 caractères" in ledger
+        assert "10 unités sur 91 lues" in ledger
+        assert "lecture de 3000 des 12000 caractères" in ledger
 
     def test_the_passage_follows_the_woven_prose(self):
         result = _act3(_state(), _WOVEN_CLEAN)
         assert result.narrative.startswith(_WOVEN_CLEAN.split("### Comment")[0])
-        assert "Bornes de lecture du run" in result.narrative
+        assert "**Ce qui a été lu et examiné**" in result.narrative
 
     def test_clean_prose_loses_no_sentence(self):
         # Positive control: prose that restates no bound is untouched —
@@ -140,7 +162,7 @@ class TestActThree:
         state = _state()
         state.reading_window_status = {}
         result = _act3(state, _WOVEN_CLEAN)
-        assert "Bornes de lecture du run" not in result.narrative
+        assert "Ce qui a été lu et examiné" not in result.narrative
 
 
 class TestActTwo:
@@ -149,8 +171,8 @@ class TestActTwo:
         assert "détection initiale de sophismes" not in result.narrative
         # #3393 — the passage is Act III's SINGLE print now: the removal
         # still runs here, the record's numbers stay out of this act.
-        assert "Bornes de lecture du run" not in result.narrative
-        assert "lecture de 8000 des 12000 caractères" not in result.narrative
+        assert "Ce qui a été lu et examiné" not in result.narrative
+        assert "des 12000 caractères" not in result.narrative
 
 
 class TestRestatedBoundSentences:
@@ -187,24 +209,16 @@ class TestRestatedBoundSentences:
 
 
 class TestReaderBoundsPassage:
-    def test_the_passage_is_the_records_own_lines(self):
-        from argumentation_analysis.reporting.restitution.reading_record import (
-            build_reading_record,
-            format_reader_bounds_passage,
-        )
+    def test_the_ledger_is_the_records_own_lines(self):
+        ledger = format_reading_ledger(build_reading_record(_state()))
+        text = "\n".join(ledger)
+        assert "« détection de sophismes — premier balayage du texte entier »" in text
+        assert "« détection de sophismes — examen approfondi par fenêtres »" in text
+        assert "BASE DU RUN" in ledger[-1]
 
-        passage = format_reader_bounds_passage(build_reading_record(_state()))
-        assert passage.startswith("**Bornes de lecture du run")
-        assert "« détection de sophismes — premier balayage du texte entier »" in passage
-        assert "« détection de sophismes — examen approfondi par fenêtres »" in passage
-        assert "BASE DU RUN" in passage
-
-    def test_no_lines_no_passage(self):
-        from argumentation_analysis.reporting.restitution.reading_record import (
-            build_reading_record,
-            format_reader_bounds_passage,
-        )
-
+    def test_no_lines_no_passage_and_no_ledger(self):
         state = _state()
         state.reading_window_status = {}
-        assert format_reader_bounds_passage(build_reading_record(state)) == ""
+        record = build_reading_record(state)
+        assert format_reader_bounds_passage(record) == ""
+        assert format_reading_ledger(record) == []

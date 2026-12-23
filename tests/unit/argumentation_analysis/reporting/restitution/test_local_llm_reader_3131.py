@@ -22,7 +22,7 @@ import pytest
 from argumentation_analysis.reporting.restitution.reading_record import (
     SITE_LABELS_FR,
     build_reading_record,
-    format_reader_bounds_passage,
+    format_reading_ledger,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     _ABSENT_DIMENSION_LABELS,
@@ -69,11 +69,12 @@ _COMPLETED_WINDOW = {
 
 
 class TestReadingLine:
-    """The coverage-record side: the tier's one line in the bounds passage."""
+    """The coverage-record side: the tier's one line in the reading ledger —
+    the folded appendix since #4115, the closing passage of Act III before."""
 
-    def test_completed_units_reading_reaches_the_bounds_passage(self):
+    def test_completed_units_reading_reaches_the_ledger(self):
         record = build_reading_record(_state([_COMPLETED_UNITS]))
-        passage = format_reader_bounds_passage(record)
+        passage = "\n".join(format_reading_ledger(record))
         assert SITE_LABELS_FR["local_llm"] in passage
         assert "10 unités sur 83" in passage
         # #3124's one extra fact: who actually answered (the hub serves an
@@ -83,7 +84,7 @@ class TestReadingLine:
 
     def test_completed_window_reading_states_the_bounded_head(self):
         record = build_reading_record(_state([_COMPLETED_WINDOW]))
-        passage = format_reader_bounds_passage(record)
+        passage = "\n".join(format_reading_ledger(record))
         assert SITE_LABELS_FR["local_llm"] in passage
         assert "lecture de 2000 des 18000 caractères" in passage
 
@@ -91,7 +92,7 @@ class TestReadingLine:
         record = build_reading_record(
             _state([{"status": "skipped: not_configured", "model": None}])
         )
-        passage = format_reader_bounds_passage(record)
+        passage = "\n".join(format_reading_ledger(record))
         assert "non évalué — aucun endpoint local configuré" in passage
         assert "not_configured" not in passage
 
@@ -99,7 +100,7 @@ class TestReadingLine:
         record = build_reading_record(
             _state([{"status": "skipped: endpoint_unavailable", "model": "x"}])
         )
-        passage = format_reader_bounds_passage(record)
+        passage = "\n".join(format_reading_ledger(record))
         assert "non évalué — endpoint local injoignable" in passage
         assert "endpoint_unavailable" not in passage
 
@@ -122,7 +123,7 @@ class TestReadingLine:
                 ]
             )
         )
-        passage = format_reader_bounds_passage(record)
+        passage = "\n".join(format_reading_ledger(record))
         assert "non évalué — erreur d'appel" in passage
         assert "10 unités sur 83" not in passage
 
@@ -130,7 +131,7 @@ class TestReadingLine:
         for state in (_state(None), _state([])):
             record = build_reading_record(state)
             assert all(ln.site != "local_llm" for ln in record.lines)
-            assert "palier local" not in format_reader_bounds_passage(record)
+            assert "palier local" not in "\n".join(format_reading_ledger(record))
 
 
 class TestAbsenceLedger:
