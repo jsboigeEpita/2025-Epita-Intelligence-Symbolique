@@ -1073,8 +1073,10 @@ async def build_first_reading(
             or isinstance(parsed.get("mechanism"), dict)
             or (isinstance(_pillars, list) and bool(_pillars))
         )
-        if raw_moves is None and not has_slot and not isinstance(
-            parsed.get("thesis_evidence"), list
+        if (
+            raw_moves is None
+            and not has_slot
+            and not isinstance(parsed.get("thesis_evidence"), list)
         ):
             # Nothing readable: a clean answer with no entry at all, or a
             # malformed one the salvage could not save anything from. The
@@ -1333,6 +1335,42 @@ async def build_first_reading(
         result.error = f"{type(e).__name__}: {e}"
         logger.warning("FirstReading LLM error: %s", e)
     return result
+
+
+def format_thesis_evidence(record: Any) -> str:
+    """Render sourced observations, without promoting them to verdicts."""
+    if not isinstance(record, dict) or not isinstance(record.get("items"), list):
+        return ""
+    labels = {
+        "supports": "pèse en faveur de la thèse",
+        "weakens": "pèse contre la conclusion du document",
+        "does not bear": "ne porte pas sur la thèse",
+        "cannot tell": "a un rapport indéterminé avec la thèse",
+    }
+    lines = []
+    for item in record["items"][:3]:
+        if not isinstance(item, dict):
+            continue
+        relation, reading, quote = (
+            item.get("relation"),
+            item.get("reading"),
+            item.get("quote"),
+        )
+        if (
+            isinstance(relation, str)
+            and relation in labels
+            and isinstance(reading, str)
+            and reading
+            and isinstance(quote, str)
+            and quote
+        ):
+            lines.append(f"- {labels[relation]} : {reading} — « {quote} »")
+    if not lines:
+        return ""
+    return (
+        "**Ce que le document apporte à sa thèse** (première lecture) :\n\n"
+        + "\n".join(lines)
+    )
 
 
 def quote_occurs_in(text: str, quote: str) -> bool:

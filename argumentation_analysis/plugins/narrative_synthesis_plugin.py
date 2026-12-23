@@ -64,6 +64,14 @@ def build_narrative(state: Any) -> str:
     """
     parts: List[str] = []
 
+    from argumentation_analysis.agents.core.reading.first_reading import (
+        format_thesis_evidence,
+    )
+
+    evidence = format_thesis_evidence(getattr(state, "thesis_evidence", None))
+    if evidence:
+        parts.append(evidence)
+
     # ── Quality scores ─────────────────────────────────────────────
     quality = getattr(state, "argument_quality_scores", {})
     if quality:

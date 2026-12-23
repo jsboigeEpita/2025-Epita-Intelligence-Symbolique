@@ -1876,7 +1876,10 @@ class TestFillRateExcludesConstructionBaseline:
         # #3492: +1 raw — `coverage_review` follows the same rule: its honest
         # `no_llm` default is written at construction, so it is construction,
         # not analysis. 7 → 8 raw.
-        assert len(raw_base) == 8
+        # #4038 adds an empty thesis-evidence record at construction; the
+        # original eight baseline keys must remain present, not be replaced.
+        assert "thesis_evidence" in raw_base
+        assert len(raw_base - {"thesis_evidence"}) == 8
         assert len(sum_base) == 2
 
     def test_dict_form_agrees_with_object_form(self) -> None:

@@ -66,6 +66,16 @@ async def test_sourced_evidence_is_separate_bounded_and_checked():
     assert "The report counts twenty cases." in rendered
     assert "The report counts twenty cases." not in json.dumps(sanitize_state(state))
 
+    from argumentation_analysis.plugins.narrative_synthesis_plugin import (
+        build_narrative,
+    )
+
+    standard_render = build_narrative(
+        SimpleNamespace(thesis_evidence=state["thesis_evidence"])
+    )
+    assert "pèse contre la conclusion" in standard_render
+    assert "The report counts twenty cases." in standard_render
+
 
 @pytest.mark.asyncio
 async def test_unknown_relation_and_truncated_answer_do_not_become_moves():
