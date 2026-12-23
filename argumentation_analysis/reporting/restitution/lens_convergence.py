@@ -764,6 +764,36 @@ def _figure(load_bearing: bool, fragile: bool) -> str:
     return FIGURE_CRACKED
 
 
+def _independent_signals(signals: Sequence[LensSignal]) -> List[LensSignal]:
+    """Assign at most one distinct recorded observation to each named lens."""
+    by_lens: Dict[str, List[LensSignal]] = {}
+    for signal in signals:
+        if signal.records:
+            by_lens.setdefault(signal.lens, []).append(signal)
+    record_owner: Dict[Tuple[str, str, str], str] = {}
+
+    def assign(lens: str, visited: Set[Tuple[str, str, str]]) -> bool:
+        for signal in by_lens[lens]:
+            for record in signal.records:
+                if record in visited:
+                    continue
+                visited.add(record)
+                owner = record_owner.get(record)
+                if owner is None or assign(owner, visited):
+                    record_owner[record] = lens
+                    return True
+        return False
+
+    for lens in by_lens:
+        assign(lens, set())
+    assigned = {lens: record for record, lens in record_owner.items()}
+    return [
+        next(signal for signal in by_lens[lens] if assigned[lens] in signal.records)
+        for lens in by_lens
+        if lens in assigned
+    ]
+
+
 def resolve_convergences(
     state: Any,
     routes: Mapping[str, LensRoute],

@@ -49,3 +49,25 @@ def test_dung_records_only_grounded_attackers_from_valid_native_graphs():
     assert "c" not in signals
     frame["extensions"] = None
     assert lc._dung_signals(state, {"a", "b", "c"}) == {}
+
+
+def test_matching_requires_distinct_records_per_lens():
+    r1 = ("unit:a", "unit:x", "attack")
+    r2 = ("unit:b", "unit:x", "attack")
+    r3 = ("unit:c", "unit:x", "attack")
+
+    def signal(lens, *records):
+        return lc.LensSignal(lens=lens, roles=(), detail="", records=records)
+
+    competing = [signal("a", r1), signal("b", r1), signal("c", r2, r3)]
+    assert len(lc._independent_signals(competing)) == 2
+    assert len(lc._independent_signals([signal("a", r1, r2, r3)])) == 1
+    assert (
+        len(
+            lc._independent_signals(
+                [signal("a", r1, r2), signal("b", r1), signal("c", r3)]
+            )
+        )
+        == 3
+    )
+    assert lc._independent_signals([signal("a")]) == []
