@@ -1,0 +1,73 @@
+from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+from argumentation_analysis.evaluation.sanitize_state import sanitize_state
+from argumentation_analysis.orchestration.invoke_callables import (
+    _normalize_items_with_quotes,
+)
+from argumentation_analysis.orchestration.state_writers import (
+    _write_fact_extraction_to_state,
+)
+from argumentation_analysis.orchestration.selection import merged_population_units
+
+
+def test_four_sourced_moves_reach_population_and_keep_authorship():
+    quotes = [
+        "[The speaker raises both hands.]",
+        "[The audience applauds.]",
+        "[The audience laughs.]",
+        "[A voice calls out.]",
+    ]
+    state = UnifiedAnalysisState(" ".join(quotes))
+    entries = [
+        {
+            "text": f"The action stages response number {i}",
+            "source_quote": quote,
+            "move_type": "non_verbal",
+            "staged_claim": "The assembly is united",
+            "move_author": "speaker" if i == 0 else "audience",
+        }
+        for i, quote in enumerate(quotes)
+    ]
+    _write_fact_extraction_to_state(
+        {"arguments": _normalize_items_with_quotes(entries)}, state, {}
+    )
+    assert len(state.identified_arguments) == 4
+    provenance = list(state.argument_provenance.values())
+    assert [entry["move_author"] for entry in provenance] == [
+        "speaker",
+        "audience",
+        "audience",
+        "audience",
+    ]
+    assert all(
+        entry["move_type"] == "non_verbal" and entry["offset"] is not None
+        for entry in provenance
+    )
+    assert all(
+        "thèse mise en scène" in text for text in state.identified_arguments.values()
+    )
+    assert len(merged_population_units(state)) >= 4
+    assert "The assembly is united" not in str(
+        sanitize_state(state.get_state_snapshot(summarize=False))["argument_provenance"]
+    )
+
+
+def test_rejects_unanchored_or_unattributed_and_caps_moves():
+    quote = "[The speaker raises both hands.]"
+    state = UnifiedAnalysisState(quote)
+    valid = {
+        "text": "The speaker presents the assembly as united",
+        "source_quote": quote,
+        "move_type": "non_verbal",
+        "staged_claim": "The assembly is united",
+        "move_author": "speaker",
+    }
+    invalid = [
+        {**valid, "source_quote": "[Invented gesture.]"},
+        {**valid, "move_author": ""},
+    ]
+    _write_fact_extraction_to_state({"arguments": invalid + [valid] * 14}, state, {})
+    assert len(state.identified_arguments) == 12
+    assert any(
+        "non_verbal_invalid_or_over_cap=4" in value
+        for value in state.analysis_tasks.values()
+    )

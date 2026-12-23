@@ -11749,6 +11749,10 @@ def _normalize_items_with_quotes(items: list[Any]) -> list[Dict[str, Any]]:
             author = item.get("move_author")
             if isinstance(author, str) and author.strip():
                 entry["move_author"] = author.strip()
+            for key in ("move_type", "staged_claim"):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    entry[key] = value.strip()
             result.append(entry)
     return result
 
@@ -11922,11 +11926,21 @@ def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -
         "(3) noting rhetorical strategies used (without labeling them as fallacies). "
         + _OPPOSING_POSITIONS_INSTRUCTION
         + _MOVE_AUTHOR_INSTRUCTION
+        + " Extract staged or non-verbal persuasive moves as separate arguments "
+        "when the document supports their rhetorical function: gestures, stage "
+        "directions, audience reactions or interjections. For each, set "
+        "'move_type' to 'non_verbal', name the claim it stages in "
+        "'staged_claim', describe the move and its function in 'text', and "
+        "quote its exact source span. An audience reaction belongs to the "
+        "audience, never the speaker. At most 12 such units for the whole "
+        "document; group repeated directions by scene instead of listing each. "
         + _QUESTION_FORCE_INSTRUCTION
         + _indeterminate_declaration_instruction(declared)
         + lang_clause
         + " Respond with ONLY a JSON object:\n"
         '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
+        '"move_type": "non_verbal (only for a staged move)", '
+        '"staged_claim": "the claim it stages (only for a staged move)", '
         f'"move_author": "{move_author_values()}"}}], '
         '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
         '"summary": "brief analysis summary"}'

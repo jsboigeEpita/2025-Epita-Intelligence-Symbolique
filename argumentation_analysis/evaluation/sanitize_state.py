@@ -116,7 +116,7 @@ _TEXT_STRIP_DICT_OF_DICTS = {
     # non-empty quotes survived sanitize byte-identical while the argument
     # text beside them was stripped. ``producer``/``offset``/``offset_basis``
     # are closed-vocabulary/int and survive: drop the leaf, keep the record.
-    "argument_provenance": {"source_quote"},
+    "argument_provenance": {"source_quote", "staged_claim"},
     # #3249 — the honest-absence ledger's free-form ``reason`` leaf. The
     # record is ``{capability, status, degraded, reason, extension_count}``
     # (``add_structured_arg_status``, shared_state.py:1846), written by the

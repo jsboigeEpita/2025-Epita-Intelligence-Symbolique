@@ -286,7 +286,16 @@ def _canaried_state() -> UnifiedAnalysisState:
     _write_fact_extraction_to_state(
         {
             "claims": [{"text": NL, "source_quote": NL2}, NL2],
-            "arguments": [{"text": NL, "source_quote": _ZONE_INSIDE_QUOTE}],
+            "arguments": [
+                {"text": NL, "source_quote": _ZONE_INSIDE_QUOTE},
+                {
+                    "text": NL,
+                    "source_quote": _ZONE_INSIDE_QUOTE,
+                    "move_type": "non_verbal",
+                    "staged_claim": NL2,
+                    "move_author": "speaker",
+                },
+            ],
         },
         s,
         {},
