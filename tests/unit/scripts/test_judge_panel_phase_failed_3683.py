@@ -149,10 +149,12 @@ class TestTheScopeDoesNotMove:
         assert health["pipeline_degraded"] is False
         assert jp.DEGRADED_ARM_REFUSAL_THRESHOLD == 2
 
-    def test_the_keys_read_are_the_four_of_3599(self):
+    def test_the_keys_read_are_the_four_of_3599_and_read_first(self):
         assert jp.PERSONA_READ_STATUS_KEYS == {
             "strategic_read": "strategist",
             "historical_context": "historian",
             "defining_moves": "first_reading",
             "coverage_review": "coverage_review",
+            # #4138: off by default, and named when it ran and failed.
+            "read_first": "read_first",
         }

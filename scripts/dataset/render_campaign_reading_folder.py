@@ -741,6 +741,11 @@ def pipeline_full_text(
     line (which stays in the log). ``chars`` is the length the caller already
     measured; omitted, it is read from the state — the same measure.
     """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        READ_FIRST_HEADING,
+        read_first_section,
+    )
+
     notes: Dict[str, str] = {}
     body: List[str] = []
     if classification == "non_argumentative":
@@ -768,6 +773,11 @@ def pipeline_full_text(
             ("Acte III — conclusion", st.get("act3_conclusion")),
             ("Synthèse narrative", st.get("narrative_synthesis")),
         ]
+        # #4138 — what a reader must be warned about comes before the acts; a
+        # run without the pass prints nothing here.
+        warned = read_first_section(st)
+        if warned:
+            body += [f"### {READ_FIRST_HEADING}", "", warned, ""]
         for heading, text in acts:
             body.append(f"### {heading}")
             body.append("")

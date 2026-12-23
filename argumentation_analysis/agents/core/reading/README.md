@@ -24,8 +24,15 @@ Ce n'est **pas** un `BaseAgent` : la logique vit dans un module à LLM injectabl
 - `defining_moves(state)` / `defining_move_spans(state)` : les gestes triés par offset (non positionnés en fin), et leurs intervalles — ce que la sélection consomme sous la règle de recouvrement R1142 : **intersection d'intervalles** quand l'étendue de l'unité est connue (`source_quote`), sinon le **départ le plus proche avant la citation** (le passage où elle se trouve) — jamais « le départ tombe dans la citation » seul, qui laissait le consommateur inerte sur quatre gestes sur cinq dans les documents longs ;
 - `first_reading_note(state)` : **le** producteur de la formulation du briefing — synthèse **et actes II–III** (le champ `first_reading` du bundle d'evidence de chaque acte porte ce bloc tel quel), avec **trois absences distinctes** (`no_llm` → « non enregistrée », `ok` sans geste → « aucun geste » **en suivant `read_scope.whole_document`**, échec → « lecture en échec ») — un rédacteur n'a jamais à deviner dans quel cas il est. La nature s'imprime en **français** dans la note (la clé anglaise reste dans l'état). Un état sans enregistrement rend la chaîne vide : l'acte omet la section, il n'invente pas de vocabulaire de producteur.
 
+**`read_first.py`** — ce dont le lecteur doit se méfier d'abord (#4138)
+
+- La première lecture s'interdit tout verdict ; ce module pose la question qu'elle ne pose pas : quels passages agissent sur l'auditoire au lieu de lui donner une raison ;
+- `build_read_first(document, free_reading, listing)` : une conversation en deux tours sur le texte entier, une analyse libre puis au plus six passages ; la citation gardée est celle du **document**, une citation introuvable est écartée et comptée ;
+- `read_first_section(state)` : la section « À lire d'abord », imprimée avant l'Acte I par les deux moteurs de rendu ; vide quand rien n'est enregistré, sans jamais dire qu'un document n'a rien de tel ;
+- éteint par défaut : `ARGUMENTATION_READ_FIRST=on` l'allume. Aucun acte ne le lit.
+
 **`__init__.py`** (40 l.) — ré-exportations.
 
 ## Frontière d'export
 
-`sanitize_state` réduit `defining_moves` à un résumé en comptes (`_STRUCT_LIST_SCRUB`) : les citations sont des spans verbatim du document, aucun libellé ne franchit la frontière.
+`sanitize_state` réduit `defining_moves` et `read_first` à un résumé en comptes (`_STRUCT_LIST_SCRUB`) : les citations sont des spans verbatim du document, aucun libellé ne franchit la frontière.

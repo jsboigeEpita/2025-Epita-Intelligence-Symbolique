@@ -169,6 +169,9 @@ class TestTheFivePromptsAskForJson:
         from argumentation_analysis.agents.core.reading.first_reading import (
             build_first_reading_prompt,
         )
+        from argumentation_analysis.agents.core.reading.read_first import (
+            READ_FIRST_ASK,
+        )
 
         return {
             "historian": HISTORIAN_PROMPT,
@@ -178,6 +181,7 @@ class TestTheFivePromptsAskForJson:
             ),
             "coverage_review": COVERAGE_REVIEW_PROMPT,
             "strategist": STRATEGIST_PROMPT,
+            "read_first": READ_FIRST_ASK,
         }
 
     @pytest.mark.parametrize(
@@ -188,6 +192,7 @@ class TestTheFivePromptsAskForJson:
             "cross_passage_consistency",
             "coverage_review",
             "strategist",
+            "read_first",
         ],
     )
     def test_prompt_states_json(self, site: str) -> None:

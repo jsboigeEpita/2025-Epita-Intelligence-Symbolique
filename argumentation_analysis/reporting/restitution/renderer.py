@@ -28,6 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional, Sequence
 
+from argumentation_analysis.agents.core.reading.read_first import READ_FIRST_HEADING
+
 from .acts import ACT_TITLES, RestitutionActs
 from .act_reader_contract_check import check_act_reader_contract
 from .act3_refused_annex import render_refused_annex
@@ -257,6 +259,13 @@ class RestitutionReportRenderer:
             "est replié dans l'annexe ci-dessous."
         )
         parts.append("")
+
+        # #4138 — the passages to be wary of come before the narrative.
+        if acts.read_first:
+            parts.append(f"## {READ_FIRST_HEADING}")
+            parts.append("")
+            parts.append(acts.read_first)
+            parts.append("")
 
         # the narrative body
         parts.append(body)
