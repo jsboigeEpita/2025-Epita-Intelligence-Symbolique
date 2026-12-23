@@ -16,6 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.tree_walk import iter_files
+
 TESTS = Path(__file__).resolve().parents[2]
 CLOCK = {"sleep", "time", "perf_counter", "monotonic"}
 # Read every file, parse only those that could hold such a call.
@@ -76,7 +78,7 @@ def test_the_scan_tells_the_two_forms_apart(source, caught):
 
 def test_no_test_replaces_the_global_clock():
     found, read = [], 0
-    for path in sorted(TESTS.rglob("*.py")):
+    for path in sorted(iter_files(TESTS)):
         text = path.read_text(encoding="utf-8-sig")
         read += 1
         if not _worth_parsing(text):
