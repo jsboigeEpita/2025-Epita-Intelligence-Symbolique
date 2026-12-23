@@ -119,6 +119,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from scripts.panel import act_arms  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import act_replay_preflight as preflight_module  # noqa: E402
 from scripts.panel.act_replay_preflight import (  # noqa: E402
@@ -163,6 +164,9 @@ WRITTEN_BACK: Tuple[str, ...] = (
     "interpretive_question",
     "announced_checks",
     "restitution_acts_degraded",
+    # #3748 — what the blind-spot check found, written by Act III's invoker
+    # when its arm runs: the act was printed from it.
+    "blind_spot_checks",
 )
 
 #: Keys the replay's own machinery moves — the run's bookkeeping, not the
@@ -178,6 +182,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     # setup like the arms above: the replay restores the record's value, so
     # an armed seat cannot silently steer the tag it measures.
     "budget_priority_armed",
+    # #3748 — the blind-spot check's arm, resolved at pipeline setup too.
+    "blind_spot_check_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.
@@ -552,6 +558,14 @@ VARIANT_PINS = frozenset(
 )
 
 
+def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
+    """The calls the blind-spot check may add to one document (#3748)."""
+    from argumentation_analysis.agents.core.context import blind_spot_check as check
+
+    armed = (arms or {}).get("blind_spot_check") == check.BLIND_SPOT_CHECK_WITHDRAW
+    return check.MAX_CALLS if armed else 0
+
+
 def parse_pin_variants(items: Sequence[str]) -> Dict[str, Optional[str]]:
     """Parse declared seat values; an empty value means the pin is unset."""
     variants: Dict[str, Optional[str]] = {}
@@ -698,6 +712,9 @@ def clear_acts(state: Any) -> None:
     state.act3_conclusion = ""
     state.interpretive_question = ""
     state.announced_checks = []
+    # #3748 — the check belongs to the act it fed: a record left in place would
+    # filter the live act's fields under a control that never ran the check.
+    state.blind_spot_checks = {}
     if isinstance(getattr(state, "restitution_acts_degraded", None), dict):
         state.restitution_acts_degraded = {}
 
@@ -757,6 +774,10 @@ def recorded_payload(state: Mapping[str, Any], act: str) -> Dict[str, Any]:
         payload["announced_checks"] = (
             list(announced) if isinstance(announced, list) else []
         )
+    if act == "act3_conclusion" and state.get("blind_spot_checks"):
+        # #3748 — an armed record's act was printed from this: without it the
+        # identity control could not give such a record back.
+        payload["blind_spot_checks"] = state["blind_spot_checks"]
     return payload
 
 
@@ -983,7 +1004,7 @@ async def _drive(
     skips: Sequence[str],
     rests_on: bool,
     registry: Optional[Any],
-    carrying_fallacies: Optional[str] = None,
+    arms: Optional[Mapping[str, str]] = None,
 ) -> Any:
     """One acts-only pipeline run over the recorded state.
 
@@ -998,10 +1019,9 @@ async def _drive(
         "skip_phases": list(skips),
         "rests_on": rests_on,
     }
-    if carrying_fallacies is not None:
-        # #4079 — the arm comes from the invocation, never from the recorded
-        # state; the pipeline's resolver records it before the acts run.
-        context["carrying_fallacies"] = carrying_fallacies
+    # #4079 — an arm comes from the invocation, never from the recorded state;
+    # the pipeline's resolver records it before the acts run.
+    context.update(arms or {})
     return await asyncio.wait_for(
         runtime.runner(
             text,
@@ -1027,7 +1047,7 @@ async def run_acts(
     registry: Optional[Any] = None,
     usage_reset: Optional[Callable[[], Any]] = None,
     usage_read: Optional[Callable[[], Dict[str, Any]]] = None,
-    carrying_fallacies: Optional[str] = None,
+    arms: Optional[Mapping[str, str]] = None,
 ) -> Replayed:
     """Hydrate, clear, run the acts, and report what the run did to the state."""
     # Deep, and the snapshot too: the census is only a census if the two sides
@@ -1072,7 +1092,7 @@ async def run_acts(
             skips,
             rests_on,
             registry,
-            carrying_fallacies,
+            arms,
         )
     except asyncio.TimeoutError:
         error = f"wall_budget({WALL_BUDGET_S:g}s)"
@@ -1239,6 +1259,7 @@ def assemble(
     branch: Optional[str] = None,
     pins: Optional[Mapping[str, Any]] = None,
     variants: Optional[Mapping[str, Optional[str]]] = None,
+    arms: Optional[Mapping[str, str]] = None,
 ) -> Assembled:
     """Write back the acts, restore the record's bookkeeping, build the pair.
 
@@ -1269,8 +1290,10 @@ def assemble(
         )
     out = dict(replayed.inner)
     for key in WRITTEN_BACK:
-        if key in replayed.after:
-            out[key] = replayed.after[key]
+        # A key the record predates and the run left empty stays absent: the
+        # tag must not differ from its record by a default.
+        if key in replayed.inner or replayed.after.get(key):
+            out[key] = replayed.after.get(key, out.get(key))
     for key in BOOKKEEPING:
         if key in replayed.inner:
             out[key] = replayed.inner[key]
@@ -1380,6 +1403,8 @@ def assemble(
             block["act_pins"] = dict(pins)
         if variants:
             block["pin_variant"] = dict(variants)
+        if arms:
+            block["act_arms"] = dict(arms)
     signature = build_signature(
         recorded_signature,
         out,
@@ -1630,7 +1655,7 @@ def run(
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
-    carrying_fallacies: Optional[str] = None,
+    arms: Optional[Mapping[str, str]] = None,
 ) -> Dict[str, Any]:
     """The whole live replay: preflight, gate, control, the paid acts, the tag.
 
@@ -1740,6 +1765,8 @@ def run(
     report["gate"] = seat.as_dict()
     if variants:
         report["pin_variant"] = dict(variants)
+    if arms:
+        report["act_arms"] = dict(arms)
     # #3851 — what these acts are about to be sampled under, by value. The
     # gate's rows say only that a pin is set; the value lived nowhere a
     # later cycle could read it, so a cycle launched without the thinking
@@ -1858,6 +1885,8 @@ def run(
     first_record = _refusing_record(cycle_dir, head_before, started, len(docs))
     if variants:
         first_record["pin_variant"] = dict(variants)
+    if arms:
+        first_record["act_arms"] = dict(arms)
     _write_pipeline(destination, first_record)
     assembled_rows: List[Dict[str, Any]] = []
     stopped: Optional[str] = None
@@ -1866,7 +1895,8 @@ def run(
     # not its live documents': the copies are in it from the start.
     degraded_docs: List[str] = list(copied_degraded)
     calls_by_doc: Dict[str, int] = {}
-    call_bound = len(live_docs) * ACT_CALLS_PER_DOCUMENT
+    calls_per_document = ACT_CALLS_PER_DOCUMENT + check_call_bound(arms)
+    call_bound = len(live_docs) * calls_per_document
     # #3658 item 46g-3 (R1220 d) — a "call" is what the acts ask for; each one
     # is replayed by the transport on its own policy, so the spend is announced
     # in the unit the provider bills: requests.
@@ -1876,7 +1906,7 @@ def run(
     # spend is a declared one. What the run actually spends is counted below.
     print(
         f"[act_replay] {len(live_docs)} document(s) to replay live: at most "
-        f"{ACT_CALLS_PER_DOCUMENT} model calls each (Acts II and III retry once), "
+        f"{calls_per_document} model calls each (Acts II and III retry once), "
         f"each call replayed by the transport up to {transport_attempts} time(s) "
         f"(NETWORK_RETRY_STOP_AFTER_ATTEMPT), so at most {requests_bound} paid "
         f"request(s) before this run ends.",
@@ -1892,7 +1922,7 @@ def run(
                 states[doc],
                 signatures[doc],
                 rt,
-                carrying_fallacies=carrying_fallacies,
+                arms=arms,
             )
         )
         facts = Facts(
@@ -1918,6 +1948,7 @@ def run(
             branch=_branch_of(states[doc], signatures[doc]),
             pins=seat_pins,
             variants=variants,
+            arms=arms,
         )
         _write_pair(destination, doc, assembled.state, assembled.signature)
         assembled_rows.append(assembled.row)
@@ -1980,6 +2011,8 @@ def run(
         )
         if variants:
             result["pin_variant"] = dict(variants)
+        if arms:
+            result["act_arms"] = dict(arms)
         return result
 
     # Every pair is on disk, and the record still refuses: a run that dies here
@@ -2038,7 +2071,7 @@ def run(
             "probe": probe_scope,
             "call_budget": {
                 "documents": len(live_docs),
-                "per_document": ACT_CALLS_PER_DOCUMENT,
+                "per_document": calls_per_document,
                 "bound": call_bound,
                 "transport_attempts_per_call": transport_attempts,
                 "bound_requests": requests_bound,
@@ -2280,7 +2313,7 @@ def main(
     results_root: Path = c.RESULTS_ROOT,
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
-    carrying_fallacies: Optional[str] = None,
+    arms: Optional[Mapping[str, str]] = None,
 ) -> int:
     """Run the replay and print its summary; the report follows the tag.
 
@@ -2298,7 +2331,7 @@ def main(
         results_root=results_root,
         probe=probe,
         variants=variants,
-        carrying_fallacies=carrying_fallacies,
+        arms=arms,
     )
     tag = Path(destination)
     if tag.is_dir():
@@ -2366,7 +2399,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
-    parser.add_argument("--carrying-fallacies", choices=("off", "on"), default=None)
+    act_arms.add_arm_arguments(parser)
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
         variants = parse_pin_variants(args.pin_variant)
@@ -2404,7 +2437,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         sys.argv[1:] if argv is None else argv,
         probe=bool(args.probe),
         variants=variants or None,
-        carrying_fallacies=args.carrying_fallacies,
+        arms=act_arms.declared_arms(args),
     )
 
 

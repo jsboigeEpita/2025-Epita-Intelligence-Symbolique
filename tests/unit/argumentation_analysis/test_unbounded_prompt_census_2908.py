@@ -276,6 +276,21 @@ def census():
 # tier), so the #2850 guard holds them as window rows and this census holds
 # none.
 ALLOWED = {
+    # --- whole by contract: a cut would make the answer wrong ---
+    (
+        "argumentation_analysis/agents/core/context/blind_spot_check.py",
+        "fstring",
+        "text",
+        1,
+    ): (
+        "the blind-spot check (#3748) asks whether the document speaks of a "
+        "thing a persona says nobody named. On a window, a thing said after "
+        "the cut reads as absent, which is the false sentence the check "
+        "exists to take out. The document is sent whole, once per persona; a "
+        "refused or failed call leaves the remark as it was, with status "
+        "llm_error. Witness: test_blind_spot_check_3748.py::"
+        "test_the_search_reads_the_document_to_its_last_word"
+    ),
     # --- bounded upstream: the interpolated value is already a slice/unit ---
     (
         "argumentation_analysis/core/reading_window.py",

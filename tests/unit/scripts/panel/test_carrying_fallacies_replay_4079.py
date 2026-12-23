@@ -159,7 +159,7 @@ def test_the_live_runner_hands_the_explicit_arm_to_the_pipeline_resolver() -> No
             (),
             False,
             None,
-            "on",
+            {"carrying_fallacies": "on"},
         )
     )
 
@@ -191,7 +191,7 @@ def test_the_live_launcher_passes_the_arm_and_the_recorded_path_refuses_it(
         )
         == 0
     )
-    assert calls[0][1]["carrying_fallacies"] == "on"
+    assert calls[0][1]["arms"] == {"carrying_fallacies": "on"}
 
     with pytest.raises(SystemExit) as stopped:
         launcher.main(

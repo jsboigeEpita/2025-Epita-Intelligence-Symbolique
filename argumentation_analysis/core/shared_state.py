@@ -1662,6 +1662,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # field, never the environment mid-phase; setup refuses a run that
         # also arms ``formal_priority_armed``.
         self.budget_priority_armed: str = ""
+        # #3748 — the arm that confronts the personas' blind spots with the
+        # whole document before Act III prints them. Resolved once at pipeline
+        # setup (``_resolve_blind_spot_check``); ``""`` is the control.
+        self.blind_spot_check_armed: str = ""
+        # #3748 — what that check found: ``status`` per persona and one entry
+        # per thing a persona said was left out. Written by Act III's invoker
+        # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
+        self.blind_spot_checks: Dict[str, Any] = {}
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3558,6 +3566,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"budget_priority_armed": self.budget_priority_armed}
                         if self.budget_priority_armed
+                        else {}
+                    ),
+                    # #3748 — same rule: named only when the run was set to it.
+                    **(
+                        {"blind_spot_check_armed": self.blind_spot_check_armed}
+                        if self.blind_spot_check_armed
                         else {}
                     ),
                 }

@@ -738,6 +738,38 @@ def test_the_control_reverts_the_occurrence_arm_a_seat_environment_sets(
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
 
 
+def test_the_control_gives_back_a_record_the_blind_spot_check_ran_on(
+    tmp_path: Path, base: live.Runtime
+) -> None:
+    """#3748: the check's record is part of what Act III left on the state."""
+    cycle = build_cycle(tmp_path)
+    doc = DOCS[0]
+    path = _path(cycle, doc)
+    record = _record(cycle, doc)
+    record["blind_spot_checks"] = {"status": {"historian": "ok"}, "things": []}
+    path.write_bytes(live.writer_bytes(_dump(record)))
+
+    replayed = live.recorded_payload(record, "act3_conclusion")
+
+    assert replayed["blind_spot_checks"] == record["blind_spot_checks"]
+    row = _control(cycle, doc, base)
+    assert row["unexpected"] == []
+    assert row["state"]["equal"] is True, row
+
+
+def test_a_live_act_never_reads_the_check_of_the_act_it_replaces(
+    base: live.Runtime,
+) -> None:
+    """#3748: a check left on the state would rewrite the persona fields a
+    control re-draw prints, though the control never ran one."""
+    state = base.state_class("")
+    state.blind_spot_checks = {"status": {"historian": "ok"}, "things": [{}]}
+
+    live.clear_acts(state)
+
+    assert state.blind_spot_checks == {}
+
+
 def test_a_state_byte_moved_by_hand_fails_the_control(
     tmp_path: Path, base: live.Runtime
 ) -> None:
@@ -1376,6 +1408,66 @@ def test_a_tag_whose_self_check_fails_keeps_rc_one(
 # ---------------------------------------------------------------------------
 # 9. #3658 item 46g — the paid run declares its bound and its inputs held
 # ---------------------------------------------------------------------------
+
+
+def test_the_check_arm_reaches_the_pipeline_the_tag_and_the_bound(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """#3748: the switch, its record and its calls, on a live re-draw.
+
+    Act III's stand-in answers what the armed invoker returns. The records are
+    written as they were before the check existed: the document whose act found
+    nothing gains no empty key.
+    """
+    from argumentation_analysis.agents.core.context.blind_spot_check import MAX_CALLS
+
+    runtime, harness = rig
+    cycle = build_cycle(tmp_path)
+    for doc in DOCS:
+        record, signature = _record(cycle, doc), _record(cycle, doc, "signature")
+        for key in ("blind_spot_checks", "blind_spot_check_armed"):
+            del record[key], signature["state"][key]
+        _path(cycle, doc).write_text(_dump(record), encoding="utf-8")
+        (cycle / "signatures" / f"signature_{doc}.json").write_text(
+            _dump(signature), encoding="utf-8"
+        )
+    tag = tmp_path / "panel_cycles" / "checked"
+    found = {"status": {"historian": "ok"}, "things": [{"verdict": "left_out"}]}
+    contexts: List[Any] = []
+    act3 = harness.providers["act3_conclusion"]
+    plain = act3.invoke
+
+    async def invoke(input_text: Any, context: Any = None) -> Any:
+        contexts.append(context)
+        answer = await plain(input_text, context)
+        return {**answer, "blind_spot_checks": found if len(contexts) == 1 else {}}
+
+    act3.invoke = invoke
+
+    report = live.run(
+        cycle,
+        tag,
+        list(DOCS),
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+        arms={"blind_spot_check": "withdraw"},
+    )
+
+    assert report["ok"] is True, report
+    assert {context["blind_spot_check"] for context in contexts} == {"withdraw"}
+    assert report["act_arms"] == {"blind_spot_check": "withdraw"}
+    pipeline = json.loads((tag / "pipeline.json").read_text(encoding="utf-8"))
+    assert pipeline["act_arms"] == {"blind_spot_check": "withdraw"}
+    assert (
+        report["call_budget"]["per_document"] == live.ACT_CALLS_PER_DOCUMENT + MAX_CALLS
+    )
+    first, second = (_record(tag, doc) for doc in DOCS[:2])
+    assert first["blind_spot_checks"] == found
+    assert "blind_spot_checks" not in second
+    assert "blind_spot_check_armed" not in first, "the record's bookkeeping stands"
+    signature = _record(tag, DOCS[0], "signature")
+    assert signature["act_replay"]["act_arms"] == {"blind_spot_check": "withdraw"}
 
 
 def test_the_run_announces_its_call_bound_before_the_first_call(

@@ -89,6 +89,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from scripts.panel import act_arms  # noqa: E402
 from scripts.panel.act_replay_preflight import preflight  # noqa: E402
 
 REPORT = "act_replay.json"
@@ -634,20 +635,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
-    parser.add_argument(
-        "--carrying-fallacies",
-        choices=("off", "on"),
-        default=None,
-        help=(
-            "with --acts live: switch the #4079 central-claim arm explicitly; "
-            "the pipeline resolver records the arm on the replayed state"
-        ),
-    )
+    act_arms.add_arm_arguments(parser)
     args = parser.parse_args(invoked)
     if args.pin_variant and args.acts != LIVE:
         parser.error("--pin-variant requires --acts live")
-    if args.carrying_fallacies is not None and args.acts != LIVE:
-        parser.error("--carrying-fallacies requires --acts live")
+    arms = act_arms.declared_arms(args)
+    if arms and args.acts != LIVE:
+        named = ", ".join("--" + name.replace("_", "-") for name in arms)
+        parser.error(f"{named} requires --acts live")
 
     panel: Optional[List[str]] = None
     if args.panel_file is not None or args.doc_ids is not None:
@@ -720,7 +715,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             variants = parse_pin_variants(args.pin_variant)
         except ValueError as exc:
             parser.error(str(exc))
-        if variants or args.carrying_fallacies is not None:
+        if variants or arms:
             return live_main(
                 args.cycle_dir,
                 args.dest,
@@ -728,7 +723,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 invoked,
                 probe=bool(args.probe),
                 variants=variants,
-                carrying_fallacies=args.carrying_fallacies,
+                arms=arms,
             )
         return live_main(
             args.cycle_dir, args.dest, panel, invoked, probe=bool(args.probe)
