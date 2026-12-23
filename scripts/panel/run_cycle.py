@@ -84,7 +84,6 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -112,10 +111,6 @@ FREE_RECORD = "cycle_free.json"
 STAGES = ("all", "pipeline", "judges", "consensus")
 DEFAULT_PASSES = 6
 DEFAULT_PIPELINE_TIMEOUT = 7200
-# A file the pipeline wrote during the run can carry a timestamp a little
-# before the clock reading taken at launch (filesystem and clock granularity).
-# A state left by an earlier cycle is hours old: two seconds cannot admit it.
-FRESHNESS_TOLERANCE_SECONDS = 2.0
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
 EXIT_OK, EXIT_STOPPED, EXIT_JUDGES, EXIT_MEMORY_STOP = 0, 1, 2, 3
@@ -868,6 +863,8 @@ def _atomic_write(path: Path, data: bytes) -> None:
         with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
             temporary = Path(output.name)
             output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
         os.replace(temporary, path)
     finally:
         if temporary is not None:
@@ -910,30 +907,30 @@ def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[
 
 
 def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
-    """Copy each panel document's state and signature into the cycle, if the
-    pipeline wrote them during this run.
+    """Keep any remaining finished pairs and count without replacing copies.
 
-    ``missing``: the pipeline wrote no file. ``stale``: the file is older than
-    the run — it belongs to an earlier cycle, and judging it would grade code
-    this cycle did not run. Either stops the cycle.
+    ``missing`` includes absent, unreadable and unsuccessful pairs; ``stale``
+    identifies source pairs older than the start. Either stops the cycle.
     """
+    harvest_finished(cfg, panel, started)
     report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
-    cfg.states_dir.mkdir(parents=True, exist_ok=True)
-    cfg.signatures_dir.mkdir(parents=True, exist_ok=True)
-    floor = started - FRESHNESS_TOLERANCE_SECONDS
     for doc in panel:
-        pairs = (
-            (cfg.kb_root / "state_dumps" / f"state_full_{doc}.json", cfg.states_dir),
-            (cfg.kb_root / "signatures" / f"signature_{doc}.json", cfg.signatures_dir),
-        )
-        if not all(source.is_file() for source, _ in pairs):
-            report["missing"].append(doc)
-        elif not all(source.stat().st_mtime >= floor for source, _ in pairs):
-            report["stale"].append(doc)
-        else:
-            for source, target in pairs:
-                shutil.copy2(source, target / source.name)
+        state = cfg.states_dir / f"state_full_{doc}.json"
+        signature = cfg.signatures_dir / f"signature_{doc}.json"
+        if state.is_file() and finished_signature(signature):
             report["copied"].append(doc)
+            continue
+        sources = (
+            cfg.kb_root / "state_dumps" / state.name,
+            cfg.kb_root / "signatures" / signature.name,
+        )
+        try:
+            stale = all(p.is_file() for p in sources) and any(
+                p.stat().st_mtime < started for p in sources
+            )
+        except OSError:
+            stale = False
+        report["stale" if stale else "missing"].append(doc)
     return report
 
 
@@ -1699,6 +1696,32 @@ def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     }
 
 
+def refuse_existing_pipeline(cfg: Config) -> None:
+    """Refuse a second launch, including an incomplete prior start event.
+
+    This is not a concurrency lock: callers must serialize starts for a tag.
+    """
+    if (cfg.cycle_dir / PIPELINE_RECORD).exists():
+        raise ValueError(
+            "pipeline already started for this cycle; no automatic relaunch"
+        )
+    for directory in (cfg.states_dir, cfg.signatures_dir):
+        if directory.is_dir() and any(directory.iterdir()):
+            raise ValueError("cycle already contains artifacts; no automatic relaunch")
+    path = cfg.cycle_dir / "status.jsonl"
+    if path.exists():
+        try:
+            with path.open(encoding="utf-8") as source:
+                for line in source:
+                    event = json.loads(line)
+                    if not isinstance(event, dict):
+                        raise ValueError("invalid status event")
+                    if event.get("event") in ("pipeline_start", "pipeline"):
+                        raise ValueError("pipeline already started for this cycle")
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"cannot safely launch pipeline: {exc}") from exc
+
+
 def run_cycle(
     cfg: Config,
     runner: Runner = subprocess_runner,
@@ -1715,6 +1738,8 @@ def run_cycle(
     ):
         raise ValueError("memory limits require the built-in subprocess runner")
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
+    if cfg.stage in ("all", "pipeline"):
+        refuse_existing_pipeline(cfg)
     # The campaign's one parser: it raises on a missing or empty panel file.
     panel = c.read_panel(cfg.panel_file) or []
     status = Status(cfg.cycle_dir / "status.jsonl", now)
@@ -1903,14 +1928,23 @@ def run_cycle(
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
         started = now()
         step = pipeline_step(cfg)
+        environment = pipeline_environment(cfg.repo_root)
+        environment.update(step.env)
+        identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
+        status.event("pipeline_start", identity=identity)
+        with status.path.open("ab") as event_file:
+            os.fsync(event_file.fileno())
+        initial = {**at_start, "head_after": None, "rc": None, "identity": identity}
+        _atomic_write(
+            cfg.cycle_dir / PIPELINE_RECORD,
+            json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
+        )
         memory_stop = None
-        if memory_limits:
+        if runner is subprocess_runner:
             paid_steps.append(step.name)
-            # This branch's harvest does not validate finished signatures. Do
-            # not copy a possibly incomplete pair while the producer runs.
             result = pipeline_monitor.run_monitored(
                 step.argv,
-                lambda: None,
+                lambda: harvest_finished(cfg, panel, started),
                 cfg.cycle_dir / "logs" / "pipeline_memory.csv",
                 cwd=cfg.repo_root,
                 env=step_environment(step, cfg.repo_root),
@@ -1937,6 +1971,7 @@ def run_cycle(
             "head_after": head()["head"],
             "started": summary["started"],
             "rc": rc,
+            "identity": identity,
             "verdict": pipeline_verdict(step.log),
             "native_watch": native,
             "skipped_phases": skipped,
@@ -1955,8 +1990,9 @@ def run_cycle(
             status.event("pipeline_memory_stop", reason=memory_stop)
         report_native_watch(native)
         report_skipped_phases(skipped)
-        (cfg.cycle_dir / PIPELINE_RECORD).write_text(
-            json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8"
+        _atomic_write(
+            cfg.cycle_dir / PIPELINE_RECORD,
+            json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"),
         )
         summary["pipeline"] = record
         status.event(

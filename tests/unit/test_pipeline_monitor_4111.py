@@ -35,6 +35,23 @@ class FakeProcess:
         self.code = -15
 
 
+def test_without_psutil_only_unlimited_monitoring_is_allowed(monkeypatch, tmp_path):
+    monkeypatch.setattr(monitor, "psutil", None)
+    process = FakeProcess([None, 0])
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    result = monitor.run_monitored(
+        ["fake"], lambda: None, tmp_path / "memory.csv", sleep=lambda _: None
+    )
+    assert result.returncode == 0
+    with (tmp_path / "memory.csv").open(newline="") as stream:
+        rows = list(csv.reader(stream))
+    assert rows[1][1:] == ["", "", ""]
+    with pytest.raises(RuntimeError, match="psutil is required"):
+        monitor.run_monitored(
+            ["fake"], lambda: None, tmp_path / "memory.csv", max_commit_gb=1
+        )
+
+
 class Clock:
     def __init__(self):
         self.now = 0

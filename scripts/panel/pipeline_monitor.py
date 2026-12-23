@@ -46,7 +46,7 @@ class Result:
 
 def read_memory(pid: int) -> Memory:
     if psutil is None:
-        raise RuntimeError("psutil is required for memory monitoring")
+        return Memory(None, None, None)
     available = psutil.virtual_memory().available
     try:
         root = psutil.Process(pid)
@@ -132,8 +132,12 @@ def run_monitored(
         value is not None and value <= 0 for value in (min_available_gb, max_commit_gb)
     ):
         raise ValueError("interval and thresholds must be positive")
-    if reader is read_memory and psutil is None:
-        raise RuntimeError("psutil is required for memory monitoring")
+    if (
+        reader is read_memory
+        and psutil is None
+        and (min_available_gb is not None or max_commit_gb is not None)
+    ):
+        raise RuntimeError("psutil is required for memory limits")
     if reader is read_memory and max_commit_gb is not None and os.name != "nt":
         raise RuntimeError("tree commit measurement is unavailable on this platform")
     memory_csv = Path(memory_csv)
