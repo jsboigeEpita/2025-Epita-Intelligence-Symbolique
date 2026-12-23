@@ -87,6 +87,9 @@ from argumentation_analysis.core.endpoint_compat import (
     sampling_kwargs,
 )
 from argumentation_analysis.services.llm_cache import LLMCacheMiss
+from argumentation_analysis.services.local_llm_service import (
+    DEFAULT_LOCAL_LLM_TIMEOUT_S,
+)
 from argumentation_analysis.orchestration.fol_cause import (
     classify_inconsistency,
     classify_pl_inconsistency,
@@ -5489,19 +5492,18 @@ async def _invoke_camembert_fallacy(
 
 _LOCAL_LLM_UNIT_BUDGET = 12
 _LOCAL_LLM_WINDOW_CHARS = 12000
-_DEFAULT_LOCAL_LLM_TIMEOUT_S = 60.0
 
 
 def _local_llm_timeout_s() -> float:
     """``SELF_HOSTED_LLM_TIMEOUT`` decides the per-request budget (#3124).
 
-    Default 60.0 keeps the pre-#3124 behavior where nothing is declared. A
+    ``DEFAULT_LOCAL_LLM_TIMEOUT_S`` applies where nothing is declared. A
     declared value that is not a positive number is a configuration error:
     logged, and the default applies — the phase never crashes on its config.
     """
     raw = os.environ.get("SELF_HOSTED_LLM_TIMEOUT", "")
     if not raw:
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     try:
         value = float(raw)
     except ValueError:
@@ -5510,9 +5512,9 @@ def _local_llm_timeout_s() -> float:
         logger.warning(
             "SELF_HOSTED_LLM_TIMEOUT=%r is not a positive number — using %.1f s",
             raw,
-            _DEFAULT_LOCAL_LLM_TIMEOUT_S,
+            DEFAULT_LOCAL_LLM_TIMEOUT_S,
         )
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     return value
 
 
