@@ -392,9 +392,11 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
         if not attack:
             continue
         quote = truncate_at_boundary(attack[1], 120)
+        target_quote = truncate_at_boundary(attack[3], 120)
         _add(
             ROLE_DECISIF,
-            f"Le graphe de Dung oppose à {arg_id} le passage « {quote} ».",
+            "Graphe de Dung : l'analyse met ces deux passages en opposition : "
+            f"« {target_quote} » et « {quote} ».",
             (arg_id, f"Dung {label}"),
         )
 

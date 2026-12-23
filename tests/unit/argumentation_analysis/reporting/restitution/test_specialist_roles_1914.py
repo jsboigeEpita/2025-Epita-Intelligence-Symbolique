@@ -76,8 +76,11 @@ def _violation_state() -> SimpleNamespace:
     measured quality is strong (contradiction) and on arg_1 whose quality is
     weak (corroboration). PL settled all-true (non-discriminating)."""
     d = _base()
-    d["raw_text"] = "these A"
-    d["argument_provenance"] = {"arg_1": {"source_quote": "these A"}}
+    d["raw_text"] = "these A these C"
+    d["argument_provenance"] = {
+        "arg_1": {"source_quote": "these A"},
+        "arg_9": {"source_quote": "these C"},
+    }
     d["identified_fallacies"] = {
         "f1": {"target_argument_id": "arg_7", "type": "ad_hominem"},
         "f2": {"target_argument_id": "arg_1", "type": "faux dilemme"},
@@ -314,9 +317,11 @@ class TestActsConsumeTheHierarchy:
         # #2046: readable leads carry the role; the tags are gone.
         assert "Décisif — " in violation
         assert "Contradictoire — " in violation
-        # #3296 — the refuted unit is measured at the evidence layer; the
-        # prompt carries its DÉCISIF line, lettered.
-        assert any("arg_9" in r.statement for r in violation_ev.role_assignments)
+        # The evidence keeps the identifier; its reader-facing line uses quotes.
+        assert any(
+            "arg_9" in r.cites and "these C" in r.statement
+            for r in violation_ev.role_assignments
+        )
         assert "Décisif — " not in settled
         assert "Contradictoire — " not in settled
         assert "Corroborant — " not in settled

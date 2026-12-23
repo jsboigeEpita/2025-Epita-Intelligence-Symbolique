@@ -1223,6 +1223,9 @@ def _collect_weak_points(
         _attacker_quote = truncate_at_boundary(
             sourced_attacks[str(arg_id)][1], CITED_UNIT_TEXT_CAP
         )
+        _target_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][3], CITED_UNIT_TEXT_CAP
+        )
         _ref = appendix_ref(sourced_attacks[str(arg_id)][2])
         _ref_note = (
             f" — {_ref}"
@@ -1243,11 +1246,11 @@ def _collect_weak_points(
                 # support of the analysed text. The shared qualifier reads the
                 # raw provenance; an unstated author changes nothing.
                 label=(
-                    "le texte oppose ce passage"
+                    "l'analyse met ces deux passages en opposition"
                     + reported_position_qualifier(state, str(arg_id))
                 ),
                 target_arg_id=str(arg_id),
-                detail=f"à « {_attacker_quote} » (graphe de Dung){_ref_note}",
+                detail=f"« {_target_quote} » et « {_attacker_quote} » (graphe de Dung){_ref_note}",
             )
         )
     if pl_inc:

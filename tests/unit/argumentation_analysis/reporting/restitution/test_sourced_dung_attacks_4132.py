@@ -41,14 +41,20 @@ def test_attacker_quote_reaches_both_writer_evidence_paths():
     assert sourced_rejection_attacks(state)[target][1] == quote
     prompt = build_act2_prompt(build_act2_evidence(state))
     assert f"« {quote} »" in prompt
-    assert "le texte oppose" in prompt
+    assert "l'analyse met ces deux passages en opposition" in prompt
+    assert "The gate should stay open." in prompt
     points = _collect_weak_points(
         {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
     )
     assert len(points) == 1 and quote in points[0].detail
-    assert points[0].label == "le texte oppose ce passage"
+    assert points[0].label == "l'analyse met ces deux passages en opposition"
+    assert "The gate should stay open." in points[0].detail
     assert f"« {quote} »" in build_act3_prompt(build_act3_evidence(state))
-    assert any(quote in role.statement for role in classify_specialist_roles(state))
+    roles = [
+        role for role in classify_specialist_roles(state) if quote in role.statement
+    ]
+    assert roles and "The gate should stay open." in roles[0].statement
+    assert target not in roles[0].statement
 
 
 def test_unquoted_attacker_never_reaches_writers_as_a_rejection():
@@ -61,6 +67,19 @@ def test_unquoted_attacker_never_reaches_writers_as_a_rejection():
     prompt = build_act2_prompt(build_act2_evidence(state))
     assert "Tenue formelle : le graphe de Dung" not in prompt
     assert "Graphe de Dung : le texte oppose" not in prompt
+    assert not _collect_weak_points(
+        {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
+    )
+
+
+def test_unquoted_target_never_reaches_writers_as_a_rejection():
+    state, target, _ = _state()
+    state.argument_provenance[target].pop("source_quote")
+    assert target in decode_native_dung(state).rejected_by_arg
+    assert sourced_rejection_attacks(state) == {}
+    assert not any(
+        "Dung" in role.statement for role in classify_specialist_roles(state)
+    )
     assert not _collect_weak_points(
         {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
     )

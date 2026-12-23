@@ -1235,9 +1235,14 @@ def apply_convergence_sentences(
                 sentence = ""
             elif sentence:
                 quote = truncate_at_boundary(attack[1], 120)
+                target_quote = truncate_at_boundary(attack[3], 120)
                 unsourced = "révèle un argument qui perd son assise dans le graphe, rien de plus"
                 sentence = (
-                    sentence.replace(unsourced, f"oppose ce passage à « {quote} »")
+                    sentence.replace(
+                        unsourced,
+                        "montre que l'analyse met ces deux passages en opposition : "
+                        f"« {target_quote} » et « {quote} »",
+                    )
                     if unsourced in sentence
                     else ""
                 )

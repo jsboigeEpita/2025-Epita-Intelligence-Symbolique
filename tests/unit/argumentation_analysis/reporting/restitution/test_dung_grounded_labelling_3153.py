@@ -84,8 +84,11 @@ def _state(frameworks: dict, args: dict | None = None) -> SimpleNamespace:
                 "arg_11": "Thèse synthétique onze.",
             }
         ),
-        raw_text="Thèse synthétique onze.",
-        argument_provenance={"arg_11": {"source_quote": "Thèse synthétique onze."}},
+        raw_text="Thèse synthétique onze. Thèse synthétique quatre.",
+        argument_provenance={
+            "arg_11": {"source_quote": "Thèse synthétique onze."},
+            "arg_4": {"source_quote": "Thèse synthétique quatre."},
+        },
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],
@@ -325,10 +328,8 @@ class TestAct3ReadsTheLabelling:
         assert isinstance(prompt, str) and prompt
         assert ev.salience is not None and ev.salience.ranked
         p1_statement = ev.salience.ranked[0].statement
-        assert "arg_4" in p1_statement, (
-            "#3153: P1 must carry the out argument — it is the only genuine "
-            f"formal verdict on this frame; got {p1_statement!r}"
-        )
+        assert "Thèse synthétique quatre." in p1_statement
+        assert "arg_4" not in p1_statement
         for undecided in ("arg_1", "arg_3", "arg_6"):
             assert undecided not in p1_statement, (
                 f"#3153: {undecided} is undecided, not rejected — it must not "

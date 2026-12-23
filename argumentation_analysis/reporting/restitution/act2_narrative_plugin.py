@@ -397,6 +397,7 @@ class ArgEvidence:
     counter_args: List[CounterEvidence] = field(default_factory=list)
     dung_rejected: Optional[str] = None  # semantics label, if rejected
     dung_attacker_quote: str = ""
+    dung_target_quote: str = ""
     dung_attacker_ref: str = ""
     # #2966 — l'unité était-elle dans l'échantillon soumis ? ``None`` = le run
     # n'a pas enregistré l'ensemble examiné (état d'avant le champ) : l'absence
@@ -1780,7 +1781,12 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 counter_args=counter_by_arg.get(arg_id, []),
                 dung_rejected=dung_rejected.get(str(arg_id)),
                 dung_attacker_quote=truncate_at_boundary(
-                    dung_attacks.get(str(arg_id), ("", "", ""))[1], CITED_UNIT_TEXT_CAP
+                    dung_attacks.get(str(arg_id), ("", "", "", ""))[1],
+                    CITED_UNIT_TEXT_CAP,
+                ),
+                dung_target_quote=truncate_at_boundary(
+                    dung_attacks.get(str(arg_id), ("", "", "", ""))[3],
+                    CITED_UNIT_TEXT_CAP,
                 ),
                 dung_attacker_ref=(
                     (appendix_ref(dung_attacks[str(arg_id)][2]) or "")
@@ -2701,10 +2707,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 lines.append(
                     f"      Contre-argument{_slot}{_provenance} : {ca.snippet}"
                 )
-            if a.dung_rejected and a.dung_attacker_quote:
+            if a.dung_rejected and a.dung_attacker_quote and a.dung_target_quote:
                 lines.append(
-                    f"      Graphe de Dung : le texte oppose à {a.arg_id} "
-                    f"ce passage : « {a.dung_attacker_quote} »."
+                    "      Graphe de Dung : l'analyse met ces deux passages en opposition : "
+                    f"« {a.dung_target_quote} » et « {a.dung_attacker_quote} »."
                     + (f" {a.dung_attacker_ref}" if a.dung_attacker_ref else "")
                 )
             for cov_line in a.coverage_lines:

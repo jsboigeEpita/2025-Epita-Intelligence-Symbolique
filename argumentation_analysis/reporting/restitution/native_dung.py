@@ -244,8 +244,8 @@ def rejected_from_framework(
     return {arg: label for arg, position in labelling.items() if position == "out"}
 
 
-def sourced_rejection_attacks(state: Any) -> Dict[str, Tuple[str, str, str]]:
-    """Return recorded in→out attacks whose attacker has a document quote.
+def sourced_rejection_attacks(state: Any) -> Dict[str, Tuple[str, str, str, str]]:
+    """Return recorded in→out attacks with both passages quoted.
 
     This is a writer-facing subset, not a change to the graph verdict.  The
     entire graph is used, never its display sample; an unlocatable quote or
@@ -256,7 +256,7 @@ def sourced_rejection_attacks(state: Any) -> Dict[str, Tuple[str, str, str]]:
     raw_text = getattr(state, "raw_text", "") or ""
     if not isinstance(frameworks, dict) or not isinstance(provenance, dict):
         return {}
-    result: Dict[str, Tuple[str, str, str]] = {}
+    result: Dict[str, Tuple[str, str, str, str]] = {}
     for fw in frameworks.values():
         if not is_native_dung_framework(fw):
             continue
@@ -276,8 +276,23 @@ def sourced_rejection_attacks(state: Any) -> Dict[str, Tuple[str, str, str]]:
                 continue
             entry = provenance.get(attacker)
             quote = entry.get("source_quote") if isinstance(entry, dict) else None
-            if isinstance(quote, str) and quote.strip() and quote in raw_text:
-                result.setdefault(target, (attacker, quote, native_semantics_label(fw)))
+            target_entry = provenance.get(target)
+            target_quote = (
+                target_entry.get("source_quote")
+                if isinstance(target_entry, dict)
+                else None
+            )
+            if (
+                isinstance(quote, str)
+                and quote.strip()
+                and quote in raw_text
+                and isinstance(target_quote, str)
+                and target_quote.strip()
+                and target_quote in raw_text
+            ):
+                result.setdefault(
+                    target, (attacker, quote, native_semantics_label(fw), target_quote)
+                )
     return result
 
 

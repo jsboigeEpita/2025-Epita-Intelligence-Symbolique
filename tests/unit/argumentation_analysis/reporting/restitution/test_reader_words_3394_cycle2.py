@@ -345,14 +345,19 @@ class TestTheDungRefCitesAPrintedAnnex:
         from types import SimpleNamespace
 
         return SimpleNamespace(
-            raw_text="An attacking passage.",
-            argument_provenance={"arg_1": {"source_quote": "An attacking passage."}},
-            dung_frameworks={"fw": {
-                "name": f"verification_{semantics}",
-                "arguments": ["arg_1", "arg_2"],
-                "attacks": [["arg_1", "arg_2"]],
-                "extensions": {"all_members": ["arg_1"]},
-            }},
+            raw_text="An attacking passage. A challenged passage.",
+            argument_provenance={
+                "arg_1": {"source_quote": "An attacking passage."},
+                "arg_2": {"source_quote": "A challenged passage."},
+            },
+            dung_frameworks={
+                "fw": {
+                    "name": f"verification_{semantics}",
+                    "arguments": ["arg_1", "arg_2"],
+                    "attacks": [["arg_1", "arg_2"]],
+                    "extensions": {"all_members": ["arg_1"]},
+                }
+            },
         )
 
     def test_act3_names_the_semantics_divergence_with_act2(self):
@@ -383,6 +388,7 @@ class TestTheDungRefCitesAPrintedAnnex:
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             _collect_weak_points,
         )
+
         points = _collect_weak_points(
             {},
             {"arg_2": "preferred"},
@@ -404,8 +410,14 @@ class TestTheDungRefCitesAPrintedAnnex:
         )
 
         points = _collect_weak_points(
-            {}, {"arg_2": "multi"}, 0, 0, None, None,
-            citable_refs=set(), state=self._sourced_state("multi")
+            {},
+            {"arg_2": "multi"},
+            0,
+            0,
+            None,
+            None,
+            citable_refs=set(),
+            state=self._sourced_state("multi"),
         )
         assert "An attacking passage." in points[0].detail
         assert "Annexe Dung[" not in points[0].detail

@@ -625,10 +625,15 @@ def test_dung_convergence_requires_an_attacking_quote(lc: Any) -> None:
     assert dung
     out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
     assert out == NO_BEAT
-    state["argument_provenance"] = {"arg_2": {"source_quote": "Un témoin conteste ce compte."}}
+    state["argument_provenance"] = {
+        "arg_2": {"source_quote": "Un témoin conteste ce compte."}
+    }
+    out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
+    assert out == NO_BEAT
+    state["argument_provenance"]["arg_1"] = {"source_quote": PASSAGE}
     out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
     assert "Un témoin conteste ce compte." in out
-    assert "oppose ce passage" in out
+    assert "l'analyse met ces deux passages en opposition" in out
     assert not re.search(r"[\u0370-\u03ff]", out)
     state["argument_provenance"]["arg_2"]["source_quote"] = "Une citation absente."
     out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
