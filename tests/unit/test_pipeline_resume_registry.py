@@ -31,13 +31,11 @@ def test_interruption_and_resume(tmp_path, identity):
             path, identity, run, identity["head"], 137, "interrupted", ["doc1"]
         )
     resume.finish(path, identity, run, None, 137, "interrupted", ["doc1"])
-    assert resume.read(path, identity)["runs"][0]["head_after"] is None
-    for operation in (resume.start, resume.pending, resume.require_judgeable):
-        with pytest.raises(resume.ResumeError, match="HEAD"):
-            operation(path, identity)
-    with pytest.raises(resume.ResumeError, match="evidence"):
-        resume.reconcile_interrupted(path, identity, run, identity["head"], "")
-    resume.reconcile_interrupted(path, identity, run, identity["head"], "f" * 64)
+    first = resume.read(path, identity)["runs"][0]
+    assert first["head_after"] is None
+    assert first["head_continuity"] == "unverified"
+    with pytest.raises(resume.ResumeError, match="head"):
+        resume.start(path, dict(identity, head="f" * 40))
     assert resume.pending(path, identity) == ["doc2", "doc3"]
     with pytest.raises(resume.ResumeError, match="incomplete"):
         resume.require_judgeable(path, identity)
@@ -45,8 +43,21 @@ def test_interruption_and_resume(tmp_path, identity):
     resume.finish(
         path, identity, run, identity["head"], 0, "completed", ["doc2", "doc3"]
     )
+    with pytest.raises(resume.ResumeError, match="HEAD unknown"):
+        resume.require_judgeable(path, identity)
+    record = resume.read(path, identity)
+    assert len(record["runs"]) == 2
+    assert record["runs"][0]["head_after"] is None
+    assert record["runs"][0]["head_continuity"] == "unverified"
+
+
+def test_complete_observed_end_is_judgeable(tmp_path, identity):
+    path = tmp_path / "journal.json"
+    resume.initialize(path, identity, ["doc1"])
+    run = resume.start(path, identity)
+    resume.finish(path, identity, run, identity["head"], 0, "completed", ["doc1"])
     resume.require_judgeable(path, identity)
-    assert len(resume.read(path, identity)["runs"]) == 2
+    assert resume.read(path, identity)["runs"][0]["head_continuity"] == "unverified"
 
 
 def test_identity_refusals(tmp_path, identity):

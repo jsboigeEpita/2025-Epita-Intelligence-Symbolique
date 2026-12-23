@@ -2,8 +2,9 @@
 
 The caller supplies run_cycle's identity and validates preserved artifacts.
 Setting values are stored as individual hashes, never as plaintext. A recovered
-interruption remains blocked until the caller supplies independent evidence of
-the run's final HEAD; the journal cannot verify that evidence itself.
+interruption can be resumed with matching current identity, but its final HEAD
+and continuity remain unknown. An unknown final HEAD prevents judgment;
+matching observed endpoints do not themselves prove continuous HEAD stability.
 """
 
 import hashlib
@@ -154,7 +155,7 @@ def _load(path):
                 "rc",
                 "stop_reason",
                 "documents",
-                "evidence_sha256",
+                "head_continuity",
             }:
                 raise ResumeError("invalid run")
             if (
@@ -175,7 +176,7 @@ def _load(path):
                     or run["head_after"] is not None
                     or run["stop_reason"] is not None
                     or run["documents"]
-                    or run["evidence_sha256"] is not None
+                    or run["head_continuity"] != "unverified"
                 ):
                     raise ResumeError("invalid interrupted run")
             elif (
@@ -193,20 +194,10 @@ def _load(path):
                 )
                 or (run["head_after"] is None and run["stop_reason"] != "interrupted")
                 or (
-                    run["evidence_sha256"] is not None
-                    and (
-                        not isinstance(run["evidence_sha256"], str)
-                        or not re.fullmatch(r"[0-9a-f]{64}", run["evidence_sha256"])
-                    )
-                )
-                or (
                     run["stop_reason"] == "interrupted"
-                    and (run["head_after"] is None) != (run["evidence_sha256"] is None)
+                    and run["head_after"] is not None
                 )
-                or (
-                    run["stop_reason"] != "interrupted"
-                    and run["evidence_sha256"] is not None
-                )
+                or run["head_continuity"] != "unverified"
             ):
                 raise ResumeError("invalid completed run")
         return record
@@ -251,7 +242,10 @@ def start(path, identity):
     record = read(path, identity)
     if record["runs"] and record["runs"][-1]["rc"] is None:
         raise ResumeError("interrupted or active run requires reconciliation")
-    if any(run["head_after"] != identity["head"] for run in record["runs"]):
+    if any(
+        run["head_after"] is not None and run["head_after"] != identity["head"]
+        for run in record["runs"]
+    ):
         raise ResumeError("HEAD changed during a previous run")
     record["runs"].append(
         {
@@ -261,7 +255,7 @@ def start(path, identity):
             "rc": None,
             "stop_reason": None,
             "documents": [],
-            "evidence_sha256": None,
+            "head_continuity": "unverified",
         }
     )
     _save(path, record)
@@ -310,38 +304,15 @@ def finish(path, identity, run_index, head_after, rc, stop_reason, documents):
     _save(path, record)
 
 
-def reconcile_interrupted(path, identity, run_index, head_after, evidence_sha256):
-    """Record independently verified final-HEAD evidence, not the current HEAD.
-
-    The caller must assess independent evidence of HEAD continuity throughout
-    the run, not merely equality at its end. Only its digest is stored; this
-    function cannot establish that the evidence actually proves continuity.
-    """
-    record = read(path, identity)
-    runs = record["runs"]
-    if type(run_index) is not int or run_index != len(runs) - 1 or not runs:
-        raise ResumeError("invalid run index")
-    run = runs[run_index]
-    if run["stop_reason"] != "interrupted" or run["head_after"] is not None:
-        raise ResumeError("run has no unknown interrupted HEAD")
-    if not isinstance(head_after, str) or not re.fullmatch(
-        r"[0-9a-f]{40}|[0-9a-f]{64}", head_after
-    ):
-        raise ResumeError("invalid evidenced HEAD")
-    if not isinstance(evidence_sha256, str) or not re.fullmatch(
-        r"[0-9a-f]{64}", evidence_sha256
-    ):
-        raise ResumeError("independent evidence digest required")
-    run.update(head_after=head_after, evidence_sha256=evidence_sha256)
-    _save(path, record)
-
-
 def pending(path, identity):
     """Return panel documents not recorded as preserved by completed runs."""
     record = read(path, identity)
     if any(run["rc"] is None for run in record["runs"]):
         raise ResumeError("interrupted or active run requires reconciliation")
-    if any(run["head_after"] != identity["head"] for run in record["runs"]):
+    if any(
+        run["head_after"] is not None and run["head_after"] != identity["head"]
+        for run in record["runs"]
+    ):
         raise ResumeError("HEAD changed during a run")
     done = {doc for run in record["runs"] for doc in run["documents"]}
     return [doc for doc in record["documents"] if doc not in done]
@@ -352,3 +323,5 @@ def require_judgeable(path, identity):
     remaining = pending(path, identity)
     if remaining:
         raise ResumeError("incomplete draw: " + ", ".join(remaining))
+    if any(run["head_after"] is None for run in read(path, identity)["runs"]):
+        raise ResumeError("interrupted run HEAD unknown: draw cannot be judged")
