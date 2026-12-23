@@ -167,6 +167,8 @@ WRITTEN_BACK: Tuple[str, ...] = (
     # #3748 — what the blind-spot check found, written by Act III's invoker
     # when its arm runs: the act was printed from it.
     "blind_spot_checks",
+    # #4090 — what the check on the openings found, written by each act.
+    "opening_checks",
 )
 
 #: Keys the replay's own machinery moves — the run's bookkeeping, not the
@@ -184,6 +186,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "budget_priority_armed",
     # #3748 — the blind-spot check's arm, resolved at pipeline setup too.
     "blind_spot_check_armed",
+    # #4090 — the check on the openings, resolved at pipeline setup too.
+    "opening_check_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.
@@ -559,20 +563,30 @@ VARIANT_PINS = frozenset(
 
 
 def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
-    """The calls the blind-spot check may add to one document (#3748).
+    """The calls the two checks may add to one document (#3748, #4090).
 
-    Read where the pipeline reads it: the arm the command line names, else the
-    environment, whose blank is the check.
+    Each arm is read where the pipeline reads it: the arm the command line
+    names, else the environment, whose blank is the check.
     """
-    from argumentation_analysis.agents.core.context import blind_spot_check as check
+    from argumentation_analysis.agents.core.context import blind_spot_check as blind
+    from argumentation_analysis.reporting.restitution import opening_check as opening
 
-    named = (arms or {}).get("blind_spot_check")
-    arm = (
-        check.blind_spot_check_from_env()
+    asked = arms or {}
+    named = asked.get("blind_spot_check")
+    blind_arm = (
+        blind.blind_spot_check_from_env()
         if named is None
-        else check.parse_blind_spot_check_value(named)
+        else blind.parse_blind_spot_check_value(named)
     )
-    return check.MAX_CALLS if arm == check.BLIND_SPOT_CHECK_WITHDRAW else 0
+    named = asked.get("opening_check")
+    opening_arm = (
+        opening.opening_check_from_env()
+        if named is None
+        else opening.parse_opening_check_value(named)
+    )
+    return (
+        blind.MAX_CALLS if blind_arm == blind.BLIND_SPOT_CHECK_WITHDRAW else 0
+    ) + (opening.MAX_CALLS if opening_arm == opening.OPENING_CHECK_WITHDRAW else 0)
 
 
 def parse_pin_variants(items: Sequence[str]) -> Dict[str, Optional[str]]:
@@ -724,6 +738,8 @@ def clear_acts(state: Any) -> None:
     # #3748 — the check belongs to the act it fed: a record left in place would
     # filter the live act's fields under a control that never ran the check.
     state.blind_spot_checks = {}
+    # #4090 — same reason: the sentences of a recorded act are not the live one's.
+    state.opening_checks = {}
     if isinstance(getattr(state, "restitution_acts_degraded", None), dict):
         state.restitution_acts_degraded = {}
 
@@ -787,6 +803,10 @@ def recorded_payload(state: Mapping[str, Any], act: str) -> Dict[str, Any]:
         # #3748 — an armed record's act was printed from this: without it the
         # identity control could not give such a record back.
         payload["blind_spot_checks"] = state["blind_spot_checks"]
+    if act == "act3_conclusion" and state.get("opening_checks"):
+        # #4090 — same reason: the record covers the three acts, the last one
+        # carries it.
+        payload["opening_checks"] = state["opening_checks"]
     return payload
 
 
