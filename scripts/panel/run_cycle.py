@@ -79,6 +79,7 @@ file names no document.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -1023,6 +1024,53 @@ def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
         if not (cfg.states_dir / f"state_full_{doc}.json").is_file()
         or not (cfg.signatures_dir / f"signature_{doc}.json").is_file()
     ]
+
+
+# Only known non-secret switches are recorded. Unknown prefixed settings are
+# refused rather than silently omitted or copied into a public run record.
+_PIPELINE_ARM_SWITCHES = frozenset(
+    {
+        "ARGUMENTATION_BLIND_SPOT_CHECK",
+        "ARGUMENTATION_BUDGET_PRIORITY",
+        "ARGUMENTATION_CARRYING_FALLACIES",
+        "ARGUMENTATION_FORMAL_PRIORITY",
+        "ARGUMENTATION_RESTS_ON",
+        "ARGUMENTATION_SKIP_PHASES",
+        "ARGUMENTATION_UNIT_CUT",
+        "ARGUMENTATION_WIDENET_OCCURRENCES",
+        "TAXONOMY_REGIME",
+    }
+)
+
+
+def pipeline_identity(
+    panel_file: Path, head: str, environment: Mapping[str, str]
+) -> Dict[str, Any]:
+    """Record only non-secret settings that define a pipeline draw."""
+    unknown = sorted(
+        name
+        for name in environment
+        if name.startswith("ARGUMENTATION_") and name not in _PIPELINE_ARM_SWITCHES
+    )
+    if unknown:
+        raise ValueError(f"unclassified pipeline settings: {', '.join(unknown)}")
+    names = (
+        _PIPELINE_ARM_SWITCHES
+        | set(act_pins.ACTING_PINS)
+        | {
+            "OPENAI_CHAT_MODEL_ID",
+            "OPENROUTER_CHAT_MODEL_ID",
+        }
+    )
+    return {
+        "head": head,
+        "panel_sha256": hashlib.sha256(panel_file.read_bytes()).hexdigest(),
+        "settings": {name: environment.get(name) for name in sorted(names)},
+        "openrouter_enabled": bool(
+            environment.get("OPENROUTER_BASE_URL")
+            and environment.get("OPENROUTER_API_KEY")
+        ),
+    }
 
 
 def seat_environment() -> Dict[str, str]:

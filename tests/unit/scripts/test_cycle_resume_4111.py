@@ -9,6 +9,7 @@ import pytest
 from scripts.panel.run_cycle import (
     finished_signature,
     harvest_finished,
+    pipeline_identity,
     pipeline_problem,
 )
 
@@ -60,6 +61,28 @@ def test_incremental_harvest_keeps_only_fresh_finished_pairs(tmp_path):
         "value": 1
     }
     assert not (cfg.signatures_dir / "signature_b.json").exists()
+
+
+def test_identity_captures_switches_without_copying_credentials(tmp_path):
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\n", encoding="utf-8")
+    env = {
+        "ARGUMENTATION_UNIT_CUT": "blocks",
+        "OPENROUTER_BASE_URL": "https://example.test",
+        "OPENROUTER_API_KEY": "synthetic-private-key",
+        "OPENROUTER_CHAT_MODEL_ID": "test-model",
+    }
+    identity = pipeline_identity(panel, "head-a", env)
+    assert identity["settings"]["ARGUMENTATION_UNIT_CUT"] == "blocks"
+    assert identity["openrouter_enabled"] is True
+    assert "synthetic-private-key" not in json.dumps(identity)
+    assert pipeline_identity(panel, "head-b", env) != identity
+    changed = dict(env, ARGUMENTATION_UNIT_CUT="sentences")
+    assert pipeline_identity(panel, "head-a", changed) != identity
+    panel.write_text("doc_b\n", encoding="utf-8")
+    assert pipeline_identity(panel, "head-a", env) != identity
+    with pytest.raises(ValueError, match="ARGUMENTATION_UNCLASSIFIED"):
+        pipeline_identity(panel, "head-a", {"ARGUMENTATION_UNCLASSIFIED": "x"})
 
 
 def test_aggregated_record_rejects_mixed_heads():
