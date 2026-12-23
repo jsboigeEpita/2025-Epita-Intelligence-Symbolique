@@ -34,3 +34,18 @@ def test_aspic_records_require_identified_sources():
     assert signals[0].records == (("unit:a", "unit:b", "attack"),)
     assert signals[1].records == (("counter:ca_3", "unit:b", "attack"),)
     assert signals[2].records == ()
+
+
+def test_dung_records_only_grounded_attackers_from_valid_native_graphs():
+    frame = {
+        "name": "verification_grounded",
+        "arguments": ["a", "b", "c"],
+        "attacks": [["a", "b"], ["b", "c"]],
+        "extensions": {"all_members": ["a", "c"]},
+    }
+    state = lc._state_view({"dung_frameworks": {"f": frame}})
+    signals = lc._dung_signals(state, {"a", "b", "c"})
+    assert signals["b"][0].records == (("unit:a", "unit:b", "attack"),)
+    assert "c" not in signals
+    frame["extensions"] = None
+    assert lc._dung_signals(state, {"a", "b", "c"}) == {}

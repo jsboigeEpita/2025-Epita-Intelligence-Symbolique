@@ -77,7 +77,12 @@ from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
 from .fr_accord import accord
 from .movement_render_contract import _runs
-from .native_dung import decode_native_dung
+from .native_dung import (
+    decode_accepted_members,
+    decode_native_dung,
+    grounded_labelling,
+    is_native_dung_framework,
+)
 from .quote_fidelity import citation_fragments, folded_with_offsets
 from .readability_gate import ReadabilityGate
 from .reader_vocabulary_check import check_reader_vocabulary
@@ -647,6 +652,25 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
 def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The Dung lens: the passages the grounded extension settles against."""
     found: Dict[str, List[LensSignal]] = {}
+    records_by_target: Dict[str, Set[Tuple[str, str, str]]] = {}
+    frameworks = _read(state, "dung_frameworks") or {}
+    if isinstance(frameworks, Mapping):
+        for fw in frameworks.values():
+            if not is_native_dung_framework(fw):
+                continue
+            labels = grounded_labelling(fw)
+            if labels is None or decode_accepted_members(fw.get("extensions")) is None:
+                continue
+            for source, target in fw["attacks"]:
+                if (
+                    source in units
+                    and target in units
+                    and labels.get(source) == "in"
+                    and labels.get(target) == "out"
+                ):
+                    records_by_target.setdefault(target, set()).add(
+                        (f"unit:{source}", f"unit:{target}", "attack")
+                    )
     for argument, _label in decode_native_dung(state).rejected_by_arg.items():
         unit = str(argument)
         if unit not in units:
@@ -656,6 +680,7 @@ def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 lens=LENS_DUNG,
                 roles=(ROLE_FRAGILE,),
                 detail="l'extension Dung retenue écarte ce passage",
+                records=tuple(sorted(records_by_target.get(unit, set()))),
             )
         )
     return found
