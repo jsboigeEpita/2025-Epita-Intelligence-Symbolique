@@ -155,14 +155,14 @@ def test_identity_rejects_missing_fields_even_when_current_value_is_none(tmp_pat
 
 def test_environment_prefers_exported_setting_over_dotenv(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text(
-        'ARGUMENTATION_UNIT_CUT=blocks\nOPENAI_CHAT_MODEL_ID="file-model"\n',
+        'ARGUMENTATION_UNIT_CUT=blocks\nOPENAI_CHAT_MODEL_ID="${ARGUMENTATION_UNIT_CUT}-model"\n',
         encoding="utf-8",
     )
     monkeypatch.setenv("ARGUMENTATION_UNIT_CUT", "sentences")
     monkeypatch.delenv("OPENAI_CHAT_MODEL_ID", raising=False)
     environment = pipeline_environment(tmp_path)
     assert environment["ARGUMENTATION_UNIT_CUT"] == "sentences"
-    assert environment["OPENAI_CHAT_MODEL_ID"] == "file-model"
+    assert environment["OPENAI_CHAT_MODEL_ID"] == "sentences-model"
 
 
 def test_aggregated_record_rejects_mixed_heads():

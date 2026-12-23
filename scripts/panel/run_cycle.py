@@ -1104,10 +1104,11 @@ def pipeline_identity(
 
 def pipeline_environment(repo_root: Path) -> Dict[str, str]:
     """Resolve the child's dotenv and exported environment with shell precedence."""
-    from dotenv import dotenv_values
+    from dotenv.main import DotEnv
 
     dotenv_path = repo_root / ".env"
-    values = dotenv_values(dotenv_path) if dotenv_path.is_file() else {}
+    # Match load_dotenv's override=False, including interpolation precedence.
+    values = DotEnv(dotenv_path, override=False).dict() if dotenv_path.is_file() else {}
     result = {key: value for key, value in values.items() if value is not None}
     result.update(os.environ)
     return result
