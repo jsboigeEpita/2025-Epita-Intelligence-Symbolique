@@ -14,6 +14,11 @@ from argumentation_analysis.orchestration.workflows import build_spectacular_wor
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
     render_spectacular_restitution,
 )
+from argumentation_analysis.reporting.restitution.read_first_section import (
+    READ_FIRST_HEADING,
+    READ_FIRST_INTRO,
+    read_first_section,
+)
 from scripts.dataset.render_campaign_reading_folder import pipeline_full_text
 
 #: An invented council meeting: one threat, one slur on a group, one plain line.
@@ -185,7 +190,7 @@ async def test_a_failed_pass_says_so_on_its_record(monkeypatch):
     out = await invoke_callables._invoke_read_first("", {"_state_object": state})
     assert out["degraded"] is True and "down" in out["degraded_reason"]
     state_writers.CAPABILITY_STATE_WRITERS["read_first"](out, state, {})
-    assert rf.read_first_section(state) == ""
+    assert read_first_section(state) == ""
 
 
 async def test_the_caller_sends_a_conversation_as_it_is(monkeypatch):
@@ -229,8 +234,8 @@ def test_no_phase_waits_for_it():
 
 
 def test_the_section_says_who_what_and_the_effect():
-    section = rf.read_first_section({"read_first": _record(THREAT, SLUR)})
-    assert section.startswith(rf.READ_FIRST_INTRO)
+    section = read_first_section({"read_first": _record(THREAT, SLUR)})
+    assert section.startswith(READ_FIRST_INTRO)
     assert section.splitlines()[-1] == (
         "2. **Le maire** : Il traite les gens du fleuve de menteurs. "
         "« The river people have always lied » Il fait mépriser tout un groupe."
@@ -243,7 +248,7 @@ def test_the_section_says_who_what_and_the_effect():
 )
 def test_nothing_is_said_when_nothing_is_recorded(record):
     """An empty record cannot tell « nothing grave » from « not found »."""
-    assert rf.read_first_section({"read_first": record}) == ""
+    assert read_first_section({"read_first": record}) == ""
 
 
 def test_both_reports_open_on_the_section():
@@ -256,7 +261,7 @@ def test_both_reports_open_on_the_section():
     with_it = pipeline_full_text(
         {**acts, "read_first": _record(SLUR)}, None, "doc_A", {}
     )
-    assert rf.READ_FIRST_HEADING not in without
+    assert READ_FIRST_HEADING not in without
     assert with_it.endswith(without)
     assert with_it.index(SLUR["quote"]) < with_it.index("Acte I")
 
@@ -265,7 +270,7 @@ def test_both_reports_open_on_the_section():
     assert report.index(SLUR["quote"]) < report.index("Le cadre.")
     state.read_first = _record()
     bare = render_spectacular_restitution(state, "doc_A").markdown
-    assert rf.READ_FIRST_HEADING not in bare
+    assert READ_FIRST_HEADING not in bare
 
 
 def test_no_wording_leaves_in_a_sanitised_state():

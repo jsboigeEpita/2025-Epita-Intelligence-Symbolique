@@ -49,7 +49,9 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
-from argumentation_analysis.agents.core.reading.read_first import read_first_section
+from argumentation_analysis.reporting.restitution.read_first_section import (
+    read_first_section,
+)
 
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report

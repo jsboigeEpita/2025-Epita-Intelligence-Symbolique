@@ -741,7 +741,7 @@ def pipeline_full_text(
     line (which stays in the log). ``chars`` is the length the caller already
     measured; omitted, it is read from the state — the same measure.
     """
-    from argumentation_analysis.agents.core.reading.read_first import (
+    from argumentation_analysis.reporting.restitution.read_first_section import (
         READ_FIRST_HEADING,
         read_first_section,
     )

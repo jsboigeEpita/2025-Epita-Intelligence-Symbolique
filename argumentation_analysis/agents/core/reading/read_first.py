@@ -22,8 +22,8 @@ address. A quote the document does not carry is dropped and counted. The
 section says what a passage does to the audience, never whether a cause is
 good, and the same question is asked of every speaker.
 
-Read by ``read_first_section``, which the two renderers print before Act I. The
-acts never see it: given as data at the end of an act's prompt, the same
+Printed before Act I by the two renderers, through
+``reporting.restitution.read_first_section``. The acts never see it: given as data at the end of an act's prompt, the same
 analysis reached the reader in 10 cases of 24.
 
 Off by default: ``ARGUMENTATION_READ_FIRST=on`` runs it.
@@ -101,13 +101,6 @@ READ_FIRST_ASK = (
     "or later events say.\n"
     'Answer with only a JSON object: {{"items": [{{"quote": "...", "who": '
     '"...", "says": "...", "effect": "..."}}]}}'
-)
-
-READ_FIRST_HEADING = "À lire d'abord"
-READ_FIRST_INTRO = (
-    "Ces passages agissent sur l'auditoire au lieu de lui donner une raison. "
-    "La même question a été posée pour chaque locuteur. Les vérifications "
-    "viennent ensuite."
 )
 
 #: One chat turn, as the provider takes it.
@@ -296,41 +289,6 @@ async def build_read_first(
     return record
 
 
-# ---------------------------------------------------------------------------
-# What the reader gets
-# ---------------------------------------------------------------------------
-
-
-def read_first_section(state: Any) -> str:
-    """The section printed before Act I, heading left to the renderer.
-
-    Empty when the arm is off, when the document holds no such passage, and
-    when the pass failed: the reader is never told that a document is free of
-    such passages, since the record cannot tell.
-    """
-    record = (
-        state.get(READ_FIRST_BASIS)
-        if isinstance(state, dict)
-        else getattr(state, READ_FIRST_BASIS, None)
-    )
-    if not isinstance(record, dict) or record.get("status") != "ok":
-        return ""
-    lines: List[str] = []
-    for item in record.get("items") or []:
-        if not isinstance(item, dict):
-            continue
-        who, says, quote, effect = (
-            _clean(item.get(k)) for k in ("who", "says", "quote", "effect")
-        )
-        if not (who and says and quote and effect):
-            continue
-        lines.append(
-            f"{len(lines) + 1}. **{who.rstrip('.')}** : {says.rstrip('.')}. "
-            f"« {quote} » {effect}"
-        )
-    return "\n".join([READ_FIRST_INTRO, "", *lines]) if lines else ""
-
-
 __all__ = [
     "FREE_READING_MAX_TOKENS",
     "MAX_ASKS",
@@ -338,8 +296,6 @@ __all__ = [
     "READ_FIRST_ASK",
     "READ_FIRST_BASIS",
     "READ_FIRST_ENV_VAR",
-    "READ_FIRST_HEADING",
-    "READ_FIRST_INTRO",
     "READ_FIRST_OFF",
     "READ_FIRST_ON",
     "READ_FIRST_SYSTEM",
@@ -350,6 +306,5 @@ __all__ = [
     "locate_quote",
     "parse_read_first_value",
     "read_first_from_env",
-    "read_first_section",
     "read_first_state_value",
 ]

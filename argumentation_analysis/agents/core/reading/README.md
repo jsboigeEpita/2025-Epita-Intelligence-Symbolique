@@ -28,7 +28,7 @@ Ce n'est **pas** un `BaseAgent` : la logique vit dans un module à LLM injectabl
 
 - La première lecture s'interdit tout verdict ; ce module pose la question qu'elle ne pose pas : quels passages agissent sur l'auditoire au lieu de lui donner une raison ;
 - `build_read_first(document, free_reading, listing)` : une conversation en deux tours sur le texte entier, une analyse libre puis au plus six passages ; la citation gardée est celle du **document**, une citation introuvable est écartée et comptée ;
-- `read_first_section(state)` : la section « À lire d'abord », imprimée avant l'Acte I par les deux moteurs de rendu ; vide quand rien n'est enregistré, sans jamais dire qu'un document n'a rien de tel ;
+- `reporting/restitution/read_first_section.py` : la section « À lire d'abord », imprimée avant l'Acte I par les deux moteurs de rendu ; vide quand rien n'est enregistré, sans jamais dire qu'un document n'a rien de tel ;
 - éteint par défaut : `ARGUMENTATION_READ_FIRST=on` l'allume. Aucun acte ne le lit.
 
 **`__init__.py`** (40 l.) — ré-exportations.

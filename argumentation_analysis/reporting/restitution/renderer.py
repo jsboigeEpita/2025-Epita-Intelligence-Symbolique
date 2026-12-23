@@ -28,7 +28,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional, Sequence
 
-from argumentation_analysis.agents.core.reading.read_first import READ_FIRST_HEADING
+from argumentation_analysis.reporting.restitution.read_first_section import (
+    READ_FIRST_HEADING,
+)
 
 from .acts import ACT_TITLES, RestitutionActs
 from .act_reader_contract_check import check_act_reader_contract
