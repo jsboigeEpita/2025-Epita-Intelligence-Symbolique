@@ -181,3 +181,17 @@ def test_census_counts_candidates_with_unidentified_targets_without_convergence(
     assert unidentified[lc.LENS_ASPIC] == 2
     assert len(signals["a"]) == 2
     assert lc.lens_signals(state) == signals
+
+
+def test_missing_fallacy_identity_is_unidentified():
+    state = {
+        "identified_arguments": {"a": {}},
+        "identified_fallacies": {
+            None: {"target_argument_id": "a"},
+            "": {"target_argument_id": "a"},
+        },
+    }
+    signals, unidentified = lc.lens_signal_census(state)
+    assert len(signals["a"]) == 2
+    assert all(not signal.records for signal in signals["a"])
+    assert unidentified[lc.LENS_FALLACY] == 2

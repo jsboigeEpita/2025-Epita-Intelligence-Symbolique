@@ -742,7 +742,7 @@ def _fallacy_signals(
                 kind=kind,
                 records=(
                     ((f"fallacy:{record_id}", f"unit:{target}", "detection"),)
-                    if str(record_id).strip()
+                    if record_id is not None and str(record_id).strip()
                     else ()
                 ),
             )
