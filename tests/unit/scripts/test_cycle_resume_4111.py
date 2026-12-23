@@ -1,7 +1,10 @@
 """Offline witnesses for the resumable panel cycle (#4111)."""
 
+import ast
 import json
+import subprocess
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -182,3 +185,55 @@ def test_aggregated_record_rejects_mixed_heads():
     record["runs"][1]["head"] = "same"
     record["runs"][1]["head_after"] = "different"
     assert "HEAD changed" in pipeline_problem(record)
+
+
+def test_memory_stop_allows_only_a_complete_harvest():
+    record = {
+        "head": "same",
+        "head_after": "same",
+        "rc": -15,
+        "memory_stop": "max_commit_gb",
+        "harvest": {"copied": 2, "missing": 0, "stale": 0},
+    }
+    assert pipeline_problem(record) is None
+    for harvest in (
+        {"copied": 1, "missing": 1, "stale": 0},
+        {"copied": 1, "missing": 0, "stale": 1},
+        {},
+        {"copied": 0, "missing": 0, "stale": 0},
+    ):
+        assert pipeline_problem({**record, "harvest": harvest})
+    assert pipeline_problem({**record, "head_after": "different"})
+    assert pipeline_problem({**record, "memory_stop": None})
+
+
+def test_declared_package_switches_are_recorded():
+    root = Path(__file__).resolve().parents[3]
+    files = subprocess.check_output(
+        ["git", "-C", str(root), "ls-files", "argumentation_analysis/*.py"], text=True
+    ).splitlines()
+    declared = set()
+    for name in files:
+        tree = ast.parse((root / name).read_bytes(), filename=name)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
+                value = node.value.value
+                if (
+                    isinstance(value, str)
+                    and value.startswith("ARGUMENTATION_")
+                    and any(
+                        isinstance(t, ast.Name) and t.id.endswith("_ENV_VAR")
+                        for t in node.targets
+                    )
+                ):
+                    declared.add(value)
+    assert declared
+    assert declared <= run_cycle._PIPELINE_ARM_SWITCHES
+
+
+def test_opening_switch_is_part_of_identity(tmp_path):
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\n", encoding="utf-8")
+    before = pipeline_identity(panel, "head", {})
+    after = pipeline_identity(panel, "head", {"ARGUMENTATION_OPENING_CHECK": "off"})
+    assert identity_changes(before, after) == ["ARGUMENTATION_OPENING_CHECK"]
