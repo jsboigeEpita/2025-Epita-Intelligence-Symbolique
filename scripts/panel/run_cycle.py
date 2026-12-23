@@ -79,13 +79,14 @@ file names no document.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -99,6 +100,7 @@ if __package__ in (None, ""):
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import pipeline_monitor  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
 from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
@@ -109,13 +111,9 @@ FREE_RECORD = "cycle_free.json"
 STAGES = ("all", "pipeline", "judges", "consensus")
 DEFAULT_PASSES = 6
 DEFAULT_PIPELINE_TIMEOUT = 7200
-# A file the pipeline wrote during the run can carry a timestamp a little
-# before the clock reading taken at launch (filesystem and clock granularity).
-# A state left by an earlier cycle is hours old: two seconds cannot admit it.
-FRESHNESS_TOLERANCE_SECONDS = 2.0
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
-EXIT_OK, EXIT_STOPPED, EXIT_JUDGES = 0, 1, 2
+EXIT_OK, EXIT_STOPPED, EXIT_JUDGES, EXIT_MEMORY_STOP = 0, 1, 2, 3
 
 
 @dataclass(frozen=True)
@@ -239,6 +237,8 @@ class Config:
     #: so. A declared change reaches the condition-2 counter as a new
     #: series (the counter cannot chain a counter across a change).
     declared_pin_changes: Sequence[str] = ()
+    min_available_gb: Optional[float] = None
+    max_commit_gb: Optional[float] = None
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.tag):
@@ -247,6 +247,10 @@ class Config:
             raise ValueError(f"stage {self.stage!r}: one of {STAGES}")
         if self.passes < 1:
             raise ValueError("passes must be at least 1")
+        for name in ("min_available_gb", "max_commit_gb"):
+            value = getattr(self, name)
+            if value is not None and (not math.isfinite(value) or value <= 0):
+                raise ValueError(f"{name} must be finite and positive")
         names = [judge.name for judge in self.judges]
         if len(set(names)) != len(names):
             raise ValueError(f"two judges share a name: {names}")
@@ -655,9 +659,8 @@ def plan(cfg: Config) -> List[Step]:
     return steps
 
 
-def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
-    """Run a step from the checkout root, its output in its log."""
-    step.log.parent.mkdir(parents=True, exist_ok=True)
+def step_environment(step: Step, repo_root: Path) -> Dict[str, str]:
+    """Build the same inherited environment for monitored and ordinary steps."""
     env = dict(os.environ)
     inherited = env.get("PYTHONPATH")
     env["PYTHONPATH"] = str(repo_root) + (os.pathsep + inherited if inherited else "")
@@ -666,6 +669,13 @@ def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
     env.setdefault("PYTHONNOUSERSITE", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.update(step.env)
+    return env
+
+
+def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
+    """Run a step from the checkout root, its output in its log."""
+    step.log.parent.mkdir(parents=True, exist_ok=True)
+    env = step_environment(step, repo_root)
     with step.log.open("w", encoding="utf-8") as log:
         return subprocess.run(
             step.argv, cwd=repo_root, env=env, stdout=log, stderr=subprocess.STDOUT
@@ -828,31 +838,111 @@ def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
     return jp.UNSTAMPED_PROMPT
 
 
-def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
-    """Copy each panel document's state and signature into the cycle, if the
-    pipeline wrote them during this run.
+def _finished_signature_data(signature: Any) -> bool:
+    if not isinstance(signature, dict):
+        return False
+    outcome = signature.get("outcome")
+    return isinstance(outcome, dict) and outcome.get("status") in (
+        "ok",
+        "non_argumentative",
+    )
 
-    ``missing``: the pipeline wrote no file. ``stale``: the file is older than
-    the run — it belongs to an earlier cycle, and judging it would grade code
-    this cycle did not run. Either stops the cycle.
-    """
-    report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
+
+def finished_signature(path: Path) -> bool:
+    """Only a readable signature with a successful outcome is complete."""
+    try:
+        return _finished_signature_data(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return False
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Publish a complete file in the same directory, never a partial marker."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def harvest_finished(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> List[str]:
+    """Keep newly finished pairs without replacing already-kept documents."""
+    source_root = source_root if source_root is not None else cfg.kb_root
     cfg.states_dir.mkdir(parents=True, exist_ok=True)
     cfg.signatures_dir.mkdir(parents=True, exist_ok=True)
-    floor = started - FRESHNESS_TOLERANCE_SECONDS
+    copied = []
     for doc in panel:
-        pairs = (
-            (cfg.kb_root / "state_dumps" / f"state_full_{doc}.json", cfg.states_dir),
-            (cfg.kb_root / "signatures" / f"signature_{doc}.json", cfg.signatures_dir),
-        )
-        if not all(source.is_file() for source, _ in pairs):
-            report["missing"].append(doc)
-        elif not all(source.stat().st_mtime >= floor for source, _ in pairs):
-            report["stale"].append(doc)
-        else:
-            for source, target in pairs:
-                shutil.copy2(source, target / source.name)
+        state = source_root / "state_dumps" / f"state_full_{doc}.json"
+        signature = source_root / "signatures" / f"signature_{doc}.json"
+        target_state = cfg.states_dir / state.name
+        target_signature = cfg.signatures_dir / signature.name
+        if target_state.is_file() and finished_signature(target_signature):
+            continue
+        try:
+            if state.stat().st_mtime < started or signature.stat().st_mtime < started:
+                continue
+            signature_bytes = signature.read_bytes()
+            state_bytes = state.read_bytes()
+            if not _finished_signature_data(json.loads(signature_bytes)):
+                continue
+            # Do not publish a partial state or bytes changed while reading.
+            json.loads(state_bytes)
+            if (
+                signature.read_bytes() != signature_bytes
+                or state.read_bytes() != state_bytes
+            ):
+                continue
+            _atomic_write(target_state, state_bytes)
+            # A complete signature is the completion marker; publish it last.
+            _atomic_write(target_signature, signature_bytes)
+        except (OSError, ValueError):
+            continue
+        copied.append(doc)
+    return copied
+
+
+def harvest(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> Dict[str, List[str]]:
+    """Keep any remaining finished pairs and count without replacing copies.
+
+    ``missing`` includes absent, unreadable and unsuccessful pairs; ``stale``
+    identifies source pairs older than the start. Either stops the cycle.
+    """
+    source_root = source_root if source_root is not None else cfg.kb_root
+    harvest_finished(cfg, panel, started, source_root)
+    report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
+    for doc in panel:
+        state = cfg.states_dir / f"state_full_{doc}.json"
+        signature = cfg.signatures_dir / f"signature_{doc}.json"
+        if state.is_file() and finished_signature(signature):
             report["copied"].append(doc)
+            continue
+        sources = (
+            source_root / "state_dumps" / state.name,
+            source_root / "signatures" / signature.name,
+        )
+        try:
+            stale = all(p.is_file() for p in sources) and any(
+                p.stat().st_mtime < started for p in sources
+            )
+        except OSError:
+            stale = False
+        report["stale" if stale else "missing"].append(doc)
     return report
 
 
@@ -943,6 +1033,20 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
+    if record.get("memory_stop"):
+        return f"pipeline memory stop: {record['memory_stop']}"
+    runs = record.get("runs")
+    if runs is not None:
+        if not isinstance(runs, list) or not runs:
+            return "pipeline runs missing or malformed"
+        expected = record.get("head")
+        if not expected or any(
+            not isinstance(run, dict)
+            or run.get("head") != expected
+            or run.get("head_after") != expected
+            for run in runs
+        ):
+            return "HEAD changed between or during pipeline runs"
     rc, harvested = record.get("rc"), record.get("harvest") or {}
     if rc != 0:
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
@@ -968,6 +1072,93 @@ def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
         if not (cfg.states_dir / f"state_full_{doc}.json").is_file()
         or not (cfg.signatures_dir / f"signature_{doc}.json").is_file()
     ]
+
+
+# Only known non-secret switches are recorded. Unknown prefixed settings are
+# refused rather than silently omitted or copied into a public run record.
+_PIPELINE_ARM_SWITCHES = frozenset(
+    {
+        "ARGUMENTATION_BLIND_SPOT_CHECK",
+        "ARGUMENTATION_BUDGET_PRIORITY",
+        "ARGUMENTATION_CARRYING_FALLACIES",
+        "ARGUMENTATION_FORMAL_PRIORITY",
+        "ARGUMENTATION_RESTS_ON",
+        "ARGUMENTATION_SKIP_PHASES",
+        "ARGUMENTATION_UNIT_CUT",
+        "ARGUMENTATION_WIDENET_OCCURRENCES",
+        "TAXONOMY_REGIME",
+    }
+)
+
+
+def pipeline_identity(
+    panel_file: Path, head: str, environment: Mapping[str, str]
+) -> Dict[str, Any]:
+    """Record only non-secret settings that define a pipeline draw."""
+    unknown = sorted(
+        name
+        for name in environment
+        if name.startswith("ARGUMENTATION_") and name not in _PIPELINE_ARM_SWITCHES
+    )
+    if unknown:
+        raise ValueError(f"unclassified pipeline settings: {', '.join(unknown)}")
+    names = (
+        _PIPELINE_ARM_SWITCHES
+        | set(act_pins.ACTING_PINS)
+        | {
+            "OPENAI_CHAT_MODEL_ID",
+            "OPENROUTER_CHAT_MODEL_ID",
+            "ANTHROPIC_CHAT_MODEL_ID",
+            "LLM_FORCE_SAMPLING_PARAMS",
+        }
+    )
+    return {
+        "head": head,
+        "panel_sha256": hashlib.sha256(panel_file.read_bytes()).hexdigest(),
+        "settings": {name: environment.get(name) for name in sorted(names)},
+        "openrouter_enabled": bool(
+            environment.get("OPENROUTER_BASE_URL")
+            and environment.get("OPENROUTER_API_KEY")
+        ),
+        "anthropic_key_present": bool(
+            (environment.get("ANTHROPIC_API_KEY") or "").strip()
+        ),
+    }
+
+
+def pipeline_environment(repo_root: Path) -> Dict[str, str]:
+    """Resolve the child's dotenv and exported environment with shell precedence."""
+    from dotenv.main import DotEnv
+
+    dotenv_path = repo_root / ".env"
+    # Match load_dotenv's override=False, including interpolation precedence.
+    values = DotEnv(dotenv_path, override=False).dict() if dotenv_path.is_file() else {}
+    result = {key: value for key, value in values.items() if value is not None}
+    result.update(os.environ)
+    return result
+
+
+def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> List[str]:
+    """Name changed fields without ever returning their values."""
+    differences = [
+        name
+        for name in (
+            "head",
+            "panel_sha256",
+            "openrouter_enabled",
+            "anthropic_key_present",
+        )
+        if name not in before or name not in after or before[name] != after[name]
+    ]
+    left, right = before.get("settings"), after.get("settings")
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return differences + ["settings missing"]
+    differences.extend(
+        name
+        for name in sorted(left.keys() | right.keys())
+        if name not in left or name not in right or left[name] != right[name]
+    )
+    return differences
 
 
 def seat_environment() -> Dict[str, str]:
@@ -1517,6 +1708,32 @@ def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     }
 
 
+def refuse_existing_pipeline(cfg: Config) -> None:
+    """Refuse a second launch, including an incomplete prior start event.
+
+    This is not a concurrency lock: callers must serialize starts for a tag.
+    """
+    if (cfg.cycle_dir / PIPELINE_RECORD).exists():
+        raise ValueError(
+            "pipeline already started for this cycle; no automatic relaunch"
+        )
+    for directory in (cfg.states_dir, cfg.signatures_dir):
+        if directory.is_dir() and any(directory.iterdir()):
+            raise ValueError("cycle already contains artifacts; no automatic relaunch")
+    path = cfg.cycle_dir / "status.jsonl"
+    if path.exists():
+        try:
+            with path.open(encoding="utf-8") as source:
+                for line in source:
+                    event = json.loads(line)
+                    if not isinstance(event, dict):
+                        raise ValueError("invalid status event")
+                    if event.get("event") in ("pipeline_start", "pipeline"):
+                        raise ValueError("pipeline already started for this cycle")
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"cannot safely launch pipeline: {exc}") from exc
+
+
 def run_cycle(
     cfg: Config,
     runner: Runner = subprocess_runner,
@@ -1525,7 +1742,16 @@ def run_cycle(
     now: Callable[[], float] = time.time,
 ) -> Dict[str, Any]:
     """Run the cycle; the returned summary is what ``cycle.json`` holds."""
+    memory_limits = cfg.min_available_gb is not None or cfg.max_commit_gb is not None
+    if (
+        memory_limits
+        and cfg.stage in ("all", "pipeline")
+        and runner is not subprocess_runner
+    ):
+        raise ValueError("memory limits require the built-in subprocess runner")
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
+    if cfg.stage in ("all", "pipeline"):
+        refuse_existing_pipeline(cfg)
     # The campaign's one parser: it raises on a missing or empty panel file.
     panel = c.read_panel(cfg.panel_file) or []
     status = Status(cfg.cycle_dir / "status.jsonl", now)
@@ -1714,9 +1940,53 @@ def run_cycle(
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
         started = now()
         step = pipeline_step(cfg)
-        rc = dispatch(step)
+        source_root = cfg.kb_root
+        if runner is subprocess_runner:
+            output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
+            output_parent.mkdir(parents=True, exist_ok=True)
+            source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
+            step = Step(
+                name=step.name,
+                argv=[*step.argv, "--run-output-root", str(source_root)],
+                log=step.log,
+                env=step.env,
+                paid=step.paid,
+            )
+        environment = pipeline_environment(cfg.repo_root)
+        environment.update(step.env)
+        identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
+        status.event("pipeline_start", identity=identity, output_root=str(source_root))
+        with status.path.open("ab") as event_file:
+            os.fsync(event_file.fileno())
+        initial = {
+            **at_start,
+            "head_after": None,
+            "rc": None,
+            "identity": identity,
+            "output_root": str(source_root),
+        }
+        _atomic_write(
+            cfg.cycle_dir / PIPELINE_RECORD,
+            json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
+        )
+        memory_stop = None
+        if runner is subprocess_runner:
+            paid_steps.append(step.name)
+            result = pipeline_monitor.run_monitored(
+                step.argv,
+                lambda: harvest_finished(cfg, panel, started, source_root),
+                cfg.cycle_dir / "logs" / "pipeline_memory.csv",
+                cwd=cfg.repo_root,
+                env=step_environment(step, cfg.repo_root),
+                command_log=step.log,
+                min_available_gb=cfg.min_available_gb,
+                max_commit_gb=cfg.max_commit_gb,
+            )
+            rc, memory_stop = result.returncode, result.stop_reason
+        else:
+            rc = dispatch(step)
         seconds = round(now() - started)
-        report = harvest(cfg, panel, started)
+        report = harvest(cfg, panel, started, source_root)
         # #3540 ask 3 — the native-failure watch rides the pipeline record
         # beside the verdict: each family's count read from the log, or the
         # absence named. Ask 4: a count that meets a trigger is printed with
@@ -1731,6 +2001,8 @@ def run_cycle(
             "head_after": head()["head"],
             "started": summary["started"],
             "rc": rc,
+            "identity": identity,
+            "output_root": str(source_root),
             "verdict": pipeline_verdict(step.log),
             "native_watch": native,
             "skipped_phases": skipped,
@@ -1744,10 +2016,14 @@ def run_cycle(
             # back here.
             "act_pins": comparison,
         }
+        if memory_stop:
+            record["memory_stop"] = memory_stop
+            status.event("pipeline_memory_stop", reason=memory_stop)
         report_native_watch(native)
         report_skipped_phases(skipped)
-        (cfg.cycle_dir / PIPELINE_RECORD).write_text(
-            json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8"
+        _atomic_write(
+            cfg.cycle_dir / PIPELINE_RECORD,
+            json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"),
         )
         summary["pipeline"] = record
         status.event(
@@ -1763,6 +2039,8 @@ def run_cycle(
         status.event(
             "credit_after_pipeline", **(summary["credit_after_pipeline"] or {})
         )
+        if memory_stop:
+            return finish(f"pipeline memory stop: {memory_stop}", EXIT_MEMORY_STOP)
         problem = pipeline_problem(record)
         if problem:
             return finish(problem, EXIT_STOPPED)
@@ -1932,6 +2210,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="USD the OpenRouter key must have left, strictly above, for the "
         "pipeline to start: pass the cycle's expected cost",
     )
+    parser.add_argument(
+        "--min-available-gb",
+        type=float,
+        default=None,
+        help="stop after two low available-memory readings at least 60 seconds apart",
+    )
+    parser.add_argument(
+        "--max-commit-gb",
+        type=float,
+        default=None,
+        help="stop when observed pipeline-tree commit exceeds this many GB (Windows)",
+    )
     parser.add_argument("--stage", choices=STAGES, default="all")
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args(argv)
@@ -1948,6 +2238,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             seed=args.seed,
             pipeline_timeout=args.pipeline_timeout,
             min_credit=args.min_credit,
+            min_available_gb=args.min_available_gb,
+            max_commit_gb=args.max_commit_gb,
             stage=args.stage,
         )
     except ValueError as exc:
