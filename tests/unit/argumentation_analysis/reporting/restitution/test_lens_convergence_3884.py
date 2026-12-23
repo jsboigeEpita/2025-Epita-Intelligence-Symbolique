@@ -182,7 +182,7 @@ def _aspic(target: str = "arg_1") -> Dict[str, Any]:
                     }
                 ],
             }
-        ]
+        ],
     }
 
 
