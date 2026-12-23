@@ -46,6 +46,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 import pytest
 
 from argumentation_analysis.agents.core.context import blind_spot_check
+from argumentation_analysis.reporting.restitution import opening_check
 from scripts.panel import _common as c
 from scripts.panel import act_replay_fidelity as fidelity
 from scripts.panel import act_replay_live as live
@@ -60,9 +61,12 @@ WORKFLOW = "spectacular"
 RUN_NAME = "spectacular_analysis"
 INVENTED_MODEL = "invented-model-3658"
 NON_ARGUMENTATIVE = "doc_t3"
-#: What one document may cost when no arm is named: the acts, and the
-#: blind-spot check the pipeline runs before Act III (#3748).
-CALLS_PER_DOCUMENT = live.ACT_CALLS_PER_DOCUMENT + blind_spot_check.MAX_CALLS
+#: What one document may cost when no arm is named: the acts, the blind-spot
+#: check the pipeline runs before Act III (#3748), and the check on the acts'
+#: openings (#4090).
+CALLS_PER_DOCUMENT = (
+    live.ACT_CALLS_PER_DOCUMENT + blind_spot_check.MAX_CALLS + opening_check.MAX_CALLS
+)
 
 
 # ---------------------------------------------------------------------------
@@ -713,12 +717,14 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
     # and the record — produced before the switch existed — has no opinion on
     # it. The tag keeps the record's (its absence), like ``rests_on_armed``.
     # ``blind_spot_check_armed`` joined it when the check became the default
-    # (#3748): a control's own setup now names it.
+    # (#3748): a control's own setup now names it. Same for
+    # ``opening_check_armed`` (#4090).
     assert row["reverted"] == [
         "workflow_results",
         "phases_left_out",
         "formal_priority_armed",
         "blind_spot_check_armed",
+        "opening_check_armed",
     ]
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
 
@@ -1492,6 +1498,7 @@ def test_the_call_bound_counts_the_check_the_pipeline_will_run(
     """#3748: the bound reads the arm where the pipeline's setup reads it."""
     from argumentation_analysis.orchestration import unified_pipeline as up
 
+    monkeypatch.setenv(opening_check.OPENING_CHECK_ENV_VAR, "off")
     if environment is None:
         monkeypatch.delenv(blind_spot_check.BLIND_SPOT_CHECK_ENV_VAR, raising=False)
     else:
