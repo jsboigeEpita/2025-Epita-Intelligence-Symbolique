@@ -31,9 +31,9 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 **`blind_spot_check.py`** (#3748) — la relecture du document avant de dire qu'il se tait
 
 - Chaque persona liste ce que la thèse **laisse de côté** (`blind_spot`), et l'Acte III l'imprime comme une absence. Personne n'avait relu le document : sur 4 affirmations fausses remontées à la main dans les cycles c23 à c27b, 3 étaient recopiées de ce champ ;
-- `check_blind_spots` découpe le champ en sujets, cherche chacun dans le document **entier**, et ne retire un sujet que si le document contient le passage cité **et** que trois lectures du passage s'accordent. Le contrôle ne fait que **retirer** une fausse absence, il n'en confirme aucune ;
-- `blind_spots_for_act` : ce que l'Acte III lit — les sujets restants, et un bloc « ce dont le texte parle » avec les passages. Sans contrôle, le prompt garde chacun de ses octets ;
-- Éteint par défaut : `ARGUMENTATION_BLIND_SPOT_CHECK=confront` l'arme ([table des bras](../../../../docs/guides/PANEL_CYCLE_RUNBOOK.md)). L'appel est dans `_invoke_act3_conclusion`, pour qu'un rejeu des actes sur un état enregistré le fasse aussi ;
+- `check_blind_spots` découpe le champ en sujets, cherche chacun dans le document **entier**, et retire un sujet dès que le document contient le passage cité. Se tromper coûte une remarque juste, jamais une phrase fausse ;
+- `blind_spots_for_act` : ce que l'Acte III lit — les sujets restants, et rien sur les sujets retirés : lui donner leur passage a produit 3 à 5 phrases fausses sur 16. Sans contrôle, le prompt garde chacun de ses octets ;
+- Éteint par défaut : `ARGUMENTATION_BLIND_SPOT_CHECK=withdraw` l'arme ([table des bras](../../../../docs/guides/PANEL_CYCLE_RUNBOOK.md)). L'appel est dans `_invoke_act3_conclusion`, pour qu'un rejeu des actes sur un état enregistré le fasse aussi ;
 - `cap_blind_spot` : le plafond du champ, coupé à une fin de phrase ou de mot, pour les deux personas.
 
 **`arena_place.py`** (#3989) — le lieu de l'arène confronté au lieu que le document énonce ; **`stated_dates.py`** (#3479) — les dates que le document porte, lues sans modèle, qui bornent la datation de l'historien ; **`_json_reply.py`** (#3576) — la lecture d'une réponse JSON, avec une seule reprise du même prompt en cas de réponse mal formée.

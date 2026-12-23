@@ -562,7 +562,7 @@ def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
     """The calls the blind-spot check may add to one document (#3748)."""
     from argumentation_analysis.agents.core.context import blind_spot_check as check
 
-    armed = (arms or {}).get("blind_spot_check") == check.BLIND_SPOT_CHECK_CONFRONT
+    armed = (arms or {}).get("blind_spot_check") == check.BLIND_SPOT_CHECK_WITHDRAW
     return check.MAX_CALLS if armed else 0
 
 

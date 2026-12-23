@@ -2,7 +2,7 @@
 
 An invented document and invented fields. The model is a scripted double: it
 answers by the prompt it receives, so a prompt that stopped carrying the
-document, the things or the passage would change the answer. No network, no JVM.
+document or the things would change the answer. No network, no JVM.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -37,7 +37,6 @@ class Model:
         self,
         things: Any = (FERRYMEN, SCHOOLS),
         found: Optional[Dict[str, List[str]]] = None,
-        vote: Callable[[str, int], str] = lambda prompt, n: "yes",
     ) -> None:
         self.things = things
         self.found = (
@@ -45,7 +44,6 @@ class Model:
             if found is None
             else found
         )
-        self.vote = vote
         self.prompts: List[str] = []
 
     def kind(self, instruction: str) -> List[str]:
@@ -55,23 +53,20 @@ class Model:
         self.prompts.append(prompt)
         if prompt.startswith(bsc.SPLIT_PROMPT):
             return json.dumps({"left_out": list(self.things)})
-        if bsc.FIND_PROMPT in prompt:
-            listed = prompt.split("THE THINGS\n", 1)[1].splitlines()
-            entries = []
-            for line in listed:
-                number, thing = line.split(". ", 1)
-                quotes = self.found.get(thing)
-                entries.append(
-                    {
-                        # A model numbers its entries as it likes: 1 or "2".
-                        "n": int(number) if int(number) % 2 else number,
-                        "spoken": "yes" if quotes else "no",
-                        "quotes": quotes or [],
-                    }
-                )
-            return json.dumps({"things": entries})
-        count = len(self.kind(bsc.CONFIRM_PROMPT))
-        return json.dumps({"says": "…", "answer": self.vote(prompt, count)})
+        assert bsc.FIND_PROMPT in prompt
+        entries = []
+        for line in prompt.split("THE THINGS\n", 1)[1].splitlines():
+            number, thing = line.split(". ", 1)
+            quotes = self.found.get(thing)
+            entries.append(
+                {
+                    # A model numbers its entries as it likes: 1 or "2".
+                    "n": int(number) if int(number) % 2 else number,
+                    "spoken": "yes" if quotes else "no",
+                    "quotes": quotes or [],
+                }
+            )
+        return json.dumps({"things": entries})
 
 
 async def _check(model: Any, field: str = FIELD, document: str = DOCUMENT) -> Any:
@@ -100,15 +95,7 @@ async def test_a_thing_the_document_speaks_of_is_found_with_its_passage() -> Non
         "the instruction comes after the document: before it, a long document "
         "makes the search overlook things"
     )
-    votes = model.kind(bsc.CONFIRM_PROMPT)
-    assert len(votes) == bsc.VOTES
-    assert f"[[[{found['quote']}]]]" in votes[0], "the vote reads the passage in place"
-
-
-async def test_one_vote_against_leaves_the_thing_where_it_was() -> None:
-    record = await _check(Model(vote=lambda _p, n: "no" if n == 2 else "yes"))
-
-    assert _verdicts(record)[FERRYMEN] == bsc.UNCONFIRMED
+    assert len(model.prompts) == 2, "one split, one search: nothing else is paid"
 
 
 @pytest.mark.parametrize(
@@ -120,24 +107,20 @@ async def test_one_vote_against_leaves_the_thing_where_it_was() -> None:
         None,
     ],
 )
-async def test_a_quote_the_document_does_not_hold_is_never_voted(quote: Any) -> None:
-    model = Model(found={FERRYMEN: [quote]})
-
-    record = await _check(model)
+async def test_a_quote_the_document_does_not_hold_withdraws_nothing(quote: Any) -> None:
+    record = await _check(Model(found={FERRYMEN: [quote]}))
 
     assert _verdicts(record)[FERRYMEN] == bsc.LEFT_OUT
-    assert model.kind(bsc.CONFIRM_PROMPT) == []
 
 
-async def test_a_second_passage_is_read_when_the_first_is_not_confirmed() -> None:
+async def test_a_second_passage_is_read_when_the_document_lacks_the_first() -> None:
     model = Model(
         found={
             FERRYMEN: [
-                "The bridge was closed for repairs",
+                "the ferrymen went bankrupt that winter",
                 "the ferrymen lost their income",
             ]
-        },
-        vote=lambda prompt, _n: "no" if "[[[The bridge" in prompt else "yes",
+        }
     )
 
     record = await _check(model)
@@ -227,12 +210,7 @@ async def test_the_announced_bound_covers_the_worst_document() -> None:
     """A paid re-draw prints this number before it spends."""
 
     calls = 0
-    names = [f"chose numéro {i}" for i in range(bsc.MAX_THINGS)]
-    model = Model(
-        things=names,
-        found={n: ["The bridge was closed", "the ferrymen lost their"] for n in names},
-        vote=lambda _p, _n: "no",
-    )
+    model = Model()
 
     async def malformed_twice(prompt: str) -> str:
         nonlocal calls
@@ -245,7 +223,7 @@ async def test_the_announced_bound_covers_the_worst_document() -> None:
     fields = {persona: f"{FIELD} ({persona})" for persona in bsc.PERSONA_FIELDS}
     await bsc.check_blind_spots(DOCUMENT, fields, malformed_twice, budget_s=30)
 
-    assert 0 < calls <= bsc.MAX_CALLS
+    assert calls == bsc.MAX_CALLS
 
 
 # ---------------------------------------------------------------------------
@@ -282,30 +260,26 @@ def test_a_check_that_found_nothing_leaves_the_prompt_byte_identical() -> None:
     control = _prompt()
 
     assert FIELD in control
-    assert bsc.SPOKEN_BLOCK_HEAD not in control
-    assert bsc.SPOKEN_CONSIGNE not in control
     for record in (
         {},
         {"status": {bsc.HISTORIAN: "timeout"}, "things": []},
         _record(bsc.LEFT_OUT, bsc.LEFT_OUT),
-        _record(bsc.UNCONFIRMED, bsc.UNREAD),
+        _record(bsc.LEFT_OUT, bsc.UNREAD),
     ):
         assert _prompt(blind_spot_checks=record) == control
 
 
-def test_a_thing_found_moves_to_the_other_list_with_its_passage() -> None:
+def test_a_thing_found_is_withdrawn_and_act_iii_hears_nothing_of_it() -> None:
+    control = _prompt()
+
     prompt = _prompt(blind_spot_checks=_record(bsc.SPOKEN, bsc.LEFT_OUT))
 
-    left_out, spoken = prompt.split(bsc.SPOKEN_BLOCK_HEAD, 1)
-    assert FIELD not in prompt, "the persona's sentence still makes the refuted claim"
-    assert f"  - l'historien : {SCHOOLS}\n" in left_out
-    assert FERRYMEN not in left_out
-    assert (
-        f"  - {FERRYMEN} (relevé par l'historien) : le texte en parle — "
-        "« the ferrymen lost their income »\n"
-    ) in spoken
-    assert bsc.SPOKEN_CONSIGNE in spoken
-    assert "le stratège : Le coût du chantier." in left_out, "the other field stands"
+    # The persona's line is the ONLY thing that moves: neither the withdrawn
+    # thing nor its passage reaches the writer, who would relay a wrong find.
+    assert prompt == control.replace(
+        f"  - l'historien : {FIELD}\n", f"  - l'historien : {SCHOOLS}\n"
+    )
+    assert prompt != control
 
 
 def test_a_field_whose_every_thing_is_found_reads_as_none_named() -> None:
@@ -319,14 +293,14 @@ def test_a_field_whose_every_thing_is_found_reads_as_none_named() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("raw", ["", "off", " OFF ", "confront", "Confront"])
+@pytest.mark.parametrize("raw", ["", "off", " OFF ", "withdraw", "Withdraw"])
 def test_the_setting_reads_only_its_two_arms(raw: str) -> None:
-    expected = "confront" if raw.strip().lower() == "confront" else "off"
+    expected = "withdraw" if raw.strip().lower() == "withdraw" else "off"
 
     assert bsc.parse_blind_spot_check_value(raw) == expected
 
 
-@pytest.mark.parametrize("raw", ["on", "1", "true"])
+@pytest.mark.parametrize("raw", ["on", "1", "true", "confront"])
 def test_an_unknown_setting_is_refused(raw: str) -> None:
     with pytest.raises(ValueError, match=bsc.BLIND_SPOT_CHECK_ENV_VAR):
         bsc.parse_blind_spot_check_value(raw)
@@ -339,14 +313,14 @@ def test_the_pipeline_resolver_reads_the_context_then_the_environment(
         _resolve_blind_spot_check,
     )
 
-    monkeypatch.setenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, "confront")
-    assert _resolve_blind_spot_check(None) == "confront"
+    monkeypatch.setenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, "withdraw")
+    assert _resolve_blind_spot_check(None) == "withdraw"
     assert _resolve_blind_spot_check({"blind_spot_check": "off"}) == "off"
     monkeypatch.delenv(bsc.BLIND_SPOT_CHECK_ENV_VAR)
     assert _resolve_blind_spot_check({}) == "off"
 
 
-@pytest.mark.parametrize("arm, recorded", [("off", ""), ("confront", "confront")])
+@pytest.mark.parametrize("arm, recorded", [("off", ""), ("withdraw", "withdraw")])
 async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
     monkeypatch: pytest.MonkeyPatch, arm: str, recorded: str
 ) -> None:
@@ -367,7 +341,7 @@ async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
         return model, ""
 
     async def conclude(state: Any, llm_callable: Any = None) -> Any:
-        read.append(build_act3_evidence(state).spoken_blind_spots)
+        read.append(build_act3_evidence(state).historical_blind_spot)
         return act3_conclusion_plugin.Act3Result(narrative="Fin.", status="woven")
 
     monkeypatch.setattr(ic, "_build_persona_callable", build)
@@ -403,12 +377,12 @@ async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
     if arm == "off":
         assert sites == [] and model.prompts == []
         assert state.blind_spot_checks == {}
-        assert read == [()]
+        assert read == [FIELD]
         return
     assert sites == ["blind_spot_check"]
     assert state.blind_spot_checks["status"][bsc.HISTORIAN] == "ok"
     assert state.blind_spot_checks["status"][bsc.STRATEGIST] == "no_field"
-    assert [thing for _label, thing, _passage in read[0]] == [FERRYMEN]
+    assert read == [SCHOOLS]
 
 
 # ---------------------------------------------------------------------------

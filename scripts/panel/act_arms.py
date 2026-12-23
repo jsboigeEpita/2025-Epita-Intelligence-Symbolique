@@ -18,9 +18,9 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         "name the central claims the flagged passages state (#4079)",
     ),
     "blind_spot_check": (
-        ("off", "confront"),
-        "confront the personas' blind spots with the whole document before "
-        "Act III prints them (#3748); adds short calls, counted in the bound",
+        ("off", "withdraw"),
+        "withdraw from the personas' blind spots what the whole document speaks "
+        "of (#3748); adds short calls, counted in the bound",
     ),
 }
 

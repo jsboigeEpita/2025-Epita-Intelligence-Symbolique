@@ -1451,14 +1451,14 @@ def test_the_check_arm_reaches_the_pipeline_the_tag_and_the_bound(
         observed=seat(),
         runtime=runtime,
         results_root=tmp_path,
-        arms={"blind_spot_check": "confront"},
+        arms={"blind_spot_check": "withdraw"},
     )
 
     assert report["ok"] is True, report
-    assert {context["blind_spot_check"] for context in contexts} == {"confront"}
-    assert report["act_arms"] == {"blind_spot_check": "confront"}
+    assert {context["blind_spot_check"] for context in contexts} == {"withdraw"}
+    assert report["act_arms"] == {"blind_spot_check": "withdraw"}
     pipeline = json.loads((tag / "pipeline.json").read_text(encoding="utf-8"))
-    assert pipeline["act_arms"] == {"blind_spot_check": "confront"}
+    assert pipeline["act_arms"] == {"blind_spot_check": "withdraw"}
     assert (
         report["call_budget"]["per_document"] == live.ACT_CALLS_PER_DOCUMENT + MAX_CALLS
     )
@@ -1467,7 +1467,7 @@ def test_the_check_arm_reaches_the_pipeline_the_tag_and_the_bound(
     assert "blind_spot_checks" not in second
     assert "blind_spot_check_armed" not in first, "the record's bookkeeping stands"
     signature = _record(tag, DOCS[0], "signature")
-    assert signature["act_replay"]["act_arms"] == {"blind_spot_check": "confront"}
+    assert signature["act_replay"]["act_arms"] == {"blind_spot_check": "withdraw"}
 
 
 def test_the_run_announces_its_call_bound_before_the_first_call(

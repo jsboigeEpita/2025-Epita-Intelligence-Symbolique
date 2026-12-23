@@ -8,21 +8,18 @@ Four false statements were traced back by hand through the recorded cycles c23
 to c27b: three were not invented by the act that printed them, they were copied
 from this field, and one of the three came back in three cycles.
 
-So the field is split into the things it names, the WHOLE document is searched
-for each, and a thing counts as spoken of only when three conditions hold:
+So the field is split into the things it names, and the WHOLE document is
+searched for each. A thing stays on the persona's list only when the search finds
+nothing: once it copies a passage the document holds (the citation rule's own
+fold), the thing is withdrawn, and Act III is told nothing about it. The search
+is allowed to be wrong: a wrong withdrawal costs one true remark, never a false
+statement. A failed call leaves the field as it was, with its status on the
+record.
 
-1. the search copies a passage where the document speaks of it;
-2. the document holds that passage (the citation rule's own fold);
-3. three separate readings of the passage in place all agree.
-
-A thing that fails one of the three stays where the persona put it: the check
-only ever REMOVES a false absence, it never confirms a true one, and a failed
-call leaves the field as it was, with its status on the record.
-
-Measured by hand on the recorded fields of three cycles, through the route a run
-takes: 36 of 45 flags right over two readings (#3748). Of the three things two
-known false sentences named, two were found in both readings, the third in one.
-A wrong flag costs one true remark, never a false statement.
+Two richer forms were measured and dropped (#3748). Handing Act III the withdrawn
+things with their passage cost 3 to 5 wrong sentences out of 16: the passage of a
+wrong find got relayed, and the two lists got mixed. Three votes per passage kept
+on the list 39 things of 197, and the text spoke of about 24 of them.
 
 Off by default (``ARGUMENTATION_BLIND_SPOT_CHECK``): the switch follows the
 setup convention of the other arms — resolved once by ``unified_pipeline``,
@@ -34,7 +31,6 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
 
 from ._json_reply import request_json_reply
@@ -42,7 +38,7 @@ from ._json_reply import request_json_reply
 logger = logging.getLogger(__name__)
 
 BLIND_SPOT_CHECK_OFF = "off"
-BLIND_SPOT_CHECK_CONFRONT = "confront"
+BLIND_SPOT_CHECK_WITHDRAW = "withdraw"
 BLIND_SPOT_CHECK_ENV_VAR = "ARGUMENTATION_BLIND_SPOT_CHECK"
 
 HISTORIAN = "historian"
@@ -53,23 +49,16 @@ PERSONA_FIELDS: Dict[str, str] = {
     STRATEGIST: "strategic_read",
 }
 
-#: What the check found for one thing. Only ``spoken`` moves it out of the
-#: persona's list; the three others name why it stayed.
-SPOKEN = "spoken"
-UNCONFIRMED = "unconfirmed"  # a passage the document holds, not a unanimous vote
+#: What the search found for one thing. Only ``spoken`` takes it off the
+#: persona's list.
+SPOKEN = "spoken"  # a passage the document holds
 LEFT_OUT = "left_out"  # no passage the document holds
 UNREAD = "unread"  # the search's reply carried no entry for it
 
-#: How many separate readings must ALL agree that the passage speaks of it.
-VOTES = 3
 #: How many passages the search may offer for one thing.
 MAX_QUOTES = 2
-#: The document's text shown on each side of the marked passage.
-PLACE_RADIUS = 400
 #: The judge's floor for a citation (#3375): a word or two is a keyword.
 MIN_QUOTE_CHARS = 8
-#: Calls in flight at once, per document.
-MAX_PARALLEL_CALLS = 8
 #: Output cap of each call. Well above the longest measured reply: the cap has
 #: to hold the reasoning of a model that reasons before it answers.
 CHECK_MAX_TOKENS = 3000
@@ -77,8 +66,6 @@ CHECK_MAX_TOKENS = 3000
 #: (180 s), before the act's own call; a check that is not done by then leaves
 #: the field as the persona wrote it.
 CHECK_BUDGET_S = 45.0
-#: Cap on a passage as Act III prints it.
-PASSAGE_CAP = 240
 #: Attempts at a reply that decodes (:func:`request_json_reply`).
 CHECK_ATTEMPTS = 3
 
@@ -87,7 +74,7 @@ CHECK_ATTEMPTS = 3
 MAX_THINGS = 12
 #: The most calls the check can make on one document, malformed replies
 #: included: what a paid re-draw announces before it spends.
-MAX_CALLS = CHECK_ATTEMPTS * len(PERSONA_FIELDS) * (2 + MAX_THINGS * MAX_QUOTES * VOTES)
+MAX_CALLS = CHECK_ATTEMPTS * len(PERSONA_FIELDS) * 2
 #: Cap on the persona's field (#3432 ask 2): it rides the Act III prompt, so an
 #: unbounded sentence would crowd the conclusion it is there to sharpen. Same
 #: order of magnitude as the interpretive question's cap (#1914).
@@ -113,33 +100,6 @@ which the thing could be guessed.
 each of at least five words, where it speaks of the thing.
 Answer with only a JSON object, one entry per number: {"things": [{"n": 1, "spoken": \
 "yes|no", "quotes": ["..."]}]}"""
-
-CONFIRM_PROMPT = """You get a passage of a document with one part marked by [[[ and \
-]]], and the name of a thing. A critic says the text leaves this thing out. Someone \
-answers by reading the marked part aloud. Must the critic give in?
-First write, in at most 25 words, what the marked part says about the thing: who does \
-or undergoes what. Then answer.
-- yes: the marked part speaks of this very thing, under any name (night nurses are \
-hospital staff), even if briefly or to deny it;
-- no: it speaks of its opposite, of a near subject, of the same people in another role, \
-of a case that did not happen, or of something from which the thing could only be \
-guessed.
-Answer with only a JSON object: {"says": "...", "answer": "yes|no"}"""
-
-# What Act III prints when — and only when — a thing was found in the document.
-SPOKEN_BLOCK_HEAD = (
-    "[CE DONT LE TEXTE PARLE — rangé par une persona parmi ce que la thèse "
-    "laisse de côté, retrouvé dans le document]"
-)
-SPOKEN_CONSIGNE = (
-    "- CE DONT LE TEXTE PARLE : le document entier a été relu, et chaque ligne\n"
-    "  de ce bloc donne le passage qui parle du sujet. N'écris JAMAIS d'un de\n"
-    "  ces sujets, sous aucune forme, que le texte, la thèse ou le locuteur\n"
-    "  l'ignore, le tait ou le laisse de côté. Tu peux n'en rien dire. Si tu\n"
-    "  t'en sers, pars de ce que le passage en dit ; que la thèse n'y réponde\n"
-    "  pas ne s'écrit que si les données ci-dessus l'établissent.\n"
-)
-_PERSONA_LABELS_FR = {HISTORIAN: "l'historien", STRATEGIST: "le stratège"}
 
 
 def cap_blind_spot(value: Any) -> str:
@@ -167,11 +127,11 @@ def parse_blind_spot_check_value(
     value = (raw or "").strip().lower()
     if not value or value == BLIND_SPOT_CHECK_OFF:
         return BLIND_SPOT_CHECK_OFF
-    if value == BLIND_SPOT_CHECK_CONFRONT:
-        return BLIND_SPOT_CHECK_CONFRONT
+    if value == BLIND_SPOT_CHECK_WITHDRAW:
+        return BLIND_SPOT_CHECK_WITHDRAW
     raise ValueError(
         f"{env_var}={value!r} is not a recognised arm "
-        f"(arms: {[BLIND_SPOT_CHECK_OFF, BLIND_SPOT_CHECK_CONFRONT]}) — "
+        f"(arms: {[BLIND_SPOT_CHECK_OFF, BLIND_SPOT_CHECK_WITHDRAW]}) — "
         "refusing to run an ambiguous arm of the paired draw"
     )
 
@@ -188,7 +148,7 @@ def blind_spot_check_state_value(arm: str) -> str:
 
 def blind_spot_check_armed(state: Any) -> bool:
     """Read the arm the setup recorded on the state, never an environment pin."""
-    return getattr(state, "blind_spot_check_armed", "") == BLIND_SPOT_CHECK_CONFRONT
+    return getattr(state, "blind_spot_check_armed", "") == BLIND_SPOT_CHECK_WITHDRAW
 
 
 # ---------------------------------------------------------------------------
@@ -210,8 +170,8 @@ class _Document:
     def span(self, quote: Any) -> Optional[Tuple[int, int]]:
         """Where the document holds ``quote``, by the citation rule's fold.
 
-        A quote with an elision gap is refused: the vote reads ONE marked
-        passage, and two fragments joined by a gap are not one.
+        A quote with an elision gap is refused: two fragments joined by a gap
+        are not one passage.
         """
         from argumentation_analysis.reporting.restitution.quote_fidelity import (
             citation_fragments,
@@ -225,13 +185,6 @@ class _Document:
             return None
         last = found + len(fragments[0]) - 1
         return self.offsets[found], self.offsets[last] + 1
-
-    def in_place(self, span: Tuple[int, int]) -> str:
-        """The passage marked inside its surroundings, for the votes."""
-        start, end = span
-        before = self.text[max(0, start - PLACE_RADIUS) : start]
-        after = self.text[end : end + PLACE_RADIUS]
-        return f"{before}[[[{self.text[start:end]}]]]{after}"
 
 
 def _object_text(reply: Any) -> str:
@@ -252,46 +205,22 @@ def _entries(payload: Any, key: str) -> Optional[List[Any]]:
     return value if isinstance(value, list) else None
 
 
-async def _confirmed(
-    thing: str, passage: str, ask: Callable[[str], Awaitable[Any]]
-) -> bool:
-    """True when every vote says the marked passage speaks of ``thing``."""
-    prompt = f"{CONFIRM_PROMPT}\n\nTHE THING\n{thing}\n\nPASSAGE\n<<<\n{passage}\n>>>"
-    replies = await asyncio.gather(*[ask(prompt) for _ in range(VOTES)])
-    return all(
-        isinstance(reply.payload, dict)
-        and str(reply.payload.get("answer", "")).strip().lower() == "yes"
-        for reply in replies
-    )
-
-
-async def _read_thing(
-    thing: str,
-    entry: Any,
-    document: _Document,
-    ask: Callable[[str], Awaitable[Any]],
-) -> Dict[str, Any]:
+def _read_thing(thing: str, entry: Any, document: _Document) -> Dict[str, Any]:
     """The record of one thing: the verdict, and the passage it rests on."""
     if not isinstance(entry, dict):
         return {"thing": thing, "verdict": UNREAD}
     quotes = entry.get("quotes")
     spoken = str(entry.get("spoken", "")).strip().lower() == "yes"
-    held: Optional[Tuple[int, int]] = None
     for quote in (quotes if spoken and isinstance(quotes, list) else [])[:MAX_QUOTES]:
         span = document.span(quote)
-        if span is None:
-            continue
-        held = held or span
-        if await _confirmed(thing, document.in_place(span), ask):
+        if span is not None:
             return {
                 "thing": thing,
                 "verdict": SPOKEN,
                 "quote": document.text[span[0] : span[1]],
                 "offset": span[0],
             }
-    if held is None:
-        return {"thing": thing, "verdict": LEFT_OUT}
-    return {"thing": thing, "verdict": UNCONFIRMED, "offset": held[0]}
+    return {"thing": thing, "verdict": LEFT_OUT}
 
 
 async def _check_field(
@@ -324,13 +253,10 @@ async def _check_field(
     if entries is None:
         return "parse_error", []
     by_number = {str(e.get("n")).strip(): e for e in entries if isinstance(e, dict)}
-    records = await asyncio.gather(
-        *[
-            _read_thing(thing, by_number.get(str(i)), document, ask)
-            for i, thing in enumerate(things, start=1)
-        ]
-    )
-    return "ok", list(records)
+    return "ok", [
+        _read_thing(thing, by_number.get(str(i)), document)
+        for i, thing in enumerate(things, start=1)
+    ]
 
 
 async def check_blind_spots(
@@ -367,15 +293,13 @@ async def check_blind_spots(
         return {"status": status, "things": things}
 
     source = _Document(document)
-    gate = asyncio.Semaphore(MAX_PARALLEL_CALLS)
     call = llm_callable
 
-    async def _gated(prompt: str) -> str:
-        async with gate:
-            return _object_text(await call(prompt))
+    async def _reply(prompt: str) -> str:
+        return _object_text(await call(prompt))
 
     async def _ask(prompt: str) -> Any:
-        return await request_json_reply(_gated, prompt, attempts=CHECK_ATTEMPTS)
+        return await request_json_reply(_reply, prompt, attempts=CHECK_ATTEMPTS)
 
     async def _one(persona: str, text: str) -> Tuple[str, List[Dict[str, Any]]]:
         try:
@@ -425,29 +349,13 @@ async def run_blind_spot_check(
 # ---------------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class BlindSpotView:
-    """The two personas' fields as Act III prints them.
+def blind_spots_for_act(state: Any) -> Dict[str, str]:
+    """persona -> its field, minus what the state's record found in the document.
 
-    ``fields`` holds the sentence as written when nothing was found, and the
-    things that remain when something was. ``spoken`` is ``(persona label,
-    thing, passage)``; empty, it adds nothing to the prompt.
+    The sentence as written when nothing was found, the things that remain when
+    something was. The record is read whatever the arm: it exists only when the
+    arm ran, and an act that ignored it would print the absence the run refuted.
     """
-
-    fields: Dict[str, str]
-    spoken: Tuple[Tuple[str, str, str], ...] = ()
-
-
-def blind_spots_for_act(state: Any) -> BlindSpotView:
-    """The fields of ``state``, minus what its record found in the document.
-
-    The record is read whatever the arm: it exists only when the arm ran, and
-    an act that ignored it would print the absence the run has refuted.
-    """
-    from argumentation_analysis.reporting.restitution.cited_units import (
-        truncate_at_boundary,
-    )
-
     fields = {
         persona: str(
             (getattr(state, key, None) or {}).get("blind_spot", "") or ""
@@ -457,43 +365,19 @@ def blind_spots_for_act(state: Any) -> BlindSpotView:
     record = getattr(state, "blind_spot_checks", None) or {}
     recorded = record.get("things") if isinstance(record, dict) else None
     things = [t for t in recorded or [] if isinstance(t, dict)]
-    spoken: List[Tuple[str, str, str]] = []
     for persona in PERSONA_FIELDS:
         mine = [t for t in things if t.get("persona") == persona]
-        found = [t for t in mine if t.get("verdict") == SPOKEN]
-        if not found:
-            continue
-        fields[persona] = " ; ".join(
-            str(t.get("thing", "")) for t in mine if t.get("verdict") != SPOKEN
-        )
-        for thing in found:
-            passage = truncate_at_boundary(
-                " ".join(str(thing.get("quote", "")).split()), PASSAGE_CAP
-            )
-            spoken.append(
-                (_PERSONA_LABELS_FR[persona], str(thing.get("thing", "")), passage)
-            )
-    return BlindSpotView(fields=fields, spoken=tuple(spoken))
-
-
-def spoken_block(spoken: Tuple[Tuple[str, str, str], ...]) -> str:
-    """The block of what the text does speak of; ``""`` when there is nothing."""
-    if not spoken:
-        return ""
-    lines = "\n".join(
-        f"  - {thing} (relevé par {label}) : le texte en parle — « {passage} »"
-        for label, thing, passage in spoken
-    )
-    return f"{SPOKEN_BLOCK_HEAD}\n{lines}\n\n"
+        left = [str(t.get("thing", "")) for t in mine if t.get("verdict") != SPOKEN]
+        if len(left) < len(mine):
+            fields[persona] = " ; ".join(left)
+    return fields
 
 
 __all__ = [
     "BLIND_SPOT_CAP",
-    "BLIND_SPOT_CHECK_CONFRONT",
+    "BLIND_SPOT_CHECK_WITHDRAW",
     "BLIND_SPOT_CHECK_ENV_VAR",
     "BLIND_SPOT_CHECK_OFF",
-    "BlindSpotView",
-    "SPOKEN_CONSIGNE",
     "blind_spot_check_armed",
     "blind_spot_check_from_env",
     "blind_spot_check_state_value",
@@ -502,5 +386,4 @@ __all__ = [
     "check_blind_spots",
     "parse_blind_spot_check_value",
     "run_blind_spot_check",
-    "spoken_block",
 ]
