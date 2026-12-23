@@ -74,7 +74,11 @@ def _dung_rejection_state(move_author):
     entry = {"producer": "llm_extract"}
     if move_author is not None:
         entry["move_author"] = move_author
-    state.argument_provenance = {"arg_1": entry}
+    state.raw_text = "Le locuteur la conteste."
+    state.argument_provenance = {
+        "arg_1": entry,
+        "arg_2": {"producer": "llm_extract", "source_quote": state.raw_text},
+    }
     return state
 
 

@@ -52,6 +52,8 @@ def _state(**fields: Any) -> SimpleNamespace:
         argument_quality_scores={},
         counter_arguments=[],
         dung_frameworks={},
+        raw_text="Synthetic attacking passage.",
+        argument_provenance={"arg_2": {"source_quote": "Synthetic attacking passage."}},
         fol_analysis_results=[],
         propositional_analysis_results=[],
         modal_analysis_results=[],

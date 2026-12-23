@@ -115,6 +115,12 @@ def _rich_state() -> SimpleNamespace:
                 ),
             }
         ],
+        raw_text="Une revendication défendue par un raisonnement causal étayé.",
+        argument_provenance={
+            "arg_2": {
+                "source_quote": "Une revendication défendue par un raisonnement causal étayé."
+            }
+        },
         dung_frameworks={
             "fw_1": {
                 # #1912: canonical writer shape — add_dung_framework always

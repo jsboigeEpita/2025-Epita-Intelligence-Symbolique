@@ -84,6 +84,8 @@ def _state(frameworks: dict, args: dict | None = None) -> SimpleNamespace:
                 "arg_11": "Thèse synthétique onze.",
             }
         ),
+        raw_text="Thèse synthétique onze.",
+        argument_provenance={"arg_11": {"source_quote": "Thèse synthétique onze."}},
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],

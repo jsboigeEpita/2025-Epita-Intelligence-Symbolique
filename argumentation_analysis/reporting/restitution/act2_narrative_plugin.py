@@ -104,6 +104,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     native_semantics_label,
     rejected_from_framework,
     select_primary_native,
+    sourced_rejection_attacks,
 )
 from .fr_accord import accord
 from .formal_derivation import (
@@ -395,6 +396,8 @@ class ArgEvidence:
     fallacies: List[FallacyEvidence] = field(default_factory=list)
     counter_args: List[CounterEvidence] = field(default_factory=list)
     dung_rejected: Optional[str] = None  # semantics label, if rejected
+    dung_attacker_quote: str = ""
+    dung_attacker_ref: str = ""
     # #2966 — l'unité était-elle dans l'échantillon soumis ? ``None`` = le run
     # n'a pas enregistré l'ensemble examiné (état d'avant le champ) : l'absence
     # de sophisme localisé n'est alors PAS un verdict, et rien ne peut être dit
@@ -671,6 +674,7 @@ class Act2Evidence:
 
     movements: List[MovementEvidence] = field(default_factory=list)
     formal_findings: List[FormalFinding] = field(default_factory=list)
+    dung_rejection_in_trace: bool = False
     quality_axis_available: bool = True
     # #3159 — the measured quality ranking and its base, computed by the
     # producer. R1107c's render promoted `arg_14` to « le mieux tenu de tout
@@ -1655,6 +1659,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         )
 
     dung_rejected = decode_native_dung(state).rejected_by_arg
+    dung_attacks = sourced_rejection_attacks(state)
+    dung_citable = citable_appendix_refs(state)
 
     # Assign each argument a movement key = primary fallacy family (sorted for
     # determinism) or, when no fallacy targets it, one of the two NON-VERDICT
@@ -1773,6 +1779,15 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 fallacies=fallacy_by_arg.get(arg_id, []),
                 counter_args=counter_by_arg.get(arg_id, []),
                 dung_rejected=dung_rejected.get(str(arg_id)),
+                dung_attacker_quote=truncate_at_boundary(
+                    dung_attacks.get(str(arg_id), ("", "", ""))[1], CITED_UNIT_TEXT_CAP
+                ),
+                dung_attacker_ref=(
+                    (appendix_ref(dung_attacks[str(arg_id)][2]) or "")
+                    if str(arg_id) in dung_attacks
+                    and appendix_ref(dung_attacks[str(arg_id)][2]) in dung_citable
+                    else ""
+                ),
                 fallacy_examined=(
                     None if fallacy_sample is None else str(arg_id) in fallacy_sample
                 ),
@@ -1842,6 +1857,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     return Act2Evidence(
         movements=ordered,
         formal_findings=formal_findings,
+        dung_rejection_in_trace=bool(_collect_dung_trace(state).rejected_args),
         lens_convergences=lens_convergences,
         lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
@@ -2685,14 +2701,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 lines.append(
                     f"      Contre-argument{_slot}{_provenance} : {ca.snippet}"
                 )
-            if a.dung_rejected:
-                # Track D #1280 — frame honestly: the Dung graph is built from
-                # the extracted arguments, so the verdict is a reorganisation of
-                # upstream extraction, not an external corroboration.
+            if a.dung_rejected and a.dung_attacker_quote:
                 lines.append(
-                    f"      Tenue formelle : le graphe de Dung bâti sur les "
-                    f"arguments extraits ne retient pas {a.arg_id} dans "
-                    f"l'extension acceptée (sémantique {a.dung_rejected})."
+                    f"      Graphe de Dung : le texte oppose à {a.arg_id} "
+                    f"ce passage : « {a.dung_attacker_quote} »."
+                    + (f" {a.dung_attacker_ref}" if a.dung_attacker_ref else "")
                 )
             for cov_line in a.coverage_lines:
                 # #3505 — the review's finding on the argument it was named
@@ -2841,11 +2854,19 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # the derivation material (or its honest absence); the consigne below
     # binds the conductor to weave testé → établi → conséquence.
     formal_block = "AUCUN verdict formel vérifié dans le state."
-    if evidence.formal_findings:
-        formal_block = "\n".join(
-            _formal_finding_line(f) for f in evidence.formal_findings
-        )
-    elif evidence.lens_coverage:
+    writer_findings = [
+        f
+        for f in evidence.formal_findings
+        if not (evidence.dung_rejection_in_trace and f.kind == "dung")
+    ]
+    writer_coverage = [
+        f
+        for f in evidence.lens_coverage
+        if not (evidence.dung_rejection_in_trace and f.kind == "dung")
+    ]
+    if writer_findings:
+        formal_block = "\n".join(_formal_finding_line(f) for f in writer_findings)
+    elif writer_coverage:
         # #3884 — every finding this state carried is a coverage: the act has
         # no finding to weave, and the honest sentence says so — without
         # denying the coverage below.
@@ -2863,7 +2884,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # a bracketed placeholder would pollute the ref namespace a conductor
     # stub — or a reader — scans).
     annex_ref_rule = ""
-    _formal_refs = appendix_refs_in(formal_block)
+    _formal_refs = appendix_refs_in(formal_block + "\n" + "\n".join(blocks))
     if _formal_refs:
         annex_ref_rule = (
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ancre TENUE "
@@ -3013,7 +3034,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # So the JARGON rule below keeps no exception: the prompt carries no
     # method name for the writer to print.
     lens_coverage_consigne = ""
-    if evidence.lens_coverage:
+    if writer_coverage:
         lens_coverage_consigne = (
             "- Le bloc COUVERTURE DES AXES dit ce qu'une lecture a examiné "
             "sans rien distinguer : relate-le comme une couverture, jamais "
@@ -3140,12 +3161,12 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # as what it is — a coverage. Empty when every finding discriminates: the
     # prompt is then byte-identical to the pre-#3884 one on that document.
     lens_coverage_block = ""
-    if evidence.lens_coverage:
+    if writer_coverage:
         lens_coverage_block = (
             "COUVERTURE DES AXES (ce qu'ont examiné les lectures qui ne "
             "distinguent rien — à dire comme une couverture, jamais comme un "
             "constat) :\n"
-            + "\n".join(_formal_finding_line(f) for f in evidence.lens_coverage)
+            + "\n".join(_formal_finding_line(f) for f in writer_coverage)
             + "\n\n"
         )
 

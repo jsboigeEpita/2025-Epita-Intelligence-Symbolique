@@ -116,6 +116,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     is_native_dung_framework,
     native_semantics_label,
     select_primary_native,
+    sourced_rejection_attacks,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -1214,28 +1215,20 @@ def _collect_weak_points(
                 ),
             )
         )
+    sourced_attacks = sourced_rejection_attacks(state) if state is not None else {}
     for arg_id, semantics in dung_rejected.items():
-        # #3394 cycle 2 — the annex ref rides the point ONLY when the annex
-        # will print it (citable_appendix_refs, the appendix's own
-        # derivation); otherwise the point states its result in place. And
-        # when this rejection's semantics is not the one Act II's primary
-        # verdict spoke under, the line SAYS the two readings — the cycle-2
-        # census measured the same proposition sent to Annexe Dung[preferred]
-        # in Act II and Annexe Dung[multi] in Act III with the difference
-        # never said.
-        _ref = appendix_ref(semantics)
-        if _ref and (citable_refs is None or _ref in citable_refs):
-            _detail = f"{_ref} — {REJECTED_MEANS}"
-        else:
-            _detail = (
-                f"{REJECTED_MEANS} — conséquence énoncée en place "
-                f"(aucune annexe imprimée pour la sémantique {semantics})"
-            )
-        if primary_semantics and semantics != primary_semantics:
-            _detail += (
-                " — le verdict principal (Acte II) est énoncé sous la "
-                f"sémantique {primary_semantics}"
-            )
+        if str(arg_id) not in sourced_attacks:
+            continue
+        # Only a recorded, locatable attacking passage licenses the writer line.
+        _attacker_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][1], CITED_UNIT_TEXT_CAP
+        )
+        _ref = appendix_ref(sourced_attacks[str(arg_id)][2])
+        _ref_note = (
+            f" — {_ref}"
+            if _ref and (citable_refs is None or _ref in citable_refs)
+            else ""
+        )
         points.append(
             StructuringWeakPoint(
                 source="dung",
@@ -1245,20 +1238,11 @@ def _collect_weak_points(
                 # support of the analysed text. The shared qualifier reads the
                 # raw provenance; an unstated author changes nothing.
                 label=(
-                    f"argument rejeté par le cadre de Dung (sémantique {semantics})"
-                    + (
-                        reported_position_qualifier(state, str(arg_id))
-                        if state is not None
-                        else ""
-                    )
+                    "le texte oppose ce passage"
+                    + reported_position_qualifier(state, str(arg_id))
                 ),
                 target_arg_id=str(arg_id),
-                # #1908: the accepted/rejected meaning is shared with Act II —
-                # one helper (dung_reader), so the acts cannot diverge.
-                # #1914 résidu b: the same graph finding bears the same stable
-                # ref in both acts — the rejection's proof is the machinery
-                # the annexe folds under that ref.
-                detail=_detail,
+                detail=f"à « {_attacker_quote} » (graphe de Dung){_ref_note}",
             )
         )
     if pl_inc:

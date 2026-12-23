@@ -383,13 +383,18 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     # --- decisif: the Dung graph excludes an argument ------------------------
     # Lazy import (same pattern as global_projection): plugins import
     # restitution modules, so package-init order must not become load-bearing.
-    from .native_dung import decode_native_dung
+    from .native_dung import decode_native_dung, sourced_rejection_attacks
+    from .cited_units import truncate_at_boundary
 
+    sourced_attacks = sourced_rejection_attacks(state)
     for arg_id, label in sorted(decode_native_dung(state).rejected_by_arg.items()):
+        attack = sourced_attacks.get(arg_id)
+        if not attack:
+            continue
+        quote = truncate_at_boundary(attack[1], 120)
         _add(
             ROLE_DECISIF,
-            f"Le graphe de Dung ({label}) bâti sur les arguments extraits ne "
-            f"retient pas {arg_id} dans l'extension acceptée.",
+            f"Le graphe de Dung oppose à {arg_id} le passage « {quote} ».",
             (arg_id, f"Dung {label}"),
         )
 
