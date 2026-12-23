@@ -17,6 +17,11 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         ("off", "on"),
         "name the central claims the flagged passages state (#4079)",
     ),
+    "act2_units": (
+        ("all", "found"),
+        "leave out of Act II's prompt the never-examined units nothing was "
+        "recorded on (#4117)",
+    ),
     "blind_spot_check": (
         ("off", "withdraw"),
         "withdraw from the personas' blind spots what the whole document speaks "

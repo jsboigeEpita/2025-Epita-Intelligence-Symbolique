@@ -178,6 +178,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     # #4079 — the central-claim fallacy arm, recorded by the pipeline resolver
     # at setup and restored by the replay like the two arms above.
     "carrying_fallacies_armed",
+    # #4117 — which units Act II's prompt lists, resolved at pipeline setup.
+    "act2_units_armed",
     # #4081 — the budgeted sites' central-claims arm, resolved at pipeline
     # setup like the arms above: the replay restores the record's value, so
     # an armed seat cannot silently steer the tag it measures.

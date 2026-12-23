@@ -189,6 +189,26 @@ def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
     return carrying_fallacies_from_env()
 
 
+def _resolve_act2_units(context: Optional[Dict[str, Any]]) -> str:
+    """Which units Act II's prompt lists on this run (#4117).
+
+    Same convention as ``_resolve_carrying_fallacies``: an explicit
+    ``context["act2_units"]`` wins, otherwise the environment is read, and an
+    unknown value raises here, at setup. The arm rides the state as
+    ``act2_units_armed``, where Act II's evidence builder reads it.
+    """
+    from argumentation_analysis.reporting.restitution.act2_units import (
+        act2_units_from_env,
+        parse_act2_units_value,
+    )
+
+    if context:
+        raw = context.get("act2_units")
+        if raw is not None:
+            return parse_act2_units_value(str(raw))
+    return act2_units_from_env()
+
+
 def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
     """The budgeted sites' central-claims priority this run runs (#4081).
 
@@ -619,6 +639,18 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the carrying-fallacies arm on the state: %s", e
             )
+
+    # #4117 — which units Act II's prompt lists, resolved once here.
+    from argumentation_analysis.reporting.restitution.act2_units import (
+        act2_units_state_value,
+    )
+
+    act2_units = _resolve_act2_units(context)
+    if state is not None:
+        try:
+            state.act2_units_armed = act2_units_state_value(act2_units)
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the Act II units arm on the state: %s", e)
 
     # #4081 — the budgeted sites' central-claims arm, resolved once here.
     # A run may not arm this AND the formal lenses' priority: the two write

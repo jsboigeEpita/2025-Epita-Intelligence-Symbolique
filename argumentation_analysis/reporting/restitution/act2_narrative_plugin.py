@@ -91,6 +91,7 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     resolve_convergences,
     split_coverage_findings,
 )
+from .act2_units import carries_a_finding, only_units_with_findings  # #4117
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
     carrying_fallacies_block,
@@ -816,6 +817,9 @@ class Act2Evidence:
     # #4079 — the flagged passages that state a central claim. ``None`` under
     # the default arm, so every line and block stays byte-identical to main.
     carrying_fallacies: Optional[CarryingFallacyReading] = None
+    # #4117 — leave out the never-examined units nothing was recorded on.
+    # ``False`` is the control: every unit is listed, byte-identical to main.
+    only_units_with_findings: bool = False
 
 
 @dataclass
@@ -1891,6 +1895,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # sentences themselves, bounded, never re-worded.
         document_declarations=document_declarations_note(state),
         carrying_fallacies=carrying_fallacies_for_act(state),
+        only_units_with_findings=only_units_with_findings(state),
     )
 
 
@@ -2527,8 +2532,19 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # --- movement data blocks (truncated, opaque) ---
     blocks: List[str] = []
     unexamined_total = 0
+    # #4117 — under the ``found`` arm: the never-examined units left out, and
+    # whether an out-of-sample quality line was (the scope is then said once).
+    unlisted_total = 0
+    quality_scope_unsaid = False
     for mvt in evidence.movements:
         is_soutiens = mvt.theme == _SOUTIENS_THEME
+        listed = mvt.arguments
+        if evidence.only_units_with_findings and mvt.theme == _NON_EXAMINE_THEME:
+            listed = [a for a in mvt.arguments if carries_a_finding(a)]
+            unlisted_total += len(mvt.arguments) - len(listed)
+            if not listed:
+                unexamined_total += len(mvt.arguments)
+                continue
         if is_soutiens:
             # #2966 — vrai seulement depuis que ce mouvement ne contient que
             # des unités EXAMINÉES : la phrase était fausse pour les 84 unités
@@ -2580,7 +2596,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 else:
                     count_line += "."
                 lines.append(count_line)
-        for a in mvt.arguments:
+        for a in listed:
             # #3590 — une unité que le document déclare non établie rend la
             # déclaration, jamais la paraphrase déterminée.
             if a.indeterminate:
@@ -2631,6 +2647,12 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                         "l'argument."
                     )
                     lines.append(observation)
+            elif (
+                evidence.only_units_with_findings
+                and evidence.quality_axis_available
+                and a.quality_examined is False
+            ):
+                quality_scope_unsaid = True
             else:
                 lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
             claim_note = (
@@ -2964,6 +2986,13 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         else "L'axe qualité est INDISPONIBLE sur ce run : note-le honnêtement, "
         "ne fabrique jamais de profil de vertus."
     )
+    if quality_scope_unsaid or (unlisted_total and evidence.quality_axis_available):
+        # #4117 — the run's quality scope, said once instead of on every unit.
+        quality_note += (
+            f" Cet axe a été mesuré sur {evidence.quality_sample_size} des "
+            f"{accord(evidence.args_total, 'unité extraite', 'unités extraites')} ; "
+            "une unité sans profil n'a pas été mesurée."
+        )
     if evidence.quality_ranking:
         # #3159 — the ranking and its base travel with the note, so the writer
         # never has to derive « le mieux tenu » from a vote verdict.
@@ -3129,6 +3158,21 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 "tenue démontrée. Nomme ce fait, ne le présente pas comme un "
                 "résultat d'analyse.\n\n"
             )
+            if unlisted_total:
+                # #4117 — one line stands for the units left out. The report's
+                # coverage section states the figure to the reader.
+                n_ont = (
+                    "n'a pas été soumise"
+                    if unexamined_total == 1
+                    else "n'ont pas été soumises"
+                )
+                coverage_note = (
+                    f"COUVERTURE — {accord(unexamined_total, 'unité', 'unités')} "
+                    f"sur {evidence.args_total} {n_ont} à la détection de "
+                    "sophismes sur ce run. Une absence d'examen n'est jamais une "
+                    "tenue démontrée. Unités non listées ici, faute de constat : "
+                    f"{unlisted_total}.\n\n"
+                )
         else:
             coverage_note = (
                 "COUVERTURE — l'ensemble des unités soumises à la détection de "

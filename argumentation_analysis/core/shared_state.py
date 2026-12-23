@@ -1654,6 +1654,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # and read here by the act evidence builders, never from the environment.
         # ``""`` is the control, as for the arms above.
         self.carrying_fallacies_armed: str = ""
+        # #4117 — the arm that leaves out of Act II's prompt the units nothing
+        # was recorded on. Resolved once at pipeline setup; ``""`` is the control.
+        self.act2_units_armed: str = ""
         # #4081 — the budgeted sites' central-claims priority THIS run ran
         # (``""`` = today's stratified selection, byte-identical). Resolved
         # once at pipeline setup (``_resolve_budget_priority``,
@@ -3558,6 +3561,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"carrying_fallacies_armed": self.carrying_fallacies_armed}
                         if self.carrying_fallacies_armed
+                        else {}
+                    ),
+                    # #4117 — same rule: named only when the run was set to it.
+                    **(
+                        {"act2_units_armed": self.act2_units_armed}
+                        if self.act2_units_armed
                         else {}
                     ),
                     # #4081 — same rule as the two arms above: named only when
