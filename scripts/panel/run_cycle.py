@@ -1084,6 +1084,8 @@ def pipeline_identity(
         | {
             "OPENAI_CHAT_MODEL_ID",
             "OPENROUTER_CHAT_MODEL_ID",
+            "ANTHROPIC_CHAT_MODEL_ID",
+            "LLM_FORCE_SAMPLING_PARAMS",
         }
     )
     return {
@@ -1093,6 +1095,9 @@ def pipeline_identity(
         "openrouter_enabled": bool(
             environment.get("OPENROUTER_BASE_URL")
             and environment.get("OPENROUTER_API_KEY")
+        ),
+        "anthropic_key_present": bool(
+            (environment.get("ANTHROPIC_API_KEY") or "").strip()
         ),
     }
 
@@ -1112,7 +1117,12 @@ def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> Lis
     """Name changed fields without ever returning their values."""
     differences = [
         name
-        for name in ("head", "panel_sha256", "openrouter_enabled")
+        for name in (
+            "head",
+            "panel_sha256",
+            "openrouter_enabled",
+            "anthropic_key_present",
+        )
         if name not in before or name not in after or before[name] != after[name]
     ]
     left, right = before.get("settings"), after.get("settings")

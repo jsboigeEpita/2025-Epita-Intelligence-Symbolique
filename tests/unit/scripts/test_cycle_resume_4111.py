@@ -119,6 +119,27 @@ def test_identity_captures_switches_without_copying_credentials(tmp_path):
         pipeline_identity(panel, "head-a", {"ARGUMENTATION_UNCLASSIFIED": "x"})
 
 
+def test_identity_detects_named_route_and_sampling_override(tmp_path):
+    panel = tmp_path / "panel.txt"
+    panel.write_text("doc_a\n", encoding="utf-8")
+    first = pipeline_identity(panel, "head-a", {})
+    changed = pipeline_identity(
+        panel,
+        "head-a",
+        {
+            "ANTHROPIC_CHAT_MODEL_ID": "test-model",
+            "ANTHROPIC_API_KEY": "synthetic-private-key",
+            "LLM_FORCE_SAMPLING_PARAMS": "1",
+        },
+    )
+    assert identity_changes(first, changed) == [
+        "anthropic_key_present",
+        "ANTHROPIC_CHAT_MODEL_ID",
+        "LLM_FORCE_SAMPLING_PARAMS",
+    ]
+    assert "synthetic-private-key" not in json.dumps(changed)
+
+
 def test_identity_rejects_missing_fields_even_when_current_value_is_none(tmp_path):
     panel = tmp_path / "panel.txt"
     panel.write_text("doc_a\n", encoding="utf-8")
