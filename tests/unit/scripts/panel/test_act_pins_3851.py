@@ -625,12 +625,11 @@ class TestTheComparedCycleIsRefusedBeforeItSpends:
 
 
 class TestTheDeclarationIsThisInvocationsWord:
-    def test_a_stale_recorded_declaration_does_not_refuse_a_run_that_agrees(
+    def test_existing_pipeline_record_refuses_a_second_launch(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """An earlier invocation declared a change; the pin was then put
-        back and the pipeline is run again without a flag. The pins agree:
-        the stale declaration must not refuse it as naming no change."""
+        """Slice 1 refuses relaunch even if pins agree; slice 2 must restore
+        resume without treating a stale declaration as a new declaration."""
         cfg = _config(tmp_path)
         _replay_tag(
             tmp_path / "results" / "panel_cycles" / "c22a", {THINKING: "disabled"}
@@ -644,10 +643,8 @@ class TestTheDeclarationIsThisInvocationsWord:
             act_pins, "env_pins", lambda env=None: _pins(**{THINKING: "disabled"})
         )
 
-        summary = _run(cfg)
-
-        assert "pipeline" in summary["_calls"]
-        assert summary["act_pins"]["declared"] == []
+        with pytest.raises(ValueError, match="pipeline already started"):
+            _run(cfg)
 
     def test_a_resumed_stage_reads_the_recorded_declaration(
         self, tmp_path: Path
