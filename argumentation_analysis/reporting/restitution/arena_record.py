@@ -23,16 +23,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
-# #3989 — the arena's place, confronted with the document. The confrontation
-# is a read of the state, not of the arena's producer: the acts state the
-# place the document itself names.
-from argumentation_analysis.agents.core.context.arena_place import (
-    ArenaPlaceCheck,
-    apply_place_check,
-    confront_state_places,
-)
+if TYPE_CHECKING:
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
 
 # Provenance classes. The labels the prompts render come from these, so the two
 # acts cannot drift into two contracts.
@@ -184,6 +178,13 @@ def build_arena_record(state: Any) -> ArenaRecord:
             # before it is stated: a place the document does not contain is
             # replaced by the one the document states. The record carries the
             # check, so the line below can say which place it is speaking of.
+            # Defer the agents package import until this module is initialized;
+            # synthesis also imports this record during agents.core startup.
+            from argumentation_analysis.agents.core.context.arena_place import (
+                apply_place_check,
+                confront_state_places,
+            )
+
             check = confront_state_places(state)
             return ArenaRecord(
                 value=_cap(apply_place_check(value, check)),
