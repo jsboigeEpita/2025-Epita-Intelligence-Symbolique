@@ -98,6 +98,23 @@ async def test_a_thing_the_document_speaks_of_is_found_with_its_passage() -> Non
     assert len(model.prompts) == 2, "one split, one search: nothing else is paid"
 
 
+async def test_the_search_reads_the_document_to_its_last_word() -> None:
+    """A thing said only at the end of a long document is not an absence.
+
+    The unbounded interpolation this module registers in the prompt census
+    (#2908) rests on this: any reading window would cut the last sentence off.
+    """
+    long_document = "The council talked about the budget again. " * 6000 + DOCUMENT
+    model = Model()
+
+    record = await _check(model, document=long_document)
+
+    assert len(long_document) > 250_000
+    assert model.kind(bsc.FIND_PROMPT)[0].count(long_document) == 1
+    assert _verdicts(record)[FERRYMEN] == bsc.SPOKEN
+    assert record["things"][0]["offset"] > 250_000
+
+
 @pytest.mark.parametrize(
     "quote",
     [
