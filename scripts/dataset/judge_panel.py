@@ -3819,6 +3819,28 @@ def zeroshot_input_record(
     }
 
 
+#: Waits between two tries when Windows refuses to replace a file another
+#: process holds open for a moment (an indexer, an antivirus, a reader).
+_REPLACE_WAITS_S = (0.05, 0.2, 0.5, 1.0, 2.0)
+
+
+def _replace_when_free(temporary: str, path: Path) -> None:
+    """``os.replace``, tried again while the destination is held open.
+
+    One refusal used to end a judge pass that had already read half the panel.
+    The last refusal is raised, and the temporary file does not stay behind.
+    """
+    for wait in (*_REPLACE_WAITS_S, None):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            if wait is None:
+                Path(temporary).unlink(missing_ok=True)
+                raise
+            time.sleep(wait)
+
+
 def _atomic_text(path: Path, text: str) -> None:
     """Publish a complete file with an atomic same-directory replacement."""
     with tempfile.NamedTemporaryFile(
@@ -3830,7 +3852,7 @@ def _atomic_text(path: Path, text: str) -> None:
     ) as handle:
         handle.write(text)
         temporary = handle.name
-    os.replace(temporary, path)
+    _replace_when_free(temporary, path)
 
 
 def _attempt_journal_fingerprint(path: Path) -> Dict[str, Any]:

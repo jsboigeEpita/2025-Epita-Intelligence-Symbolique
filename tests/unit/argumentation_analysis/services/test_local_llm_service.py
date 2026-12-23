@@ -173,3 +173,42 @@ class TestLocalLLMServiceAPI:
         repr_str = repr(service)
         assert "LocalLLMService" in repr_str
         assert "5001" in repr_str
+
+
+class TestOneDefaultLimit:
+    """The three callers of the self-hosted engine wait the same time. Two of
+    them used to give up after 60 s while the engine still served the request."""
+
+    def test_the_three_callers_share_the_limit(self, monkeypatch):
+        from argumentation_analysis.adapters.french_fallacy_adapter import (
+            SelfHostedLLMFallacyDetector,
+        )
+        from argumentation_analysis.orchestration.invoke_callables import (
+            _local_llm_timeout_s,
+        )
+        from argumentation_analysis.services.local_llm_service import LocalLLMService
+
+        monkeypatch.delenv("SELF_HOSTED_LLM_TIMEOUT", raising=False)
+
+        assert (
+            LocalLLMService().timeout
+            == SelfHostedLLMFallacyDetector()._timeout
+            == _local_llm_timeout_s()
+            == 300.0
+        )
+
+    async def test_a_silent_timeout_is_named_with_its_limit(self):
+        """``str(httpx.ReadTimeout(""))`` is empty: the record said nothing."""
+        from argumentation_analysis.adapters.french_fallacy_adapter import (
+            SelfHostedLLMFallacyDetector,
+        )
+
+        detector = SelfHostedLLMFallacyDetector(
+            endpoint="http://local-stub.test/v1", model="stub-model"
+        )
+        with patch("httpx.AsyncClient", MagicMock(side_effect=httpx.ReadTimeout(""))):
+            found = await detector.detect_async("Un texte assez long pour être lu.")
+
+        assert found == []
+        assert detector.last_degraded is True
+        assert detector.last_error == "ReadTimeout after 300 s"

@@ -1099,6 +1099,40 @@ async def test_a_failed_act_is_filed_as_a_degraded_arm(
     assert assembled.row["ok"] is True
 
 
+async def test_an_act_the_writer_refused_is_filed_as_empty(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """The phase completed and paid its calls, and the act is empty: the writer
+    refused it twice. The row used to carry no code at all."""
+    runtime, harness = rig
+    harness.providers["act3_conclusion"].payload = {
+        "act3_conclusion": "",
+        "status": "completed",
+        "degraded": True,
+        "degraded_reasons": {"act3.refusal": 1},
+    }
+    cycle = build_cycle(tmp_path)
+    state, signature = _record(cycle, DOCS[0]), _record(cycle, DOCS[0], "signature")
+
+    replayed = await live.run_acts(DOCS[0], state, signature, runtime)
+    assembled = live.assemble(
+        replayed,
+        signature,
+        runtime,
+        live=True,
+        facts=live.Facts.of(signature),
+        source_cycle="c1",
+        source_head=None,
+    )
+
+    row = assembled.row["acts"]["act3_conclusion"]
+    assert row["status"] == "completed" and row["calls"] == 1
+    assert row["codes"] == [live.CODE_PHASE_FAILED]
+    filed = assembled.state["restitution_acts_degraded"]["act3_conclusion"]
+    assert filed[live.CODE_PHASE_FAILED] == "no_act"
+    assert assembled.row["acts"]["act1_framing"]["codes"] == []
+
+
 async def test_a_degraded_arm_is_what_the_judges_own_rule_refuses(
     tmp_path: Path, rig: tuple
 ) -> None:
@@ -1243,6 +1277,33 @@ def test_the_run_writes_a_tag_the_judges_stage_reads(
     assert unharvested(cfg, list(DOCS)) == []
     assert report["self_check"]["problems"] == []
     assert report["self_check"]["guard"]["would_refuse"] is False
+
+
+def test_the_report_counts_an_act_the_writer_refused(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """The count read zero on a run whose third act was missing on one document."""
+    runtime, harness = rig
+    harness.providers["act3_conclusion"].payload = {
+        "act3_conclusion": "",
+        "status": "completed",
+        "degraded": True,
+        "degraded_reasons": {"act3.refusal": 1},
+    }
+    cycle = build_cycle(tmp_path)
+
+    report = live.run(
+        cycle,
+        tmp_path / "panel_cycles" / "tag1",
+        list(DOCS),
+        ["--acts", "live"],
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+    )
+
+    assert sorted(report["counts"]["acts_degraded"]) == sorted(DOCS)
+    assert report["counts"]["acts_live"] == len(DOCS) * (len(c.ACTS) - 1)
 
 
 def test_variant_is_stamped_in_report_pipeline_and_live_signatures(
