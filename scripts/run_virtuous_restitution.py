@@ -172,7 +172,6 @@ async def run_one(opaque_id: str, idx: int, timeout: int) -> dict:
                 "is_virtuous": vm.is_virtuous,
                 "fallacy_count": vm.fallacy_count,
                 "quality_virtues_present": vm.quality_virtues_present,
-                "formal_holds": vm.formal_holds,
                 "reasoning": _redact(vm.reasoning),
             }
         except Exception as exc:

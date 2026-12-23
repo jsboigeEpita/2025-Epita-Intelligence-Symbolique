@@ -19,6 +19,12 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger("LocalLLMService")
 
+#: How long one request to the self-hosted engine may take, in seconds. The one
+#: default of every caller. The engine serves several machines from one queue, so
+#: a request can wait before it is read: a caller that gives up early leaves it
+#: running there and gets nothing for it.
+DEFAULT_LOCAL_LLM_TIMEOUT_S = 300.0
+
 
 def describe_exception(exc: BaseException, timeout: Optional[float] = None) -> str:
     """One honest line for an exception whose ``str()`` may be empty (#3124).
@@ -65,7 +71,7 @@ class LocalLLMService:
         endpoint: str = "http://localhost:5001/v1",
         model: Optional[str] = None,
         api_key: str = "not-needed",
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_LOCAL_LLM_TIMEOUT_S,
     ):
         self.endpoint = endpoint.rstrip("/")
         self.model = model

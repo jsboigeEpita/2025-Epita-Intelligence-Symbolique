@@ -87,6 +87,9 @@ from argumentation_analysis.core.endpoint_compat import (
     sampling_kwargs,
 )
 from argumentation_analysis.services.llm_cache import LLMCacheMiss
+from argumentation_analysis.services.local_llm_service import (
+    DEFAULT_LOCAL_LLM_TIMEOUT_S,
+)
 from argumentation_analysis.orchestration.fol_cause import (
     classify_inconsistency,
     classify_pl_inconsistency,
@@ -5489,19 +5492,18 @@ async def _invoke_camembert_fallacy(
 
 _LOCAL_LLM_UNIT_BUDGET = 12
 _LOCAL_LLM_WINDOW_CHARS = 12000
-_DEFAULT_LOCAL_LLM_TIMEOUT_S = 60.0
 
 
 def _local_llm_timeout_s() -> float:
     """``SELF_HOSTED_LLM_TIMEOUT`` decides the per-request budget (#3124).
 
-    Default 60.0 keeps the pre-#3124 behavior where nothing is declared. A
+    ``DEFAULT_LOCAL_LLM_TIMEOUT_S`` applies where nothing is declared. A
     declared value that is not a positive number is a configuration error:
     logged, and the default applies — the phase never crashes on its config.
     """
     raw = os.environ.get("SELF_HOSTED_LLM_TIMEOUT", "")
     if not raw:
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     try:
         value = float(raw)
     except ValueError:
@@ -5510,9 +5512,9 @@ def _local_llm_timeout_s() -> float:
         logger.warning(
             "SELF_HOSTED_LLM_TIMEOUT=%r is not a positive number — using %.1f s",
             raw,
-            _DEFAULT_LOCAL_LLM_TIMEOUT_S,
+            DEFAULT_LOCAL_LLM_TIMEOUT_S,
         )
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     return value
 
 
@@ -16957,6 +16959,18 @@ async def _invoke_narrative_synthesis(
     }
 
 
+def _opening_asker() -> Optional[Callable[[str], Awaitable[str]]]:
+    """The caller of the question on an act's openings (#4090)."""
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        CHECK_MAX_TOKENS,
+    )
+
+    ask, _reason = _build_persona_callable(
+        "opening_check", max_completion_tokens=CHECK_MAX_TOKENS
+    )
+    return ask
+
+
 async def _invoke_act2_narrative(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -16972,6 +16986,9 @@ async def _invoke_act2_narrative(
     generator returns ``status="unavailable"`` fail-loud — the renderer reports
     the gap honestly (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
         build_act2_narrative,
@@ -17099,7 +17116,9 @@ async def _invoke_act2_narrative(
         )
 
     return {
-        "act2_narrative": result.narrative,
+        "act2_narrative": await checked_act(
+            state, "act2_narrative", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -17911,6 +17930,9 @@ async def _invoke_act1_framing(
     callable from a kernel + default service. Absent service → fail-loud
     unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
         build_act1_framing,
@@ -18018,7 +18040,9 @@ async def _invoke_act1_framing(
         )
 
     return {
-        "act1_framing": result.narrative,
+        "act1_framing": await checked_act(
+            state, "act1_framing", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -18048,6 +18072,9 @@ async def _invoke_act3_conclusion(
     resolved into an async callable from a kernel + default service (FB-32
     idiom). Absent service → fail-loud unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
         build_act3_conclusion,
@@ -18174,7 +18201,9 @@ async def _invoke_act3_conclusion(
         )
 
     return {
-        "act3_conclusion": result.narrative,
+        "act3_conclusion": await checked_act(
+            state, "act3_conclusion", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
