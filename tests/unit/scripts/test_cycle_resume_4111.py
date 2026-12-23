@@ -9,6 +9,8 @@ import pytest
 from scripts.panel.run_cycle import (
     finished_signature,
     harvest_finished,
+    identity_changes,
+    pipeline_environment,
     pipeline_identity,
     pipeline_problem,
 )
@@ -78,11 +80,25 @@ def test_identity_captures_switches_without_copying_credentials(tmp_path):
     assert "synthetic-private-key" not in json.dumps(identity)
     assert pipeline_identity(panel, "head-b", env) != identity
     changed = dict(env, ARGUMENTATION_UNIT_CUT="sentences")
-    assert pipeline_identity(panel, "head-a", changed) != identity
+    assert identity_changes(identity, pipeline_identity(panel, "head-a", changed)) == [
+        "ARGUMENTATION_UNIT_CUT"
+    ]
     panel.write_text("doc_b\n", encoding="utf-8")
     assert pipeline_identity(panel, "head-a", env) != identity
     with pytest.raises(ValueError, match="ARGUMENTATION_UNCLASSIFIED"):
         pipeline_identity(panel, "head-a", {"ARGUMENTATION_UNCLASSIFIED": "x"})
+
+
+def test_environment_prefers_exported_setting_over_dotenv(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(
+        'ARGUMENTATION_UNIT_CUT=blocks\nOPENAI_CHAT_MODEL_ID="file-model"\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ARGUMENTATION_UNIT_CUT", "sentences")
+    monkeypatch.delenv("OPENAI_CHAT_MODEL_ID", raising=False)
+    environment = pipeline_environment(tmp_path)
+    assert environment["ARGUMENTATION_UNIT_CUT"] == "sentences"
+    assert environment["OPENAI_CHAT_MODEL_ID"] == "file-model"
 
 
 def test_aggregated_record_rejects_mixed_heads():

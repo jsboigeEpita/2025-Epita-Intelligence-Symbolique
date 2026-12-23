@@ -1073,6 +1073,35 @@ def pipeline_identity(
     }
 
 
+def pipeline_environment(repo_root: Path) -> Dict[str, str]:
+    """Resolve the child's dotenv and exported environment with shell precedence."""
+    from dotenv import dotenv_values
+
+    dotenv_path = repo_root / ".env"
+    values = dotenv_values(dotenv_path) if dotenv_path.is_file() else {}
+    result = {key: value for key, value in values.items() if value is not None}
+    result.update(os.environ)
+    return result
+
+
+def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> List[str]:
+    """Name changed fields without ever returning their values."""
+    differences = [
+        name
+        for name in ("head", "panel_sha256", "openrouter_enabled")
+        if before.get(name) != after.get(name)
+    ]
+    left, right = before.get("settings"), after.get("settings")
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return differences + ["settings missing"]
+    differences.extend(
+        name
+        for name in sorted(left.keys() | right.keys())
+        if left.get(name) != right.get(name)
+    )
+    return differences
+
+
 def seat_environment() -> Dict[str, str]:
     """The environment the pipeline's acts will run in, pin by pin.
 
