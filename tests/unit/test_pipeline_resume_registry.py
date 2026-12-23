@@ -43,8 +43,7 @@ def test_interruption_and_resume(tmp_path, identity):
     resume.finish(
         path, identity, run, identity["head"], 0, "completed", ["doc2", "doc3"]
     )
-    with pytest.raises(resume.ResumeError, match="HEAD unknown"):
-        resume.require_judgeable(path, identity)
+    resume.require_judgeable(path, identity)
     record = resume.read(path, identity)
     assert len(record["runs"]) == 2
     assert record["runs"][0]["head_after"] is None

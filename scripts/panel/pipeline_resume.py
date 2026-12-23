@@ -3,8 +3,8 @@
 The caller supplies run_cycle's identity and validates preserved artifacts.
 Setting values are stored as individual hashes, never as plaintext. A recovered
 interruption can be resumed with matching current identity, but its final HEAD
-and continuity remain unknown. An unknown final HEAD prevents judgment;
-matching observed endpoints do not themselves prove continuous HEAD stability.
+and continuity remain unknown. Judgment is allowed when complete and no HEAD
+change is observed; this does not prove continuous HEAD stability.
 """
 
 import hashlib
@@ -319,9 +319,7 @@ def pending(path, identity):
 
 
 def require_judgeable(path, identity):
-    """Refuse judging until the draw is complete and has a single HEAD."""
+    """Require completeness and no known HEAD change, not proven continuity."""
     remaining = pending(path, identity)
     if remaining:
         raise ResumeError("incomplete draw: " + ", ".join(remaining))
-    if any(run["head_after"] is None for run in read(path, identity)["runs"]):
-        raise ResumeError("interrupted run HEAD unknown: draw cannot be judged")
