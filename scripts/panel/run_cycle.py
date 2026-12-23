@@ -1033,8 +1033,6 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
-    if record.get("memory_stop"):
-        return f"pipeline memory stop: {record['memory_stop']}"
     runs = record.get("runs")
     if runs is not None:
         if not isinstance(runs, list) or not runs:
@@ -1048,7 +1046,13 @@ def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
         ):
             return "HEAD changed between or during pipeline runs"
     rc, harvested = record.get("rc"), record.get("harvest") or {}
-    if rc != 0:
+    if record.get("memory_stop") and (
+        not isinstance(harvested, dict)
+        or any(harvested.get(key) != 0 for key in ("missing", "stale"))
+        or not harvested.get("copied")
+    ):
+        return f"pipeline memory stop: {record['memory_stop']}; harvest incomplete"
+    if rc != 0 and not record.get("memory_stop"):
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
     before, after = str(record.get("head")), str(record.get("head_after"))
     if before != after:
@@ -1082,6 +1086,7 @@ _PIPELINE_ARM_SWITCHES = frozenset(
         "ARGUMENTATION_BUDGET_PRIORITY",
         "ARGUMENTATION_CARRYING_FALLACIES",
         "ARGUMENTATION_FORMAL_PRIORITY",
+        "ARGUMENTATION_OPENING_CHECK",
         "ARGUMENTATION_RESTS_ON",
         "ARGUMENTATION_SKIP_PHASES",
         "ARGUMENTATION_UNIT_CUT",
@@ -2039,9 +2044,15 @@ def run_cycle(
         status.event(
             "credit_after_pipeline", **(summary["credit_after_pipeline"] or {})
         )
-        if memory_stop:
-            return finish(f"pipeline memory stop: {memory_stop}", EXIT_MEMORY_STOP)
         problem = pipeline_problem(record)
+        if memory_stop:
+            if problem:
+                return finish(
+                    f"pipeline memory stop: {memory_stop}; {problem}", EXIT_MEMORY_STOP
+                )
+            print(
+                f"Pipeline memory stop: {memory_stop}; complete panel remains judgeable"
+            )
         if problem:
             return finish(problem, EXIT_STOPPED)
     else:

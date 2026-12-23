@@ -1170,6 +1170,40 @@ class TestPlan:
 
 
 class TestCycle:
+    def test_complete_memory_stop_can_be_judged(self, tmp_path, monkeypatch, capsys):
+        world = World(tmp_path, stage="all", judges=(SYNC,), passes=1)
+
+        def monitor(argv, callback, memory_csv, **kwargs):
+            root = Path(argv[argv.index("--run-output-root") + 1])
+            for doc in PANEL:
+                for folder, name, data in (
+                    ("state_dumps", f"state_full_{doc}.json", {}),
+                    (
+                        "signatures",
+                        f"signature_{doc}.json",
+                        {"outcome": {"status": "ok"}},
+                    ),
+                ):
+                    target = root / folder / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(json.dumps(data), encoding="utf-8")
+            callback()
+            return run_cycle.pipeline_monitor.Result(-15, "max_commit_gb")
+
+        monkeypatch.setattr(run_cycle.pipeline_monitor, "run_monitored", monitor)
+        runner = world.runner
+        monkeypatch.setattr(run_cycle, "subprocess_runner", runner)
+        summary = run_cycle.run_cycle(
+            world.cfg, runner=runner, credit=world.credit, head=world.head
+        )
+        assert summary["pipeline"]["memory_stop"] == "max_commit_gb"
+        assert summary["pipeline"]["harvest"]["copied"] == len(PANEL)
+        assert "g.p1" in world.calls
+        assert "complete panel remains judgeable" in capsys.readouterr().out
+        assert (
+            run_cycle.pipeline_problem(run_cycle.recorded_pipeline(world.cfg)) is None
+        )
+
     def test_monitored_pipeline_records_stop_and_step_arguments(
         self, tmp_path, monkeypatch
     ):
