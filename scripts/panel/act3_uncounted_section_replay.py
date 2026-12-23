@@ -12,22 +12,25 @@ cycle recorded one, ``s<N>`` sorted file order otherwise, never an
 identifier. The ``labels:`` line names the panel file, and one that cannot
 be read refuses the run (exit ``2``):
 
-* **fidelity** — the recorded act must end with the count line the contract
-  renders today. Otherwise the replay does not start from the act the reader
-  received, and the row says so;
+* **fidelity** — the recorded act must carry what the contract appended to it
+  (the section, the count line of an act recorded before #4115) as today's
+  contract recognises it, or have nothing to carry. Otherwise the replay does
+  not start from the act the reader received, and the row says so;
 * the findings handed over, how many are uncounted, carried and refused
   (per class);
 * the statements of the uncounted findings that stand in the act, before and
-  after, and the document-lens pairs they form. « Before » is an exact
-  statement search in the recorded prose: a lexical reading, where 0 says
-  that no act quotes a statement verbatim — nothing about treatment (64b's
-  probes were classed an unproven instrument). « After » holds by
-  construction: the section copies what it carries;
+  after, and the document-lens pairs they form. A finding stands there by its
+  statement or by the shorter form it gives the reader (#4115). « Before » is
+  an exact search in the recorded act: a lexical reading, where 0 says that no
+  act quotes a statement verbatim — nothing about treatment (64b's probes were
+  classed an unproven instrument). « After » holds by construction: the
+  section copies what it carries;
 * the act's length and its §4 gate verdict, before and after;
-* the annex (item 108): how many refused findings it prints — read on the
-  rendered fold, which must print exactly what the act's note counts — how
-  many stand there without a surface (the finding's exact line, under its
-  frame's title), and how many annexes no note of the act points to.
+* the annex (item 108): how many findings it prints — read on the rendered
+  fold, which must print exactly what the act does not print whole: the
+  refused, and the full form of what the act carries shorter — and how many
+  stand there without a surface (the finding's exact line, under its frame's
+  title).
 
 Exit code ``2`` when no act was loaded: a zero is not a measure.
 
@@ -68,10 +71,10 @@ from argumentation_analysis.reporting.restitution.act3_render_contract import ( 
     UNCOUNTED_SECTION_HEADING,
     RefusedFinding,
     _one_line,
+    act3_prose_of,
+    annex_findings_of,
     apply_act3_render_contract,
-    read_act3_refusal_note,
     read_act3_render_contract,
-    render_act3_count_line,
     render_act3_uncounted_section,
     uncounted_section_plan,
 )
@@ -109,20 +112,24 @@ class Row:
     verdict: Tuple[str, str, str, str] = ("", "", "", "")
     verdict_changed: bool = False
     section_consistent: bool = True
-    #: The annex (item 108): findings printed, the fold's size, and findings
-    #: whose line the annex does not hold. ``note_left`` is what the act's
-    #: note counts (``-1``: the act carries no note); ``unpointed``: refused
-    #: findings, and no note of the act to point at their annex.
+    #: The annex (item 108): findings it must hold, findings printed, the
+    #: fold's size, and findings whose line the annex does not hold.
+    to_annex: int = 0
     annexed: int = 0
     annex_chars: int = 0
     without_surface: int = 0
     annex_consistent: bool = True
-    note_left: int = -1
-    unpointed: bool = False
 
 
 def _flat(text: str) -> str:
     return " ".join(text.split())
+
+
+def _printed_forms(finding: Any) -> Tuple[str, ...]:
+    """The wordings by which a finding can stand in an act: its statement,
+    and the shorter form it gives the reader when it has one (#4115)."""
+    shorter = _one_line(str(getattr(finding, "reader_statement", None) or ""))
+    return tuple(form for form in (_one_line(finding.statement), shorter) if form)
 
 
 def _annex_line(item: RefusedFinding) -> str:
@@ -162,16 +169,16 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
     if not recorded.strip():
         return Row(label=label, fidelity=NO_ACT, chars_before=len(recorded))
     evidence = build_act3_evidence(SimpleNamespace(**raw))
-    reading = read_act3_render_contract(recorded, evidence)
-    line = render_act3_count_line(reading)
-    if not line:
+    prose = act3_prose_of(recorded, evidence)
+    reading = read_act3_render_contract(prose, evidence)
+    after, _motif = apply_act3_render_contract(recorded, evidence)
+    if not reading.silent:
         fidelity = COUNTED_BY_THE_WRITER
-    elif recorded.endswith("\n" + line):
+    elif prose != recorded or after == recorded:
         fidelity = FIDELITY_OK
     else:
         fidelity = FIDELITY_FAILED
 
-    after, _motif = apply_act3_render_contract(recorded, evidence)
     # One plan feeds the act's section and the annex: the carried statements
     # and the refused findings are read together, never from two readings.
     carried, items = uncounted_section_plan(recorded, evidence)
@@ -185,7 +192,7 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
 
     flat_before = _flat(recorded)
     flat_after = _flat(after)
-    carried_statements = {statement for _name, statement in carried}
+    carried_texts = {text for _name, text in carried}
     row = Row(
         label=label,
         fidelity=fidelity,
@@ -197,25 +204,26 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
         chars_after=len(after),
     )
     for finding in uncounted:
-        statement = _one_line(finding.statement)
-        row.statements_before += int(statement in flat_before)
-        row.statements_after += int(statement in flat_after)
+        forms = _printed_forms(finding)
+        row.statements_before += int(any(form in flat_before for form in forms))
+        row.statements_after += int(any(form in flat_after for form in forms))
         per_lens = row.per_lens.setdefault(finding.capability, [0, 0, 0])
+        stands = any(form in carried_texts for form in forms)
         per_lens[0] += 1
-        per_lens[1] += int(statement in carried_statements)
-        per_lens[2] += int(statement not in carried_statements)
+        per_lens[1] += int(stands)
+        per_lens[2] += int(not stands)
     row.pairs_before = len(
         {
             finding.capability
             for finding in uncounted
-            if _one_line(finding.statement) in flat_before
+            if any(form in flat_before for form in _printed_forms(finding))
         }
     )
     row.pairs_after = len(
         {
             finding.capability
             for finding in uncounted
-            if _one_line(finding.statement) in flat_after
+            if any(form in flat_after for form in _printed_forms(finding))
         }
     )
 
@@ -234,32 +242,31 @@ def replay_one(raw: Dict[str, Any], label: str) -> Row:
     if carried and not separator:
         row.section_consistent = False
     elif separator and (
-        UNCOUNTED_SECTION_HEADING + section
-        != render_act3_uncounted_section(carried, refused)
+        UNCOUNTED_SECTION_HEADING + section != render_act3_uncounted_section(carried)
     ):
         row.section_consistent = False
 
-    # The annex (item 108), read on its rendered text. Four controls: the
-    # fold prints exactly as many findings as the act's note counts (no
-    # dump), one title per frame, every refused finding has its line — under
-    # its frame's title, with its class, verbatim — and the act says where
-    # they live. A note can be absent only when the section stayed out
-    # (nothing carried): said, not repaired — the act does not change.
-    annex = render_refused_annex(items)
+    # The annex (item 108), read on its rendered text. Three controls: the
+    # fold prints exactly as many findings as the act does not print whole (no
+    # dump), one title per frame, and every one of them has its line — under
+    # its frame's title, with its class, verbatim.
+    outside = annex_findings_of(recorded, evidence)
+    annex = render_refused_annex(outside)
     printed, titles = _annex_counts(annex)
+    row.to_annex = len(outside)
     row.annexed = printed
     row.annex_chars = len(annex)
-    row.without_surface = sum(1 for item in items if not _has_surface(annex, item))
-    note = read_act3_refusal_note(after)
-    row.note_left = note[0] if note else -1
-    row.unpointed = bool(items) and note is None
-    if printed != len(items) or titles != len({item.frame for item in items}):
+    row.without_surface = sum(1 for item in outside if not _has_surface(annex, item))
+    if printed != len(outside) or titles != len({item.frame for item in outside}):
         row.annex_consistent = False
-    if note is not None and note[0] != len(items):
-        row.annex_consistent = False
-    if bool(items) != bool(annex):
+    if bool(outside) != bool(annex):
         row.annex_consistent = False
     return row
+
+
+def _growth(before: int, after: int) -> str:
+    """The change of length, signed: an act can shrink (#4115)."""
+    return f" ({100 * (after - before) / before:+.0f}%)"
 
 
 def render_row(row: Row) -> str:
@@ -273,16 +280,13 @@ def render_row(row: Row) -> str:
     )
     growth = ""
     if row.chars_before:
-        growth = (
-            f" (+{100 * (row.chars_after - row.chars_before) // row.chars_before}%)"
-        )
+        growth = _growth(row.chars_before, row.chars_after)
     band_before, reasons_before, band_after, reasons_after = row.verdict
     return (
         f"{row.label} | fidelity {row.fidelity} | uncounted {row.uncounted} | "
         f"carried {row.carried} ({carried or 'none'}) | "
         f"refused {refused} ({refused_detail or 'none'}) | "
-        f"annex {row.annexed} (sans surface {row.without_surface}"
-        f"{', sans note' if row.unpointed else ''}) | "
+        f"annex {row.annexed} (sans surface {row.without_surface}) | "
         f"statements in the act {row.statements_before} -> {row.statements_after} | "
         f"pairs {row.pairs_before}/{row.pairs} -> {row.pairs_after}/{row.pairs} | "
         f"act {row.chars_before} -> {row.chars_after}{growth} | "
@@ -306,7 +310,7 @@ def summarise(rows: List[Row]) -> List[str]:
     pairs = sum(row.pairs for row in living)
     before = sum(row.chars_before for row in living)
     after = sum(row.chars_after for row in living)
-    growth = f" (+{100 * (after - before) // before}%)" if before else ""
+    growth = _growth(before, after) if before else ""
     bands = Counter(f"{row.verdict[0]} -> {row.verdict[2]}" for row in living)
     return [
         f"acts read: {len(living)} of {len(rows)} states | fidelity: "
@@ -324,8 +328,9 @@ def summarise(rows: List[Row]) -> List[str]:
             if refused
             else ""
         ),
-        f"refused findings printed in the annex: "
-        f"{sum(row.annexed for row in living)} of {sum(refused.values())} | "
+        f"findings printed in the annex: "
+        f"{sum(row.annexed for row in living)} of "
+        f"{sum(row.to_annex for row in living)} | "
         f"without a surface: {sum(row.without_surface for row in living)} | "
         f"annex chars: {sum(row.annex_chars for row in living)}",
         f"statements in the act: {sum(row.statements_before for row in living)} -> "
@@ -333,16 +338,14 @@ def summarise(rows: List[Row]) -> List[str]:
         f"document-lens pairs with a statement in the act: "
         f"{sum(row.pairs_before for row in living)}/{pairs} -> "
         f"{sum(row.pairs_after for row in living)}/{pairs}",
-        f"act chars: {before} -> {after} (+{after - before}{growth})",
+        f"act chars: {before} -> {after} ({after - before:+d}){growth}",
         f"gate verdict changed on {sum(1 for row in living if row.verdict_changed)} "
         f"act(s) of {len(living)} | bands before -> after: "
         + (" ; ".join(f"{name} : {n}" for name, n in sorted(bands.items())) or "none"),
         "sections inconsistent with their reading: "
         f"{sum(1 for row in living if not row.section_consistent)}",
-        "annexes inconsistent with what the act counts: "
+        "annexes inconsistent with what the act leaves out: "
         f"{sum(1 for row in living if not row.annex_consistent)}",
-        "annexes no note of the act points to: "
-        f"{sum(1 for row in living if row.unpointed)}",
         "per lens — uncounted | carried | refused: "
         + (
             " ; ".join(

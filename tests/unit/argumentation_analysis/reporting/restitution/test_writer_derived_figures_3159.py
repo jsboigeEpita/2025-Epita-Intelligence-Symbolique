@@ -5,7 +5,8 @@ producer hands the writer correct figures and the writer **derives** a summary
 that the record contradicts.
 
 1. Act I — the coverage range. Phases at 6..15 (stakes 30 apart), the render
-   said « from 8 to 10 ». The producer now writes « de 6 à 15 unités ».
+   said « from 8 to 10 ». The writer is given none of these figures any more
+   (#4121, ``test_first_act_reading_figures_4121.py``).
 2. Act III — the discourse-level virtue statement. #3137 shipped it as a RULE
    for the writer; the first post-#3143 render broke it (clarté at 4/8 said
    « generally clear », no base). The rule is gone, the producer writes the
@@ -23,10 +24,6 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-    build_act1_evidence,
-    build_act1_prompt,
-)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
     build_act2_prompt,
@@ -38,25 +35,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_prompt,
     discourse_virtue_sentence,
 )
-
-# --- Act I: the doc_B coverage map ------------------------------------------
-
-
-def _doc_b_coverage() -> dict:
-    return {
-        "debate": {"k": 6, "N": 90},
-        "governance": {"k": 6, "N": 90},
-        "nl_to_logic": {"k": 6, "N": 90},
-        "quality": {"k": 8, "N": 90},
-        "atms": {"k": 8, "N": 90},
-        "counter": {"k": 10, "N": 90},
-        "fallacy": {"k": 10, "N": 90},
-        "fol": {"k": 10, "N": 90},
-        "pl": {"k": 10, "N": 90},
-        "jtms": {"k": 10, "N": 90},
-        "synthesis": {"k": 15, "N": 90},
-        "stakes": {"k": 30, "N": 90},
-    }
 
 
 def _state(**fields) -> SimpleNamespace:
@@ -72,31 +50,6 @@ def _state(**fields) -> SimpleNamespace:
     )
     base.update(fields)
     return SimpleNamespace(**base)
-
-
-class TestAct1CoverageRange:
-    def test_the_prompt_carries_the_precomputed_range(self):
-        prompt = build_act1_prompt(
-            build_act1_evidence(_state(analysis_coverage=_doc_b_coverage()))
-        )
-        assert "de 6 à 15 unités" in prompt
-        # #3159 R1108 — the stakes figure carries its unit. The old shape
-        # (« Les enjeux, comptés à part : 30 ») left the unit out and the render
-        # read the 30 units the extractor read as thirty stakes.
-        assert "l'extracteur d'enjeux a lu 30 unités" in prompt
-        assert "comptés à part : 30" not in prompt
-
-    def test_a_uniform_coverage_yields_a_single_figure(self):
-        uniform = {p: {"k": 10, "N": 90} for p in ("debate", "quality", "pl")}
-        prompt = build_act1_prompt(
-            build_act1_evidence(_state(analysis_coverage=uniform))
-        )
-        assert "10 unités dans chaque module" in prompt
-        assert "de 10 à 10" not in prompt
-
-    def test_no_coverage_map_means_no_sentence(self):
-        prompt = build_act1_prompt(build_act1_evidence(_state()))
-        assert "Couverture :" not in prompt
 
 
 # --- Act III: the discourse-level virtue statement ---------------------------

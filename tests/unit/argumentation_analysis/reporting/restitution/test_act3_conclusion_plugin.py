@@ -41,6 +41,10 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_prompt,
     weave_act3_conclusion,
 )
+from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+    _read_act_degraded,
+)
 from argumentation_analysis.reporting.restitution.readability_gate import (
     ReadabilityGate,
 )
@@ -708,7 +712,7 @@ class TestBuildConclusion:
         # (three paid passes paraphrased it and dropped its base). The woven
         # prose itself is untouched.
         assert result.narrative.startswith(_WOVEN_CONCLUSION.rstrip())
-        assert "**Verdict sur les vertus (chiffres du pipeline)**" in result.narrative
+        assert "**Verdict sur les vertus**\n" in result.narrative
         assert result.gate_verdict is not None
         assert result.gate_verdict.band == "PASS", result.gate_verdict.reasons
 
@@ -1382,10 +1386,21 @@ class TestUnsupportedClaimBlocked:
         assert "act3_claim_blocked" in result.degraded
         assert "premier ordre" in result.degraded["act3_claim_blocked"]
 
-    def test_removal_note_names_the_axis_for_the_reader(self) -> None:
+    def test_the_act_says_nothing_of_the_removal(self) -> None:
+        """#4115 — « Cette phrase a été retirée plutôt que nuancée » was the
+        program speaking to itself, after the sentence it had taken out."""
         result = self._run(_rich_state(), _CLAIM_ON_ABSENT_AXIS)
-        assert "Affirmation retirée" in result.narrative
-        assert "la logique du premier ordre" in result.narrative
+        assert "retirée" not in result.narrative
+        assert "nuancée" not in result.narrative
+
+    def test_the_removal_is_archived_and_not_a_reader_note(self) -> None:
+        result = self._run(_rich_state(), _CLAIM_ON_ABSENT_AXIS)
+        state = {"restitution_acts_degraded": {"act3_conclusion": result.degraded}}
+        reader = _read_act_degraded(state).get("act3_conclusion", "")
+        assert "affirmation retirée" not in reader
+        archived = render_appendix(state)
+        assert "[act3_conclusion / act3_claim_blocked]" in archived
+        assert "1 affirmation retirée" in archived
 
     def test_same_claim_survives_when_the_axis_is_present(self) -> None:
         """The bite proof: identical prose, one axis added, no removal."""
@@ -1394,7 +1409,6 @@ class TestUnsupportedClaimBlocked:
         result = self._run(supported, _CLAIM_ON_ABSENT_AXIS)
         assert "La logique du premier ordre confirme" in result.narrative
         assert "act3_claim_blocked" not in result.degraded
-        assert "Affirmation retirée" not in result.narrative
 
     def test_honest_absence_statement_is_not_blocked(self) -> None:
         """Naming an absent axis to SAY it is absent is what #1609 asks for."""
@@ -1410,7 +1424,6 @@ class TestUnsupportedClaimBlocked:
     def test_conclusion_making_no_unsupported_claim_is_untouched(self) -> None:
         result = self._run(_rich_state(), _WOVEN_CONCLUSION)
         assert "act3_claim_blocked" not in result.degraded
-        assert "Affirmation retirée" not in result.narrative
 
     def test_gate_preserves_the_rest_of_the_conclusion(self) -> None:
         """Fail loud, not fail hard: one sentence goes, the conclusion stays."""
@@ -1451,9 +1464,8 @@ class TestUnsupportedClaimBlocked:
     ) -> None:
         """If nothing survives, the NARRATIVE must say so — not just `degraded`.
 
-        The structured `degraded` dict does not survive the state round-trip
-        (``_write_act3_conclusion_to_state`` stores only the narrative), so a
-        fact carried solely there never reaches the reader.
+        The motif of a partial removal is archived in the appendix; an act
+        that holds nothing any more is the reader's to know.
         """
         conclusion = "La logique du premier ordre confirme la cohérence du discours."
         result = self._run(_rich_state(), conclusion)
@@ -1467,7 +1479,7 @@ class TestUnsupportedClaimBlocked:
         result = self._run(_rich_state(), _CLAIM_ON_ABSENT_AXIS)
         assert "Aucune conclusion soutenable" not in result.narrative
         assert "act3_claim_blocked_all" not in result.degraded
-        assert "Affirmation retirée" in result.narrative
+        assert "act3_claim_blocked" in result.degraded
 
     def test_parent_heading_survives_when_its_subsections_carry_the_content(
         self,

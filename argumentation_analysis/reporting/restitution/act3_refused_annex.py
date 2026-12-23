@@ -9,8 +9,13 @@ act could not show at all. The repository's own rule says where they go:
 
 So the document closes on a second fold, beside the dimensional appendix.
 Under the title of its frame, every refused statement is printed verbatim,
-with the class of its refusal. The act does not change: no statement is added
-to it, no prose is rewritten. The section's note says the refused live here.
+with the reason it is here. The act does not change: no statement is added to
+it, no prose is rewritten.
+
+Since #4115 two more kinds live here: the records of a frame that teach
+the reader of the document nothing (« relevé du cadre »: counts of our own
+program's lines, one argument backing another), and the full form of a finding the
+act prints in a shorter one (« forme complète »).
 
 Two contracts, kept apart on purpose:
 
@@ -21,8 +26,8 @@ Two contracts, kept apart on purpose:
   them, document excerpts included. It is folded by default, like the
   appendix — nothing here reaches the reader's surface unopened.
 
-The fold holds exactly what the gate refused, nothing else: it is not a
-dump of the machinery, it is the complement of the act, item by item.
+The fold holds exactly what the act does not print whole, nothing else: it is
+not a dump of the machinery, it is the complement of the act, item by item.
 
 Deterministic, no LLM.
 """
@@ -35,19 +40,22 @@ from .act3_render_contract import RefusedFinding
 from .fr_accord import accord
 
 #: The fold's title — what the reader sees before unfolding.
-REFUSED_ANNEX_TITLE = "Annexe — constats formels non portés par l'acte III"
+REFUSED_ANNEX_TITLE = "Annexe — constats formels hors de l'acte III"
 
 #: What the fold is, read once on unfold.
 REFUSED_ANNEX_LEAD = (
-    "Ce que l'acte III n'a pas pu porter. Ces constats sont établis par les "
-    "cadres formels du document ; l'acte les compte et ne les recopie pas. "
-    "Ils sont reproduits ici mot pour mot, sous le titre de leur cadre, avec "
-    "la classe de leur refus."
+    "Ce que les cadres formels ont établi et que l'acte III ne reproduit pas "
+    "tel quel. Chaque constat est donné mot pour mot, sous le titre de son "
+    "cadre, avec la raison de sa place ici : « relevé du cadre » pour un "
+    "constat qui n'apprend rien au lecteur du document, « forme complète » "
+    "quand l'acte en donne une version courte, et sinon ce qui l'empêche de "
+    "se lire en prose."
 )
 
 
 def render_refused_annex(refused: Sequence[RefusedFinding]) -> str:
-    """The folded annex: every refused finding, under its frame, with its class.
+    """The folded annex: every finding the act does not print whole, under its
+    frame, with its class.
 
     Empty when nothing was refused — a fold that holds nothing would say no
     more than the act already does. The frames are printed in the order the

@@ -54,9 +54,14 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import List, Tuple
 
-# The render's analysis prose ends where the run metadata begins. Both
-# markers measured on the recorded renders.
-_SCOPE_MARKERS = ("**Verdict sur les vertus", "**Bornes de lecture du run")
+# The render's analysis prose ends where the run metadata begins. The first
+# two markers measured on the recorded renders; the third is the heading the
+# reading passage carries since #4115.
+_SCOPE_MARKERS = (
+    "**Verdict sur les vertus",
+    "**Bornes de lecture du run",
+    "**Ce qui a été lu et examiné",
+)
 
 # A sentence about the run (its base, its coverage) is metadata, not
 # document-internal analysis. Measured false positive to exclude: a rests-on

@@ -50,6 +50,7 @@ from argumentation_analysis.reporting.restitution.act3_render_contract import (
     act3_count_clauses,
     read_act3_render_contract,
     render_act3_count_line,
+    annex_findings_of,
     uncounted_section_plan,
 )
 
@@ -274,17 +275,21 @@ class TestItsOwnLens:
 
     def test_each_statement_is_framed_under_its_own_lens(self) -> None:
         evidence = build_act3_evidence(SimpleNamespace(**_state_with_a_verdict()))
-        carried, _refused = uncounted_section_plan(
-            "Le récit tient en une phrase.\n", evidence
-        )
+        prose = "Le récit tient en une phrase.\n"
+        carried, refused = uncounted_section_plan(prose, evidence)
         by_frame: Dict[str, List[str]] = {}
         for frame, statement in carried:
             by_frame.setdefault(frame, []).append(statement)
-        assert set(by_frame) == {_LABEL, _VERDICT_FRAME}
-        (coverage,) = by_frame[_LABEL]
+        # #4115 — a coverage is a fact about our framework, not about the
+        # document: the act leaves it out, and the annex prints it whole.
+        assert set(by_frame) == {_VERDICT_FRAME}
         (verdict,) = by_frame[_VERDICT_FRAME]
-        assert coverage.startswith("chaque ligne de règle")
         assert verdict.startswith("la déduction du premier ordre a tranché")
+        (coverage,) = refused
+        assert coverage.frame == _LABEL
+        assert coverage.klass == "relevé du cadre"
+        assert coverage.statement.startswith("chaque ligne de règle")
+        assert coverage in annex_findings_of(prose, evidence)
 
     def test_a_count_under_the_verdicts_own_name_is_read(self) -> None:
         """The natural name of a verdict statement is its own — not the coverage's."""

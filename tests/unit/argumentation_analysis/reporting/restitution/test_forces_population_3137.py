@@ -128,8 +128,11 @@ class TestGeneralizationRule:
         # instruction: the sentence is not copied any more, it is rendered by
         # the pipeline after the prose, and the slot says so. The verdict
         # itself, with its basis, still travels in the prompt.
-        assert "Verdict sur les vertus (chiffres du pipeline)" in slot
+        assert "Verdict sur les vertus" in slot
         assert "ne le reformule pas" in slot
+        # #4115 — the exclusivity is the writer's rule: it stays here, and it
+        # left the sentence the reader is handed.
+        assert "Aucune autre vertu ne se dit du discours" in slot
         assert "Le discours tient sur" in slot
         assert "6/8 arguments évalués" in slot, (
             "the measured base travels with the claim — a virtue said of the "

@@ -12,8 +12,8 @@ Three leaks, all code-written (the model's prose is not the question):
    (#2046) — the count is at hand at every site.
 2. **Two headings carry issue numbers.** ``READER_BOUNDS_HEADING``
    (« enregistrement #1737 », printed in Acts II and III, prompt-side block
-   at :411 too — the writer copies prompt tokens) and ``COVERAGE_HEADING``
-   (« #3159 », Act I since R1109). ``check_reader_vocabulary`` FAILs issue
+   at :411 too — the writer copies prompt tokens) and Act I's coverage
+   heading (« #3159 », R1109; the section itself left the act with #4121). ``check_reader_vocabulary`` FAILs issue
    numbers, so every pass fails a check the code itself violates.
 3. **The verdict-hierarchy label « P1 » leaks unguarded.** R1110 Act III
    opens its second section with « Les P1 d'abord. » — the Act III prompt's
@@ -321,17 +321,4 @@ class TestMutationsRedden:
         record = reading_record.build_reading_record(state)
         passage = reading_record.format_reader_bounds_passage(record)
         verdict = check_reader_vocabulary(passage)
-        assert verdict.band == "FAIL", verdict.reasons
-
-    def test_coverage_heading_number_reddens(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.setattr(
-            act1_framing_plugin,
-            "COVERAGE_HEADING",
-            "Couverture de l'analyse (chiffres du pipeline, #3159)",
-        )
-        verdict = check_reader_vocabulary(
-            act1_framing_plugin.format_coverage_passage("3 unités sur 5")
-        )
         assert verdict.band == "FAIL", verdict.reasons
