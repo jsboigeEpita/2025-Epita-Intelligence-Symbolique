@@ -22,6 +22,10 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         "withdraw from the personas' blind spots what the whole document speaks "
         "of (#3748); adds short calls, counted in the bound",
     ),
+    "acts_read": (
+        ("records", "document"),
+        "put the whole document in front of the three act writers (#4114)",
+    ),
 }
 
 

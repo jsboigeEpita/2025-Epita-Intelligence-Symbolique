@@ -210,6 +210,24 @@ def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
     return budget_priority_from_env()
 
 
+def _resolve_acts_read(context: Optional[Dict[str, Any]]) -> str:
+    """What the three act writers read in this run (#4114).
+
+    Same convention as the arms around it: ``context["acts_read"]`` wins,
+    otherwise the environment is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.reporting.restitution.document_in_hand import (
+        acts_read_from_env,
+        parse_acts_read_value,
+    )
+
+    if context:
+        raw = context.get("acts_read")
+        if raw is not None:
+            return parse_acts_read_value(str(raw))
+    return acts_read_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -667,6 +685,18 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
+
+    # #4114 — what the act writers read, resolved once here, before the DAG.
+    # Not best-effort: an armed run that cannot record its arm must not start.
+    from argumentation_analysis.reporting.restitution.document_in_hand import (
+        acts_read_state_value,
+    )
+
+    acts_read = acts_read_state_value(_resolve_acts_read(context))
+    if state is not None:
+        state.acts_read_armed = acts_read
+    elif acts_read:
+        raise ValueError("acts_read=document needs a state that holds the document")
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

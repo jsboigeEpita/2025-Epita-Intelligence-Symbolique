@@ -1670,6 +1670,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # per thing a persona said was left out. Written by Act III's invoker
         # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
         self.blind_spot_checks: Dict[str, Any] = {}
+        # #4114 — the arm that puts the whole document in front of the three act
+        # writers. Resolved once at pipeline setup (``_resolve_acts_read``);
+        # ``""`` is the control.
+        self.acts_read_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3572,6 +3576,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"blind_spot_check_armed": self.blind_spot_check_armed}
                         if self.blind_spot_check_armed
+                        else {}
+                    ),
+                    # #4114 — same rule: named only when the run was set to it.
+                    **(
+                        {"acts_read_armed": self.acts_read_armed}
+                        if self.acts_read_armed
                         else {}
                     ),
                 }

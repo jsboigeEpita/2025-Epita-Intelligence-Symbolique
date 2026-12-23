@@ -16961,6 +16961,9 @@ async def _invoke_act2_narrative(
     generator returns ``status="unavailable"`` fail-loud — the renderer reports
     the gap honestly (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.document_in_hand import (
+        with_document,
+    )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
         build_act2_narrative,
@@ -17041,7 +17044,7 @@ async def _invoke_act2_narrative(
             return await kernel.invoke_prompt(
                 function_name="act2_narrative_conducted",
                 plugin_name="restitution",
-                prompt=prompt,
+                prompt=with_document(state, prompt),
                 settings=settings_obj,
             )
 
@@ -17900,6 +17903,9 @@ async def _invoke_act1_framing(
     callable from a kernel + default service. Absent service → fail-loud
     unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.document_in_hand import (
+        with_document,
+    )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
         build_act1_framing,
@@ -17975,7 +17981,7 @@ async def _invoke_act1_framing(
             return await kernel.invoke_prompt(
                 function_name="act1_framing_conducted",
                 plugin_name="restitution",
-                prompt=prompt,
+                prompt=with_document(state, prompt),
                 settings=settings_obj,
             )
 
@@ -18037,6 +18043,9 @@ async def _invoke_act3_conclusion(
     resolved into an async callable from a kernel + default service (FB-32
     idiom). Absent service → fail-loud unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.document_in_hand import (
+        with_document,
+    )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
         build_act3_conclusion,
@@ -18112,7 +18121,7 @@ async def _invoke_act3_conclusion(
             return await kernel.invoke_prompt(
                 function_name="act3_conclusion_conducted",
                 plugin_name="restitution",
-                prompt=prompt,
+                prompt=with_document(state, prompt),
                 settings=settings_obj,
             )
 
