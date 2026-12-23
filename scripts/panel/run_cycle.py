@@ -843,6 +843,34 @@ def finished_signature(path: Path) -> bool:
     )
 
 
+def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[str]:
+    """Keep newly finished pairs without replacing already-kept documents."""
+    cfg.states_dir.mkdir(parents=True, exist_ok=True)
+    cfg.signatures_dir.mkdir(parents=True, exist_ok=True)
+    copied = []
+    for doc in panel:
+        state = cfg.kb_root / "state_dumps" / f"state_full_{doc}.json"
+        signature = cfg.kb_root / "signatures" / f"signature_{doc}.json"
+        target_state = cfg.states_dir / state.name
+        target_signature = cfg.signatures_dir / signature.name
+        if target_state.is_file() and finished_signature(target_signature):
+            continue
+        try:
+            if state.stat().st_mtime < started or signature.stat().st_mtime < started:
+                continue
+            if not finished_signature(signature):
+                continue
+            # A parse check avoids preserving a partially written state.
+            json.loads(state.read_text(encoding="utf-8"))
+            shutil.copy2(state, target_state)
+            # The signature is the completion marker and is copied last.
+            shutil.copy2(signature, target_signature)
+        except (OSError, ValueError):
+            continue
+        copied.append(doc)
+    return copied
+
+
 def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
     """Copy each panel document's state and signature into the cycle, if the
     pipeline wrote them during this run.
