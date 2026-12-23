@@ -12,6 +12,7 @@ import contextvars
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -36,6 +37,7 @@ from typing import (
 
 from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
 from argumentation_analysis.core.reading_window import (
+    K_CALL_CONCURRENCY,
     LLM_EXTRACTION_WINDOW,
     LOGIC_ARGUMENT_WINDOW,
     LOGIC_READING_WINDOW,
@@ -5233,6 +5235,25 @@ def _summarize_neural_finish_reasons(
     return phases
 
 
+#: #1087 — the funnel's call count is not known in advance, so its limit is fixed.
+_NEURAL_FUNNEL_LIMIT_S = 300.0
+#: #4040 — a one-shot makes one call per chunk of the text, at most
+#: ``K_CALL_CONCURRENCY`` at a time, so its limit follows the number of rounds.
+#: Measured on the self-hosted engine with the taxonomy in the prompt: 58 to 69 s
+#: per round on three documents, and a 30-chunk one had 29 replies after 600 s
+#: (8 rounds) — under a fixed 300 s it was never read.
+_NEURAL_ONE_SHOT_ROUND_S = 100.0
+
+
+def _neural_reading_limit_s(text_length: int, regime: str) -> float:
+    """How long the self-hosted tier may read one document."""
+    if regime == "funnel":
+        return _NEURAL_FUNNEL_LIMIT_S
+    chunks = len(chunked_reading_offsets(text_length, WHOLE_TEXT_CALL_CAPACITY))
+    rounds = math.ceil(chunks / K_CALL_CONCURRENCY)
+    return max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S)
+
+
 async def _invoke_camembert_fallacy(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -5288,15 +5309,17 @@ async def _invoke_camembert_fallacy(
         master_kernel = Kernel()
         master_kernel.add_service(llm_service)
 
-        # #2141 temps 2: the funnel is selected, not assumed. Default
-        # "one_shot" preserves the behaviour this callable had before the
-        # parameter existed — no taxonomy source, so the wide-net resolves
-        # nothing and the run degenerates to a one-shot prompt. "funnel" hands
-        # the funnel its taxonomy, which is a deliberate opt-in: it turns one
-        # call into a wide-net plus up to MAX_BRANCHES descents.
+        # #2141 temps 2: the funnel is selected, not assumed. "funnel" is a
+        # deliberate opt-in: it turns one call into a wide-net plus up to
+        # MAX_BRANCHES descents.
+        # #4040 — the regime now chooses the PATH and both paths receive the
+        # taxonomy. Default "one_shot" used to be obtained by withholding it:
+        # the wide-net then ran on an empty navigator for nothing, and the
+        # one-shot asked for "the exact name as it appears in the taxonomy
+        # below" above an empty list.
         from argumentation_analysis.utils.taxonomy_loader import (
+            get_taxonomy_path,
             get_taxonomy_regime,
-            get_taxonomy_source_for_regime,
         )
 
         _regime = get_taxonomy_regime()
@@ -5304,7 +5327,7 @@ async def _invoke_camembert_fallacy(
         plugin = FallacyWorkflowPlugin(
             master_kernel=master_kernel,
             llm_service=llm_service,
-            taxonomy_file_path=get_taxonomy_source_for_regime(_regime),
+            taxonomy_file_path=str(get_taxonomy_path()),
             # #2850 lot 7 — document-path construction: the plugin's windows
             # (wide-net head, descent prompts, one-shot) record into the
             # #1737 table so the acts can say them.
@@ -5317,19 +5340,24 @@ async def _invoke_camembert_fallacy(
             f"{_strat_text_cam}\n\n{input_text}" if _strat_text_cam else input_text
         )
 
-        # Bounded wide-net descent (#1087) — same backstop as the main path above:
-        # the camembert wide-net is unbounded and explodes on dense corpora. The
-        # per-arg enrichment below (already bounded) is a real fallback method.
+        # Bounded reading (#1087): the descent is unbounded and explodes on dense
+        # corpora; a one-shot's limit follows its known number of calls (#4040).
+        _limit_s = _neural_reading_limit_s(len(_effective_text_cam), _regime)
         try:
             result_json = await asyncio.wait_for(
-                plugin.run_guided_analysis(argument_text=_effective_text_cam),
-                timeout=300.0,
+                plugin.run_guided_analysis(
+                    argument_text=_effective_text_cam,
+                    use_one_shot=_regime != "funnel",
+                ),
+                timeout=_limit_s,
             )
             result = json.loads(result_json)
         except asyncio.TimeoutError:
             logger.warning(
-                "Camembert wide-net fallacy descent timed out (>300s) on %d chars "
-                "— continuing with per-argument enrichment only (#1087)",
+                "Self-hosted fallacy reading (%s) timed out (>%.0fs) on %d chars "
+                "— no neural reading of this document (#1087)",
+                _regime,
+                _limit_s,
                 len(_effective_text_cam),
             )
             result = {
@@ -5374,12 +5402,9 @@ async def _invoke_camembert_fallacy(
         }
         # #2141: carry the regime the run was actually produced under, so a
         # consumer can tell a one-shot from a funnel run without re-deriving
-        # the call path. In the default "one_shot" regime the plugin also
-        # reports a bypass marker: this callable hands it no taxonomy source,
-        # so the wide-net runs on an empty navigator and silently degrades to
-        # one-shot. Carrying that marker here turns a swallowed degradation
-        # into a value a downstream consumer can branch on, instead of a
-        # one-shot result indistinguishable from a deliberate one.
+        # the call path. The plugin's bypass marker says a funnel was asked
+        # for and its navigator held nothing (a taxonomy file that did not
+        # load); a one-shot that was selected carries none (#4040).
         _ret["analysis_regime"] = result.get("analysis_regime", _regime)
         if result.get("fallback_reason"):
             _ret["degraded"] = True

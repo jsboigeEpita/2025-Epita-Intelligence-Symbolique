@@ -843,6 +843,48 @@ class TestTaxonomyState2141:
         assert plugin._mark_fallback(payload) == payload
 
 
+class TestNoWideNetOverAnEmptyNavigator4040:
+    """#4040 — a pass whose replies cannot become a candidate is not made.
+
+    Measured on nine documents of one paid cycle: the self-hosted tier, handed
+    no taxonomy, sent its text to the wide net 52 times; 48 calls were
+    cancelled at the per-call limit and no reply could resolve to a node. On
+    the longest document the phase's budget ended there, before the one-shot.
+    """
+
+    @staticmethod
+    def _watched(plugin):
+        plugin._wide_net_candidates = AsyncMock(return_value=[])
+        plugin._run_one_shot = AsyncMock(
+            return_value=json.dumps({"fallacies": [], "exploration_method": "one_shot"})
+        )
+        return plugin
+
+    async def test_an_empty_navigator_goes_straight_to_the_one_shot(
+        self, mock_kernel, mock_llm_service
+    ):
+        plugin = self._watched(
+            FallacyWorkflowPlugin(
+                master_kernel=mock_kernel, llm_service=mock_llm_service
+            )
+        )
+        answer = json.loads(await plugin.run_guided_analysis("Un texte."))
+
+        plugin._wide_net_candidates.assert_not_awaited()
+        plugin._run_one_shot.assert_awaited_once()
+        # The bypass is still said: a funnel was asked for and did not run.
+        assert answer["fallback_reason"] == "empty_taxonomy_navigator"
+        assert answer["analysis_regime"] == "one_shot"
+
+    async def test_a_loaded_navigator_still_casts_the_wide_net(self, plugin):
+        self._watched(plugin)
+        answer = json.loads(await plugin.run_guided_analysis("Un texte."))
+
+        plugin._wide_net_candidates.assert_awaited_once()
+        plugin._run_one_shot.assert_awaited_once()
+        assert "fallback_reason" not in answer
+
+
 class TestAnalysisRegime2141:
     """#2141 temps 2 — the retained regime is named in the output.
 
