@@ -559,11 +559,20 @@ VARIANT_PINS = frozenset(
 
 
 def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
-    """The calls the blind-spot check may add to one document (#3748)."""
+    """The calls the blind-spot check may add to one document (#3748).
+
+    Read where the pipeline reads it: the arm the command line names, else the
+    environment, whose blank is the check.
+    """
     from argumentation_analysis.agents.core.context import blind_spot_check as check
 
-    armed = (arms or {}).get("blind_spot_check") == check.BLIND_SPOT_CHECK_WITHDRAW
-    return check.MAX_CALLS if armed else 0
+    named = (arms or {}).get("blind_spot_check")
+    arm = (
+        check.blind_spot_check_from_env()
+        if named is None
+        else check.parse_blind_spot_check_value(named)
+    )
+    return check.MAX_CALLS if arm == check.BLIND_SPOT_CHECK_WITHDRAW else 0
 
 
 def parse_pin_variants(items: Sequence[str]) -> Dict[str, Optional[str]]:

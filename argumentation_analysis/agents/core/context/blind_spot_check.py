@@ -21,9 +21,12 @@ things with their passage cost 3 to 5 wrong sentences out of 16: the passage of 
 wrong find got relayed, and the two lists got mixed. Three votes per passage kept
 on the list 39 things of 197, and the text spoke of about 24 of them.
 
-Off by default (``ARGUMENTATION_BLIND_SPOT_CHECK``): the switch follows the
-setup convention of the other arms — resolved once by ``unified_pipeline``,
-carried by the state, never read from the environment by an act.
+On by default: over two paid draws of the ten panel documents, read blind, the
+acts printed 6 false absences taken from these lists without the check, and none
+with it. ``ARGUMENTATION_BLIND_SPOT_CHECK=off`` is the control. The switch
+follows the setup convention of the other arms — resolved once by
+``unified_pipeline``, carried by the state, never read from the environment by
+an act.
 """
 
 from __future__ import annotations
@@ -123,12 +126,13 @@ def cap_blind_spot(value: Any) -> str:
 def parse_blind_spot_check_value(
     raw: str, env_var: str = BLIND_SPOT_CHECK_ENV_VAR
 ) -> str:
-    """The switch's closed vocabulary; blank is off, an unknown value refuses."""
+    """The switch's closed vocabulary; blank is the check, an unknown value
+    refuses."""
     value = (raw or "").strip().lower()
-    if not value or value == BLIND_SPOT_CHECK_OFF:
-        return BLIND_SPOT_CHECK_OFF
-    if value == BLIND_SPOT_CHECK_WITHDRAW:
+    if not value or value == BLIND_SPOT_CHECK_WITHDRAW:
         return BLIND_SPOT_CHECK_WITHDRAW
+    if value == BLIND_SPOT_CHECK_OFF:
+        return BLIND_SPOT_CHECK_OFF
     raise ValueError(
         f"{env_var}={value!r} is not a recognised arm "
         f"(arms: {[BLIND_SPOT_CHECK_OFF, BLIND_SPOT_CHECK_WITHDRAW]}) — "

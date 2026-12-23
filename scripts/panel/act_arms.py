@@ -20,7 +20,7 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
     "blind_spot_check": (
         ("off", "withdraw"),
         "withdraw from the personas' blind spots what the whole document speaks "
-        "of (#3748); adds short calls, counted in the bound",
+        "of (#3748); on when left out, its short calls are counted in the bound",
     ),
 }
 

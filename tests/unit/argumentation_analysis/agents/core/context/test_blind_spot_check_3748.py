@@ -312,7 +312,7 @@ def test_a_field_whose_every_thing_is_found_reads_as_none_named() -> None:
 
 @pytest.mark.parametrize("raw", ["", "off", " OFF ", "withdraw", "Withdraw"])
 def test_the_setting_reads_only_its_two_arms(raw: str) -> None:
-    expected = "withdraw" if raw.strip().lower() == "withdraw" else "off"
+    expected = "off" if raw.strip().lower() == "off" else "withdraw"
 
     assert bsc.parse_blind_spot_check_value(raw) == expected
 
@@ -330,16 +330,20 @@ def test_the_pipeline_resolver_reads_the_context_then_the_environment(
         _resolve_blind_spot_check,
     )
 
-    monkeypatch.setenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, "withdraw")
-    assert _resolve_blind_spot_check(None) == "withdraw"
-    assert _resolve_blind_spot_check({"blind_spot_check": "off"}) == "off"
+    monkeypatch.setenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, "off")
+    assert _resolve_blind_spot_check(None) == "off"
+    assert _resolve_blind_spot_check({"blind_spot_check": "withdraw"}) == "withdraw"
     monkeypatch.delenv(bsc.BLIND_SPOT_CHECK_ENV_VAR)
-    assert _resolve_blind_spot_check({}) == "off"
+    assert _resolve_blind_spot_check({}) == "withdraw"
 
 
-@pytest.mark.parametrize("arm, recorded", [("off", ""), ("withdraw", "withdraw")])
-async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
-    monkeypatch: pytest.MonkeyPatch, arm: str, recorded: str
+@pytest.mark.parametrize(
+    "context, recorded",
+    [({"blind_spot_check": "off"}, ""), ({}, "withdraw")],
+    ids=["off", "nothing named"],
+)
+async def test_a_run_checks_unless_it_is_told_not_to(
+    monkeypatch: pytest.MonkeyPatch, context: Dict[str, str], recorded: str
 ) -> None:
     """The whole path: the pipeline's setup, Act III's invoker, the state."""
     from argumentation_analysis.core.capability_registry import CapabilityRegistry
@@ -361,6 +365,7 @@ async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
         read.append(build_act3_evidence(state).historical_blind_spot)
         return act3_conclusion_plugin.Act3Result(narrative="Fin.", status="woven")
 
+    monkeypatch.delenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, raising=False)
     monkeypatch.setattr(ic, "_build_persona_callable", build)
     monkeypatch.setattr(act3_conclusion_plugin, "build_act3_conclusion", conclude)
     registry = CapabilityRegistry()
@@ -382,7 +387,7 @@ async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
         DOCUMENT,
         custom_workflow=workflow,
         registry=registry,
-        context={"blind_spot_check": arm},
+        context=dict(context),
         state=state,
         create_state=False,
         render_restitution=False,
@@ -391,7 +396,7 @@ async def test_a_run_records_the_arm_and_only_the_armed_run_checks(
     assert state.blind_spot_check_armed == recorded
     summary = state.get_state_snapshot(summarize=True)
     assert summary.get("blind_spot_check_armed", "") == recorded
-    if arm == "off":
+    if not recorded:
         assert sites == [] and model.prompts == []
         assert state.blind_spot_checks == {}
         assert read == [FIELD]
