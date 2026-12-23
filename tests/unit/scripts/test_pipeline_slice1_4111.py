@@ -3,6 +3,7 @@
 import json
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -15,7 +16,7 @@ def test_interruption_preserves_pairs_and_prevents_relaunch(tmp_path, monkeypatc
     cfg = world.cfg
     script = r"""
 import json, pathlib, sys, time
-root = pathlib.Path(sys.argv[1])
+root = pathlib.Path(sys.argv[-1])
 cycle = pathlib.Path(sys.argv[2])
 assert json.loads((cycle / 'pipeline.json').read_text())['identity']['head'] == 'a' * 40
 assert any(json.loads(line)['event'] == 'pipeline_start' for line in (cycle / 'status.jsonl').read_text().splitlines())
@@ -40,7 +41,7 @@ time.sleep(30)
     def monitored(argv, harvest, csv, **kwargs):
         def interrupt_after_copy():
             harvest()
-            if (cfg.kb_root / "ready").exists() and (
+            if (Path(argv[-1]) / "ready").exists() and (
                 cfg.states_dir / "state_full_doc_a.json"
             ).exists():
                 observed.append(

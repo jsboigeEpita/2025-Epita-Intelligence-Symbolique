@@ -871,14 +871,20 @@ def _atomic_write(path: Path, data: bytes) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[str]:
+def harvest_finished(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> List[str]:
     """Keep newly finished pairs without replacing already-kept documents."""
+    source_root = source_root if source_root is not None else cfg.kb_root
     cfg.states_dir.mkdir(parents=True, exist_ok=True)
     cfg.signatures_dir.mkdir(parents=True, exist_ok=True)
     copied = []
     for doc in panel:
-        state = cfg.kb_root / "state_dumps" / f"state_full_{doc}.json"
-        signature = cfg.kb_root / "signatures" / f"signature_{doc}.json"
+        state = source_root / "state_dumps" / f"state_full_{doc}.json"
+        signature = source_root / "signatures" / f"signature_{doc}.json"
         target_state = cfg.states_dir / state.name
         target_signature = cfg.signatures_dir / signature.name
         if target_state.is_file() and finished_signature(target_signature):
@@ -906,13 +912,19 @@ def harvest_finished(cfg: Config, panel: Sequence[str], started: float) -> List[
     return copied
 
 
-def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
+def harvest(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> Dict[str, List[str]]:
     """Keep any remaining finished pairs and count without replacing copies.
 
     ``missing`` includes absent, unreadable and unsuccessful pairs; ``stale``
     identifies source pairs older than the start. Either stops the cycle.
     """
-    harvest_finished(cfg, panel, started)
+    source_root = source_root if source_root is not None else cfg.kb_root
+    harvest_finished(cfg, panel, started, source_root)
     report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
     for doc in panel:
         state = cfg.states_dir / f"state_full_{doc}.json"
@@ -921,8 +933,8 @@ def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List
             report["copied"].append(doc)
             continue
         sources = (
-            cfg.kb_root / "state_dumps" / state.name,
-            cfg.kb_root / "signatures" / signature.name,
+            source_root / "state_dumps" / state.name,
+            source_root / "signatures" / signature.name,
         )
         try:
             stale = all(p.is_file() for p in sources) and any(
@@ -1928,13 +1940,31 @@ def run_cycle(
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
         started = now()
         step = pipeline_step(cfg)
+        source_root = cfg.kb_root
+        if runner is subprocess_runner:
+            output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
+            output_parent.mkdir(parents=True, exist_ok=True)
+            source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
+            step = Step(
+                name=step.name,
+                argv=[*step.argv, "--run-output-root", str(source_root)],
+                log=step.log,
+                env=step.env,
+                paid=step.paid,
+            )
         environment = pipeline_environment(cfg.repo_root)
         environment.update(step.env)
         identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
-        status.event("pipeline_start", identity=identity)
+        status.event("pipeline_start", identity=identity, output_root=str(source_root))
         with status.path.open("ab") as event_file:
             os.fsync(event_file.fileno())
-        initial = {**at_start, "head_after": None, "rc": None, "identity": identity}
+        initial = {
+            **at_start,
+            "head_after": None,
+            "rc": None,
+            "identity": identity,
+            "output_root": str(source_root),
+        }
         _atomic_write(
             cfg.cycle_dir / PIPELINE_RECORD,
             json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
@@ -1944,7 +1974,7 @@ def run_cycle(
             paid_steps.append(step.name)
             result = pipeline_monitor.run_monitored(
                 step.argv,
-                lambda: harvest_finished(cfg, panel, started),
+                lambda: harvest_finished(cfg, panel, started, source_root),
                 cfg.cycle_dir / "logs" / "pipeline_memory.csv",
                 cwd=cfg.repo_root,
                 env=step_environment(step, cfg.repo_root),
@@ -1956,7 +1986,7 @@ def run_cycle(
         else:
             rc = dispatch(step)
         seconds = round(now() - started)
-        report = harvest(cfg, panel, started)
+        report = harvest(cfg, panel, started, source_root)
         # #3540 ask 3 — the native-failure watch rides the pipeline record
         # beside the verdict: each family's count read from the log, or the
         # absence named. Ask 4: a count that meets a trigger is printed with
@@ -1972,6 +2002,7 @@ def run_cycle(
             "started": summary["started"],
             "rc": rc,
             "identity": identity,
+            "output_root": str(source_root),
             "verdict": pipeline_verdict(step.log),
             "native_watch": native,
             "skipped_phases": skipped,
