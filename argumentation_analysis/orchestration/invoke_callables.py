@@ -4313,9 +4313,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             # the quality writer emits); the positional key only ever
             # matched by accident of the pre-#2887 prefix selection.
             confidence: float = float(
-                per_arg_scores.get(
-                    _raw_arg_ids[i], per_arg_scores.get(f"argument_{i + 1}", {})
-                ).get("note_finale", 0.5)
+                per_arg_scores.get(_raw_arg_ids[i], {}).get("note_finale", 0.5)
             )
         else:
             confidence = 0.5
@@ -4366,6 +4364,14 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                     for p in _bipolar_entry.get("supports", []) or []
                     if isinstance(p, (list, tuple)) and len(p) == 2
                 )
+    # Count distinct non-self recorded relations with at least one endpoint
+    # outside the selected beliefs. This does not change the ten-seat policy.
+    _supports_without_seat = sum(
+        1
+        for source, target in set(_support_pairs)
+        if source != target
+        and (source not in _belief_by_uid or target not in _belief_by_uid)
+    )
     for source_uid, target_uid in _support_pairs:
         source_belief = _belief_by_uid.get(source_uid)
         target_belief = _belief_by_uid.get(target_uid)
@@ -4420,6 +4426,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # fallacy — a non-dict entry or an unmeasured confidence (the two
     # ``continue``s below) never reached the network, so it names no edge.
     _jtms_applied_indexes: List[int] = []
+    _unresolved_fallacy_targets = 0
     # #3434 — fallacies the descent declares UNMEASURED (#3029/#3034: the
     # key is present and None, the reason travels in ``confidence_note``).
     # They are excluded from the belief set and named in the phase output:
@@ -4458,62 +4465,34 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # #3917 — the phase rank of a fallacy that DID enter the network.
         _jtms_applied_indexes.append(i)
 
-        # Find which argument the fallacy undermines
+        # An existing population identifier wins even when it has no seat.
+        # Unknown identifiers may fall back to a unique exact belief label.
         target_idx = -1
-        target_arg_text = f.get("target_argument", "")
-        if target_arg_text and arg_beliefs:
-            # #2968: ``target_argument`` carries the unit's own ``arg_N``
-            # identifier here (#1633) and belief names are ``{unit_id}:{…}``
-            # (#2895) — the exact id prefix names the belief. Producers that
-            # stamp no id send the unit's TEXT (#1167 wide-net): an exact
-            # text equality against the belief's text part identifies the
-            # same way, and a substring counts only when long (≥ 20) and
-            # unique. The old first-hit substring scan landed ``arg_1`` on
-            # ``arg_10:…`` — the same mislink family the counters measured
-            # (#2968 rework, #2895 witness).
-            target = str(target_arg_text)
-
-            def _belief_text(ab: str) -> str:
-                return ab.split(":", 1)[-1] if ":" in ab else ab
-
-            exact_id = [
-                idx for idx, ab in enumerate(arg_beliefs) if ab.startswith(f"{target}:")
+        target_id = f.get("target_argument_id")
+        population_ids = {unit.unit_id for unit in _jtms_units} | set(_raw_arg_ids)
+        if not _jtms_units:
+            population_ids.update(
+                str(arg.get("unit_id") or f"arg_{index + 1}")
+                for index, arg in enumerate(raw_args)
+                if isinstance(arg, dict)
+            )
+        target = f.get("target_argument", "")
+        if isinstance(target_id, str) and target_id in population_ids:
+            matches = [idx for idx, uid in enumerate(_raw_arg_ids) if uid == target_id]
+        elif isinstance(target, str) and target in population_ids:
+            matches = [idx for idx, uid in enumerate(_raw_arg_ids) if uid == target]
+        elif isinstance(target, str) and target:
+            matches = [
+                idx
+                for idx, belief in enumerate(arg_beliefs)
+                if belief.split(":", 1)[-1] == target
             ]
-            exact_text = [
-                idx for idx, ab in enumerate(arg_beliefs) if _belief_text(ab) == target
-            ]
-            candidates = exact_id or exact_text
-            if len(candidates) == 1:
-                target_idx = candidates[0]
-            elif len(target) >= 20:
-                sub = [
-                    idx
-                    for idx, ab in enumerate(arg_beliefs)
-                    if target in ab or _belief_text(ab)[:60] in target
-                ]
-                if len(sub) == 1:
-                    target_idx = sub[0]
-        # Fallback: try problematic_quote (exact text from source)
-        if target_idx < 0 and arg_beliefs:
-            quote_text = f.get("problematic_quote", "")
-            if quote_text:
-                quote_lower = quote_text.lower()[:80]
-                for idx, ab in enumerate(arg_beliefs):
-                    if quote_lower in ab.lower() or ab.lower() in quote_lower:
-                        target_idx = idx
-                        break
-        # Fallback: try explanation text
-        if target_idx < 0 and arg_beliefs:
-            expl_text = f.get("explanation", "")
-            if expl_text:
-                expl_lower = expl_text.lower()[:80]
-                for idx, ab in enumerate(arg_beliefs):
-                    if expl_lower in ab.lower() or ab.lower() in expl_lower:
-                        target_idx = idx
-                        break
-        # #2968: no positional fallback. An index is not an identity —
-        # guessing ``arg_{i}`` undermined a wrong unit whenever the
-        # resolvers above missed (#1019: honest absence, no invented edge).
+        else:
+            matches = []
+        if len(matches) == 1:
+            target_idx = matches[0]
+        else:
+            _unresolved_fallacy_targets += 1
 
         if target_idx >= 0:
             target_arg = arg_beliefs[target_idx]
@@ -4539,6 +4518,12 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 f"{target_arg.split(':', 1)[0] if ':' in target_arg else target_arg}"
             )
             _recorded_edges += 1  # the defeat justification above is a real edge
+
+    # Coverage belongs to the selected population, not the phase output alone.
+    _coverage = getattr(_jtms_state, "analysis_coverage", {}).get("jtms")
+    if isinstance(_coverage, dict):
+        _coverage["unresolved_fallacy_targets"] = _unresolved_fallacy_targets
+        _coverage["supports_without_seat"] = _supports_without_seat
 
     # ── Step 5: Counter-arguments → competing beliefs ────────────────
     _jtms_counter_head = counter_args[:4]
