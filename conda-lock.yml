@@ -13,7 +13,7 @@
 version: 1
 metadata:
   content_hash:
-    win-64: acf2a0af5bf5427514d15afd0427d1f58a40e37096a27f5dfa004502b643343a
+    win-64: ec2511dc7c2f366da23a6c1cb847572711b9b2e9bb2488d84338a50fac3463e4
   channels:
   - url: conda-forge
     used_env_vars: []
@@ -319,10 +319,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/brotli-1.2.1-hc8c2fe1_1.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/brotli-1.2.1-hc8c2fe1_0.conda
   hash:
-    md5: 26100cc9193b0557b38ff07a7672cc07
-    sha256: 1ae9f55800f9f7aa683a83ca697ce9a52f860a937df9654f502648b976ce365d
+    md5: 3a9fba387cf04f21cd6194cb96bb3e24
+    sha256: f62f3a4e872f9045dcb1ff8d680bb6e42d26b10c5a7c7fb272f548f927732757
   category: main
   optional: false
 - name: brotli-bin
@@ -335,10 +335,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/brotli-bin-1.2.1-hd477307_1.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/brotli-bin-1.2.1-hd477307_0.conda
   hash:
-    md5: 4205f89b8e659f519c22d921ff37eb19
-    sha256: af260d7635ca53f2f02172e3f2ba3528f7ed944961a7225b67781580cd907c3e
+    md5: 932de28fe259679ef5664fd63c2358f5
+    sha256: 3ba0c29413ddaf6418c9f74552d7070b92746577a42e6a029ab8a6ce7bc69a2b
   category: main
   optional: false
 - name: brotli-python
@@ -371,15 +371,15 @@ package:
   category: main
   optional: false
 - name: ca-certificates
-  version: 2026.11.20
+  version: 2026.10.23
   manager: conda
   platform: win-64
   dependencies:
     __win: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.11.20-h4c7d964_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.10.23-h4c7d964_0.conda
   hash:
-    md5: b2198f236b3c75a75814abbac27f687c
-    sha256: 9e92b9ee484d3042c22db7d6b731f57e821c96f793c05531b37fd714c6041d48
+    md5: ea9dc39dcd2815202749c1e5bc2a8973
+    sha256: f1d280d2618de987204102090e83733089c092dc2dd45686fd3dcbe809034f6a
   category: main
   optional: false
 - name: cachecontrol
@@ -435,16 +435,15 @@ package:
   category: main
   optional: false
 - name: certifi
-  version: 2026.11.20
+  version: 2026.10.19
   manager: conda
   platform: win-64
   dependencies:
-    ca-certificates: '>=2026.11.20'
     python: '>=3.10'
-  url: https://conda.anaconda.org/conda-forge/noarch/certifi-2026.11.20-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/certifi-2026.10.19-pyhd8ed1ab_0.conda
   hash:
-    md5: b2f5cabdd5426f1f88a3efe00cde8909
-    sha256: 60d65913b729133a61c3dd0497155703d7549ee0032e845757629f7c364d28fd
+    md5: 94480ec10238da5dd5659ae0b933634b
+    sha256: ee3bca803cac13760131b6147e2fe60c97e769978e7542d678842b65e285d239
   category: main
   optional: false
 - name: cffi
@@ -465,7 +464,7 @@ package:
   category: main
   optional: false
 - name: charset-normalizer
-  version: 3.5.3
+  version: 3.5.2
   manager: conda
   platform: win-64
   dependencies:
@@ -475,10 +474,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/charset-normalizer-3.5.3-hdf863ae_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/charset-normalizer-3.5.2-h308a848_0.conda
   hash:
-    md5: 43df0e8fdf86c2a0de37645f5780c842
-    sha256: b934854715307ae39c696d3f0d483cdf2a6c8e161b9ecd87ecef78fbe7e816ef
+    md5: 9435e7be4c7a58a0baa36d1a96e4eea0
+    sha256: 15ef0ff35f316beeb8d0ab045cb3c29655f0e38ed1ea49c56f5606d2ff2bc3e4
   category: main
   optional: false
 - name: click
@@ -782,11 +781,11 @@ package:
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/double-conversion-3.4.0-h5461014_1.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/double-conversion-3.4.0-hac47afa_0.conda
   hash:
-    md5: ef75cdd0ff52a5ee26bce15e4905ccc0
-    sha256: 5c5d45e10ce7d5961a13207b243502e5d36c069c996c1e424cb68fc84eb894e5
+    md5: 3d3caf4ccc6415023640af4b1b33060a
+    sha256: 09e30a170e0da3e9847d449b594b5e55e6ae2852edd3a3680e05753a5e015605
   category: main
   optional: false
 - name: dulwich
@@ -834,7 +833,7 @@ package:
   category: main
   optional: false
 - name: ensureconda
-  version: 1.8.0
+  version: 1.6.0
   manager: conda
   platform: win-64
   dependencies:
@@ -842,13 +841,13 @@ package:
     click: '>=5.1'
     conda-package-streaming: ''
     filelock: ''
-    packaging: '>=22'
+    packaging: ''
     python: '>=3.10'
     requests: '>=2'
-  url: https://conda.anaconda.org/conda-forge/noarch/ensureconda-1.8.0-pyhc364b38_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/ensureconda-1.6.0-pyhcf101f3_0.conda
   hash:
-    md5: bc744eacea11dd89f8b7c40ef0c520eb
-    sha256: 900902e34dd95d138adb38c8b6d4c4e5e51f8ef7fe1e5acb9761bda3c5da9cd2
+    md5: fcc02785e4da41e5f19f740e017b6ffb
+    sha256: e3c35c7cee4e6db53de4ad1ca6d35b7aced263d21a6ee2dcdffe401135646ab2
   category: main
   optional: false
 - name: exceptiongroup
@@ -1012,10 +1011,10 @@ package:
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-dejavu-sans-mono-2.37-hc364b38_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-dejavu-sans-mono-2.37-hab24e00_0.tar.bz2
   hash:
-    md5: c123c789f78692571f24242fbc886c9d
-    sha256: 91e85715172b02a6e6923c528a747b4b7753814adee579f833b23325e1052764
+    md5: 0c96522c6bdaed4b1566d11387caaf45
+    sha256: 58d7f40d2940dd0a8aa28651239adbf5613254df0f75789919c4e6762054403b
   category: main
   optional: false
 - name: font-ttf-inconsolata
@@ -1023,10 +1022,10 @@ package:
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-inconsolata-3.000-hc364b38_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-inconsolata-3.000-h77eed37_0.tar.bz2
   hash:
-    md5: 22c65e5acec490013666994072a1c3b9
-    sha256: 2faee344852c33bfd9a63126e0f4c971ab0286c1bbb86dac7544f3d42314e7cb
+    md5: 34893075a5c9e55cdafac56607368fc6
+    sha256: c52a29fdac682c20d252facc50f01e7c2e7ceac52aa9817aaf0bb83f7559ec5c
   category: main
   optional: false
 - name: font-ttf-source-code-pro
@@ -1034,10 +1033,10 @@ package:
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-source-code-pro-2.038-hc364b38_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-source-code-pro-2.038-h77eed37_0.tar.bz2
   hash:
-    md5: 221ce5845b6d974ddfb646b20a9649a2
-    sha256: 2e7023a6d2ad62594ed51ae2d4a9b53efe5e13bce7cc36a219e9727930137f15
+    md5: 4d59c254e01d9cde7957100457e2d5fb
+    sha256: 00925c8c055a2275614b4d983e1df637245e19058d79fc7dd1a93b8d9fb4b139
   category: main
   optional: false
 - name: font-ttf-ubuntu
@@ -1045,18 +1044,18 @@ package:
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-ubuntu-0.83-hc364b38_5.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/font-ttf-ubuntu-0.83-h77eed37_3.conda
   hash:
-    md5: 5862a30e4e5482c0dde91d3bdac744fb
-    sha256: 33cb97bfd0dbadf3070705a679e8efb82ab9c73cd9a8ddbf62156f76ec08b7f0
+    md5: 49023d73832ef61042f6a237cb2687e7
+    sha256: 2821ec1dc454bd8b9a31d0ed22a7ce22422c0aef163c59f49dfdf915d0f0ca14
   category: main
   optional: false
 - name: fontconfig
-  version: 2.18.4
+  version: 2.18.3
   manager: conda
   platform: win-64
   dependencies:
-    libexpat: '>=2.9.0,<3.0a0'
+    libexpat: '>=2.8.1,<3.0a0'
     libfreetype: '>=2.14.3'
     libfreetype6: '>=2.14.3'
     libiconv: '>=1.18,<2.0a0'
@@ -1065,10 +1064,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/fontconfig-2.18.4-hbf4c354_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/fontconfig-2.18.3-hd47e2ca_1.conda
   hash:
-    md5: b05244b78033f055094188656c3a3678
-    sha256: 6c74dfe9537e0b310979a0b7501b0518debb40dccee267ef696d66c3bac8b7eb
+    md5: ed95670fed91b091fe34ba6cae6677d7
+    sha256: f26139e3c774a6434c8a73381c08e3d2a4c2f9d9ef9587c66aab8836211ee2ec
   category: main
   optional: false
 - name: fonts-conda-ecosystem
@@ -1077,10 +1076,10 @@ package:
   platform: win-64
   dependencies:
     fonts-conda-forge: ''
-  url: https://conda.anaconda.org/conda-forge/noarch/fonts-conda-ecosystem-1-hc364b38_1.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/fonts-conda-ecosystem-1-0.tar.bz2
   hash:
-    md5: d2a1539c946956e8ec5a89ca0f540929
-    sha256: aa5f6319258060c80b5f2670ff204b1faf956a990bdf5fe8b1e7b1be49e928d6
+    md5: fee5683a3f04bd15cbd8318b096a27ab
+    sha256: a997f2f1921bb9c9d76e6fa2f6b408b7fa549edd349a77639c9fe7a23ea93e61
   category: main
   optional: false
 - name: fonts-conda-forge
@@ -1137,17 +1136,17 @@ package:
   category: main
   optional: false
 - name: freetype
-  version: 2.15.0
+  version: 2.14.3
   manager: conda
   platform: win-64
   dependencies:
-    libfreetype: ==2.15.0
-    libfreetype6: ==2.15.0
+    libfreetype: 2.14.3
+    libfreetype6: 2.14.3
     zlib: ''
-  url: https://conda.anaconda.org/conda-forge/win-64/freetype-2.15.0-h8bda4ef_2.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/freetype-2.14.3-h57928b3_2.conda
   hash:
-    md5: e75b20c069d4f37ef0a3f18d8fdef743
-    sha256: 243d5c78c7ee737e17cf594460d774952156cca1761dae8df31262b45c93036a
+    md5: 6fc6c09c05a099d58efd9b2e96598e41
+    sha256: 32f7dd8ffe62fd485e9e6570e871f5be45af74c84fde62241a2417046a373efd
   category: main
   optional: false
 - name: fsspec
@@ -1706,34 +1705,34 @@ package:
   category: main
   optional: false
 - name: krb5
-  version: 1.22.5
+  version: 1.22.2
   manager: conda
   platform: win-64
   dependencies:
-    openssl: '>=3.5.10,<4.0a0'
+    openssl: '>=3.5.7,<4.0a0'
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/krb5-1.22.5-pl5321hc8d586f_1.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/krb5-1.22.2-h719d79b_2.conda
   hash:
-    md5: 820374a346419ed8d7b275328ee3789b
-    sha256: d0b8e83e6bcab123e5246643e89d7ac6549c6679be9a266ccae3d1fd50bb1cc9
+    md5: 93f5a01dec294a2228f757fe2f3432d4
+    sha256: 63ff03324e903eb01a715ccf357df56d66224e61952fd6615d86490ebefb3285
   category: main
   optional: false
 - name: lcms2
-  version: '2.20'
+  version: 2.19.1
   manager: conda
   platform: win-64
   dependencies:
-    libjpeg-turbo: '>=3.2.1,<4.0a0'
+    libjpeg-turbo: '>=3.2.0,<4.0a0'
     libtiff: '>=4.7.2,<4.8.0a0'
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/lcms2-2.20-hf2c6c5f_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/lcms2-2.19.1-hf2c6c5f_3.conda
   hash:
-    md5: 6ad6f5e17a6e498eda3e4f4771be7ee4
-    sha256: 7389c5b7fafa0ff27466df34fdadb70c726ad4377f0d97aed8edbc7d0a948155
+    md5: a817b8a8f09864652c8700bd1893fe81
+    sha256: 7c5f96b473b721a4279708b448591dc3d89ed274280ff480dea1b4f9b13e1fcd
   category: main
   optional: false
 - name: lerc
@@ -1770,10 +1769,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlicommon-1.2.1-hf02afa3_1.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlicommon-1.2.1-hf02afa3_0.conda
   hash:
-    md5: d861cd49b1929c3ece1392d3001406f6
-    sha256: ed187235399123ab072168af25ecf8be23f6d1e513a007c35b8bd2942d12eb8d
+    md5: c523d6047d24f21716fca89302bd92a1
+    sha256: dc2d23fff23a10ee424e946314344c35c9a222eddca93eb53fc6b897d37f6d03
   category: main
   optional: false
 - name: libbrotlidec
@@ -1785,10 +1784,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlidec-1.2.1-h84f9c24_1.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlidec-1.2.1-h84f9c24_0.conda
   hash:
-    md5: eeaffe52bd2d143eed7e8766886bb13e
-    sha256: 55a5c6ed5b70f92abee4761462b79179ddfd8aed79594bcc7dfd1e7eb6db6be3
+    md5: ae23c3860627923ff10795db781304d9
+    sha256: 9b0c2c98dd0d054c1b3f4583645d1b867b575daeb28d807f36da3d9c6867bf4f
   category: main
   optional: false
 - name: libbrotlienc
@@ -1800,10 +1799,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlienc-1.2.1-he2a975b_1.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libbrotlienc-1.2.1-he2a975b_0.conda
   hash:
-    md5: 64792d4b094bcc2e10136e0891c1f4f1
-    sha256: 09fb371c65cea8a0b81870dd08d012b5280ce85ef614293641dd0c748897bdc1
+    md5: e30d98aaf0db9ba411860d4f5bb66410
+    sha256: bf61cccd9f825ca405241ded17806181e02fb383a5a295e6d38ac8fd5774b80d
   category: main
   optional: false
 - name: libcblas
@@ -1840,28 +1839,31 @@ package:
   category: main
   optional: false
 - name: libdeflate
-  version: '1.26'
+  version: '1.25'
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/libdeflate-1.26-h1a1d4e4_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libdeflate-1.25-h1a1d4e4_1.conda
   hash:
-    md5: 43e13c654b8489df50c2cb25f0f39470
-    sha256: f51f28e894579387a531c53d97e058642ecfb232c4cb156c43c9121a9044f3d8
+    md5: e4e122e124676a49eebf241399ad8393
+    sha256: af1cda21d4653f594fbef20aa4e1ff158a546902b3307ef8af9a9b44b43862d2
   category: main
   optional: false
 - name: libexpat
-  version: 2.11.0
+  version: 2.9.0
   manager: conda
   platform: win-64
-  dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/win-64/libexpat-2.11.0-h5461014_0.conda
+  dependencies:
+    ucrt: '>=10.0.20348.0'
+    vc: '>=14.3,<15'
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libexpat-2.9.0-hac47afa_0.conda
   hash:
-    md5: 43d708327c448e8cf7299a92c7fbe96e
-    sha256: 3821f2020adeeb3f9f43d25a160f97f062b75406cc66e651af62620eaeccd53b
+    md5: 74ac404611024dc488ae71cfb7a5bf8f
+    sha256: d4a8e5aac8999a90cd71aa6f9f5c40d8594ed2b89cd7f898f997767ecc6cd52d
   category: main
   optional: false
 - name: libffi
@@ -1879,32 +1881,31 @@ package:
   category: main
   optional: false
 - name: libfreetype
-  version: 2.15.0
+  version: 2.14.3
   manager: conda
   platform: win-64
   dependencies:
-    libfreetype6: '>=2.15.0'
-  url: https://conda.anaconda.org/conda-forge/win-64/libfreetype-2.15.0-h11686cb_2.conda
+    libfreetype6: '>=2.14.3'
+  url: https://conda.anaconda.org/conda-forge/win-64/libfreetype-2.14.3-h57928b3_2.conda
   hash:
-    md5: 8720144c54eac2ca8712fc237dab8fe0
-    sha256: 2332665e0a51c7228def2eaaf51628ac6278c940557cb9897d9f15595932a40b
+    md5: 740f99c3c91079c03874b809fedace1b
+    sha256: d794d7fddb6eea50e18a62fa27ab3819f40d51bad00b90cf4ca591fb0d4006c2
   category: main
   optional: false
 - name: libfreetype6
-  version: 2.15.0
+  version: 2.14.3
   manager: conda
   platform: win-64
   dependencies:
-    libbrotlidec: '>=1.2.1,<1.3.0a0'
-    libpng: '>=1.6.59,<1.7.0a0'
+    libpng: '>=1.6.58,<1.7.0a0'
     libzlib: '>=1.3.2,<2.0a0'
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/libfreetype6-2.15.0-hb26be4d_2.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libfreetype6-2.14.3-hdbac1cb_2.conda
   hash:
-    md5: 32d2187a25e6f9fd169fa61dd89e64bc
-    sha256: 00162ae28ef266276804b57b94c7925f56dd2002556e78e035ccc290a2b606a1
+    md5: 8157483eb7ed3fcba71aad3b50a97131
+    sha256: cbc650854003e434d4ff6c7b1a2667e38a4242ad8a391a1c5ff89721624065ce
   category: main
   optional: false
 - name: libglib
@@ -1920,10 +1921,10 @@ package:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/libglib-2.90.1-ha564072_2.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libglib-2.90.1-ha564072_0.conda
   hash:
-    md5: 21a379bd02081ceea04b4f3b67655cd7
-    sha256: 856b2afdfe9036239338ffb01a04b33505c069acdda9df3e3143b61b2ee5004d
+    md5: 927a4c5666511ef59ebcbb1bab303ee5
+    sha256: 7b44e3985afe6c5962a9e6489b5ad20b769c92513f071694bb74b07ecf3c9a97
   category: main
   optional: false
 - name: libharfbuzz
@@ -1991,17 +1992,17 @@ package:
   category: main
   optional: false
 - name: libjpeg-turbo
-  version: 3.2.2
+  version: 3.2.1
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/libjpeg-turbo-3.2.2-h7a3f0e1_2.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libjpeg-turbo-3.2.1-hfd05255_0.conda
   hash:
-    md5: 565921f00d2406b19d4bf9c1b4d1e8ce
-    sha256: 9cc01c78d6aa053098b77700645da3d0630036677dc842374c0b37c4b9a721a1
+    md5: e2b8d430d6cde5e940c0d02c257273e0
+    sha256: 195be7b2ff1eeff02b31cf366437a38d84560c2f6c4facd56b2969024f50957f
   category: main
   optional: false
 - name: liblapack
@@ -2020,17 +2021,17 @@ package:
   category: main
   optional: false
 - name: liblzma
-  version: 5.8.5
+  version: 5.8.3
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.5-h6590445_0.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/liblzma-5.8.3-hfd05255_1.conda
   hash:
-    md5: 6aa73ade8279a17e3dd962f45da03bc5
-    sha256: c8704a72b5f515d1d952fcc0b9ded8c1b525b67443dd3968c7b382aecede0345
+    md5: 880a0c8549479b198af21ba5dc49b109
+    sha256: d36c4a1e1f80fd08e18a407e03622ff2f34dfdd022da6488ad19603dea19e6d5
   category: main
   optional: false
 - name: libpng
@@ -2063,17 +2064,17 @@ package:
   category: main
   optional: false
 - name: libsqlite
-  version: 3.55.0
+  version: 3.54.1
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/libsqlite-3.55.0-h6990d8e_100.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libsqlite-3.54.1-hf5d6505_101.conda
   hash:
-    md5: b3069ab4e21032ce9107313cba4f6197
-    sha256: d54bb174f8366766280a1383561afb923c0053e9eb350d47ac72d670597fe66b
+    md5: 3fd1cac4336c12f2fb5545a999d7e9b6
+    sha256: 1f7ddd7d9383cf6ab6ee5a3a84e07a679a8539edc0ddd05fe476ff08142bf742
   category: main
   optional: false
 - name: libtiff
@@ -2081,19 +2082,19 @@ package:
   manager: conda
   platform: win-64
   dependencies:
-    lerc: '>=4.3.0,<5.0a0'
-    libdeflate: '>=1.26,<1.27.0a0'
-    libjpeg-turbo: '>=3.2.1,<4.0a0'
+    lerc: '>=4.2.0,<5.0a0'
+    libdeflate: '>=1.25,<1.26.0a0'
+    libjpeg-turbo: '>=3.2.0,<4.0a0'
     liblzma: '>=5.8.3,<6.0a0'
     libzlib: '>=1.3.2,<2.0a0'
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
     zstd: '>=1.5.7,<1.6.0a0'
-  url: https://conda.anaconda.org/conda-forge/win-64/libtiff-4.7.2-hef6d50c_2.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/libtiff-4.7.2-h8f73337_1.conda
   hash:
-    md5: acfa7054a9840fa9549b5747dc129a60
-    sha256: 61a557e19917a459f871471ca523b93973372ebf01a97e5802b56d069a2789b8
+    md5: 970dbe48f843e7fbd179a9b6c22f865a
+    sha256: 3575a092e3e52625a1767804a4ebd321becaadf61b63dcd6735ebb88c0b3c359
   category: main
   optional: false
 - name: libuv
@@ -2111,17 +2112,17 @@ package:
   category: main
   optional: false
 - name: libvulkan-loader
-  version: 1.4.370.0
+  version: 1.4.357.0
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/libvulkan-loader-1.4.370.0-h18f690b_0.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libvulkan-loader-1.4.357.0-h477610d_2.conda
   hash:
-    md5: bd1fd9adee0b00d8620eaf27f2cefecc
-    sha256: 503da8e6434bdc0a421fef40a343cf776ad53713089a4d3c9f95a875730ce9bf
+    md5: aaeed7feddbfd7454f8853a5eae8d902
+    sha256: 4b094443126c5fc38d200eb0ea335b67e64d966d7aa737bb3141217a787b0c73
   category: main
   optional: false
 - name: libwebp-base
@@ -2214,11 +2215,11 @@ package:
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-h6590445_4.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/libzlib-1.3.2-hfd05255_3.conda
   hash:
-    md5: 8ac6533c1bc11ffeb68c4d821b2ff8c9
-    sha256: 49fabae8c6e54e79121eebd0e627f564c6680ae7b7c8bf8c49a604f3002a8a42
+    md5: 5d2ff29d465097458cc3ff6569151991
+    sha256: 0629c2cc0404d3bb29d6baa7b4ba62da80797015e86de050db81ea5a07050527
   category: main
   optional: false
 - name: m2w64-gcc-libgfortran
@@ -2302,16 +2303,16 @@ package:
   category: main
   optional: false
 - name: markdown-it-py
-  version: 4.4.0
+  version: 4.2.0
   manager: conda
   platform: win-64
   dependencies:
     mdurl: '>=0.1,<1'
     python: '>=3.10'
-  url: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.4.0-pyhd8ed1ab_0.conda
+  url: https://conda.anaconda.org/conda-forge/noarch/markdown-it-py-4.2.0-pyhd8ed1ab_0.conda
   hash:
-    md5: 9c10c24fec7682bd5f2d205ee37dc00e
-    sha256: b04d11cb8a27bf00ec3c69644a661aee740cafd6d79f91c85d9268c67ba083f2
+    md5: 6d03368f2b2b0a5fb6839df53b2eb5e0
+    sha256: 0c4c35376fe920714390d46e4b8d31c876d65f18e1655899e0763ec25f2a902f
   category: main
   optional: false
 - name: markupsafe
@@ -2726,15 +2727,15 @@ package:
   category: main
   optional: false
 - name: packaging
-  version: '26.4'
+  version: '26.3'
   manager: conda
   platform: win-64
   dependencies:
-    python: '>=3.10'
-  url: https://conda.anaconda.org/conda-forge/noarch/packaging-26.4-pyhc364b38_0.conda
+    python: '>=3.9'
+  url: https://conda.anaconda.org/conda-forge/noarch/packaging-26.3-pyhc364b38_0.conda
   hash:
-    md5: df83250ef4f2a8c4ed3a3fea9f13f96f
-    sha256: 168392f26ecbcf0156efa425ac730d19466ccffad55b15cb90b7f19683b18a31
+    md5: 936687ed80f295a1f5dbcf8bd34c252c
+    sha256: c432626b16768b8dab228bfb706f7060c2d462a21c516d240f68f2f902b5a044
   category: main
   optional: false
 - name: pandas
@@ -2758,14 +2759,14 @@ package:
   category: main
   optional: false
 - name: pandoc
-  version: '3.15'
+  version: '3.13'
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/win-64/pandoc-3.15-h57928b3_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/pandoc-3.13-h57928b3_0.conda
   hash:
-    md5: c04b838e9d8327610d4f0cd4d26d96f5
-    sha256: 37eea1533a36d28498909cbd714a10c4b1a182a787c30bd6217417cf47d8f323
+    md5: 34c80e1339aa660e5e4a1f38473c52dc
+    sha256: f22e1365a21f449f01dde634bb361cab609f1e5d1213ec0140708c7af92f479a
   category: main
   optional: false
 - name: pandocfilters
@@ -3520,12 +3521,12 @@ package:
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
-    vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/qhull-2020.2-h47c9fd8_6.conda
+    vc: '>=14.2,<15'
+    vc14_runtime: '>=14.29.30139'
+  url: https://conda.anaconda.org/conda-forge/win-64/qhull-2020.2-hc790b64_5.conda
   hash:
-    md5: 58512190ec6a44e10767ae07e4fbf6d2
-    sha256: 0ffcca451f9113083808ba7a5b9afb16e70b0dcc7637308c5245eab4fd4116a8
+    md5: 854fbdff64b572b5c0b470f334d34c11
+    sha256: 887d53486a37bd870da62b8fa2ebe3993f912ad04bd755e7ed7c47ced97cbaa8
   category: main
   optional: false
 - name: qt6-main
@@ -4166,14 +4167,14 @@ package:
   category: main
   optional: false
 - name: ucrt
-  version: 10.0.28000.0
+  version: 10.0.26100.0
   manager: conda
   platform: win-64
   dependencies: {}
-  url: https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.28000.0-h57928b3_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/ucrt-10.0.26100.0-h57928b3_0.conda
   hash:
-    md5: f7eae9950f06afeeb0c2429efd1722f1
-    sha256: 46c94185993682f9173d51757b10e4d1856b5c32bc9e4fc77f6be5bba9a14e77
+    md5: 71b24316859acd00bdb8b38f5e2ce328
+    sha256: 3005729dce6f3d3f5ec91dfc49fc75a0095f9cd23bab49efb899657297ac91a5
   category: main
   optional: false
 - name: unicodedata2
@@ -4260,36 +4261,36 @@ package:
   manager: conda
   platform: win-64
   dependencies:
-    vc14_runtime: '>=14.52.37029'
-  url: https://conda.anaconda.org/conda-forge/win-64/vc-14.5-h17caf24_46.conda
+    vc14_runtime: '>=14.51.36247'
+  url: https://conda.anaconda.org/conda-forge/win-64/vc-14.5-ha367084_42.conda
   hash:
-    md5: 27d9610abc5e8d10949e49a1bf44aaaf
-    sha256: 791a1c2304b9bf130e83e9a2bf623271453d4d1ad3add64aeef573cca9664245
+    md5: 14166cbeafd1f1d255bd21abcc742a65
+    sha256: 0598ca1ce913618cff9bd90391bcf75cd9edb22057c85dd6784dd762b7a888e2
   category: main
   optional: false
 - name: vc14_runtime
-  version: 14.52.37029
+  version: 14.51.36247
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
-    vcomp14: ==14.52.37029
-  url: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.52.37029-h0e191be_46.conda
+    vcomp14: 14.51.36247
+  url: https://conda.anaconda.org/conda-forge/win-64/vc14_runtime-14.51.36247-habf1de7_42.conda
   hash:
-    md5: ce61e3f8276934f754a24acde106c2e2
-    sha256: 8291fefd950b3cab8770327ce3db243bb9c6cbe9a4fb9e635dd260bb2bb514d7
+    md5: bc3b057d4b2458cf95326daa33acf9da
+    sha256: 8dfbfd68ebf53249d11e528cbb80ad5a2460b0c5b4636eed82ee0d3950827a3d
   category: main
   optional: false
 - name: vcomp14
-  version: 14.52.37029
+  version: 14.51.36247
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
-  url: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.52.37029-h54d7a3b_46.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/vcomp14-14.51.36247-habf1de7_42.conda
   hash:
-    md5: edcb60da10393abf21ec1e0f215615d7
-    sha256: a4f93f374563607c7411bd1538e49bcfee42f82fb07bfd7891cb692937aafff8
+    md5: 948483905faab0e83c9aed0414004194
+    sha256: b3558ed059d6272ef919ea959311af73c35b5fe43c789cd43f71b398671fec49
   category: main
   optional: false
 - name: virtualenv
@@ -4459,17 +4460,17 @@ package:
   category: main
   optional: false
 - name: yaml
-  version: 0.2.7
+  version: 0.2.5
   manager: conda
   platform: win-64
   dependencies:
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
     vc14_runtime: '>=14.44.35208'
-  url: https://conda.anaconda.org/conda-forge/win-64/yaml-0.2.7-h7a3f0e1_0.conda
+  url: https://conda.anaconda.org/conda-forge/win-64/yaml-0.2.5-h6a83c73_3.conda
   hash:
-    md5: 42f57087b6e28c9299e6ae1b62f63833
-    sha256: 0f6245b75da86ad79924a4189c0588852a8a1c124f6b579cb7483c1496780d1e
+    md5: 433699cba6602098ae8957a323da2664
+    sha256: 80ee68c1e7683a35295232ea79bcc87279d31ffeda04a1665efdb43cbd50a309
   category: main
   optional: false
 - name: zeromq
@@ -4508,11 +4509,11 @@ package:
     libzlib: 1.3.2
     ucrt: '>=10.0.20348.0'
     vc: '>=14.3,<15'
-    vc14_runtime: '>=14.44.35211'
-  url: https://conda.anaconda.org/conda-forge/win-64/zlib-1.3.2-h6590445_4.conda
+    vc14_runtime: '>=14.44.35208'
+  url: https://conda.anaconda.org/conda-forge/win-64/zlib-1.3.2-hfd05255_3.conda
   hash:
-    md5: 3b5c24d80779b0b99b1cb05e74a4d329
-    sha256: 588e31559e6af9f50522208980ebccbea8df08ce526a6f1130f6dc3cf50f0b4c
+    md5: 945092a9bc1d0f250f7d5ecf51ecd471
+    sha256: 5a0b55df66ff07b4342e04967cef69f8bf348f6a0fb1cc1eca741c7b015dfe77
   category: main
   optional: false
 - name: zstandard
@@ -5425,6 +5426,18 @@ package:
   url: https://files.pythonhosted.org/packages/eb/42/7e80f7cfa191e0a766d1de99b4661847415ad5db34f8209d81fd42175b59/pytest_benchmark-5.3.0-py3-none-any.whl
   hash:
     sha256: 920ab1dfcffa718d49aa15ba144c7e357bda59216a0dc308016cc1c7236f719d
+  category: main
+  optional: false
+- name: pytest-dotenv
+  version: 0.5.2
+  manager: pip
+  platform: win-64
+  dependencies:
+    pytest: '>=5.0.0'
+    python-dotenv: '>=0.9.1'
+  url: https://files.pythonhosted.org/packages/d0/da/9da67c67b3d0963160e3d2cbc7c38b6fae342670cc8e6d5936644b2cf944/pytest_dotenv-0.5.2-py3-none-any.whl
+  hash:
+    sha256: 40a2cece120a213898afaa5407673f6bd924b1fa7eafce6bda0e8abffe2f710f
   category: main
   optional: false
 - name: pytest-playwright
