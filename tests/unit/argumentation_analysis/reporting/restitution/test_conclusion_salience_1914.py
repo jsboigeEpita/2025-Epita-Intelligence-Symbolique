@@ -87,6 +87,8 @@ def _violation_state() -> SimpleNamespace:
     excludes arg_9, a fallacy sits on arg_7 with strong quality (tension)
     and on arg_1 with weak quality (corroboration). PL settled all-true."""
     d = _base()
+    d["raw_text"] = "these A"
+    d["argument_provenance"] = {"arg_1": {"source_quote": "these A"}}
     d["identified_fallacies"] = {
         "f1": {"target_argument_id": "arg_7", "type": "ad_hominem"},
         "f2": {"target_argument_id": "arg_1", "type": "faux dilemme"},

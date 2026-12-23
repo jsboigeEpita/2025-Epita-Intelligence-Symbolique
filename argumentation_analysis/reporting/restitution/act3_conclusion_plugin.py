@@ -1229,6 +1229,11 @@ def _collect_weak_points(
             if _ref and (citable_refs is None or _ref in citable_refs)
             else ""
         )
+        if primary_semantics and sourced_attacks[str(arg_id)][2] != primary_semantics:
+            _ref_note += (
+                " — le verdict principal (Acte II) est énoncé sous la "
+                f"sémantique {primary_semantics}"
+            )
         points.append(
             StructuringWeakPoint(
                 source="dung",

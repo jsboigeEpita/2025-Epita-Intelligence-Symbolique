@@ -460,6 +460,10 @@ class TestActThreeWiring:
                     ),
                 }
             ],
+            raw_text="Une revendication défendue par un raisonnement causal étayé.",
+            argument_provenance={
+                "arg_2": {"source_quote": "Une revendication défendue par un raisonnement causal étayé."}
+            },
             dung_frameworks={
                 "fw_1": {
                     "name": "verification_grounded",
