@@ -99,6 +99,7 @@ if __package__ in (None, ""):
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import pipeline_monitor  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
 from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
@@ -115,7 +116,7 @@ DEFAULT_PIPELINE_TIMEOUT = 7200
 FRESHNESS_TOLERANCE_SECONDS = 2.0
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
-EXIT_OK, EXIT_STOPPED, EXIT_JUDGES = 0, 1, 2
+EXIT_OK, EXIT_STOPPED, EXIT_JUDGES, EXIT_MEMORY_STOP = 0, 1, 2, 3
 
 
 @dataclass(frozen=True)
@@ -239,6 +240,8 @@ class Config:
     #: so. A declared change reaches the condition-2 counter as a new
     #: series (the counter cannot chain a counter across a change).
     declared_pin_changes: Sequence[str] = ()
+    min_available_gb: Optional[float] = None
+    max_commit_gb: Optional[float] = None
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.tag):
@@ -247,6 +250,10 @@ class Config:
             raise ValueError(f"stage {self.stage!r}: one of {STAGES}")
         if self.passes < 1:
             raise ValueError("passes must be at least 1")
+        for name in ("min_available_gb", "max_commit_gb"):
+            value = getattr(self, name)
+            if value is not None and (not math.isfinite(value) or value <= 0):
+                raise ValueError(f"{name} must be finite and positive")
         names = [judge.name for judge in self.judges]
         if len(set(names)) != len(names):
             raise ValueError(f"two judges share a name: {names}")
@@ -655,9 +662,8 @@ def plan(cfg: Config) -> List[Step]:
     return steps
 
 
-def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
-    """Run a step from the checkout root, its output in its log."""
-    step.log.parent.mkdir(parents=True, exist_ok=True)
+def step_environment(step: Step, repo_root: Path) -> Dict[str, str]:
+    """Build the same inherited environment for monitored and ordinary steps."""
     env = dict(os.environ)
     inherited = env.get("PYTHONPATH")
     env["PYTHONPATH"] = str(repo_root) + (os.pathsep + inherited if inherited else "")
@@ -666,6 +672,13 @@ def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
     env.setdefault("PYTHONNOUSERSITE", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.update(step.env)
+    return env
+
+
+def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
+    """Run a step from the checkout root, its output in its log."""
+    step.log.parent.mkdir(parents=True, exist_ok=True)
+    env = step_environment(step, repo_root)
     with step.log.open("w", encoding="utf-8") as log:
         return subprocess.run(
             step.argv, cwd=repo_root, env=env, stdout=log, stderr=subprocess.STDOUT
@@ -943,6 +956,8 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
+    if record.get("memory_stop"):
+        return f"pipeline memory stop: {record['memory_stop']}"
     rc, harvested = record.get("rc"), record.get("harvest") or {}
     if rc != 0:
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
@@ -1525,6 +1540,13 @@ def run_cycle(
     now: Callable[[], float] = time.time,
 ) -> Dict[str, Any]:
     """Run the cycle; the returned summary is what ``cycle.json`` holds."""
+    memory_limits = cfg.min_available_gb is not None or cfg.max_commit_gb is not None
+    if (
+        memory_limits
+        and cfg.stage in ("all", "pipeline")
+        and runner is not subprocess_runner
+    ):
+        raise ValueError("memory limits require the built-in subprocess runner")
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
     # The campaign's one parser: it raises on a missing or empty panel file.
     panel = c.read_panel(cfg.panel_file) or []
@@ -1714,7 +1736,24 @@ def run_cycle(
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
         started = now()
         step = pipeline_step(cfg)
-        rc = dispatch(step)
+        memory_stop = None
+        if memory_limits:
+            paid_steps.append(step.name)
+            # This branch's harvest does not validate finished signatures. Do
+            # not copy a possibly incomplete pair while the producer runs.
+            result = pipeline_monitor.run_monitored(
+                step.argv,
+                lambda: None,
+                cfg.cycle_dir / "logs" / "pipeline_memory.csv",
+                cwd=cfg.repo_root,
+                env=step_environment(step, cfg.repo_root),
+                command_log=step.log,
+                min_available_gb=cfg.min_available_gb,
+                max_commit_gb=cfg.max_commit_gb,
+            )
+            rc, memory_stop = result.returncode, result.stop_reason
+        else:
+            rc = dispatch(step)
         seconds = round(now() - started)
         report = harvest(cfg, panel, started)
         # #3540 ask 3 — the native-failure watch rides the pipeline record
@@ -1744,6 +1783,9 @@ def run_cycle(
             # back here.
             "act_pins": comparison,
         }
+        if memory_stop:
+            record["memory_stop"] = memory_stop
+            status.event("pipeline_memory_stop", reason=memory_stop)
         report_native_watch(native)
         report_skipped_phases(skipped)
         (cfg.cycle_dir / PIPELINE_RECORD).write_text(
@@ -1763,6 +1805,8 @@ def run_cycle(
         status.event(
             "credit_after_pipeline", **(summary["credit_after_pipeline"] or {})
         )
+        if memory_stop:
+            return finish(f"pipeline memory stop: {memory_stop}", EXIT_MEMORY_STOP)
         problem = pipeline_problem(record)
         if problem:
             return finish(problem, EXIT_STOPPED)
@@ -1932,6 +1976,18 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="USD the OpenRouter key must have left, strictly above, for the "
         "pipeline to start: pass the cycle's expected cost",
     )
+    parser.add_argument(
+        "--min-available-gb",
+        type=float,
+        default=None,
+        help="stop after two low available-memory readings at least 60 seconds apart",
+    )
+    parser.add_argument(
+        "--max-commit-gb",
+        type=float,
+        default=None,
+        help="stop when observed pipeline-tree commit exceeds this many GB (Windows)",
+    )
     parser.add_argument("--stage", choices=STAGES, default="all")
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args(argv)
@@ -1948,6 +2004,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             seed=args.seed,
             pipeline_timeout=args.pipeline_timeout,
             min_credit=args.min_credit,
+            min_available_gb=args.min_available_gb,
+            max_commit_gb=args.max_commit_gb,
             stage=args.stage,
         )
     except ValueError as exc:
