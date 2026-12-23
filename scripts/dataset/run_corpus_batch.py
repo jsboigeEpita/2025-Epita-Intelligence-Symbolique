@@ -1071,8 +1071,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=DEFAULT_KB / "signatures",
+        default=None,
         help="Directory for sanitized signatures (gitignored)",
+    )
+    parser.add_argument(
+        "--run-output-root",
+        type=Path,
+        default=None,
+        help="Isolated root for this run's state dumps, signatures and checkpoints",
     )
     parser.add_argument(
         "--max-docs", type=int, default=0, help="Max docs to process (0 = all)"
@@ -1113,8 +1119,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    state_dumps_dir = DEFAULT_KB / "state_dumps"
-    checkpoint_dir = DEFAULT_KB / "checkpoints"
+    if args.run_output_root is not None and args.output_dir is not None:
+        parser.error("--run-output-root and --output-dir cannot be combined")
+    output_root = args.run_output_root or DEFAULT_KB
+    state_dumps_dir = output_root / "state_dumps"
+    checkpoint_dir = output_root / "checkpoints"
+    if args.output_dir is None:
+        args.output_dir = output_root / "signatures"
 
     # Setup checkpoint manager
     checkpoint_mgr = None
