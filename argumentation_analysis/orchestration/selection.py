@@ -23,6 +23,7 @@ band and only fill leftover budget after positioned units, in stable order.
 
 from __future__ import annotations
 
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
@@ -53,6 +54,23 @@ __all__ = [
     "speaker_target_unit_ids",
     "central_claim_records",
     "central_claim_seats",
+    "central_claim_priority_ids",
+    "unit_states_claim",
+    "budgeted_selection",
+    "budget_priority_armed",
+    "budget_priority_record",
+    "budget_priority_from_env",
+    "budget_priority_state_value",
+    "parse_budget_priority_value",
+    "budget_priority_pick_label",
+    "BUDGET_PRIORITY_PICK_LABEL",
+    "BUDGET_PRIORITY_ARM_KEY",
+    "BUDGET_PRIORITY_SEATS_KEY",
+    "BUDGET_PRIORITY_NO_READING_KEY",
+    "BUDGET_PRIORITY_ENV_VAR",
+    "BUDGET_PRIORITY_OFF",
+    "BUDGET_PRIORITY_CENTRAL_CLAIMS",
+    "BUDGET_PRIORITY_ARMS",
     "first_reading_absence",
     "formal_lens_selection",
     "formal_pillar_record",
@@ -1094,6 +1112,192 @@ def central_claim_seats(
     return seats, missing, len(records)
 
 
+# ---------------------------------------------------------------------------
+# #4081 — every budgeted site, central claims first (off by default)
+# ---------------------------------------------------------------------------
+
+#: #4081 — name of the environment variable that arms the budgeted sites'
+#: shared priority set in production selection (:func:`budgeted_selection`):
+#: the passage that states each central claim. Same shape as
+#: ``ARGUMENTATION_FORMAL_PRIORITY``: a RUN-TIME option with a closed
+#: vocabulary. Unset or blank keeps today's selection byte-identical.
+BUDGET_PRIORITY_ENV_VAR = "ARGUMENTATION_BUDGET_PRIORITY"
+
+#: The arms, a closed vocabulary. ``BUDGET_PRIORITY_OFF`` is today's selection.
+BUDGET_PRIORITY_OFF = "off"
+BUDGET_PRIORITY_CENTRAL_CLAIMS = "central_claims"
+BUDGET_PRIORITY_ARMS = (BUDGET_PRIORITY_OFF, BUDGET_PRIORITY_CENTRAL_CLAIMS)
+
+#: The values that keep the selection unarmed, lowercased; a blank value too.
+_BUDGET_PRIORITY_UNARMED = frozenset({"0", "false", "no", "off"})
+
+#: The fields an ARMED site's coverage record adds. Nothing under ``off``:
+#: the unarmed record keeps every byte it had before the arm existed.
+BUDGET_PRIORITY_ARM_KEY = "budget_priority_arm"
+BUDGET_PRIORITY_SEATS_KEY = "budget_priority_seats_taken"
+BUDGET_PRIORITY_NO_READING_KEY = "budget_priority_no_reading"
+
+
+def parse_budget_priority_value(
+    raw: str, env_var: str = BUDGET_PRIORITY_ENV_VAR
+) -> str:
+    """Parse ONE candidate value of the budget-priority switch (#4081).
+
+    Pure parser — no environment read. The pipeline resolves it once per
+    run, at setup. Absent, blank and the explicit no values are ``off``, so
+    the default arm is today's selection. ``central_claims`` is the only
+    arm, by one spelling: a bare ``yes`` names no arm and is refused like
+    every other unknown value — guessing one would run an arm nobody asked
+    for.
+    """
+    value = (raw or "").strip().lower()
+    if not value or value in _BUDGET_PRIORITY_UNARMED:
+        return BUDGET_PRIORITY_OFF
+    if value == BUDGET_PRIORITY_CENTRAL_CLAIMS:
+        return BUDGET_PRIORITY_CENTRAL_CLAIMS
+    raise ValueError(
+        f"{env_var}={value!r} is not a recognised arm "
+        f"(arms: {sorted(BUDGET_PRIORITY_ARMS)}, no: "
+        f"{sorted(_BUDGET_PRIORITY_UNARMED)}) — refusing to run an "
+        "ambiguous arm of the paired draw"
+    )
+
+
+def budget_priority_from_env(env_var: str = BUDGET_PRIORITY_ENV_VAR) -> str:
+    """Read the switch from the environment (#4081) — the parser's
+    environment half.
+
+    Called ONCE per run, at pipeline setup. The selection seam does NOT call
+    this: it reads the resolved arm from the state, never the environment
+    mid-phase (a mid-phase raise would only kill one site while the run
+    still spent its cycle).
+    """
+    return parse_budget_priority_value(os.environ.get(env_var, ""), env_var=env_var)
+
+
+def budget_priority_state_value(arm: str) -> str:
+    """The arm as the state names it: ``""`` is the control.
+
+    Same rule as the #4079 occurrence arm: a control run's summary keeps
+    every byte it had before the arm existed, so the field is empty, never
+    ``off`` (two CI guards count a non-empty default as content).
+    """
+    return "" if arm == BUDGET_PRIORITY_OFF else arm
+
+
+def budget_priority_armed(state: Any) -> bool:
+    """#4081 — did the SETUP arm the central-claims priority on this state?
+
+    Reads ``budget_priority_armed`` and nothing else: a state that does not
+    carry the field (a bare context, a recorded state of an earlier cycle, a
+    stateless fallback) is unarmed. The field is ``""`` for the control.
+    """
+    return getattr(state, "budget_priority_armed", "") == BUDGET_PRIORITY_CENTRAL_CLAIMS
+
+
+#: What a prompt or a trace line calls a budgeted pick when the arm is on.
+#: Unarmed, each site keeps its own words (:func:`budget_priority_pick_label`
+#: returns the caller's), so no prompt moves under ``off``.
+BUDGET_PRIORITY_PICK_LABEL = (
+    "revendications centrales d'abord, puis sélection stratifiée"
+)
+
+
+def budget_priority_pick_label(state: Any, unarmed: str) -> str:
+    """#4081 — the words that name a budgeted site's pick, truthfully.
+
+    A prompt header or a trace summary that says ``unarmed`` about an armed
+    selection would tell the model, and the reader, that the units were
+    spread over the text when the central claims took their seats first.
+    """
+    if budget_priority_armed(state):
+        return BUDGET_PRIORITY_PICK_LABEL
+    return unarmed
+
+
+def unit_states_claim(unit_span: Tuple[int, int], claim_span: Tuple[int, int]) -> bool:
+    """#4079's rule, ONE spelling: does a passage state a claim?
+
+    Yes when the overlap of the two extents covers at least half of the
+    SHORTER of the two — a passage that merely clips a claim's edge does not
+    state it. Shared by the act reader (``carrying_fallacies``) and by the
+    #4081 replay, which counts a claim as examined by this rule and no
+    other. Both spans are ``(start, end)`` character offsets.
+    """
+    overlap = min(unit_span[1], claim_span[1]) - max(unit_span[0], claim_span[0])
+    return overlap > 0 and overlap * 2 >= min(
+        unit_span[1] - unit_span[0], claim_span[1] - claim_span[0]
+    )
+
+
+def central_claim_priority_ids(
+    state: Any, population: Sequence[SelectableUnit]
+) -> FrozenSet[str]:
+    """#4081 — the ONE producer of the priority set: one unit per central claim.
+
+    It IS :func:`central_claim_seats` — the unit of each located claim under
+    the best-overlap rule #4064 seats the pillars frame with — read here and
+    never re-derived: two producers of "which passage states this claim"
+    would drift apart. Several claims on one unit share its seat; a claim
+    without a located unit contributes no id.
+    """
+    seats, _missing, _named = central_claim_seats(state, population)
+    return frozenset(seats)
+
+
+def budgeted_selection(
+    state: Any, units: Sequence[SelectableUnit], n: int
+) -> SelectionResult:
+    """#4081 — the selection a budgeted site makes at its budget ``n``.
+
+    The one seam of every site #4081 lists. Unarmed (the default), this is
+    the literal call each site made before: same ids, same order, same
+    coverage figure. Armed, the unit of each located central claim goes
+    through the selector's existing ``priority_unit_ids`` seam — a missing
+    claim unit takes the place of a picked non-claim unit — so the budget
+    never moves, the result stays in text order, and the bands, the span and
+    the largest unseen stretch are the selector's own, measured on the units
+    it finally holds (#3915). ``priority_taken`` is the number of seats the
+    claims got.
+
+    An armed state with no reading to seat (a workflow without the
+    ``first_reading`` phase, a reading that produced no move) names no claim
+    unit, so the selection is today's; :func:`budget_priority_record` then
+    says why instead of letting a zero read as the arm's effect.
+    """
+    text_length = state_text_length(state)
+    if not budget_priority_armed(state):
+        return select_for_budget(units, n, text_length=text_length)
+    return select_for_budget(
+        units,
+        n,
+        text_length=text_length,
+        priority_unit_ids=central_claim_priority_ids(state, units),
+    )
+
+
+def budget_priority_record(state: Any, seats_taken: int) -> Optional[Dict[str, Any]]:
+    """#4081 — the fields an ARMED site's coverage record adds; ``None`` unarmed.
+
+    ``seats_taken`` is the count the caller measured on the units it really
+    holds (the selector's ``priority_taken``, or the vote's own count over
+    the units it consumed). Under ``off`` the return is ``None``, so the
+    site's record keeps every byte it had. The arm is named, and so is a
+    reading that gave it nothing to seat — the reading's own status, never
+    one invented here. Opaque values only: no passage crosses this seam.
+    """
+    if not budget_priority_armed(state):
+        return None
+    record: Dict[str, Any] = {
+        BUDGET_PRIORITY_ARM_KEY: BUDGET_PRIORITY_CENTRAL_CLAIMS,
+        BUDGET_PRIORITY_SEATS_KEY: int(seats_taken),
+    }
+    absent = first_reading_absence(state)
+    if absent is not None:
+        record[BUDGET_PRIORITY_NO_READING_KEY] = absent
+    return record
+
+
 def first_reading_record(state: Any) -> Optional[Dict[str, Any]]:
     """The state's first-reading record, one accessor for the dict or the object.
 
@@ -1324,13 +1528,11 @@ def jtms_support_selection(
     supports: Sequence[Tuple[str, str]],
     arm: str = FORMAL_PRIORITY_OFF,
     actionable_targets: Optional[Set[str]] = None,
+    baseline: Optional[SelectionResult] = None,
 ) -> Tuple[SelectionResult, Dict[str, int]]:
-    """Seat whole recorded support pairs first, then targets and baseline picks.
-
-    Unknown endpoints and self-links are reported separately from pairs lost
-    to the budget; neither is evidence of a usable support in this population.
-    """
-    baseline = formal_lens_selection(state, units, n, arm)
+    """Seat support pairs, then flagged units, then the armed baseline; the historical half-seat limit does not apply to the 30 seats."""
+    if baseline is None:
+        baseline = formal_lens_selection(state, units, n, arm)
     by_id = {unit.unit_id: unit for unit in units}
     chosen: Dict[str, SelectableUnit] = {}
     eligible: List[Tuple[str, str]] = []
@@ -1355,7 +1557,14 @@ def jtms_support_selection(
             break
         chosen.setdefault(unit.unit_id, unit)
     selected = _selection_in_text_order(list(chosen.values()), units)
-    result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    priority_taken = (
+        len(set(chosen) & central_claim_priority_ids(state, units))
+        if budget_priority_armed(state)
+        else 0
+    )
+    result = SelectionResult(
+        tuple(selected), len(selected), len(units), 0, 0, priority_taken=priority_taken
+    )
     text_length = state_text_length(state)
     if text_length is not None:
         covered, total, span, stretch = coverage_figure(selected, text_length)

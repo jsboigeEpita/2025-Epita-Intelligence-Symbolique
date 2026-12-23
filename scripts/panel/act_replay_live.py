@@ -174,6 +174,10 @@ BOOKKEEPING: Tuple[str, ...] = (
     # #4079 — the central-claim fallacy arm, recorded by the pipeline resolver
     # at setup and restored by the replay like the two arms above.
     "carrying_fallacies_armed",
+    # #4081 — the budgeted sites' central-claims arm, resolved at pipeline
+    # setup like the arms above: the replay restores the record's value, so
+    # an armed seat cannot silently steer the tag it measures.
+    "budget_priority_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.

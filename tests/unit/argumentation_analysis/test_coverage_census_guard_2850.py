@@ -1044,38 +1044,10 @@ REGISTRY = {
         "duplicate labels cannot be resolved by this comparison",
         "silent target resolution limitation — #2850, #4054",
     ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "text",
-        "60",
-        1,
-    ): (
-        "window",
-        "JTMS long-target matching compares a 60-character belief prefix; "
-        "shared prefixes remain ambiguous",
-        "silent target resolution limitation — #2850, #4054",
-    ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "text",
-        "66",
-        2,
-    ): (
-        "window",
-        "JTMS long-target matching compares only the 66-character belief label",
-        "silent target resolution limitation — #2850, #4054",
-    ),
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "fallback_units",
-        "10",
-        1,
-    ): (
+    ("argumentation_analysis/orchestration/invoke_callables.py", "raw_args", "10", 1): (
         "population_cap",
-        "JTMS extract fallback without eligible supports: first 10 units; "
-        "remaining units are not analysed. Eligible supports instead use "
-        "the 30-seat support-first path (#4054).",
-        "fallback named — #2850 slice A; support counts on phase output (#4054)",
+        "STATELESS FALLBACK ONLY: the first 10 extract arguments are analysed.",
+        "fallback named — #2850 slice A",
     ),
     ("argumentation_analysis/orchestration/invoke_callables.py", "raw_args", "8", 1): (
         "population_cap",

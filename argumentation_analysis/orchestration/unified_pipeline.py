@@ -189,6 +189,27 @@ def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
     return carrying_fallacies_from_env()
 
 
+def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
+    """The budgeted sites' central-claims priority this run runs (#4081).
+
+    Resolved ONCE, HERE, at setup, beside ``_resolve_carrying_fallacies``: an
+    explicit ``context["budget_priority"]`` wins, otherwise the environment is
+    read. An unknown value raises before any phase spends. The resolved arm
+    rides the state (``budget_priority_armed``) and the run's summary; the
+    selection seam reads it there, never from the environment mid-phase.
+    """
+    from argumentation_analysis.orchestration.selection import (
+        budget_priority_from_env,
+        parse_budget_priority_value,
+    )
+
+    if context:
+        raw = context.get("budget_priority")
+        if raw is not None:
+            return parse_budget_priority_value(str(raw))
+    return budget_priority_from_env()
+
+
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
     """The AI Shield's verdict for this run, read from the state (#2095 item 5).
 
@@ -579,6 +600,38 @@ async def run_unified_analysis(
                 "Could not record the carrying-fallacies arm on the state: %s", e
             )
 
+    # #4081 — the budgeted sites' central-claims arm, resolved once here.
+    # A run may not arm this AND the formal lenses' priority: the two write
+    # different priority sets into the same budgeted selection, and a silent
+    # precedence would make the paid comparison measure whichever arm the
+    # wiring happened to keep. The refusal names BOTH settings.
+    budget_priority = _resolve_budget_priority(context)
+    if budget_priority != "off" and formal_priority not in ("", "off"):
+        from argumentation_analysis.orchestration.selection import (
+            BUDGET_PRIORITY_ENV_VAR,
+        )
+
+        raise ValueError(
+            f"#4081 — {BUDGET_PRIORITY_ENV_VAR}={budget_priority!r} and "
+            f"ARGUMENTATION_FORMAL_PRIORITY={formal_priority!r} cannot both "
+            "be armed: one priority set per budgeted selection. Drop one of "
+            "the two settings (context keys ``budget_priority`` and "
+            "``formal_priority``) and re-run."
+        )
+    if state is not None:
+        try:
+            from argumentation_analysis.orchestration.selection import (
+                budget_priority_state_value,
+            )
+
+            # "" is the control, as for the #4079 occurrence arm: a control
+            # run's summary keeps every byte it had before the arm existed.
+            state.budget_priority_armed = budget_priority_state_value(budget_priority)
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the budget-priority arm on the state: %s", e
+            )
+
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
     # phases call asyncio.to_thread() → TweetyInitializer concurrently
@@ -712,6 +765,10 @@ async def run_unified_analysis(
     # control run's result keeps every key it had before the arm existed.
     if widenet_armed:
         result["widenet_occurrences_armed"] = widenet_armed
+    # #4081 — the budgeted sites' priority arm, same rule: named only when
+    # the run was set to it.
+    if budget_priority != "off":
+        result["budget_priority_armed"] = budget_priority
     # #4093 — likewise for the arm that cut the whole-text units.
     if unit_cut_armed:
         result["unit_cut_armed"] = unit_cut_armed

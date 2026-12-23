@@ -944,6 +944,9 @@ def _write_jtms_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     support_seats = output.get("support_seats")
     if isinstance(support_seats, dict):
         state.jtms_support_seats = support_seats
+    unresolved = output.get("unresolved_fallacy_targets")
+    if type(unresolved) is int and unresolved >= 0:
+        state.jtms_unresolved_fallacy_targets = unresolved
     # Store retraction cascade chains (#350)
     retraction_chain = output.get("retraction_chain", [])
     if isinstance(retraction_chain, list):

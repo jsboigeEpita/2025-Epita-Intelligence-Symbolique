@@ -1489,6 +1489,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # JTMS belief network (1.4.1)
         self.jtms_beliefs: Dict[str, Dict[str, Any]] = {}
         self.jtms_support_seats: Dict[str, int] = {}
+        self.jtms_unresolved_fallacy_targets: Optional[int] = None
         # JTMS retraction cascade chains (#350)
         self.jtms_retraction_chain: List[Dict[str, Any]] = []
         # #3547 — counterfactual withdrawals: what would lose its only
@@ -1653,6 +1654,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # and read here by the act evidence builders, never from the environment.
         # ``""`` is the control, as for the arms above.
         self.carrying_fallacies_armed: str = ""
+        # #4081 — the budgeted sites' central-claims priority THIS run ran
+        # (``""`` = today's stratified selection, byte-identical). Resolved
+        # once at pipeline setup (``_resolve_budget_priority``,
+        # unified_pipeline) and recorded here so a reader — and the live act
+        # replay — can tell the arms apart. The selection seam reads this
+        # field, never the environment mid-phase; setup refuses a run that
+        # also arms ``formal_priority_armed``.
+        self.budget_priority_armed: str = ""
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
@@ -3471,6 +3480,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "quality_scores_count": len(self.argument_quality_scores),
                     "jtms_belief_count": len(self.jtms_beliefs),
                     "jtms_support_seats": dict(self.jtms_support_seats),
+                    "jtms_unresolved_fallacy_targets": self.jtms_unresolved_fallacy_targets,
                     "dung_framework_count": len(self.dung_frameworks),
                     "governance_decision_count": len(self.governance_decisions),
                     "debate_transcript_count": len(self.debate_transcripts),
@@ -3544,6 +3554,14 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                         if self.carrying_fallacies_armed
                         else {}
                     ),
+                    # #4081 — same rule as the two arms above: named only when
+                    # the run was set to it, so a control run's summary keeps
+                    # every byte it had before the arm.
+                    **(
+                        {"budget_priority_armed": self.budget_priority_armed}
+                        if self.budget_priority_armed
+                        else {}
+                    ),
                 }
             )
         else:
@@ -3553,6 +3571,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     "argument_quality_scores": self.argument_quality_scores,
                     "jtms_beliefs": self.jtms_beliefs,
                     "jtms_support_seats": self.jtms_support_seats,
+                    "jtms_unresolved_fallacy_targets": self.jtms_unresolved_fallacy_targets,
                     "dung_frameworks": self.dung_frameworks,
                     "governance_decisions": self.governance_decisions,
                     "debate_transcripts": self.debate_transcripts,

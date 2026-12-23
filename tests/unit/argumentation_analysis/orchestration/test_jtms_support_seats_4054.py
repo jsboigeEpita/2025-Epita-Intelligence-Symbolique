@@ -6,6 +6,20 @@ from argumentation_analysis.orchestration.selection import (
 )
 
 
+async def invoke_with_population(text, context, monkeypatch):
+    from types import SimpleNamespace
+    from argumentation_analysis.orchestration import invoke_callables
+
+    args = context["phase_extract_output"]["arguments"]
+    units = [SelectableUnit(a["unit_id"], a["text"]) for a in args]
+    monkeypatch.setattr(invoke_callables, "merged_population_units", lambda _: units)
+    context = {
+        **context,
+        "_state_object": SimpleNamespace(add_trace_entry=lambda **_: None),
+    }
+    return await invoke_callables._invoke_jtms(text, context)
+
+
 def test_pairs_are_atomic_and_omissions_are_counted():
     units = [
         SelectableUnit(f"arg_{i}", f"synthetic {i}", offset=i * 10) for i in range(8)
@@ -39,7 +53,16 @@ async def test_real_jtms_records_support_seating(monkeypatch):
     state = UnifiedAnalysisState("synthetic " * 100)
     state.bipolar_results = [{"supports": [["arg_38", "arg_39"]]}]
     monkeypatch.setattr(invoke_callables, "merged_population_units", lambda _: units)
-    result = await invoke_callables._invoke_jtms("synthetic", {"_state_object": state})
+    result = await invoke_callables._invoke_jtms(
+        "synthetic",
+        {
+            "_state_object": state,
+            "phase_hierarchical_fallacy_output": {
+                "fallacies": [{"target_argument_id": "missing"}]
+            },
+        },
+    )
+    assert result["unresolved_fallacy_targets"] == 1
     assert result["support_seats"]["kept"] == 1
     assert any(name.startswith("arg_38:") for name in result["beliefs"])
     target = next(
@@ -52,6 +75,10 @@ async def test_real_jtms_records_support_seating(monkeypatch):
     _write_jtms_to_state(result, state, {})
     assert state.get_state_snapshot()["jtms_support_seats"]["kept"] == 1
     assert state.get_state_snapshot(summarize=True)["jtms_support_seats"]["kept"] == 1
+    assert state.get_state_snapshot()["jtms_unresolved_fallacy_targets"] == 1
+    assert (
+        state.get_state_snapshot(summarize=True)["jtms_unresolved_fallacy_targets"] == 1
+    )
     assert "1 de 1 supports enregistrés retenus" in state.analysis_trace[-1]["summary"]
     assert "0 faute de place" in state.analysis_trace[-1]["summary"]
 
@@ -91,12 +118,11 @@ async def test_stateless_fallback_counts_kept_support():
             "supports": [["a", "b"]],
         },
     )
-    assert result["support_seats"] == {
-        "eligible": 1,
-        "kept": 1,
-        "omitted_budget": 0,
-        "invalid": 0,
-    }
+    assert result["support_seats"] == {}
+    target = next(
+        value for name, value in result["beliefs"].items() if name.startswith("b:")
+    )
+    assert any(j["in_list"] for j in target["justifications"])
 
 
 async def test_stateless_fallback_seats_late_support_endpoints():
@@ -110,10 +136,10 @@ async def test_stateless_fallback_seats_late_support_endpoints():
             "supports": [["arg_38", "arg_39"]],
         },
     )
-    assert result["support_seats"]["kept"] == 1
-    assert any(name.startswith("arg_38:") for name in result["beliefs"])
-    assert any(name.startswith("arg_39:") for name in result["beliefs"])
-    assert len(result["beliefs"]) == 30
+    assert result["support_seats"] == {}
+    assert not any(name.startswith("arg_38:") for name in result["beliefs"])
+    assert not any(name.startswith("arg_39:") for name in result["beliefs"])
+    assert len(result["beliefs"]) == 10
 
 
 async def test_stateless_fallback_does_not_exceed_budget_with_duplicate_ids():
@@ -128,9 +154,9 @@ async def test_stateless_fallback_does_not_exceed_budget_with_duplicate_ids():
             "supports": [["same", "other"]],
         },
     )
-    assert len(result["beliefs"]) <= 30
-    assert result["support_seats"]["kept"] == 0
-    assert result["support_seats"]["invalid"] == 1
+    assert len(result["beliefs"]) <= 10
+    assert result["support_seats"] == {}
+    assert not any(name.startswith("other:") for name in result["beliefs"])
 
 
 async def test_stateless_fallback_prioritizes_speaker_target_after_support():
@@ -151,13 +177,14 @@ async def test_stateless_fallback_prioritizes_speaker_target_after_support():
         },
     )
     names = result["beliefs"]
-    target = next(value for name, value in names.items() if name.startswith("arg_37:"))
-    assert target["valid"] is False
+    assert not any(name.startswith("arg_37:") for name in names)
     assert not any(name.startswith("arg_36:") for name in names)
+    assert result["unresolved_fallacy_targets"] >= 1
 
 
-async def test_actionable_target_wins_last_fallback_seat():
-    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+async def test_actionable_target_wins_last_population_seat(monkeypatch):
+    async def _invoke_jtms(text, context):
+        return await invoke_with_population(text, context, monkeypatch)
 
     arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
     fallacies = [{"target_argument_id": "arg_38", "move_author": "speaker"}]
@@ -178,8 +205,9 @@ async def test_actionable_target_wins_last_fallback_seat():
     assert not any(name.startswith("arg_29:") for name in result["beliefs"])
 
 
-async def test_exact_text_target_wins_last_fallback_seat():
-    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+async def test_exact_text_target_wins_last_population_seat(monkeypatch):
+    async def _invoke_jtms(text, context):
+        return await invoke_with_population(text, context, monkeypatch)
 
     arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
     result = await _invoke_jtms(
@@ -200,8 +228,9 @@ async def test_exact_text_target_wins_last_fallback_seat():
     assert target["valid"] is False
 
 
-async def test_long_text_target_wins_last_fallback_seat():
-    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+async def test_long_text_target_is_not_seated_by_prefix(monkeypatch):
+    async def _invoke_jtms(text, context):
+        return await invoke_with_population(text, context, monkeypatch)
 
     arguments = [
         {
@@ -220,14 +249,15 @@ async def test_long_text_target_wins_last_fallback_seat():
             },
         },
     )
-    target = next(
-        value for name, value in result["beliefs"].items() if name.startswith("arg_38:")
-    )
-    assert target["valid"] is False
+    assert not any(name.startswith("arg_38:") for name in result["beliefs"])
+    assert result["unresolved_fallacy_targets"] == 1
 
 
-async def test_late_support_does_not_inherit_another_units_positional_score():
-    from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
+async def test_late_support_does_not_inherit_another_units_positional_score(
+    monkeypatch,
+):
+    async def _invoke_jtms(text, context):
+        return await invoke_with_population(text, context, monkeypatch)
 
     arguments = [{"unit_id": f"arg_{i}", "text": f"synthetic {i}"} for i in range(40)]
     result = await _invoke_jtms(
