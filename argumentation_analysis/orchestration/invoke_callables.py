@@ -4427,6 +4427,30 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # ``continue``s below) never reached the network, so it names no edge.
     _jtms_applied_indexes: List[int] = []
     _unresolved_fallacy_targets = 0
+    _fallacy_targets_without_seat = 0
+    if _jtms_units:
+        _population_texts = [(u.unit_id, u.text) for u in _jtms_units]
+    else:
+        _population_texts = [
+            (
+                (
+                    str(arg.get("unit_id") or f"arg_{index + 1}")
+                    if isinstance(arg, dict)
+                    else f"arg_{index + 1}"
+                ),
+                str(arg.get("text", str(arg))) if isinstance(arg, dict) else str(arg),
+            )
+            for index, arg in enumerate(raw_args)
+        ]
+        if not _population_texts and _jtms_sentences_total is not None:
+            _population_texts = [
+                (f"arg_{index + 1}", sentence)
+                for index, sentence in enumerate(sentences)
+            ]
+    _population_ids = {uid for uid, _ in _population_texts} | set(_raw_arg_ids)
+    _population_by_text: Dict[str, List[str]] = {}
+    for _uid, _full_text in _population_texts:
+        _population_by_text.setdefault(_full_text, []).append(_uid)
     # #3434 — fallacies the descent declares UNMEASURED (#3029/#3034: the
     # key is present and None, the reason travels in ``confidence_note``).
     # They are excluded from the belief set and named in the phase output:
@@ -4465,34 +4489,32 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # #3917 — the phase rank of a fallacy that DID enter the network.
         _jtms_applied_indexes.append(i)
 
-        # An existing population identifier wins even when it has no seat.
-        # Unknown identifiers may fall back to a unique exact belief label.
+        # Resolve against the whole population before asking whether it has a
+        # seat. Belief labels are truncated and cannot identify full text.
         target_idx = -1
         target_id = f.get("target_argument_id")
-        population_ids = {unit.unit_id for unit in _jtms_units} | set(_raw_arg_ids)
-        if not _jtms_units:
-            population_ids.update(
-                str(arg.get("unit_id") or f"arg_{index + 1}")
-                for index, arg in enumerate(raw_args)
-                if isinstance(arg, dict)
-            )
         target = f.get("target_argument", "")
-        if isinstance(target_id, str) and target_id in population_ids:
-            matches = [idx for idx, uid in enumerate(_raw_arg_ids) if uid == target_id]
-        elif isinstance(target, str) and target in population_ids:
-            matches = [idx for idx, uid in enumerate(_raw_arg_ids) if uid == target]
+        resolved_id = None
+        if isinstance(target_id, str) and target_id in _population_ids:
+            resolved_id = target_id
+        elif isinstance(target, str) and target in _population_ids:
+            resolved_id = target
         elif isinstance(target, str) and target:
-            matches = [
-                idx
-                for idx, belief in enumerate(arg_beliefs)
-                if belief.split(":", 1)[-1] == target
-            ]
-        else:
-            matches = []
-        if len(matches) == 1:
-            target_idx = matches[0]
-        else:
+            text_matches = _population_by_text.get(target, [])
+            if len(text_matches) == 1:
+                resolved_id = text_matches[0]
+        if resolved_id is None:
             _unresolved_fallacy_targets += 1
+        else:
+            matches = [
+                idx for idx, uid in enumerate(_raw_arg_ids) if uid == resolved_id
+            ]
+            if len(matches) == 1:
+                target_idx = matches[0]
+            elif not matches:
+                _fallacy_targets_without_seat += 1
+            else:
+                _unresolved_fallacy_targets += 1
 
         if target_idx >= 0:
             target_arg = arg_beliefs[target_idx]
@@ -4523,6 +4545,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     _coverage = getattr(_jtms_state, "analysis_coverage", {}).get("jtms")
     if isinstance(_coverage, dict):
         _coverage["unresolved_fallacy_targets"] = _unresolved_fallacy_targets
+        _coverage["fallacy_targets_without_seat"] = _fallacy_targets_without_seat
         _coverage["supports_without_seat"] = _supports_without_seat
 
     # ── Step 5: Counter-arguments → competing beliefs ────────────────
