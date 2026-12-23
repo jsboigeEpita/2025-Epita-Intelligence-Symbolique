@@ -245,7 +245,20 @@ What the runner does, and where it stops (each stop was paid for once):
 
 Exit code 0: the cycle ran whole. 1: it stopped, before any judge or after
 them on a held trace or condition-2 reading. 2: a judge family did not
-complete.
+complete. 3: the pipeline was stopped by a configured memory limit; the reason
+is recorded in `status.jsonl` and `pipeline.json`.
+
+The optional `--min-available-gb N` stops the pipeline tree after two readings
+below N GB at least 60 seconds apart; `--max-commit-gb M` stops it when the
+observed tree commit exceeds M GB (Windows only). Both are off by default;
+measurements are recorded in `logs/pipeline_memory.csv`. Termination of the
+observed tree is best effort.
+
+A panel pipeline writes states, signatures and checkpoints under its unique
+`panel_cycles/<tag>/pipeline_runs/run-<unique>/` directory, not under
+`analysis_kb`. Finished state/signature pairs are copied into the cycle as
+they become available. `--plan` shows `run-<unique>` as a placeholder: the
+actual directory is allocated at launch and recorded in `pipeline.json`.
 
 **Resuming.** `--stage judges` re-runs the judges on a harvested cycle and
 skips every pass whose stored rows already cover the panel: nothing is paid
@@ -253,7 +266,9 @@ twice. `--stage consensus` rebuilds the consensus and the trace and pays
 nothing, whatever it finds. An Anthropic batch that was submitted but not
 retrieved is resumed by hand with `judge_panel.py --batch-id` (its results
 live 29 days), then `--stage consensus`. `--stage pipeline` runs the pipeline
-and the harvest alone.
+and the harvest alone. A second pipeline launch for an existing or partial cycle
+is refused: automatic pipeline resume is not available in this slice. A memory
+stop is also refused by `--stage judges` in this slice.
 
 A resume never rewrites what the pipeline did. The pipeline stage writes
 `pipeline.json` once — the commit, the tree and the dirty flag its states were

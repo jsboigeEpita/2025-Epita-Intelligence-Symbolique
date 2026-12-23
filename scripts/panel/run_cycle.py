@@ -373,6 +373,17 @@ def pipeline_step(cfg: Config) -> Step:
     )
 
 
+def pipeline_output_step(step: Step, output_root: Path) -> Step:
+    """Attach the isolated output root to a pipeline command."""
+    return Step(
+        name=step.name,
+        argv=[*step.argv, "--run-output-root", str(output_root)],
+        log=step.log,
+        env=step.env,
+        paid=step.paid,
+    )
+
+
 def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
     argv = [
         cfg.python,
@@ -633,7 +644,9 @@ def plan(cfg: Config) -> List[Step]:
     run itself goes through the same builders."""
     steps: List[Step] = []
     if cfg.stage in ("all", "pipeline"):
-        steps.append(pipeline_step(cfg))
+        # The unique directory is allocated only at launch, not during --plan.
+        output_root = cfg.cycle_dir.resolve() / "pipeline_runs" / "run-<unique>"
+        steps.append(pipeline_output_step(pipeline_step(cfg), output_root))
     if cfg.stage != "pipeline":
         for judge in cfg.judges:
             if cfg.stage != "consensus":
@@ -1945,13 +1958,7 @@ def run_cycle(
             output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
             output_parent.mkdir(parents=True, exist_ok=True)
             source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
-            step = Step(
-                name=step.name,
-                argv=[*step.argv, "--run-output-root", str(source_root)],
-                log=step.log,
-                env=step.env,
-                paid=step.paid,
-            )
+            step = pipeline_output_step(step, source_root)
         environment = pipeline_environment(cfg.repo_root)
         environment.update(step.env)
         identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)

@@ -1165,6 +1165,7 @@ class TestPlan:
         printed = capsys.readouterr().out
         assert rc == 0
         assert "[pipeline] PAID" in printed and "[g.cons2]" in printed
+        assert "--run-output-root" in printed and "run-<unique>" in printed
         assert printed.rstrip().endswith("plan only: nothing was run")
         assert not (c.RESULTS_ROOT / "panel_cycles" / tag).exists()
 
@@ -1189,6 +1190,12 @@ class TestCycle:
         assert summary["pipeline"]["memory_stop"] == "min_available_gb"
         assert summary["paid_steps"] == ["pipeline"]
         assert "pipeline_memory_stop" in world.events()
+        planned = run_cycle.plan(world.cfg)[0].argv
+        actual = captured["argv"]
+        assert planned[:-1] == actual[:-1]
+        assert Path(planned[-1]).parent == Path(actual[-1]).parent
+        assert Path(planned[-1]).name == "run-<unique>"
+        assert Path(actual[-1]).name.startswith("run-")
         assert captured["cwd"] == world.cfg.repo_root
         assert captured["env"] == run_cycle.step_environment(
             run_cycle.pipeline_step(world.cfg), world.cfg.repo_root
