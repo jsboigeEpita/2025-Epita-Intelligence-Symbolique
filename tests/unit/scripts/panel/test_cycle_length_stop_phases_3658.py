@@ -93,7 +93,11 @@ class Seat:
             for doc in self.panel:
                 for folder, name, body in (
                     ("state_dumps", f"state_full_{doc}.json", self.states[doc]),
-                    ("signatures", f"signature_{doc}.json", {}),
+                    (
+                        "signatures",
+                        f"signature_{doc}.json",
+                        {"outcome": {"status": "ok"}},
+                    ),
                 ):
                     path = self.cfg.kb_root / folder / name
                     path.parent.mkdir(parents=True, exist_ok=True)
