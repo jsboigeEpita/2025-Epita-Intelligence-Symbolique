@@ -828,6 +828,21 @@ def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
     return jp.UNSTAMPED_PROMPT
 
 
+def finished_signature(path: Path) -> bool:
+    """Only a readable signature with a successful outcome is complete."""
+    try:
+        signature = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(signature, dict):
+        return False
+    outcome = signature.get("outcome")
+    return isinstance(outcome, dict) and outcome.get("status") in (
+        "ok",
+        "non_argumentative",
+    )
+
+
 def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
     """Copy each panel document's state and signature into the cycle, if the
     pipeline wrote them during this run.
