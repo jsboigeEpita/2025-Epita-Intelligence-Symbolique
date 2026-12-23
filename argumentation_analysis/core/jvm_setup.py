@@ -35,12 +35,6 @@ from tqdm.auto import tqdm
 from argumentation_analysis.core import tweety_assembly
 
 
-class JVMStartupTimeoutError(TimeoutError):
-    """Exception raised when JVM startup exceeds the configured timeout."""
-
-    pass
-
-
 class TweetyClasspathVersionError(RuntimeError):
     """The tree holds Tweety classes, none at the version the code is written for.
 
@@ -66,9 +60,6 @@ class TweetyClasspathVersionError(RuntimeError):
             f"présente (JVM_TWEETY_VERSION)"
         )
 
-
-# Default timeout for JVM startup (can be overridden via settings)
-DEFAULT_JVM_STARTUP_TIMEOUT_SECONDS = 60
 
 logger = logging.getLogger("Orchestration.JPype.Setup")
 try:
