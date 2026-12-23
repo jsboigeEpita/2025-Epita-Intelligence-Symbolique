@@ -10397,7 +10397,18 @@ def _record_per_argument_reading(
     if state is None:
         return
     prov = getattr(state, "argument_provenance", None)
-    unit_total = len(prov) if isinstance(prov, dict) and prov else len(arguments)
+    # #4115 — out of how many: the population the selection drew from, which
+    # the coverage recorded just before. It holds the units anchored on named
+    # moves, the provenance table does not: a report said « 15 units out of
+    # 11 ». The table answers when no coverage exists, never below what was read.
+    coverage = getattr(state, "analysis_coverage", None)
+    selection = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
+    )
+    population = selection.get("N") if isinstance(selection, dict) else None
+    if not isinstance(population, int) or isinstance(population, bool):
+        population = len(prov) if isinstance(prov, dict) else 0
+    unit_total = max(population, len(arguments))
     source_total = len(getattr(state, "raw_text", "") or "")
     spans: List[Tuple[int, int]] = []
     for arg_id, arg_text in arguments:

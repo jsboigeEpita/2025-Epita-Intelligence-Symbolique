@@ -8,9 +8,9 @@ objections the coordinator arbitrated (comment 6522889451, R1125):
   ``min(k)..max(k)``. The vote's key entered that range and moved the
   sentence (« de 6 à 15 » became « de 3 à 15 ») on every run where governance
   is derivable. The sentence says what each MODULE SELECTED; the vote
-  CONSUMES the quality phase's population. → ``governance_vote`` joins
-  ``stakes`` in the exclusion tuple. Witnessed in the reporting suite
-  (``test_governance_vote_render_3293.py``).
+  CONSUMES the quality phase's population. → The sentence left Act I with
+  #4121: the appendix lists each count under its own label, the vote's
+  included (``test_first_act_reading_figures_4121.py``).
 * **a stateless context fabricated its denominator** — ``N`` was
   ``max(len(units), len(options))``, so with no visible population ``N == k``
   and the record claimed a 100 % coverage over a population nobody can see.

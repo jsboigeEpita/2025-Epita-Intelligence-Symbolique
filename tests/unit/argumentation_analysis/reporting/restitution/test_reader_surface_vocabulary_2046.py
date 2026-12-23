@@ -240,14 +240,6 @@ class TestDefectBAgreement:
         ev2 = build_act2_evidence(_act2_state(unattributed=2))
         assert "2 sophismes détectés" in build_act2_prompt(ev2)
 
-    def test_act1_inventory_agrees(self):
-        st = _act2_state()
-        prompt = build_act1_prompt(build_act1_evidence(st))
-        assert "2 arguments extraits" in prompt
-        st2 = _act2_state()
-        st2.identified_arguments = {"arg_1": "seule position"}
-        assert "1 argument extrait" in build_act1_prompt(build_act1_evidence(st2))
-
     def test_act3_absent_dimensions_motif_agrees(self):
         # Through the REAL builder: the #1605 motif is filed in
         # build_act3_conclusion's weaving path, so the agreement must be

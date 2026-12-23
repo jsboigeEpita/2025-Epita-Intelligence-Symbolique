@@ -1073,6 +1073,13 @@ def _drop_last_word(text: str) -> str:
     return head.rstrip() if sep else ""
 
 
+def _goes_on(document: str, end: int) -> bool:
+    """Whether the document runs on after ``end`` with no punctuation: the
+    quote stops inside a clause, and the reader must be told (#4115 — the
+    extractor's own bound ended one on half a proper name, unmarked)."""
+    return re.match(r"\s+\w", document[end : end + 8]) is not None
+
+
 def verbatim_anchor(
     unit_text: str,
     document: str,
@@ -1082,7 +1089,8 @@ def verbatim_anchor(
 
     The longest stretch that is exact under the citation rule, both ends on
     word edges, inside ``ANCHOR_CAP``: a first sentence that fits is kept
-    whole, a longer one is cut at a word and carries the marker that says so.
+    whole, a longer one is cut at a word and carries the marker that says so,
+    as does a stretch that stops inside a clause of the document.
     A word that fails is dropped and the stretch tried again, so the
     extractor's mid-word bound costs one word and not the passage.
     ``admit`` receives the anchor as it will be printed and may refuse it —
@@ -1095,12 +1103,15 @@ def verbatim_anchor(
         text = candidate
         while len(text.split()) >= ANCHOR_MIN_WORDS:
             cut = truncate_at_boundary(text, ANCHOR_CAP, marker="")
+            located = _located_on_word_edges(document, cut)
             anchor = cut
-            if cut != text and not _TERMINAL_RE.search(cut):
+            if not _TERMINAL_RE.search(cut) and (
+                cut != text or (located is not None and _goes_on(document, located[1]))
+            ):
                 anchor = cut + CUT_MARKER
             if (
                 len(cut) >= ANCHOR_MIN_CHARS
-                and _located_on_word_edges(document, cut) is not None
+                and located is not None
                 and (admit is None or admit(anchor))
             ):
                 return anchor
@@ -1214,7 +1225,7 @@ def render_convergence_sentence(
     )
 
 
-def _reads_clean(text: str) -> bool:
+def reads_clean(text: str) -> bool:
     """Neither reading guard says anything about ``text`` on its own."""
     return not (
         ReadabilityGate().check_body(text).reasons
@@ -1235,7 +1246,7 @@ def _sentence_and_anchor(
         anchor = verbatim_anchor(
             unit_text,
             document,
-            admit=lambda printed: _reads_clean(
+            admit=lambda printed: reads_clean(
                 render_convergence_sentence(convergence, printed, name_kind=name_kind)
             ),
         )

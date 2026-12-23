@@ -153,9 +153,11 @@ class TestTheVerdictSentenceSpeaksTheReadersFrench:
         assert "faible redondance" in sentence
         assert not _virtue_id_re().search(sentence)
 
-    def test_the_bar_the_counts_and_the_exclusivity_clause_stay(self) -> None:
+    def test_the_bar_and_the_counts_stay(self) -> None:
         """Anti-pendulum: the display change softens nothing — the verdict
-        keeps its measured base and its exclusivity clause.
+        keeps its measured base. The exclusivity clause (« Aucune autre vertu
+        ne se dit du discours. ») is a rule for the writer: since #4115 the
+        prompt carries it, and the reader's sentence does not.
 
         Rewritten for #3335: this pin used to require the copy instruction
         (« VERDICT PRÉ-CALCULÉ (reprends-le tel quel, sans guillemets) ») in
@@ -169,8 +171,7 @@ class TestTheVerdictSentenceSpeaksTheReadersFrench:
         )
         assert sentence == (
             "Le discours tient sur faible redondance "
-            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités). "
-            "Aucune autre vertu ne se dit du discours."
+            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)."
         )
 
     def test_the_mapping_is_total_over_the_canonical_virtues(self) -> None:

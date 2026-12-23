@@ -53,15 +53,7 @@ from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
 
-# #3200 — the act-1 plugin owns the coverage passage (its heading, its
-# sentence, its graft point). Assembly calls it back to re-derive the figures
-# from the FINAL state, so the two halves of one report cannot disagree about
-# the same map. Import direction stays one-way: the plugin never imports this
-# module (no cycle).
-from .act1_framing_plugin import (
-    dedupe_coverage_passage_across_acts,
-    refresh_coverage_passage,
-)
+from .act1_framing_plugin import strip_coverage_passage
 from .dung_reader import citable_appendix_refs, demote_uncitable_dung_refs
 
 # #3560 (item 108) — the annex's content: the formal findings the act
@@ -69,7 +61,12 @@ from .dung_reader import citable_appendix_refs, demote_uncitable_dung_refs
 # was built on), never from the appendix mapping, so the annex cannot list a
 # finding the act never refused.
 from .act3_conclusion_plugin import build_act3_evidence
-from .act3_render_contract import RefusedFinding, refused_findings_of
+from .act3_render_contract import RefusedFinding, annex_findings_of
+from .reading_record import (
+    build_reading_record,
+    format_coverage_ledger,
+    format_reading_ledger,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +148,9 @@ _FABRICATION_NOTE_KEYS = frozenset(
         "act2_render_contract",
         # #3560 ask 3 — twin of the appendix set, Act III's count line.
         "act3_render_contract",
+        # #4115 — twin of the appendix set: a withdrawn sentence is recorded
+        # there; ``act3_claim_blocked_all`` alone still reaches the reader.
+        "act3_claim_blocked",
         # #3884 — twin of the appendix set: the convergence sentence rides the
         # act, the motif that says the code grafted it (counts, never a
         # passage) is archived.
@@ -265,25 +265,11 @@ def build_restitution_acts(
             )
 
     act1 = _read("act1_framing")
-    # #3200 — ``act1_framing`` runs at DAG level 5 of the spectacular workflow
-    # and most coverage-recording phases run later (``debate`` at 6,
-    # ``deep_synthesis``/``governance`` at 7), so the passage Act I grafted
-    # describes the map as it stood then while the sentence says « selon les
-    # modules » about the whole analysis. This is the single point where the
-    # finished state and the act string are both in hand, so the passage is
-    # re-derived here from the same map the reading record shows. Not a writer
-    # rule, not a new dependency: the plugin's own sentence, its own heading.
-    if act1:
-        act1 = refresh_coverage_passage(act1, state)
-
-    # #3394 cycle 2 — the coverage section prints ONCE in the full text: the
-    # writers of Acts II/III sometimes copied the section the prompt names,
-    # and the reader met it up to three times. Act I's refreshed block is
-    # canonical when present; the repeats are stripped here, at the assembly
-    # point where all three acts are in hand (keep-first across II → III
-    # when Act I carried none).
-    act1, act2, act3 = dedupe_coverage_passage_across_acts(
-        act1, _read("act2_narrative"), _read("act3_conclusion")
+    # #4121: a recorded act still carries the reading figures Act I closed on.
+    # They are printed in the appendix, from the finished state.
+    act1, act2, act3 = (
+        strip_coverage_passage(act)
+        for act in (act1, _read("act2_narrative"), _read("act3_conclusion"))
     )
 
     return RestitutionActs(
@@ -296,10 +282,11 @@ def build_restitution_acts(
 
 
 def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
-    """The formal findings the act refused — the annex's content (#3560).
+    """The formal findings the act does not print whole — the annex's content
+    (#3560, #4115).
 
     Rebuilt from the FULL state (the one the act was built on), never from
-    the appendix mapping: the annex must list what the act refused, and the
+    the appendix mapping: the annex must list what the act left out, and the
     act's own evidence is the only authority on that. The contract strips
     and re-applies itself, so the reading is the producer's.
 
@@ -314,7 +301,7 @@ def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
     except Exception as exc:  # pragma: no cover — the evidence is optional
         logger.warning("refused findings not computed (no annex): %s", exc)
         return None
-    return refused_findings_of(act3, evidence)
+    return annex_findings_of(act3, evidence)
 
 
 def render_spectacular_restitution(
@@ -365,8 +352,15 @@ def render_spectacular_restitution(
         state=appendix_state,
         include_full_state_json=include_full_state_json,
         # #3560 (item 108): the annex closes the document with what the act
-        # refused. Read from the full state, on the act as it is rendered.
+        # does not print whole. Read from the full state, on the act as it is
+        # rendered.
         refused_findings=_refused_findings(state, acts.act3_conclusion),
+        # #4115: the reading record needs the full state too — the appendix
+        # mapping does not carry the tables it resolves.
+        reading_ledger=(
+            format_reading_ledger(build_reading_record(state))
+            + format_coverage_ledger(state)
+        ),
     )
 
     if output_path:

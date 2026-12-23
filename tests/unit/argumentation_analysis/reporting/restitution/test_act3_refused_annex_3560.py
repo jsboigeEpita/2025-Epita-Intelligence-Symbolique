@@ -9,10 +9,10 @@ the act does not change.
 
 What these witnesses hold:
 
-* the fold prints exactly what the plan refused, nothing else: it is the
-  complement of the act, not a dump of what its gate refuses;
-* one plan feeds the act's section and the annex, and the count the act's
-  note states is the count the annex prints;
+* the fold prints exactly what the act does not print whole, nothing else: it
+  is the complement of the act, not a dump of what its gate refuses;
+* one plan feeds the act's section and the annex: what the act carries in a
+  shorter form is printed in full there (#4115);
 * the fold stands after the dimensional appendix, which keeps its own
   contract (« agrégats de traçabilité uniquement — pas de contenu de corpus »);
 * the act and its verdict do not change.
@@ -39,7 +39,7 @@ from argumentation_analysis.reporting.restitution.act3_refused_annex import (
 from argumentation_analysis.reporting.restitution.act3_render_contract import (
     RefusedFinding,
     read_act3_refusal_note,
-    refused_findings_of,
+    annex_findings_of,
     uncounted_section_plan,
 )
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
@@ -204,30 +204,54 @@ class TestOnePlanFeedsTheActAndTheAnnex:
     def test_the_annex_holds_the_refused_and_not_the_carried(self) -> None:
         state = _bipolar_state([["arg_7", "arg_8"]], aspic_results=_ASPIC_RESULTS)
         act3 = _act(state)
-        items = refused_findings_of(act3, build_act3_evidence(state))
+        items = annex_findings_of(act3, build_act3_evidence(state))
         annex = render_refused_annex(items)
         assert _SUPPORT_WITH_IDS in annex
         # ASPIC+ is carried by the act: it is not printed a second time.
         assert "s'excluent mutuellement" not in annex
         assert len(items) == 1 and items[0].frame == _BIPOLAR_NAME
 
-    def test_the_count_the_note_states_is_the_count_the_annex_prints(self) -> None:
+    def test_what_the_act_refuses_is_what_the_annex_prints(self) -> None:
         state = _bipolar_state([["arg_7", "arg_8"]], aspic_results=_ASPIC_RESULTS)
         act3 = _act(state)
-        carried, items = uncounted_section_plan(act3, build_act3_evidence(state))
-        left, total = read_act3_refusal_note(act3)  # type: ignore[misc]
-        assert left == len(items) == len(_lines(render_refused_annex(items)))
-        assert total == len(carried) + len(items) == 2
+        evidence = build_act3_evidence(state)
+        carried, refused = uncounted_section_plan(act3, evidence)
+        items = annex_findings_of(act3, evidence)
+        assert items == refused and len(carried) == 1
+        assert len(_lines(render_refused_annex(items))) == len(refused) == 1
+
+    def test_a_finding_the_act_prints_shorter_keeps_its_full_form(self) -> None:
+        """#4115 — the act prints the reader's sentence, the annex the frame's
+        own wording: nothing the frame established is lost."""
+        full = "« un passage » : 2 dépendants recensés (« le premier », « le second »)"
+        short = "2 arguments s'appuient sur un même passage."
+        finding = _finding("bipolar_argumentation", _BIPOLAR_NAME, full)
+        finding.reader_statement = short
+        evidence = _evidence(finding)
+        carried, refused = uncounted_section_plan(_WOVEN_CONCLUSION, evidence)
+        assert carried == [(_BIPOLAR_NAME, short)] and refused == []
+        items = annex_findings_of(_WOVEN_CONCLUSION, evidence)
+        assert _lines(render_refused_annex(items)) == [f"- *(forme complète)* — {full}"]
+
+    def test_a_record_of_the_frame_is_in_the_annex_only(self) -> None:
+        finding = _finding("bipolar_argumentation", _BIPOLAR_NAME, "3 règles lues.")
+        finding.reader_statement = ""
+        evidence = _evidence(finding)
+        carried, _refused = uncounted_section_plan(_WOVEN_CONCLUSION, evidence)
+        assert carried == []
+        items = annex_findings_of(_WOVEN_CONCLUSION, evidence)
+        assert _lines(render_refused_annex(items)) == [
+            "- *(relevé du cadre)* — 3 règles lues."
+        ]
 
     def test_a_recorded_act_and_the_live_act_read_the_same(self) -> None:
-        """The recorded act ends with the count line and carries the section;
-        the reading strips the contract and applies it again, so the annex is
-        the same on both."""
+        """The act carries the section; the reading strips the contract and
+        applies it again, so the annex is the same with or without it."""
         state = _bipolar_state([["arg_7", "arg_8"]], aspic_results=_ASPIC_RESULTS)
         evidence = build_act3_evidence(state)
         live = _act(state)
         recorded = live[: live.index("### Ce que les cadres formels établissent")]
-        assert refused_findings_of(recorded, evidence) == refused_findings_of(
+        assert annex_findings_of(recorded, evidence) == annex_findings_of(
             live, evidence
         )
 
@@ -240,7 +264,7 @@ class TestOnePlanFeedsTheActAndTheAnnex:
             "Un acte de synthèse.\n"
             "1 constat des relations de soutien entre arguments non repris sur 1"
         )
-        assert refused_findings_of(counted, evidence) == []
+        assert annex_findings_of(counted, evidence) == []
 
 
 class TestAFrameKeepsTheEvidenceOrder:
@@ -251,7 +275,7 @@ class TestAFrameKeepsTheEvidenceOrder:
             _finding("bipolar_argumentation", _BIPOLAR_NAME, _ACT_REFUSED),
             _finding("bipolar_argumentation", _BIPOLAR_NAME, _SUPPORT_WITH_IDS),
         )
-        items = refused_findings_of(_TWO_POPULATIONS, evidence)
+        items = annex_findings_of(_TWO_POPULATIONS, evidence)
         assert [item.klass for item in items] == [
             "garde de l'acte",
             "identifiants internes",
@@ -262,7 +286,9 @@ class TestAFrameKeepsTheEvidenceOrder:
         ]
 
 
-class TestTheNoteIsReadOnTheAct:
+class TestTheNoteOfARecordedActIsRead:
+    """No act written since #4115 carries the note; the recorded ones do."""
+
     def test_an_act_with_a_note_states_two_counts(self) -> None:
         assert read_act3_refusal_note(
             "### Ce que les cadres formels établissent\n\n"
@@ -316,7 +342,7 @@ class TestTheActDoesNotChange:
     ) -> None:
         state = _report_state([["arg_7", "arg_8"]])
         acts = build_restitution_acts(state)
-        items = refused_findings_of(acts.act3_conclusion, build_act3_evidence(state))
+        items = annex_findings_of(acts.act3_conclusion, build_act3_evidence(state))
         plain = render_restitution_report(acts)
         folded = render_restitution_report(acts, refused_findings=items)
         assert folded.verdict == plain.verdict
@@ -351,9 +377,7 @@ class TestTheReportCarriesTheAnnex:
         assert _SUPPORT_WITH_IDS not in appendix
 
     def test_nothing_refused_no_annex(self) -> None:
-        document = render_spectacular_restitution(
-            _report_state([["un_appui", "une_riposte"]]), "doc_X"
-        ).markdown
+        document = render_spectacular_restitution(_report_state([]), "doc_X").markdown
         assert REFUSED_ANNEX_TITLE not in document
         assert document.count("<details>") == 1
 

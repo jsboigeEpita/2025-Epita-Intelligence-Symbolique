@@ -74,11 +74,10 @@ _QUE_FAIRE = (
     "Le lecteur gardera ce qui est étayé par le corpus mesuré.\n"
 )
 
-_VERDICT_HEADING_LINE = "**Verdict sur les vertus (chiffres du pipeline)**"
+_VERDICT_HEADING_LINE = "**Verdict sur les vertus**"
 _VERDICT_RENDER = (
     "Le discours tient sur clarté (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités) ; "
-    "réfutation constructive (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités). "
-    "Aucune autre vertu ne se dit du discours."
+    "réfutation constructive (7/8 arguments évalués — barre : 3/4 des arguments évalués, 2 unités)."
 )
 
 
@@ -128,6 +127,18 @@ class TestTheClauseLessVerdictIsRemoved:
         assert "1" in motif
         assert "clarté" not in motif
         assert "réfute" not in motif
+
+    def test_the_block_of_a_recorded_act_is_not_read_as_a_restatement(self):
+        """Until #4115 the heading closed on « (chiffres du pipeline) »: the
+        verdict of an act recorded then is still the pipeline's own block."""
+        for heading in (
+            _VERDICT_HEADING_LINE,
+            "**Verdict sur les vertus (chiffres du pipeline)**",
+        ):
+            block = f"{heading}\n{_VERDICT_RENDER}"
+            assert restated_verdict_sentences(block, _VIRTUES) == []
+        # Control: without a heading, the same sentence is a restatement.
+        assert restated_verdict_sentences(_VERDICT_RENDER, _VIRTUES)
 
 
 class TestTheBoundHolds:

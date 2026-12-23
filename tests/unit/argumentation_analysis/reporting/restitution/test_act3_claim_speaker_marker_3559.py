@@ -35,6 +35,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.reading_record import (
+    READING_BASIS_RULE,
+)
 
 # Born-red at the ASSERTIONS, not at collection: on main the reader symbol
 # does not exist yet — its import fails here and every assertion below
@@ -207,6 +210,19 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
+        # #4115 deliberately renames the passage the pipeline adds after the prose
+        # (« Bornes de lecture du run » -> « Ce qui a été lu et examiné ») and says
+        # what it now holds; put the former lines back to compare the baseline.
+        reworded = READING_BASIS_RULE.splitlines()[-5:]
+        former = [
+            "  caractères ou d'unités ne sort de toi. Le passage « Bornes de lecture",
+            "  du run », ajouté après ton texte, porte les lignes de l'enregistrement",
+            "  telles quelles — chaque borne sous l'étiquette de son site. Ta prose",
+            "  peut NOMMER ce que chaque lecture a alimenté ; les nombres viennent du",
+            "  passage, jamais de toi.",
+        ]
+        assert prompt.count("\n".join(reworded)) == 1
+        prompt = prompt.replace("\n".join(reworded), "\n".join(former), 1)
         # #4036 deliberately adds this general instruction for every document;
         # remove exactly that addition when comparing the historical baseline.
         refusal_instruction = (

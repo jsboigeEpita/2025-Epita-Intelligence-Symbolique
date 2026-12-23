@@ -118,6 +118,10 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     select_primary_native,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from .lens_convergence import (  # #4115 — a passage in the document's own words
+    reads_clean,
+    verbatim_anchor,
+)
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
     carrying_fallacies_block,
@@ -269,10 +273,7 @@ _ASPIC_MEMBERS_SHOWN = 4
 # Ordered so the most singular scope (undercut) leads the sentence.
 _ASPIC_ATTACK_SCOPES = ("undercut", "rebut", "undermine", "unresolved")
 _ASPIC_SCOPE_GLOSS: Dict[str, str] = {
-    "undercut": (
-        "l'inférence elle-même est contestée à la racine — l'apport singulier "
-        "d'ASPIC+, sans équivalent dans la stack"
-    ),
+    "undercut": "l'inférence elle-même est contestée à la racine",
     "rebut": "la conclusion d'un autre enchaînement est contredite",
     "undermine": "la prémisse d'un autre enchaînement est attaquée",
     "unresolved": "une attaque n'a pu être qualifiée structurellement",
@@ -483,8 +484,7 @@ _AXIS_CLAIM_MARKERS: Dict[str, Tuple[str, ...]] = {
 # outcome. Before this, the gate saw the axis only through a rejection: a
 # native framework that ran and rejected nothing counted as an absent axis, so
 # a TRUE sentence about the frameworks that DID run was retracted as
-# unestablished (« Affirmation retirée »), and the note claimed a dimension the
-# state contradicts. #3153's rule still holds — grounded non-membership is not
+# unestablished, and the note said so of a dimension the state contradicts. #3153's rule still holds — grounded non-membership is not
 # a rejection — but « nothing was rejected » is a RESULT, and the gate must
 # read the axis' presence where the state records it.
 #
@@ -685,11 +685,21 @@ class StructuredArgFinding:
     ASPIC+. A count here would reproduce ``appendix.py``'s ``"disponible"`` one
     hop further along: the witness moved, no decider created (anti-pendule
     #1667).
+
+    ``reader_statement`` (#4115) is what the act prints of the finding, when
+    that differs from ``statement`` (which the writer's prompt keeps):
+
+    * ``None`` — the statement itself reads as prose, the act prints it;
+    * a text — the act prints this text, and the annex keeps the full form;
+    * ``""`` — the finding says nothing about the document (a count of our own
+      rule lines, a tally of attack kinds): the annex holds it, the act does
+      not.
     """
 
     capability: str
     label: str
     statement: str
+    reader_statement: Optional[str] = None
 
 
 @dataclass(frozen=True)
@@ -1428,14 +1438,11 @@ def discourse_virtue_sentence(strengths: List[QualityStrength]) -> str:
     virtue reaches the bar, and the writer still has to attribute each virtue
     to the arguments that carry it, with its base.
     """
-    named = _named_passed_virtues(strengths)
-    if not named:
-        return (
-            "VERDICT PRÉ-CALCULÉ : aucune vertu n'atteint 3/4 des arguments "
-            "évalués — aucune ne se dit DU DISCOURS. Attribue chaque vertu aux "
-            "arguments qui la portent, avec sa base."
-        )
-    return f"Le discours tient sur {named}. Aucune autre vertu ne se dit du discours."
+    return discourse_virtue_reader_sentence(strengths) or (
+        "VERDICT PRÉ-CALCULÉ : aucune vertu n'atteint 3/4 des arguments "
+        "évalués — aucune ne se dit DU DISCOURS. Attribue chaque vertu aux "
+        "arguments qui la portent, avec sa base."
+    )
 
 
 def discourse_virtue_reader_sentence(strengths: List[QualityStrength]) -> str:
@@ -1444,20 +1451,24 @@ def discourse_virtue_reader_sentence(strengths: List[QualityStrength]) -> str:
     Empty when no virtue reaches the bar: the absent case has no reader
     sentence — its prompt keeps the coding instruction, and no passage is
     grafted (the DoD's positive control).
+
+    #4115 — the sentence states what was measured and stops there. It used to
+    close on « Aucune autre vertu ne se dit du discours. », a rule of ours
+    addressed to the writer, printed to the reader.
     """
     named = _named_passed_virtues(strengths)
     if not named:
         return ""
-    return f"Le discours tient sur {named}. Aucune autre vertu ne se dit du discours."
+    return f"Le discours tient sur {named}."
 
 
-#: Reader-facing heading of the grafted verdict, #3335 — same shape as the
-#: coverage passage's (#3159): the provenance is part of the heading, so the
-#: reader knows the figures are the pipeline's, not the prose's. No issue
-#: number on a reader surface (#3225).
-VERDICT_HEADING = "Verdict sur les vertus (chiffres du pipeline)"
+#: Reader-facing heading of the grafted verdict, #3335. No issue number on a
+#: reader surface (#3225), and no word about our own machinery (#4115): the
+#: figures carry their base in the sentence itself.
+VERDICT_HEADING = "Verdict sur les vertus"
 
-#: The pipeline sentence's closing clause, AS PROSE REPRODUCES IT (#3335).
+#: The closing clause the pipeline sentence carried until #4115, AS PROSE
+#: REPRODUCES IT (#3335) — the writer still composes it unasked.
 #: All three paid passes kept a variant of it — « Aucune autre vertu ne s'en
 #: dit. », « pas d'autre vertu établie. » — because it is the one part of the
 #: handed-over sentence the writer could restate without inventing anything.
@@ -1536,8 +1547,9 @@ def restated_verdict_sentences(text: str, passed_virtues: Iterable[str]) -> List
     rejected = [_VIRTUE_PROSE_RE[k] for k in _VIRTUE_PROSE_RE if k not in set(passed)]
     caught: List[str] = []
     for paragraph in re.split(r"\n\s*\n", text or ""):
-        if paragraph.lstrip().startswith(f"**{VERDICT_HEADING}**"):
-            # The pipeline's own grafted passage (#3335) — never food.
+        if paragraph.lstrip().startswith(f"**{VERDICT_HEADING}"):
+            # The pipeline's own grafted passage (#3335) — never food. The
+            # opening only: a recorded act's heading goes on (#4115).
             continue
         sentences = [s.strip() for s in _SENTENCE_RE.findall(paragraph) if s.strip()]
         for index in range(len(sentences) - 1, -1, -1):
@@ -1927,6 +1939,87 @@ def _multi_dependent_phrase(
     return f"« {node_t} » : {count} {noun} {relation} ({listed}){tail}"
 
 
+def _unit_text(state: Any, labels: Mapping[str, str], unit_id: str) -> str:
+    """The unit's text — the state's own, else the lens entry's label."""
+    units = getattr(state, "identified_arguments", None)
+    text = units.get(unit_id) if isinstance(units, Mapping) else None
+    return str(text or labels.get(unit_id) or "")
+
+
+def _in_guillemets(anchor: str) -> str:
+    """The quote inside our sentence, without its own full stop: « … . ». »
+    closes twice. A question, an exclamation or an ellipsis stays."""
+    closed = anchor.endswith(".") and not anchor.endswith("..")
+    return f"« {anchor[:-1] if closed else anchor} »"
+
+
+def _multi_dependent_reader_sentence(
+    state: Any,
+    labels: Mapping[str, str],
+    node_id: str,
+    count: int,
+    player: Optional[str],
+) -> str:
+    """What the act says of a passage several arguments rest on (#4115).
+
+    One sentence, the passage in the document's own words
+    (:func:`~.lens_convergence.verbatim_anchor`: whole words, and a marker
+    when the quote goes on). The statement kept for the prompt lists every dependent, each cut
+    at a fixed length — 124 words a line on the panel, never credited. No
+    usable quote: ``""``, and the act prints no line.
+    """
+    tail = f", dans le cas de {player}" if player else ""
+
+    def sentence(anchor: str) -> str:
+        return (
+            f"{count} arguments s'appuient sur le passage qui dit "
+            f"{_in_guillemets(anchor)}{tail}."
+        )
+
+    anchor = verbatim_anchor(
+        _unit_text(state, labels, node_id),
+        str(getattr(state, "raw_text", "") or ""),
+        admit=lambda printed: reads_clean(sentence(printed)),
+    )
+    return sentence(anchor) if anchor else ""
+
+
+def _cycle_reader_sentence(
+    state: Any, labels: Mapping[str, str], node_ids: Sequence[str]
+) -> str:
+    """What the act says of passages that hold each other up (#4115).
+
+    States the recorded relation and stops there: « sans ancrage externe » is
+    a claim about everything the lens did not record, so it stays in the full
+    form. Every passage is quoted or the act prints no line.
+    """
+    if len(node_ids) < 2:
+        return ""
+    document = str(getattr(state, "raw_text", "") or "")
+    anchors = [
+        verbatim_anchor(
+            _unit_text(state, labels, node_id),
+            document,
+            admit=lambda printed: reads_clean(
+                f"Le passage dit {_in_guillemets(printed)}."
+            ),
+        )
+        for node_id in node_ids
+    ]
+    if not all(anchors):
+        return ""
+    quoted = [_in_guillemets(anchor) for anchor in anchors]
+    if len(quoted) == 2:
+        return (
+            f"Deux passages s'appuient l'un sur l'autre : {quoted[0]} et {quoted[1]}."
+        )
+    return (
+        f"{len(quoted)} passages s'appuient les uns sur les autres, en cercle : "
+        + ", ".join(quoted[:-1])
+        + f" et {quoted[-1]}."
+    )
+
+
 def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the SUPPORT relation — what bipolar argumentation alone says.
 
@@ -1946,6 +2039,10 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     Returns ``None`` when no well-formed pair AND no cycle/multi-dependent
     support exists (fail-loud #1019: an empty support set is an honest
     absence, never a fabricated sentence).
+
+    #4115 — the act prints one sentence per cycle or multi-dependent passage,
+    the passage in the document's words; the pairs say only that one argument
+    backs another, so they go to the annex.
     """
     entries = getattr(state, "bipolar_results", None) or []
     if not isinstance(entries, list):
@@ -1959,6 +2056,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     # exactly like the multi-dependent phrase below (ids give the writer
     # nothing to describe — the #3156 lesson).
     cycle_parts: List[str] = []
+    reader_parts: List[str] = []
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -1976,6 +2074,11 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             ]
             if nodes:
                 cycle_parts.append(_cycle_phrase(nodes))
+                reader_parts.append(
+                    _cycle_reader_sentence(
+                        state, labels, [str(n).strip() for n in group if str(n).strip()]
+                    )
+                )
                 if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
                     break
         if len(cycle_parts) >= _SUPPORT_CYCLE_CAP:
@@ -1985,6 +2088,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             capability="bipolar_argumentation",
             label=_axis_label("bipolar_argumentation"),
             statement=" ; ".join(cycle_parts),
+            reader_statement=" ".join(part for part in reader_parts if part),
         )
 
     # Second insight (#1645 PR2, #4060): the passages several others rest on,
@@ -2012,11 +2116,15 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             dep_ids = [str(d).strip() for d in raw_dependents if str(d).strip()]
             deps = [_resolve_unit_label(labels, d) for d in dep_ids]
             if deps:
+                player = _player_for_point(state, node_id, dep_ids)
                 multi_dependent_parts.append(
                     _multi_dependent_phrase(
-                        _resolve_unit_label(labels, node_id),
-                        deps,
-                        _player_for_point(state, node_id, dep_ids),
+                        _resolve_unit_label(labels, node_id), deps, player
+                    )
+                )
+                reader_parts.append(
+                    _multi_dependent_reader_sentence(
+                        state, labels, node_id, len(deps), player
                     )
                 )
                 if len(multi_dependent_parts) >= _MULTI_DEPENDENT_CAP:
@@ -2028,6 +2136,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
             capability="bipolar_argumentation",
             label=_axis_label("bipolar_argumentation"),
             statement=" ; ".join(multi_dependent_parts),
+            reader_statement=" ".join(part for part in reader_parts if part),
         )
 
     # Fallback (no cycle, no multi-dependent supporter): descriptive projection
@@ -2065,6 +2174,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
         capability="bipolar_argumentation",
         label=_axis_label("bipolar_argumentation"),
         statement="; ".join(pairs),
+        reader_statement="",
     )
 
 
@@ -2150,6 +2260,9 @@ def _aspic_finding(state: Any) -> Optional[StructuredArgFinding]:
             capability="aspic_plus_reasoning",
             label=_axis_label("aspic_plus_reasoning"),
             statement=_aspic_attack_statement(scope_counts),
+            # #4115 — how many attacks of each kind: a tally of the
+            # framework, no claim of the document in it.
+            reader_statement="",
         )
     if not contested:
         return None
@@ -2678,6 +2791,8 @@ def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
             + " ; ".join(segments)
             + over
         ),
+        # #4115 — the lines are those of OUR program: annex, not act.
+        reader_statement="",
     )
 
 
@@ -4082,7 +4197,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 "\n  "
                 + _verdict_sentence
                 + f" (chiffres du pipeline — rendu sous « {VERDICT_HEADING} » "
-                "après ta prose : ne le reformule pas.)"
+                "après ta prose : ne le reformule pas. Aucune autre vertu ne se "
+                "dit du discours.)"
             )
         else:
             strengths_lines += "\n  " + discourse_virtue_sentence(
@@ -5152,85 +5268,43 @@ def _drop_empty_headings(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
 
 
-def _blocked_claim_note(
-    blocked: List[BlockedClaim], *, nothing_survived: bool = False
-) -> str:
-    """The paragraph that replaces what was removed — the removal must be said.
+def _emptied_conclusion_note(blocked: List[BlockedClaim]) -> str:
+    """What stands in the act when the claim gate left nothing of it (#1605).
 
-    ``nothing_survived`` is not cosmetic. The structured ``degraded`` dict does
-    NOT survive the state round-trip (``_write_act3_conclusion_to_state`` stores
-    only the narrative; see the provenance note in ``pipeline_adapter``), so the
-    narrative is the ONLY surface that reaches the reader. If every sentence was
-    removed, the emptiness has to be stated *here* or it is not stated at all.
+    A sentence withdrawn from a conclusion that survives leaves no trace in
+    the act (#4115): « Cette phrase a été retirée plutôt que nuancée » is the
+    program speaking to itself. The removal is recorded, with its axis and its
+    reason, in ``degraded["act3_claim_blocked"]`` — which the state keeps and
+    the appendix prints. An act with nothing left is another matter: the
+    reader must be told that no conclusion stands.
 
     #3587 ask 4 — the note must not deny a result the state HOLDS. Two bases
-    are therefore worded apart: an axis that produced nothing, and an axis that
-    produced something else than the result the sentence names (the Dung
-    framework ran, but the rejection it is credited with is not in the state).
+    are worded apart: an axis that produced nothing, and an axis that produced
+    something else than the result the sentence names (the Dung framework ran,
+    but the rejection it is credited with is not in the state).
     """
-    absent = [b for b in blocked if b.basis == _BASIS_ABSENT_AXIS]
     unbacked = [b for b in blocked if b.basis != _BASIS_ABSENT_AXIS]
-    tail = (
-        "Cette phrase a été retirée"
-        if len(blocked) == 1
-        else "Ces phrases ont été retirées"
-    )
     if not unbacked:
-        # #1605's wording, unchanged: the axis produced nothing.
-        reason = _absent_axis_reason(absent)
-        if nothing_survived:
-            return (
-                "### Aucune conclusion soutenable\n\n"
-                "**Il ne reste aucune conclusion.** L'intégralité de la conclusion "
-                f"conduite reposait sur {reason}. Tout a été retiré : "
-                "il ne s'agit pas d'une conclusion écourtée mais d'une conclusion "
-                "dont aucune affirmation n'avait de support dans l'état de "
-                "l'analyse. Le lecteur ne doit rien en inférer."
-            )
-        return (
-            "### Affirmation retirée\n\n"
-            f"La conclusion conduite s'appuyait sur {reason}. "
-            f"{tail} "
-            "plutôt que nuancée : sans résultat dans l'état, l'affirmation n'avait "
-            "aucun support à nuancer."
+        reason = _absent_axis_reason(blocked)
+    else:
+        labels = sorted({b.label for b in unbacked})
+        listing = (
+            labels[0]
+            if len(labels) == 1
+            else ", ".join(labels[:-1]) + f" et {labels[-1]}"
         )
-
-    # The axis IS in the state: the note names the axis, the result it is
-    # credited with, and says that THIS result is not in the state.
-    labels = sorted({b.label for b in unbacked})
-    listing = (
-        labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + f" et {labels[-1]}"
-    )
-    result = "un rejet que l'état ne contient pas"
-    detail = (
-        "le cadre a bien été conduit et son extension calculée, mais aucun de "
-        "ses arguments n'y a été rejeté"
-    )
-    if nothing_survived:
-        return (
-            "### Aucune conclusion soutenable\n\n"
-            "**Il ne reste aucune conclusion.** L'intégralité de la conclusion "
-            f"conduite reposait sur {result}, attribué à {listing} : {detail}. "
-            "Tout a été retiré : "
-            "il ne s'agit pas d'une conclusion écourtée mais d'une conclusion "
-            "dont aucune affirmation n'avait de support dans l'état de "
-            "l'analyse. Le lecteur ne doit rien en inférer."
-        )
-    if absent:
-        return (
-            "### Affirmation retirée\n\n"
-            f"La conclusion conduite s'appuyait sur {_absent_axis_reason(absent)} "
-            f"et attribuait à {listing} {result} : {detail}. "
-            f"{tail} "
-            "plutôt que nuancées : aucune de ces affirmations n'avait de "
-            "support dans l'état."
+        reason = (
+            f"un rejet que l'état ne contient pas, attribué à {listing} : le cadre "
+            "a bien été conduit et son extension calculée, mais aucun de ses "
+            "arguments n'y a été rejeté"
         )
     return (
-        "### Affirmation retirée\n\n"
-        f"La conclusion conduite attribuait à {listing} {result} : {detail}. "
-        f"{tail} "
-        "plutôt que nuancée : le rejet que la conclusion lui attribue ne figure "
-        "pas dans l'état."
+        "### Aucune conclusion soutenable\n\n"
+        "**Il ne reste aucune conclusion.** L'intégralité de la conclusion "
+        f"conduite reposait sur {reason}. Tout a été retiré : "
+        "il ne s'agit pas d'une conclusion écourtée mais d'une conclusion "
+        "dont aucune affirmation n'avait de support dans l'état de "
+        "l'analyse. Le lecteur ne doit rien en inférer."
     )
 
 
@@ -5492,14 +5566,13 @@ def _dress_act3_prose(
             dung_rejected=evidence.dung_rejected,
         )
         if blocked:
-            survivor = narrative.rstrip()
-            # When nothing survives, the note IS the whole deliverable and must
-            # say so in the prose: the structured ``degraded`` dict below is
-            # dropped by the state round-trip, so it cannot carry that fact.
-            nothing_survived = not survivor
-            narrative = (survivor + "\n\n" if survivor else "") + _blocked_claim_note(
-                blocked, nothing_survived=nothing_survived
-            )
+            # A conclusion that survives is printed as it stands (#4115): the
+            # removal is recorded in ``degraded`` below. When nothing survives,
+            # the note IS the whole deliverable and says so.
+            narrative = narrative.rstrip()
+            nothing_survived = not narrative
+            if nothing_survived:
+                narrative = _emptied_conclusion_note(blocked)
 
     # #3297 — a whole-scope superlative needs a measured ranking to stand on,
     # and Act III's own ranking is the salience hierarchy. A sentence naming
@@ -5871,9 +5944,9 @@ async def build_act3_conclusion(
             "sans support dans l'état : "
             + "; ".join(
                 f"{b.label} — « {_truncate(b.sentence, 90)} »"
-                # #3587 ask 4 — this line reaches the reader: a claim withdrawn
-                # for a MISSING RESULT must not read as an axis that produced
-                # nothing (the axis IS in the state).
+                # #3587 ask 4 — a claim withdrawn for a MISSING RESULT must not
+                # read as an axis that produced nothing (the axis IS in the
+                # state). The appendix prints this line (#4115).
                 + (
                     " (cadre conduit, rejet non établi par l'état)"
                     if b.basis != _BASIS_ABSENT_AXIS
