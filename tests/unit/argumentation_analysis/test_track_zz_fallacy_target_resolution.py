@@ -179,10 +179,10 @@ class TestFallacyWriterTargetResolution:
 
 
 class TestInvokeJtmsQuoteFallback:
-    """Test _invoke_jtms uses problematic_quote/explanation for arg matching."""
+    """A quote or explanation alone does not identify a JTMS target."""
 
     @pytest.mark.asyncio
-    async def test_quote_matching_retraction(self):
+    async def test_quote_substring_does_not_retract(self):
         from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
 
         context = {
@@ -212,10 +212,10 @@ class TestInvokeJtmsQuoteFallback:
         beliefs = result["beliefs"]
 
         arg1_name = [n for n in beliefs if n.startswith("arg_1:")][0]
-        assert beliefs[arg1_name]["valid"] is False
+        assert beliefs[arg1_name]["valid"] is True
 
     @pytest.mark.asyncio
-    async def test_explanation_matching_retraction(self):
+    async def test_explanation_substring_does_not_retract(self):
         from argumentation_analysis.orchestration.invoke_callables import _invoke_jtms
 
         context = {
@@ -247,7 +247,7 @@ class TestInvokeJtmsQuoteFallback:
         beliefs = result["beliefs"]
 
         arg2_name = [n for n in beliefs if n.startswith("arg_2:")][0]
-        assert beliefs[arg2_name]["valid"] is False
+        assert beliefs[arg2_name]["valid"] is True
 
     @pytest.mark.asyncio
     async def test_target_argument_still_works(self):
