@@ -28,6 +28,9 @@ OFFERED = (
     "confirme la cohérence",
     "comme PREUVE que",
     "tenue des schemes",
+    # The role of the formal verdict, told even when no result decides.
+    "est un APPUI",
+    "Le verdict formel appuie",
 )
 ACTS = {
     "act1": (build_act1_evidence, build_act1_prompt),

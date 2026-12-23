@@ -2469,8 +2469,7 @@ _WEAVING_RULE = (
     "- INTERDIT : numéroter en « Sophisme 1: » / « Argument 2: ». Donne aux\n"
     "  mouvements des titres THÉMATIQUES (ex. « Le mouvement ad hominem »,\n"
     "  « Les soutiens qui tiennent »).\n"
-    "- Le verdict formel appuie un battement narratif ; ce n'est jamais une\n"
-    "  sous-section isolée."
+    "- Un résultat formel ne fait jamais une sous-section isolée."
 )
 
 

@@ -3911,8 +3911,7 @@ _WEAVING_RULE = (
     "- INTERDIT : numéroter en « Sophisme 1: » / « Argument 2: ». Donne aux\n"
     "  blocs des titres THÉMATIQUES en ### (ex. « Ce qui tient », « Ce qui\n"
     "  dérape et comment le contrer », « Les coups suivants probables »).\n"
-    "- Le verdict formel appuie un battement narratif ; ce n'est jamais une\n"
-    "  sous-section isolée."
+    "- Un résultat formel ne fait jamais une sous-section isolée."
 )
 
 _FAIL_LOUD_INSTRUCTION = (
@@ -4617,8 +4616,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "   catalogue de labels techniques. Les sophismes/contre-arguments sont\n"
         "   nommés par ce qu'ils signifient pour le lecteur.\n"
         "3. Comment se faire son avis : ce que le lecteur doit recevoir avec\n"
-        "   prudence, ce qui est solide, et pourquoi. La machinerie formelle\n"
-        "   (solveur, cadre de Dung) est un APPUI lisible, jamais un titre.\n\n"
+        "   prudence, ce qui est solide, et pourquoi.\n\n"
         f"{opaque_block}"
         f"{_WEAVING_RULE}\n\n"
         f"{_FAIL_LOUD_INSTRUCTION}\n\n"
@@ -4714,10 +4712,11 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         # #3237 — the cause rule is now the shared constant from fol_cause
         # (the vocabulary's one home): Act II misstated a recorded cause
         # because only this act carried the rule. Same words, one father.
-        "- Le verdict formel (Tweety/Dung) est un APPUI, jamais un titre. "
         # #4125 — a ready-made sentence said that a consistent theory « confirms »
         # the reasoning. The record classes that result as non-discriminating.
-        f"{FORMAL_CAUSE_NAMING_RULE} « le cadre\n"
+        # A second one described the ROLE of the formal verdict (« un APPUI »)
+        # even when no result decides: 9 last acts of 27 recited it to the reader.
+        f"- {FORMAL_CAUSE_NAMING_RULE} « le cadre\n"
         "  d'argumentation isole cette revendication comme rejetée » reste\n"
         "  disponible — toujours au service du jugement du lecteur, jamais en\n"
         "  sous-section isolée.\n"
