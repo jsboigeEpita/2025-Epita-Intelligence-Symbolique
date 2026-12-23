@@ -11,6 +11,29 @@ from scripts.panel import pipeline_monitor, run_cycle
 from tests.unit.scripts.test_panel_cycle_3374 import World
 
 
+def test_invalid_monitor_configuration_does_not_lock_tag(tmp_path, monkeypatch):
+    world = World(tmp_path, stage="pipeline", judges=(), max_commit_gb=1)
+    monkeypatch.setattr(pipeline_monitor, "psutil", None)
+    with pytest.raises(RuntimeError, match="psutil is required"):
+        run_cycle.run_cycle(world.cfg, credit=world.credit, head=world.head)
+    assert not (world.cfg.cycle_dir / "status.jsonl").exists()
+    assert not (world.cfg.cycle_dir / "pipeline.json").exists()
+    run_cycle.refuse_existing_pipeline(world.cfg)
+
+
+def test_unsupported_commit_platform_does_not_lock_tag(tmp_path, monkeypatch):
+    world = World(tmp_path, stage="pipeline", judges=(), max_commit_gb=1)
+    monkeypatch.setattr(pipeline_monitor, "psutil", object())
+    monkeypatch.setattr(
+        pipeline_monitor, "os", type("Platform", (), {"name": "posix"})()
+    )
+    with pytest.raises(RuntimeError, match="unavailable on this platform"):
+        run_cycle.run_cycle(world.cfg, credit=world.credit, head=world.head)
+    assert not (world.cfg.cycle_dir / "status.jsonl").exists()
+    assert not (world.cfg.cycle_dir / "pipeline.json").exists()
+    run_cycle.refuse_existing_pipeline(world.cfg)
+
+
 def test_interruption_preserves_pairs_and_prevents_relaunch(tmp_path, monkeypatch):
     world = World(tmp_path, stage="pipeline", judges=())
     cfg = world.cfg

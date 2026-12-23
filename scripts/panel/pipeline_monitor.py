@@ -45,16 +45,27 @@ class Result:
         return self.stop_reason is not None
 
 
+class RootGone(Exception):
+    """The monitored root disappeared during a memory observation."""
+
+
 def read_memory(pid: int) -> Memory:
     if psutil is None:
         return Memory(None, None, None)
     available = psutil.virtual_memory().available
     try:
         root = psutil.Process(pid)
-        processes = [root, *root.children(recursive=True)]
-        infos = [p.memory_info() for p in processes]
+        children = root.children(recursive=True)
+        infos = [root.memory_info()]
+        for child in children:
+            try:
+                infos.append(child.memory_info())
+            except psutil.NoSuchProcess:
+                continue
         resident = sum(info.rss for info in infos)
         commit = sum(info.pagefile for info in infos) if os.name == "nt" else None
+    except psutil.NoSuchProcess as exc:
+        raise RootGone() from exc
     except (psutil.Error, AttributeError):
         resident = commit = None
     return Memory(commit, resident, available)
@@ -104,6 +115,26 @@ def stop_tree(process: subprocess.Popen, grace: float = 5.0) -> None:
             pass
 
 
+def validate_monitor_options(
+    min_available_gb: Optional[float] = None,
+    max_commit_gb: Optional[float] = None,
+    interval: float = 5.0,
+    reader: Callable[[int], Memory] = read_memory,
+) -> None:
+    if interval <= 0 or any(
+        value is not None and value <= 0 for value in (min_available_gb, max_commit_gb)
+    ):
+        raise ValueError("interval and thresholds must be positive")
+    if (
+        reader is read_memory
+        and psutil is None
+        and (min_available_gb is not None or max_commit_gb is not None)
+    ):
+        raise RuntimeError("psutil is required for memory limits")
+    if reader is read_memory and max_commit_gb is not None and os.name != "nt":
+        raise RuntimeError("tree commit measurement is unavailable on this platform")
+
+
 def run_monitored(
     command: Sequence[str],
     harvest: Callable[[], None],
@@ -129,18 +160,7 @@ def run_monitored(
     Callback, logging and reader errors trigger best-effort cleanup and propagate.
     No timeout is implied; a stop request may leave an uncontained descendant.
     """
-    if interval <= 0 or any(
-        value is not None and value <= 0 for value in (min_available_gb, max_commit_gb)
-    ):
-        raise ValueError("interval and thresholds must be positive")
-    if (
-        reader is read_memory
-        and psutil is None
-        and (min_available_gb is not None or max_commit_gb is not None)
-    ):
-        raise RuntimeError("psutil is required for memory limits")
-    if reader is read_memory and max_commit_gb is not None and os.name != "nt":
-        raise RuntimeError("tree commit measurement is unavailable on this platform")
+    validate_monitor_options(min_available_gb, max_commit_gb, interval, reader)
     memory_csv = Path(memory_csv)
     memory_csv.parent.mkdir(parents=True, exist_ok=True)
     with ExitStack() as stack:
@@ -170,6 +190,9 @@ def run_monitored(
                 harvest()
                 try:
                     sample = reader(process.pid)
+                except RootGone:
+                    sleep(interval)
+                    continue
                 except BaseException:
                     reader_failed = True
                     raise
