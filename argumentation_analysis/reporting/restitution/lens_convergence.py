@@ -755,6 +755,24 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
     )
 
 
+def lens_record_table(
+    signals: Mapping[str, List[LensSignal]],
+) -> Tuple[Dict[Tuple[str, str, str], Set[str]], Dict[str, int]]:
+    """Index emitted observations by record and count signals without records.
+
+    This is not a census of candidates filtered before signal emission.
+    """
+    readers: Dict[Tuple[str, str, str], Set[str]] = {}
+    unidentified: Dict[str, int] = {}
+    for unit_signals in signals.values():
+        for signal in unit_signals:
+            if not signal.records:
+                unidentified[signal.lens] = unidentified.get(signal.lens, 0) + 1
+            for record in signal.records:
+                readers.setdefault(record, set()).add(signal.lens)
+    return readers, unidentified
+
+
 def _figure(load_bearing: bool, fragile: bool) -> str:
     """What the passage IS — never what the analysis established."""
     if load_bearing and fragile:

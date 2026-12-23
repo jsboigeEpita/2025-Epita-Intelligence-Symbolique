@@ -93,3 +93,17 @@ def test_resolver_excludes_shared_and_unidentified_records():
         )
         == []
     )
+
+
+def test_record_table_retains_shared_readers_and_missing_emitted_signals():
+    record = ("unit:a", "unit:b", "attack")
+    signals = {
+        "b": [
+            lc.LensSignal(lc.LENS_DUNG, (), "", records=(record,)),
+            lc.LensSignal(lc.LENS_ASPIC, (), "", records=(record,)),
+            lc.LensSignal(lc.LENS_JTMS, (), ""),
+        ]
+    }
+    readers, unidentified = lc.lens_record_table(signals)
+    assert readers == {record: {lc.LENS_DUNG, lc.LENS_ASPIC}}
+    assert unidentified == {lc.LENS_JTMS: 1}
