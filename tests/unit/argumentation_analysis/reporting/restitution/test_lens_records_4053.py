@@ -202,13 +202,28 @@ def test_fallacy_sourced_undercut_is_not_independent_of_detection():
         for name in (lc.LENS_ASPIC, lc.LENS_FALLACY, lc.LENS_DELP)
     }
     assert aspic.records == fallacy.records
+    second_fallacy = lc.LensSignal(
+        lc.LENS_FALLACY,
+        (lc.ROLE_FRAGILE,),
+        "",
+        records=(("fallacy:f2", "unit:a", "detection"),),
+    )
+    readers, _ = lc.lens_record_table({"a": [aspic, fallacy, second_fallacy, delp]})
+    assert lc.LENS_ASPIC in readers[aspic.records[0]]
+    assert not lc.resolve_convergences(
+        {}, routes, signals={"a": [aspic, fallacy, second_fallacy, delp]}
+    )
     assert not lc.resolve_convergences(
         {}, routes, signals={"a": [aspic, fallacy, delp]}
     )
     counter["original_argument"] = "an unrelated argument"
     aspic = lc._aspic_signals(state, {"a"})["a"][0]
     assert (
-        len(lc.resolve_convergences({}, routes, signals={"a": [aspic, fallacy, delp]}))
+        len(
+            lc.resolve_convergences(
+                {}, routes, signals={"a": [aspic, fallacy, second_fallacy, delp]}
+            )
+        )
         == 1
     )
     counter["source_fallacy_id"] = "f1"

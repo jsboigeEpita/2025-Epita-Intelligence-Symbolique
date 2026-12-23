@@ -861,7 +861,11 @@ def _independent_signals(signals: Sequence[LensSignal]) -> List[LensSignal]:
 
     def assign(lens: str, visited: Set[Tuple[str, str, str]]) -> bool:
         for record, readers in table.items():
-            if lens not in readers or record in visited:
+            if (
+                lens not in readers
+                or record in visited
+                or (record[2] == "detection" and lens != LENS_FALLACY)
+            ):
                 continue
             visited.add(record)
             owner = record_owner.get(record)

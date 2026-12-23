@@ -2350,7 +2350,9 @@ async def _invoke_counter_argument(
                 for counter in llm_counters:
                     if not isinstance(counter, dict):
                         continue
-                    indexes = fallacy_target_indexes.get(counter.get("target_text"), [])
+                    indexes = fallacy_target_indexes.get(
+                        str(counter.get("target_text") or ""), []
+                    )
                     if len(indexes) != 1:
                         continue
                     matches = [
