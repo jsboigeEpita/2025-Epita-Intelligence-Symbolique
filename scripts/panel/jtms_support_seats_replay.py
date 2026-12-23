@@ -1,22 +1,21 @@
-"""Compare JTMS seating against recorded states without model calls.
+"""Paired JTMS selection replay with no model calls.
 
-Run from the checkout with isolated Python, passing a local states directory:
+From the trusted checkout, pass the private states directory:
     python -I -c "import sys,runpy; sys.path[:0]=['.','src']; runpy.run_module('scripts.panel.jtms_support_seats_replay',run_name='__main__')" STATES_DIR
 
-The historical *function* comes from the fixed recorded revision below; its
-imports and helpers remain those of the current checkout. Therefore matching
-controls are necessary, not proof that the full historical environment was
-recreated. No source text, belief names, unit identifiers or file names are
-printed. The label is the index in sorted input-file order, not a panel ID.
+Both columns use the same reconstructed fallacy order and current JTMS code;
+the old column substitutes the ten-seat baseline for support-first seating.
+Stored dict order is used when phase ranks cannot reconstruct the original order,
+so neither column purports to reproduce the original run. Labels are sorted-file
+indices, not panel IDs. The deliberately emitted results contain counts only.
 """
 
 from __future__ import annotations
 
-import ast
 import asyncio
+import copy
 import json
 from pathlib import Path
-import subprocess
 import sys
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -24,73 +23,6 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from argumentation_analysis.orchestration import invoke_callables as ic
 from argumentation_analysis.services.jtms.jtms_core import JTMS
 from scripts.panel import formal_lens_priority_replay as replay
-
-HISTORICAL_REVISION = "367d26cbf"
-HISTORICAL_PATH = "argumentation_analysis/orchestration/invoke_callables.py"
-
-
-def historical_function() -> Tuple[Dict[str, Any], Any]:
-    """Load only the historical function; all dependencies remain current."""
-    source = subprocess.check_output(
-        ["git", "show", f"{HISTORICAL_REVISION}:{HISTORICAL_PATH}"],
-        encoding="utf-8",
-    )
-    tree = ast.parse(source)
-    function = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.AsyncFunctionDef) and node.name == "_invoke_jtms"
-    )
-    module = ast.fix_missing_locations(ast.Module(body=[function], type_ignores=[]))
-    namespace = dict(vars(ic))
-    exec(compile(module, "<historical-jtms>", "exec"), namespace)
-    return namespace, namespace["_invoke_jtms"]
-
-
-def canonical_chain(entries: Any) -> List[Tuple[str, Tuple[str, ...]]]:
-    """Keep trigger and cascades, but exclude prose and causal annotations."""
-    return [
-        (str(entry.get("trigger") or ""), tuple(sorted(entry.get("cascaded") or [])))
-        for entry in entries or []
-        if isinstance(entry, dict)
-    ]
-
-
-def belief_control(recorded: Any, reconstructed: Any) -> Dict[str, Any]:
-    """Compare reconstructed beliefs by name; other phases may have added entries."""
-    if not isinstance(recorded, dict) or not isinstance(reconstructed, dict):
-        return {"status": "uncitable", "reason": "belief records missing"}
-    by_name: Dict[str, Any] = {}
-    for value in recorded.values():
-        if (
-            not isinstance(value, dict)
-            or not isinstance(value.get("name"), str)
-            or "valid" not in value
-            or (value["valid"] is not None and type(value["valid"]) is not bool)
-        ):
-            return {"status": "uncitable", "reason": "invalid recorded belief"}
-        name = value["name"]
-        if name in by_name:
-            return {"status": "uncitable", "reason": "duplicate belief name"}
-        by_name[name] = value.get("valid")
-    if any(
-        not isinstance(value, dict)
-        or "valid" not in value
-        or (value["valid"] is not None and type(value["valid"]) is not bool)
-        for value in reconstructed.values()
-    ):
-        return {"status": "uncitable", "reason": "invalid reconstructed belief"}
-    observed = {name: value["valid"] for name, value in reconstructed.items()}
-    missing = set(observed) - set(by_name)
-    changed = sum(
-        observed[name] != by_name[name] for name in set(observed) & set(by_name)
-    )
-    return {
-        "status": "ok" if not missing and not changed else "FAILED",
-        "missing": len(missing),
-        "changed": changed,
-        "other_recorded": len(set(by_name) - set(observed)),
-    }
 
 
 def support_counts(
@@ -109,57 +41,107 @@ def support_counts(
     }
 
 
+def reconstructed_context(state: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """Use recorded phase order when complete; otherwise preserve stored order."""
+    context, reason = replay._jtms_context(state)
+    if reason is None:
+        return context, "recorded phase ranks"
+    records = state.get("identified_fallacies") or {}
+    if not isinstance(records, dict):
+        raise ValueError("invalid fallacy records")
+    fallacies = []
+    for value in records.values():
+        if isinstance(value, dict):
+            record = dict(value)
+            record["explanation"] = str(record.get("justification") or "")
+            target = record.get("target_argument_id")
+            if isinstance(target, str) and target:
+                record["target_argument"] = target
+            fallacies.append(record)
+    context["phase_hierarchical_fallacy_output"] = {"fallacies": fallacies}
+    return context, "stored order; original phase order unavailable"
+
+
 def transition_counts(
     events: List[Tuple[str, Dict[str, Tuple[Any, Any]]]],
+    argument_ids: Set[str],
 ) -> Dict[str, int]:
-    """Count each change at each direct false assignment, including non-drops."""
+    """Count True-to-not-True drops at each flagged-passage retraction."""
     return {
-        "assignments": len(events),
-        "transitions": sum(len(changes) for _, changes in events),
-        "other_belief_transitions": sum(
-            sum(name != trigger for name in changes) for trigger, changes in events
+        "retractions": len(events),
+        "trigger_drops": sum(
+            changes.get(trigger, (None, None))[0] is True
+            and changes.get(trigger, (None, None))[1] is not True
+            for trigger, changes in events
+        ),
+        "other_belief_drops": sum(
+            sum(
+                name != trigger and old is True and new is not True
+                for name, (old, new) in changes.items()
+            )
+            for trigger, changes in events
+        ),
+        "other_argument_drops": sum(
+            sum(
+                name != trigger
+                and name.split(":", 1)[0] in argument_ids
+                and old is True
+                and new is not True
+                for name, (old, new) in changes.items()
+            )
+            for trigger, changes in events
         ),
     }
 
 
-async def replay_one(
-    state: Dict[str, Any], namespace: Dict[str, Any], old_invoke: Any
-) -> Dict[str, Any]:
+async def replay_one(state: Dict[str, Any]) -> Dict[str, Any]:
     units = replay._selection().merged_population_units(replay._ReplayState(state))
     if not units:
         return {"status": "no population"}
-    selected: List[Set[str]] = []
+    context, order = reconstructed_context(state)
+    original_formal = getattr(ic, "formal_lens_selection")
+    original_budgeted = getattr(ic, "budgeted_selection")
+    original_support = getattr(ic, "jtms_support_selection")
+    original_validity = JTMS.set_belief_validity
+    selected: Set[str] = set()
     events: List[Tuple[str, Dict[str, Tuple[Any, Any]]]] = []
-    old_select = namespace["formal_lens_selection"]
-    new_select = getattr(ic, "formal_lens_selection")
-    support_select = getattr(ic, "jtms_support_selection")
-    old_set_validity = JTMS.set_belief_validity
+    old_arm = False
 
-    def capture_old(*args: Any, **kwargs: Any) -> Any:
-        result = old_select(*args, **kwargs)
-        selected.append({unit.unit_id for unit in result.selected})
+    def baseline(fn: Any, *args: Any, **kwargs: Any) -> Any:
+        nonlocal selected
+        args_list = list(args)
+        if old_arm:
+            args_list[2] = 10
+        result = fn(*args_list, **kwargs)
+        selected = {unit.unit_id for unit in result.selected}
         return result
 
-    def capture_new(*args: Any, **kwargs: Any) -> Any:
-        result = new_select(*args, **kwargs)
-        selected.append({unit.unit_id for unit in result.selected})
-        return result
+    def formal(*args: Any, **kwargs: Any) -> Any:
+        return baseline(original_formal, *args, **kwargs)
 
-    def capture_support(*args: Any, **kwargs: Any) -> Any:
-        result, stats = support_select(*args, **kwargs)
-        selected.append({unit.unit_id for unit in result.selected})
+    def budgeted(*args: Any, **kwargs: Any) -> Any:
+        return baseline(original_budgeted, *args, **kwargs)
+
+    def support(*args: Any, **kwargs: Any) -> Any:
+        nonlocal selected
+        if old_arm:
+            return kwargs["baseline"], {}
+        result, stats = original_support(*args, **kwargs)
+        selected = {unit.unit_id for unit in result.selected}
         return result, stats
 
-    def capture_validity(instance: Any, name: str, validity: Optional[bool]) -> Any:
+    def validity(instance: Any, name: str, value: Optional[bool]) -> Any:
         capture = (
-            bool(getattr(instance, "_tracing_enabled", False)) and validity is False
+            bool(getattr(instance, "_tracing_enabled", False))
+            and value is False
+            and name.split(":", 1)[0] in selected
         )
         before = (
             {key: belief.valid for key, belief in instance.beliefs.items()}
             if capture
             else {}
         )
-        result = old_set_validity(instance, name, validity)
+        result = original_validity(instance, name, value)
         if capture:
             changes = {
                 key: (before[key], belief.valid)
@@ -169,53 +151,28 @@ async def replay_one(
             events.append((name, changes))
         return result
 
-    namespace["formal_lens_selection"] = capture_old
-    setattr(ic, "formal_lens_selection", capture_new)
-    setattr(ic, "jtms_support_selection", capture_support)
-    setattr(JTMS, "set_belief_validity", capture_validity)
+    setattr(ic, "formal_lens_selection", formal)
+    setattr(ic, "budgeted_selection", budgeted)
+    setattr(ic, "jtms_support_selection", support)
+    setattr(JTMS, "set_belief_validity", validity)
+    runs = []
     try:
-        context, reason = replay._jtms_context(state)
-        context["_state_object"] = replay._ReplayState(state)
-        before = await old_invoke(str(state.get("raw_text") or ""), context)
-        old_events = list(events)
-        events.clear()
-        context, _ = replay._jtms_context(state)
-        context["_state_object"] = replay._ReplayState(state)
-        start = time.perf_counter()
-        after = await ic._invoke_jtms(str(state.get("raw_text") or ""), context)
-        seconds = time.perf_counter() - start
-        new_events = list(events)
+        for old_arm in (True, False):
+            selected.clear()
+            events.clear()
+            run_context = copy.deepcopy(context)
+            run_context["_state_object"] = replay._ReplayState(copy.deepcopy(state))
+            start = time.perf_counter()
+            await ic._invoke_jtms(str(state.get("raw_text") or ""), run_context)
+            seconds = time.perf_counter() - start
+            runs.append((set(selected), transition_counts(events, selected), seconds))
     finally:
-        namespace["formal_lens_selection"] = old_select
-        setattr(ic, "formal_lens_selection", new_select)
-        setattr(ic, "jtms_support_selection", support_select)
-        setattr(JTMS, "set_belief_validity", old_set_validity)
-    if len(selected) != 2:
-        return {"status": "uncitable", "reason": "selection capture failed"}
-    old_ids, new_ids = selected
-    recorded_ids = replay.recorded_ids(state, "jtms")
-    selection_ok = (
-        recorded_ids is not None
-        and len(recorded_ids) == len(old_ids)
-        and set(recorded_ids) == old_ids
-    )
-    recorded_head = state.get("jtms_applied_fallacy_indexes")
-    head_ok = reason is None and (
-        recorded_head == before.get("applied_fallacy_indexes")
-        or (
-            not state.get("identified_fallacies")
-            and not before.get("applied_fallacy_indexes")
-        )
-    )
-    recorded_chain = state.get("jtms_retraction_chain")
-    recorded_withdrawals = state.get("jtms_counterfactual_withdrawals")
-    chain_ok = isinstance(recorded_chain, list) and canonical_chain(
-        recorded_chain
-    ) == canonical_chain(before.get("retraction_chain"))
-    withdrawals_ok = isinstance(recorded_withdrawals, list) and replay._withdrawal_keys(
-        recorded_withdrawals
-    ) == replay._withdrawal_keys(before.get("counterfactual_withdrawals"))
-    beliefs = belief_control(state.get("jtms_beliefs"), before.get("beliefs"))
+        setattr(ic, "formal_lens_selection", original_formal)
+        setattr(ic, "budgeted_selection", original_budgeted)
+        setattr(ic, "jtms_support_selection", original_support)
+        setattr(JTMS, "set_belief_validity", original_validity)
+    old_ids, old_drops, old_seconds = runs[0]
+    new_ids, new_drops, new_seconds = runs[1]
     pairs = {
         (str(pair[0]), str(pair[1]))
         for entry in state.get("bipolar_results") or []
@@ -223,48 +180,28 @@ async def replay_one(
         for pair in entry.get("supports") or []
         if isinstance(pair, (list, tuple)) and len(pair) == 2
     }
-    controls = {
-        "selection": selection_ok,
-        "head": head_ok,
-        "chain": chain_ok,
-        "withdrawals": withdrawals_ok,
-        "beliefs": beliefs,
-    }
-    citable = (
-        selection_ok
-        and head_ok
-        and chain_ok
-        and withdrawals_ok
-        and beliefs["status"] == "ok"
-    )
     return {
-        "status": "controlled" if citable else "uncitable",
+        "status": "paired",
+        "fallacy_order_both": order,
         "population": len(units),
         "old_seats": len(old_ids),
         "new_seats": len(new_ids),
         "supports": support_counts({u.unit_id for u in units}, pairs, old_ids, new_ids),
-        "controls": controls,
-        "old_transitions": transition_counts(old_events) if citable else None,
-        "new_transitions": transition_counts(new_events) if citable else None,
-        "chain_changed": (
-            canonical_chain(before.get("retraction_chain"))
-            != canonical_chain(after.get("retraction_chain"))
-            if citable
-            else None
-        ),
-        "current_seconds": round(seconds, 6),
+        "old_drops": old_drops,
+        "new_drops": new_drops,
+        "old_seconds": round(old_seconds, 6),
+        "new_seconds": round(new_seconds, 6),
     }
 
 
 async def main(root: Path) -> int:
-    namespace, old_invoke = historical_function()
     paths = sorted(root.glob("*.json"))
     if not paths:
         print(json.dumps({"error": "no state files"}))
         return 2
     for index, path in enumerate(paths):
         state = json.loads(path.read_text(encoding="utf-8-sig"))
-        result = await replay_one(state, namespace, old_invoke)
+        result = await replay_one(state)
         print(
             json.dumps({"case": f"s{index}", **result}, ensure_ascii=True), flush=True
         )

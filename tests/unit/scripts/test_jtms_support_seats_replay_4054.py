@@ -1,16 +1,17 @@
-"""Controls for the private-state JTMS support-seat replay."""
+"""Controls for the private-state paired JTMS seating replay."""
 
-from scripts.panel.jtms_support_seats_replay import (
-    belief_control,
-    canonical_chain,
-    support_counts,
-    transition_counts,
-)
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel import jtms_support_seats_replay as instrument
 
 
 def test_support_counts_distinguish_gains_losses_and_displaced_units():
     pairs = {("a", "b"), ("b", "c"), ("c", "d"), ("a", "missing")}
-    result = support_counts({"a", "b", "c", "d"}, pairs, {"a", "b"}, {"b", "c", "d"})
+    result = instrument.support_counts(
+        {"a", "b", "c", "d"}, pairs, {"a", "b"}, {"b", "c", "d"}
+    )
     assert result == {
         "eligible": 3,
         "old_kept": 1,
@@ -21,104 +22,118 @@ def test_support_counts_distinguish_gains_losses_and_displaced_units():
     }
 
 
-def test_belief_control_matches_names_and_keeps_none_distinct_from_false():
-    recorded = {
-        "stored_1": {"name": "a", "valid": None},
-        "stored_2": {"name": "other", "valid": True},
-    }
-    assert belief_control(recorded, {"a": {"valid": None}}) == {
-        "status": "ok",
-        "missing": 0,
-        "changed": 0,
-        "other_recorded": 1,
-    }
-    assert belief_control(recorded, {"a": {"valid": False}})["status"] == "FAILED"
-    assert belief_control(recorded, {"missing": {"valid": True}})["missing"] == 1
-    recorded["stored_3"] = {"name": "a", "valid": None}
-    assert belief_control(recorded, {"a": {"valid": None}})["status"] == "uncitable"
-    assert (
-        belief_control({"x": {"name": "a"}}, {"a": {"valid": None}})["status"]
-        == "uncitable"
-    )
-    assert (
-        belief_control({"x": {"name": "a", "valid": 0}}, {"a": {"valid": False}})[
-            "status"
-        ]
-        == "uncitable"
-    )
-    assert (
-        belief_control({"x": {"name": "a", "valid": None}}, {"a": {}})["status"]
-        == "uncitable"
-    )
-
-
-def test_transition_counts_preserve_each_event_not_only_final_state():
+def test_only_true_to_non_true_drops_are_counted():
     events = [
-        ("a", {"a": (True, False), "b": (True, None)}),
-        ("c", {"b": (None, True), "c": (True, False)}),
+        ("a", {"a": (True, False), "b": (True, None), "c": (None, False)}),
+        ("d", {"b": (None, True), "d": (True, False)}),
     ]
-    assert transition_counts(events) == {
-        "assignments": 2,
-        "transitions": 4,
-        "other_belief_transitions": 2,
+    assert instrument.transition_counts(events, {"a", "b", "d"}) == {
+        "retractions": 2,
+        "trigger_drops": 2,
+        "other_belief_drops": 1,
+        "other_argument_drops": 1,
     }
 
 
-def test_chain_comparison_ignores_prose_but_not_triggers_or_cascades():
-    left = [{"trigger": "a", "cascaded": ["c", "b"], "reason": "x"}]
-    right = [{"trigger": "a", "cascaded": ["b", "c"], "reason": "y"}]
-    assert canonical_chain(left) == canonical_chain(right)
-    right[0]["trigger"] = "b"
-    assert canonical_chain(left) != canonical_chain(right)
+def test_missing_phase_ranks_use_all_stored_records():
+    state = {
+        "identified_fallacies": {
+            "x": {"phase_index": 1, "target_argument_id": "a"},
+            "y": {"phase_index": 4, "target_argument_id": "b"},
+        }
+    }
+    context, order = instrument.reconstructed_context(state)
+    assert "unavailable" in order
+    assert [
+        f["target_argument"]
+        for f in context["phase_hierarchical_fallacy_output"]["fallacies"]
+    ] == ["a", "b"]
 
 
-async def test_replay_refuses_missing_historical_records_and_restores_hooks(
-    monkeypatch,
-):
-    from types import SimpleNamespace
-    from scripts.panel import jtms_support_seats_replay as instrument
-
-    unit = SimpleNamespace(unit_id="a")
-    selection = SimpleNamespace(selected=[unit])
+async def test_same_context_and_only_selection_changes(monkeypatch):
+    units = [SimpleNamespace(unit_id=str(i)) for i in range(35)]
     monkeypatch.setattr(
         instrument.replay,
         "_selection",
-        lambda: SimpleNamespace(merged_population_units=lambda _: [unit]),
+        lambda: SimpleNamespace(merged_population_units=lambda _: units),
     )
-    monkeypatch.setattr(instrument.replay, "_jtms_context", lambda _: ({}, None))
-    monkeypatch.setattr(instrument.replay, "recorded_ids", lambda *_: ["a"])
-    original_selector = lambda *_args, **_kwargs: selection
+    seen = []
+    original_selector = lambda _state, population, n, *_args: SimpleNamespace(
+        selected=population[:n]
+    )
+    original_support = lambda _state, population, n, _pairs, *_args, **_kw: (
+        SimpleNamespace(selected=population[-n:]),
+        {},
+    )
     monkeypatch.setattr(instrument.ic, "formal_lens_selection", original_selector)
-    monkeypatch.setattr(
-        instrument.ic, "jtms_support_selection", lambda *_args: (selection, {})
-    )
-    result = {
-        "beliefs": {"a": {"valid": True}},
-        "applied_fallacy_indexes": [],
-        "retraction_chain": [],
-        "counterfactual_withdrawals": [],
+    monkeypatch.setattr(instrument.ic, "jtms_support_selection", original_support)
+
+    async def invoke(_text, context):
+        seen.append(context["phase_hierarchical_fallacy_output"])
+        state = context["_state_object"]
+        baseline = instrument.ic.formal_lens_selection(state, units, 30, "")
+        instrument.ic.jtms_support_selection(state, units, 30, [], baseline=baseline)
+        return {}
+
+    monkeypatch.setattr(instrument.ic, "_invoke_jtms", invoke)
+    original_validity = instrument.JTMS.set_belief_validity
+    state = {
+        "identified_fallacies": {"x": {"phase_index": 3, "target_argument_id": "a"}}
     }
-    namespace = {"formal_lens_selection": original_selector}
-
-    async def before(*_args):
-        namespace["formal_lens_selection"]()
-        return result
-
-    async def after(*_args):
-        instrument.ic.formal_lens_selection()
-        return result
-
-    monkeypatch.setattr(instrument.ic, "_invoke_jtms", after)
-    saved_method = instrument.JTMS.set_belief_validity
-    state = {"jtms_beliefs": {"x": {"name": "a", "valid": True}}}
-    measured = await instrument.replay_one(state, namespace, before)
-    assert measured["status"] == "uncitable"
-    assert measured["controls"]["chain"] is False
-    assert measured["controls"]["withdrawals"] is False
-    assert measured["new_transitions"] is None
+    result = await instrument.replay_one(state)
+    assert result["status"] == "paired"
+    assert (result["old_seats"], result["new_seats"]) == (10, 30)
+    assert seen[0] == seen[1]
     assert instrument.ic.formal_lens_selection is original_selector
-    assert instrument.JTMS.set_belief_validity is saved_method
-    state.update(jtms_retraction_chain=[], jtms_counterfactual_withdrawals=[])
-    measured = await instrument.replay_one(state, namespace, before)
-    assert measured["status"] == "controlled"
-    assert measured["chain_changed"] is False
+    assert instrument.JTMS.set_belief_validity is original_validity
+
+
+async def test_real_jtms_cascade_is_seen_in_both_columns(monkeypatch):
+    units = [SimpleNamespace(unit_id="a"), SimpleNamespace(unit_id="b")]
+    monkeypatch.setattr(
+        instrument.replay,
+        "_selection",
+        lambda: SimpleNamespace(merged_population_units=lambda _: units),
+    )
+    monkeypatch.setattr(
+        instrument.ic,
+        "formal_lens_selection",
+        lambda _state, population, _n, *_args: SimpleNamespace(selected=population),
+    )
+
+    async def invoke(_text, context):
+        instrument.ic.formal_lens_selection(context["_state_object"], units, 10, "")
+        jtms = instrument.JTMS()
+        jtms.add_belief("a:source")
+        jtms.add_belief("b:derived")
+        jtms.add_justification(["a:source"], [], "b:derived")
+        jtms.set_belief_validity("a:source", True)
+        jtms.enable_tracing()
+        jtms.set_belief_validity("a:source", False)
+        return {}
+
+    monkeypatch.setattr(instrument.ic, "_invoke_jtms", invoke)
+    result = await instrument.replay_one({})
+    assert result["old_drops"]["other_argument_drops"] == 1
+    assert result["new_drops"]["other_argument_drops"] == 1
+
+
+async def test_hooks_restore_on_exception(monkeypatch):
+    monkeypatch.setattr(
+        instrument.replay,
+        "_selection",
+        lambda: SimpleNamespace(
+            merged_population_units=lambda _: [SimpleNamespace(unit_id="a")]
+        ),
+    )
+    original_selector = instrument.ic.formal_lens_selection
+    original_validity = instrument.JTMS.set_belief_validity
+
+    async def fail(*_args):
+        raise RuntimeError("synthetic failure")
+
+    monkeypatch.setattr(instrument.ic, "_invoke_jtms", fail)
+    with pytest.raises(RuntimeError, match="synthetic failure"):
+        await instrument.replay_one({})
+    assert instrument.ic.formal_lens_selection is original_selector
+    assert instrument.JTMS.set_belief_validity is original_validity
