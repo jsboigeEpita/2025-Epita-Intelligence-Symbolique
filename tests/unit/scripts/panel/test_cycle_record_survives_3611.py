@@ -97,7 +97,10 @@ class Seat:
                 ):
                     path = self.cfg.kb_root / folder / name
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_text("{}", encoding="utf-8")
+                    body = (
+                        {"outcome": {"status": "ok"}} if folder == "signatures" else {}
+                    )
+                    path.write_text(json.dumps(body), encoding="utf-8")
         elif re.fullmatch(r"g\.p\d+", step.name):
             out = Path(step.argv[step.argv.index("--out-dir") + 1])
             out.mkdir(parents=True, exist_ok=True)
