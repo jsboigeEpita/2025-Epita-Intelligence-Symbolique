@@ -1,0 +1,151 @@
+import csv
+import subprocess
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel import pipeline_monitor as monitor
+
+
+class FakeProcess:
+    pid = 123456
+
+    def __init__(self, polls=None):
+        self.polls = iter(polls or [None] * 100)
+        self.code = None
+
+    def poll(self):
+        if self.code is None:
+            self.code = next(self.polls)
+        return self.code
+
+    def wait(self, timeout=None):
+        if self.code is None:
+            raise subprocess.TimeoutExpired("fake", timeout)
+        return self.code
+
+    def kill(self):
+        self.code = -9
+
+    def terminate(self):
+        self.code = -15
+
+
+class Clock:
+    def __init__(self):
+        self.now = 0
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+    def monotonic(self):
+        return self.now
+
+
+def test_floor_requires_two_low_readings_one_minute_apart(monkeypatch, tmp_path):
+    process = FakeProcess()
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    stops = []
+    monkeypatch.setattr(monitor, "stop_tree", lambda p: stops.append(p))
+    clock = Clock()
+    samples = iter([1, 1, 3, 1, 1, 1])
+    calls = []
+    result = monitor.run_monitored(
+        ["fake"],
+        lambda: calls.append(clock.now),
+        tmp_path / "memory.csv",
+        min_available_gb=2,
+        interval=30,
+        reader=lambda pid: monitor.Memory(0, 0, next(samples) * 1_000_000_000),
+        monotonic=clock.monotonic,
+        sleep=clock.sleep,
+    )
+    assert result.monitored_stop and result.stop_reason == "min_available_gb"
+    assert clock.now == 150 and stops == [process]
+    assert len(calls) == 7
+    with (tmp_path / "memory.csv").open(newline="") as f:
+        rows = list(csv.reader(f))
+    assert rows[0] == ["time", "commit", "resident", "available"]
+    assert len(rows) == 7
+
+
+def test_commit_stop_and_missing_measurement(monkeypatch, tmp_path):
+    process = FakeProcess()
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    stops = []
+    monkeypatch.setattr(monitor, "stop_tree", lambda p: stops.append(p))
+    result = monitor.run_monitored(
+        ["fake"],
+        lambda: None,
+        tmp_path / "log.csv",
+        max_commit_gb=1,
+        reader=lambda pid: monitor.Memory(1_000_000_001, 1, 1),
+    )
+    assert result.stop_reason == "max_commit_gb" and stops == [process]
+    with pytest.raises(RuntimeError, match="commit measurement unavailable"):
+        monitor.run_monitored(
+            ["fake"],
+            lambda: None,
+            tmp_path / "log.csv",
+            max_commit_gb=1,
+            reader=lambda pid: monitor.Memory(None, 1, 1),
+        )
+    assert len(stops) == 2
+
+
+def test_normal_failure_is_not_monitored_stop(monkeypatch, tmp_path):
+    process = FakeProcess([None, 7])
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    result = monitor.run_monitored(
+        ["fake"],
+        lambda: None,
+        tmp_path / "log.csv",
+        reader=lambda pid: monitor.Memory(1, 1, 1),
+        sleep=lambda _: None,
+    )
+    assert result.returncode == 7 and not result.monitored_stop
+
+
+def test_callback_failure_cleans_up(monkeypatch, tmp_path):
+    process = FakeProcess()
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    stops = []
+    monkeypatch.setattr(monitor, "stop_tree", lambda p: stops.append(p))
+
+    def broken():
+        raise ValueError("harvest failed")
+
+    with pytest.raises(ValueError, match="harvest failed"):
+        monitor.run_monitored(["fake"], broken, tmp_path / "log.csv")
+    assert stops == [process]
+
+
+@pytest.mark.parametrize("platform", ["nt", "posix"])
+def test_stop_tree_requests_child_and_root_termination(monkeypatch, platform):
+    process = FakeProcess()
+    child = FakeProcess()
+    signals = []
+    monkeypatch.setattr(monitor, "signal", SimpleNamespace(SIGTERM=15, SIGKILL=9))
+    monkeypatch.setattr(
+        monitor,
+        "os",
+        SimpleNamespace(name=platform, killpg=lambda *a: signals.append(a)),
+    )
+    monkeypatch.setattr(
+        monitor,
+        "psutil",
+        SimpleNamespace(
+            Error=OSError,
+            Process=lambda pid: SimpleNamespace(children=lambda **k: [child]),
+        ),
+    )
+    monitor.stop_tree(process, grace=0)
+    assert child.code == -9
+    if platform == "nt":
+        assert process.code == -15
+    else:
+        assert [sig for _, sig in signals] == [
+            monitor.signal.SIGTERM,
+            monitor.signal.SIGKILL,
+        ]
+        assert process.code == -9
