@@ -52,6 +52,67 @@ def test_without_psutil_only_unlimited_monitoring_is_allowed(monkeypatch, tmp_pa
         )
 
 
+def test_disappearing_child_is_not_an_unavailable_tree(monkeypatch, tmp_path):
+    psutil = pytest.importorskip("psutil")
+    root = SimpleNamespace(
+        children=lambda **kwargs: [
+            SimpleNamespace(
+                memory_info=lambda: (_ for _ in ()).throw(psutil.NoSuchProcess(2))
+            )
+        ],
+        memory_info=lambda: SimpleNamespace(rss=123, pagefile=456),
+    )
+    monkeypatch.setattr(psutil, "Process", lambda pid: root)
+    process = FakeProcess([None, 7])
+    monkeypatch.setattr(monitor.subprocess, "Popen", lambda *a, **k: process)
+    sample = monitor.read_memory(process.pid)
+    assert sample.resident == 123
+    if os.name == "nt":
+        assert sample.commit == 456
+        result = monitor.run_monitored(
+            ["fake"],
+            lambda: None,
+            tmp_path / "memory.csv",
+            max_commit_gb=1,
+            sleep=lambda _: None,
+        )
+        assert result.returncode == 7 and not result.monitored_stop
+
+
+def test_root_gone_returns_real_process_exit_code(tmp_path):
+    calls = []
+
+    def reader(pid):
+        calls.append(pid)
+        raise monitor.RootGone()
+
+    result = monitor.run_monitored(
+        [sys.executable, "-c", "import time; time.sleep(.15); raise SystemExit(7)"],
+        lambda: None,
+        tmp_path / "memory.csv",
+        max_commit_gb=1,
+        reader=reader,
+        interval=0.02,
+    )
+    assert calls and result.returncode == 7 and not result.monitored_stop
+
+
+def test_root_disappearance_and_access_denied_are_distinct(monkeypatch):
+    psutil = pytest.importorskip("psutil")
+
+    def fail(error):
+        def process(pid):
+            raise error(pid)
+
+        return process
+
+    monkeypatch.setattr(psutil, "Process", fail(psutil.NoSuchProcess))
+    with pytest.raises(monitor.RootGone):
+        monitor.read_memory(123)
+    monkeypatch.setattr(psutil, "Process", fail(psutil.AccessDenied))
+    assert monitor.read_memory(123).commit is None
+
+
 class Clock:
     def __init__(self):
         self.now = 0

@@ -1762,6 +1762,10 @@ def run_cycle(
         and runner is not subprocess_runner
     ):
         raise ValueError("memory limits require the built-in subprocess runner")
+    if cfg.stage in ("all", "pipeline") and runner is subprocess_runner:
+        pipeline_monitor.validate_monitor_options(
+            cfg.min_available_gb, cfg.max_commit_gb
+        )
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
     if cfg.stage in ("all", "pipeline"):
         refuse_existing_pipeline(cfg)
