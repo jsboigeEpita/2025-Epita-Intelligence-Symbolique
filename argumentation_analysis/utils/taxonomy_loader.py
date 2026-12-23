@@ -119,10 +119,12 @@ def get_taxonomy_path() -> Path:
 # #2141 temps 2: the wide-net funnel is a parameter, not a silent assumption.
 # What makes the master/slave funnel real is its *taxonomy source*: without one
 # the navigator resolves no candidate and every call degenerates to a one-shot
-# full-taxonomy prompt. This selector decides whether a call site hands the
-# funnel its taxonomy. The default reproduces the behaviour that predates the
-# parameter, so selecting "funnel" is a deliberate, measured opt-in — it turns
-# one call into a wide-net plus up to MAX_BRANCHES descents.
+# full-taxonomy prompt. This selector decides whether a call site runs the
+# funnel. The default reproduces the behaviour that predates the parameter, so
+# selecting "funnel" is a deliberate, measured opt-in — it turns one call into a
+# wide-net plus up to MAX_BRANCHES descents. Since #4040 the self-hosted tier
+# reads the regime itself and keeps the taxonomy in both cases; the web
+# service's agent still withholds it under "one_shot".
 TAXONOMY_REGIME_ENV = "TAXONOMY_REGIME"
 TAXONOMY_REGIMES = ("one_shot", "funnel")
 DEFAULT_TAXONOMY_REGIME = "one_shot"
@@ -131,8 +133,7 @@ DEFAULT_TAXONOMY_REGIME = "one_shot"
 def get_taxonomy_regime() -> str:
     """The retained fallacy-analysis regime, from ``TAXONOMY_REGIME``.
 
-    ``"one_shot"`` (default) — the call site hands the funnel no taxonomy, so
-    the run is a single full-taxonomy prompt.
+    ``"one_shot"`` (default) — one prompt per chunk of the text, no funnel.
     ``"funnel"`` — the call site hands the funnel the resolved taxonomy, so the
     wide-net candidate selection and its parallel descent actually run.
 
@@ -160,8 +161,8 @@ def get_taxonomy_source_for_regime(regime: Optional[str] = None) -> Optional[str
 
     ``one_shot`` yields ``None`` — the call site passes no source, exactly as it
     did before this parameter existed. ``funnel`` yields the resolved path.
-    Call sites share this one function rather than each re-deriving the rule,
-    so the two sites cannot drift apart.
+    Read by the web service's agent. The self-hosted tier no longer goes
+    through here (#4040): its one-shot needs the taxonomy in its prompt.
     """
     if regime is None:
         regime = get_taxonomy_regime()

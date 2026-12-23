@@ -1632,14 +1632,19 @@ async def run_conversation_real_mode(
     setup_failures = conv_state["real_agent_setup_failures"]
     results = state.agent_results
     errors = list(state.fallacy_analysis_errors)
-    informal_decided = "informal" in results and (
-        state.fallacies_detected > 0 or not errors
+    informal_decided = (
+        "informal" in results
+        and "informal" not in state.agent_invocation_errors
+        and (state.fallacies_detected > 0 or not errors)
     )
     completed = [
         step
         for step in CONVERSATION_REAL_STEPS
-        if (step == "informal" and informal_decided)
-        or (step == "fol_logic" and step in results)
+        if step not in state.agent_invocation_errors
+        and (
+            (step == "informal" and informal_decided)
+            or (step == "fol_logic" and step in results)
+        )
     ]
     missing = []
     for step in CONVERSATION_REAL_STEPS:
@@ -1647,6 +1652,8 @@ async def run_conversation_real_mode(
             continue
         if step in setup_failures:
             missing.append(f"{step}: {setup_failures[step]}")
+        elif step in state.agent_invocation_errors:
+            missing.append(f"{step}: {state.agent_invocation_errors[step]}")
         elif step == "informal" and errors:
             missing.append(f"informal: analysis failed: {errors[0]}")
         else:

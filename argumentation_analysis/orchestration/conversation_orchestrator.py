@@ -28,6 +28,17 @@ from argumentation_analysis.core.llm_service import create_llm_service
 logger = logging.getLogger("ConversationOrchestrator")
 
 
+def _exception_diagnostic(category: str, exc: Exception) -> str:
+    """Keep the exception type and last frame, never its message or path."""
+    frame = exc.__traceback__
+    if frame is None:
+        return f"{category}: {type(exc).__name__}"
+    while frame.tb_next is not None:
+        frame = frame.tb_next
+    filename = Path(frame.tb_frame.f_code.co_filename).name
+    return f"{category}: {type(exc).__name__} at {filename}:{frame.tb_lineno}"
+
+
 class ConversationLogger:
     """Logger conversationnel unifié compatible avec l'architecture existante."""
 
@@ -165,6 +176,8 @@ class AnalysisState:
         # #2456: why the informal analysis failed, when it did. Its failures
         # are not fallacies, so they are not in ``fallacies_detected``.
         self.fallacy_analysis_errors: List[str] = []
+        # Closed categories only: provider exception bodies can contain secrets.
+        self.agent_invocation_errors: Dict[str, str] = {}
 
     def update_from_informal(self, result: Dict[str, Any]):
         """Met à jour l'état avec résultats d'analyse informelle."""
@@ -755,32 +768,50 @@ class ConversationOrchestrator:
                 timeout=timeout,
             )
         except asyncio.TimeoutError:
-            self.conv_logger.log_agent_message(
-                agent_name, f"Agent timed out after {timeout}s", "error"
+            self.state.agent_invocation_errors[agent_key] = "timeout"
+            self.conv_logger.log_agent_message(agent_name, "Agent timed out", "error")
+            return {"error": "timeout"}
+        except Exception as exc:
+            self.state.agent_invocation_errors[agent_key] = _exception_diagnostic(
+                "agent_exception", exc
             )
-            return {"error": f"Timeout after {timeout}s"}
-        except Exception as e:
             self.conv_logger.log_agent_message(
-                agent_name, f"Agent error: {str(e)[:200]}", "error"
+                agent_name, "Agent invocation failed", "error"
             )
-            return {"error": str(e)}
+            return {"error": "agent_exception"}
 
-        adapted = self._adapt_real_result(agent_key, raw_result)
+        # State updates can fail after modifying counters or inserting a result.
+        # Preserve the pre-step state so those partial writes are not reported.
+        before_update = {
+            key: value.copy() if isinstance(value, (dict, list)) else value
+            for key, value in vars(self.state).items()
+        }
+        try:
+            adapted = self._adapt_real_result(agent_key, raw_result)
+            if agent_key == "informal":
+                self.state.update_from_informal(adapted)
+            elif agent_key == "fol_logic":
+                self.state.update_from_fol(adapted)
+            elif agent_key == "synthesis":
+                self.state.update_from_synthesis(adapted)
+        except Exception as exc:
+            vars(self.state).clear()
+            vars(self.state).update(before_update)
+            self.state.agent_invocation_errors[agent_key] = _exception_diagnostic(
+                "result_processing_error", exc
+            )
+            self.conv_logger.log_agent_message(
+                agent_name, "Agent result processing failed", "error"
+            )
+            return {"error": "result_processing_error"}
 
+        self.state.agent_invocation_errors.pop(agent_key, None)
         self.conv_logger.log_tool_call(
             agent_name,
             f"real_{agent_key}_analysis",
             {"text_length": len(text)},
             adapted,
         )
-
-        # Update state
-        if agent_key == "informal":
-            self.state.update_from_informal(adapted)
-        elif agent_key == "fol_logic":
-            self.state.update_from_fol(adapted)
-        elif agent_key == "synthesis":
-            self.state.update_from_synthesis(adapted)
         self.state.agents_active += 1
 
         self.conv_logger.log_agent_message(
