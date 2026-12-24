@@ -409,7 +409,7 @@ def _whole_text_basis(state: Any, source_chars: int) -> str:
     prov = getattr(state, "argument_provenance", None)
     if not isinstance(prov, dict) or not prov:
         return (
-            "BASE DU RUN : l'ouverture du document — aucune unité analysée "
+            "BASE DE L'ANALYSE : l'ouverture du document — aucune unité analysée "
             "au-delà des lectures bornées ci-dessus"
         )
     by_prod: Dict[str, int] = {}
@@ -436,7 +436,7 @@ def _whole_text_basis(state: Any, source_chars: int) -> str:
     parts = " + ".join(
         f"{v} {PRODUCER_LABELS_FR.get(k, k)}" for k, v in sorted(by_prod.items())
     )
-    head = f"BASE DU RUN : {len(prov)} unités ({parts})"
+    head = f"BASE DE L'ANALYSE : {len(prov)} unités ({parts})"
     if not offsets or source_chars <= 0:
         # Unanchored units make no span claim — « texte entier » would be a
         # label stronger than its own measurement (#3099 rework).
@@ -656,7 +656,7 @@ def format_reading_block(record: ReadingRecord) -> str:
     )
     # #3225 — no issue number on the prompt side either: the writer copies
     # prompt tokens, so the block carries none.
-    block = f"[LECTURES DU RUN — bornes réelles]\n{lines}"
+    block = f"[LECTURES DE L'ANALYSE — bornes réelles]\n{lines}"
     if record.basis:
         block += f"\n  {record.basis}"
     return block
@@ -989,11 +989,11 @@ def bound_removal_motif(removal: BoundRemoval) -> str:
 # or unit count is restated by the prose, the passage grafted after the
 # text says what the record measured (#4115: in two or three sentences).
 READING_BASIS_RULE = (
-    "- LES BORNES DE LECTURE SE DISENT PAR LES LIGNES LECTURES DU RUN ci-dessus :\n"
+    "- LES BORNES DE LECTURE SE DISENT PAR LES LIGNES LECTURES DE L'ANALYSE ci-dessus :\n"
     "  une ligne « lecture de k des N caractères » dit que le spécialiste a lu\n"
     "  k caractères, et dit CE QU'ELLE A ALIMENTÉ — la borne ne pèse que sur\n"
-    "  ces résultats-là, jamais sur les autres. La ligne BASE DU RUN dit sur\n"
-    "  quoi repose le reste du run (unités du texte entier, ou seule\n"
+    "  ces résultats-là, jamais sur les autres. La ligne BASE DE L'ANALYSE dit sur\n"
+    "  quoi repose le reste de l'analyse (unités du texte entier, ou seule\n"
     "  l'ouverture). Le récit ne présente JAMAIS une lecture bornée comme\n"
     "  celle du document entier. Aucune ligne → aucune borne à citer : n'en\n"
     "  fabrique aucune.\n"

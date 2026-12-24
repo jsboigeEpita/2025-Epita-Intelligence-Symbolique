@@ -527,8 +527,8 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
         lines.append(line)
     if not lines:
         return (
-            "  (aucune situation historique — l'historien n'a rien rendu sur ce "
-            "run ; ne comble pas ce vide par une histoire)"
+            "  (aucune situation historique — l'historien n'a rien rendu dans cette "
+            "analyse ; ne comble pas ce vide par une histoire)"
         )
     return "\n".join(lines)
 
@@ -814,8 +814,8 @@ def _format_strategic_block(
 
     if not lines:
         return (
-            "  (aucune lecture stratégique — le stratège n'a rien rendu sur ce "
-            "run ; ne produis pas la tienne)"
+            "  (aucune lecture stratégique — le stratège n'a rien rendu dans cette "
+            "analyse ; ne produis pas la tienne)"
         )
     return "\n".join(lines)
 
