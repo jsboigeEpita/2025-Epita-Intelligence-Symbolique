@@ -184,6 +184,10 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed, bad_r
         assert "speaker_party_check_status" not in output
     assert "The council convenes." not in repr(output)
     assert not hasattr(state, "speaker_party_check")
+    if armed:
+        second = await invoker._invoke_act1_framing("", {"_state_object": state})
+        assert len(calls) == 1
+        assert second["speaker_party_check_status"] == "already_attempted"
 
 
 async def test_bad_reply_is_not_retried():

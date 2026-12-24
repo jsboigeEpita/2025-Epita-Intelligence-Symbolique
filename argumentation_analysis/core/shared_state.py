@@ -1672,6 +1672,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.blind_spot_checks: Dict[str, Any] = {}
         # #3556 — optional speaker/party check, resolved at pipeline setup.
         self.speaker_party_check_armed: str = ""
+        self._speaker_party_check_attempted: bool = False
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.

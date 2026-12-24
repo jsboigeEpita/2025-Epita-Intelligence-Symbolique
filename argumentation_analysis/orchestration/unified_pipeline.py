@@ -704,6 +704,7 @@ async def run_unified_analysis(
     speaker_party_check = _resolve_speaker_party_check(context)
     if state is not None:
         state.speaker_party_check_armed = speaker_party_check
+        state._speaker_party_check_attempted = False
 
     # #4090 — the check on the acts' openings, resolved once here, before the DAG.
     from argumentation_analysis.reporting.restitution.opening_check import (
