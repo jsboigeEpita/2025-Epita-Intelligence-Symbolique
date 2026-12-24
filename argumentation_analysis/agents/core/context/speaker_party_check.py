@@ -12,6 +12,7 @@ import os
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ._json_reply import request_json_reply
+from .blind_spot_check import _Document
 
 CHECK_ENV_VAR = "ARGUMENTATION_SPEAKER_PARTY_CHECK"
 
@@ -41,9 +42,10 @@ Answer with only a JSON object: {"names": [{"n": 1, "is": "character|speaker|oth
 
 
 def verified_entries(
-    document: str, payload: Any, key: str, count: int
+    document: str, payload: Any, key: str, count: int,
+    locator: Optional[_Document] = None,
 ) -> List[Dict[str, Any]]:
-    """Keep uniquely numbered entries with exact document passages.
+    """Keep uniquely numbered entries with passages located in the document.
 
     Party designations must also be exact substrings of their quoted passage.
     Ambiguous duplicate numbers are rejected rather than resolved by order.
@@ -60,13 +62,20 @@ def verified_entries(
             continue
         groups.setdefault(n, []).append(entry)
     verified: List[Dict[str, Any]] = []
+    locator = locator or _Document(document)
     for n, group in groups.items():
         if len(group) != 1:
             continue
         entry = group[0]
-        quote = entry.get("quote")
-        if not isinstance(quote, str) or not quote.strip() or quote not in document:
+        offered_quote = entry.get("quote")
+        span = locator.span(offered_quote)
+        if span is None:
             continue
+        quote = (
+            offered_quote
+            if isinstance(offered_quote, str) and offered_quote in document
+            else document[span[0]:span[1]]
+        )
         if key == "parties":
             words = entry.get("words")
             if not isinstance(words, str) or not words.strip() or words not in quote:
@@ -78,7 +87,7 @@ def verified_entries(
             allowed.add("words")
         if key == "names":
             allowed.add("is")
-        verified.append({field: entry[field] for field in allowed})
+        verified.append({**{field: entry[field] for field in allowed}, "quote": quote})
     return verified
 
 
@@ -148,8 +157,9 @@ async def check_document(
         return {"status": "parse_error"}
     result: Dict[str, Any] = {"status": "ok"}
     unlocated: Dict[str, List[Dict[str, str]]] = {}
+    locator = _Document(document)
     for key, values in items.items():
-        entries = verified_entries(document, reply.payload, key, len(values))
+        entries = verified_entries(document, reply.payload, key, len(values), locator)
         result[key] = [{**values[entry["n"] - 1], **entry} for entry in entries]
         located_numbers = {entry["n"] for entry in entries}
         unlocated[key] = [

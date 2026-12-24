@@ -22,6 +22,15 @@ def test_check_record_is_serialized_but_removed_from_sanitized_state():
     assert "speaker_party_check" not in sanitize_state(state.get_state_snapshot())
 
 
+def test_normalized_quote_is_reconstructed_from_document():
+    document = "The council’s\nmeeting begins."
+    payload = {"parties": [{"n": 1, "quote": "The council's meeting begins.", "words": "council"}]}
+    entries = verified_entries(document, payload, "parties", 1)
+    assert entries[0]["quote"] == "The council’s\nmeeting begins"
+    payload["parties"][0]["words"] = "council's"
+    assert verified_entries(document, payload, "parties", 1) == []
+
+
 def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
     from argumentation_analysis.orchestration.unified_pipeline import (
         _resolve_speaker_party_check,
