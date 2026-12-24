@@ -3533,6 +3533,10 @@ def _write_act3_conclusion_to_state(
     checks = output.get("blind_spot_checks")
     if isinstance(checks, dict) and checks:
         state.blind_spot_checks = checks
+    # #4090 — same road for the check on the openings of the three acts.
+    openings = output.get("opening_checks")
+    if isinstance(openings, dict) and openings:
+        state.opening_checks = openings
     _persist_act_degraded_reasons(state, "act3_conclusion", output)  # #1608 motifs
 
 

@@ -1,26 +1,35 @@
-import time
+from types import SimpleNamespace
+
 import pytest
-from unittest.mock import patch
+
+from argumentation_analysis.services import benchmark_service as bs
 from argumentation_analysis.services.benchmark_service import BenchmarkService
 
-# Durée de la pause pour la fonction factice (en secondes)
-SLEEP_DURATION = 0.1
+# Durée simulée de la fonction factice (en secondes)
+CALL_DURATION = 0.1
 
 
-def dummy_function():
-    """Une fonction simple qui attend une durée fixe."""
-    time.sleep(SLEEP_DURATION)
-    return "done"
-
-
-@patch("time.sleep", return_value=None)
-@patch("time.perf_counter", side_effect=[1000.0, 1000.0 + SLEEP_DURATION])
-def test_measure_latency_records_correct_time(mock_perf_counter, mock_sleep):
+def test_measure_latency_records_correct_time(monkeypatch):
     """
     Vérifie que BenchmarkService.measure_latency mesure et enregistre
-    correctement le temps d'exécution d'une fonction, en utilisant des mocks
-    pour stabiliser le test.
+    correctement le temps d'exécution d'une fonction.
+
+    L'horloge simulée remplace le nom ``time`` du module testé, jamais les
+    fonctions du module ``time`` : un fil laissé par un autre test les lirait.
     """
+    ticks = iter([1000.0, 1000.0 + CALL_DURATION])
+    calls = []
+
+    def dummy_function():
+        calls.append("called")
+        return "done"
+
+    monkeypatch.setattr(
+        bs,
+        "time",
+        SimpleNamespace(perf_counter=lambda: next(ticks), time=lambda: 0.0),
+    )
+
     # 1. Arrange
     benchmark_service = BenchmarkService()
 
@@ -29,9 +38,9 @@ def test_measure_latency_records_correct_time(mock_perf_counter, mock_sleep):
 
     # 3. Assert
     assert result == "done"
-    mock_sleep.assert_called_once_with(SLEEP_DURATION)
+    assert calls == ["called"]
     # Vérifie que la latence calculée correspond exactement à la durée simulée
-    assert latency == pytest.approx(SLEEP_DURATION)
+    assert latency == pytest.approx(CALL_DURATION)
 
 
 def test_record_metrics():

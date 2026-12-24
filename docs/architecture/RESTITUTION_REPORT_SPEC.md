@@ -154,9 +154,9 @@ The reader reads a sentence that *says something*; the framework is the footnote
 
 The engine must run on **virtuous texts** — the dataset contains some (possibly too few: *signal it, do not fabricate* — fail-loud). On such a text, where few/no fallacies are localized:
 
-- **Acte III tilts toward the virtues**: robust formal tenue, intellectual honesty, well-held schemes become the headline, not the absence of fallacies.
+- **Acte III tilts toward the virtues**: the measured virtues become the headline, not the absence of fallacies. A consistent formal theory is not one of them (#4125): it says that the few formulas translated do not contradict each other, and nothing about the speech.
 - **Acte I anticipates differently**: "ce qui *pourrait* déraper mais ne dérape pas" — the expected spectrum vs the (absent) actual dérapages.
-- **No fabrication of fallacies** to fill Acte II. If the descent found none, Acte II says so honestly and the report's value is the *virtuous* reading (formal consistency, quality profile), gated on G2 (a non-trivial dimension — here, quality/formal, not fallacies).
+- **No fabrication of fallacies** to fill Acte II. If the descent found none, Acte II says so honestly and the report's value is the *virtuous* reading (quality profile), gated on G2 (a non-trivial dimension — here, quality, not fallacies).
 
 The virtuous variant is **not a separate skeleton** — it is the same 3 acts with the emphasis shifted by what the state actually contains. The generator selects emphasis from the *data*, never invents it.
 

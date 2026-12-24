@@ -2,9 +2,8 @@
 
 Epic #1134 (Restitution), Track R5 (#1139). The restitution engine and report
 must run on **virtuous texts** (the positive case), not only on fallacy-laden
-prose. On a virtuous text the report's headline is the *virtue* (formal
-robustness, intellectual honesty, well-held schemes), not the absence of
-fallacies.
+prose. On a virtuous text the report's headline is the measured *virtue*, not
+the absence of fallacies.
 
 This module answers the **identification** half of R5: *which corpus entries are
 virtuous-text candidates?* The owner's standing question — *« le dataset en
@@ -412,12 +411,11 @@ class VirtuousModeAssessment:
     examined; without the record, or on a partial sample, the flag stays down
     and the reasoning says why). The quality axis is the *title material*: Acte III
     titles on the virtues (spec §5 / DoD #1139), which requires measured virtues
-    to title on. ``formal_holds`` (a PL/FOL theory the solver validated) is a
-    strengthening signal surfaced for the "why it holds" narrative (Acte II),
-    NOT a standalone titling qualifier — a formally-robust text with no measured
-    virtues is told via its formal tenue, not via a virtue title. This keeps the
-    flag aligned with the G2 non-triviality gate (quality is a G2 axis) and with
-    the DoD ("les vertus sont en titre").
+    to title on. This keeps the flag aligned with the G2 non-triviality gate
+    (quality is a G2 axis) and with the DoD ("les vertus sont en titre"). A
+    consistent PL/FOL theory is not a third signal (#4125): it says that the few
+    formulas translated do not contradict each other, which
+    ``specialist_roles`` classes as non-discriminating.
 
     The flag is **derived from state**, never from lexical evidence alone, and
     never fabricated. It governs *emphasis* in the report (the acts title on the
@@ -430,7 +428,6 @@ class VirtuousModeAssessment:
     is_virtuous: bool
     fallacy_count: int
     quality_virtues_present: bool
-    formal_holds: bool
     reasoning: str
     # #3180 — reported detections (a move by another party) are not the
     # speaker's and never count against virtue; they are carried so no reader
@@ -537,32 +534,6 @@ def _fallacy_examined_ids(state: Any) -> Optional[set[str]]:
     return {str(u) for u in ids}
 
 
-def _formal_holds(state: Any) -> bool:
-    """True iff at least one formal theory was checked AND found consistent.
-
-    The POSITIVE formal signal (an inference the solver validated), not the
-    absence of formal results. Reads the canonical PL key ``satisfiable``
-    (#1151 Finding C) with a ``consistent`` fallback, and the FOL ``consistent``
-    key. A verdict of ``True`` counts; an absent verdict never does
-    (anti-pendule: never read absence of a verdict as success, #1019).
-    """
-    pl = getattr(state, "propositional_analysis_results", None)
-    if isinstance(pl, list):
-        for r in pl:
-            if isinstance(r, dict):
-                sat = r.get("satisfiable")
-                if sat is None:
-                    sat = r.get("consistent")
-                if sat is True:
-                    return True
-    fol = getattr(state, "fol_analysis_results", None)
-    if isinstance(fol, list):
-        for r in fol:
-            if isinstance(r, dict) and r.get("consistent") is True:
-                return True
-    return False
-
-
 def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
     """DERIVED virtuous-mode flag from pipeline output (spec §5.1).
 
@@ -589,31 +560,20 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
     reported_count = _reported_fallacy_count(state)
     virtues = _quality_virtue_names(state)
     quality_present = bool(virtues)
-    formal_holds = _formal_holds(state)
     examined = _fallacy_examined_ids(state)
     population = set(getattr(state, "identified_arguments", None) or {})
     covered = examined is not None and bool(population) and population <= examined
 
     low_fallacies = fallacy_count <= _VIRTUOUS_MAX_LOCALIZED_FALLACIES
-    # Quality drives the titling flag (the title material). formal_holds is a
-    # strengthening signal, not a standalone qualifier (see class docstring).
+    # Quality drives the titling flag (the title material).
     is_virtuous = low_fallacies and quality_present and covered
 
     if is_virtuous:
-        title_axes: List[str] = [f"vertus mesurées ({', '.join(sorted(virtues))})"]
-        if formal_holds:
-            title_axes.append("robustesse formelle (solveur valide les inférences)")
         reasoning = (
             f"0 sophisme localisé sur une détection couvrante ({len(population)} "
-            "unités examinées = toute la population) + vertus mesurées ("
-            + "; ".join(title_axes)
-            + ") → mode vertueux (titre sur les vertus, spec §5)."
-        )
-    elif low_fallacies and formal_holds and not quality_present:
-        reasoning = (
-            "0 sophisme localisé + robustesse formelle validée, MAIS aucune "
-            "vertu mesurée (argument_quality_scores vide) → pas de titre vertueux "
-            "(pas de matière vertu) ; l'Acte II raconte la tenue formelle."
+            f"unités examinées = toute la population) + vertus mesurées "
+            f"({', '.join(sorted(virtues))}) → mode vertueux (titre sur les "
+            "vertus, spec §5)."
         )
     else:
         reasons: List[str] = []
@@ -648,7 +608,6 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
         is_virtuous=is_virtuous,
         fallacy_count=fallacy_count,
         quality_virtues_present=quality_present,
-        formal_holds=formal_holds,
         reasoning=reasoning,
         reported_fallacy_count=reported_count,
     )

@@ -37,6 +37,10 @@ from argumentation_analysis.utils.taxonomy_tree import (
     taxonomy_root_path,
 )
 from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
+from argumentation_analysis.services.local_llm_service import (
+    DEFAULT_LOCAL_LLM_TIMEOUT_S,
+    describe_exception,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1079,7 +1083,7 @@ class SelfHostedLLMFallacyDetector:
         endpoint: Optional[str] = None,
         api_key: Optional[str] = None,
         model: Optional[str] = None,
-        timeout: float = 60.0,
+        timeout: float = DEFAULT_LOCAL_LLM_TIMEOUT_S,
     ):
         import os
 
@@ -1244,11 +1248,12 @@ class SelfHostedLLMFallacyDetector:
             # #1019: a bare [] is indistinguishable from "no fallacies
             # found" — make the failure observable for the adapter to route.
             self._last_degraded = True
-            self._last_error = str(e)
+            # A read timeout has an empty ``str()``: name it, with its limit.
+            self._last_error = describe_exception(e, self._timeout)
             logger.warning(
                 "Self-hosted LLM fallacy detection failed: %s "
                 "(returning [] — check detector.last_degraded)",
-                e,
+                self._last_error,
             )
             return []
 

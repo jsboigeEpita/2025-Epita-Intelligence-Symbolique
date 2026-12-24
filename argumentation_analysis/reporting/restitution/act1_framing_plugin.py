@@ -1226,7 +1226,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             "qu'un auditeur averti GUILLETAIT pour ce genre — mais le texte ne\n"
             "dérape pas : l'anticipation ne s'est pas concrétisée. Cadre donc le\n"
             "spectre comme « ce qui aurait pu déraper et ne dérape pas », en\n"
-            "honnêteté avec ce qui tient (vertus, robustesse formelle). Ne\n"
+            "honnêteté avec ce qui tient (vertus mesurées). Ne\n"
             "fabrique JAMAIS de sophisme pour valider l'attente.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
