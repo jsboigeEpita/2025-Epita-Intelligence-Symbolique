@@ -15,6 +15,48 @@ from argumentation_analysis.core.config import settings, PLSolverChoice
 setup_logging()  # Appel de la configuration globale du logging
 logger = logging.getLogger(__name__)  # Obtient le logger pour ce module
 
+#: Binary operators of the PL grammar, once normalised (#4157).
+_PL_BINARY_OPERATORS = frozenset({"=>", "<=>", "&&", "||"})
+
+
+def formula_shape_defect(tokens: List[str]) -> Optional[str]:
+    """The shape defects the PL grammar forbids and Tweety's parser tolerates.
+
+    #4157: ``PlParser`` reads ``a b`` as the single atom ``ab`` — an atom that
+    appears nowhere in the input — and reads ``a => => b`` and ``a => b =>`` as
+    ``(a=>b)``. Every validation surface (``WatsonTools.validate_formula``,
+    ``TweetyBridge.validate_pl_formula``, the plugin) therefore reported
+    "valid" for strings that are not formulas. Three defects are named:
+
+    * two operands with no operator between them (``a b``);
+    * a doubled binary operator (``a => => b``);
+    * a trailing binary operator (``a => b =>``).
+
+    Only those three are checked: the point is to refuse what the grammar
+    forbids, not to re-parse the formula (Tweety owns the semantics, and
+    ``!`` stays unary — ``a ! b`` is not this defect).
+
+    Returns the defect's name, or None when the token stream is shaped like a
+    formula.
+    """
+    kinds = ["bin" if t in _PL_BINARY_OPERATORS else "other" for t in tokens]
+    for i in range(len(tokens) - 1):
+        if kinds[i] == "other" and kinds[i + 1] == "other":
+            # Two operands in a row: only an operator may separate them. A
+            # parenthesis or ``!`` is not an operand, so "( a => b )" and
+            # "a => ! b" stay untouched.
+            if tokens[i] not in ("(", ")", "!") and tokens[i + 1] not in (
+                "(",
+                ")",
+                "!",
+            ):
+                return "two operands with no operator between them"
+        if kinds[i] == "bin" and kinds[i + 1] == "bin":
+            return "doubled binary operator"
+    if kinds and kinds[-1] == "bin":
+        return "trailing binary operator"
+    return None
+
 
 class PLHandler:
     """
@@ -118,6 +160,20 @@ class PLHandler:
 
         normalized_formula = self._normalize_formula(formula_str)
         logger.debug(f"Attempting to parse normalized PL formula: {normalized_formula}")
+
+        # #4157: the shape check the grammar requires and Tweety's parser does
+        # not do. ``a b`` becomes the atom ``ab`` and ``a => => b`` /
+        # ``a => b =>`` become ``(a=>b)`` — the malformed strings reached every
+        # validation surface as "valid". The refusal happens here, before the
+        # sanitizer's pre-validation, so it cannot be swallowed by the
+        # "sanitizer unavailable" fallback below.
+        shape_defect = formula_shape_defect(normalized_formula.split())
+        if shape_defect is not None:
+            logger.warning(
+                f"PL formula refused by the shape check: '{formula_str}' "
+                f"(normalized: '{normalized_formula}', defect: {shape_defect})"
+            )
+            return None
 
         # Pre-validation via PLFormulaSanitizer (#537)
         try:
