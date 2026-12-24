@@ -82,6 +82,32 @@ async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
     assert result["arguments"][0]["source_quote"] == "[Audience laughs]"
 
 
+def test_selected_occurrence_survives_the_state_writer():
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_fact_extraction_to_state,
+    )
+
+    text = "[Applause] words [Applause]"
+    cues = select_cues(text)
+    payload = {
+        "nonverbal_moves": [
+            {
+                "n": 2,
+                "staged_claim": "Unity",
+                "function": "The applause shows unity",
+                "move_author": "speaker",
+            }
+        ]
+    }
+    moves = interpreted_moves(payload, cues)
+    state = UnifiedAnalysisState(text)
+    _write_fact_extraction_to_state({"arguments": moves}, state, {})
+    provenance = next(iter(state.argument_provenance.values()))
+    assert provenance["offset"] == text.rfind("[Applause]")
+    assert provenance["offset_basis"] == "producer-recorded"
+
+
 def test_reading_cannot_change_source_or_fixed_audience_author():
     cues = select_cues("[Audience laughs] [A hand rises]")
     payload = {

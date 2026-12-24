@@ -137,6 +137,7 @@ def interpreted_moves(payload: Any, cues: List[Dict[str, Any]]) -> List[Dict[str
             {
                 "text": function.strip(),
                 "source_quote": cue["quote"],
+                "source_offset": cue["offset"],
                 "move_type": "non_verbal",
                 "staged_claim": claim.strip(),
                 "move_author": author,

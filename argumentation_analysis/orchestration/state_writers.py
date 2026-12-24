@@ -2295,6 +2295,7 @@ def _write_fact_extraction_to_state(
                 quote = str(arg.get("source_quote", "") or "").strip()
                 is_nonverbal = arg.get("move_type") == "non_verbal"
                 staged_claim = str(arg.get("staged_claim", "") or "").strip()
+                source_offset = arg.get("source_offset")
                 if is_nonverbal:
                     from argumentation_analysis.core.fallacy_attribution import (
                         MOVE_AUTHORS,
@@ -2306,6 +2307,15 @@ def _write_fact_extraction_to_state(
                         or quote not in raw_text
                         or not staged_claim
                         or arg.get("move_author") not in MOVE_AUTHORS
+                        or (
+                            source_offset is not None
+                            and (
+                                isinstance(source_offset, bool)
+                                or not isinstance(source_offset, int)
+                                or source_offset < 0
+                                or not raw_text.startswith(quote, source_offset)
+                            )
+                        )
                     ):
                         refused["non_verbal_invalid_or_over_cap"] = (
                             refused.get("non_verbal_invalid_or_over_cap", 0) + 1
@@ -2356,6 +2366,11 @@ def _write_fact_extraction_to_state(
                         source_quote=quote or None,
                         move_author=(
                             stated_author if isinstance(stated_author, str) else None
+                        ),
+                        **(
+                            {"offset": source_offset}
+                            if is_nonverbal and isinstance(source_offset, int)
+                            else {}
                         ),
                     )
                     if is_nonverbal:
