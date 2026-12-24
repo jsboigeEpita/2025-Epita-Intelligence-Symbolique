@@ -1784,6 +1784,8 @@ def _stamp_counter_targets(
         if not isinstance(ca, dict):
             stamped.append(ca)
             continue
+        # Provenance is assigned by the producer, never by the model reply.
+        ca.pop("source_fallacy_id", None)
         echo = str(ca.get("target_argument", "")).strip()
         key = (
             echo[1:-1].strip() if echo.startswith("[") and echo.endswith("]") else echo
@@ -2269,11 +2271,15 @@ async def _invoke_counter_argument(
             # Fallacy-first priority kept (#2896): fallacious targets lead.
             targets = []
             target_ids: List[Optional[str]] = []
-            for f in fallacies:
+            fallacy_target_indexes: Dict[str, List[int]] = {}
+            for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
                     targets.append(
                         f"[FALLACY: {f.get('type', f.get('fallacy_type', ''))}] "
                         f"{f.get('explanation', '')[:100]}"
+                    )
+                    fallacy_target_indexes.setdefault(targets[-1], []).append(
+                        phase_index
                     )
                     # #2968: the fallacy payload carries the arg_N it attacks
                     # (#1633: an identifier HERE, free text in the counter
@@ -2340,6 +2346,29 @@ async def _invoke_counter_argument(
                 target_ids=target_ids,
                 context_note=_ca_context_note,
             )
+            # The phase index is the persisted join to the fallacy producer.
+            # Duplicate offered texts or phase indices are ambiguous, never
+            # choose the first candidate.
+            stored_fallacies = getattr(_ca_state, "identified_fallacies", {})
+            if isinstance(stored_fallacies, dict):
+                for counter in llm_counters:
+                    if not isinstance(counter, dict):
+                        continue
+                    indexes = fallacy_target_indexes.get(
+                        str(counter.get("target_text") or ""), []
+                    )
+                    if len(indexes) != 1:
+                        continue
+                    matches = [
+                        str(key)
+                        for key, value in stored_fallacies.items()
+                        if isinstance(value, dict)
+                        and value.get("phase_index") == indexes[0]
+                        and value.get("target_argument_id")
+                        == counter.get("target_unit_id")
+                    ]
+                    if len(matches) == 1:
+                        counter["source_fallacy_id"] = matches[0]
     except LLMCacheMiss:
         raise
     except Exception as e:

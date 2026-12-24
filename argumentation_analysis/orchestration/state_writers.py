@@ -861,6 +861,12 @@ def _write_counter_argument_to_state(
                 validation=validation,
                 target_unresolved_reason=unresolved,
                 attacked_component=component,
+                **(
+                    {"source_fallacy_id": llm_ca["source_fallacy_id"]}
+                    if isinstance(llm_ca.get("source_fallacy_id"), str)
+                    and llm_ca["source_fallacy_id"]
+                    else {}
+                ),
             )
         return
 

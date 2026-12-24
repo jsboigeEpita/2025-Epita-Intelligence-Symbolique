@@ -156,7 +156,18 @@ def _bipolar(node: str = "arg_1") -> Dict[str, Any]:
 
 
 def _aspic(target: str = "arg_1") -> Dict[str, Any]:
+    from argumentation_analysis.orchestration.invoke_callables import _pl_atom
+
+    counter_text = "une objection inventée"
     return {
+        "counter_arguments": [
+            {
+                "id": "c1",
+                "target_arg_id": target,
+                "original_argument": "une affirmation inventée",
+                "counter_content": counter_text,
+            }
+        ],
         "aspic_results": [
             {
                 "id": "a1",
@@ -165,13 +176,13 @@ def _aspic(target: str = "arg_1") -> Dict[str, Any]:
                 "aspic_undercut_decisions": [
                     {
                         "counter_id": "c1",
-                        "counter_atom": "une objection",
+                        "counter_atom": _pl_atom(counter_text, prefix="wk_ca"),
                         "target_unit": target,
                         "target_rule": "une regle",
                     }
                 ],
             }
-        ]
+        ],
     }
 
 
