@@ -275,9 +275,10 @@ def test_the_prompt_holds_all_three_movements_the_item_and_the_count_rule():
     for family in ("Erreur de raisonnement", "Influence", "Tricherie"):
         assert f"MOUVEMENT « {family} »" in prompt
     assert QUOTE in prompt, "the review item rides the block"
-    # The branch's consigne: the counted form is taught, in the fixed
-    # parseable shape the post-weave check reads back.
-    assert "« N mouvements non traités sur M »" in prompt
+    # The counted form is taught for the review items only, in the fixed
+    # parseable shape the post-weave check reads back: the pipeline counts
+    # the movements itself.
+    assert "N mouvements non traités" not in prompt
     assert "« N constats de couverture non repris sur M »" in prompt
 
 
@@ -309,13 +310,15 @@ def test_the_check_reddens_when_the_count_is_missing():
 
 def test_the_check_reddens_when_the_count_is_wrong():
     """A stated count that disagrees with the measure reddens the same way,
-    and the producer's line states the TRUE count beside the writer's."""
+    and it is rewritten to the TRUE count where it stands."""
     result = _run(
         build_act2_narrative(_state(), llm_callable=_llm(_TREAT_ONE_WRONG_COUNT))
     )
 
     assert "act2_render_contract" in result.degraded
-    assert "3 mouvements remis au rédacteur, 1 traité ici" in result.narrative
+    assert "2 mouvements non traités sur 3" in result.narrative
+    assert "1 mouvement non traité" not in result.narrative
+    assert "Compte du récit" not in result.narrative
 
 
 def test_an_exact_count_by_the_writer_needs_no_pipeline_line():

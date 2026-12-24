@@ -87,6 +87,20 @@ _WITHOUT_RUN_4127: List[Reworded] = [
 ]
 
 REWORDED: List[Reworded] = [
+    # #3560: the writer is no longer asked for the movements' count — the
+    # pipeline counts them.
+    Reworded(
+        "#3560",
+        ("act2",),
+        "nommé dans la clôture du récit. Les constats que la clôture ne reprend "
+        "pas se comptent à la fin, sous la forme exacte « N constats de "
+        "couverture non repris sur M ».\n",
+        "nommé dans la clôture du récit. Ce que tu ne traites pas se compte à "
+        "la fin, sous la forme exacte « N mouvements non traités sur M » — et, "
+        "pour les constats que la clôture ne reprend pas, « N constats de "
+        "couverture non repris sur M ». Un absent sans son compte est une "
+        "perte silencieuse, jamais un choix mesuré.\n",
+    ),
     *_WITHOUT_RUN_4127,
     # #4125: the prompts no longer say what a formal result is FOR, nor offer a
     # sentence saying that consistency confirms the reasoning.
