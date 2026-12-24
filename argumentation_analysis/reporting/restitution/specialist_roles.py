@@ -489,7 +489,7 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     ):
         _add(
             ROLE_NON_DISCRIMINANT,
-            f"L'axe qualité ne discrimine pas ce run : "
+            f"L'axe qualité ne discrimine pas dans cette analyse : "
             f"{len(measured_fractions)}/{len(measured_fractions)} notes mesurées "
             f"sous le seuil faible ({QUALITY_WEAK_FRACTION:.0%} du maximum "
             f"applicable) — la faiblesse mesurée n'y distingue rien.",

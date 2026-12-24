@@ -1646,7 +1646,7 @@ class DeepSynthesisAgent(BaseAgent):
         ]
         if not by_semantics:
             lines.append(
-                "No extension was computed for it in this run, so no argument "
+                "No extension was computed for it in this analysis, so no argument "
                 "is reported as accepted or rejected."
             )
         if grounded:
@@ -2191,7 +2191,7 @@ class DeepSynthesisAgent(BaseAgent):
             _k_units = len(_fallacy_targets)
             lines.append(
                 f"PORTÉE DES DÉTECTIONS : les {len(fallacies)} détection(s) de "
-                f"ce run portent sur {_k_units} unités distinctes, parmi "
+                f"cette analyse portent sur {_k_units} unités distinctes, parmi "
                 f"{_n_units} unités identifiées — toute régularité d'un geste "
                 f"se lit sur ces {_k_units} unités, pas sur le document entier."
             )

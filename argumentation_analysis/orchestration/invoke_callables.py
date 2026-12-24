@@ -3773,7 +3773,7 @@ async def _invoke_governance(
                 )
                 context_parts.append(
                     (
-                        "Quality assessment: unmeasured on this run, "
+                        "Quality assessment: unmeasured in this analysis, "
                         if avg_frac is None
                         else f"Quality assessment: {avg_frac:.0%} of the "
                         "applicable dimensions held on average, "

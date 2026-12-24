@@ -2483,16 +2483,16 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
     n'a réellement produit aucun score utilisable.
     """
     if not evidence.quality_axis_available:
-        return "non concluable ici (argument_quality_scores indisponible sur ce run)."
+        return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
     if a.quality_examined is False:
         scored = accord(
             evidence.quality_sample_size, "unité évaluée", "unités évaluées"
         )
-        return f"non scorée ici (unité hors des {scored} sur ce run)."
+        return f"non scorée ici (unité hors des {scored} dans cette analyse)."
     if a.quality_examined is None:
         return (
             "non concluable ici (l'ensemble des unités évaluées n'a pas été "
-            "enregistré sur ce run)."
+            "enregistré dans cette analyse)."
         )
     return "non scorée ici (unité soumise à l'évaluation, aucun score rendu)."
 
@@ -2546,7 +2546,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             unexamined_total += len(mvt.arguments)
             header = (
                 f"MOUVEMENT « {mvt.theme} » — l'ensemble des unités examinées "
-                "n'a pas été enregistré sur ce run : aucune de ces unités ne "
+                "n'a pas été enregistré dans cette analyse : aucune de ces unités ne "
                 "peut être dite « qui tient »"
             )
         else:
@@ -2573,7 +2573,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 if total_n > verdict_n:
                     count_line += (
                         f", {total_n - verdict_n} sans verdict enregistré "
-                        "sur ce run."
+                        "dans cette analyse."
                     )
                 else:
                     count_line += "."
@@ -2959,7 +2959,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     quality_note = (
         "L'axe qualité est disponible : tisse les vertus comme CARACTÈRE."
         if evidence.quality_axis_available
-        else "L'axe qualité est INDISPONIBLE sur ce run : note-le honnêtement, "
+        else "L'axe qualité est INDISPONIBLE dans cette analyse : note-le honnêtement, "
         "ne fabrique jamais de profil de vertus."
     )
     if evidence.quality_ranking:
@@ -3121,7 +3121,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             )
             coverage_note = (
                 f"COUVERTURE — {accord(unexamined_total, 'unité', 'unités')} "
-                f"n'ont PAS été soumises à la détection de sophismes sur ce run "
+                f"n'ont PAS été soumises à la détection de sophismes dans cette analyse "
                 f"({seen} sur {accord(evidence.args_total, 'extraite', 'extraites')}) : "
                 "leur absence de sophisme est une absence d'examen, jamais une "
                 "tenue démontrée. Nomme ce fait, ne le présente pas comme un "
@@ -3130,7 +3130,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         else:
             coverage_note = (
                 "COUVERTURE — l'ensemble des unités soumises à la détection de "
-                "sophismes n'a pas été enregistré sur ce run : aucune unité ne "
+                "sophismes n'a pas été enregistré dans cette analyse : aucune unité ne "
                 "peut être présentée comme tenant, faute de savoir lesquelles "
                 "ont été examinées.\n\n"
             )
@@ -3446,8 +3446,8 @@ def build_act2_retry_prompt(
         blocks.append(
             f"\n\nCORRECTION DEMANDÉE — ta rédaction ci-dessus contient "
             f"{len(flagged)} phrase(s) qui portent un superlatif sur TOUT le "
-            "discours (« le plus… du dispositif », « … du discours », « … du "
-            "run ») sans classement mesuré pour l'adosser. Le classement fourni "
+            "discours (« le plus… du dispositif », « … du discours », « … de "
+            "l'analyse ») sans classement mesuré pour l'adosser. Le classement fourni "
             "plus haut est le SEUL mesuré : un superlatif ne peut pas le "
             f"dépasser. Phrases repérées :\n{quoted}\n\n"
             "Réécris le récit EN ENTIER — même structure, mêmes mouvements, "

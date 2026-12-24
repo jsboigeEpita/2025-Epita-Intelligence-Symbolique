@@ -3531,8 +3531,8 @@ def _vote_winner_examination(
             continue
         if examined is None:
             label = (
-                "couverture de la détection de sophismes non enregistrée sur "
-                "ce run — aucune conclusion sur ses défauts n'a été établie"
+                "couverture de la détection de sophismes non enregistrée dans "
+                "cette analyse — aucune conclusion sur ses défauts n'a été établie"
             )
         elif unit_id not in examined:
             label = (
@@ -4034,7 +4034,7 @@ _FAIL_LOUD_INSTRUCTION = (
     "- La bande de verdict ci-dessous gouverne la force de ta caractérisation.\n"
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
     "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
-    "  qualité n'est pas concluable sur ce run »), ne le simule JAMAIS.\n"
+    "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n"
     "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
     "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
@@ -4632,14 +4632,14 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         blind_spot_lines.append(f"  - l'historien : {evidence.historical_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - l'historien : (aucune tache aveugle nommée sur ce run — "
+            "  - l'historien : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     if evidence.strategic_blind_spot:
         blind_spot_lines.append(f"  - le stratège : {evidence.strategic_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - le stratège : (aucune tache aveugle nommée sur ce run — "
+            "  - le stratège : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     blind_spot_block = "\n".join(blind_spot_lines)
@@ -4666,8 +4666,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         )
     else:
         surplus_established = (
-            "  - RIEN au-delà d'une lecture attentive : aucun résultat de ce "
-            "run n'établit ce qu'une lecture unique ne peut pas. Les "
+            "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
+            "analyse n'établit ce qu'une lecture unique ne peut pas. Les "
             "compteurs et labels disponibles NE SONT PAS un surplus "
             "interprétatif."
         )
@@ -4696,7 +4696,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — le locuteur et l'arène ne sont "
-            "pas documentés par ce run ; pour chacun, voir les blocs LOCUTEUR "
+            "pas documentés par cette analyse ; pour chacun, voir les blocs LOCUTEUR "
             "et ARÈNE DISCURSIVE ci-dessous, qui disent d'où vient chaque "
             "valeur — un locuteur INFÉRÉ du texte n'est pas une métadonnée)"
         )
@@ -4927,7 +4927,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
         f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
-        "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
+        "  aucun axe de cette analyse ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
         "  les verdicts formels et la qualité mesurée établissent ; (3)\n"
         "  EFFICACITÉ RHÉTORIQUE — ce que les procédés accomplissent sur\n"
@@ -5373,7 +5373,7 @@ def build_act3_retry_prompt(
         prompt += (
             f"\n\nCORRECTION DEMANDÉE — ta conclusion ci-dessus contient "
             f"{len(flagged)} phrase(s) qui portent un superlatif sur TOUT le "
-            "rapport (« le plus… du dispositif », « … du discours », « … du run ») "
+            "rapport (« le plus… du dispositif », « … du discours », « … de l'analyse ») "
             "sans classement mesuré pour l'adosser. Le classement mesuré de cet "
             "acte est la hiérarchie de saillance fournie plus haut : seules les "
             "unités qu'elle classe en tête peuvent porter un « le plus ». Phrases "

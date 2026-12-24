@@ -225,9 +225,9 @@ class TestAnchorsBecomeNotes:
         assert once == "Prose avec ancre [1] dedans."
         assert twice == "Autre acte, même ancre [1] ici."
         section = notes_section(notes)
-        assert "### Notes du pipeline (ancres du run)" in section
+        assert "### Notes du pipeline (ancres de l'analyse)" in section
         assert (
-            "- [1] fait ancré dans l'état du run : `fallacy_per_argument.arg_7`"
+            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`"
             in section
         )
 
@@ -277,11 +277,11 @@ class TestAnchorsBecomeNotes:
             "raw anchors in the fiche body: the reader meets debug "
             "vocabulary on the reading surface"
         )
-        assert "### Notes du pipeline (ancres du run)" in out
+        assert "### Notes du pipeline (ancres de l'analyse)" in out
         assert (
-            "- [1] fait ancré dans l'état du run : `fallacy_per_argument.arg_7`" in out
+            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`" in out
         )
-        assert "- [2] fait ancré dans l'état du run : `stakes.count`" in out
+        assert "- [2] fait ancré dans l'état de l'analyse : `stakes.count`" in out
         assert "ancre [1] dans le texte" in out
         assert "même ancre [1] encore" in out
         assert "autre ancre [2] ?" in out
@@ -337,7 +337,7 @@ class TestAnchorsBecomeNotes:
             },
         )
         assert "[artifact:" not in judged
-        assert "fait ancré dans l'état du run : `stakes.count`" in judged
+        assert "fait ancré dans l'état de l'analyse : `stakes.count`" in judged
 
         fiche = render_fiche(facts, state, None, "abc1234", "gpt-x", "run")
         section = fiche.split("## Le pipeline, en texte intégral\n\n", 1)[1]

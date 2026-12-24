@@ -180,8 +180,8 @@ def check_formal_cause_attribution(body: str, state: Any) -> GateVerdict:
     causes = stated_formal_causes(state)
     recorded = ", ".join(sorted(set(causes)))
     reasons = [
-        "une contradiction formelle est prête à un heurt de voix alors que le "
-        f"run enregistre autre chose ({recorded}) — la cause enregistrée est "
+        "une contradiction formelle est prête à un heurt de voix alors que "
+        f"l'analyse enregistre autre chose ({recorded}) — la cause enregistrée est "
         "la seule à dire : « " + sentence[:120] + " » (#3237)"
         for sentence in flagged
     ]

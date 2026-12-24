@@ -390,9 +390,9 @@ def notes_section(notes: Dict[str, str]) -> str:
     if not notes:
         return ""
     ordered = sorted(notes.items(), key=lambda kv: int(kv[1][1:-1]))
-    lines = ["### Notes du pipeline (ancres du run)", ""]
+    lines = ["### Notes du pipeline (ancres de l'analyse)", ""]
     lines += [
-        f"- {mark} fait ancré dans l'état du run : `{anchor}`"
+        f"- {mark} fait ancré dans l'état de l'analyse : `{anchor}`"
         for anchor, mark in ordered
     ]
     return "\n".join(lines)
