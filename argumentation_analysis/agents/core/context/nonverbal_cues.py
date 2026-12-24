@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
 from typing import Any, Dict, List
@@ -26,12 +27,14 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
     found: List[Dict[str, Any]] = []
     previous_key = ""
     previous_end = -1
+    occurrences: Counter[str] = Counter()
     for match in _CUE.finditer(document):
         quote = match.group()
         inside = quote[1:-1].strip()
         if _TIMESTAMP.fullmatch(inside):
             continue
         key = " ".join(inside.casefold().split())
+        occurrences[key] += 1
         between = document[previous_end : match.start()] if previous_end >= 0 else ""
         if key == previous_key and not any(ch.isalnum() for ch in between):
             previous_end = match.end()
@@ -46,12 +49,77 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
             }
         )
         previous_key, previous_end = key, match.end()
-    counts = Counter(str(item["_key"]) for item in found)
     selected = sorted(
-        found, key=lambda item: (counts[str(item["_key"])] != 1, item["offset"])
+        found, key=lambda item: (occurrences[str(item["_key"])] != 1, item["offset"])
     )[:MAX_CUES]
     selected.sort(key=lambda item: item["offset"])
     return [
         {key: value for key, value in item.items() if key != "_key"}
         for item in selected
     ]
+
+
+def window_prompt(base: str, cues: List[Dict[str, Any]]) -> str:
+    """Leave cue-free requests byte-identical to the ordinary extraction."""
+    if not cues:
+        return base
+    numbered = [{"n": i, "quote": c["quote"]} for i, c in enumerate(cues, 1)]
+    return (
+        base + "\nFor the following scene cues, read each in its surrounding text. "
+        "Add a 'nonverbal_moves' array to the JSON, with one entry per cue: "
+        '{"n": 1, "staged_claim": "... or none", '
+        '"function": "...", "move_author": '
+        '"speaker|reported|character|audience|editorial"}. '
+        "Use none when a cue has no persuasive function; applause that only "
+        "approves the preceding sentence is none. Do not turn spoken "
+        "interjections into non-verbal moves. Cues: "
+        + json.dumps(numbered, ensure_ascii=False)
+    )
+
+
+def interpreted_moves(payload: Any, cues: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Accept only uniquely numbered cue readings; source and fixed author are code-owned."""
+    from argumentation_analysis.core.fallacy_attribution import MOVE_AUTHORS
+
+    entries = payload.get("nonverbal_moves") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        return []
+    numbered: Dict[int, List[Dict[str, Any]]] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        n = entry.get("n")
+        if isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= len(cues):
+            continue
+        numbered.setdefault(n, []).append(entry)
+    result: List[Dict[str, Any]] = []
+    for n, group in numbered.items():
+        if len(group) != 1:
+            continue
+        entry, cue = group[0], cues[n - 1]
+        claim, function = entry.get("staged_claim"), entry.get("function")
+        if (
+            not isinstance(claim, str)
+            or not claim.strip()
+            or claim.strip().casefold() == "none"
+        ):
+            continue
+        if (
+            not isinstance(function, str)
+            or not function.strip()
+            or function.strip().casefold() == "none"
+        ):
+            continue
+        author = cue.get("author") or entry.get("move_author")
+        if not isinstance(author, str) or author not in MOVE_AUTHORS:
+            continue
+        result.append(
+            {
+                "text": function.strip(),
+                "source_quote": cue["quote"],
+                "move_type": "non_verbal",
+                "staged_claim": claim.strip(),
+                "move_author": author,
+            }
+        )
+    return result

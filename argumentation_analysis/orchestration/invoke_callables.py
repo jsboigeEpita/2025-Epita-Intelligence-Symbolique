@@ -12270,18 +12270,29 @@ async def _invoke_fact_extraction(
         # same sequence the sequential loop read, whatever order the calls
         # completed in. A stalled window no longer freezes the axis (#3435
         # measured one stalled call costing a whole phase).
+        from argumentation_analysis.agents.core.context.nonverbal_cues import (
+            interpreted_moves,
+            select_cues,
+            window_prompt,
+        )
+
+        _cues = select_cues(input_text)
+        _window_cues = [
+            [cue for cue in _cues if lo <= cue["offset"] and cue["end"] <= hi]
+            for lo, hi in _planned_spans
+        ]
         _window_answers = await gather_k_calls(
             [
                 _extraction_call_one_window(
                     client=client,
                     model_id=model_id,
                     det_params=det_params,
-                    system_content=system_content,
+                    system_content=window_prompt(system_content, _window_cues[_index]),
                     extraction_fmt=_extraction_fmt,
                     reading=_window_reading,
                     flags=_extraction_flags,
                 )
-                for _window_reading in _readings
+                for _index, _window_reading in enumerate(_readings)
             ]
         )
         for _window_index, _data in enumerate(_window_answers):
@@ -12292,12 +12303,10 @@ async def _invoke_fact_extraction(
             # reading, whatever plan produced it: integral, k chunks at the
             # capacity, or lot 8's stratified windows.
             _read_spans.append(_planned_spans[_window_index])
+            _window_arguments = _normalize_items_with_quotes(_data.get("arguments", []))
+            _window_arguments.extend(interpreted_moves(_data, _window_cues[_window_index]))
             arguments.extend(
-                _cross_window_unique(
-                    _normalize_items_with_quotes(_data.get("arguments", [])),
-                    _seen_arguments,
-                    "text",
-                )
+                _cross_window_unique(_window_arguments, _seen_arguments, "text")
             )
             claims.extend(
                 _cross_window_unique(

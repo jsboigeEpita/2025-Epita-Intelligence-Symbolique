@@ -1,6 +1,10 @@
 """Synthetic witnesses for the deterministic staged-cue selector."""
 
-from argumentation_analysis.agents.core.context.nonverbal_cues import select_cues
+from argumentation_analysis.agents.core.context.nonverbal_cues import (
+    interpreted_moves,
+    select_cues,
+    window_prompt,
+)
 
 
 def test_exact_offsets_timestamps_and_explicit_audience():
@@ -29,3 +33,32 @@ def test_singletons_win_the_cap_and_consecutive_repeats_collapse():
 
 def test_no_cues_or_timestamps_only():
     assert select_cues("Plain prose [12:34] (01:02:03.5)") == []
+    assert window_prompt("the existing prompt", []) == "the existing prompt"
+
+
+def test_reading_cannot_change_source_or_fixed_audience_author():
+    cues = select_cues("[Audience laughs] [A hand rises]")
+    payload = {
+        "nonverbal_moves": [
+            {
+                "n": 1,
+                "staged_claim": "Agreement",
+                "function": "Crowd signals agreement",
+                "move_author": "speaker",
+                "quote": "invented",
+            },
+            {
+                "n": 2,
+                "staged_claim": "none",
+                "function": "approval",
+                "move_author": "speaker",
+            },
+        ]
+    }
+    moves = interpreted_moves(payload, cues)
+    assert len(moves) == 1
+    assert moves[0]["source_quote"] == "[Audience laughs]"
+    assert moves[0]["move_author"] == "audience"
+    assert "[Audience laughs]" in window_prompt("base", cues)
+    payload["nonverbal_moves"].append(payload["nonverbal_moves"][0])
+    assert interpreted_moves(payload, cues) == []
