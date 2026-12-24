@@ -77,7 +77,7 @@ from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
 from .fr_accord import accord
 from .movement_render_contract import _runs
-from .native_dung import decode_native_dung
+from .native_dung import decode_native_dung, sourced_rejection_attacks
 from .quote_fidelity import citation_fragments, folded_with_offsets
 from .readability_gate import ReadabilityGate
 from .reader_vocabulary_check import check_reader_vocabulary
@@ -1231,12 +1231,30 @@ def apply_convergence_sentences(
     document = str(_read(state, "raw_text") or "")
     if not isinstance(units, Mapping) or not document:
         return narrative, ""
-    built = [
-        _sentence_and_anchor(
+    sourced_attacks = sourced_rejection_attacks(_state_view(state))
+    built = []
+    for convergence in convergences:
+        sentence, anchor = _sentence_and_anchor(
             convergence, str(units.get(convergence.unit_id, "")), document
         )
-        for convergence in convergences
-    ]
+        if any(signal.lens == LENS_DUNG for signal in convergence.signals):
+            attack = sourced_attacks.get(convergence.unit_id)
+            if not attack:
+                sentence = ""
+            elif sentence:
+                quote = truncate_at_boundary(attack[1], 120)
+                target_quote = truncate_at_boundary(attack[3], 120)
+                unsourced = "révèle un argument qui perd son assise dans le graphe, rien de plus"
+                sentence = (
+                    sentence.replace(
+                        unsourced,
+                        "montre que l'analyse met ces deux passages en opposition : "
+                        f"« {target_quote} » et « {quote} »",
+                    )
+                    if unsourced in sentence
+                    else ""
+                )
+        built.append((sentence, anchor))
     base = _without_closing(
         narrative, [sentence for sentence, _anchor in built if sentence]
     )

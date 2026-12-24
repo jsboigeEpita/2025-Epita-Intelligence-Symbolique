@@ -244,6 +244,58 @@ def rejected_from_framework(
     return {arg: label for arg, position in labelling.items() if position == "out"}
 
 
+def sourced_rejection_attacks(state: Any) -> Dict[str, Tuple[str, str, str, str]]:
+    """Return recorded in→out attacks with both passages quoted.
+
+    This is a writer-facing subset, not a change to the graph verdict.  The
+    entire graph is used, never its display sample; an unlocatable quote or
+    an undecodable graph leaves the rejection in the annex only.
+    """
+    frameworks = getattr(state, "dung_frameworks", {}) or {}
+    provenance = getattr(state, "argument_provenance", {}) or {}
+    raw_text = getattr(state, "raw_text", "") or ""
+    if not isinstance(frameworks, dict) or not isinstance(provenance, dict):
+        return {}
+    result: Dict[str, Tuple[str, str, str, str]] = {}
+    for fw in frameworks.values():
+        if not is_native_dung_framework(fw):
+            continue
+        if decode_accepted_members(fw.get("extensions")) is None:
+            continue
+        labels = grounded_labelling(fw)
+        if labels is None:
+            continue
+        # Include endpoints omitted from the framework's argument list: the
+        # labelling algorithm itself includes them when it settles a node.
+        endpoints = sorted({x for edge in fw["attacks"] for x in edge})
+        full_labels = grounded_labelling({**fw, "arguments": endpoints})
+        if full_labels is None:
+            continue
+        for attacker, target in sorted(tuple(edge) for edge in fw["attacks"]):
+            if labels.get(target) != "out" or full_labels.get(attacker) != "in":
+                continue
+            entry = provenance.get(attacker)
+            quote = entry.get("source_quote") if isinstance(entry, dict) else None
+            target_entry = provenance.get(target)
+            target_quote = (
+                target_entry.get("source_quote")
+                if isinstance(target_entry, dict)
+                else None
+            )
+            if (
+                isinstance(quote, str)
+                and quote.strip()
+                and quote in raw_text
+                and isinstance(target_quote, str)
+                and target_quote.strip()
+                and target_quote in raw_text
+            ):
+                result.setdefault(
+                    target, (attacker, quote, native_semantics_label(fw), target_quote)
+                )
+    return result
+
+
 def decode_native_dung(state: Any) -> NativeDungDecoding:
     """Decode ONLY the native verification_* Dung frameworks of a state.
 
