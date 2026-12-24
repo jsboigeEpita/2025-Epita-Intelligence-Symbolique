@@ -218,6 +218,7 @@ PERSONA_READ_STATUS_KEYS: Dict[str, str] = {
     "historical_context": "historian",
     "defining_moves": "first_reading",
     "coverage_review": "coverage_review",
+    "read_first": "read_first",
 }
 # A read that RAN and failed. ``no_llm`` is an honest empty (a document with no
 # LLM read by design — doc_A), ``empty_input`` / ``no_reading`` / ``no_document``

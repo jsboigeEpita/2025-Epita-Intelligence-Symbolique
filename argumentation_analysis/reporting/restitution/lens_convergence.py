@@ -912,15 +912,23 @@ def _goes_on(document: str, end: int) -> bool:
     return re.match(r"\s+\w", document[end : end + 8]) is not None
 
 
+def in_guillemets(anchor: str) -> str:
+    """The quote inside our sentence, without its own full stop: « … . ». »
+    closes twice. A question, an exclamation or an ellipsis stays."""
+    closed = anchor.endswith(".") and not anchor.endswith("..")
+    return f"« {anchor[:-1] if closed else anchor} »"
+
+
 def verbatim_anchor(
     unit_text: str,
     document: str,
     admit: Optional[Callable[[str], bool]] = None,
+    cap: int = ANCHOR_CAP,
 ) -> str:
     """The passage's own words as the document carries them — or ``""``.
 
     The longest stretch that is exact under the citation rule, both ends on
-    word edges, inside ``ANCHOR_CAP``: a first sentence that fits is kept
+    word edges, inside ``cap``: a first sentence that fits is kept
     whole, a longer one is cut at a word and carries the marker that says so,
     as does a stretch that stops inside a clause of the document.
     A word that fails is dropped and the stretch tried again, so the
@@ -934,7 +942,7 @@ def verbatim_anchor(
     for candidate in _anchor_candidates(unit_text):
         text = candidate
         while len(text.split()) >= ANCHOR_MIN_WORDS:
-            cut = truncate_at_boundary(text, ANCHOR_CAP, marker="")
+            cut = truncate_at_boundary(text, cap, marker="")
             located = _located_on_word_edges(document, cut)
             anchor = cut
             if not _TERMINAL_RE.search(cut) and (

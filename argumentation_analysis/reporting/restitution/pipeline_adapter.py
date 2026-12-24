@@ -49,6 +49,10 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+from argumentation_analysis.reporting.restitution.read_first_section import (
+    read_first_section,
+)
+
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
@@ -142,6 +146,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3367 — same family: the letter retry is a prose repair, never a
         # fact about the run (twin of the appendix set, #2046).
         "act2_designation_letter_retry",
+        # #4082 — same family: a letter left in the prose was replaced by the
+        # first words of its passage (counts only, never a quote).
+        "act2_designation_letter_named",
+        "act3_designation_letter_named",
         # #3560 — twin of the appendix set: the render-contract count line is
         # the reader's (it rides the act), the motif that says the pipeline
         # added it is archived, never rendered.
@@ -278,6 +286,7 @@ def build_restitution_acts(
         act3_conclusion=act3,
         source_id=_derive_source_id(state, source_id),
         degraded=degraded,
+        read_first=read_first_section(state),
     )
 
 
@@ -346,6 +355,7 @@ def render_spectacular_restitution(
         act3_conclusion=demote_uncitable_dung_refs(acts.act3_conclusion, _citable_dung),
         source_id=acts.source_id,
         degraded=acts.degraded,
+        read_first=acts.read_first,
     )
     report = render_restitution_report(
         acts,

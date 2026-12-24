@@ -501,6 +501,7 @@ class TestTheSenseIsTypedNotGuessed:
             "historical_context": "error",
             "strategic_read": "error",
             "coverage_review": "reason",
+            "read_first": "reason",
         }
 
     @pytest.mark.parametrize("capability", FOUR)

@@ -119,6 +119,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
+    in_guillemets,
     reads_clean,
     verbatim_anchor,
 )
@@ -176,6 +177,7 @@ from .global_projection import (
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .act_refusal import is_act_refusal
+from .printed_letters import name_printed_letters  # #4082 — shared with act2
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
@@ -1946,13 +1948,6 @@ def _unit_text(state: Any, labels: Mapping[str, str], unit_id: str) -> str:
     return str(text or labels.get(unit_id) or "")
 
 
-def _in_guillemets(anchor: str) -> str:
-    """The quote inside our sentence, without its own full stop: « … . ». »
-    closes twice. A question, an exclamation or an ellipsis stays."""
-    closed = anchor.endswith(".") and not anchor.endswith("..")
-    return f"« {anchor[:-1] if closed else anchor} »"
-
-
 def _multi_dependent_reader_sentence(
     state: Any,
     labels: Mapping[str, str],
@@ -1973,7 +1968,7 @@ def _multi_dependent_reader_sentence(
     def sentence(anchor: str) -> str:
         return (
             f"{count} arguments s'appuient sur le passage qui dit "
-            f"{_in_guillemets(anchor)}{tail}."
+            f"{in_guillemets(anchor)}{tail}."
         )
 
     anchor = verbatim_anchor(
@@ -2001,14 +1996,14 @@ def _cycle_reader_sentence(
             _unit_text(state, labels, node_id),
             document,
             admit=lambda printed: reads_clean(
-                f"Le passage dit {_in_guillemets(printed)}."
+                f"Le passage dit {in_guillemets(printed)}."
             ),
         )
         for node_id in node_ids
     ]
     if not all(anchors):
         return ""
-    quoted = [_in_guillemets(anchor) for anchor in anchors]
+    quoted = [in_guillemets(anchor) for anchor in anchors]
     if len(quoted) == 2:
         return (
             f"Deux passages s'appuient l'un sur l'autre : {quoted[0]} et {quoted[1]}."
@@ -5332,7 +5327,7 @@ async def weave_act3_conclusion(
     return await weave(build_act3_prompt(evidence), llm_callable, "Acte III")
 
 
-def build_act3_retry_prompt(
+def _assemble_act3_retry_prompt(
     evidence: Act3Evidence,
     flagged: List[str],
     virtue_flagged: Optional[List[str]] = None,
@@ -5431,7 +5426,23 @@ def build_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
-    return label_writer_prompt(prompt, evidence.unit_texts)
+    return prompt
+
+
+def build_act3_retry_prompt(
+    evidence: Act3Evidence,
+    flagged: List[str],
+    virtue_flagged: Optional[List[str]] = None,
+    virtue_table: str = "",
+    letter_flagged: Optional[List[str]] = None,
+) -> str:
+    """The retry prompt as the writer receives it: assembled, then relabelled."""
+    return label_writer_prompt(
+        _assemble_act3_retry_prompt(
+            evidence, flagged, virtue_flagged, virtue_table, letter_flagged
+        ),
+        evidence.unit_texts,
+    )
 
 
 async def weave_act3_conclusion_retry(
@@ -5635,9 +5646,9 @@ def _dress_act3_prose(
     # #3393 (item 7) — the writer's own Greek handles must leave the prose:
     # a printed letter is a designation the reader cannot resolve (#3317 —
     # fixed for Act II by #3367, this is the same read for the conclusion).
-    # The sentences feed the bounded retry's correction; no deterministic
-    # strip — the fix is the writer's rewrite, not a behind-the-reader edit
-    # (#3317's own calibration).
+    # The sentences feed the bounded retry's correction. Nothing is stripped:
+    # the writer rewrites first, and a letter it leaves is named after the
+    # retry (#4082).
     from .readability_gate import greek_label_sentences
 
     _letters = greek_label_sentences(narrative)
@@ -5752,6 +5763,7 @@ async def build_act3_conclusion(
     # the reader's, an unkept retry's cut changes nothing).
     _cut_motif = outcome.cut
     _dressed = _dress_act3_prose(outcome.narrative, state, evidence)
+    _writer_prompt = _assemble_act3_prompt(evidence)
 
     # #3343 — the bounded ONE retry (#3159's rule was not enough: nothing read
     # the act, so the writer could break it in silence). Asked ONCE, with its
@@ -5795,14 +5807,15 @@ async def build_act3_conclusion(
         _retry_unit_scores = flatten_unit_scores(
             getattr(state, "argument_quality_scores", {}) or {}
         )
+        _virtue_table = held_virtues_table(
+            _retry_keys, _retry_unit_scores, display=VIRTUE_DISPLAY_FR
+        )
         _retry = await weave_act3_conclusion_retry(
             evidence,
             llm_callable,
             _first_superlative,
             virtue_flagged=_first_virtue,
-            virtue_table=held_virtues_table(
-                _retry_keys, _retry_unit_scores, display=VIRTUE_DISPLAY_FR
-            ),
+            virtue_table=_virtue_table,
             letter_flagged=_first_letters,
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
@@ -5823,6 +5836,15 @@ async def build_act3_conclusion(
                 _dressed = _second
                 # #3658 item 46a — the kept draft is the retry's now.
                 _cut_motif = _retry.cut
+                # #4082 — and so are its letters: the virtue table can add
+                # units the first prompt did not cite.
+                _writer_prompt = _assemble_act3_retry_prompt(
+                    evidence,
+                    _first_superlative,
+                    _first_virtue,
+                    _virtue_table,
+                    _first_letters,
+                )
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
                     "Acte III",
@@ -5865,6 +5887,11 @@ async def build_act3_conclusion(
     # printed as the document's words loses its guillemets and reads as the
     # paraphrase it is.
     narrative, _quote_motif = sanitize_act_quotes(narrative, state, "Acte III")
+    # #4082 — after the quote check, which reads the writer's spans: the words
+    # put here are the document's by construction. See Act II.
+    narrative, _letter_named_motif = name_printed_letters(
+        narrative, _writer_prompt, state, "Acte III"
+    )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -5902,6 +5929,8 @@ async def build_act3_conclusion(
     _bound_motif = bound_removal_motif(_bound_removal)
     if _bound_motif:
         degraded["act3_bound_restatement"] = _bound_motif
+    if _letter_named_motif:
+        degraded["act3_designation_letter_named"] = _letter_named_motif
     # #3389 — a « … » span was not the document's words: label, counts, never
     # a span (#3249). Filed under the #2046 fabrication-note keys with the
     # other acts' seam, so it is archived in the appendix.
