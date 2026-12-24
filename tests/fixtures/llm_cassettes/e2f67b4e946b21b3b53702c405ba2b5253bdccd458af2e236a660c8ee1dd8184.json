@@ -1,0 +1,36 @@
+{
+  "key": "e2f67b4e946b21b3b53702c405ba2b5253bdccd458af2e236a660c8ee1dd8184",
+  "value": {
+    "id": "msg_011CiLEQaXshDT8FZjt5Q1hX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation nie directement que l'opposition ait proposé de supprimer les retraites, ce qui cible exactement l'attribution que le gouvernement lui fait, sans la déformer ni traiter un sujet voisin.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100757,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 681,
+      "prompt_tokens": 689,
+      "total_tokens": 1370,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

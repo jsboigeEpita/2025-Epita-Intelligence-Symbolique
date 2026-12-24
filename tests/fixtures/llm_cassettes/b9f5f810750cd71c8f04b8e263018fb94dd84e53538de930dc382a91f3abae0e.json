@@ -1,0 +1,36 @@
+{
+  "key": "b9f5f810750cd71c8f04b8e263018fb94dd84e53538de930dc382a91f3abae0e",
+  "value": {
+    "id": "msg_011CiLEMbfFjaFSJiCVdLZRv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » est un terme spécialisé de philosophie morale, sans explication accessible dans le texte. Le lecteur doit déjà connaître la notion pour comprendre pourquoi l'affirmation « dans l'ordre des choses » est visée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100716,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 484,
+      "prompt_tokens": 550,
+      "total_tokens": 1034,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

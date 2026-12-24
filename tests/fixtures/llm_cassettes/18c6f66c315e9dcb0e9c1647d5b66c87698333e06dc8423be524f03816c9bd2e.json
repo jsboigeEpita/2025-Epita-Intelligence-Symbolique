@@ -1,0 +1,36 @@
+{
+  "key": "18c6f66c315e9dcb0e9c1647d5b66c87698333e06dc8423be524f03816c9bd2e",
+  "value": {
+    "id": "msg_011CiLFCK9SfFZxeXFu1a5y3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Seuls trois points sont visibles, et le troisième est tronqué : (1) option B, investir 2000 € dans du matériel pédagogique (échiquiers, horloges, supports de cours) ; (2) justification de B, les échiquiers actuels sont usés ; (3) option C, format hybride avec 1000 € pour … (texte coupé). Ces points portent des idées distinctes, sans reprise en substance, donc aucune redondance n'est démontrée dans le contenu visible. Le verdict d'entrée « redondance_sémantique » ne peut pas être vérifié : aucune répétition n'apparaît dans les extraits fournis. Un score fiable exige l'argument complet.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101378,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 724,
+      "prompt_tokens": 442,
+      "total_tokens": 1166,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

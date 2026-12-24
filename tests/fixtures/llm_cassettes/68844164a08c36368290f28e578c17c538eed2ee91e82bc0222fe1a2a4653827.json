@@ -4,10 +4,12 @@
     {
       "role": "assistant",
       "content": "{\"query_ideas\": [\"alice_succeeds\", \"alice_studies\"]}",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pL2916zEq7GAmhPYQs",
-        "created": 1797351638,
+        "id": "msg_011CiLFTUgbM4PJ5iiXGSA4C",
+        "created": 1798101580,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 819,

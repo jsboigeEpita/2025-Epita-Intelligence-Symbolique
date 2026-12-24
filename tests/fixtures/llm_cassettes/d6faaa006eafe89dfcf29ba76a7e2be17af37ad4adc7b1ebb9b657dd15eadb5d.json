@@ -1,0 +1,36 @@
+{
+  "key": "d6faaa006eafe89dfcf29ba76a7e2be17af37ad4adc7b1ebb9b657dd15eadb5d",
+  "value": {
+    "id": "msg_011CiLERehBgEwM2LsxGJJgB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisse = « Personne n'a proposé de supprimer les retraites, seulement de les réformer différemment. » ; conclusion = « Le gouvernement combat une position que personne ne tient (un homme de paille). » Verdict de structure : progression_logique. L'inférence prémisse→conclusion est présente : si personne ne défend la suppression, une attaque contre la suppression vise une position fictive. Elle reste imparfaite, car la prémisse ne établit pas que le gouvernement combat effectivement la suppression des retraites ; cette prémisse implicite manque.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100771,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 546,
+      "prompt_tokens": 422,
+      "total_tokens": 968,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

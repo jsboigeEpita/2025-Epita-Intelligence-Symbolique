@@ -1,0 +1,36 @@
+{
+  "key": "378c8c1ce0a42e120743641ff2fe1cccef03201fb41a5b7c42937463e88c9e18",
+  "value": {
+    "id": "msg_011CiLF1iyMeBJUE2BjeXobJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": true, \"clarity_verdict\": \"opaque_réel\", \"reasoning\": \"Le texte annonce trois usages mais n'en présente que deux, et rien dans le contexte ne permet d'inférer le troisième, donc le référent manquant reste irrésolvable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101234,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 620,
+      "prompt_tokens": 666,
+      "total_tokens": 1286,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

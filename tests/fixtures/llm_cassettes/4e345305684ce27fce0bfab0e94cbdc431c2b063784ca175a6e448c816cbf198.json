@@ -1,0 +1,36 @@
+{
+  "key": "4e345305684ce27fce0bfab0e94cbdc431c2b063784ca175a6e448c816cbf198",
+  "value": {
+    "id": "msg_011CiLF1V2D1677LPTYJiSPv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Référence non résolvable : « Trois usages sont en concurrence » annonce trois options, mais seules l'Option A et l'Option B sont présentées. Le troisième usage visé n'a pas d'antécédent dans le texte, et le lecteur ne peut pas identifier à quoi se rapporte « trois ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101230,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 625,
+      "prompt_tokens": 562,
+      "total_tokens": 1187,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

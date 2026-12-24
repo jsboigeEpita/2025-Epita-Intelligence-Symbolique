@@ -1,0 +1,36 @@
+{
+  "key": "fb7a794e27cde638ab3c0c32fd42122c15a017d6781e781d8285817f79d70e93",
+  "value": {
+    "id": "msg_011CiLFCS6QVCjRUXEqTFX9y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La conclusion présente un effet attendu mais non garanti : un tournoi avec buffet et prix peut attirer de la visibilité, mais rien dans les prémisses ne montre que les participants deviendront membres du club, et le lien causal n'est pas établi.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101378,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 411,
+      "prompt_tokens": 711,
+      "total_tokens": 1122,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

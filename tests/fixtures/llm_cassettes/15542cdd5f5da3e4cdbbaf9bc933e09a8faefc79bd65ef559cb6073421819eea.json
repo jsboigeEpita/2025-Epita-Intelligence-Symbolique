@@ -1,0 +1,36 @@
+{
+  "key": "15542cdd5f5da3e4cdbbaf9bc933e09a8faefc79bd65ef559cb6073421819eea",
+  "value": {
+    "id": "msg_011CiLFfqUqFy2rHYkvaK9zd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le climat a toujours changé, donc le changement climatique actuel ne relèverait pas d'une cause nouvelle ou exceptionnelle.\", \"main_thesis\": \"Le réchauffement actuel (environ 1,1 degré depuis l'ère préindustrielle) se produit à une vitesse sans précédent et est imputable aux activités humaines, comme le confirment les modèles prédictifs.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 330,
+      "prompt_tokens": 529,
+      "total_tokens": 859,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

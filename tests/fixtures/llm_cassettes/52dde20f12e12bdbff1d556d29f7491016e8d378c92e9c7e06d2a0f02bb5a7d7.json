@@ -1,0 +1,36 @@
+{
+  "key": "52dde20f12e12bdbff1d556d29f7491016e8d378c92e9c7e06d2a0f02bb5a7d7",
+  "value": {
+    "id": "msg_011CiLFbvUMLv6dLN4zaDoqJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Certains criminels sont irrécupérables et représentent un danger permanent pour la société, ce qui justifie la peine capitale (thèse, répétée deux fois dans l'argument mais constituant un seul point).\\n2. Objection avancée par les opposants : le système judiciaire peut se tromper.\\n3. Réfutation de cette objection : les avancées en ADN réduisent considérablement le risque d'erreur judiciaire.\\n4. Concession : la peine de mort est irréversible, ce qui rend toute erreur fatale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101698,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 765,
+      "prompt_tokens": 431,
+      "total_tokens": 1196,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

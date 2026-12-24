@@ -1,0 +1,36 @@
+{
+  "key": "b274ee2aafed3830f9a0b2a694625eeb09acfc010a3b72615628c03c65a7e77e",
+  "value": {
+    "id": "msg_011CiLFV3YZSpfEeQgnVbfrb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, ce qui renforce l'argument en faveur de la vaccination généralisée.\", \"digressions\": \"« L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement. » Cette phrase s'écarte de la thèse : elle réfute un argument anti-vaccin sur les effets secondaires, sans rapport avec la protection par l'immunité collective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101603,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 374,
+      "prompt_tokens": 482,
+      "total_tokens": 856,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

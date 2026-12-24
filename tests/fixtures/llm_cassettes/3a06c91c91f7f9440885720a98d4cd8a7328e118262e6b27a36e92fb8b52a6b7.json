@@ -1,0 +1,36 @@
+{
+  "key": "3a06c91c91f7f9440885720a98d4cd8a7328e118262e6b27a36e92fb8b52a6b7",
+  "value": {
+    "id": "msg_011CiLEPD13PzbULyftrZNMZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Tous les pays européens ont déjà réalisé la réforme des retraites. » ; conclusion « La réforme des retraites est nécessaire. » Verdict de structure : saut_logique. Le fait que tous les pays européens aient réalisé la réforme ne démontre pas qu'elle soit nécessaire : la conclusion ne découle pas de la prémisse, ce qui correspond à un saut logique net.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100736,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 268,
+      "prompt_tokens": 406,
+      "total_tokens": 674,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

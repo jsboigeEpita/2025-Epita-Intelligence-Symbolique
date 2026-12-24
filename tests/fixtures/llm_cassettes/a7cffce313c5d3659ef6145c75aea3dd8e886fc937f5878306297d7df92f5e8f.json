@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\"forall X: (Homme(X) => Mortel(X))\", \"Homme(socrate)\"],\n    \"predicates\": {\"Homme\": \"est un homme\", \"Mortel\": \"est mortel\"},\n    \"variables\": {\"X\": \"individu\"},\n    \"reasoning\": \"La phrase « Tous les hommes sont mortels » exprime une proposition universelle : pour tout individu X, si X est un homme alors X est mortel, d'où forall X: (Homme(X) => Mortel(X)). La phrase « Socrate est un homme » est une assertion sur une constante nommée socrate, d'où Homme(socrate). Les prédicats Homme et Mortel sont définis à partir des expressions du texte, et X désigne un individu quelconque du domaine.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\"forall X: (Homme(X) => Mortel(X))\", \"Homme(socrate)\"],\n    \"predicates\": {\"Homme\": \"est un homme\", \"Mortel\": \"est mortel\"},\n    \"variables\": {\"X\": \"individu\"},\n    \"reasoning\": \"La phrase « Tous les hommes sont mortels » est une proposition universelle : pour tout individu X, si X est un homme alors X est mortel, d'où forall X: (Homme(X) => Mortel(X)). La phrase « Socrate est un homme » est un fait singulier, traduit par le prédicat Homme appliqué à la constante socrate, soit Homme(socrate).\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3oyMy2c6PTAztWdxUES",
-        "created": 1797351360,
+        "id": "msg_011CiLF6j6SLDLgt16XKodAn",
+        "created": 1798101300,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 458,
           "prompt_tokens_details": null,
-          "completion_tokens": 444,
+          "completion_tokens": 317,
           "completion_tokens_details": null
         }
       }

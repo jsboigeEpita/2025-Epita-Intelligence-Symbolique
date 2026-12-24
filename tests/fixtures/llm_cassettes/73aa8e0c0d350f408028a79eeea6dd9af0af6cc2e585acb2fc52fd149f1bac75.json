@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test6)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque du domaine\"\n    },\n    \"constants\": {\n        \"test6\": \"Test mémoire numéro 6\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle de la forme « Tous les A sont B », traduite par forall X: (A(X) => B(X)) avec A = Test et B = Important. Le texte « Test mémoire numéro 6 » désigne un objet individuel qui est un test ; il est donc représenté par la constante test6 (en minuscules) et l'assertion Test(test6). Les propriétés « être important » (Important(test6)) ne sont pas énoncées explicitement : elles découlent de la règle universelle appliquée à test6 et ne sont donc pas ajoutées aux formules de base.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test6)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un élément quelconque du domaine\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle : pour tout X, si X est un test, alors X est important. Elle se traduit donc par forall X: (Test(X) => Important(X)). Le début « Test mémoire numéro 6 » désigne un individu particulier, nommé ici test6 (constante en minuscules), qui est un test, d'où Test(test6). Le prédicat Test est utilisé à la fois pour le nom commun « tests » et pour l'individu, ce qui permet d'appliquer la règle universelle à test6. Pour une formalisation plus fine, on pourrait ajouter un prédicat Memoire(test6) pour la mention « mémoire », mais ce n'est pas nécessaire pour la déduction Important(test6).\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3p1aCY9Uc2yqH8Zb3BX",
-        "created": 1797351391,
+        "id": "msg_011CiLF8uChZK3BvZ9pSr7Fw",
+        "created": 1798101331,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 758,
+          "completion_tokens": 686,
           "completion_tokens_details": null
         }
       }

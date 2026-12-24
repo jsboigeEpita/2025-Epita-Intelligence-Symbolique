@@ -1,0 +1,36 @@
+{
+  "key": "0fba41d2550d302d2f19258077c339104b134a907492561b20d5ddb7ee5d1162",
+  "value": {
+    "id": "msg_011CiLFg6pZmTsHt2ZppWPs9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : la crise climatique serait minimisée par certains, qui jugent la transition énergétique non nécessaire (position implicite, appuyée sur des données prétendument sélectives). Verdict d'engagement : engagement_réel, la réfutation s'attaque effectivement à cette thèse adverse et ne se contente pas de la mentionner.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 376,
+      "prompt_tokens": 432,
+      "total_tokens": 808,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

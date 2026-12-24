@@ -1,0 +1,36 @@
+{
+  "key": "e72e9f76c4c1cb9e02da5e4cdc7d92af9de5d38eb1636436dd4207126e03a9b1",
+  "value": {
+    "id": "msg_011CiLEwV462c62zrLgYXd2q",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts sans redondance : (1) Option A, un tournoi inter-villes avec buffet et prix pour accroître la visibilité du club ; (2) Option B, un investissement en matériel pédagogique et en échiquiers neufs. Chaque point apporte une idée nouvelle (visibilité externe contre amélioration de l'équipement pédagogique), sans reprise en substance.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101175,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 273,
+      "prompt_tokens": 429,
+      "total_tokens": 702,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

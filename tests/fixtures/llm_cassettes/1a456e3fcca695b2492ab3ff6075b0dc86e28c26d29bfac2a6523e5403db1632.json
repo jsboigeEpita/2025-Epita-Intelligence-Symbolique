@@ -1,0 +1,36 @@
+{
+  "key": "1a456e3fcca695b2492ab3ff6075b0dc86e28c26d29bfac2a6523e5403db1632",
+  "value": {
+    "id": "msg_011CiLEQ9zW2amRKPe75ijtv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (« travailler plus longtemps est “dans l'ordre des choses”, donc légitime ») et la phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est “dans l'ordre des choses” » reprennent le même contenu : la même affirmation de légitimité par la nature, la seconde n'ajoutant qu'une étiquette critique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1146,
+      "prompt_tokens": 780,
+      "total_tokens": 1926,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

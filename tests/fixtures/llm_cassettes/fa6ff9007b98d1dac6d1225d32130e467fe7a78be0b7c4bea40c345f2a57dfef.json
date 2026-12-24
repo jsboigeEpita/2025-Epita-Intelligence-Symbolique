@@ -1,0 +1,36 @@
+{
+  "key": "fa6ff9007b98d1dac6d1225d32130e467fe7a78be0b7c4bea40c345f2a57dfef",
+  "value": {
+    "id": "msg_011CiLFfhJhVao1WJgprZGea",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"La crise climatique est minimisée par certains, qui considèrent que la transition énergétique n'est pas nécessaire (position implicite, appuyée sur des données prétendument sélectives).\", \"main_thesis\": \"La transition énergétique est nécessaire et serait aussi économiquement avantageuse à long terme.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101748,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 430,
+      "prompt_tokens": 469,
+      "total_tokens": 899,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

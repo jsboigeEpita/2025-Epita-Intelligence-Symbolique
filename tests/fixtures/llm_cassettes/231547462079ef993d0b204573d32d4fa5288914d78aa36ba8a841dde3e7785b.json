@@ -1,0 +1,36 @@
+{
+  "key": "231547462079ef993d0b204573d32d4fa5288914d78aa36ba8a841dde3e7785b",
+  "value": {
+    "id": "msg_011CiLFVupk7L8DuHFRR5g4w",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Les vaccins sont indispensables à la santé publique (conclusion principale, formulée deux fois, ce qui compte comme un seul point).\\n2. Les études scientifiques montrent que la vaccination a éradiqué la variole.\\n3. Les études scientifiques montrent que la vaccination réduit considérablement la polio.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101615,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 531,
+      "prompt_tokens": 352,
+      "total_tokens": 883,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

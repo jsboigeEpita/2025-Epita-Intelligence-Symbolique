@@ -1,0 +1,36 @@
+{
+  "key": "9f8c20d72463e8a5ec2054948b5d7ccc661b041219fce4ff1b427652c0799503",
+  "value": {
+    "id": "msg_011CiLENdGmhwGGpREzHppkj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Sans action immédiate, le système de retraite s'effondrera dans cinq ans (la réforme est urgente).\", \"main_thesis\": \"L'argument du gouvernement en faveur de l'urgence de la réforme des retraites est invalide : il repose sur un argument d'autorité qui ignore les différences structurelles entre les systèmes, un appel à la peur et un sophisme naturaliste (travailler plus longtemps serait « dans l'ordre des choses »).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100730,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 568,
+      "prompt_tokens": 543,
+      "total_tokens": 1111,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

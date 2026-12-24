@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\"fallacy_name\": \"Ipse dixit\", \"taxonomy_pk\": \"93\", \"explanation\": \"Le texte rapporte qu'un président affirme, sans argument ni preuve, que la politique économique est un succès « incontestable ». La seule justification donnée est l'autorité de celui qui parle, ce qui correspond à un ipse dixit. Le texte ne fournit aucun fait pour étayer l'affirmation, et le qualificatif « incontestable » ferme le débat au lieu de l'argumenter. Attribution faible : le texte ne fait que relayer la position du président, sans l'endosser.\", \"confidence\": 0.4, \"move_author\": \"reported\", \"move_author_label\": \"Le président\"}\n```",
+      "content": "```json\n{\"fallacy_name\": \"Preuve par assertion\", \"taxonomy_pk\": \"1297\", \"explanation\": \"Le texte présente la réussite de la politique économique comme « incontestable » sans fournir aucun argument ni donnée à l'appui. L'affirmation tient lieu de preuve : elle se pose comme indiscutable plutôt que d'être démontrée.\", \"confidence\": 0.5, \"move_author\": \"reported\", \"move_author_label\": \"le président\"}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3oe28e3rbo72mNeSNmh",
-        "created": 1797351098,
+        "id": "msg_011CiLEZXofk1nu8n88yqci7",
+        "created": 1798100878,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 29730,
           "prompt_tokens_details": null,
-          "completion_tokens": 680,
+          "completion_tokens": 615,
           "completion_tokens_details": null
         }
       }

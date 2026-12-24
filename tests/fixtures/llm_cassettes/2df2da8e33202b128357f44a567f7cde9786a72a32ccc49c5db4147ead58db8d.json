@@ -1,0 +1,36 @@
+{
+  "key": "2df2da8e33202b128357f44a567f7cde9786a72a32ccc49c5db4147ead58db8d",
+  "value": {
+    "id": "msg_011CiLFb4kuHjxjceHoiGAKW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cite directement l'argument de l'erreur judiciaire (« le système judiciaire peut se tromper ») et tente de le contrer par la réduction du risque grâce à l'ADN, sans déformer la position adverse, même si elle concède ensuite l'irréversibilité de la peine de mort.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101685,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 536,
+      "prompt_tokens": 588,
+      "total_tokens": 1124,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

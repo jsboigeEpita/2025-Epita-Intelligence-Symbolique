@@ -1,0 +1,36 @@
+{
+  "key": "af2f09fec445b012c0667ae7e3550983cd325725d895416e7e3d10b621ea477c",
+  "value": {
+    "id": "msg_011CiLEQDgkHUyQBV9AYTytr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement combat une position qu'on ne tient pas (personne n'a proposé de supprimer les retraites ; le débat porte seulement sur une réforme). Digression localisée : une phrase isolée sur les projections de déficit à 2,3 % du PIB d'ici 2030 et leurs hypothèses de croissance, sans lien direct avec la thèse. L'argumentation reste centrée sur la thèse, la digression étant mineure et ponctuelle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100751,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 348,
+      "prompt_tokens": 482,
+      "total_tokens": 830,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

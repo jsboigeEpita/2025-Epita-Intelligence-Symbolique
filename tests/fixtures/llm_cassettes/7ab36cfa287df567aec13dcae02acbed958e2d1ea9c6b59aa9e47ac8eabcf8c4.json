@@ -1,0 +1,36 @@
+{
+  "key": "7ab36cfa287df567aec13dcae02acbed958e2d1ea9c6b59aa9e47ac8eabcf8c4",
+  "value": {
+    "id": "msg_011CiLFh6kNYasLEZFtbCViA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) critique de la minimisation de la crise climatique fondée sur des données sélectives ; (2) unanimité des modèles prédictifs sur l'impact des activités humaines ; (3) nécessité de la transition énergétique. Le point 4 est tronqué et ne peut être évalué. Le verdict d'étape 2 signale une redondance sémantique, mais les reprises précises ne sont pas localisables dans le texte fourni. Les trois points visibles ne se recouvrent pas en substance, ce qui limite la sévérité du score à 0.5 plutôt qu'à 0.2.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101768,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 671,
+      "prompt_tokens": 440,
+      "total_tokens": 1111,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

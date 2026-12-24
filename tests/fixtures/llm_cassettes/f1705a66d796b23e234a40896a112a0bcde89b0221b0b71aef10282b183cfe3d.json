@@ -1,0 +1,36 @@
+{
+  "key": "f1705a66d796b23e234a40896a112a0bcde89b0221b0b71aef10282b183cfe3d",
+  "value": {
+    "id": "msg_011CiLFWYi2V4uKoFrgAwBkv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « L'argument selon lequel les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement » apparaît deux fois : une fois comme point 1 (présentation de la position opposée rejetée) et une fois dans le corps de l'argument. Les deux occurrences affirment le même contenu sans apport nouveau.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101626,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 974,
+      "prompt_tokens": 729,
+      "total_tokens": 1703,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

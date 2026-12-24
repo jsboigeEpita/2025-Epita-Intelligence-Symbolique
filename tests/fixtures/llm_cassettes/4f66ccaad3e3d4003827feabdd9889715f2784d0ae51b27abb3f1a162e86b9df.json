@@ -1,0 +1,36 @@
+{
+  "key": "4f66ccaad3e3d4003827feabdd9889715f2784d0ae51b27abb3f1a162e86b9df",
+  "value": {
+    "id": "msg_011CiLESF3fR716jxu3aedyk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) personne ne propose de supprimer les retraites, le débat porte sur une autre manière de les réformer, et le gouvernement combat un homme de paille ; (2) les projections du ministre (texte tronqué, reste non évalué). Redondance localisée : la position du point 1 est reprise à plusieurs endroits du texte, mais elle n'est comptée qu'une fois. Cette reprise n'ajoute pas d'idée nouvelle, mais elle ne suffit pas à rendre la couverture faible, d'où le score intermédiaire. Évaluation partielle : le texte fourni est incomplet, donc le score ne couvre que les points visibles.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100780,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 884,
+      "prompt_tokens": 427,
+      "total_tokens": 1311,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "57a42c3b392b640cde426e8ca3b34ee35848dd3483997e0074cdf18ee48ae953",
+  "value": {
+    "id": "msg_011CiLEP4nC6hVuoSFU5be3d",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La réforme des retraites est nécessaire.\\n2. Justification : tous les pays européens l'ont déjà faite (argument d'autorité fondé sur la comparaison internationale).\\n3. Critique : cet argument ne tient pas compte des différences structurelles entre les systèmes de retraite.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100736,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 562,
+      "prompt_tokens": 407,
+      "total_tokens": 969,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

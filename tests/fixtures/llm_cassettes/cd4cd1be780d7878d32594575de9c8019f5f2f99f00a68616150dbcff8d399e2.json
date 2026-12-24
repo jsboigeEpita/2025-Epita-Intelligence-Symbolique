@@ -1,0 +1,36 @@
+{
+  "key": "cd4cd1be780d7878d32594575de9c8019f5f2f99f00a68616150dbcff8d399e2",
+  "value": {
+    "id": "msg_011CiLENasQw5XNRLk9jGteY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La critique cible directement l'inférence réelle du Premier ministre (« tous les pays l'ont faite, donc elle est nécessaire ») en contestant la pertinence de la comparaison faute de prise en compte des différences structurelles, sans déformer la position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 354,
+      "prompt_tokens": 624,
+      "total_tokens": 978,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

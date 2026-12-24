@@ -1,0 +1,36 @@
+{
+  "key": "b6e749f6ec4183f517b671f3f48320edc9ded09cf684faa0fe9748b615158906",
+  "value": {
+    "id": "msg_011CiLFgTuaWARi57hqpfj9h",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La position adverse porte sur la gravité de la crise (exagérée ou moins grave), alors que la réfutation invoque le consensus sur la cause humaine et l'avantage économique de la transition, qui ne répondent pas à la question de l'ampleur, à l'exception de l'accusation vague de données sélectives, qui ne démontre pas que la crise est grave.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101759,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 606,
+      "prompt_tokens": 555,
+      "total_tokens": 1161,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

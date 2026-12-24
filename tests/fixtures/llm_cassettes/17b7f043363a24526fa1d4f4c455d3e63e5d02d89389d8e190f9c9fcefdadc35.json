@@ -1,0 +1,36 @@
+{
+  "key": "17b7f043363a24526fa1d4f4c455d3e63e5d02d89389d8e190f9c9fcefdadc35",
+  "value": {
+    "id": "msg_011CiLF1t1KkBZWSXhUZFzm7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Option B : creer un espace numerique avec des ordinateurs en libre acces, pour reduire la fracture numerique du quartier.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101234,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 363,
+      "prompt_tokens": 664,
+      "total_tokens": 1027,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

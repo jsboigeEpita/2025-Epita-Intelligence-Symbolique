@@ -1,0 +1,36 @@
+{
+  "key": "58cb572981b0fc456083e8ddd62c5810c504a6c0adf9a5a464f7ae6f3b127446",
+  "value": {
+    "id": "msg_011CiLFc6Fii171Gd8XTngQq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Points distincts identifiés : (1) certains criminels sont irrécupérables et constituent un danger permanent pour la société ; (2) la peine de mort est irréversible, ce qui rend toute erreur judiciaire fatale (formulé comme une concession). Redondance localisée : le point 2 apparaît deux fois sans apporter d'idée nouvelle, ce qui correspond au verdict de redondance sémantique. Seulement deux idées distinctes sont présentes, dont une répétée, d'où une couverture effective faible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101700,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 599,
+      "prompt_tokens": 435,
+      "total_tokens": 1034,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

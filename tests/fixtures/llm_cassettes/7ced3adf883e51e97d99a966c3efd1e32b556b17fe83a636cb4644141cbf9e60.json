@@ -1,0 +1,36 @@
+{
+  "key": "7ced3adf883e51e97d99a966c3efd1e32b556b17fe83a636cb4644141cbf9e60",
+  "value": {
+    "id": "msg_011CiLENUyCfzNF81jB82iY9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : l'argument du gouvernement selon lequel le système de retraite s'effondrera dans cinq ans sans action immédiate n'est pas valide, car il repose sur un argument défaillant. Digression localisée : une phrase rapportant la critique syndicale d'un sophisme naturaliste (« dans l'ordre des choses »), qui introduit une autre critique sans revenir à la thèse. L'ensemble du passage reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 373,
+      "prompt_tokens": 481,
+      "total_tokens": 854,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

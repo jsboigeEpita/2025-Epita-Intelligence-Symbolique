@@ -1,0 +1,36 @@
+{
+  "key": "3aeac36fb48fe9c4cd7aa915c9e7566715caf9d8cfcfd9da6ffeb8d50e0260ca",
+  "value": {
+    "id": "msg_011CiLFWCys57La2dDtwGmfc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts identifiés : (1) conclusion principale, les vaccins sont indispensables à la santé publique, formulée deux fois mais comptée comme un seul point ; (2) les études scientifiques montrent que la vaccination a éradiqué la variole ; (3) amorce « Les études scientifiques montrent » incomplète, donc non évaluable sur son contenu. Aucune reprise en substance détectée entre les points 1 et 2 : chacun apporte une idée distincte. Le point 3 étant tronqué, le score repose sur les points 1 et 2 seulement, et la redondance ne peut pas être confirmée pour le point 3.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101619,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 544,
+      "prompt_tokens": 432,
+      "total_tokens": 976,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

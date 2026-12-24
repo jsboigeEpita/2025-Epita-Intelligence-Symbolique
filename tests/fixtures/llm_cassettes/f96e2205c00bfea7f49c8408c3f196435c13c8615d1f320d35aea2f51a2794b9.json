@@ -1,0 +1,36 @@
+{
+  "key": "f96e2205c00bfea7f49c8408c3f196435c13c8615d1f320d35aea2f51a2794b9",
+  "value": {
+    "id": "msg_011CiLEN42X8J3qrYv3Zzga9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'argument du gouvernement selon lequel le système de retraite s'effondrera dans cinq ans sans action immédiate n'est pas valide : il repose sur un argument d'autorité qui ignore les différences structurelles entre les systèmes, et sur un appel à la peur.\", \"digressions\": \"La phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses » ». Elle introduit une autre critique, portant sur une autre affirmation (le caractère « naturel » du report de l'âge de départ) et attribuée à un tiers. Elle ne sert pas directement la thèse sur l'argument d'urgence et de l'effondrement à cinq ans.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100723,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 776,
+      "prompt_tokens": 491,
+      "total_tokens": 1267,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

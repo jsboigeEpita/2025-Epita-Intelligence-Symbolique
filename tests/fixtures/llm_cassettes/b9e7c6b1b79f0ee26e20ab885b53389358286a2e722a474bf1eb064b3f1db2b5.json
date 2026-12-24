@@ -1,0 +1,36 @@
+{
+  "key": "b9e7c6b1b79f0ee26e20ab885b53389358286a2e722a474bf1eb064b3f1db2b5",
+  "value": {
+    "id": "msg_011CiLFfxiA958uaA3Goe3mp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend la thèse adverse (le changement actuel ne serait ni nouveau ni exceptionnel) et l'attaque sur son point d'exceptionnalité en opposant la vitesse du changement actuel aux variations passées, puis sur la cause via les modèles d'impact humain, sans déformer la position attribuée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 734,
+      "prompt_tokens": 619,
+      "total_tokens": 1353,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

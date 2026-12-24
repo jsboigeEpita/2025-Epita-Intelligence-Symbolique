@@ -1,0 +1,36 @@
+{
+  "key": "983996b9da13784bf69c208c96bd8d3e12209a2fa62fe995c5bbf5a04d1e2049",
+  "value": {
+    "id": "msg_011CiLFgssy6Wsum2BWJdWX7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) nécessité de la transition énergétique ; (2) avantage économique à long terme ; (3) critique des minimisateurs de la crise climatique, qui utilisent des données sélectives. Redondance localisée : les points 1 et 2 convergent vers la même conclusion (la transition est justifiée), mais ils reposent sur des registres différents (impératif vs. rentabilité) et se renforcent sans se répéter en substance. Le point 3 n'a pas de recouvrement de fond avec les deux autres. Le verdict « redondance_sémantique » ne se retrouve donc que partiellement dans les points listés : le chevauchement entre 1 et 2 est réel mais limité et clarifiant, d'où un score intermédiaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101765,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 787,
+      "prompt_tokens": 422,
+      "total_tokens": 1209,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

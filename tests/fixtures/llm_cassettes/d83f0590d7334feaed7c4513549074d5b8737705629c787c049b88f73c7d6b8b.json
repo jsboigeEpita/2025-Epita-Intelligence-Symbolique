@@ -1,0 +1,36 @@
+{
+  "key": "d83f0590d7334feaed7c4513549074d5b8737705629c787c049b88f73c7d6b8b",
+  "value": {
+    "id": "msg_011CiLFWrTrpgDsBbX4xcWRf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le reproche selon lequel les adversaires de la vaccination ignorent des décennies de recherche clinique apparaît deux fois : dans la citation d'ouverture et, presque mot pour mot, dans la phrase finale de l'argument.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101630,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 862,
+      "prompt_tokens": 737,
+      "total_tokens": 1599,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

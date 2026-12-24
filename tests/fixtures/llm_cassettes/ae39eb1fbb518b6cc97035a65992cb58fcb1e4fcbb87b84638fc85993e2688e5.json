@@ -1,0 +1,36 @@
+{
+  "key": "ae39eb1fbb518b6cc97035a65992cb58fcb1e4fcbb87b84638fc85993e2688e5",
+  "value": {
+    "id": "msg_011CiLFV5NwNwWdDyZi5qwFF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Les affirmations selon lesquelles les vaccins sont dangereux et selon lesquelles les produits pharmaceutiques cachent leurs effets secondaires sont sans fondement : ce sont des théories du complot, face aux décennies de recherche clinique.\", \"digressions\": \"La phrase « Les taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective » porte sur les bénéfices collectifs de la vaccination, non sur la réfutation des accusations de dangerosité ou de dissimulation. Elle s'écarte donc de la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101604,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 592,
+      "prompt_tokens": 495,
+      "total_tokens": 1087,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

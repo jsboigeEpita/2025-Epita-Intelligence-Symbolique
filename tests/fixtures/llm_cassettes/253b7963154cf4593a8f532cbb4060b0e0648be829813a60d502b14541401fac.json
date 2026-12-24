@@ -1,0 +1,36 @@
+{
+  "key": "253b7963154cf4593a8f532cbb4060b0e0648be829813a60d502b14541401fac",
+  "value": {
+    "id": "msg_011CiLEPC2GBiWJJyunWgMiN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : le gouvernement soutient que travailler plus longtemps relève de l'ordre naturel (« dans l'ordre des choses ») et que, sans action immédiate, le système s'effondrera dans cinq ans. Verdict d'engagement : engagement_réel, c'est-à-dire que la réfutation porte effectivement sur cette thèse adverse et non sur une version simplifiée ou déformée de celle-ci.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100737,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 425,
+      "prompt_tokens": 449,
+      "total_tokens": 874,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

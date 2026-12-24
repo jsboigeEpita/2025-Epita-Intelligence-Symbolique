@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test0)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"thing\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une généralisation universelle. Elle se traduit par forall X: (Test(X) => Important(X)), où le prédicat Test(X) signifie « X est un test » et Important(X) signifie « X est important ». « Test mémoire numéro 0 » désigne un test particulier, qu'on représente par la constante test0 avec la formule Test(test0). Le texte ne dit pas explicitement que test0 est important, donc cette conclusion n'est pas ajoutée aux formules. Elle découle toutefois de la formule universelle si l'on applique l'instanciation à test0.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\"forall X: (Test(X) => Important(X))\", \"Test(test0)\"],\n    \"predicates\": {\"Test\": \"est un test\", \"Important\": \"est important\"},\n    \"variables\": {\"X\": \"un objet quelconque\"},\n    \"reasoning\": \"La phrase « Tous les tests sont importants » se traduit par une quantification universelle : pour tout X, si X est un test alors X est important, d'où forall X: (Test(X) => Important(X)). Le fragment « Test mémoire numéro 0 » désigne un test particulier, nommé ici par la constante test0, et s'exprime par le fait atomique Test(test0). La phrase ne dit pas que test0 est important : cette propriété est donc dérivable de la règle universelle mais n'est pas posée directement.\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3oz2ABqeCdDJMh5figg",
-        "created": 1797351370,
+        "id": "msg_011CiLF7MwyjfvhNWENkDpof",
+        "created": 1798101310,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 722,
+          "completion_tokens": 651,
           "completion_tokens_details": null
         }
       }

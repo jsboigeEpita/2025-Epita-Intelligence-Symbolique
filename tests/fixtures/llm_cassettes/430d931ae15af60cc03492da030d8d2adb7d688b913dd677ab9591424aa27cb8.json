@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\n    \"is_raining\",\n    \"street_is_wet\"\n  ]\n}\n```",
+      "content": "```json\n{\n  \"propositions\": [\n    \"it_is_raining\",\n    \"street_is_wet\"\n  ]\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pKfFtwTdzLxSSwmjAm",
-        "created": 1797351634,
+        "id": "msg_011CiLFT6sg9Yy7fwYNsYekk",
+        "created": 1798101576,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 358,
           "prompt_tokens_details": null,
-          "completion_tokens": 253,
+          "completion_tokens": 299,
           "completion_tokens_details": null
         }
       }

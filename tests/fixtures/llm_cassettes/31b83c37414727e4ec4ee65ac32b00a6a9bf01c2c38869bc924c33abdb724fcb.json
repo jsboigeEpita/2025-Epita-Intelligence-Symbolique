@@ -1,14 +1,14 @@
 {
   "key": "31b83c37414727e4ec4ee65ac32b00a6a9bf01c2c38869bc924c33abdb724fcb",
   "value": {
-    "id": "msg_011Ci3oi3FUE2HS7Z2gVEPRc",
+    "id": "msg_011CiLEpqBrLPdYrwhmpW18J",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"speaker\"],\n    \"Claim\": [\"expert_consensus\"],\n    \"Argument\": [\"argument_1\", \"argument_2\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"Unanimous\": [\"Claim\"],\n    \"IsTrue\": [\"Claim\"],\n    \"CountsOpinion\": [\"Person\"],\n    \"Concludes\": [\"Argument\", \"Claim\"]\n  },\n  \"constants\": {\n    \"speaker\": \"the addressee 'vous' (you) to whom Argument 2 is directed\",\n    \"expert_consensus\": \"the claim that the experts are unanimous, which the text takes to establish that something is true\",\n    \"argument_1\": \"Argument 1: the experts are unanimous, so it is true\",\n    \"argument_2\": \"Argument 2: if you are not an expert, your opinion does not count\"\n  }\n}\n```",
+          "content": "```json\n{\n  \"sorts\": {\n    \"Person\": [\"you\"],\n    \"Proposition\": [\"claim\"]\n  },\n  \"predicates\": {\n    \"Expert\": [\"Person\"],\n    \"Agrees\": [\"Person\", \"Proposition\"],\n    \"Unanimous\": [\"Proposition\"],\n    \"True\": [\"Proposition\"],\n    \"Counts\": [\"Person\"]\n  },\n  \"constants\": {\n    \"you\": \"the addressee of Argument 2, who may or may not be an expert\",\n    \"claim\": \"the proposition that the experts are unanimous, and hence that it is true\"\n  }\n}\n```",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1797351154,
+    "created": 1798101087,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 1117,
+      "completion_tokens": 980,
       "prompt_tokens": 316,
-      "total_tokens": 1433,
+      "total_tokens": 1296,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

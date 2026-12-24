@@ -1,0 +1,36 @@
+{
+  "key": "4e1fe9f8557ce0114e7ca0c5451197077c5db94661d8c6e185a61d00ad8831ce",
+  "value": {
+    "id": "msg_011CiLFaGt8X994qUq6bfuyb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : anaphore du pronom « Elle » dans la phrase « Elle sert de dissuasion… ». Étape 1 : aucun antécédent féminin explicite n'est donné dans le texte, et la peine visée n'est jamais nommée. Étape 2 : verdict d'opacité « résolvable_contexte », qui indique que le référent peut être récupéré à partir du contexte environnant. Le sens global reste accessible, d'où le score de 0.5 (clarté partielle). Remarque : l'étape 1 qualifie l'anaphore de non résolvable alors que le verdict de l'étape 2 la dit résolvable par contexte ; le score suit le verdict de l'étape 2.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101675,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 632,
+      "prompt_tokens": 434,
+      "total_tokens": 1066,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

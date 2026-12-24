@@ -1,0 +1,36 @@
+{
+  "key": "55802cd257d80b20a42ffb3037e2f5f64e6850512f0e9625472375603b17fc06",
+  "value": {
+    "id": "msg_011CiLFghnzgCD5zKPJ8AVkE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : la crise serait exagérée ou moins grave qu'on ne le dit. Verdict d'engagement : non_sequitur. La réfutation proposée ne s'appuie pas logiquement sur cette position adverse, donc aucune réfutation constructive n'est démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 177,
+      "prompt_tokens": 394,
+      "total_tokens": 571,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

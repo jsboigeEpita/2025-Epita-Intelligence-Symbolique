@@ -1,0 +1,36 @@
+{
+  "key": "1920197ae3673f707eb3b2a0d9fa50f462f84283ddcb1aec6fe1688403e3a3bb",
+  "value": {
+    "id": "msg_011CiLFfiU9Xo1QYuSMGXARd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : « Le changement climatique actuel est d'une vitesse sans précédent et résulte des activités humaines, il ne relève donc pas d'une simple variation naturelle ». Digressions identifiées : aucune. Toutes les propositions servent la thèse (verdict de l'étape 2 : toutes_pertinentes).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101747,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 330,
+      "prompt_tokens": 400,
+      "total_tokens": 730,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

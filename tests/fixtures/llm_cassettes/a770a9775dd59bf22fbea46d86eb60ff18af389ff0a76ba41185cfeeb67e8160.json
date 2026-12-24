@@ -1,0 +1,36 @@
+{
+  "key": "a770a9775dd59bf22fbea46d86eb60ff18af389ff0a76ba41185cfeeb67e8160",
+  "value": {
+    "id": "msg_011CiLFh68RBihNq3vLnBzTS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Position adverse (attribuée aux sceptiques, pour être combattue) : le climat a toujours changé, donc le changement actuel ne relèverait pas d'une cause nouvelle ou exceptionnelle.\\n2. Les mesures de température globale montrent une hausse de 1,1 degré depuis l'ère préindustrielle.\\n3. Les sceptiques omettent la vitesse sans précédent du changement actuel, ce qui affaiblit leur argument selon lequel le changement n'a rien d'exceptionnel.\\n4. Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101768,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 712,
+      "prompt_tokens": 445,
+      "total_tokens": 1157,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

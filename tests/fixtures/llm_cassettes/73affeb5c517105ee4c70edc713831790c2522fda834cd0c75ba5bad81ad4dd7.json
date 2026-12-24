@@ -1,0 +1,36 @@
+{
+  "key": "73affeb5c517105ee4c70edc713831790c2522fda834cd0c75ba5bad81ad4dd7",
+  "value": {
+    "id": "msg_011CiLErKqoffvizUreziPTr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée (étape 1) : les avis des non-experts comptent et peuvent légitimement contribuer à évaluer la vérité d'une affirmation. Verdict d'engagement (étape 2) : engagement_réel, c'est-à-dire que la réfutation s'attaque à cette thèse adverse telle qu'elle est formulée, sans la caricaturer. Le texte de la réfutation n'est pas fourni ici : le score repose uniquement sur le verdict de l'étape 2.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101105,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 469,
+      "prompt_tokens": 411,
+      "total_tokens": 880,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

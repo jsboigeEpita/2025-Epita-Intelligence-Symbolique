@@ -1,0 +1,36 @@
+{
+  "key": "fb1b17cb0ab165ca0f76dce9e95eba048ab66f0e8e5a6a3c2bb6f80cba3b2312",
+  "value": {
+    "id": "msg_011CiLEPyavnA5GWGGqp1iwX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : la prémisse indique que la projection de déficit à 2.3 % du PIB d'ici 2030 repose sur une hypothèse de croissance de 1.8 % par an, présentée comme base des chiffres du ministère. La conclusion affirme que cette projection est fragile et peu fiable. Verdict de structure : saut_logique. Le fait que la projection dépende d'une hypothèse de croissance précise ne démontre pas à lui seul sa fragilité : aucune comparaison de l'hypothèse de 1.8 % à une fourchette plausible, ni de sensibilité des résultats, n'est fournie. La conclusion ne découle donc pas des prémisses présentées.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100748,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 561,
+      "prompt_tokens": 466,
+      "total_tokens": 1027,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

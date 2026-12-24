@@ -1,0 +1,36 @@
+{
+  "key": "b5749d4b264f62e47e5045ef196d1da21d50f02cf1c3864bc6c36f587555ce7b",
+  "value": {
+    "id": "msg_011CiLEMxGzgdRZcufQA4VEM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : le terme « sophisme naturaliste », emprunté à la logique et à l'argumentation, est employé sans définition accessible. Verdict d'opacité : résolvable_contexte. L'obstacle peut être levé par le contexte, et le sens général de l'argument reste globalement accessible, d'où une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100720,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 275,
+      "prompt_tokens": 392,
+      "total_tokens": 667,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

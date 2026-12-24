@@ -1,0 +1,36 @@
+{
+  "key": "15051cde481936673bc0705c07cc708a7b6ad07f5e34a75743cc52516f1948b3",
+  "value": {
+    "id": "msg_011CiLEPStDYVi4pvAjPggMa",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse conditionnelle (ne pas agir maintenant entraîne l'effondrement) combinée à la prémisse implicite, non dite mais évidente, que cet effondrement est indésirable, mène par raisonnement pratique à la conclusion qu'il faut agir immédiatement, donc l'inférence tient sans saut logique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100741,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 515,
+      "prompt_tokens": 704,
+      "total_tokens": 1219,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

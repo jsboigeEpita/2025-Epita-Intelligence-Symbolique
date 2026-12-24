@@ -1,0 +1,36 @@
+{
+  "key": "8d26f589923d24edb2ec7f3f25a5f688a6472d1a888d0ce762b11b7abee70fb0",
+  "value": {
+    "id": "msg_011CiLFgVxrXfFu8rK5fykyf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse sur la vitesse sans précédent du changement actuel répond directement à l'objection « le climat a toujours changé » et l'affaiblit en montrant qu'elle ne couvre pas le taux de réchauffement, même si le chiffre de 1,1 degré seul n'établit pas à lui seul ce caractère sans précédent et que la prémisse est tronquée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 625,
+      "prompt_tokens": 735,
+      "total_tokens": 1360,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

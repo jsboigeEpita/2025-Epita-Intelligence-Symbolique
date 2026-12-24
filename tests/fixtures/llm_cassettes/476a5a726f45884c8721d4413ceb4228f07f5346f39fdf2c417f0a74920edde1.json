@@ -1,0 +1,36 @@
+{
+  "key": "476a5a726f45884c8721d4413ceb4228f07f5346f39fdf2c417f0a74920edde1",
+  "value": {
+    "id": "msg_011CiLEN5GgN64GSArgt3vnw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"Le gouvernement ne justifie pas valablement l'allongement de la durée de travail : son argument repose sur un sophisme naturaliste (travailler plus longtemps serait « dans l'ordre des choses », donc légitime) et sur un appel à la peur (l'effondrement du système dans cinq ans).\", \"digressions\": \"La phrase sur le ministre des finances : le déficit atteindra 2.3% du PIB d'ici 2030, avec une hypothèse de croissance optimiste de 1.8% par an. Elle introduit un nouveau sujet (la fiabilité des projections budgétaires) qui ne porte pas sur la légitimité de travailler plus longtemps, et ne sert pas directement la thèse. La répétition du sophisme naturaliste (« Les syndicats rétorquent... ») est redondante, mais reste dans le sujet, donc ce n'est pas une digression.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1031,
+      "prompt_tokens": 541,
+      "total_tokens": 1572,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
