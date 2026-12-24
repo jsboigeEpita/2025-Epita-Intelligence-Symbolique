@@ -15,6 +15,9 @@ import dotenv
 a, root, shared, barrier = sys.argv[1:]
 root, shared, barrier = map(pathlib.Path, (root, shared, barrier))
 batch.DEFAULT_KB = shared
+# The writer lock (#4111 slice 2) refuses a second producer on one knowledge
+# base. This witness is about the outputs staying apart, so it steps around it.
+batch.hold_for_life = lambda kb_root: True
 dotenv.load_dotenv = lambda *a, **k: None
 os.environ['TEXT_CONFIG_PASSPHRASE'] = 'synthetic-only'
 crypto = types.ModuleType('argumentation_analysis.core.utils.crypto_utils')
