@@ -1,6 +1,10 @@
 """Synthetic passage-validation witnesses for the optional #3556 check."""
 
+import json
+from types import SimpleNamespace
+
 from argumentation_analysis.agents.core.context.speaker_party_check import (
+    check_document,
     verified_entries,
 )
 
@@ -22,3 +26,52 @@ def test_ambiguous_numbers_and_invalid_name_labels_are_rejected():
     duplicate = {"n": 1, "quote": text, "is": "character"}
     payload = {"names": [duplicate, duplicate, {"n": 2, "quote": text, "is": "maybe"}]}
     assert verified_entries(text, payload, "names", 2) == []
+
+
+async def test_one_call_checks_both_party_lists_and_refuses_unlocated():
+    text = "The council convenes. The citizens respond."
+    state = SimpleNamespace(
+        raw_text=text,
+        source_metadata={},
+        stakes_and_stakeholders={
+            "stakeholders": [{"name": "council", "role": "assembly"}]
+        },
+        strategic_read={"players": [{"name": "citizens", "role": "audience"}]},
+    )
+    calls = []
+
+    async def llm(prompt):
+        calls.append(prompt)
+        return json.dumps(
+            {
+                "parties": [
+                    {"n": 1, "quote": "The council convenes.", "words": "council"},
+                    {"n": 2, "quote": "The citizens respond.", "words": "citizens"},
+                ]
+            }
+        )
+
+    result = await check_document(state, llm)
+    assert len(calls) == 1 and calls[0].startswith(text)
+    assert [entry["source"] for entry in result["parties"]] == [
+        "stakeholders",
+        "players",
+    ]
+    assert result["status"] == "ok"
+
+
+async def test_bad_reply_is_not_retried():
+    state = SimpleNamespace(
+        raw_text="A document.",
+        source_metadata={},
+        stakes_and_stakeholders={"stakeholders": [{"name": "council"}]},
+        strategic_read={},
+    )
+    calls = []
+
+    async def llm(prompt):
+        calls.append(prompt)
+        return "not json"
+
+    assert (await check_document(state, llm))["status"] == "parse_error"
+    assert len(calls) == 1

@@ -7,7 +7,19 @@ classification is correct.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+import json
+from typing import Any, Awaitable, Callable, Dict, List, Optional
+
+from ._json_reply import request_json_reply
+
+CHECK_MAX_TOKENS = 12000
+CHECK_PROMPT = """You have just read a whole document. Search it again to answer three questions. Every passage you give is copied character for character from the document, in its own language, one sentence at most, at least three words unless it is a heading.
+
+1. speaker. For each PERSON listed below, does the document itself show that this person is the one who speaks? Only four things show it: a heading that gives the speech to this person, this person's name in front of the words, the speaker giving their own name, or someone introducing or addressing the speaker by name. Give the passage, or null.
+2. parties. For each PARTY listed below, does the document itself name or designate this very party, in any language or wording? Give the passage, and in 'words' the exact words of this passage that name or designate the party. A passage where the party only speaks or acts without being named does not count: choose another passage, or answer null. Do not judge the position or the interests of the party.
+3. names. For each NAME listed below: is it, in this document, 'character' (a character of a play, a film or a story, whose author is someone else), 'speaker' (the person who speaks in their own name), or 'other'? Give the passage that shows it best: the cast list, the name in front of the words, a stage direction.
+
+Answer with only a JSON object: {"names": [{"n": 1, "is": "character|speaker|other", "quote": "..."}], "speaker": [{"n": 1, "quote": "..."}], "parties": [{"n": 1, "quote": "...", "words": "..."}]}"""
 
 
 def verified_entries(
@@ -43,5 +55,79 @@ def verified_entries(
                 continue
         if key == "names" and entry.get("is") not in {"character", "speaker", "other"}:
             continue
-        verified.append(dict(entry))
+        allowed = {"n", "quote"}
+        if key == "parties":
+            allowed.add("words")
+        if key == "names":
+            allowed.add("is")
+        verified.append({field: entry[field] for field in allowed})
     return verified
+
+
+def candidates(state: Any) -> Dict[str, List[Dict[str, str]]]:
+    """Gather both producer lists without merging their identities."""
+    from argumentation_analysis.reporting.restitution.speaker_record import (
+        PROVENANCE_INFERRED,
+        build_speaker_record,
+    )
+
+    speaker = build_speaker_record(state)
+    persons = (
+        [{"name": speaker.value}]
+        if speaker.value and speaker.provenance == PROVENANCE_INFERRED
+        else []
+    )
+    names = [{"name": voice.value} for voice in speaker.other_voices]
+    parties: List[Dict[str, str]] = []
+    for source, field in (
+        ("stakeholders", "stakes_and_stakeholders"),
+        ("players", "strategic_read"),
+    ):
+        container = getattr(state, field, None)
+        values = container.get(source, []) if isinstance(container, dict) else []
+        if not isinstance(values, list):
+            continue
+        for index, value in enumerate(values):
+            if not isinstance(value, dict) or not str(value.get("name") or "").strip():
+                continue
+            parties.append(
+                {
+                    "source": source,
+                    "index": str(index),
+                    "name": str(value["name"]),
+                    "role": str(value.get("role") or ""),
+                }
+            )
+    return {"speaker": persons, "names": names, "parties": parties}
+
+
+async def check_document(
+    state: Any, llm: Optional[Callable[[str], Awaitable[str]]]
+) -> Dict[str, Any]:
+    """Make at most one call and preserve only located, numbered answers."""
+    items = candidates(state)
+    document = getattr(state, "raw_text", "")
+    if not isinstance(document, str) or not document.strip():
+        return {"status": "no_document"}
+    if llm is None:
+        return {"status": "no_llm"}
+    if not any(items.values()):
+        return {"status": "no_candidates"}
+    lists = {
+        key: [{"n": n, **entry} for n, entry in enumerate(values, 1)]
+        for key, values in items.items()
+    }
+    prompt = f"{document}\n\n{CHECK_PROMPT}\n\n{json.dumps(lists, ensure_ascii=False)}"
+    try:
+        reply = await request_json_reply(llm, prompt, attempts=1)
+    except Exception:
+        return {"status": "llm_error"}
+    if reply.status != "ok":
+        return {"status": reply.status}
+    if not isinstance(reply.payload, dict):
+        return {"status": "parse_error"}
+    result: Dict[str, Any] = {"status": "ok"}
+    for key, values in items.items():
+        entries = verified_entries(document, reply.payload, key, len(values))
+        result[key] = [{**values[entry["n"] - 1], **entry} for entry in entries]
+    return result
