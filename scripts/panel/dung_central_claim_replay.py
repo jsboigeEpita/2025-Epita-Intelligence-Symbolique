@@ -28,14 +28,15 @@ RECORDED states of one or more cycles and answers, per document:
    reading guards let it in.
 
 Labels are the panel's positions (``d0``…``d9``) when the panel file is
-readable, opaque ids otherwise; no document identifier, no passage and no
-corpus text reaches the report or the console. The report opens with its
-provenance header (#2353): the resolved paths, the checkout's HEAD sha and
-dirty flag, the exact command, the interpreter, the instrument's own
-sha256 and the model-call count.
+readable, opaque ids otherwise; no document identifier, no state-file name,
+no passage and no corpus text reaches the report or the console. An output
+path git would track is refused (privacy rule 3): the report is written
+under the gitignored ``argumentation_analysis/evaluation/results/``. The
+report opens with its provenance header (#2353): the resolved paths, the
+checkout's HEAD sha and dirty flag, the exact command, the interpreter, the
+instrument's own sha256 and the model-call count.
 
-Exit 0 = the replay ran; 1 = it could not run as asked; 2 = a state could
-not be read.
+Exit 0 = the replay ran; 1 = it could not run as asked.
 """
 
 from __future__ import annotations
@@ -47,7 +48,7 @@ import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
@@ -59,6 +60,7 @@ from argumentation_analysis.reporting.restitution.dung_claim_verdict import (  #
 )
 from scripts.panel._common import (  # noqa: E402
     doc_labels,
+    ensure_gitignored,
     labels_note,
     resolve_panel,
 )
@@ -72,7 +74,7 @@ DUNG_AXIS_RE = re.compile(
 _WORD_RE = re.compile(r"[0-9a-zà-öø-ÿ]+")
 
 
-def _runs(text: str, n: int) -> set:
+def _runs(text: str, n: int) -> Set[str]:
     words = _WORD_RE.findall((text or "").lower())
     return {" ".join(words[i : i + n]) for i in range(max(0, len(words) - n + 1))}
 
@@ -165,8 +167,7 @@ def replay(cycle_dir: Path) -> Dict[str, Any]:
             refused = motif
         rows.append(
             {
-                "doc": labels.get(doc_id, doc_id),
-                "state_file": path.name,
+                "doc": labels.get(doc_id, "s?"),
                 "claims_settled": len(verdicts),
                 "central_kind": central.kind if central else "none",
                 "central_unit": central.unit_id if central else "",
@@ -230,6 +231,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     text = json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
         out = Path(args.out)
+        ensure_gitignored(out)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text + "\n", encoding="utf-8")
         print(f"written: {out}")
