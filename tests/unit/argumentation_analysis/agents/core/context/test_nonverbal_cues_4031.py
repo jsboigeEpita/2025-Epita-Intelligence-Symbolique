@@ -173,6 +173,13 @@ def test_selected_occurrence_survives_the_state_writer():
     assert provenance["offset"] == text.rfind("[Applause]")
     assert provenance["offset_basis"] == "producer-recorded"
 
+    from argumentation_analysis.evaluation.sanitize_state import sanitize_state
+
+    clean = repr(sanitize_state(state.get_state_snapshot(summarize=False)))
+    assert "[Applause]" not in clean
+    assert "The applause shows unity" not in clean
+    assert "Unity" not in clean
+
 
 def test_reading_cannot_change_source_or_fixed_audience_author():
     cues = select_cues("[Audience laughs] [A hand rises]")
