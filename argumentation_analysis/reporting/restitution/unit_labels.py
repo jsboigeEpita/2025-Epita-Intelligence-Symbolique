@@ -93,6 +93,13 @@ def collect_unit_ids(text: str) -> List[str]:
     return list(seen)
 
 
+def unit_letters(text: str) -> Dict[str, str]:
+    """``{unit id: letter}`` over the ids of ``text`` — the table the prompt is
+    relabelled with, and the one that resolves a letter the writer printed
+    (:mod:`.printed_letters`, #4082)."""
+    return {unit_id: _letter_for(i) for i, unit_id in enumerate(collect_unit_ids(text))}
+
+
 def label_writer_prompt(
     prompt: str,
     unit_texts: Mapping[str, str],
@@ -106,10 +113,9 @@ def label_writer_prompt(
     carry none (Acte I never did, census) — so the caller's non-vacuity
     lives in its own assertions, not here.
     """
-    ids = collect_unit_ids(prompt)
-    if not ids:
+    table = unit_letters(prompt)
+    if not table:
         return prompt
-    table = {unit_id: _letter_for(i) for i, unit_id in enumerate(ids)}
     labelled = RAW_UNIT_ID_RE.sub(lambda m: table[m.group(0)], prompt)
 
     lines = [f"{LEGEND_HEADING} — {_LEGEND_INTRO}"]

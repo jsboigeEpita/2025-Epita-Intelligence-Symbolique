@@ -138,6 +138,7 @@ from .movement_render_contract import (  # #3560
     MOVEMENT_COUNT_RULE,
     apply_render_contract,
 )
+from .printed_letters import name_printed_letters  # #4082 — shared with act3
 from .quote_fidelity import sanitize_act_quotes
 from .specialist_roles import (
     ROLE_LABELS,
@@ -2497,7 +2498,7 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
     return "non scorée ici (unité soumise à l'évaluation, aucun score rendu)."
 
 
-def build_act2_prompt(evidence: Act2Evidence) -> str:
+def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte II narrative.
 
     The prompt varies with the evidence (hence with the corpus) — it is not a
@@ -3397,7 +3398,13 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # bullets, Dung anchors, quality ranking, role/global cites, the thread)
     # leaves the writer's view here, relabelled by the per-act table with its
     # legend. The consignes carry no id (PR #3303), so nothing else changes.
-    return label_writer_prompt(prompt, evidence.unit_texts)
+    return prompt
+
+
+def build_act2_prompt(evidence: Act2Evidence) -> str:
+    """The Acte II prompt as the writer receives it: assembled, then relabelled
+    at the #3296 seam — one letter per unit, one legend for every block."""
+    return label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts)
 
 
 # --- LLM-conducted weaving (fail-loud) ---------------------------------------
@@ -3557,8 +3564,8 @@ def _dress_act2_prose(
     # #3367 — the writer's own handles must stay in the prompt: a printed
     # letter is a designation the reader cannot resolve (#3317). The sentences
     # feed the bounded retry's correction; the gate (unchanged, after) still
-    # carries the verdict. No deterministic strip — the fix is the writer's
-    # rewrite, not a behind-the-reader edit (#3317's own calibration).
+    # carries the verdict. Nothing is stripped: the writer rewrites first, and
+    # a letter it leaves is named after the retry (#4082).
     from .readability_gate import greek_label_sentences
 
     _letters = greek_label_sentences(text)
@@ -3714,6 +3721,15 @@ async def build_act2_narrative(
     # altered quote or a translation printed as the document's words loses its
     # guillemets and reads as the paraphrase it is.
     narrative, _quote_motif = sanitize_act_quotes(narrative, state, "Acte II")
+    # #4082 — a letter the retry left in the act is replaced here by the first
+    # words of its passage. The retry prompt relabels the same assembled text,
+    # so one table resolves either draft. After the quote check, which reads
+    # the writer's spans: the words put here are the document's by
+    # construction. Before the render contract and the convergence sentences,
+    # which look for the passages the act treats.
+    narrative, _letter_named_motif = name_printed_letters(
+        narrative, _assemble_act2_prompt(evidence), state, "Acte II"
+    )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:
     # a ref on a sentence that names another formal axis and no graph
@@ -3833,6 +3849,9 @@ async def build_act2_narrative(
     # is archived with the #2046 fabrication notes, never rendered.
     if _letter_retry_motif:
         degraded["act2_designation_letter_retry"] = _letter_retry_motif
+    # #4082 — same family: letters replaced by the passage's first words.
+    if _letter_named_motif:
+        degraded["act2_designation_letter_named"] = _letter_named_motif
     # #3349 — a Dung ref was moved (or dropped) here: act and counts, never a
     # sentence (#3249). Filed under the #2046 fabrication-note keys, so it is
     # archived in the appendix and never reaches the reader as a repair note.
