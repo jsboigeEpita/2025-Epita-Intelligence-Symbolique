@@ -1435,7 +1435,9 @@ class RhetoricalAnalysisState:
         state_dict = {
             k: v
             for k, v in self.__dict__.items()
-            if not callable(v) and not k.startswith("_logger")
+            if not callable(v)
+            and not k.startswith("_logger")
+            and k != "_speaker_party_check_attempted"
         }
         try:
             return json.dumps(

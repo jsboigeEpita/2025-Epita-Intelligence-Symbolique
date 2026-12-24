@@ -11,6 +11,16 @@ from argumentation_analysis.agents.core.context.speaker_party_check import (
 )
 
 
+def test_attempt_guard_is_not_serialized():
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+
+    state = UnifiedAnalysisState("A document.")
+    for attempted in (False, True):
+        state._speaker_party_check_attempted = attempted
+        assert "_speaker_party_check_attempted" not in state.get_state_snapshot()
+        assert "_speaker_party_check_attempted" not in json.loads(state.to_json())
+
+
 def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
     from argumentation_analysis.orchestration.unified_pipeline import (
         _resolve_speaker_party_check,
