@@ -1,0 +1,36 @@
+{
+  "key": "aee3002a6e9d102f2821ebf6351d9c2c34fe6f922c344daa8eb725428d6084fc",
+  "value": {
+    "id": "msg_011CiLEQ2SpqDAKevCyGsnPF",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement.\", \"digressions\": \"La phrase « L'opposition dénonce un homme de paille : personne n'a proposé de supprimer les retraites, seulement de les réformer différemment. » ne sert pas directement la thèse. Elle porte sur la caractérisation de la position adverse (accusation d'homme de paille concernant la suppression des retraites), et non sur le caractère émotionnel de l'argument « pensez à vos enfants ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 658,
+      "prompt_tokens": 461,
+      "total_tokens": 1119,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "dea4bf239574b1555d3e87ac5b6725ae73bfc3f50cd515ce5ead7f3e1d074f4a",
+  "value": {
+    "id": "msg_011CiLEPuBGZ5XdopSnsb3TU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement affirme que travailler plus longtemps est « dans l'ordre des choses », donc légitime (position relayée par les syndicats).\\n2. L'affirmation « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur classique.\\n3. Le raisonnement du gouvernement est un sophisme naturaliste : il passe de ce qui serait naturel à ce qui serait légitime.\\n4. La projection de déficit à 2,3 % du PIB d'ici 2030, présentée par le ministre des finances, repose sur des hypothèses de croissance optimistes (1,8 % par an) et est donc peu fiable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100748,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 739,
+      "prompt_tokens": 509,
+      "total_tokens": 1248,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

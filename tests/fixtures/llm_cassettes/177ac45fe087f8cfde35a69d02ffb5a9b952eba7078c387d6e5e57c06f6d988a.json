@@ -1,0 +1,36 @@
+{
+  "key": "177ac45fe087f8cfde35a69d02ffb5a9b952eba7078c387d6e5e57c06f6d988a",
+  "value": {
+    "id": "msg_011CiLFaf2tXgnz2QgBakkVJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : « La peine capitale est justifiée. » Digression localisée : la phrase « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » est une concession qui affaiblit la thèse sans la soutenir. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101679,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 338,
+      "prompt_tokens": 440,
+      "total_tokens": 778,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

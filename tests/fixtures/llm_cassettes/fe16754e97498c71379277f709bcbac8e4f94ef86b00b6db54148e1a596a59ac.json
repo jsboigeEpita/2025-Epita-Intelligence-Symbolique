@@ -1,0 +1,36 @@
+{
+  "key": "fe16754e97498c71379277f709bcbac8e4f94ef86b00b6db54148e1a596a59ac",
+  "value": {
+    "id": "msg_011CiLFCPjX8LzMDaa69fCud",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (investir 2000 euros en matériel pédagogique, échiquiers neufs, horloges, supports de cours, car les échiquiers actuels sont usés) apparaît deux fois dans l'argument complet, avec le même contenu et une formulation quasi identique. Les points distincts 1 (Option A, tournoi) et 2 (Option B, matériel) ne se recoupent pas entre eux, et l'Option C apporte une progression réelle (compromis 1000/1000 euros).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101380,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 888,
+      "prompt_tokens": 795,
+      "total_tokens": 1683,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

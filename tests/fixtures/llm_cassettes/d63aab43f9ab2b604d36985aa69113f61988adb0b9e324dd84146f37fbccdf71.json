@@ -1,0 +1,36 @@
+{
+  "key": "d63aab43f9ab2b604d36985aa69113f61988adb0b9e324dd84146f37fbccdf71",
+  "value": {
+    "id": "msg_011CiLFVyffsMQbDk2KgrxVm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"L'efficacité démontrée (éradication de la variole, réduction de la polio) ne prouve pas que les vaccins sont indispensables, car cela supposerait d'écarter les alternatives possibles, et la dernière phrase (ceux qui doutent ignorent la recherche) disqualifie les contradicteurs sans étayer la conclusion.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101617,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 714,
+      "prompt_tokens": 700,
+      "total_tokens": 1414,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

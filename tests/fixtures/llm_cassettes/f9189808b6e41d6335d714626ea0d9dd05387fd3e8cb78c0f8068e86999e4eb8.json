@@ -1,0 +1,36 @@
+{
+  "key": "f9189808b6e41d6335d714626ea0d9dd05387fd3e8cb78c0f8068e86999e4eb8",
+  "value": {
+    "id": "msg_011CiLEsJCNDq6xKrvwChni1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) constat factuel que les experts sont unanimes ; (2) conclusion que la thèse est vraie, reliée par le principe implicite que l'unanimité garantit la vérité ; (3) règle de pertinence selon laquelle seul l'avis des experts compte et celui des non-experts est exclu. Aucune reprise en substance : (2) apporte l'inférence vers la vérité et (3) apporte un critère d'exclusion absent de (1). Seule proximité thématique entre (1) et (3), toutes deux portant sur les experts, sans répétition de contenu.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101120,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 724,
+      "prompt_tokens": 432,
+      "total_tokens": 1156,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

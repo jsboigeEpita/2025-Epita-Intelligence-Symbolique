@@ -1,0 +1,36 @@
+{
+  "key": "47f6b57f1c4626adc73be180713e365a1f43d135169fb91199b1d598f5bfae8d",
+  "value": {
+    "id": "msg_011CiLFbLddbya3ZAVRqd5xm",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse. 2. La peine de mort est une sanction nécessaire dans certains cas extrêmes. 3. Le risque d'erreur judiciaire, objection avancée par les opposants, est considérablement réduit par les avancées en ADN.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101689,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 473,
+      "prompt_tokens": 415,
+      "total_tokens": 888,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

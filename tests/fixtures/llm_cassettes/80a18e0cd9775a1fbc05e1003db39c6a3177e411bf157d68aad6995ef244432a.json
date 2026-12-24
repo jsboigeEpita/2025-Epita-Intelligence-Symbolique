@@ -1,0 +1,36 @@
+{
+  "key": "80a18e0cd9775a1fbc05e1003db39c6a3177e411bf157d68aad6995ef244432a",
+  "value": {
+    "id": "msg_011CiLERm6eStHdy7e8TVL1Y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (l'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement) est répété en substance dans la phrase finale « Enfin, le recours à l'argument « pensez à vos enfants » constitue un appel à l'émotion qui détourne le débat des questions techniques de financement ». Cette phrase n'apporte aucun élément nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100772,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 374,
+      "prompt_tokens": 693,
+      "total_tokens": 1067,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

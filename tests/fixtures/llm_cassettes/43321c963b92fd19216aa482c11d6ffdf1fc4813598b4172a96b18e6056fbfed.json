@@ -1,0 +1,36 @@
+{
+  "key": "43321c963b92fd19216aa482c11d6ffdf1fc4813598b4172a96b18e6056fbfed",
+  "value": {
+    "id": "msg_011CiLFVbUSA2JUrSo8YrZMQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réfutation démontre l'efficacité des vaccins (variole, polio), alors que la position adverse porte sur leur dangerosité, et le reproche d'ignorer la recherche clinique vise les personnes sans examiner les données de sécurité.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101611,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 494,
+      "prompt_tokens": 628,
+      "total_tokens": 1122,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

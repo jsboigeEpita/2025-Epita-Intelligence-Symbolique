@@ -1,0 +1,36 @@
+{
+  "key": "ea30042f0406278d6a90210df786258cff6ace82a9a81266c2ea4302d75b4c3e",
+  "value": {
+    "id": "msg_011CiLFbikeoWMHCPNP2Dyqw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\\n2. La peine de mort est irréversible, ce qui rend toute erreur judiciaire fatale (formulé comme une concession ; apparaît deux fois mais constitue un seul point).\\n3. Le coût des appels et des procédures est souvent supérieur à celui de l'emprisonnement à vie.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101693,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 371,
+      "prompt_tokens": 415,
+      "total_tokens": 786,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

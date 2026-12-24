@@ -1,0 +1,36 @@
+{
+  "key": "2dbfc59357ead38f230d48e2d450c915b3d644c81cdc5c1b9e738efbb435dfa8",
+  "value": {
+    "id": "msg_011CiLEq8vCvnWNFfADH4wHV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\n  \"formulas\": [\n    \"Unanimous(claim) => True(claim)\",\n    \"!Expert(you) => !Counts(you)\"\n  ]\n}\n```\n\nText 1 says the experts are unanimous, so the claim is true. The signature defines `claim` as the proposition that the experts are unanimous and hence true, so I encode the inference as `Unanimous(claim) => True(claim)`. Text 2 says that if you are not an expert, your opinion does not count, which gives `!Expert(you) => !Counts(you)`.",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101090,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 673,
+      "prompt_tokens": 464,
+      "total_tokens": 1137,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

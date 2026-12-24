@@ -1,0 +1,36 @@
+{
+  "key": "14640a3d7ecf33c1d519a0d3683be875c3517575607e3d5119d6988d9488d3a4",
+  "value": {
+    "id": "msg_011CiLErggSPeaHP3ncgProP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"L'unanimité des experts ne garantit pas la vérité de ce sur quoi ils s'accordent, car le consensus peut être erroné ; la conclusion « c'est vrai » n'est donc pas inférée des prémisses, et l'argument 2 (l'avis des non-experts ne compte pas) ne comble pas ce manque.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101110,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 363,
+      "prompt_tokens": 515,
+      "total_tokens": 878,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "8c4510827c27b4aa66ab64ad52fc09df2704f0aca798aacecf770ecde07647a7",
+  "value": {
+    "id": "msg_011CiLEMs7Bqfm62oXn9EKTq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le contexte explique le sens des deux termes : « sophisme naturaliste » désigne l'affirmation que travailler plus longtemps serait « dans l'ordre des choses », et « homme de paille » désigne la déformation de la position adverse (personne n'a proposé de supprimer les retraites).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100719,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 369,
+      "prompt_tokens": 697,
+      "total_tokens": 1066,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

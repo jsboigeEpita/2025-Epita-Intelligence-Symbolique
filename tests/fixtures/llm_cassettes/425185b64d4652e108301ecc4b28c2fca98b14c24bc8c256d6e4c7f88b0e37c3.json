@@ -1,0 +1,36 @@
+{
+  "key": "425185b64d4652e108301ecc4b28c2fca98b14c24bc8c256d6e4c7f88b0e37c3",
+  "value": {
+    "id": "msg_011CiLFWEUAFvUT9YJHTU4hJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Les preuves d'efficacité (éradication de la variole, recul de la polio) ne démontrent pas l'innocuité : un vaccin peut être très efficace tout en présentant des effets indésirables, et l'argument de l'ignorance des adversaires remplace l'examen des risques par une disqualification de ceux qui les soulèvent.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101620,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 492,
+      "prompt_tokens": 747,
+      "total_tokens": 1239,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "dd908c58c82bb851efb45f0dadb53bb657bee590fa07285f3293c462c5bf0654",
+  "value": {
+    "id": "msg_011CiLFgWqBxNnUa8ZV8fYsk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. La transition énergétique est nécessaire. 2. La transition énergétique est économiquement avantageuse à long terme. 3. Ceux qui minimisent la crise climatique utilisent des données sélectives pour soutenir leur position.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101758,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 254,
+      "prompt_tokens": 385,
+      "total_tokens": 639,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "009c217ecb4b5417fa64f6b96ca34b91e1a0f74692be267798d644414303965c",
+  "value": {
+    "id": "msg_011CiLFfheHkoq3NJ4xcpyxn",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle.\", \"conclusion\": \"Le changement climatique est une réalité scientifique incontestable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101748,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 470,
+      "prompt_tokens": 435,
+      "total_tokens": 905,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

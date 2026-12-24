@@ -1,0 +1,36 @@
+{
+  "key": "2b6a8f5be777b12065087756a38ac16bdebbf367af3880fd4269b9458438fc74",
+  "value": {
+    "id": "msg_011CiLFVdG5wWqiELZZepYvd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"les produits pharmaceutiques cachent les effets secondaires\", \"main_thesis\": \"L'idée que les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement, et les vaccins ne sont pas dangereux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101611,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 372,
+      "prompt_tokens": 547,
+      "total_tokens": 919,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

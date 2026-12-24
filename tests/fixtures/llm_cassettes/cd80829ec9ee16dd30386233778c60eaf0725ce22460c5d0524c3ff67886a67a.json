@@ -1,0 +1,36 @@
+{
+  "key": "cd80829ec9ee16dd30386233778c60eaf0725ce22460c5d0524c3ff67886a67a",
+  "value": {
+    "id": "msg_011CiLENiPr8wbpzLoJ7AJ7f",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que tous les pays européens aient déjà réformé leurs retraites ne démontre pas que la réforme est nécessaire en France, car cela relève d'un argument d'autorité ou de conformité sans prendre en compte les différences structurelles entre les systèmes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100730,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 281,
+      "prompt_tokens": 635,
+      "total_tokens": 916,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

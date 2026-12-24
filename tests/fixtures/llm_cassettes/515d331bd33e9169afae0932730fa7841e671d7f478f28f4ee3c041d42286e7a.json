@@ -1,0 +1,36 @@
+{
+  "key": "515d331bd33e9169afae0932730fa7841e671d7f478f28f4ee3c041d42286e7a",
+  "value": {
+    "id": "msg_011CiLEwFncfh9KFn27fohT4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux points distincts : (1) option B, 2000 € entièrement consacrés à du matériel pédagogique et des échiquiers neufs ; (2) option C, format hybride partagé entre 1000 € pour un tournoi réduit et 1000 € pour du matériel. Redondance localisée : l'achat de matériel apparaît dans les deux options, mais comme élément partagé qui sert à différencier les alternatives (budget total et présence d'un tournoi), sans reprise de l'argument. Le verdict 'redondance_sémantique' n'est donc que partiellement soutenu : le recouvrement est réel mais limité à un seul élément.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101174,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 748,
+      "prompt_tokens": 427,
+      "total_tokens": 1175,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

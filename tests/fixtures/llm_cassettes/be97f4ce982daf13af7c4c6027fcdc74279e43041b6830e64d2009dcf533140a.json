@@ -1,0 +1,36 @@
+{
+  "key": "be97f4ce982daf13af7c4c6027fcdc74279e43041b6830e64d2009dcf533140a",
+  "value": {
+    "id": "msg_011CiLFVmzT84PsjC5tXA7qv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": false, \"engagement_verdict\": \"homme_de_paille\", \"reasoning\": \"La réfutation remplace la thèse générale (les produits pharmaceutiques cachent leurs effets secondaires) par une version restreinte (« les vaccins sont dangereux »), sans traiter l'affirmation de dissimulation, et l'argument sur l'immunité collective est hors-sujet.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101614,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 496,
+      "prompt_tokens": 608,
+      "total_tokens": 1104,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

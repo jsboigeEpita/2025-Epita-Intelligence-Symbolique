@@ -1,0 +1,36 @@
+{
+  "key": "f1205363a11297ee0ccd6daf6d66eceb6bdcc593029289bdf84b3d5df7f0c0d6",
+  "value": {
+    "id": "msg_011CiLFfrvto8BaH5Xdg73nL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La mesure d'un réchauffement de 1,1 °C constitue une preuve empirique directe qui soutient l'existence d'un changement climatique, bien que le qualificatif « incontestable » excède ce qu'une seule observation peut établir à elle seule.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 932,
+      "prompt_tokens": 611,
+      "total_tokens": 1543,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

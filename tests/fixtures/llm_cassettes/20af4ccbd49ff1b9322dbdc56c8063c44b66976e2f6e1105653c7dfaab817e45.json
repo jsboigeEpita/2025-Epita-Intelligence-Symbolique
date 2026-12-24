@@ -1,0 +1,36 @@
+{
+  "key": "20af4ccbd49ff1b9322dbdc56c8063c44b66976e2f6e1105653c7dfaab817e45",
+  "value": {
+    "id": "msg_011CiLERf9DbzyMSxBUNG3fZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. L'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement. 2. L'opposition attaque un homme de paille : personne n'a proposé de supprimer les retraites, seulement de les réformer différemment.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100770,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 283,
+      "prompt_tokens": 429,
+      "total_tokens": 712,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

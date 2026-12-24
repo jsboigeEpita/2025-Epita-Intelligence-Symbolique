@@ -1,0 +1,36 @@
+{
+  "key": "dce9066eba61202e430ef71d00357c8a52e1b56ece17b90c64dac32496d78b44",
+  "value": {
+    "id": "msg_011CiLEMwZq2ia8ModZmP5p3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : jargon technique non défini. « sophisme naturaliste » est un terme spécialisé de philosophie morale, sans explication accessible dans le texte, de sorte que le lecteur doit déjà connaître la notion pour le comprendre. Verdict d'opacité : résolvable_contexte. L'obstacle est résolvable par le contexte, et le sens global reste accessible, d'où une clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100719,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 310,
+      "prompt_tokens": 420,
+      "total_tokens": 730,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

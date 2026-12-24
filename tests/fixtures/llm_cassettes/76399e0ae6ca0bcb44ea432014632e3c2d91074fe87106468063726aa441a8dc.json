@@ -1,0 +1,36 @@
+{
+  "key": "76399e0ae6ca0bcb44ea432014632e3c2d91074fe87106468063726aa441a8dc",
+  "value": {
+    "id": "msg_011CiLEY3ypcUBW2DNJppSwB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) constat factuel sur la luminosité (le soleil brille) et (2) évaluation générale du temps (il fait beau), présentée comme conclusion du premier. Le second point ajoute une appréciation qualitative et ne reprend pas le constat lumineux en substance. Aucune redondance notable n'est localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100857,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 459,
+      "prompt_tokens": 396,
+      "total_tokens": 855,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

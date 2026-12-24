@@ -1,0 +1,36 @@
+{
+  "key": "b0101fd8d88e085e138b95e229bfa1a10474d67af2747fe91ab7af09a87fd809",
+  "value": {
+    "id": "msg_011CiLFgFTDrZYuW69HpbHhH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « Le climat a toujours changé » (objection des sceptiques selon laquelle le réchauffement actuel ne se distingue pas des variations climatiques passées). Verdict d'engagement : engagement_réel, la réfutation s'attaque directement à cette thèse adverse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101755,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 304,
+      "prompt_tokens": 422,
+      "total_tokens": 726,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

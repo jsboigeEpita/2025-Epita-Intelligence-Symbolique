@@ -1,0 +1,36 @@
+{
+  "key": "5013117bf25754828427123c37095ae27754c7c9072c27cc425703fd33436e6d",
+  "value": {
+    "id": "msg_011CiLENa725mdwRtCZ5mG5o",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la projection de déficit de 2,3 % du PIB d'ici 2030 repose sur une hypothèse de croissance optimiste de 1,8 % par an, ce qui fragilise ces chiffres. Structure : l'argument principal reste centré sur l'hypothèse de croissance et sa fragilisation de la projection. Digression localisée : une phrase des syndicats critiquant un sophisme naturaliste dans le débat sur les retraites, hors sujet par rapport à la projection de déficit. Cette digression est unique et ponctuelle, sans dilution notable de l'argument.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100728,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 407,
+      "prompt_tokens": 492,
+      "total_tokens": 899,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

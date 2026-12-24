@@ -4,10 +4,12 @@
     {
       "role": "assistant",
       "content": "Bonjour ! Oui, je suis là. Comment puis-je vous aider aujourd'hui ?",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3oaJ2W5DhgcrE4ypL6G",
-        "created": 1797351045,
+        "id": "msg_011CiLEVmXoYdnBowKhKgJfF",
+        "created": 1798100825,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 21,

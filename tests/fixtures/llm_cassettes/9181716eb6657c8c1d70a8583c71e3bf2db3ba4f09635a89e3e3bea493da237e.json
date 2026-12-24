@@ -1,0 +1,36 @@
+{
+  "key": "9181716eb6657c8c1d70a8583c71e3bf2db3ba4f09635a89e3e3bea493da237e",
+  "value": {
+    "id": "msg_011CiLEPtjyLAjomySv6V9bV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (le sophisme naturaliste lié à « l'ordre des choses ») est formulé deux fois dans l'argument complet : d'abord dans la citation, puis à nouveau dans la phrase « Les syndicats rétorquent que le gouvernement utilise un sophisme naturaliste en prétendant que travailler plus longtemps est « dans l'ordre des choses » ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100747,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 614,
+      "prompt_tokens": 805,
+      "total_tokens": 1419,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

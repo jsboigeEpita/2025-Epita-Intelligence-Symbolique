@@ -1,0 +1,36 @@
+{
+  "key": "36bc4dcd1e219c83bb67cde2118c393f020cd7549e43c531fcf472140d7c4e7f",
+  "value": {
+    "id": "msg_011CiLEQ7Vgi3zK6smQxXNxr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) le sophisme naturaliste (« dans l'ordre des choses » appliqué au travail prolongé) et (2) l'appel à la peur (effondrement annoncé à cinq ans sans action immédiate). Ces deux points portent sur des types d'erreurs différents et ne se recouvrent pas en substance. Le point 3 est tronqué (« La »), donc sa redondance éventuelle ne peut pas être vérifiée. Le verdict de l'étape 2 (redondance_sémantique) signale une répétition qui ne se voit pas dans le texte fourni. Le score 0.5 reflète cette incertitude : aucune reprise n'est démontrable dans les points 1 et 2, mais la répétition signalée et l'absence du point 3 empêchent de conclure à 1.0.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100751,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 725,
+      "prompt_tokens": 451,
+      "total_tokens": 1176,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

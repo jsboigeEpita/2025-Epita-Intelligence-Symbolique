@@ -1,0 +1,36 @@
+{
+  "key": "0d1e068b259885411ee678074353fef482d1ec8d5aa9a62c45c934f1e151b5f9",
+  "value": {
+    "id": "msg_011CiLEQZqD4YZWxUqYJoq13",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"L'opposition soutient que la réforme des retraites menace l'avenir des générations futures (« pensez à vos enfants »), position que le locuteur attribue à un débat mené par l'émotion plutôt que par les questions de financement.\", \"main_thesis\": \"L'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement, et l'accusation d'homme de paille portée par l'opposition est infondée, car personne n'a proposé de supprimer les retraites.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100759,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1087,
+      "prompt_tokens": 513,
+      "total_tokens": 1600,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

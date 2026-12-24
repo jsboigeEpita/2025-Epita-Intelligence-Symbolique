@@ -1,0 +1,36 @@
+{
+  "key": "0c351e250d6a2554a604783971b31ec7bf3653f96bc482a01af6b124b40ec0d6",
+  "value": {
+    "id": "msg_011CiLEQQ9nx7MKRHswiRSnH",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) argument d'autorité qui ignore les différences structurelles entre les systèmes de retraite ; (2) affirmation d'un effondrement dans cinq ans sans action immédiate, présentée comme un appel à la peur ; (3) point amorcé par « Selon… », tronqué dans l'entrée et donc non évaluable sur son fond. Aucune reprise en substance n'est relevée : les points 1 et 2 portent sur des registres différents (autorité et structure d'un côté, peur et temporalité de l'autre). Verdict de l'étape 2 : points_distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100754,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 631,
+      "prompt_tokens": 437,
+      "total_tokens": 1068,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

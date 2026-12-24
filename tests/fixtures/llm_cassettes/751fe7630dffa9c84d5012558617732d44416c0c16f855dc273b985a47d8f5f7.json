@@ -1,0 +1,36 @@
+{
+  "key": "751fe7630dffa9c84d5012558617732d44416c0c16f855dc273b985a47d8f5f7",
+  "value": {
+    "id": "msg_011CiLFg6rnwP9g9wz2iRk93",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"non_sequitur\", \"reasoning\": \"La réplique se contente de retourner l'accusation de données sélectives sans montrer que les données invoquées par l'adversaire sont effectivement sélectives, et l'unanimité des modèles ou l'avantage économique de la transition ne répondent pas à la question de la méthode utilisée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101756,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 891,
+      "prompt_tokens": 585,
+      "total_tokens": 1476,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

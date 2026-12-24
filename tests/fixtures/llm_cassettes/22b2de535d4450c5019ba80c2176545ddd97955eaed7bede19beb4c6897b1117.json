@@ -1,0 +1,36 @@
+{
+  "key": "22b2de535d4450c5019ba80c2176545ddd97955eaed7bede19beb4c6897b1117",
+  "value": {
+    "id": "msg_011CiLFgEBaMom29GVMktKew",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : la crise climatique est réelle et causée par les activités humaines, et ceux qui la minimisent s'appuient sur des données sélectives. Digression localisée : la proposition sur la transition énergétique comme économiquement avantageuse à long terme porte sur les solutions et leur coût, et s'écarte de la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101754,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 302,
+      "prompt_tokens": 460,
+      "total_tokens": 762,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

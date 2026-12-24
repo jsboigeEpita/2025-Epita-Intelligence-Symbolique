@@ -1,0 +1,36 @@
+{
+  "key": "2e1056c6536f469fca80f289154cbf0867534e643a0fb567e7c523049ed18afc",
+  "value": {
+    "id": "msg_011CiLFWRyTjMNYQHg5AmwKr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = 'La vaccination a éradiqué la variole et réduit considérablement la polio (les études scientifiques le montrent)' ; suivi d'une prémisse tronquée sur ceux qui affirment que les vaccins s'. Conclusion = 'La thèse selon laquelle les vaccins sont dangereux est fausse et doit être rejetée.' Verdict de structure : saut_logique. L'efficacité démontrée des vaccins (éradication de la variole, recul de la polio) ne établit pas leur innocuité, donc la conclusion ne découle pas des prémisses. Aucune inférence valide n'est démontrée, d'où le score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101622,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 538,
+      "prompt_tokens": 454,
+      "total_tokens": 992,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

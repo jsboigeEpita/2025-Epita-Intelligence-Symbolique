@@ -1,0 +1,36 @@
+{
+  "key": "80b4483da0fbb3fe4847751135a1ce03c72867cd27b23b09d4e2edf80e8e354a",
+  "value": {
+    "id": "msg_011CiLFXCQfjdSZSLLmd7z9W",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) la vaccination a éradiqué la variole et réduit fortement la polio, selon les études scientifiques ; (2) reproche adressé à ceux qui jugent les vaccins dangereux d'ignorer des décennies de recherche clinique. Redondance localisée : les deux points s'appuient sur le même fond (la preuve scientifique issue de la recherche clinique), ce qui crée un chevauchement sémantique partiel. Le point 2 est tronqué dans l'entrée, donc l'évaluation reste partielle. Le chevauchement semble clarifier le raisonnement (preuve d'efficacité puis réfutation de l'objection) plutôt que de marteler la même idée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101634,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 646,
+      "prompt_tokens": 437,
+      "total_tokens": 1083,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

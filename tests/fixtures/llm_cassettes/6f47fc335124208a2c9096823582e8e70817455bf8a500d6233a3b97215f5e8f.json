@@ -1,0 +1,36 @@
+{
+  "key": "6f47fc335124208a2c9096823582e8e70817455bf8a500d6233a3b97215f5e8f",
+  "value": {
+    "id": "msg_011CiLFgMQuUfFvhCAtC7FGd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"la crise serait exagérée ou moins grave qu'on ne le dit\", \"main_thesis\": \"La crise climatique est réelle et causée par les activités humaines, et la transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101756,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 337,
+      "prompt_tokens": 491,
+      "total_tokens": 828,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

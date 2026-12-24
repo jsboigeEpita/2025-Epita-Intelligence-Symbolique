@@ -1,0 +1,36 @@
+{
+  "key": "ecbf9663a7324dd804eb7578e14ffa50c90df8f275383539e72083a41ad50826",
+  "value": {
+    "id": "msg_011CiLFZtB8dckaqEGxGdzhx",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Anaphore non résolvable : le pronom « Elle » (« Elle sert de dissuasion… ») n'a pas d'antécédent clair dans le texte. Aucun référent féminin identifiable n'est donné (la peine visée n'est jamais nommée), et le sujet le plus proche, « Le risque d'erreur judiciaire », est masculin et ne peut pas être repris par « Elle » sans ambiguïté.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101670,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 588,
+      "prompt_tokens": 509,
+      "total_tokens": 1097,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

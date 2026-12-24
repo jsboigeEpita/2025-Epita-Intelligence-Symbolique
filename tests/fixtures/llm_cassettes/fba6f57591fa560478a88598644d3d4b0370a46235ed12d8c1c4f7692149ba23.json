@@ -1,0 +1,36 @@
+{
+  "key": "fba6f57591fa560478a88598644d3d4b0370a46235ed12d8c1c4f7692149ba23",
+  "value": {
+    "id": "msg_011CiLFgcFsWe4rx77YLFDUv",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « La transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme » (points 1 et 2) est répétée à l'identique en introduction et en conclusion de l'argument, sans apport nouveau entre les deux occurrences.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101762,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 766,
+      "prompt_tokens": 638,
+      "total_tokens": 1404,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

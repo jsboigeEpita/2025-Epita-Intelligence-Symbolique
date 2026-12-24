@@ -1,0 +1,36 @@
+{
+  "key": "19bde12cf252ab822ac616f2a029fa2e061d532a235d62c08f57c926e00c89a2",
+  "value": {
+    "id": "msg_011CiLEPhYH5d1JeGbrYSsh6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le Premier ministre justifie la réforme des retraites par le fait que tous les pays européens l'ont déjà faite, soit un argument d'autorité fondé sur les réformes d'autres pays ; (2) cet argument ignore les différences structurelles entre ces pays et la France. Le second point est une critique du premier, avec une idée nouvelle (les différences structurelles), sans reprise en substance. Aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100744,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 382,
+      "prompt_tokens": 434,
+      "total_tokens": 816,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

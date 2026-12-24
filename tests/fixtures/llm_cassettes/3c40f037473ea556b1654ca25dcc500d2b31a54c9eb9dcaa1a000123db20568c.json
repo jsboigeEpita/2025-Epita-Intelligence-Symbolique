@@ -1,0 +1,36 @@
+{
+  "key": "3c40f037473ea556b1654ca25dcc500d2b31a54c9eb9dcaa1a000123db20568c",
+  "value": {
+    "id": "msg_011CiLF3KVn4anCKpVANyJ2P",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le fonds actuel de livres vieillit.\\n2. Les plus jeunes lecteurs sont les plus nombreux.\\n3. Il faut donc élargir le fonds de livres jeunesse et orienter la subvention vers ce fonds (Option A).\\n4. Il faut créer un espace numérique avec des ordinateurs en libre accès pour réduire la fracture numérique du quartier (Option B).\\n5. Trois usages sont en concurrence pour la subvention.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101255,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 640,
+      "prompt_tokens": 471,
+      "total_tokens": 1111,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

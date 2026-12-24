@@ -1,0 +1,36 @@
+{
+  "key": "ce904de431f138ed2d5ac73259a108c25781438de3338d190253216695081c55",
+  "value": {
+    "id": "msg_011CiLER5a85xxnns3MPGRN8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Personne n'a proposé de supprimer les retraites, seulement de les réformer différemment.\", \"conclusion\": \"Le gouvernement combat une position que personne ne tient (un homme de paille).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100765,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 899,
+      "prompt_tokens": 591,
+      "total_tokens": 1490,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

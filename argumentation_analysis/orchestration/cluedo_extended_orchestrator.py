@@ -9,6 +9,7 @@ incluant la sélection cyclique, la terminaison Oracle, et l'intégration avec C
 import asyncio
 import logging
 import warnings
+from dataclasses import replace
 from inspect import isawaitable
 from typing import TYPE_CHECKING, List, Dict, Any, Optional
 from datetime import datetime
@@ -89,7 +90,8 @@ from ..orchestration.plugins.enquete_state_manager_plugin import (
 )
 from ..orchestration.group_chat import GroupChatOrchestration
 from ..agents.core.oracle.moriarty_interrogator_agent import MoriartyInterrogatorAgent
-from ..agents.core.oracle.cluedo_dataset import CluedoDataset
+from ..agents.core.oracle.cluedo_dataset import CluedoDataset, RevelationRecord
+from ..agents.core.oracle.dataset_access_manager import CluedoDatasetManager
 from argumentation_analysis.config.settings import AppSettings
 
 if TYPE_CHECKING:
@@ -235,16 +237,7 @@ class CluedoExtendedOrchestrator:
         # self.kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, oracle_logging_filter)
         # Note: add_filter API n'est pas disponible dans semantic-kernel 0.9.6b1
 
-        # Préparation des constantes pour Watson
-        all_constants = [
-            name.replace(" ", "")
-            for category in elements_jeu.values()
-            for name in category
-        ]
-
         # Création du DatasetManager pour Moriarty
-        from ..agents.core.oracle.dataset_access_manager import CluedoDatasetManager
-
         dataset_manager = CluedoDatasetManager(self.oracle_state.cluedo_dataset)
 
         # Création des agents
@@ -258,6 +251,15 @@ class CluedoExtendedOrchestrator:
             dataset_manager=dataset_manager,
             game_strategy=self.oracle_strategy,
             agent_name="Moriarty",
+        )
+        assert self.sherlock_agent is not None and self.watson_agent is not None
+        self._grant_oracle_access(
+            dataset_manager,
+            {
+                "SherlockEnqueteAgent": self.sherlock_agent.name,
+                "WatsonLogicAssistant": self.watson_agent.name,
+                "MoriartyInterrogator": self.moriarty_agent.name,
+            },
         )
 
         # Configuration des stratégies
@@ -297,6 +299,22 @@ class CluedoExtendedOrchestrator:
         self._logger.info(f"Cartes Moriarty: {self.oracle_state.get_moriarty_cards()}")
 
         return self.oracle_state
+
+    def _grant_oracle_access(
+        self, dataset_manager: CluedoDatasetManager, names_by_role: Dict[str, str]
+    ) -> None:
+        """Register each agent's permission rule under the name it queries with.
+
+        #4155: the default rules are keyed by role (class) names, while the
+        oracle receives the agents' display names, so it refused all of them.
+        """
+        for role, name in names_by_role.items():
+            rule = dataset_manager.permission_manager.get_permission_rule(role)
+            if rule is None:
+                raise ValueError(f"Aucune règle de permission pour le rôle {role}")
+            dataset_manager.add_permission_rule(
+                replace(rule, agent_name=name, conditions=dict(rule.conditions))
+            )
 
     async def execute_workflow(
         self,
@@ -429,7 +447,11 @@ class CluedoExtendedOrchestrator:
                             self.oracle_state.add_conversation_message(
                                 agent_name="Moriarty",
                                 content=str(oracle_message.content),
-                                message_type="revelation",
+                                message_type=(
+                                    "revelation"
+                                    if oracle_response["type"] == "oracle_revelation"
+                                    else "message"
+                                ),
                             )
 
         except Exception as e:
@@ -893,6 +915,24 @@ class CluedoExtendedOrchestrator:
 
         return None
 
+    def _record_revealed_cards(self, cards: List[str], shown_to: str) -> None:
+        """Count in the game state the cards the forced reveal has just shown."""
+        state = self.oracle_state
+        if state is None:
+            return
+        shown = {entry["card_revealed"] for entry in state.recent_revelations}
+        for card in cards:
+            if card not in shown:
+                state.add_revelation(
+                    RevelationRecord(
+                        card_revealed=card,
+                        revelation_type="owned_card",
+                        message=f"Réfutation de la suggestion de {shown_to}",
+                        revealed_to=shown_to,
+                    ),
+                    "Moriarty",
+                )
+
     async def _force_moriarty_oracle_revelation(
         self, suggestion: Dict[str, str], suggesting_agent: str
     ) -> Optional[Dict[str, Any]]:
@@ -912,21 +952,28 @@ class CluedoExtendedOrchestrator:
             )
 
             # Appel direct à Moriarty pour validation Oracle
-            oracle_result = self.moriarty_agent.validate_suggestion_cluedo(
+            oracle_result = await self.moriarty_agent.validate_suggestion_cluedo(
                 suspect=suggestion.get("suspect", ""),
                 arme=suggestion.get("arme", ""),
                 lieu=suggestion.get("lieu", ""),
                 suggesting_agent=suggesting_agent,
             )
 
+            # #4155: a refused query says nothing about the suggestion.
+            if not oracle_result.authorized:
+                return {
+                    "content": oracle_result.message,
+                    "type": "oracle_refused",
+                    "revealed_cards": [],
+                    "can_refute": False,
+                    "suggestion": suggestion,
+                }
+
             # Construction de la réponse théâtrale selon le résultat
-            if (
-                oracle_result.authorized
-                and oracle_result.data
-                and oracle_result.data.can_refute
-            ):
+            if oracle_result.data and oracle_result.data.can_refute:
                 # Moriarty peut réfuter - révèle ses cartes
                 revealed_cards = oracle_result.revealed_information or []
+                self._record_revealed_cards(revealed_cards, suggesting_agent)
 
                 moriarty_responses = [
                     f"*sourire énigmatique* Ah, {suggesting_agent}... Je possède {', '.join(revealed_cards)} ! Votre théorie s'effondre.",

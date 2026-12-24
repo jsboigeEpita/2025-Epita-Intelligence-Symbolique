@@ -1,0 +1,36 @@
+{
+  "key": "03c84c1f9c02cfa932a37f2c37ffd4863bb9d532506389cfc82a8f33c7e53232",
+  "value": {
+    "id": "msg_011CiLFVJun8xtQ1T3etUpib",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, ce qui renforce l'argument en faveur de la vaccination. Digression localisée : une seule phrase réfute l'argument anti-vaccin selon lequel les produits pharmaceutiques cachent les effets secondaires. Elle s'écarte de la thèse sans en modifier l'orientation, et l'ensemble de l'argumentation reste centré sur la protection collective.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101606,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 369,
+      "prompt_tokens": 482,
+      "total_tokens": 851,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

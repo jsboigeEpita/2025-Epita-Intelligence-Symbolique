@@ -1,0 +1,36 @@
+{
+  "key": "d6d0ca8339d8b51e3a179fbcb5accae760a7ef791381890e6830c98fc7e7fb0d",
+  "value": {
+    "id": "msg_011CiLFgo9xbuXUmkafTjos1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses = (1) les mesures de température globale montrent une hausse de 1,1 °C depuis l'ère préindustrielle ; (2) le changement actuel a une vitesse sans précédent. Conclusion = le changement climatique actuel ne peut pas être ramené à une variation naturelle ordinaire et relève d'une cause nouvelle. Verdict de structure : progression_logique. La structure prémisses→conclusion est présente, avec une inférence réelle : la vitesse inhabituelle écarte l'explication par une variation naturelle ordinaire. L'inférence reste imparfaite : la conclusion « cause nouvelle » va au-delà de ce que les prémisses établissent, qui ne spécifient pas la nature de cette cause.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101763,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 683,
+      "prompt_tokens": 466,
+      "total_tokens": 1149,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

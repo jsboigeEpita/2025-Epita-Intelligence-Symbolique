@@ -1,0 +1,36 @@
+{
+  "key": "51a77dac8e1a5198d468a8b529b4d2bc73d033c19179b42359b09a0231e7132f",
+  "value": {
+    "id": "msg_011CiLEN5hUcc74L8vWjBt8H",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : « la réforme des retraites est nécessaire ». Digression localisée : l'argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100721,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 291,
+      "prompt_tokens": 395,
+      "total_tokens": 686,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

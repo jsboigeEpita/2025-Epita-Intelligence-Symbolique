@@ -1,0 +1,36 @@
+{
+  "key": "3b58739ac9f4c503590f6e50a06fc788b7210611f5a6c02631e06f4a97c92240",
+  "value": {
+    "id": "msg_011CiLERtbr2vshXPkPYxRPV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Personne ne propose de supprimer les retraites ; le débat porte seulement sur une autre manière de les réformer, et le gouvernement combat un homme de paille (position répétée dans le texte, comptée une seule fois). 2. Les projections du ministre des finances (déficit de 2,3 % du PIB d'ici 2030) reposent sur des hypothèses de croissance optimistes de 1,8 % par an, donc peu fiables. 3. L'argument « pensez à vos enfants » est un appel à l'émotion qui détourne le débat des questions techniques de financement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100774,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 532,
+      "prompt_tokens": 518,
+      "total_tokens": 1050,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

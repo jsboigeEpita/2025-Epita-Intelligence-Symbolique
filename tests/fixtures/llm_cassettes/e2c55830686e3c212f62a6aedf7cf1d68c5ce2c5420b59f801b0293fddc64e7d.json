@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n[\n  {\"fallacy_name\": \"Ad hominem (attaque de la motivation)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.7, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n  {\"fallacy_name\": \"Généralisation hâtive\", \"root_category\": \"Insuffisance\", \"confidence\": 0.4, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n  {\"fallacy_name\": \"Langage chargé (connotation émotionnelle de « méprisent »)\", \"root_category\": \"Influence\", \"confidence\": 0.3, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"}\n]\n```",
+      "content": "[\n{\"fallacy_name\": \"Ad hominem (attribution de motifs)\", \"root_category\": \"Influence\", \"confidence\": 0.8, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n{\"fallacy_name\": \"Généralisation hâtive\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.6, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n{\"fallacy_name\": \"Langage chargé (loaded language)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.6, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n{\"fallacy_name\": \"Appel aux émotions\", \"root_category\": \"Influence\", \"confidence\": 0.45, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n{\"fallacy_name\": \"Faux dilemme (implication fausse)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.35, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"},\n{\"fallacy_name\": \"Notion vague ou équivoque (« bien commun »)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.3, \"quote\": \"Les partisans d'une fermeture nocturne méprisent le bien commun.\"}\n]",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3okYsW16dGvm4Q8phaY",
-        "created": 1797351189,
+        "id": "msg_011CiLEsd1TMQaBLfT1LuZZ1",
+        "created": 1798101126,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 418,
           "prompt_tokens_details": null,
-          "completion_tokens": 1152,
+          "completion_tokens": 1261,
           "completion_tokens_details": null
         }
       }

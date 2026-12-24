@@ -1,0 +1,36 @@
+{
+  "key": "245e5cd1a28d2229516f71991a66b6cc234c0ece308d40fcee4ffead1364c6b1",
+  "value": {
+    "id": "msg_011CiLFh4oJGVe3jJ9S47btS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Les sceptiques ne tiennent pas compte de la vitesse inédite du réchauffement actuel.\\n2. Cette omission affaiblit leur objection selon laquelle le climat a toujours changé.\\n3. Les mesures de température globale montrent une hausse de 1,1 °C depuis l'ère préindustrielle.\\n4. Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101768,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 723,
+      "prompt_tokens": 446,
+      "total_tokens": 1169,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "f218542c7891ba36fed97a35d2ad0f9c4825d5abd94b993756b99eb04aa99c20",
+  "value": {
+    "id": "msg_011CiLFbJ7poX5GVjhp2gjZ9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) la peine de mort est une sanction nécessaire dans certains cas extrêmes ; (2) elle sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse. Le premier énonce une nécessité, le second un effet dissuasif. Aucune reprise en substance n'est relevée, d'où le verdict points_distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101688,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 323,
+      "prompt_tokens": 409,
+      "total_tokens": 732,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
