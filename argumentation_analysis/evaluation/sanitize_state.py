@@ -679,6 +679,8 @@ _STRUCT_LIST_SCRUB = {
     # ``dropped`` (ints) and the closed-vocabulary ``status``/``reason`` ride
     # through untouched.
     "coverage_review": ("items",),
+    # #4138 — each item is a passage of the document and what is said of it.
+    "read_first": ("items",),
     # #3748 — the blind-spot check's things carry a persona's wording AND the
     # document's own words for a thing found. Same verdict: the count crosses,
     # no wording does; ``status`` is a closed vocabulary per persona.

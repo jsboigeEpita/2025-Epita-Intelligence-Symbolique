@@ -40,6 +40,9 @@ class RestitutionActs:
         act3_conclusion: Acte III markdown — gated verdict + appréciations +
             que-faire. Must satisfy the G1–G4 non-triviality gates (#1008 §3)
             before rendering real claims.
+        read_first: the passages a reader is warned about before the acts
+            (#4138), numbered lines under one sentence. Empty when the pass did
+            not run or named nothing: the report then opens on Act I.
         source_id: Opaque corpus identifier (e.g. ``doc_A``). Privacy HARD —
             never a speaker name, title or date. Emitted in the report header.
         degraded: Mapping ``{act_key -> reason}`` for acts whose generator ran
@@ -57,6 +60,7 @@ class RestitutionActs:
     act3_conclusion: str = ""
     source_id: str = ""
     degraded: Dict[str, str] = field(default_factory=dict)
+    read_first: str = ""
 
     # --- accessors -----------------------------------------------------------
 

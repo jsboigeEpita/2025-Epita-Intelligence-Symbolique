@@ -242,6 +242,24 @@ def _resolve_speaker_party_check(context: Optional[Dict[str, Any]]) -> str:
     return check_from_env()
 
 
+def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run opens its report on the passages to be wary of (#4138).
+
+    Same convention: ``context["read_first"]`` wins, otherwise the environment
+    is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        parse_read_first_value,
+        read_first_from_env,
+    )
+
+    if context:
+        raw = context.get("read_first")
+        if raw is not None:
+            return parse_read_first_value(str(raw))
+    return read_first_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -714,6 +732,15 @@ async def run_unified_analysis(
     opening_check = opening_check_state_value(_resolve_opening_check(context))
     if state is not None:
         state.opening_check_armed = opening_check
+
+    # #4138 — the pass on what to read first, same convention.
+    from argumentation_analysis.agents.core.reading.read_first import (
+        read_first_state_value,
+    )
+
+    read_first = read_first_state_value(_resolve_read_first(context))
+    if state is not None:
+        state.read_first_armed = read_first
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

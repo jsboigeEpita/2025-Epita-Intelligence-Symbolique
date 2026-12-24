@@ -835,6 +835,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3367 — same family: the letter retry repairs the prose, the reader
         # receives the retained draft and needs no note about it.
         "act2_designation_letter_retry",
+        # #4082 — same family: a letter left in the prose was replaced by the
+        # first words of its passage (counts only, never a quote).
+        "act2_designation_letter_named",
+        "act3_designation_letter_named",
         # #3560 — the render-contract count line is appended by the producer;
         # the count reaches the reader IN the act (the count is the contract),
         # and the motif that says the pipeline added it is archived here.
