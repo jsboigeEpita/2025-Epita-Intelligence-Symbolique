@@ -2605,6 +2605,28 @@ def _delp_criterion_qualifier(state: Any) -> str:
     return f"{qualifier}{amplitude}"
 
 
+def _fol_verdict_reader_sentence(state: Any, unit_id: str, verdict: str) -> str:
+    """What the act says of one decided unit (#3545).
+
+    The statement names the unit by its pipeline id, which the reader gate
+    refuses, so the act never carried the verdict. Here the passage is named
+    in the document's own words. No usable quote: ``""``.
+    """
+
+    def sentence(anchor: str) -> str:
+        return (
+            f"À propos du passage qui dit {in_guillemets(anchor)}, la déduction "
+            f"du premier ordre a tranché : {verdict}."
+        )
+
+    anchor = verbatim_anchor(
+        _unit_text(state, {}, unit_id),
+        str(getattr(state, "raw_text", "") or ""),
+        admit=lambda printed: reads_clean(sentence(printed)),
+    )
+    return sentence(anchor) if anchor else ""
+
+
 def _fol_entailment_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the entailment VERDICTS — what FOL concluded per marked unit (#3545).
 
@@ -2630,6 +2652,7 @@ def _fol_entailment_finding(state: Any) -> Optional[StructuredArgFinding]:
     verdict. Cap mirrors the DeLP channel: first names, then the count.
     """
     named: List[Tuple[str, str]] = []
+    reader_parts: List[str] = []
     total_decided = 0
     for entry in getattr(state, "fol_analysis_results", None) or []:
         if not isinstance(entry, dict):
@@ -2650,6 +2673,12 @@ def _fol_entailment_finding(state: Any) -> Optional[StructuredArgFinding]:
                 ids = [u for u in unit_ids if isinstance(u, str) and u.strip()]
                 if ids:
                     unit = _truncate(ids[0].strip(), _FORMALISM_NODE_CAP)
+                    if len(named) < _FOL_INFERENCE_CAP:
+                        reader_parts.append(
+                            _fol_verdict_reader_sentence(
+                                state, ids[0].strip(), sentence
+                            )
+                        )
             named.append((unit, sentence))
     if not named:
         return None
@@ -2666,6 +2695,8 @@ def _fol_entailment_finding(state: Any) -> Optional[StructuredArgFinding]:
         statement="la déduction du premier ordre a tranché : "
         + " ; ".join(parts)
         + over,
+        # No passage could be quoted: the statement is read as it stands.
+        reader_statement=" ".join(part for part in reader_parts if part) or None,
     )
 
 
