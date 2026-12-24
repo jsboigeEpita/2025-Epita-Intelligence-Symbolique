@@ -5373,6 +5373,15 @@ async def _invoke_camembert_fallacy(
             # (wide-net head, descent prompts, one-shot) record into the
             # #1737 table so the acts can say them.
             reading_state=reading_state_from_context(context),
+            # #4040 (item 282) — the tier pins its OWN sampling. Measured on
+            # the ten recorded documents of c28a: with the route's default
+            # sampling, two identical draws of the same document agreed on
+            # 46 of 100 labels; at ``temperature=0`` they agree on 72 of 100
+            # (82 of 100 counting the family). The rule of queue #3533 item
+            # 282 keeps a setting at 85 of 100, so this one is NOT adopted —
+            # the branch keeps it switched on for the arbitration. The other
+            # callers keep the endpoint's defaults.
+            sampling_params={"temperature": 0.0},
         )
 
         # RA-4 #1049 item 3: inject strategic directives into LLM prompt
@@ -5389,6 +5398,15 @@ async def _invoke_camembert_fallacy(
                 plugin.run_guided_analysis(
                     argument_text=_effective_text_cam,
                     use_one_shot=_regime != "funnel",
+                    # #4040 (item 282) — the document may answer « none »: a
+                    # chunk states propositions, but commits none of the
+                    # taxonomy's moves. Measured on the ten recorded
+                    # documents of c28a, the tier named a fallacy on EVERY
+                    # chunk. The setting is NOT adopted: the abstention
+                    # removed 29 findings and 19 of them were right to stay,
+                    # where the rule allows 2 of 20 — the branch keeps it
+                    # switched on for the arbitration.
+                    allow_no_fallacy=True,
                 ),
                 timeout=_limit_s,
             )

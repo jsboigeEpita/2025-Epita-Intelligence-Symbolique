@@ -41,10 +41,12 @@ from semantic_kernel.contents import (
 
 from argumentation_analysis.agents.utils.taxonomy_navigator import TaxonomyNavigator
 from argumentation_analysis.core.fallacy_attribution import (  # #3390
+    FALLACY_TEST_NONE,  # #4040 (item 282)
     MOVE_AUTHORS,
     PROPOSITION_TEST_NONE,  # #3784
     REGISTER_TEST_PROPORTIONATE,
     document_statement_matches,  # #3956
+    fallacy_test_of,  # #4040 (item 282)
     is_document_guarded_family,  # #3416
     move_author_definitions_fr,  # #3747
     move_author_on_editorial_frame,  # #3741
@@ -142,6 +144,53 @@ def proposition_test_fragments() -> Tuple[str, str]:
     return (PROPOSITION_ABSTENTION_PROMPT, PROPOSITION_TEST_JSON_KEY)
 
 
+#: #4040 (item 282) — the FALLACY-level abstention the document one-shot may
+#: be offered. #3584's abstention asks the OTHER question — does the passage
+#: hold a proposition AT ALL? — and a document chunk always states
+#: propositions, so that question never fires on a document: measured on the
+#: ten recorded documents of c28a, the neural tier named a fallacy on every
+#: chunk, and two identical draws agreed on 46 of 100 labels (#4040 item 273).
+#: This one asks the question the document can answer: the passage states
+#: propositions, but commits none of the taxonomy's moves.
+#:
+#: Like #3784's, it is a STATED FIELD of the reply and its answer is a
+#: VERDICT about the text, read before the free label: a reply that says
+#: "committed" is read as before, and one that says "none" files no detection.
+#:
+#: **MEASURED, AND NOT ADOPTED.** On the ten recorded documents of c28a, with
+#: ``temperature=0`` on the wire, the abstention removed 29 findings; read by
+#: hand (all 16 passages that carry them), 19 of the 29 were RIGHT TO STAY —
+#: the rule of queue #3533 item 282 allows 2 of 20. It also moved the labels
+#: of the chunks it kept: two identical abstention draws agreed on 68 of 100
+#: labels, and 43 of 100 between an abstention draw and its own control. The
+#: setting is therefore NOT adopted; this branch keeps it, switched on, so
+#: the coordinator can arbitrate on the measured configuration (the measure
+#: itself lives in ``scripts/panel/neural_tier_stability_4040.py``). Unset,
+#: the document prompt stays byte-identical to the one before #4040.
+FALLACY_ABSTENTION_PROMPT = (
+    "If the passage commits no fallacy of the taxonomy - it states "
+    "propositions, but none of them commits an appeal, a disproportion or "
+    "a move the taxonomy names - answer "
+    '{"fallacy_test": "none", "fallacy_name": "none", "taxonomy_pk": "", '
+    '"explanation": "why the passage commits no fallacy", '
+    '"confidence": 0.0}. Such an answer records NO fallacy. Whenever the '
+    'passage does commit a fallacy, the same field reads "committed".\n'
+)
+
+#: #4040 (item 282) — the key the template gains when the fallacy abstention
+#: is offered; "" leaves the template byte-identical when it is not.
+FALLACY_TEST_JSON_KEY = ', "fallacy_test": "committed|none"'
+
+
+def fallacy_test_fragments() -> Tuple[str, str]:
+    """The two fragments the FALLACY abstention flag inserts, in prompt order.
+
+    Same shape as :func:`proposition_test_fragments` and for the same
+    witness: the flag must add these two strings and nothing else.
+    """
+    return (FALLACY_ABSTENTION_PROMPT, FALLACY_TEST_JSON_KEY)
+
+
 def no_proposition_outcome(reason: Any) -> Dict[str, Any]:
     """The abstention envelope (#3584), built once for its two readings.
 
@@ -164,6 +213,30 @@ def no_proposition_outcome(reason: Any) -> Dict[str, Any]:
                 "fallacies": [],
                 "exploration_method": "one_shot_no_proposition",
                 "no_proposition_reason": text,
+            },
+            ensure_ascii=False,
+        ),
+    }
+
+
+def no_fallacy_outcome(reason: Any) -> Dict[str, Any]:
+    """The FALLACY-level abstention envelope (#4040 item 282).
+
+    The twin of :func:`no_proposition_outcome`, for the other question: the
+    passage states propositions, but commits none of the taxonomy's moves.
+    It keeps its OWN kind, because the two abstentions are not the same
+    fact: one says the text holds nothing to judge, the other says the text
+    was judged and holds nothing against it.
+    """
+    text, _unreadable = read_reply_text(reason)
+    return {
+        "kind": "no_fallacy",
+        "fallacy": None,
+        "json": json.dumps(
+            {
+                "fallacies": [],
+                "exploration_method": "one_shot_no_fallacy",
+                "no_fallacy_reason": text,
             },
             ensure_ascii=False,
         ),
@@ -887,6 +960,7 @@ class FallacyWorkflowPlugin:
         logger: Optional[logging.Logger] = None,
         reading_state: object = None,
         widenet_occurrences: Optional[str] = None,
+        sampling_params: Optional[Dict[str, Any]] = None,
     ):
         self.master_kernel = master_kernel
         self.llm_service = llm_service
@@ -894,6 +968,14 @@ class FallacyWorkflowPlugin:
         self.language = "fr"
         # One entry per service attempt, including failed cap-spelling retries.
         self.finish_reason_events: List[Dict[str, Any]] = []
+        # #4040 (item 282) — the sampling the CALLER wants on the wire
+        # (``{"temperature": 0.0}`` for the neural tier). MEASURED ON THE
+        # TEN RECORDED DOCUMENTS OF c28a: two identical draws at
+        # ``temperature=0`` agree on 72 of 100 labels, against 46 of 100
+        # with the route's own sampling (item 273). The rule of queue #3533
+        # item 282 keeps a setting at 85 of 100, so this one is NOT adopted:
+        # the branch keeps it for the arbitration, the caller decides.
+        self._sampling_params: Dict[str, Any] = dict(sampling_params or {})
 
         # #2850 lot 7 — the shared state the reading windows record into
         # (#1737 table → reading_record → the acts). Only the DOCUMENT-path
@@ -1177,10 +1259,20 @@ class FallacyWorkflowPlugin:
         has refused that name, ``self._cap_state`` carries the one it took, and
         every settings built afterwards starts there (#3936) — so the wide
         net's next chunk does not pay the same refusal again.
+
+        #4040 (item 282) — the caller's sampling rides here too: the neural
+        tier asks for ``temperature=0`` because the route's own sampling gave
+        two identical draws of the same document 46 of 100 identical labels.
+        The settings object is what reaches the wire (SK dumps the settings
+        with ``exclude_none=True`` and hands them to
+        ``client.chat.completions.create``), so this is where the pinning
+        must happen.
         """
         settings = _with_phase_max_tokens(settings)
         if self._cap_state.get("field"):
             flip_cap_spelling(settings)
+        for name, value in self._sampling_params.items():
+            setattr(settings, name, value)
         return settings
 
     async def _llm_call_with_cap_refusal(
@@ -2961,6 +3053,7 @@ class FallacyWorkflowPlugin:
         document_statements: Optional[Any] = None,
         document_frame: Optional[Any] = None,
         allow_no_proposition: bool = False,
+        allow_no_fallacy: bool = False,
         stated_author: Optional[str] = None,
     ) -> Annotated[str, "JSON result with identified fallacies"]:
         """Execute hierarchical fallacy detection with one-shot fallback.
@@ -3008,6 +3101,14 @@ class FallacyWorkflowPlugin:
         nothing. Unset keeps the document prompt byte-identical to the
         pre-#3584 one, so no recorded replay key moves (#3416/#3428 rule).
 
+        #4040 (item 282) — ``allow_no_fallacy`` offers the OTHER abstention,
+        # the one a document CAN answer: the passage states propositions, but
+        # commits none of the taxonomy's moves. Measured on the ten recorded
+        # documents of c28a, the setting is NOT adopted: the abstention
+        # removed 29 findings and 19 of them were right to stay, where the
+        # rule of queue #3533 item 282 allows 2 of 20. Unset keeps the
+        # prompt byte-identical to the pre-#4040 one.
+
         #3747 — ``stated_author`` is whose move the unit's EXTRACTION says
         the unit is (``argument_provenance[unit]["move_author"]``, #3754). The
         walk was never told it, and the two readings diverged with nothing
@@ -3054,6 +3155,7 @@ class FallacyWorkflowPlugin:
                         _statements,
                         document_frame=_frame,
                         allow_no_proposition=allow_no_proposition,
+                        allow_no_fallacy=allow_no_fallacy,
                     ),
                     "one_shot",
                 )
@@ -3081,6 +3183,7 @@ class FallacyWorkflowPlugin:
                         _statements,
                         document_frame=_frame,
                         allow_no_proposition=allow_no_proposition,
+                        allow_no_fallacy=allow_no_fallacy,
                     )
                 )
                 return self._mark_regime(_fallback, "one_shot")
@@ -3292,6 +3395,7 @@ class FallacyWorkflowPlugin:
                 _statements,
                 document_frame=_frame,
                 allow_no_proposition=allow_no_proposition,
+                allow_no_fallacy=allow_no_fallacy,
             )
             # FB-35 (#1121): surface the descent-call diagnostic on the one-shot
             # fallback too. ``descent_calls_made`` is always injected (it records
@@ -3520,6 +3624,7 @@ class FallacyWorkflowPlugin:
         document_statements: Optional[Any] = None,
         document_frame: Optional[Any] = None,
         allow_no_proposition: bool = False,
+        allow_no_fallacy: bool = False,
     ) -> str:
         """Fallback one-shot analysis — sends compact taxonomy to LLM.
 
@@ -3616,6 +3721,7 @@ class FallacyWorkflowPlugin:
                     settings=settings,
                     statements=_statements,
                     allow_no_proposition=allow_no_proposition,
+                    allow_no_fallacy=allow_no_fallacy,
                 )
                 for chunk_text in planned
             ]
@@ -3702,6 +3808,10 @@ class FallacyWorkflowPlugin:
             "refuted_by_document",
             "legitimate_in_register",
             "no_proposition",
+            # #4040 (item 282) — the FALLACY-level abstention: the passage
+            # was judged and commits no move of the taxonomy. It says so, so
+            # it is carried as the answer rather than as silence.
+            "no_fallacy",
             # #3956 — a refusal whose citation matched no handed statement:
             # the reply's verdict about the text is kept, and no fallacy is
             # filed in its place.
@@ -3751,6 +3861,7 @@ class FallacyWorkflowPlugin:
         settings: Any,
         statements: List[str],
         allow_no_proposition: bool = False,
+        allow_no_fallacy: bool = False,
     ) -> Dict[str, Any]:
         """One one-shot call over one chunk — #2850 lot 10's per-chunk unit.
 
@@ -3776,6 +3887,13 @@ class FallacyWorkflowPlugin:
         read for its fallacies, not judged as a proposition, so the
         document one-shot keeps its pre-#3584 prompt BYTE FOR BYTE and no
         recorded replay key moves — the same rule as #3416/#3428.
+
+        #4040 (item 282) — ``allow_no_fallacy`` offers the OTHER abstention,
+        the one a document CAN answer: the passage states propositions, but
+        commits none of the taxonomy's moves. Measured on the ten recorded
+        documents of c28a: the setting is NOT adopted (19 of the 29 findings
+        it removes were right to stay, where the rule allows 2 of 20).
+        Unset keeps the prompt byte-identical to the pre-#4040 one.
         """
         # #3584 — the abstention the per-argument contract lacked. Measured:
         # the one-shot had to name a fallacy whatever the unit held, so a
@@ -3790,6 +3908,10 @@ class FallacyWorkflowPlugin:
         # the document one-shot keeps its pre-#3584 bytes.
         abstention = PROPOSITION_ABSTENTION_PROMPT if allow_no_proposition else ""
         proposition_json_key = PROPOSITION_TEST_JSON_KEY if allow_no_proposition else ""
+        # #4040 (item 282) — the FALLACY abstention, asked and keyed exactly
+        # like #3784's, and off unless the caller offers it.
+        fallacy_abstention = FALLACY_ABSTENTION_PROMPT if allow_no_fallacy else ""
+        fallacy_json_key = FALLACY_TEST_JSON_KEY if allow_no_fallacy else ""
         prompt = (
             f"Analyze the following text:\n--- TEXT ---\n{windowed_text}\n--- END TEXT ---\n"
             f"{statement_block}{frame_block}\n"
@@ -3824,6 +3946,7 @@ class FallacyWorkflowPlugin:
             "that revision is not a false implication of the wording it "
             "corrects: do not flag it.\n"
             f"{abstention}"
+            f"{fallacy_abstention}"
             f"{caveat}{frame_instruction}"
             "Respond with ONLY a JSON object: "
             '{"fallacy_name": "...", "taxonomy_pk": "...", "explanation": "...", '
@@ -3831,7 +3954,7 @@ class FallacyWorkflowPlugin:
             f'"move_author": "{move_author_values()}", '
             '"move_author_label": "...", '
             '"register_test": "proportionate|disproportionate"'
-            f"{proposition_json_key}{document_json_key}}}\n\n"
+            f"{fallacy_json_key}{proposition_json_key}{document_json_key}}}\n\n"
             f"--- TAXONOMY ---\n{compact_taxonomy}\n--- END ---"
         )
 
@@ -3885,6 +4008,25 @@ class FallacyWorkflowPlugin:
                             f"field) — {parsed.get('explanation', '')}"
                         )
                         return no_proposition_outcome(parsed.get("explanation", ""))
+                    # #4040 (item 282) — the FALLACY-level verdict, read on
+                    # the same footing as #3784's: a reply that states the
+                    # passage commits no fallacy of the taxonomy has judged
+                    # the text and found nothing, so it files no detection.
+                    # Read BEFORE the label, and not gated by the flag: the
+                    # flag decides whether the prompt ASKS, the field is a
+                    # statement about the text wherever a model volunteers it.
+                    #
+                    # MEASURED, AND NOT ADOPTED: on the ten recorded documents
+                    # of c28a the abstention removed 29 findings and 19 of
+                    # them were right to stay (the rule of queue #3533 item
+                    # 282 allows 2 of 20). The flag is kept on this branch
+                    # for the arbitration, not for the merge.
+                    if fallacy_test_of(parsed) == FALLACY_TEST_NONE:
+                        self.logger.info(
+                            "One-shot: no fallacy committed in the passage "
+                            f"(stated field) — {parsed.get('explanation', '')}"
+                        )
+                        return no_fallacy_outcome(parsed.get("explanation", ""))
                     # #3789 — the reply's three text fields are READ before
                     # they are used, each by the one reading of
                     # ``read_reply_text``. Measured on main: a field stated

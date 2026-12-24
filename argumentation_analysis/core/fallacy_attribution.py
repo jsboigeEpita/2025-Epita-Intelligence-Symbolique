@@ -940,6 +940,45 @@ def proposition_test_of(entry: Any) -> str:
     return normalize_proposition_test(_field(entry, "proposition_test"))
 
 
+# --- #4040 (item 282) — the fallacy test (does the passage commit one?) ----
+
+#: The two answers of the FALLACY-level abstention the document one-shot may
+#: be offered (#4040 item 282). ``committed`` = the passage states a
+#: proposition that commits one of the taxonomy's moves, so the free label is
+#: read as a detection. ``none`` = the passage states propositions but commits
+#: none of them: a VERDICT about the text, recorded as its own outcome, never
+#: filed as a detection.
+#:
+#: This is NOT #3784's proposition test, whose unit may hold no proposition
+#: at all: a document chunk always states propositions, so that question never
+#: fires on a document, and the tier named a fallacy on every chunk of the ten
+#: recorded documents. The two vocabularies stay separate on purpose — a
+#: passage that holds no proposition is not a passage that commits no
+#: fallacy.
+FALLACY_TEST_COMMITTED = "committed"
+FALLACY_TEST_NONE = "none"
+FALLACY_TESTS = (FALLACY_TEST_COMMITTED, FALLACY_TEST_NONE)
+
+
+def normalize_fallacy_test(value: Any) -> str:
+    """The closed-vocabulary answer from a raw value, ``""`` when unstated.
+
+    Only the two words travel, exactly as #3784's proposition test reads its
+    own: a paraphrase, a number or an object is absence, so the reading falls
+    back to the free label — no lexical list of free wordings.
+    """
+    if isinstance(value, str):
+        candidate = value.strip().lower()
+        if candidate in FALLACY_TESTS:
+            return candidate
+    return ""
+
+
+def fallacy_test_of(entry: Any) -> str:
+    """The fallacy test a reply stated, or ``""`` when it stated none."""
+    return normalize_fallacy_test(_field(entry, "fallacy_test"))
+
+
 # --- #3394 — the taxonomy's own definition for a printed label ---------------
 
 # The taxonomy speaks to whoever commits the fallacy: its definitions are

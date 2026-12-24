@@ -204,6 +204,21 @@ def _no_proposition(answer: Mapping[str, Any]) -> Dict[str, Any]:
     return {"action": "no_proposition", "reason": answer.get("no_proposition_reason")}
 
 
+def _no_fallacy_committed(answer: Mapping[str, Any]) -> Dict[str, Any]:
+    """#4040 (item 282) — the passage was judged and commits no move of the
+    taxonomy: a VERDICT about the text, counted like the other named ones.
+
+    Its action name says "committed" so it cannot be counted with #4107's
+    ``concluded_no_fallacy`` — a descent branch that walked the taxonomy and
+    concluded the passage commits nothing: the same verdict, reached by
+    another route, and the count must keep the two apart.
+    """
+    return {
+        "action": "no_fallacy_committed",
+        "reason": answer.get("no_fallacy_reason"),
+    }
+
+
 def _refused_by_unmatched_citation(answer: Mapping[str, Any]) -> Dict[str, Any]:
     """#3956 — the one-shot path's refusal when its citation matched nothing.
 
@@ -225,6 +240,8 @@ _ONE_SHOT_VERDICTS: Dict[str, Any] = {
     "one_shot_" + REFUTED_BY_DOCUMENT: _refuted_by_document,
     "one_shot_legitimate_in_register": _legitimate_in_register,
     "one_shot_no_proposition": _no_proposition,
+    # #4040 (item 282) — the FALLACY-level abstention.
+    "one_shot_no_fallacy": _no_fallacy_committed,
     # #3956 — a citation that matched no handed statement.
     "one_shot_refused": _refused_by_unmatched_citation,
 }
