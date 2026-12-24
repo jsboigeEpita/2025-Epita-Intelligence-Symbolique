@@ -18,7 +18,12 @@ def test_check_record_is_serialized_but_removed_from_sanitized_state():
     state = UnifiedAnalysisState("A document.")
     record = {"status": "ok", "speaker": {"quote": "A document."}}
     state.speaker_party_check = record
-    assert json.loads(state.to_json())["speaker_party_check"] == record
+    state.speaker_party_check_armed = "on"
+    serialized = json.loads(state.to_json())
+    assert serialized["speaker_party_check"] == record
+    restored = UnifiedAnalysisState.from_dict(serialized)
+    assert restored.speaker_party_check == record
+    assert restored.speaker_party_check_armed == "on"
     assert "speaker_party_check" not in sanitize_state(state.get_state_snapshot())
 
 

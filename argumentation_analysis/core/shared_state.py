@@ -1461,6 +1461,11 @@ class RhetoricalAnalysisState:
         state.extracts = data.get("extracts", [])
         state.errors = data.get("errors", [])
         state.final_conclusion = data.get("final_conclusion", None)
+        if isinstance(state, UnifiedAnalysisState):
+            check = data.get("speaker_party_check", {})
+            state.speaker_party_check = check if isinstance(check, dict) else {}
+            armed = data.get("speaker_party_check_armed", "")
+            state.speaker_party_check_armed = armed if isinstance(armed, str) else ""
         state._next_agent_designated = data.get("_next_agent_designated", None)
         state_logger.debug(
             f"Instance RhetoricalAnalysisState créée depuis dict (id: {id(state)})."
