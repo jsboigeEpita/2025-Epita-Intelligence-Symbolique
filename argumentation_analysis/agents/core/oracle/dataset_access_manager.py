@@ -24,6 +24,7 @@ from .permissions import (
     PermissionRule,
     CluedoIntegrityError,
     validate_cluedo_method_access,
+    ValidationResult,
 )
 from .cluedo_dataset import CluedoDataset
 from .interfaces import DatasetManagerInterface
@@ -499,6 +500,14 @@ class DatasetAccessManager(DatasetManagerInterface):
     def _extract_revealed_info(self, query_result: QueryResult) -> List[str]:
         """Extrait les informations révélées du résultat de requête."""
         revealed_info = []
+
+        # A suggestion validation answers with a dataclass, not a dict (#4155).
+        if isinstance(query_result.data, ValidationResult):
+            return [
+                card["value"]
+                for card in query_result.data.revealed_cards
+                if "value" in card
+            ]
 
         if query_result.data and isinstance(query_result.data, dict):
             # Pour les validations de suggestions

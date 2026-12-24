@@ -316,8 +316,9 @@ class SherlockEnqueteAgent(BaseAgent):
     async def get_response(
         self, user_input: str
     ) -> Union[str, AsyncGenerator[str, None]]:
-        # Historique de la conversation pour l'agent
-        history = self._get_history(user_input)
+        history = ChatHistory()
+        history.add_system_message(self.instructions)
+        history.add_user_message(user_input)
 
         # Exécution de l'agent
         arguments = KernelArguments(chat_history=history)
@@ -353,7 +354,7 @@ class SherlockEnqueteAgent(BaseAgent):
         Ce code est aligné sur l'implémentation de Watson pour plus de robustesse.
         """
         history = ChatHistory()
-        # Le prompt système est maintenant géré par la méthode d'invocation sous-jacente.
+        # ``invoke_single`` ajoute le prompt système.
 
         if isinstance(input, str):
             self.logger.info(
@@ -419,19 +420,19 @@ class SherlockEnqueteAgent(BaseAgent):
     async def invoke_single(
         self, messages: list[ChatMessageContent]
     ) -> list[ChatMessageContent]:
-        history = ChatHistory()
-        for msg in messages:
-            history.add_message(msg)
         """
         Méthode d'invocation personnalisée pour la boucle d'orchestration.
         Prend un historique et retourne la réponse de l'agent.
         """
+        # #4155: the template is the history alone, so the system prompt has
+        # to travel inside it.
+        history = ChatHistory()
+        history.add_system_message(self.instructions)
+        for msg in messages:
+            history.add_message(msg)
         self.logger.info(
             f"[{self.name}] Invocation personnalisée avec {len(history)} messages."
         )
-
-        # La gestion du prompt système est maintenant dans BaseLogicAgent
-        # L'historique complet (avec le system prompt) est passé ici
 
         try:
             # Utilisation de la fonction agent principale (_agent) déjà configurée

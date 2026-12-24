@@ -487,16 +487,16 @@ class TestSherlockEnqueteAgentMethods:
         async def mock_stream():
             yield "Response chunk"
 
-        # get_response calls self._get_history which builds a ChatHistory.
-        # Provide _get_history via object.__setattr__ since it's not defined on the class.
-        mock_history = ChatHistory()
-        mock_history.add_user_message("Test")
-        object.__setattr__(agent, "_get_history", lambda user_input: mock_history)
-
         kernel.invoke_stream = MagicMock(return_value=mock_stream())
 
         result = await agent.get_response("Test")
         assert hasattr(result, "__aiter__")
+
+        sent = kernel.invoke_stream.call_args.kwargs["arguments"]["chat_history"]
+        assert [(m.role.value, m.content) for m in sent] == [
+            ("system", agent.instructions),
+            ("user", "Test"),
+        ]
 
     @pytest.mark.asyncio
     async def test_get_response_with_mock(self):
@@ -506,11 +506,6 @@ class TestSherlockEnqueteAgentMethods:
         kernel.add_function = MagicMock()
 
         agent = SherlockEnqueteAgent(kernel)
-
-        # Provide _get_history via object.__setattr__ since it's not defined on the class.
-        mock_history = ChatHistory()
-        mock_history.add_user_message("Test")
-        object.__setattr__(agent, "_get_history", lambda user_input: mock_history)
 
         # Mock invoke_stream returning Mock object
         kernel.invoke_stream = MagicMock(return_value=Mock())

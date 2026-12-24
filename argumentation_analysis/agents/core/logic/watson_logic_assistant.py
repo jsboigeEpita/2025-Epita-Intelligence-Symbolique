@@ -12,6 +12,7 @@ from semantic_kernel.connectors.ai.open_ai import (
 )
 from semantic_kernel.functions.kernel_function import KernelFunction
 from semantic_kernel.prompt_template import PromptTemplateConfig
+from semantic_kernel.prompt_template.input_variable import InputVariable
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions import KernelArguments
@@ -399,6 +400,10 @@ class WatsonLogicAssistant(PropositionalLogicAgent):
             history.add_message(msg)
         response_message = await self.invoke_custom(history)
         return [response_message]
+
+    async def invoke(  # type: ignore[override]
+        self, input: Union[str, List[ChatMessageContent]], **kwargs: Any
+    ) -> List[ChatMessageContent]:
         """
         Point d'entrée pour l'invocation de l'agent par l'orchestrateur.
         Gère à la fois une chaîne simple (pour compatibilité) et un historique de conversation complet.
@@ -493,6 +498,14 @@ class WatsonLogicAssistant(PropositionalLogicAgent):
                 template="{{$chat_history}}",
                 name="chat_with_agent",
                 template_format="semantic-kernel",
+                # #4155: without this declaration the template engine refuses a
+                # ChatHistory argument and no request is ever sent. The history
+                # escapes its own content when it serializes.
+                input_variables=[
+                    InputVariable(
+                        name="chat_history", allow_dangerously_set_content=True
+                    )
+                ],
             )
             prompt_config.add_execution_settings(
                 OpenAIPromptExecutionSettings(
