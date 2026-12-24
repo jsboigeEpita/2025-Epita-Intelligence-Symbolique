@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
@@ -283,6 +283,8 @@ class Act1Evidence:
     # l'arène (métadonnée d'un côté, stakeholder « speaker » de l'extracteur
     # de l'autre). Un enregistrement, une étiquette, lus par les trois actes.
     speaker: SpeakerRecord = field(default_factory=SpeakerRecord)
+    # Ephemeral, source-located findings; never part of the persisted state.
+    speaker_party_check: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
     spectrum_general: bool = False  # True when genre unknown → full taxonomy
@@ -1215,6 +1217,25 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     The prompt varies with the evidence (hence with the corpus) — it is not a
     static template (#1108/#405).
     """
+    check = evidence.speaker_party_check
+    if check.get("status") == "ok":
+        characters = {
+            entry["name"]
+            for entry in check.get("names", [])
+            if entry.get("is") == "character" and entry.get("name")
+        }
+        if characters:
+            evidence = replace(
+                evidence,
+                speaker=replace(
+                    evidence.speaker,
+                    other_voices=tuple(
+                        voice for voice in evidence.speaker.other_voices
+                        if voice.value not in characters
+                    ),
+                ),
+            )
+
     # --- Mode vertueux (spec §5) — anticipation qui ne se concrétise pas ---
     vm = evidence.virtuous_mode
     is_virtuous = vm is not None and vm.is_virtuous
@@ -1347,6 +1368,30 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         else ""
     )
 
+    check_lines = []
+    if check.get("status") == "ok":
+        for entry in check.get("parties", []):
+            check_lines.append(
+                f"- {entry['name']} ({entry['source']}) : le texte nomme cette "
+                f"partie par « {entry['words']} » dans « {entry['quote']} » ; "
+                "sa position reste notre lecture du texte."
+            )
+        for entry in check.get("speaker", []):
+            check_lines.append(
+                f"- {entry['name']} : passage proposé pour le locuteur : "
+                f"« {entry['quote']} »."
+            )
+        for entry in check.get("names", []):
+            if entry.get("is") == "character":
+                check_lines.append(
+                    f"- {entry['name']} : personnage selon la lecture du modèle, "
+                    f"passage localisé « {entry['quote']} »."
+                )
+    check_section = (
+        "[CONTRÔLE DES NOMS — passages localisés, interprétation du modèle]\n"
+        + "\n".join(check_lines) + "\n\n" if check_lines else ""
+    )
+
     return (
         "Tu es l'auteur de l'ACTE I d'un rapport de restitution argumentative —\n"
         "la MISE EN SITUATION, tout le cadrage AVANT d'entrer dans le texte pour\n"
@@ -1361,6 +1406,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"{_WEAVING_RULE}\n\n"
         f"{_FAIL_LOUD_INSTRUCTION}\n\n"
         f"{virtuous_section}"
+        f"{check_section}"
         # #3073 — le titre étiquetait tout le bloc « vérifié » alors que les
         # enjeux, le registre et l'arène sont des lectures du texte (le
         # rédacteur répétait « vérifiée », comme instruit, et l'Acte III
@@ -1504,7 +1550,9 @@ def _extract_announced_checks(narrative: str) -> List[str]:
 
 
 async def build_act1_framing(
-    state: Any, llm_callable: Optional[LlmCallable] = None
+    state: Any,
+    llm_callable: Optional[LlmCallable] = None,
+    speaker_party_check: Optional[Dict[str, Any]] = None,
 ) -> Act1Result:
     """Build the Acte I framing narrative for ``state``.
 
@@ -1516,6 +1564,8 @@ async def build_act1_framing(
     the verdict is auditable; it never fabricates a pass.
     """
     evidence = build_act1_evidence(state)
+    if speaker_party_check:
+        evidence.speaker_party_check = speaker_party_check
 
     # Acte I can be produced even with empty metadata (framing degrades to
     # "contexte limité au texte") — but not without an LLM to conduct it.

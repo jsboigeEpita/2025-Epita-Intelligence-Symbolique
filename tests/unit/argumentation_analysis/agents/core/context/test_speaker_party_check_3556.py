@@ -25,6 +25,44 @@ def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
         _resolve_speaker_party_check({"speaker_party_check": "invalid"})
 
 
+def test_act1_check_distinguishes_character_and_party_position():
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        Act1Evidence,
+        build_act1_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.speaker_record import (
+        SpeakerRecord,
+        SpeakerVoice,
+    )
+
+    evidence = Act1Evidence(
+        speaker=SpeakerRecord(
+            value="Author",
+            provenance="metadata",
+            other_voices=(SpeakerVoice("Character", "inferred", "source"),),
+        ),
+        speaker_party_check={
+            "status": "ok",
+            "names": [
+                {"name": "Character", "is": "character", "quote": "Character speaks."}
+            ],
+            "parties": [
+                {
+                    "name": "Council",
+                    "source": "players",
+                    "words": "Council",
+                    "quote": "Council convenes.",
+                }
+            ],
+        },
+    )
+    prompt = build_act1_prompt(evidence)
+    assert "sa position reste notre lecture" in prompt
+    assert "passage localisé « Character speaks. »" in prompt
+    assert "DEUX NOMS" not in prompt
+    assert len(evidence.speaker.other_voices) == 1
+
+
 def test_party_requires_located_quote_and_designation_inside_it():
     text = "The council convenes. The citizens respond."
     payload = {
