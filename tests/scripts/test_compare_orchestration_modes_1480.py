@@ -1876,7 +1876,8 @@ class TestFillRateExcludesConstructionBaseline:
         # #3492: +1 raw — `coverage_review` follows the same rule: its honest
         # `no_llm` default is written at construction, so it is construction,
         # not analysis. 7 → 8 raw.
-        assert len(raw_base) == 8
+        # #4138: +1 raw — `read_first`, same rule. 8 → 9 raw.
+        assert len(raw_base) == 9
         assert len(sum_base) == 2
 
     def test_dict_form_agrees_with_object_form(self) -> None:

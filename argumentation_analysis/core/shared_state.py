@@ -1670,6 +1670,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # per thing a persona said was left out. Written by Act III's invoker
         # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
         self.blind_spot_checks: Dict[str, Any] = {}
+        # #4138 — the arm that runs that pass. Resolved once at pipeline setup
+        # (``_resolve_read_first``); ``""`` is the control.
+        self.read_first_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -1773,6 +1776,17 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "dropped": {},
             "reason": "",
             "basis": "coverage_review",
+        }
+        # #4138 — the passages a reader is warned about first, printed before
+        # Act I. ``off`` is the default arm; ``ok`` with no item says that the
+        # pass ran and named nothing.
+        self.read_first: Dict[str, Any] = {
+            "status": "off",
+            "items": [],
+            "dropped": {},
+            "document_chars": 0,
+            "reason": "",
+            "basis": "read_first",
         }
         # Track UU #724: specialist commentary + analysis trace
         self.analysis_trace: List[Dict[str, Any]] = (
@@ -3580,6 +3594,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"blind_spot_check_armed": self.blind_spot_check_armed}
                         if self.blind_spot_check_armed
+                        else {}
+                    ),
+                    **(
+                        {"read_first_armed": self.read_first_armed}
+                        if self.read_first_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.

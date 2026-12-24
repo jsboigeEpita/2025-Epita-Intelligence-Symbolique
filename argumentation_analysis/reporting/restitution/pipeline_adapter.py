@@ -49,6 +49,10 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+from argumentation_analysis.reporting.restitution.read_first_section import (
+    read_first_section,
+)
+
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
@@ -278,6 +282,7 @@ def build_restitution_acts(
         act3_conclusion=act3,
         source_id=_derive_source_id(state, source_id),
         degraded=degraded,
+        read_first=read_first_section(state),
     )
 
 
@@ -346,6 +351,7 @@ def render_spectacular_restitution(
         act3_conclusion=demote_uncitable_dung_refs(acts.act3_conclusion, _citable_dung),
         source_id=acts.source_id,
         degraded=acts.degraded,
+        read_first=acts.read_first,
     )
     report = render_restitution_report(
         acts,

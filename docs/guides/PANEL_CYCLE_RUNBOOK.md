@@ -282,7 +282,7 @@ wrote down, not something the cycle can prove.
 
 ### The arms of a paired run
 
-A paired run changes one thing between its two arms. Ten switches do it by the
+A paired run changes one thing between its two arms. The switches below do it by the
 value of an environment variable, with the same code on both sides:
 
 | Variable | Values | What the arm changes |
@@ -296,13 +296,14 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
 | `ARGUMENTATION_BLIND_SPOT_CHECK` | `withdraw` (unset), `off` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748) |
 | `ARGUMENTATION_OPENING_CHECK` | `withdraw` (unset), `off` | a sentence of an act that places something at the opening is confronted with the first tenth of the document; when it sits elsewhere, « opens on » becomes « presents » (#4090) |
+| `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
 
 Unset means today's behaviour. An unknown value or phase name stops the run
 at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
 `budget_priority_armed`, `blind_spot_check_armed`, `acts_read_armed`,
-`opening_check_armed`): read it before comparing two
+`opening_check_armed`, `read_first_armed`): read it before comparing two
 draws. The unit cut changes every unit, so its two arms share no record: compare
 the panel's figures, never one unit with another.
 
