@@ -147,7 +147,15 @@ async def check_document(
     if not isinstance(reply.payload, dict):
         return {"status": "parse_error"}
     result: Dict[str, Any] = {"status": "ok"}
+    unlocated: Dict[str, List[Dict[str, str]]] = {}
     for key, values in items.items():
         entries = verified_entries(document, reply.payload, key, len(values))
         result[key] = [{**values[entry["n"] - 1], **entry} for entry in entries]
+        located_numbers = {entry["n"] for entry in entries}
+        unlocated[key] = [
+            value
+            for number, value in enumerate(values, 1)
+            if number not in located_numbers
+        ]
+    result["unlocated"] = unlocated
     return result

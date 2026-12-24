@@ -1387,6 +1387,14 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
                     f"- {entry['name']} : personnage selon la lecture du modèle, "
                     f"passage localisé « {entry['quote']} »."
                 )
+        unlocated = check.get("unlocated", {})
+        for kind in ("speaker", "parties", "names"):
+            for entry in unlocated.get(kind, []):
+                check_lines.append(
+                    f"- {entry['name']} ({kind}) : aucun passage localisé n'a "
+                    "été rendu pour cette identification ; ne la présente pas "
+                    "comme établie par le texte. Cela ne prouve pas son absence."
+                )
     check_section = (
         "[CONTRÔLE DES NOMS — passages localisés, interprétation du modèle]\n"
         + "\n".join(check_lines) + "\n\n" if check_lines else ""

@@ -114,6 +114,29 @@ async def test_one_call_checks_both_party_lists_and_refuses_unlocated():
     assert result["status"] == "ok"
 
 
+async def test_unlocated_candidate_is_reported_without_claiming_absence():
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        Act1Evidence,
+        build_act1_prompt,
+    )
+
+    state = SimpleNamespace(
+        raw_text="The council convenes.",
+        source_metadata={},
+        stakes_and_stakeholders={"stakeholders": [{"name": "citizens"}]},
+        strategic_read={},
+    )
+
+    async def llm(_prompt):
+        return json.dumps({"parties": [{"n": 1, "quote": None, "words": None}]})
+
+    result = await check_document(state, llm)
+    assert result["unlocated"]["parties"][0]["name"] == "citizens"
+    prompt = build_act1_prompt(Act1Evidence(speaker_party_check=result))
+    assert "aucun passage localisé" in prompt
+    assert "ne prouve pas son absence" in prompt
+
+
 @pytest.mark.parametrize("armed", ["", "on"])
 async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
@@ -152,6 +175,9 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
     assert (seen[0] is not None) == bool(armed)
     if armed:
         assert seen[0]["parties"][0]["words"] == "council"
+        assert output["speaker_party_check_status"] == "ok"
+    else:
+        assert "speaker_party_check_status" not in output
     assert "The council convenes." not in repr(output)
     assert not hasattr(state, "speaker_party_check")
 

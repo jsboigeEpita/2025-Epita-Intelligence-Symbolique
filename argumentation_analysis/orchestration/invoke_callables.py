@@ -18027,6 +18027,7 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
+    speaker_party_status = ""
     if getattr(state, "speaker_party_check_armed", "") == "on":
         from argumentation_analysis.agents.core.context.speaker_party_check import (
             CHECK_MAX_TOKENS,
@@ -18042,9 +18043,10 @@ async def _invoke_act1_framing(
             )
         except asyncio.TimeoutError:
             checked = {"status": "timeout"}
-        # Pass passages directly to this act only: they never enter the
-        # serializable state or the phase output.
-        logger.info("Speaker/party check status=%s", checked.get("status"))
+        # The structured findings are not persisted; the writer can quote a
+        # passage in its narrative. Record the status separately for audit.
+        speaker_party_status = str(checked.get("status") or "unknown")
+        logger.info("Speaker/party check status=%s", speaker_party_status)
         result: Act1Result = await build_act1_framing(
             state,
             llm_callable=_llm if llm_service_id else None,
@@ -18077,6 +18079,11 @@ async def _invoke_act1_framing(
         # #3432 (ask 3) — the points the framing announced as needing to be
         # settled; the same writer persists them so Acte III can close each one.
         "announced_checks": list(result.announced_checks),
+        **(
+            {"speaker_party_check_status": speaker_party_status}
+            if speaker_party_status
+            else {}
+        ),
     }
 
 
