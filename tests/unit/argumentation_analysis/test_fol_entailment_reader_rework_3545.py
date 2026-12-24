@@ -291,6 +291,21 @@ def _quotable_state(unit_text: str, document: str) -> SimpleNamespace:
     return state
 
 
+def test_disjoint_no_verdict_is_not_a_reader_or_prompt_verdict() -> None:
+    record = dict(
+        _record("no_verdict"),
+        reason="query_predicate_absent_from_premises",
+        unit_ids=["arg_1"],
+    )
+    state = _quotable_state(_PASSAGE, _PASSAGE)
+    state.fol_analysis_results[0]["inferences"] = [record]
+    assert _fol_entailment_finding_fn()(state) is None
+    evidence = build_act3_evidence(state)
+    assert not any("s'ensuit" in f.statement for f in evidence.structured_findings)
+    carried, _ = uncounted_section_plan("Le débat porte sur le pont.", evidence)
+    assert not any("s'ensuit" in text for _, text in carried)
+
+
 class TestReaderForm:
     """#3545 — the statement names the unit by its id, which the reader gate
     refuses, so the act never carried the verdict. The reader form names the

@@ -382,3 +382,16 @@ def test_the_act_sentence():
     )
     assert fol_inference_sentence({"verdict": "no_verdict"}) == ""
     assert fol_inference_sentence("not a dict") == ""
+
+
+async def test_disjoint_query_predicate_never_reaches_solver():
+    handler = _RecordingHandler(answer=False)
+    with patch(
+        "argumentation_analysis.services.nl_to_logic.NLToLogicTranslator",
+        _fake_translator_factory({_CONCLUSION_SPAN: "DifferentPredicate(dana)"}),
+    ):
+        records = await _helper()([_unit("arg_1", _ARG_VALID)], fol_handler=handler)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "no_verdict"
+    assert records[0]["reason"] == "query_predicate_absent_from_premises"
+    assert handler.queries == []

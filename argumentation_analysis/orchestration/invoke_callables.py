@@ -13625,9 +13625,26 @@ async def _fol_entailment_inferences(
                     signature_err,
                 )
                 continue
+            # Compare the original predicate names before the common signature
+            # legalises them. Independent translations can invent disjoint names;
+            # a solver answer in that case would describe the translation only.
+            premise_predicates = set(
+                FOLLogicAgent.extract_fol_metadata(premise_formulas)["predicate_map"]
+            )
+            query_predicates = set(
+                FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
+                    "predicate_map"
+                ]
+            )
+            reason = (
+                "query_predicate_absent_from_premises"
+                if query_predicates
+                and not query_predicates.intersection(premise_predicates)
+                else ""
+            )
             verdict: Optional[bool] = None
-            message = "no handler; no query verdict"
-            if fol_handler is not None:
+            message = reason or "no handler; no query verdict"
+            if fol_handler is not None and not reason:
                 try:
                     verdict, message = await asyncio.to_thread(
                         fol_handler.execute_fol_query, kb_text, query
@@ -13642,6 +13659,7 @@ async def _fol_entailment_inferences(
                     "minted_under": minted_under,
                     "query": query,
                     "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
+                    **({"reason": reason} if reason else {}),
                     "message": str(message or "")[:200],
                 }
             )
