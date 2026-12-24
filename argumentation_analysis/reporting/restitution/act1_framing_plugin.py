@@ -973,16 +973,6 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     metadata = getattr(state, "source_metadata", {}) or {}
     if not isinstance(metadata, dict):
         metadata = {}
-    # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
-    # The registry's catch-all category is not an unknown document genre.
-    # Omit it only from Act I; other metadata views retain their contract.
-    act1_metadata = {
-        key: value
-        for key, value in metadata.items()
-        if not (key == "discourse_type" and str(value).strip().lower() == "other")
-    }
-    metadata_view = reader_metadata_view(act1_metadata)
-
     stakes_obj = getattr(state, "stakes_and_stakeholders", {}) or {}
     has_stakes = isinstance(stakes_obj, dict) and bool(
         stakes_obj.get("stakes") or stakes_obj.get("stakeholders")
@@ -1031,6 +1021,24 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     # here recomputed a pure function for nothing — cross-review cosmetic).
     arena_record = build_arena_record(state)
     genre, genre_source = _derive_genre(state, arena_record)
+    # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
+    # #4126 — the registry's ``discourse_type`` says « other » or « unknown »
+    # when IT has no category; the writer reads both as « the genre is not
+    # recorded ». Act I leaves the catch-all out, and the placeholder too once
+    # the genre is known from elsewhere. Without a known genre the placeholder
+    # stays: Act I has to name what is missing. Other views are unchanged.
+    silent_types = {"other"}
+    if genre != _GENRE_UNKNOWN:
+        silent_types |= _META_PLACEHOLDER_VALUES
+    metadata_view = reader_metadata_view(
+        {
+            key: value
+            for key, value in metadata.items()
+            if not (
+                key == "discourse_type" and str(value).strip().lower() in silent_types
+            )
+        }
+    )
     # #3082 — same share for the speaker: one resolution, read by every act.
     speaker_record = build_speaker_record(state)
     families = _load_families()
