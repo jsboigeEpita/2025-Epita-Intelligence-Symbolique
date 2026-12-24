@@ -49,7 +49,7 @@ _UNMARKED_A = "Dana flies the night route. The route is long, so delays are like
 _UNMARKED_B = "Dana holds a licence. The paperwork is complete."
 
 _REPLIES = {
-    " ".join(_PREMISES_SPAN.split()): "LicensedPilot(dana)",
+    " ".join(_PREMISES_SPAN.split()): "PassedMedical(dana)",
     " ".join(_CONCLUSION_SPAN.split()): "PassedMedical(dana)",
 }
 
@@ -186,7 +186,7 @@ async def test_minted_names_success_and_counts_the_chain():
 async def test_query_symbols_are_declared_without_asserting_the_query():
     handler = _RecordingHandler(answer=False)
     replies = {
-        _PREMISES_SPAN: "Bird(ada)",
+        _PREMISES_SPAN: "Flies(ada)",
         _CONCLUSION_SPAN: "Flies(ben)",
     }
     records, census = await _census_of(
@@ -196,7 +196,7 @@ async def test_query_symbols_are_declared_without_asserting_the_query():
     kb, query = handler.queries[0]
     assert "ben" in kb.splitlines()[0]
     assert "type(Flies(thing))" in kb
-    assert "Bird(ada)" in kb.splitlines()
+    assert "Flies(ada)" in kb.splitlines()
     assert query == "Flies(ben)"
     assert query not in kb.splitlines()
     assert records[0]["verdict"] == "not_entailed"
@@ -237,8 +237,12 @@ async def test_the_census_counts_submitted_spans_not_distinct_texts():
     assert census["spans_submitted"] == 4
     assert census["spans_with_formula"] == 4
     assert census["minted"] == 2
-    assert len(handler.queries) == 2, "the census says minted 2; the solver saw 2"
     assert len(records) == 2
+    assert [record["verdict"] for record in records] == ["no_verdict", "no_verdict"]
+    assert all(
+        record["reason"] == "query_predicate_absent_from_premises" for record in records
+    )
+    assert handler.queries == [], "disjoint queries must not reach the solver"
 
 
 def test_the_stop_vocabulary_is_closed():
