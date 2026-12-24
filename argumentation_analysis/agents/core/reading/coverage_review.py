@@ -682,19 +682,19 @@ def _logic_verdict_clause(lens: str, finding: Dict[str, Any]) -> str:
     shared_txt = ""
     if isinstance(shared, int) and not isinstance(shared, bool) and shared > 0:
         shared_txt = (
-            f" — {shared} symbole(s) partagé(s) avec la base du run, la "
+            f" — {shared} symbole(s) partagé(s) avec la base de l'analyse, la "
             "mesure du vocabulaire commun"
         )
     if verdict == "contradicts_run_kb":
         return (
             f"lentille {lens} : le passage se traduit en « {formula} » et "
-            "CONTREDIT la base formelle du run — il n'y répète pas une thèse, "
+            "CONTREDIT la base formelle de l'analyse — il n'y répète pas une thèse, "
             f"il la met en cause{shared_txt}"
         )
     if verdict == "consistent_with_run_kb":
         return (
             f"lentille {lens} : le passage se traduit en « {formula} » et ne "
-            "contredit pas la base formelle du run (cohérence, pas implication : "
+            "contredit pas la base formelle de l'analyse (cohérence, pas implication : "
             f"aucune conclusion n'a été dérivée){shared_txt}"
         )
     # R1158 — an undecided verdict comes from a SOLVER that ran; its raw
@@ -804,7 +804,7 @@ def coverage_item_line(
                 f"lentille {lens} : le passage se traduit (« "
                 f"{_one_line(str(finding.get('formula') or ''))} ») mais ne "
                 "partage aucun symbole "
-                "avec la base formelle du run — aucun verdict de cohérence "
+                "avec la base formelle de l'analyse — aucun verdict de cohérence "
                 "ne peut être lu (« cohérent » ne vaudrait alors rien) ; "
                 "le passage reste non examiné"
             )
@@ -814,13 +814,13 @@ def coverage_item_line(
             # The reader is told WHY nothing is readable, never given the
             # by-construction "contradiction".
             clauses.append(
-                f"lentille {lens} : la base formelle du run est déjà "
+                f"lentille {lens} : la base formelle de l'analyse est déjà "
                 "incohérente à elle seule — un passage ne peut pas la "
                 "contredire de façon lisible ; le passage reste non examiné"
             )
         elif finding.get("kb_alone") == "undecided":
             clauses.append(
-                f"lentille {lens} : la base formelle du run est indécise "
+                f"lentille {lens} : la base formelle de l'analyse est indécise "
                 "à elle seule — aucun verdict de cohérence ne peut être "
                 "lu ; le passage reste non examiné"
             )
