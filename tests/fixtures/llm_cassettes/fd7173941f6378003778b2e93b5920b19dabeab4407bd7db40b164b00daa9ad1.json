@@ -1,0 +1,36 @@
+{
+  "key": "fd7173941f6378003778b2e93b5920b19dabeab4407bd7db40b164b00daa9ad1",
+  "value": {
+    "id": "msg_011CiLFfUs6UAYGbmaoYHw9F",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le syntagme « modèles prédictifs » est compréhensible à partir du contexte climatique immédiat (« impact des activités humaines », « crise climatique »), qui indique qu'il s'agit de modèles climatiques projetant les effets de l'activité humaine, même sans définition explicite.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101745,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 394,
+      "prompt_tokens": 601,
+      "total_tokens": 995,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

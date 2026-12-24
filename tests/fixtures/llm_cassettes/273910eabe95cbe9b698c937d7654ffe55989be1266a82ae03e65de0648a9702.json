@@ -1,0 +1,36 @@
+{
+  "key": "273910eabe95cbe9b698c937d7654ffe55989be1266a82ae03e65de0648a9702",
+  "value": {
+    "id": "msg_011CiLFfeKckTYCHHwDf5qe3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Obstacle localisé : jargon technique non défini, « modeles predictifs », terme spécialisé de la modélisation climatique employé sans explication. Le lecteur ne sait pas quels modèles sont visés ni sur quelle base ils reposent. Verdict d'opacité : résolvable_contexte. L'obstacle peut être levé par le contexte, et le sens global reste accessible, d'où un score de clarté partielle (0.5).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101747,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 367,
+      "prompt_tokens": 422,
+      "total_tokens": 789,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

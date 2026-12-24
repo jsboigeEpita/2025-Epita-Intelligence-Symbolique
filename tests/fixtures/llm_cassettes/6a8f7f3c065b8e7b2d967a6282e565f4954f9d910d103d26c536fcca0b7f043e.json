@@ -1,0 +1,36 @@
+{
+  "key": "6a8f7f3c065b8e7b2d967a6282e565f4954f9d910d103d26c536fcca0b7f043e",
+  "value": {
+    "id": "msg_011CiLF2C7Vi9t7ug8T1iJ2X",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'option B (espace numérique avec ordinateurs en libre accès) vise à réduire la fracture numérique du quartier. Digressions localisées : l'option A (élargir le fonds de livres jeunesse, le fonds vieillissant ciblant le lectorat le plus nombreux) et l'option C (répartir la somme entre fonds livres et espace numérique). Ces passages s'écartent de la thèse sans la contredire, et l'ensemble de l'argument reste centré sur l'option B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101239,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 478,
+      "prompt_tokens": 474,
+      "total_tokens": 952,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

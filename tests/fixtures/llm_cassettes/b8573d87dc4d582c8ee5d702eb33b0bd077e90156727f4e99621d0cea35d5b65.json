@@ -1,0 +1,36 @@
+{
+  "key": "b8573d87dc4d582c8ee5d702eb33b0bd077e90156727f4e99621d0cea35d5b65",
+  "value": {
+    "id": "msg_011CiLEPjDjGe86xotY9SjdL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le fait que la projection repose sur une hypothèse de croissance de 1.8 % ne suffit pas à établir qu'elle est fragile ou peu fiable : il manque la prémisse évaluative selon laquelle cette hypothèse serait optimiste ou irréaliste, qui n'apparaît que dans le texte complet et pas dans la prémisse reconstruite.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100745,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 642,
+      "prompt_tokens": 800,
+      "total_tokens": 1442,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

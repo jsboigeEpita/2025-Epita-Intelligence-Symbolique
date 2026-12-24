@@ -229,14 +229,14 @@ class TestQualityLineNamesItsScope:
         assert "hors des 2 unités évaluées" in prompt
 
     def test_run_level_wording_is_reserved_for_an_empty_axis(self) -> None:
-        """'indisponible sur ce run' must survive ONLY where the run really
+        """'indisponible dans cette analyse' must survive ONLY where the run really
         produced no usable score — that is the sentence's honest home."""
         prompt = build_act2_prompt(
             build_act2_evidence(
                 _state(coverage=_coverage(["arg_1"]), argument_quality_scores={})
             )
         )
-        assert "indisponible sur ce run" in prompt
+        assert "indisponible dans cette analyse" in prompt
         assert "hors des" not in prompt
 
     def test_in_sample_without_a_score_says_so(self) -> None:

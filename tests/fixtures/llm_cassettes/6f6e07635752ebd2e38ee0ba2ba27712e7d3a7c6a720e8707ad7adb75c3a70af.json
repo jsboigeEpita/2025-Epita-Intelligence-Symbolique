@@ -1,0 +1,36 @@
+{
+  "key": "6f6e07635752ebd2e38ee0ba2ba27712e7d3a7c6a720e8707ad7adb75c3a70af",
+  "value": {
+    "id": "msg_011CiLF3Xuedm1T8EjcimvFE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) l'option C répartit la somme à parts égales entre le fonds livre et l'espace numérique pour servir les deux publics sans en favoriser un ; (2) l'option B crée un espace numérique à ordinateurs en libre accès pour réduire la fracture numérique. Ces idées portent sur des objectifs différents (équité entre publics vs réduction de la fracture) et ne se recoupent pas en substance. Aucune redondance localisée. Le verdict d'étape 2 « redondance_sémantique » n'est pas étayé par les points listés.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101258,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 551,
+      "prompt_tokens": 437,
+      "total_tokens": 988,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

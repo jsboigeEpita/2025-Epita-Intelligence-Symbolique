@@ -1,0 +1,36 @@
+{
+  "key": "35ff70aa0ae08dffb2db771f94dbf8c94330aa7ae81cabff4007b2ddd121e0d2",
+  "value": {
+    "id": "msg_011CiLEw6Kr7BYffHXovGVwZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'Option B (investir les 2000 euros en matériel pédagogique et échiquiers neufs) apparaît deux fois à l'identique dans l'argument : dans la citation d'ouverture et dans le corps du texte. Il s'agit de la même idée répétée, sans apport nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101173,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1041,
+      "prompt_tokens": 698,
+      "total_tokens": 1739,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

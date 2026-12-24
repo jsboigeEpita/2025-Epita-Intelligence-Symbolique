@@ -1,0 +1,36 @@
+{
+  "key": "595fa87d036adec651a9e270bec67f94e571fec091957275f9df8d4f9097feb5",
+  "value": {
+    "id": "msg_011CiLFawjUZbcHwbHz8AacS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"L'effet dissuasif de la peine de mort ne démontre pas à lui seul sa nécessité, car il faudrait aussi établir qu'aucune sanction alternative (par exemple la détention à perpétuité) n'offre un effet dissuasif équivalent, et la réduction du risque d'erreur judiciaire répond à une objection sans fonder la conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101684,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 587,
+      "prompt_tokens": 688,
+      "total_tokens": 1275,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

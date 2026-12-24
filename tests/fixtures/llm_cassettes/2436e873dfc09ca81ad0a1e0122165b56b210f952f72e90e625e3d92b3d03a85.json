@@ -1,0 +1,36 @@
+{
+  "key": "2436e873dfc09ca81ad0a1e0122165b56b210f952f72e90e625e3d92b3d03a85",
+  "value": {
+    "id": "msg_011CiLFbJfpEWGtFonanPJWK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"1) La peine de mort sert de dissuasion contre les crimes les plus graves, comme le meurtre de masse. 2) Le risque d'erreur judiciaire, objection des opposants, est réduit considérablement par les progrès de l'ADN. 3) Certains criminels sont irrécupérables et représentent un danger permanent pour la société.\", \"conclusion\": \"La peine de mort est justifiée (conclusion implicite, le texte ne la nomme pas explicitement : « elle » renvoie à la peine capitale).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101689,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 591,
+      "prompt_tokens": 491,
+      "total_tokens": 1082,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "74cbb7a4b2ec96c2c08d5f26234ac32058184106acddae6218c4036eb4646187",
+  "value": {
+    "id": "msg_011CiLFgQ2fDo1gSFqHyfGQM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les mesures de température globale montrent une augmentation de 1,1 degré depuis l'ère préindustrielle ; le changement actuel a une vitesse sans précédent, que l'argument oppose à l'idée que le climat a toujours changé ; les modèles prédictifs sont unanimes sur l'impact des activités humaines.\", \"conclusion\": \"Le changement climatique actuel ne peut pas être ramené à une variation naturelle ordinaire : il relève d'une cause nouvelle et exceptionnelle, les activités humaines.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101758,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 454,
+      "prompt_tokens": 518,
+      "total_tokens": 972,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

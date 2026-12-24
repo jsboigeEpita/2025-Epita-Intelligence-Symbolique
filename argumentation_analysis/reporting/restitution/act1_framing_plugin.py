@@ -529,8 +529,8 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
         lines.append(line)
     if not lines:
         return (
-            "  (aucune situation historique — l'historien n'a rien rendu sur ce "
-            "run ; ne comble pas ce vide par une histoire)"
+            "  (aucune situation historique — l'historien n'a rien rendu dans cette "
+            "analyse ; ne comble pas ce vide par une histoire)"
         )
     return "\n".join(lines)
 
@@ -828,8 +828,8 @@ def _format_strategic_block(
 
     if not lines:
         return (
-            "  (aucune lecture stratégique — le stratège n'a rien rendu sur ce "
-            "run ; ne produis pas la tienne)"
+            "  (aucune lecture stratégique — le stratège n'a rien rendu dans cette "
+            "analyse ; ne produis pas la tienne)"
         )
     return "\n".join(lines)
 
@@ -987,9 +987,6 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     metadata = getattr(state, "source_metadata", {}) or {}
     if not isinstance(metadata, dict):
         metadata = {}
-    # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
-    metadata_view = reader_metadata_view(metadata)
-
     stakes_obj = getattr(state, "stakes_and_stakeholders", {}) or {}
     has_stakes = isinstance(stakes_obj, dict) and bool(
         stakes_obj.get("stakes") or stakes_obj.get("stakeholders")
@@ -1038,6 +1035,24 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
     # here recomputed a pure function for nothing — cross-review cosmetic).
     arena_record = build_arena_record(state)
     genre, genre_source = _derive_genre(state, arena_record)
+    # #3311 — reader labels, never the raw keys: see ``reader_metadata_view``.
+    # #4126 — the registry's ``discourse_type`` says « other » or « unknown »
+    # when IT has no category; the writer reads both as « the genre is not
+    # recorded ». Act I leaves the catch-all out, and the placeholder too once
+    # the genre is known from elsewhere. Without a known genre the placeholder
+    # stays: Act I has to name what is missing. Other views are unchanged.
+    silent_types = {"other"}
+    if genre != _GENRE_UNKNOWN:
+        silent_types |= _META_PLACEHOLDER_VALUES
+    metadata_view = reader_metadata_view(
+        {
+            key: value
+            for key, value in metadata.items()
+            if not (
+                key == "discourse_type" and str(value).strip().lower() in silent_types
+            )
+        }
+    )
     # #3082 — same share for the speaker: one resolution, read by every act.
     speaker_record = build_speaker_record(state)
     families = _load_families()
@@ -1111,8 +1126,8 @@ _FAIL_LOUD_INSTRUCTION = (
     "HONNÊTETÉ (anti-pendule #1019/#369) :\n"
     "- Si une métadonnée manque, DIS-LE explicitement (« registre non renseigné »),\n"
     "  ne l'invente JAMAIS.\n"
-    "- Le spectre est soit dérivé du genre, soit général (genre inconnu) — la\n"
-    "  note ci-dessous dit lequel. Ne prétends pas une dérivation que tu n'as pas."
+    "- Le spectre est soit dérivé du genre, soit général — la note ci-dessous\n"
+    "  dit pourquoi. Ne prétends pas une dérivation que tu n'as pas."
 )
 
 
@@ -1327,11 +1342,19 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
             f"  - {f.name_fr} (sévérité {score_with_scale(f.severity_weight, 1.0, decimals=1, direction='plus haut = plus grave')})"
             for f in evidence.expected_spectrum
         )
-        spectrum_note = (
-            "Spectre : GÉNÉRAL (genre non renseigné → toutes les familles, "
-            "ordre de sévérité). Dis-le honnêtement : on ne sait pas quel "
-            "genre c'est, donc on guette large."
-        )
+        if evidence.genre and evidence.genre != _GENRE_UNKNOWN:
+            spectrum_note = (
+                "Spectre : GÉNÉRAL (genre renseigné, "
+                "mais aucun contexte de la taxonomie ne lui correspond ; "
+                "toutes les familles, par ordre de sévérité). Ne présente pas "
+                "cette liste comme dérivée du genre."
+            )
+        else:
+            spectrum_note = (
+                "Spectre : GÉNÉRAL (genre non renseigné → toutes les familles, "
+                "ordre de sévérité). Dis-le honnêtement : on ne sait pas quel "
+                "genre c'est, donc on guette large."
+            )
     else:
         spectrum_block = "\n".join(
             f"  - {f.name_fr} — {accord(len(f.matched_contexts), 'contexte attendu', 'contextes attendus')} : "

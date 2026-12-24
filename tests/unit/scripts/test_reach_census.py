@@ -155,14 +155,19 @@ _PROJECTOR_FIXTURES = [
     (
         "abs_arg_dung",
         {
+            "raw_text": "Synthetic target. Synthetic attacker.",
+            "argument_provenance": {
+                "synthetic_arg": {"source_quote": "Synthetic target."},
+                "synthetic_attacker": {"source_quote": "Synthetic attacker."},
+            },
             "dung_frameworks": {
                 "synthetic_f": {
                     "name": "verification_naive",
-                    "arguments": ["synthetic_arg"],
+                    "arguments": ["synthetic_arg", "synthetic_attacker"],
                     "attacks": [["synthetic_attacker", "synthetic_arg"]],
-                    "extensions": {"all_members": []},
+                    "extensions": {"all_members": ["synthetic_attacker"]},
                 }
-            }
+            },
         },
     ),
 ]

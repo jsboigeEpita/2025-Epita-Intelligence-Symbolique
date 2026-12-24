@@ -1,0 +1,36 @@
+{
+  "key": "e9816369bdf615fa1ff33bf509dc7e321a50ccae98c3ed919099c963515d34fd",
+  "value": {
+    "id": "msg_011CiLF21ZFHwkzbZ8CRUXg8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'option C (répartir la somme moitié fonds livre, moitié espace numérique) sert les deux publics sans en favoriser un. Digression localisée : la proposition « Option B : créer un espace numérique avec des ordinateurs en libre accès, pour réduire la fracture numérique du quartier », qui présente une autre option et ne soutient pas la thèse. Le reste de l'argumentation reste centré sur l'option C.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101236,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 367,
+      "prompt_tokens": 462,
+      "total_tokens": 829,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "646b5b32d2818ecf8ffe2cb77a566b5499faf3dfabb1f9981e8c1cf1d3015ba5",
+  "value": {
+    "id": "msg_011CiLFViPuiZmasQfBNydYG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « Les produits pharmaceutiques cachent les effets secondaires des vaccins ». Verdict d'engagement : non_sequitur. La réponse ne s'engage pas réellement sur cette thèse et ne constitue donc pas une réfutation constructive, ce qui correspond au score 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101611,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 209,
+      "prompt_tokens": 397,
+      "total_tokens": 606,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

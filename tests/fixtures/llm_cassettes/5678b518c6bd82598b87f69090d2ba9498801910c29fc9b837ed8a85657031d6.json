@@ -1,0 +1,36 @@
+{
+  "key": "5678b518c6bd82598b87f69090d2ba9498801910c29fc9b837ed8a85657031d6",
+  "value": {
+    "id": "msg_011CiLFB6a8D5FqTbpJwT8hT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"L'option C, un format hybride (1000 euros pour un tournoi réduit et 1000 euros pour le matériel pédagogique), constitue le meilleur équilibre entre visibilité et pédagogie.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101360,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 439,
+      "prompt_tokens": 552,
+      "total_tokens": 991,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

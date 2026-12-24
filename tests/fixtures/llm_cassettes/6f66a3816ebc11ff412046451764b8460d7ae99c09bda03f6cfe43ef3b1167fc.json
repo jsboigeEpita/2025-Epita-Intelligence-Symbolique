@@ -1,0 +1,36 @@
+{
+  "key": "6f66a3816ebc11ff412046451764b8460d7ae99c09bda03f6cfe43ef3b1167fc",
+  "value": {
+    "id": "msg_011CiLFAi7GLGgdAKWjQjmde",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Référence non résolvable : la phrase annonce « Trois options divergentes s'affrontent », mais seules deux options (A et B) sont présentées. Le lecteur ne peut pas identifier la troisième option annoncée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101356,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 681,
+      "prompt_tokens": 557,
+      "total_tokens": 1238,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

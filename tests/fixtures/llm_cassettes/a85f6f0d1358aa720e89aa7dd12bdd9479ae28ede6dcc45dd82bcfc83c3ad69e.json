@@ -1,0 +1,36 @@
+{
+  "key": "a85f6f0d1358aa720e89aa7dd12bdd9479ae28ede6dcc45dd82bcfc83c3ad69e",
+  "value": {
+    "id": "msg_011CiLEPPvdC87WyXPM6t8MV",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Trois points distincts : (1) thèse : la réforme des retraites est nécessaire ; (2) justification : tous les pays européens l'ont déjà faite, argument d'autorité fondé sur la comparaison internationale ; (3) critique de cet argument, qui ne tient pas compte des différences structurelles entre pays (point tronqué dans l'entrée). Aucune reprise en substance entre ces points, et aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100740,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 397,
+      "prompt_tokens": 430,
+      "total_tokens": 827,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

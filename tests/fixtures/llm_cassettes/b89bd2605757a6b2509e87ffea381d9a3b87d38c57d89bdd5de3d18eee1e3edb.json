@@ -1,0 +1,36 @@
+{
+  "key": "b89bd2605757a6b2509e87ffea381d9a3b87d38c57d89bdd5de3d18eee1e3edb",
+  "value": {
+    "id": "msg_011CiLF2rreRMCx8moJXak7Y",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"Le « car » relie explicitement le vieillissement du fonds et le poids démographique des jeunes lecteurs à la recommandation d'élargir le fonds jeunesse, ce qui est une inférence pratique plausible, même si elle suppose implicitement que ce public doit être prioritaire face à l'Option B.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101249,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 510,
+      "prompt_tokens": 737,
+      "total_tokens": 1247,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

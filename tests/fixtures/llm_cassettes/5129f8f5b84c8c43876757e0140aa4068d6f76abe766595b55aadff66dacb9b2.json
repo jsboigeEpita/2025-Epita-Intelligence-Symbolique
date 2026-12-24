@@ -1,0 +1,36 @@
+{
+  "key": "5129f8f5b84c8c43876757e0140aa4068d6f76abe766595b55aadff66dacb9b2",
+  "value": {
+    "id": "msg_011CiLFgjNFZBCDh8biaJDmc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses = (1) les mesures de température globale montrent une hausse de 1,1 °C depuis l'ère préindustrielle ; (2) le changement climatique actuel est d'une vitesse (formulation tronquée). Conclusion = l'objection sceptique selon laquelle « le climat a toujours changé » est affaiblie, car elle omet la vitesse sans précédent (formulation tronquée). Verdict de structure : progression_logique. Une inférence réelle relie les prémisses à la conclusion : l'objection porte sur le fait que le climat change, alors que les données invoquées portent sur le rythme du changement, ce qui justifie d'affaiblir l'objection. L'inférence reste imparfaite : la prémisse sur la vitesse est incomplète et ne fournit pas de comparaison temporelle explicite étayant « sans précédent ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101764,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 845,
+      "prompt_tokens": 465,
+      "total_tokens": 1310,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

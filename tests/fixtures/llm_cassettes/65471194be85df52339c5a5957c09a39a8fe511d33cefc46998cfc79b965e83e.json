@@ -1,0 +1,36 @@
+{
+  "key": "65471194be85df52339c5a5957c09a39a8fe511d33cefc46998cfc79b965e83e",
+  "value": {
+    "id": "msg_011CiLEMt3jxZYsqTJaod6kJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le texte illustre chaque terme par un exemple explicite : « sophisme naturaliste » s'applique à l'affirmation que travailler plus longtemps relève de l'ordre naturel, et « appel à la peur » à la menace d'un effondrement dans cinq ans, si bien qu'un lecteur peut en déduire le sens sans connaissance préalable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100719,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 433,
+      "prompt_tokens": 717,
+      "total_tokens": 1150,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

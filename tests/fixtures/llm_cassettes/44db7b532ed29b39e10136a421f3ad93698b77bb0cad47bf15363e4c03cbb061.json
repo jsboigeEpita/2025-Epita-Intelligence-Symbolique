@@ -1,0 +1,36 @@
+{
+  "key": "44db7b532ed29b39e10136a421f3ad93698b77bb0cad47bf15363e4c03cbb061",
+  "value": {
+    "id": "msg_011CiLEPZkig5YWhrU9z1Qjw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"Le passage de « dans l'ordre des choses » (descriptif ou naturalisant) à « légitime » (normatif) constitue un saut is-devrait non justifié, puisque le caractère naturel d'une pratique ne suffit pas à établir sa légitimité, ce que le texte lui-même signale comme sophisme naturaliste.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100742,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 317,
+      "prompt_tokens": 737,
+      "total_tokens": 1054,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

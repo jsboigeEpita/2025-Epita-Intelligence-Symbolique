@@ -1,0 +1,36 @@
+{
+  "key": "251a294fb6191ad28d5ede362e4495075ed69c89f4cf8ca294e0ec2fd3f7e070",
+  "value": {
+    "id": "msg_011CiLEMr5viUbQBF4PVhudP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"C'est un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100720,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 664,
+      "prompt_tokens": 583,
+      "total_tokens": 1247,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

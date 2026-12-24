@@ -1,0 +1,36 @@
+{
+  "key": "f238ca64a995022b59f5d8aeb54a397dbaedabd00af0fd5c131ddcf3b6394ff9",
+  "value": {
+    "id": "msg_011CiLEQFPwL2a1ynD2H6QAc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"L'opposition dénonce un homme de paille : personne n'a proposé de supprimer les retraites, seulement de les réformer différemment.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100752,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 481,
+      "prompt_tokens": 672,
+      "total_tokens": 1153,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

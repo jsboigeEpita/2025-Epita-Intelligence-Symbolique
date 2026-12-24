@@ -54,6 +54,15 @@ def _state(*, with_dung: bool = True) -> SimpleNamespace:
     }
     return SimpleNamespace(
         dung_frameworks={"fw1": fw} if with_dung else {},
+        raw_text="L'orateur écarte l'opposant par une attaque personnelle. Un procès d'intention sur les motifs de l'opposant.",
+        argument_provenance={
+            "arg_1": {
+                "source_quote": "L'orateur écarte l'opposant par une attaque personnelle."
+            },
+            "arg_3": {
+                "source_quote": "Un procès d'intention sur les motifs de l'opposant."
+            },
+        },
         identified_arguments={
             "arg_1": "L'orateur écarte l'opposant par une attaque personnelle.",
             "arg_2": "Une revendication étayée par un raisonnement causal.",

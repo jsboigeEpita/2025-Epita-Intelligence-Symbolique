@@ -9,6 +9,8 @@
 
     ... --plan            print every command of the cycle and run nothing
     ... --stage pipeline  the pipeline and the harvest only
+    ... --stage pipeline --resume
+                          the documents this tag's pipeline has not finished
     ... --stage judges    the judges, on a cycle already harvested
     ... --stage consensus the consensus and the trace only: pays nothing
 
@@ -30,6 +32,9 @@ that sequence with the stops a paid run has already cost us:
 - **one commit per cycle** — ``HEAD`` is read before and after the pipeline;
   a checkout during the run means the documents did not all run the same
   code, and the cycle stops;
+- **a stopped draw is resumed, not restarted** (#4111) — ``--resume`` runs
+  only the documents the cycle does not hold, after taking the writer lock of
+  the knowledge base, and refuses a changed commit, panel, switch or route;
 - **this cycle's states, not the last one's** — the harvest takes each panel
   document's state and signature only if the pipeline wrote them during this
   run; a missing or older file stops the cycle;
@@ -89,7 +94,7 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
@@ -97,10 +102,12 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from scripts.dataset import writer_lock  # noqa: E402
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
 from scripts.panel import pipeline_monitor  # noqa: E402
+from scripts.panel import pipeline_resume  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
 from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
@@ -239,6 +246,8 @@ class Config:
     declared_pin_changes: Sequence[str] = ()
     min_available_gb: Optional[float] = None
     max_commit_gb: Optional[float] = None
+    #: #4111 — run only what this tag's recorded pipeline has not finished.
+    resume: bool = False
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.tag):
@@ -247,6 +256,8 @@ class Config:
             raise ValueError(f"stage {self.stage!r}: one of {STAGES}")
         if self.passes < 1:
             raise ValueError("passes must be at least 1")
+        if self.resume and self.stage != "pipeline":
+            raise ValueError("--resume goes with --stage pipeline")
         for name in ("min_available_gb", "max_commit_gb"):
             value = getattr(self, name)
             if value is not None and (not math.isfinite(value) or value <= 0):
@@ -382,6 +393,13 @@ def pipeline_output_step(step: Step, output_root: Path) -> Step:
         env=step.env,
         paid=step.paid,
     )
+
+
+def pipeline_panel_step(step: Step, panel_file: Path) -> Step:
+    """The same command over a narrower panel: a resume runs what is missing."""
+    argv = list(step.argv)
+    argv[argv.index("--panel-file") + 1] = str(panel_file)
+    return replace(step, argv=argv)
 
 
 def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
@@ -646,7 +664,10 @@ def plan(cfg: Config) -> List[Step]:
     if cfg.stage in ("all", "pipeline"):
         # The unique directory is allocated only at launch, not during --plan.
         output_root = cfg.cycle_dir.resolve() / "pipeline_runs" / "run-<unique>"
-        steps.append(pipeline_output_step(pipeline_step(cfg), output_root))
+        step = pipeline_output_step(pipeline_step(cfg), output_root)
+        if cfg.resume:
+            step = pipeline_panel_step(step, Path("<documents not yet finished>"))
+        steps.append(step)
     if cfg.stage != "pipeline":
         for judge in cfg.judges:
             if cfg.stage != "consensus":
@@ -959,6 +980,33 @@ def harvest(
     return report
 
 
+def kept_documents(cfg: Config, panel: Sequence[str]) -> List[str]:
+    """Panel documents the cycle holds finished: a state, and a signature whose
+    outcome is ``ok`` or ``non_argumentative``."""
+    return [
+        doc
+        for doc in panel
+        if (cfg.states_dir / f"state_full_{doc}.json").is_file()
+        and finished_signature(cfg.signatures_dir / f"signature_{doc}.json")
+    ]
+
+
+def close_cut_run(
+    cfg: Config, panel: Sequence[str], runs: List[Dict[str, Any]]
+) -> bool:
+    """Close a run whose writer died before its record, keeping what it had
+    finished and not yet copied. The caller holds proof the writer is gone."""
+    run = pipeline_resume.cut_run(runs)
+    if run is None:
+        return False
+    harvest_finished(cfg, panel, run["started_ts"], Path(run["output_root"]))
+    run["stopped"] = pipeline_resume.WRITER_GONE
+    run["documents"] = pipeline_resume.not_yet_attributed(
+        kept_documents(cfg, panel), runs[:-1]
+    )
+    return True
+
+
 def length_stop_phases(states_dir: Path, docs: Sequence[str]) -> List[str]:
     """Phase names whose harvested states count replies cut at the token cap
     (#3658 ask 2) — ``length_stops > 0`` in a state's ``llm_usage``.
@@ -1047,25 +1095,39 @@ def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
     runs = record.get("runs")
+    writer_gone = False
     if runs is not None:
         if not isinstance(runs, list) or not runs:
             return "pipeline runs missing or malformed"
         expected = record.get("head")
+        mixed = "HEAD changed between or during pipeline runs"
         if not expected or any(
-            not isinstance(run, dict)
-            or run.get("head") != expected
-            or run.get("head_after") != expected
-            for run in runs
+            not isinstance(run, dict) or run.get("head") != expected for run in runs
         ):
-            return "HEAD changed between or during pipeline runs"
+            return mixed
+        moved = [
+            run.get("head_after") != expected
+            # A writer that died left no end to read: only its start is known.
+            and not (
+                run.get("head_after") is None
+                and run.get("stopped") == pipeline_resume.WRITER_GONE
+            )
+            for run in runs
+        ]
+        # A move during the last run that the record itself shows is named
+        # below, with both commits.
+        if any(moved[:-1]) or (moved[-1] and record.get("head_after") == expected):
+            return mixed
+        writer_gone = runs[-1].get("stopped") == pipeline_resume.WRITER_GONE
     rc, harvested = record.get("rc"), record.get("harvest") or {}
-    if record.get("memory_stop") and (
-        not isinstance(harvested, dict)
-        or any(harvested.get(key) != 0 for key in ("missing", "stale"))
-        or not harvested.get("copied")
-    ):
+    complete = (
+        isinstance(harvested, dict)
+        and all(harvested.get(key) == 0 for key in ("missing", "stale"))
+        and bool(harvested.get("copied"))
+    )
+    if record.get("memory_stop") and not complete:
         return f"pipeline memory stop: {record['memory_stop']}; harvest incomplete"
-    if rc != 0 and not record.get("memory_stop"):
+    if rc != 0 and not record.get("memory_stop") and not (writer_gone and complete):
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
     before, after = str(record.get("head")), str(record.get("head_after"))
     if before != after:
@@ -1731,11 +1793,12 @@ def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
 def refuse_existing_pipeline(cfg: Config) -> None:
     """Refuse a second launch, including an incomplete prior start event.
 
-    This is not a concurrency lock: callers must serialize starts for a tag.
+    Two writers at once are the writer lock's business, not this check's.
     """
     if (cfg.cycle_dir / PIPELINE_RECORD).exists():
         raise ValueError(
-            "pipeline already started for this cycle; no automatic relaunch"
+            "pipeline already started for this cycle; no automatic relaunch "
+            "(--resume runs what it has not finished)"
         )
     for directory in (cfg.states_dir, cfg.signatures_dir):
         if directory.is_dir() and any(directory.iterdir()):
@@ -1774,8 +1837,14 @@ def run_cycle(
             cfg.min_available_gb, cfg.max_commit_gb
         )
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
+    previous: Optional[Dict[str, Any]] = None
     if cfg.stage in ("all", "pipeline"):
-        refuse_existing_pipeline(cfg)
+        if cfg.resume:
+            previous = recorded_pipeline(cfg)
+            if previous is None:
+                raise ValueError("--resume: no readable pipeline record for this tag")
+        else:
+            refuse_existing_pipeline(cfg)
     # The campaign's one parser: it raises on a missing or empty panel file.
     panel = c.read_panel(cfg.panel_file) or []
     status = Status(cfg.cycle_dir / "status.jsonl", now)
@@ -1962,77 +2031,157 @@ def run_cycle(
             status.event("act_pins", **comparison)
             if comparison["refused"]:
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
-        started = now()
-        step = pipeline_step(cfg)
-        source_root = cfg.kb_root
-        if runner is subprocess_runner:
-            output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
-            output_parent.mkdir(parents=True, exist_ok=True)
-            source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
-            step = pipeline_output_step(step, source_root)
-        environment = pipeline_environment(cfg.repo_root)
-        environment.update(step.env)
-        identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
-        status.event("pipeline_start", identity=identity, output_root=str(source_root))
-        with status.path.open("ab") as event_file:
-            os.fsync(event_file.fileno())
-        initial = {
-            **at_start,
-            "head_after": None,
-            "rc": None,
-            "identity": identity,
-            "output_root": str(source_root),
-        }
-        _atomic_write(
-            cfg.cycle_dir / PIPELINE_RECORD,
-            json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
-        )
-        memory_stop = None
-        if runner is subprocess_runner:
-            paid_steps.append(step.name)
-            result = pipeline_monitor.run_monitored(
-                step.argv,
-                lambda: harvest_finished(cfg, panel, started, source_root),
-                cfg.cycle_dir / "logs" / "pipeline_memory.csv",
-                cwd=cfg.repo_root,
-                env=step_environment(step, cfg.repo_root),
-                command_log=step.log,
-                min_available_gb=cfg.min_available_gb,
-                max_commit_gb=cfg.max_commit_gb,
+        # #4111 — one pipeline per clone. The child takes this lock before its
+        # first write; asking first refuses before a run is journalled.
+        if not writer_lock.is_free(cfg.kb_root):
+            lock = writer_lock.lock_path(cfg.kb_root)
+            status.event("writer_lock_held", lock=str(lock))
+            return finish(
+                f"another pipeline holds {lock}: nothing was started", EXIT_STOPPED
             )
-            rc, memory_stop = result.returncode, result.stop_reason
+        environment = pipeline_environment(cfg.repo_root)
+        environment.update(pipeline_step(cfg).env)
+        identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
+        runs: List[Dict[str, Any]] = []
+        pending = list(panel)
+        if previous is not None:
+            no_resume = pipeline_resume.resume_refusal(
+                previous,
+                identity_changes(previous.get("identity") or {}, identity),
+                bool(at_start.get("dirty")),
+            )
+            cut = False
+            if no_resume is None:
+                runs = previous["runs"]
+                cut = close_cut_run(cfg, panel, runs)
+                kept = kept_documents(cfg, panel)
+                pending = [doc for doc in panel if doc not in kept]
+                if not pending and not cut:
+                    no_resume = "the cycle holds every panel document"
+            if no_resume:
+                status.event("resume_refused", reason=no_resume)
+                return finish(f"cannot resume: {no_resume}", EXIT_STOPPED)
+            status.event("pipeline_resume", writer_gone=cut, documents=pending)
+            print(f"resume: {len(pending)} document(s) to run")
+            if comparison is None:
+                comparison = previous.get("act_pins")
+        memory_stop = None
+        rc: Optional[int] = None
+        seconds = 0
+        if pending:
+            started = now()
+            step = pipeline_step(cfg)
+            source_root = cfg.kb_root
+            if runner is subprocess_runner:
+                output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
+                output_parent.mkdir(parents=True, exist_ok=True)
+                source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
+                step = pipeline_output_step(step, source_root)
+            if previous is not None:
+                number = len(runs) + 1
+                subset = cfg.cycle_dir.resolve() / "pipeline_runs"
+                subset.mkdir(parents=True, exist_ok=True)
+                subset = subset / f"panel-run{number}.txt"
+                _atomic_write(
+                    subset, "".join(f"{doc}\n" for doc in pending).encode("utf-8")
+                )
+                step = replace(
+                    pipeline_panel_step(step, subset),
+                    log=cfg.logs_dir / f"pipeline_run{number}.log",
+                )
+            status.event(
+                "pipeline_start", identity=identity, output_root=str(source_root)
+            )
+            with status.path.open("ab") as event_file:
+                os.fsync(event_file.fileno())
+            runs.append(
+                pipeline_resume.new_run(
+                    at_start,
+                    summary["started"],
+                    started,
+                    source_root,
+                    step.log,
+                    pending,
+                )
+            )
+            initial = {
+                **at_start,
+                "head_after": None,
+                "rc": None,
+                "identity": identity,
+                "output_root": str(source_root),
+                "act_pins": comparison,
+                "runs": runs,
+            }
+            _atomic_write(
+                cfg.cycle_dir / PIPELINE_RECORD,
+                json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
+            )
+            if runner is subprocess_runner:
+                paid_steps.append(step.name)
+                result = pipeline_monitor.run_monitored(
+                    step.argv,
+                    lambda: harvest_finished(cfg, panel, started, source_root),
+                    cfg.cycle_dir / "logs" / "pipeline_memory.csv",
+                    cwd=cfg.repo_root,
+                    env=step_environment(step, cfg.repo_root),
+                    command_log=step.log,
+                    min_available_gb=cfg.min_available_gb,
+                    max_commit_gb=cfg.max_commit_gb,
+                )
+                rc, memory_stop = result.returncode, result.stop_reason
+            else:
+                rc = dispatch(step)
+            seconds = round(now() - started)
+            report = harvest(cfg, panel, started, source_root)
+            head_after = head()["head"]
+            runs[-1].update(
+                head_after=head_after,
+                rc=rc,
+                stopped=f"memory stop: {memory_stop}" if memory_stop else None,
+                documents=pipeline_resume.not_yet_attributed(
+                    kept_documents(cfg, panel), runs[:-1]
+                ),
+            )
         else:
-            rc = dispatch(step)
-        seconds = round(now() - started)
-        report = harvest(cfg, panel, started, source_root)
+            # The cut run had finished every document: record it, run nothing.
+            report = harvest(
+                cfg, panel, runs[-1]["started_ts"], Path(runs[-1]["output_root"])
+            )
+            head_after = at_start["head"]
+        log = Path(runs[-1]["log"])
         # #3540 ask 3 — the native-failure watch rides the pipeline record
         # beside the verdict: each family's count read from the log, or the
         # absence named. Ask 4: a count that meets a trigger is printed with
         # its issue; the cycle's exit status never changes (a report).
-        native = native_watch_log(step.log)
+        native = native_watch_log(log)
         # #3667 ask 2 — the cycle names the lenses that were absent: phases
         # whose own output says ``skipped:`` on at least one document (the
         # phase table says ``completed`` over them). A report, not a gate.
         skipped = skipped_phases(cfg.states_dir, report["copied"])
+        computed_spend = computed_pipeline_spend(
+            cfg.states_dir, panel, report["copied"]
+        )
+        if any(run.get("stopped") or run.get("rc") != 0 for run in runs):
+            computed_spend["not_in_sum"] = pipeline_resume.NOT_IN_SUM
         record = {
             **at_start,
-            "head_after": head()["head"],
-            "started": summary["started"],
+            "head_after": head_after,
+            "started": runs[0]["started"],
             "rc": rc,
             "identity": identity,
-            "output_root": str(source_root),
-            "verdict": pipeline_verdict(step.log),
+            "output_root": runs[-1]["output_root"],
+            "verdict": pipeline_verdict(log),
             "native_watch": native,
             "skipped_phases": skipped,
-            "computed_spend": computed_pipeline_spend(
-                cfg.states_dir, panel, report["copied"]
-            ),
+            "computed_spend": computed_spend,
             "seconds": seconds,
             "harvest": {key: len(value) for key, value in report.items()},
             # #3851 — the comparison that was made before the run, and the
             # declaration that let it through: a resumed cycle reads them
             # back here.
             "act_pins": comparison,
+            "runs": runs,
         }
         if memory_stop:
             record["memory_stop"] = memory_stop
@@ -2247,6 +2396,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="stop when observed pipeline-tree commit exceeds this many GB (Windows)",
     )
     parser.add_argument("--stage", choices=STAGES, default="all")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="with --stage pipeline: run only the documents this tag's pipeline "
+        "has not finished, in the same draw",
+    )
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -2265,6 +2420,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             min_available_gb=args.min_available_gb,
             max_commit_gb=args.max_commit_gb,
             stage=args.stage,
+            resume=args.resume,
         )
     except ValueError as exc:
         parser.error(str(exc))

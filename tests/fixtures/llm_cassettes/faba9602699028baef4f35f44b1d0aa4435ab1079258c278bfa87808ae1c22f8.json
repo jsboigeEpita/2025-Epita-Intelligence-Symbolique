@@ -1,0 +1,36 @@
+{
+  "key": "faba9602699028baef4f35f44b1d0aa4435ab1079258c278bfa87808ae1c22f8",
+  "value": {
+    "id": "msg_011CiLFgtFJDzFfMoB1RJ3hX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (critique de ceux qui minimisent la crise en s'appuyant sur des données sélectives) est repris à l'identique dans le corps de l'argument : « Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position. »\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101765,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 664,
+      "prompt_tokens": 693,
+      "total_tokens": 1357,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

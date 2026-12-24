@@ -1,0 +1,36 @@
+{
+  "key": "ed6db73e3a92916bf1c31978c6e8294f7f63ae6c919d0d7c48793560d76e9538",
+  "value": {
+    "id": "msg_011CiLFgSk8HBXxVdSuSRP4e",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : la crise climatique est minimisée par ceux qui s'appuient sur des données sélectives pour soutenir leur position. Verdict d'engagement : non_sequitur. La réponse ne s'engage pas réellement sur cette thèse adverse et ne produit pas d'argument qui en découle, donc aucune réfutation constructive n'est démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101757,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 202,
+      "prompt_tokens": 409,
+      "total_tokens": 611,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

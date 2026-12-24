@@ -1784,6 +1784,8 @@ def _stamp_counter_targets(
         if not isinstance(ca, dict):
             stamped.append(ca)
             continue
+        # Provenance is assigned by the producer, never by the model reply.
+        ca.pop("source_fallacy_id", None)
         echo = str(ca.get("target_argument", "")).strip()
         key = (
             echo[1:-1].strip() if echo.startswith("[") and echo.endswith("]") else echo
@@ -2269,11 +2271,15 @@ async def _invoke_counter_argument(
             # Fallacy-first priority kept (#2896): fallacious targets lead.
             targets = []
             target_ids: List[Optional[str]] = []
-            for f in fallacies:
+            fallacy_target_indexes: Dict[str, List[int]] = {}
+            for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
                     targets.append(
                         f"[FALLACY: {f.get('type', f.get('fallacy_type', ''))}] "
                         f"{f.get('explanation', '')[:100]}"
+                    )
+                    fallacy_target_indexes.setdefault(targets[-1], []).append(
+                        phase_index
                     )
                     # #2968: the fallacy payload carries the arg_N it attacks
                     # (#1633: an identifier HERE, free text in the counter
@@ -2340,6 +2346,29 @@ async def _invoke_counter_argument(
                 target_ids=target_ids,
                 context_note=_ca_context_note,
             )
+            # The phase index is the persisted join to the fallacy producer.
+            # Duplicate offered texts or phase indices are ambiguous, never
+            # choose the first candidate.
+            stored_fallacies = getattr(_ca_state, "identified_fallacies", {})
+            if isinstance(stored_fallacies, dict):
+                for counter in llm_counters:
+                    if not isinstance(counter, dict):
+                        continue
+                    indexes = fallacy_target_indexes.get(
+                        str(counter.get("target_text") or ""), []
+                    )
+                    if len(indexes) != 1:
+                        continue
+                    matches = [
+                        str(key)
+                        for key, value in stored_fallacies.items()
+                        if isinstance(value, dict)
+                        and value.get("phase_index") == indexes[0]
+                        and value.get("target_argument_id")
+                        == counter.get("target_unit_id")
+                    ]
+                    if len(matches) == 1:
+                        counter["source_fallacy_id"] = matches[0]
     except LLMCacheMiss:
         raise
     except Exception as e:
@@ -3774,7 +3803,7 @@ async def _invoke_governance(
                 )
                 context_parts.append(
                     (
-                        "Quality assessment: unmeasured on this run, "
+                        "Quality assessment: unmeasured in this analysis, "
                         if avg_frac is None
                         else f"Quality assessment: {avg_frac:.0%} of the "
                         "applicable dimensions held on average, "
@@ -18733,15 +18762,24 @@ async def _invoke_external_fol_solver(
     next to the handler's own "FOL consistency check (EProver)"). The solver
     was also read as ``str(settings.solver)``, ``'SolverChoice.EPROVER'``,
     which matched no branch.
+
+    #4152: with no formulas the phase calls no reasoner, like the modal lane.
     """
     _preflight_solver_check()
 
     fol_output = context.get("phase_fol_output", {})
     if not isinstance(fol_output, dict):
         fol_output = {}
-    formulas = fol_output.get("formulas", [input_text])
-    if not isinstance(formulas, list):
+    # #4152/#2993: when the FOL translation produced no formulas there is
+    # nothing to decide. The raw input text is not a KB, and a belief set
+    # holding the sort line alone is one Tweety refuses.
+    formulas = fol_output.get("formulas")
+    if isinstance(formulas, list):
+        formulas = [f for f in formulas if str(f).strip()]
+    elif formulas:
         formulas = [str(formulas)]
+    else:
+        formulas = []
 
     from argumentation_analysis.core.config import SolverChoice, settings
 
@@ -18758,6 +18796,21 @@ async def _invoke_external_fol_solver(
             "solver": "none",
             "degraded": True,
             "error": f"unknown fol_solver {requested!r}",
+            "logic_type": "first_order",
+        }
+
+    if not formulas:
+        return {
+            "formulas": [],
+            "consistent": None,
+            "solver": "none",
+            "degraded": True,
+            "message": (
+                "unavailable:no-translation — the FOL phase produced no "
+                "formulas to decide; the external FOL lane sends nothing "
+                "(#4152)."
+            ),
+            "fol_status": "unavailable:no-translation",
             "logic_type": "first_order",
         }
 

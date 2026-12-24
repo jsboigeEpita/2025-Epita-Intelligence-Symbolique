@@ -1,0 +1,36 @@
+{
+  "key": "01c28c12f239fe0782adf9ea096dba9b8b59f8a70b52aaf731ad9063ff0557dd",
+  "value": {
+    "id": "msg_011CiLEQDg18tsWLkiYyM7wb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. Le ministre des finances annonce un déficit de 2,3 % du PIB d'ici 2030 (projection chiffrée).\\n2. Cette projection repose sur une hypothèse de croissance de 1,8 % par an, présentée comme fondement des chiffres.\\n3. Cette hypothèse de croissance est optimiste, donc la projection de déficit est fragile.\\n4. Les syndicats accusent le gouvernement d'un sophisme naturaliste : présenter le fait de travailler plus longtemps comme « dans l'ordre des choses ».\\n5. L'opposition dénonce un homme de paille : personne n'a proposé de supprimer les retraites, seulement de les réformer autrement.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100754,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1047,
+      "prompt_tokens": 510,
+      "total_tokens": 1557,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

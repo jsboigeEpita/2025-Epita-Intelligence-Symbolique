@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n    \"formulas\": [\"forall X: (Test(X) => Important(X))\"],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque du domaine (ici, un test)\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une proposition universelle de la forme « Tous les A sont B ». Elle se traduit par un quantificateur universel suivi d'une implication : pour tout X, si X est un test alors X est important. Le prédicat Test(X) représente « X est un test » et Important(X) représente « X est important ». L'en-tête « Test mémoire numéro 8 » est un titre ou une étiquette et ne contient pas d'affirmation logique explicite. Si l'on souhaite le formaliser comme un fait sur un individu nommé, on pourrait ajouter Test(memoire8) et Important(memoire8), avec la constante memoire8 pour désigner ce test. Ce n'a pas été fait ici, car le texte ne l'affirme pas directement.\"\n}\n```",
+      "content": "```json\n{\n    \"formulas\": [\n        \"forall X: (Test(X) => Important(X))\",\n        \"Test(test8)\"\n    ],\n    \"predicates\": {\n        \"Test\": \"est un test\",\n        \"Important\": \"est important\"\n    },\n    \"variables\": {\n        \"X\": \"un objet quelconque du domaine (test)\"\n    },\n    \"reasoning\": \"La phrase « Tous les tests sont importants » est une quantification universelle : pour tout X, si X est un test, alors X est important. Elle se traduit par forall X: (Test(X) => Important(X)). L'en-tête « Test mémoire numéro 8 » désigne un test particulier, qu'on représente par la constante test8 avec le fait Test(test8). Il est alors possible de déduire Important(test8) à partir de la formule universelle. La constante test8 est en minuscules, les variables en majuscules et les prédicats commencent par une majuscule, conformément à la syntaxe TweetyProject.\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3p22eWVPnSQ3LDcSqho",
-        "created": 1797351398,
+        "id": "msg_011CiLF9SYMhAR98X6DsBniQ",
+        "created": 1798101339,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 459,
           "prompt_tokens_details": null,
-          "completion_tokens": 881,
+          "completion_tokens": 800,
           "completion_tokens_details": null
         }
       }

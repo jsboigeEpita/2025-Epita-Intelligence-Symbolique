@@ -1,0 +1,36 @@
+{
+  "key": "b6f049346adcc4db9fa2e93927a51d550c480dd843f9db71dfe6861fb098a3b3",
+  "value": {
+    "id": "msg_011CiLEMbbHs21V31XLseUvN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « sophisme naturaliste » (terme spécialisé de l'argumentation, sans explication accessible dans le texte). Le terme « appel à la peur » relève aussi du vocabulaire technique, mais il reste compréhensible sans définition.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100717,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 833,
+      "prompt_tokens": 614,
+      "total_tokens": 1447,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

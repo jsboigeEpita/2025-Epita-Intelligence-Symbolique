@@ -1,0 +1,36 @@
+{
+  "key": "45b23d3470a5a7997c5bb1f61c7b737d05d1a0db0aecfb9aeacec42d1b7bb6e2",
+  "value": {
+    "id": "msg_011CiLFBpPp6xe4vcDjSt1q8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : organiser un tournoi inter-villes avec buffet et prix de 2000 euros (Option A), pour accroître la visibilité du club et permettre de recruter (texte tronqué). Verdict de l'étape 2 : digression localisée, donc pertinence partielle. La liste des digressions de l'étape 1 est vide, ce qui est incohérent avec ce verdict : la digression localisée n'est pas identifiée et devrait être précisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101370,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 471,
+      "prompt_tokens": 404,
+      "total_tokens": 875,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

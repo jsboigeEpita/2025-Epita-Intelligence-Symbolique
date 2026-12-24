@@ -1,0 +1,36 @@
+{
+  "key": "50520ff48e229025b649efcf0cf5c312b152ab76393b82707f89a1c7d5a3118c",
+  "value": {
+    "id": "msg_011CiLENmFVbUWdiA4nbcgbd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Le gouvernement affirme que travailler plus longtemps relève de l'ordre naturel (« dans l'ordre des choses ») et que, si l'on n'agit pas maintenant, le système s'effondrera dans cinq ans.\", \"main_thesis\": \"Les arguments du gouvernement en faveur du report de l'âge de la retraite sont invalides : le raisonnement naturaliste et l'appel à la peur sont des sophismes, et la projection de déficit repose sur des hypothèses de croissance optimistes.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100731,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 477,
+      "prompt_tokens": 607,
+      "total_tokens": 1084,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

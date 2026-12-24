@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\"query_ideas\": [{\"formula\": \"[](p)\"}, {\"formula\": \"<>(q)\"}, {\"formula\": \"<>(p)\"}, {\"formula\": \"[](q)\"}]}\n```",
+      "content": "```json\n{\"query_ideas\": [{\"formula\": \"[](p)\"}, {\"formula\": \"<>(p)\"}, {\"formula\": \"[](q)\"}, {\"formula\": \"<>(q)\"}]}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pKGxhjGntRqhUDzXwM",
-        "created": 1797351629,
+        "id": "msg_011CiLFSg5Aopdix4SqjWD8R",
+        "created": 1798101570,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 322,
           "prompt_tokens_details": null,
-          "completion_tokens": 356,
+          "completion_tokens": 265,
           "completion_tokens_details": null
         }
       }

@@ -1,0 +1,36 @@
+{
+  "key": "a6d01476022a1137b0605246bb071569fb6b69aec1ef5607d006f5058333c936",
+  "value": {
+    "id": "msg_011CiLFCc1TabYC6PDa4RDLe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Organiser un tournoi inter-villes avec buffet et prix de 2000 euros » → conclusion « Cela augmentera la visibilité du club et recrutera de nouveaux membres ». Verdict de structure : saut_logique. La conclusion ne découle pas démontrément de la prémisse, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101380,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 316,
+      "prompt_tokens": 421,
+      "total_tokens": 737,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

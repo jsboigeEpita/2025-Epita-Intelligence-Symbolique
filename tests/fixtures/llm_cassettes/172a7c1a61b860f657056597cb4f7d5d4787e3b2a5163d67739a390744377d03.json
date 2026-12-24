@@ -1,0 +1,36 @@
+{
+  "key": "172a7c1a61b860f657056597cb4f7d5d4787e3b2a5163d67739a390744377d03",
+  "value": {
+    "id": "msg_011CiLFCCuu6CFjQgP2Ku7GS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Organiser un tournoi inter-villes avec buffet et prix de 2000 euros\", \"conclusion\": \"Cela augmentera la visibilité du club et recrutera de nouveaux membres\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101376,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 585,
+      "prompt_tokens": 539,
+      "total_tokens": 1124,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

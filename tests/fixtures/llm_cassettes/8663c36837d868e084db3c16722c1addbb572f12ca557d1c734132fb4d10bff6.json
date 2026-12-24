@@ -1,0 +1,36 @@
+{
+  "key": "8663c36837d868e084db3c16722c1addbb572f12ca557d1c734132fb4d10bff6",
+  "value": {
+    "id": "msg_011CiLFbG6n8GzXVL7JnPN11",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « La peine de mort ne devrait pas être appliquée, car le système judiciaire peut se tromper ». Verdict d'engagement : engagement_réel, la réfutation s'attaque directement à cette thèse adverse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101687,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 248,
+      "prompt_tokens": 403,
+      "total_tokens": 651,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "cbbfa791e8fba98b6fe040f398848e679dde65f8b2947f7969062e4cee6d705a",
+  "value": {
+    "id": "msg_011CiLFWaSCk9TN1Zs9ubLb9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 2 (efficacité démontrée par les études : éradication de la variole, forte réduction de la polio) est formulé deux fois dans l'argument, d'abord dans la phrase d'ouverture « les études scientifiques montrent l'efficacité des vaccins (éradication de la variole, forte réduction de la polio) », puis à nouveau dans « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio ». La thèse « les vaccins sont indispensables » est aussi énoncée deux fois (ouverture et point 1). Le point 3 (ceux qui les jugent dangereux ignorent la recherche clinique) apporte en revanche un élément nouveau.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101626,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 886,
+      "prompt_tokens": 711,
+      "total_tokens": 1597,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

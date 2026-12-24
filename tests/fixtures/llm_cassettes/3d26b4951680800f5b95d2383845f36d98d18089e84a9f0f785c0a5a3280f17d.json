@@ -1,0 +1,36 @@
+{
+  "key": "3d26b4951680800f5b95d2383845f36d98d18089e84a9f0f785c0a5a3280f17d",
+  "value": {
+    "id": "msg_011CiLENDR4xov2onZrkeXrR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'argument d'autorité du Premier ministre affirme que la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite. Digression localisée : une phrase critique l'appel à la peur (« si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans »), sans servir la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 322,
+      "prompt_tokens": 482,
+      "total_tokens": 804,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

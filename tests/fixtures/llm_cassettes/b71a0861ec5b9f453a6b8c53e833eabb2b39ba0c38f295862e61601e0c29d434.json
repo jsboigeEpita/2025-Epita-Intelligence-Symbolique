@@ -1,0 +1,36 @@
+{
+  "key": "b71a0861ec5b9f453a6b8c53e833eabb2b39ba0c38f295862e61601e0c29d434",
+  "value": {
+    "id": "msg_011CiLFgakq6L4zkQu69UcTd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point 1 (« le changement climatique est une réalité scientifique incontestable ») est formulé deux fois : comme position centrale et comme première phrase de l'argument, sans apport nouveau entre les deux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 415,
+      "prompt_tokens": 624,
+      "total_tokens": 1039,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

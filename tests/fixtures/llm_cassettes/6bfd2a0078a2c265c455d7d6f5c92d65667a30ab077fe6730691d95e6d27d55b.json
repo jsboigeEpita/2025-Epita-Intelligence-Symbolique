@@ -1,0 +1,36 @@
+{
+  "key": "6bfd2a0078a2c265c455d7d6f5c92d65667a30ab077fe6730691d95e6d27d55b",
+  "value": {
+    "id": "msg_011CiLF39vK7v2NLPth2cqZ1",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase sur l'option C (partager la somme entre fonds livre et espace numérique pour servir les deux publics sans en favoriser un) apparaît deux fois dans l'argument, mot pour mot, sans apport nouveau à la seconde occurrence. Elle correspond au point 1 et est répétée à l'intérieur de l'argument.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101255,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1024,
+      "prompt_tokens": 689,
+      "total_tokens": 1713,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

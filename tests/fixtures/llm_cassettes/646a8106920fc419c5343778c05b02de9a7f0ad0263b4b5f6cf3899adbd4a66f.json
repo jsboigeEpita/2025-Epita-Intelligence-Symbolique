@@ -1,0 +1,36 @@
+{
+  "key": "646a8106920fc419c5343778c05b02de9a7f0ad0263b4b5f6cf3899adbd4a66f",
+  "value": {
+    "id": "msg_011CiLFD93knRq15CKqRXzS3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Les trois points sont distincts et aucun n'est repris en substance : (1) l'option A vise la visibilité du club via un tournoi inter-villes avec buffet et prix de 2000 euros ; (2) l'option A permettrait aussi de recruter de nouveaux membres, bénéfice différent de la visibilité ; (3) l'option B consiste à investir les 2000 euros en matériel pédagogique (point tronqué dans l'entrée). Aucune redondance localisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101387,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 410,
+      "prompt_tokens": 441,
+      "total_tokens": 851,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

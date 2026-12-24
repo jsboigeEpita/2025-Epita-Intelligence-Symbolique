@@ -1,0 +1,36 @@
+{
+  "key": "25dc2b4d7427d5355523d425803fc6041effbbd7c1f6c340c4db1e963dda9bad",
+  "value": {
+    "id": "msg_011CiLFhM9ocrMXNM9cNB3QN",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"reformulation_utile\", \"located_redundancy\": \"La position adverse (le climat a toujours changé, donc pas de cause nouvelle) apparaît deux fois : dans la citation entre guillemets et dans la phrase « Les sceptiques affirment que le climat a toujours changé », qui sert d'appui à la réfutation. La seconde occurrence apporte toutefois une progression : l'objection de la vitesse sans précédent du changement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101772,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 932,
+      "prompt_tokens": 718,
+      "total_tokens": 1650,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -198,6 +200,56 @@ class TestFactCensus:
         assert replay.fact_kind(False, "la défaite n'est définitive") == "A"
         assert replay.fact_kind(False, "la défaite n’est définitive") == "A"
         assert replay.fact_kind(False, "l'on ne sait rien") == "A"
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "The mayor says the bridge was not repaired.",
+            "The mayor says the bridge wasn't repaired.",
+            "The mayor says the bridge wasn’t repaired.",
+            "The mayor says the bridge cannot be repaired.",
+            "No crew repaired the bridge.",
+            "The bridge was never repaired.",
+            "None of the crews repaired the bridge.",
+            "Neither crew repaired the bridge.",
+            "Nobody repaired the bridge.",
+            "Nothing was repaired.",
+            "The mayors deny the repair.",
+            "The mayor denies the repair.",
+            "The mayor denied the repair.",
+            "The mayor keeps denying the repair.",
+            "The mayor issued a denial of the repair.",
+            "The mayor issued two denials of the repair.",
+        ],
+    )
+    def test_an_english_negation_or_denial_is_a_strict_negation(
+        self, source: str
+    ) -> None:
+        """#4150 — born red on the French-only screen, which flagged none of
+        the seven inversions read by hand on c28."""
+        assert replay.fact_kind(False, source) == "A"
+        assert replay.fact_kind(True, source) == "agree"  # a negated fact agrees
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            "The mayor says the bridge was repaired.",
+            "Noah noticed the knotted nets north of the bridge.",
+            "Denver crews repaired the bridge at noon.",
+        ],
+    )
+    def test_a_plain_english_sentence_is_not_flagged(self, source: str) -> None:
+        assert replay.fact_kind(False, source) == "agree"
+
+    def test_the_census_flags_an_english_source(self) -> None:
+        counts, _ = replay.fact_census(
+            _state(
+                program="definitive(a).",
+                sources=[["arg1"]],
+                text="The speaker says the defeat is not final.",
+            )
+        )
+        assert counts["A"] == 1 and counts["agree"] == 0
 
 
 class TestExitCodesAndTheOutput:

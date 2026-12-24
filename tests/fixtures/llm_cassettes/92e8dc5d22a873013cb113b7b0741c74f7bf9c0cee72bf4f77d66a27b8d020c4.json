@@ -1,0 +1,36 @@
+{
+  "key": "92e8dc5d22a873013cb113b7b0741c74f7bf9c0cee72bf4f77d66a27b8d020c4",
+  "value": {
+    "id": "msg_011CiLEMnXMj7Lg3D9TkANDw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le terme « sophisme naturaliste » est technique, mais le texte en donne le sens opérant : présenter le travail plus long comme juste parce que « dans l'ordre des choses », ce qui permet au lecteur d'en inférer la nature sans connaissance préalable de la philosophie morale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100718,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 358,
+      "prompt_tokens": 651,
+      "total_tokens": 1009,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

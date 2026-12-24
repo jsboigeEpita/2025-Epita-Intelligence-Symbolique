@@ -1,0 +1,36 @@
+{
+  "key": "bf3df44012d87d64710acd8d2772796e9435b91d9cd11ccedd53eda7bc091570",
+  "value": {
+    "id": "msg_011CiLEP24UhXZrPurZG1aYR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La critique porte directement sur la base déclarée de la projection (une croissance de 1.8 % par an jugée optimiste), donc elle attaque la position réelle du ministre, tandis que les remarques sur le sophisme naturaliste et les retraites visent d'autres thèses et relèvent du non-sequitur.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100736,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 794,
+      "prompt_tokens": 670,
+      "total_tokens": 1464,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

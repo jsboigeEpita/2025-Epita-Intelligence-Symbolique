@@ -4,15 +4,17 @@
     {
       "role": "assistant",
       "content": "```json\n{\n  \"propositions\": [\n    \"alice_studies\",\n    \"alice_succeeds\"\n  ]\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pKsUcEXiiZs5gaTJVC",
-        "created": 1797351637,
+        "id": "msg_011CiLFTHHzb22VvQcyL2Tdk",
+        "created": 1798101579,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 368,
           "prompt_tokens_details": null,
-          "completion_tokens": 207,
+          "completion_tokens": 236,
           "completion_tokens_details": null
         }
       }
