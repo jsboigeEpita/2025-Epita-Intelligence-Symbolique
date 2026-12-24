@@ -114,6 +114,48 @@ async def test_one_call_checks_both_party_lists_and_refuses_unlocated():
     assert result["status"] == "ok"
 
 
+@pytest.mark.parametrize("armed", ["", "on"])
+async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+    from argumentation_analysis.reporting.restitution import act1_framing_plugin as act1
+    from argumentation_analysis.reporting.restitution import opening_check
+
+    state = UnifiedAnalysisState("The council convenes.")
+    state.speaker_party_check_armed = armed
+    state.stakes_and_stakeholders = {"stakeholders": [{"name": "council"}]}
+    calls = []
+    seen = []
+
+    async def ask(prompt):
+        calls.append(prompt)
+        return json.dumps(
+            {
+                "parties": [
+                    {"n": 1, "quote": "The council convenes.", "words": "council"}
+                ]
+            }
+        )
+
+    async def build(_state, llm_callable=None, **kwargs):
+        seen.append(kwargs.get("speaker_party_check"))
+        return act1.Act1Result(narrative="", status="unavailable")
+
+    async def unchanged(_state, _act, narrative, _asker):
+        return narrative
+
+    monkeypatch.setattr(invoker, "_build_persona_callable", lambda *a, **k: (ask, ""))
+    monkeypatch.setattr(act1, "build_act1_framing", build)
+    monkeypatch.setattr(opening_check, "checked_act", unchanged)
+    output = await invoker._invoke_act1_framing("", {"_state_object": state})
+    assert len(calls) == (1 if armed else 0)
+    assert (seen[0] is not None) == bool(armed)
+    if armed:
+        assert seen[0]["parties"][0]["words"] == "council"
+    assert "The council convenes." not in repr(output)
+    assert not hasattr(state, "speaker_party_check")
+
+
 async def test_bad_reply_is_not_retried():
     state = SimpleNamespace(
         raw_text="A document.",

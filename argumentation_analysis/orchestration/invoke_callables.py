@@ -18027,9 +18027,33 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    result: Act1Result = await build_act1_framing(
-        state, llm_callable=_llm if llm_service_id else None
-    )
+    if getattr(state, "speaker_party_check_armed", "") == "on":
+        from argumentation_analysis.agents.core.context.speaker_party_check import (
+            CHECK_MAX_TOKENS,
+            check_document,
+        )
+
+        check_llm, _reason = _build_persona_callable(
+            "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+        )
+        try:
+            checked = await asyncio.wait_for(
+                check_document(state, check_llm), timeout=45.0
+            )
+        except asyncio.TimeoutError:
+            checked = {"status": "timeout"}
+        # Pass passages directly to this act only: they never enter the
+        # serializable state or the phase output.
+        logger.info("Speaker/party check status=%s", checked.get("status"))
+        result: Act1Result = await build_act1_framing(
+            state,
+            llm_callable=_llm if llm_service_id else None,
+            speaker_party_check=checked,
+        )
+    else:
+        result = await build_act1_framing(
+            state, llm_callable=_llm if llm_service_id else None
+        )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
