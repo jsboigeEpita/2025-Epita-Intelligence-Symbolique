@@ -12271,12 +12271,17 @@ async def _invoke_fact_extraction(
         # completed in. A stalled window no longer freezes the axis (#3435
         # measured one stalled call costing a whole phase).
         from argumentation_analysis.agents.core.context.nonverbal_cues import (
+            fit_cues_to_windows,
             interpreted_moves,
             select_cues,
             window_prompt,
         )
 
         _cues = select_cues(input_text)
+        _readings, _planned_spans = fit_cues_to_windows(
+            input_text, _readings, _planned_spans, _cues
+        )
+        _seen_cue_offsets: Set[int] = set()
         _window_cues = [
             [cue for cue in _cues if lo <= cue["offset"] and cue["end"] <= hi]
             for lo, hi in _planned_spans
@@ -12287,7 +12292,10 @@ async def _invoke_fact_extraction(
                     client=client,
                     model_id=model_id,
                     det_params=det_params,
-                    system_content=window_prompt(system_content, _window_cues[_index]),
+                    system_content=window_prompt(
+                        system_content, _window_cues[_index], _window_reading,
+                        _planned_spans[_index][0],
+                    ),
                     extraction_fmt=_extraction_fmt,
                     reading=_window_reading,
                     flags=_extraction_flags,
@@ -12309,10 +12317,14 @@ async def _invoke_fact_extraction(
                 item for item in _normalize_items_with_quotes(_data.get("arguments", []))
                 if item.get("move_type") != "non_verbal"
             ]
-            _window_arguments.extend(interpreted_moves(_data, _window_cues[_window_index]))
             arguments.extend(
                 _cross_window_unique(_window_arguments, _seen_arguments, "text")
             )
+            for move in interpreted_moves(_data, _window_cues[_window_index]):
+                cue_offset = move["source_offset"]
+                if cue_offset not in _seen_cue_offsets:
+                    arguments.append(move)
+                    _seen_cue_offsets.add(cue_offset)
             claims.extend(
                 _cross_window_unique(
                     _normalize_items_with_quotes(_data.get("claims", [])),

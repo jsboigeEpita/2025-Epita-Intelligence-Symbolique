@@ -1,6 +1,7 @@
 """Synthetic witnesses for the deterministic staged-cue selector."""
 
 from argumentation_analysis.agents.core.context.nonverbal_cues import (
+    fit_cues_to_windows,
     interpreted_moves,
     select_cues,
     window_prompt,
@@ -36,11 +37,27 @@ def test_author_requires_the_form_to_decide():
         "[Hamlet enters] [The speaker applauds] [The speaker addresses the audience] [Applause]"
     )
     assert [cue["author"] for cue in cues] == ["character", "", "", "audience"]
+    assert select_cues("[Hamlet raises his hand]")[0]["author"] == "character"
 
 
 def test_no_cues_or_timestamps_only():
     assert select_cues("Plain prose [12:34] (01:02:03.5)") == []
     assert window_prompt("the existing prompt", []) == "the existing prompt"
+
+
+def test_crossing_cue_is_kept_with_distinguishing_context():
+    text = "first [Applause] followed by other words and then [Applause] after"
+    cues = select_cues(text)
+    cut = cues[0]["offset"] + 4
+    readings, spans = fit_cues_to_windows(
+        text, [text[:cut], text[cut:]], [(0, cut), (cut, len(text))], cues
+    )
+    assert readings[0].endswith("[Applause]")
+    assert spans[0][1] == cues[0]["end"]
+    prompt = window_prompt("base", cues, text)
+    assert f'"offset": {cues[0]["offset"]}' in prompt
+    assert f'"offset": {cues[1]["offset"]}' in prompt
+    assert "first [Applause]" in prompt and "[Applause] after" in prompt
 
 
 async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
@@ -80,6 +97,55 @@ async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
     assert "[Audience laughs]" in prompts.pop()
     assert result["arguments"][0]["move_author"] == "audience"
     assert result["arguments"][0]["source_quote"] == "[Audience laughs]"
+
+
+async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
+    from argumentation_analysis.core.reading_window import (
+        WindowSelection,
+        STATUS_SELECTED,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+
+    text = "a" * 25 + "[Applause]" + "b" * 10 + "[Applause]" + "c" * 15
+    calls = []
+
+    async def window(**kwargs):
+        calls.append(kwargs)
+        return {
+            "arguments": [],
+            "nonverbal_moves": [
+                {
+                    "n": 1,
+                    "staged_claim": "Unity",
+                    "function": "The applause shows unity",
+                    "move_author": "speaker",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(invoker, "_get_openai_client", lambda: (object(), "test"))
+    monkeypatch.setattr(
+        invoker, "_fact_extraction_system_content", lambda *_: "baseline"
+    )
+    monkeypatch.setattr(invoker, "_extraction_call_one_window", window)
+    monkeypatch.setattr(invoker, "reads_whole_text_in_one_call", lambda *_: False)
+    monkeypatch.setattr(invoker, "LLM_EXTRACTION_WINDOW", 10)
+    monkeypatch.setattr(invoker, "one_call_extraction_capacity", lambda *_: 30)
+    monkeypatch.setattr(
+        invoker, "chunked_reading_offsets", lambda *_args, **_kw: [0, 30]
+    )
+    monkeypatch.setattr(
+        invoker,
+        "selected_text_and_selection",
+        lambda *_args, **_kw: (text[:10], WindowSelection(0, 10, STATUS_SELECTED)),
+    )
+    result = await invoker._invoke_fact_extraction(
+        text, {"_state_object": UnifiedAnalysisState(text)}
+    )
+    assert len(calls) == 2
+    assert calls[0]["reading"].endswith("[Applause]")
+    assert [entry["source_offset"] for entry in result["arguments"]] == [25, 45]
 
 
 def test_selected_occurrence_survives_the_state_writer():

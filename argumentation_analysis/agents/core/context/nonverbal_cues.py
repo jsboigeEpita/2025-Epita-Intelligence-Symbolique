@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 MAX_CUES = 12
 _CUE = re.compile(r"\[[^\[\]\n]+\]|\([^()\n]+\)")
@@ -18,7 +18,10 @@ _REACTION = re.compile(
     r"(?:applause|applaudissements|laughter|rires|cheers|ovations)[.!…]*",
     re.IGNORECASE,
 )
-_CHARACTER = re.compile(r"^([A-Z][a-zà-öø-ÿ]+)\s+(?:enters|exits|entre|sort)\b")
+_CHARACTER = re.compile(
+    r"^([A-Z][a-zà-öø-ÿ]+)\s+(?:enters|exits|raises|points|bows|"
+    r"entre|sort|lève|montre|salue)\b"
+)
 
 
 def cue_author(inside: str) -> str:
@@ -42,7 +45,7 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
 
     Consecutive identical reactions separated only by whitespace or punctuation
     count once. Explicit audience reactions and narrowly identified named
-    stage entrances or exits fix the author; other forms stay undetermined.
+    stage actions fix the author; other forms stay undetermined.
     """
     found: List[Dict[str, Any]] = []
     previous_key = ""
@@ -79,11 +82,35 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
     ]
 
 
-def window_prompt(base: str, cues: List[Dict[str, Any]]) -> str:
+def fit_cues_to_windows(
+    document: str,
+    readings: List[str],
+    spans: List[Tuple[int, int]],
+    cues: List[Dict[str, Any]],
+) -> Tuple[List[str], List[Tuple[int, int]]]:
+    """Extend a window ending inside a selected cue to contain it completely."""
+    adjusted_readings: List[str] = []
+    adjusted_spans: List[Tuple[int, int]] = []
+    for reading, (lo, hi) in zip(readings, spans):
+        end = max([hi] + [c["end"] for c in cues if lo <= c["offset"] < hi < c["end"]])
+        adjusted_readings.append(reading + document[hi:end])
+        adjusted_spans.append((lo, end))
+    return adjusted_readings, adjusted_spans
+
+
+def window_prompt(
+    base: str, cues: List[Dict[str, Any]], reading: str = "", window_offset: int = 0
+) -> str:
     """Leave cue-free requests byte-identical to the ordinary extraction."""
     if not cues:
         return base
-    numbered = [{"n": i, "quote": c["quote"]} for i, c in enumerate(cues, 1)]
+    numbered = []
+    for i, cue in enumerate(cues, 1):
+        lo, hi = cue["offset"] - window_offset, cue["end"] - window_offset
+        context = reading[max(0, lo - 100) : min(len(reading), hi + 100)]
+        numbered.append(
+            {"n": i, "offset": cue["offset"], "quote": cue["quote"], "context": context}
+        )
     return (
         base + "\nFor the following scene cues, read each in its surrounding text. "
         "Add a 'nonverbal_moves' array to the JSON, with one entry per cue: "
