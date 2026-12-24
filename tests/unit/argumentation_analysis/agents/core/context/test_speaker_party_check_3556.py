@@ -11,14 +11,15 @@ from argumentation_analysis.agents.core.context.speaker_party_check import (
 )
 
 
-def test_attempt_guard_is_not_serialized():
+def test_check_record_is_serialized_but_removed_from_sanitized_state():
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.evaluation.sanitize_state import sanitize_state
 
     state = UnifiedAnalysisState("A document.")
-    for attempted in (False, True):
-        state._speaker_party_check_attempted = attempted
-        assert "_speaker_party_check_attempted" not in state.get_state_snapshot()
-        assert "_speaker_party_check_attempted" not in json.loads(state.to_json())
+    record = {"status": "ok", "speaker": {"quote": "A document."}}
+    state.speaker_party_check = record
+    assert json.loads(state.to_json())["speaker_party_check"] == record
+    assert "speaker_party_check" not in sanitize_state(state.get_state_snapshot())
 
 
 def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
@@ -193,11 +194,13 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed, bad_r
     else:
         assert "speaker_party_check_status" not in output
     assert "The council convenes." not in repr(output)
-    assert not hasattr(state, "speaker_party_check")
     if armed:
+        assert state.speaker_party_check == seen[0]
         second = await invoker._invoke_act1_framing("", {"_state_object": state})
         assert len(calls) == 1
-        assert second["speaker_party_check_status"] == "already_attempted"
+        assert second["speaker_party_check_status"] == state.speaker_party_check["status"]
+    else:
+        assert state.speaker_party_check == {}
 
 
 async def test_bad_reply_is_not_retried():

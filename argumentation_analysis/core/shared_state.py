@@ -1431,9 +1431,7 @@ class RhetoricalAnalysisState:
         state_dict = {
             k: v
             for k, v in self.__dict__.items()
-            if not callable(v)
-            and not k.startswith("_logger")
-            and k != "_speaker_party_check_attempted"
+            if not callable(v) and not k.startswith("_logger")
         }
         try:
             return json.dumps(
@@ -1670,7 +1668,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         self.blind_spot_checks: Dict[str, Any] = {}
         # #3556 — optional speaker/party check, resolved at pipeline setup.
         self.speaker_party_check_armed: str = ""
-        self._speaker_party_check_attempted: bool = False
+        self.speaker_party_check: Dict[str, Any] = {}
         # #4138 — the arm that runs that pass. Resolved once at pipeline setup
         # (``_resolve_read_first``); ``""`` is the control.
         self.read_first_armed: str = ""

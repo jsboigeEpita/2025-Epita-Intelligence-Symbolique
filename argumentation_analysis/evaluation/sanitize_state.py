@@ -66,6 +66,8 @@ _STRIP_TOP_LEVEL = {
     "full_text",
     "full_text_segment",
     "raw_text_snippet",
+    # The check retains document quotations, names and model interpretations.
+    "speaker_party_check",
     "source_name",
     "document_name",
     "author",

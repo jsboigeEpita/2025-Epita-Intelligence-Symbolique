@@ -18088,25 +18088,22 @@ async def _invoke_act1_framing(
             check_document,
         )
 
-        if getattr(state, "_speaker_party_check_attempted", False):
-            # Never spend again on a repeated invocation. No passages are
-            # cached on the serializable state, so this is not a new check.
-            checked = {"status": "already_attempted"}
-        else:
-            # Set before the first await so concurrent invocations cannot both
-            # start a request. One state represents one document in a run.
-            state._speaker_party_check_attempted = True
+        checked = getattr(state, "speaker_party_check", {})
+        if not checked:
+            # Record the attempt before awaiting so concurrent invocations do
+            # not issue another request for the same document state.
+            state.speaker_party_check = {"status": "in_progress"}
             check_llm, _reason = _build_persona_callable(
                 "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
             )
             try:
                 checked = await asyncio.wait_for(
-                    check_document(state, check_llm), timeout=45.0
+                    check_document(state, check_llm), timeout=180.0
                 )
             except asyncio.TimeoutError:
                 checked = {"status": "timeout"}
-        # The structured findings are not persisted; the writer can quote a
-        # passage in its narrative. Record the status separately for audit.
+            state.speaker_party_check = checked
+        # The check and its source passages are retained for cycle audit.
         speaker_party_status = str(checked.get("status") or "unknown")
         logger.info("Speaker/party check status=%s", speaker_party_status)
         result: Act1Result = await build_act1_framing(
