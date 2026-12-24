@@ -61,6 +61,7 @@ def test_act1_check_distinguishes_character_and_party_position():
             provenance="metadata",
             other_voices=(SpeakerVoice("Character", "inferred", "source"),),
         ),
+        strategic_read={"players": [{"name": "Council"}]},
         speaker_party_check={
             "status": "ok",
             "names": [
@@ -77,10 +78,46 @@ def test_act1_check_distinguishes_character_and_party_position():
         },
     )
     prompt = build_act1_prompt(evidence)
-    assert "sa position reste notre lecture" in prompt
-    assert "passage localisé « Character speaks. »" in prompt
+    line = next(line for line in prompt.splitlines() if "Council (" in line or "- Council —" in line)
+    assert "le texte nomme ce joueur" in line
+    assert "sans citation" not in line
+    assert "Character speaks." not in prompt
     assert "DEUX NOMS" not in prompt
     assert len(evidence.speaker.other_voices) == 1
+
+
+def test_duplicate_player_names_are_not_attributed_to_both_lines():
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        Act1Evidence,
+        build_act1_prompt,
+    )
+
+    evidence = Act1Evidence(
+        strategic_read={"players": [{"name": "Council"}, {"name": "Council"}]},
+        speaker_party_check={"status": "ok", "parties": [
+            {"name": "Council", "source": "players", "quote": "Council convenes."}
+        ]},
+    )
+    assert "le texte nomme ce joueur" not in build_act1_prompt(evidence)
+
+
+def test_found_speaker_changes_line_and_naming_rule():
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        Act1Evidence, build_act1_prompt,
+    )
+    from argumentation_analysis.reporting.restitution.speaker_record import SpeakerRecord
+
+    evidence = Act1Evidence(
+        speaker=SpeakerRecord(value="Morgan", provenance="inferred"),
+        speaker_party_check={"status": "ok", "speaker": [
+            {"name": "Morgan", "quote": "Morgan speaks to the council."}
+        ]},
+    )
+    prompt = build_act1_prompt(evidence)
+    line = next(line for line in prompt.splitlines() if "Locuteur : Morgan" in line)
+    assert "nommé par le document lui-même" in line
+    assert "INFÉRÉE" not in line
+    assert "nomme-le comme un fait du document, sans réserve" in prompt
 
 
 def test_party_requires_located_quote_and_designation_inside_it():
@@ -153,8 +190,7 @@ async def test_unlocated_candidate_is_reported_without_claiming_absence():
     result = await check_document(state, llm)
     assert result["unlocated"]["parties"][0]["name"] == "citizens"
     prompt = build_act1_prompt(Act1Evidence(speaker_party_check=result))
-    assert "aucun passage localisé" in prompt
-    assert "ne prouve pas son absence" in prompt
+    assert prompt == build_act1_prompt(Act1Evidence())
 
 
 @pytest.mark.parametrize("armed,bad_reply", [("", False), ("on", False), ("on", True)])
