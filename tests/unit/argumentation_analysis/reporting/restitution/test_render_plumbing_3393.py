@@ -279,7 +279,8 @@ class TestAnchorsBecomeNotes:
         )
         assert "### Notes du pipeline (ancres de l'analyse)" in out
         assert (
-            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`" in out
+            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`"
+            in out
         )
         assert "- [2] fait ancré dans l'état de l'analyse : `stakes.count`" in out
         assert "ancre [1] dans le texte" in out

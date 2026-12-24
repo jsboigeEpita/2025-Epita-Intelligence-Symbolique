@@ -161,6 +161,8 @@ def restore_former_wording(prompt: str, act: str, *extra: Reworded) -> str:
         if act not in change.acts:
             continue
         found = prompt.count(change.now)
-        assert found == change.count, f"{change.issue}: passage found {found} times in {act}"
+        assert (
+            found == change.count
+        ), f"{change.issue}: passage found {found} times in {act}"
         prompt = prompt.replace(change.now, change.former)
     return prompt

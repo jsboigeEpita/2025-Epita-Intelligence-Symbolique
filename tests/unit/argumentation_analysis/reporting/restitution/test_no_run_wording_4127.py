@@ -96,8 +96,13 @@ async def test_no_act_prompt_and_no_report_line_holds_the_word() -> None:
     report = render_spectacular_restitution(state, source_id="doc_A").markdown
 
     assert len(prompts) >= 3, "the three acts must have been asked"
-    for name, text in [*((f"prompt {i}", p) for i, p in enumerate(prompts)), ("report", report)]:
-        found = [text[max(m.start() - 40, 0) : m.end() + 40] for m in _WORD.finditer(text)]
+    for name, text in [
+        *((f"prompt {i}", p) for i, p in enumerate(prompts)),
+        ("report", report),
+    ]:
+        found = [
+            text[max(m.start() - 40, 0) : m.end() + 40] for m in _WORD.finditer(text)
+        ]
         assert not found, f"{name}: {found[:3]}"
     # The sentences are still there — the word left, not the claim.
     joined = "\n".join(prompts)
