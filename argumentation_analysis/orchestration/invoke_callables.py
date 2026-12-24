@@ -18697,15 +18697,24 @@ async def _invoke_external_fol_solver(
     next to the handler's own "FOL consistency check (EProver)"). The solver
     was also read as ``str(settings.solver)``, ``'SolverChoice.EPROVER'``,
     which matched no branch.
+
+    #4152: with no formulas the phase calls no reasoner, like the modal lane.
     """
     _preflight_solver_check()
 
     fol_output = context.get("phase_fol_output", {})
     if not isinstance(fol_output, dict):
         fol_output = {}
-    formulas = fol_output.get("formulas", [input_text])
-    if not isinstance(formulas, list):
+    # #4152/#2993: when the FOL translation produced no formulas there is
+    # nothing to decide. The raw input text is not a KB, and a belief set
+    # holding the sort line alone is one Tweety refuses.
+    formulas = fol_output.get("formulas")
+    if isinstance(formulas, list):
+        formulas = [f for f in formulas if str(f).strip()]
+    elif formulas:
         formulas = [str(formulas)]
+    else:
+        formulas = []
 
     from argumentation_analysis.core.config import SolverChoice, settings
 
@@ -18722,6 +18731,21 @@ async def _invoke_external_fol_solver(
             "solver": "none",
             "degraded": True,
             "error": f"unknown fol_solver {requested!r}",
+            "logic_type": "first_order",
+        }
+
+    if not formulas:
+        return {
+            "formulas": [],
+            "consistent": None,
+            "solver": "none",
+            "degraded": True,
+            "message": (
+                "unavailable:no-translation — the FOL phase produced no "
+                "formulas to decide; the external FOL lane sends nothing "
+                "(#4152)."
+            ),
+            "fol_status": "unavailable:no-translation",
             "logic_type": "first_order",
         }
 
