@@ -31,9 +31,55 @@ def test_singletons_win_the_cap_and_consecutive_repeats_collapse():
     assert [cue["offset"] for cue in cues] == sorted(cue["offset"] for cue in cues)
 
 
+def test_author_requires_the_form_to_decide():
+    cues = select_cues(
+        "[Hamlet enters] [The speaker applauds] [The speaker addresses the audience] [Applause]"
+    )
+    assert [cue["author"] for cue in cues] == ["character", "", "", "audience"]
+
+
 def test_no_cues_or_timestamps_only():
     assert select_cues("Plain prose [12:34] (01:02:03.5)") == []
     assert window_prompt("the existing prompt", []) == "the existing prompt"
+
+
+async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+
+    prompts = []
+
+    async def window(**kwargs):
+        prompts.append(kwargs["system_content"])
+        return {
+            "arguments": [],
+            "nonverbal_moves": [
+                {
+                    "n": 1,
+                    "staged_claim": "Unity",
+                    "function": "The gesture stages unity",
+                    "move_author": "speaker",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(invoker, "_get_openai_client", lambda: (object(), "test"))
+    monkeypatch.setattr(
+        invoker, "_fact_extraction_system_content", lambda *_: "baseline prompt"
+    )
+    monkeypatch.setattr(invoker, "_extraction_call_one_window", window)
+    plain = "Plain text without cues."
+    await invoker._invoke_fact_extraction(
+        plain, {"_state_object": UnifiedAnalysisState(plain)}
+    )
+    assert prompts.pop() == "baseline prompt"
+    text = "The scene. [Audience laughs]"
+    result = await invoker._invoke_fact_extraction(
+        text, {"_state_object": UnifiedAnalysisState(text)}
+    )
+    assert "[Audience laughs]" in prompts.pop()
+    assert result["arguments"][0]["move_author"] == "audience"
+    assert result["arguments"][0]["source_quote"] == "[Audience laughs]"
 
 
 def test_reading_cannot_change_source_or_fixed_audience_author():

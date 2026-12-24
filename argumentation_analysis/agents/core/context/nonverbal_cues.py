@@ -11,18 +11,38 @@ MAX_CUES = 12
 _CUE = re.compile(r"\[[^\[\]\n]+\]|\([^()\n]+\)")
 _TIMESTAMP = re.compile(r"\s*\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*")
 _AUDIENCE = re.compile(
-    r"\b(?:audience|crowd|public|auditoire|foule|applause|applaudissements|"
-    r"laughter|rires|cheers|ovations)\b",
+    r"^(?:(?:the|le|la|l')\s*)?(?:audience|crowd|public|auditoire|foule)\b",
     re.IGNORECASE,
 )
+_REACTION = re.compile(
+    r"(?:applause|applaudissements|laughter|rires|cheers|ovations)[.!…]*",
+    re.IGNORECASE,
+)
+_CHARACTER = re.compile(r"^([A-Z][a-zà-öø-ÿ]+)\s+(?:enters|exits|entre|sort)\b")
+
+
+def cue_author(inside: str) -> str:
+    """Use only forms that identify an audience reaction or named character."""
+    if _AUDIENCE.search(inside) or _REACTION.fullmatch(inside):
+        return "audience"
+    character = _CHARACTER.match(inside)
+    if character and character.group(1).casefold() not in {
+        "speaker",
+        "orateur",
+        "the",
+        "le",
+        "la",
+    }:
+        return "character"
+    return ""
 
 
 def select_cues(document: str) -> List[Dict[str, Any]]:
     """Select up to 12 exact spans: singletons first, then repeats, by offset.
 
     Consecutive identical reactions separated only by whitespace or punctuation
-    count once. Only explicit audience wording fixes the author in code; other
-    authors remain unknown rather than being guessed from a name.
+    count once. Explicit audience reactions and narrowly identified named
+    stage entrances or exits fix the author; other forms stay undetermined.
     """
     found: List[Dict[str, Any]] = []
     previous_key = ""
@@ -44,7 +64,7 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
                 "offset": match.start(),
                 "end": match.end(),
                 "quote": quote,
-                "author": "audience" if _AUDIENCE.search(inside) else "",
+                "author": cue_author(inside),
                 "_key": key,
             }
         )

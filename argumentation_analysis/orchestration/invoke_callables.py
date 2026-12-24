@@ -12303,7 +12303,12 @@ async def _invoke_fact_extraction(
             # reading, whatever plan produced it: integral, k chunks at the
             # capacity, or lot 8's stratified windows.
             _read_spans.append(_planned_spans[_window_index])
-            _window_arguments = _normalize_items_with_quotes(_data.get("arguments", []))
+            # A staged move must refer to a code-selected cue, not an
+            # unsolicited entry in the ordinary arguments array.
+            _window_arguments = [
+                item for item in _normalize_items_with_quotes(_data.get("arguments", []))
+                if item.get("move_type") != "non_verbal"
+            ]
             _window_arguments.extend(interpreted_moves(_data, _window_cues[_window_index]))
             arguments.extend(
                 _cross_window_unique(_window_arguments, _seen_arguments, "text")
