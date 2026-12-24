@@ -1670,6 +1670,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # per thing a persona said was left out. Written by Act III's invoker
         # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
         self.blind_spot_checks: Dict[str, Any] = {}
+        # #3556 — optional speaker/party check, resolved at pipeline setup.
+        self.speaker_party_check_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -3580,6 +3582,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"blind_spot_check_armed": self.blind_spot_check_armed}
                         if self.blind_spot_check_armed
+                        else {}
+                    ),
+                    # #3556 — the control remains absent from the summary.
+                    **(
+                        {"speaker_party_check_armed": self.speaker_party_check_armed}
+                        if self.speaker_party_check_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.

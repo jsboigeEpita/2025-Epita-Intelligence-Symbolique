@@ -228,6 +228,20 @@ def _resolve_opening_check(context: Optional[Dict[str, Any]]) -> str:
     return opening_check_from_env()
 
 
+def _resolve_speaker_party_check(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the experimental speaker/party check once before the DAG."""
+    from argumentation_analysis.agents.core.context.speaker_party_check import (
+        check_from_env,
+        parse_check_value,
+    )
+
+    if context:
+        raw = context.get("speaker_party_check")
+        if raw is not None:
+            return parse_check_value(str(raw))
+    return check_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -685,6 +699,11 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
+
+    # #3556 — experimental, off unless explicitly armed at setup.
+    speaker_party_check = _resolve_speaker_party_check(context)
+    if state is not None:
+        state.speaker_party_check_armed = speaker_party_check
 
     # #4090 — the check on the acts' openings, resolved once here, before the DAG.
     from argumentation_analysis.reporting.restitution.opening_check import (

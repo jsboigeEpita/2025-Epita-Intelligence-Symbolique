@@ -3,10 +3,26 @@
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from argumentation_analysis.agents.core.context.speaker_party_check import (
     check_document,
     verified_entries,
 )
+
+
+def test_setup_arm_defaults_off_and_context_wins(monkeypatch):
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        _resolve_speaker_party_check,
+    )
+
+    monkeypatch.delenv("ARGUMENTATION_SPEAKER_PARTY_CHECK", raising=False)
+    assert _resolve_speaker_party_check(None) == ""
+    monkeypatch.setenv("ARGUMENTATION_SPEAKER_PARTY_CHECK", "on")
+    assert _resolve_speaker_party_check(None) == "on"
+    assert _resolve_speaker_party_check({"speaker_party_check": "off"}) == ""
+    with pytest.raises(ValueError):
+        _resolve_speaker_party_check({"speaker_party_check": "invalid"})
 
 
 def test_party_requires_located_quote_and_designation_inside_it():

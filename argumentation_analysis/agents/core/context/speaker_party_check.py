@@ -8,9 +8,27 @@ classification is correct.
 from __future__ import annotations
 
 import json
+import os
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 
 from ._json_reply import request_json_reply
+
+CHECK_ENV_VAR = "ARGUMENTATION_SPEAKER_PARTY_CHECK"
+
+
+def parse_check_value(value: str) -> str:
+    """Resolve the experimental arm; reject unknown values before a run."""
+    normalized = value.strip().lower()
+    if normalized in ("", "off"):
+        return ""
+    if normalized == "on":
+        return "on"
+    raise ValueError(f"{CHECK_ENV_VAR}: expected 'on' or 'off', got {value!r}")
+
+
+def check_from_env() -> str:
+    return parse_check_value(os.environ.get(CHECK_ENV_VAR, ""))
+
 
 CHECK_MAX_TOKENS = 12000
 CHECK_PROMPT = """You have just read a whole document. Search it again to answer three questions. Every passage you give is copied character for character from the document, in its own language, one sentence at most, at least three words unless it is a heading.
