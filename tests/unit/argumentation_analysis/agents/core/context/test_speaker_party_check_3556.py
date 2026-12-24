@@ -137,8 +137,8 @@ async def test_unlocated_candidate_is_reported_without_claiming_absence():
     assert "ne prouve pas son absence" in prompt
 
 
-@pytest.mark.parametrize("armed", ["", "on"])
-async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
+@pytest.mark.parametrize("armed,bad_reply", [("", False), ("on", False), ("on", True)])
+async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed, bad_reply):
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
     from argumentation_analysis.orchestration import invoke_callables as invoker
     from argumentation_analysis.reporting.restitution import act1_framing_plugin as act1
@@ -152,6 +152,8 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
 
     async def ask(prompt):
         calls.append(prompt)
+        if bad_reply:
+            return "not json"
         return json.dumps(
             {
                 "parties": [
@@ -173,7 +175,9 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed):
     output = await invoker._invoke_act1_framing("", {"_state_object": state})
     assert len(calls) == (1 if armed else 0)
     assert (seen[0] is not None) == bool(armed)
-    if armed:
+    if armed and bad_reply:
+        assert output["speaker_party_check_status"] == "parse_error"
+    elif armed:
         assert seen[0]["parties"][0]["words"] == "council"
         assert output["speaker_party_check_status"] == "ok"
     else:
