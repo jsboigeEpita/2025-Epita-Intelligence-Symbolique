@@ -3747,12 +3747,12 @@ async def build_act2_narrative(
     )
     # #3560 — the render contract, on the FINAL prose: every movement and
     # every review item the prompt carried is treated in the prose or
-    # counted in a stated drop count. The check measures what is missing;
-    # when the writer's own count is missing or wrong, the producer appends
-    # the honest count line (the counted form the first-reading note uses)
-    # and the motif is filed below. No retry opens here: the count line
-    # repairs the contract deterministically — a counted drop is a measured
-    # choice, only the silent one is the defect.
+    # counted in a stated drop count. The check measures what is missing: a
+    # wrong count of the writer is rewritten where it stands, a missing one
+    # gets the producer's count line (the counted form the first-reading note
+    # uses), and the motif is filed below. No retry opens here: the contract
+    # is repaired deterministically — a counted drop is a measured choice,
+    # only the silent one is the defect.
     narrative, _render_contract_motif = apply_render_contract(
         narrative, evidence, state
     )
