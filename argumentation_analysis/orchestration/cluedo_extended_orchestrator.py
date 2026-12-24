@@ -237,13 +237,6 @@ class CluedoExtendedOrchestrator:
         # self.kernel.add_filter(FilterTypes.FUNCTION_INVOCATION, oracle_logging_filter)
         # Note: add_filter API n'est pas disponible dans semantic-kernel 0.9.6b1
 
-        # Préparation des constantes pour Watson
-        all_constants = [
-            name.replace(" ", "")
-            for category in elements_jeu.values()
-            for name in category
-        ]
-
         # Création du DatasetManager pour Moriarty
         dataset_manager = CluedoDatasetManager(self.oracle_state.cluedo_dataset)
 
