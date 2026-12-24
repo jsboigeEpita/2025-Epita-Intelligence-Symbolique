@@ -185,6 +185,14 @@ def test_aggregated_record_rejects_mixed_heads():
     record["runs"][1]["head"] = "same"
     record["runs"][1]["head_after"] = "different"
     assert "HEAD changed" in pipeline_problem(record)
+    record["runs"][1]["head_after"] = "same"
+    record["runs"][0]["head_after"] = "different"
+    assert "HEAD changed" in pipeline_problem(record)
+    # A dead writer left no end to read: that alone is not a move.
+    record["runs"][0].update(head_after=None, stopped="writer gone")
+    assert pipeline_problem(record) is None
+    record["runs"][0]["stopped"] = None
+    assert "HEAD changed" in pipeline_problem(record)
 
 
 def test_memory_stop_allows_only_a_complete_harvest():

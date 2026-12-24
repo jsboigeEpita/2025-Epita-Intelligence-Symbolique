@@ -234,6 +234,7 @@ What the runner does, and where it stops (each stop was paid for once):
 | Step | Stops the cycle when |
 |---|---|
 | reads the panel, the zero-shot arm and the credit | a panel document has no zero-shot answer; the credit left is not above `--min-credit` |
+| writer lock of `analysis_kb/` | another pipeline of this clone holds it: nothing is started, the lock file is named |
 | pipeline on the panel | its exit code is not 0 — no paid judge on a failed batch |
 | reads `HEAD` again | it moved during the pipeline |
 | harvest into `panel_cycles/<tag>/` | a panel document has no state or signature written during this run (an older file belongs to an earlier cycle) |
@@ -266,19 +267,47 @@ twice. `--stage consensus` rebuilds the consensus and the trace and pays
 nothing, whatever it finds. An Anthropic batch that was submitted but not
 retrieved is resumed by hand with `judge_panel.py --batch-id` (its results
 live 29 days), then `--stage consensus`. `--stage pipeline` runs the pipeline
-and the harvest alone. A second pipeline launch for an existing or partial cycle
-is refused: automatic pipeline resume is not available in this slice. A memory
-stop is also refused by `--stage judges` in this slice.
+and the harvest alone.
 
-A resume never rewrites what the pipeline did. The pipeline stage writes
-`pipeline.json` once — the commit, the tree and the dirty flag its states were
-produced at, its exit code, `HEAD` after the run, the harvest — and a resumed
-invocation only reads it. `--stage judges` refuses a pipeline recorded as
-failed, for the three reasons the full run stops on (exit code, `HEAD` moved,
-incomplete harvest): resuming is not a way round them. A cycle harvested
-without the runner has no record; the runner says so (`pipeline_unrecorded` in
-`status.jsonl`) and the commit of its states is then whatever the operator
-wrote down, not something the cycle can prove.
+**Resuming a stopped pipeline.** A pipeline that died, failed or was stopped is
+continued with the same command plus `--resume`, under the same tag:
+
+```bash
+python scripts/panel/run_cycle.py <the cycle's arguments> --stage pipeline --resume
+```
+
+It runs only the panel documents the cycle does not hold, in the same draw. A
+document is held when its state is in the cycle and its signature says `ok` or
+`non_argumentative`; any other one is run again, and the run prints how many it
+takes. A plain second launch of an existing tag is still refused.
+
+`--resume` is refused, and nothing is run, when:
+
+- another pipeline of this clone is alive. Every pipeline holds the lock of
+  `analysis_kb/.pipeline.lock` from before its first write until its process
+  ends, however it ends. The refusal names the file. Let that pipeline finish,
+  or stop it yourself: the runner neither waits nor kills;
+- the commit, the panel file, an arm switch or the chat route differs from what
+  was recorded at the first launch (the refusal names which), or tracked files
+  differ from the commit;
+- the cycle already holds every panel document, or the tag has no pipeline
+  record.
+
+A document cut in the middle by the stop, or run again, was paid and is not in
+`computed_spend`; the record says so in `not_in_sum`. When a run was cut before
+its end was recorded, the record cannot show that `HEAD` did not move during
+it: only its starting commit is known.
+
+A resume never rewrites what an earlier run did. `pipeline.json` is one record
+per draw: the identity fixed at the first launch, a `runs` list with one entry
+per launch (commit, exit code, why it stopped, the documents it brought), and
+the totals. A run whose writer died is closed as `writer gone`. `--stage judges`
+refuses a pipeline recorded as failed, for the reasons the full run stops on
+(exit code, `HEAD` moved, incomplete harvest); resuming is not a way round
+them. A memory stop or a dead writer passes only when the harvest is complete.
+A cycle harvested without the runner has no record; the runner says so
+(`pipeline_unrecorded` in `status.jsonl`) and the commit of its states is then
+whatever the operator wrote down, not something the cycle can prove.
 
 ### The arms of a paired run
 

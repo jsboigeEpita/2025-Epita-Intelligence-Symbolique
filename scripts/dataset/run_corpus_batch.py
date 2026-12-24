@@ -30,8 +30,12 @@ Runbook B — pre-campaign canary (#2282, coord arbitration 2026-09-18):
     3. After the run, the summary stamp is the canary verdict: a not-started
        JVM next to green-looking buckets is a dead run regardless of ``ok``.
 
+One batch at a time per clone (#4111): a run locks ``analysis_kb/.pipeline.lock``
+before its first write and holds it until the process ends.
+
 Output layout (all gitignored):
     analysis_kb/
+    ├── .pipeline.lock  held by the running batch
     ├── checkpoints/   <opaque_id>.checkpoint.json
     ├── state_dumps/   state_full_<opaque_id>.json
     └── signatures/    signature_<opaque_id>.json
@@ -70,6 +74,7 @@ if str(REPO_ROOT) not in sys.path:
 # name a panel without loading this file. Imported from there under this
 # module's name, which three call sites still read; a copy would drift (#3375).
 from scripts.dataset.panel_ids import parse_doc_ids  # noqa: E402
+from scripts.dataset.writer_lock import hold_for_life, lock_path  # noqa: E402
 
 DATA_DIR = REPO_ROOT / "argumentation_analysis" / "data"
 ENCRYPTED_PATH = DATA_DIR / "extract_sources.json.gz.enc"
@@ -1126,6 +1131,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     checkpoint_dir = output_root / "checkpoints"
     if args.output_dir is None:
         args.output_dir = output_root / "signatures"
+
+    # #4111 — one pipeline at a time per clone: the lock is taken before the
+    # first write and held until the process dies, whatever root it writes to.
+    if not hold_for_life(DEFAULT_KB):
+        logger.error(
+            "another pipeline holds %s: nothing written", lock_path(DEFAULT_KB)
+        )
+        return 1
 
     # Setup checkpoint manager
     checkpoint_mgr = None

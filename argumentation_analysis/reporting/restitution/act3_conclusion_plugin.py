@@ -116,6 +116,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     is_native_dung_framework,
     native_semantics_label,
     select_primary_native,
+    sourced_rejection_attacks,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
@@ -1216,25 +1217,25 @@ def _collect_weak_points(
                 ),
             )
         )
+    sourced_attacks = sourced_rejection_attacks(state) if state is not None else {}
     for arg_id, semantics in dung_rejected.items():
-        # #3394 cycle 2 — the annex ref rides the point ONLY when the annex
-        # will print it (citable_appendix_refs, the appendix's own
-        # derivation); otherwise the point states its result in place. And
-        # when this rejection's semantics is not the one Act II's primary
-        # verdict spoke under, the line SAYS the two readings — the cycle-2
-        # census measured the same proposition sent to Annexe Dung[preferred]
-        # in Act II and Annexe Dung[multi] in Act III with the difference
-        # never said.
-        _ref = appendix_ref(semantics)
-        if _ref and (citable_refs is None or _ref in citable_refs):
-            _detail = f"{_ref} — {REJECTED_MEANS}"
-        else:
-            _detail = (
-                f"{REJECTED_MEANS} — conséquence énoncée en place "
-                f"(aucune annexe imprimée pour la sémantique {semantics})"
-            )
-        if primary_semantics and semantics != primary_semantics:
-            _detail += (
+        if str(arg_id) not in sourced_attacks:
+            continue
+        # Only a recorded, locatable attacking passage licenses the writer line.
+        _attacker_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][1], CITED_UNIT_TEXT_CAP
+        )
+        _target_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][3], CITED_UNIT_TEXT_CAP
+        )
+        _ref = appendix_ref(sourced_attacks[str(arg_id)][2])
+        _ref_note = (
+            f" — {_ref}"
+            if _ref and (citable_refs is None or _ref in citable_refs)
+            else ""
+        )
+        if primary_semantics and sourced_attacks[str(arg_id)][2] != primary_semantics:
+            _ref_note += (
                 " — le verdict principal (Acte II) est énoncé sous la "
                 f"sémantique {primary_semantics}"
             )
@@ -1247,20 +1248,11 @@ def _collect_weak_points(
                 # support of the analysed text. The shared qualifier reads the
                 # raw provenance; an unstated author changes nothing.
                 label=(
-                    f"argument rejeté par le cadre de Dung (sémantique {semantics})"
-                    + (
-                        reported_position_qualifier(state, str(arg_id))
-                        if state is not None
-                        else ""
-                    )
+                    "l'analyse met ces deux passages en opposition"
+                    + reported_position_qualifier(state, str(arg_id))
                 ),
                 target_arg_id=str(arg_id),
-                # #1908: the accepted/rejected meaning is shared with Act II —
-                # one helper (dung_reader), so the acts cannot diverge.
-                # #1914 résidu b: the same graph finding bears the same stable
-                # ref in both acts — the rejection's proof is the machinery
-                # the annexe folds under that ref.
-                detail=_detail,
+                detail=f"« {_target_quote} » et « {_attacker_quote} » (graphe de Dung){_ref_note}",
             )
         )
     if pl_inc:
@@ -3526,8 +3518,8 @@ def _vote_winner_examination(
             continue
         if examined is None:
             label = (
-                "couverture de la détection de sophismes non enregistrée sur "
-                "ce run — aucune conclusion sur ses défauts n'a été établie"
+                "couverture de la détection de sophismes non enregistrée dans "
+                "cette analyse — aucune conclusion sur ses défauts n'a été établie"
             )
         elif unit_id not in examined:
             label = (
@@ -4029,7 +4021,7 @@ _FAIL_LOUD_INSTRUCTION = (
     "- La bande de verdict ci-dessous gouverne la force de ta caractérisation.\n"
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
     "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
-    "  qualité n'est pas concluable sur ce run »), ne le simule JAMAIS.\n"
+    "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n"
     "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
     "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
@@ -4627,14 +4619,14 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         blind_spot_lines.append(f"  - l'historien : {evidence.historical_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - l'historien : (aucune tache aveugle nommée sur ce run — "
+            "  - l'historien : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     if evidence.strategic_blind_spot:
         blind_spot_lines.append(f"  - le stratège : {evidence.strategic_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - le stratège : (aucune tache aveugle nommée sur ce run — "
+            "  - le stratège : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     blind_spot_block = "\n".join(blind_spot_lines)
@@ -4661,8 +4653,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         )
     else:
         surplus_established = (
-            "  - RIEN au-delà d'une lecture attentive : aucun résultat de ce "
-            "run n'établit ce qu'une lecture unique ne peut pas. Les "
+            "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
+            "analyse n'établit ce qu'une lecture unique ne peut pas. Les "
             "compteurs et labels disponibles NE SONT PAS un surplus "
             "interprétatif."
         )
@@ -4691,7 +4683,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — le locuteur et l'arène ne sont "
-            "pas documentés par ce run ; pour chacun, voir les blocs LOCUTEUR "
+            "pas documentés par cette analyse ; pour chacun, voir les blocs LOCUTEUR "
             "et ARÈNE DISCURSIVE ci-dessous, qui disent d'où vient chaque "
             "valeur — un locuteur INFÉRÉ du texte n'est pas une métadonnée)"
         )
@@ -4922,7 +4914,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
         f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
-        "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
+        "  aucun axe de cette analyse ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
         "  les verdicts formels et la qualité mesurée établissent ; (3)\n"
         "  EFFICACITÉ RHÉTORIQUE — ce que les procédés accomplissent sur\n"
@@ -5368,7 +5360,7 @@ def _assemble_act3_retry_prompt(
         prompt += (
             f"\n\nCORRECTION DEMANDÉE — ta conclusion ci-dessus contient "
             f"{len(flagged)} phrase(s) qui portent un superlatif sur TOUT le "
-            "rapport (« le plus… du dispositif », « … du discours », « … du run ») "
+            "rapport (« le plus… du dispositif », « … du discours », « … de l'analyse ») "
             "sans classement mesuré pour l'adosser. Le classement mesuré de cet "
             "acte est la hiérarchie de saillance fournie plus haut : seules les "
             "unités qu'elle classe en tête peuvent porter un « le plus ». Phrases "

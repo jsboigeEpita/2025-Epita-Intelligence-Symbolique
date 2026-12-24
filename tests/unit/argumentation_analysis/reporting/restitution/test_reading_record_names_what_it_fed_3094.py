@@ -152,7 +152,7 @@ def test_the_block_carries_the_whole_text_basis():
     the bounded reads cannot avoid generalizing them."""
     p2, p3 = _prompts(_state())
     for name, p in (("Acte II", p2), ("Acte III", p3)):
-        assert "BASE DU RUN" in p and "TEXTE ENTIER" in p, (
+        assert "BASE DE L'ANALYSE" in p and "TEXTE ENTIER" in p, (
             f"{name} carries no whole-text basis line: a reader seeing only "
             "bounded head reads must generalize them to every conclusion"
         )
@@ -214,7 +214,7 @@ def test_the_header_follows_the_measured_bands():
         _state(llm_offsets=(100, 1_500, 2_000), kb_offsets=(300, 1_200, 2_100))
     )
     for name, p in (("Acte II", p2), ("Acte III", p3)):
-        assert "BASE DU RUN" in p, f"{name}: the basis line stays said"
+        assert "BASE DE L'ANALYSE" in p, f"{name}: the basis line stays said"
         assert "TEXTE ENTIER" not in p, (
             f"{name}: 1/3 bandes ancrées — le header ne peut pas réclamer le "
             "texte entier pendant que son propre chiffre dit l'ouverture"

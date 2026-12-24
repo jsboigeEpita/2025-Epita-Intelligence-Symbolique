@@ -150,13 +150,17 @@ _NOUN_AFTER = re.compile(r"\s+(\w+)")
 
 #: Whole-scope tails — the superlative's scope is the whole report. The
 #: leg-2 tail « du propos » and the leg-3 tail « du run » were measured
-#: before being added (module docstring).
+#: before being added (module docstring). « de l'analyse » / « de cette
+#: analyse » is what the writers are told since #4127: 0 added hits on the
+#: recorded acts of 86 states. The same noun in the pre-head form below
+#: added one hit there, a false one, so it stays out of it.
 _WHOLE_SCOPE_TAILS = (
     re.compile(r"du\s+dispositif", re.IGNORECASE),
     re.compile(r"du\s+discours", re.IGNORECASE),
     re.compile(r"du\s+texte", re.IGNORECASE),
     re.compile(r"du\s+propos", re.IGNORECASE),
     re.compile(r"du\s+run", re.IGNORECASE),
+    re.compile(r"de\s+(?:l['’]|cette\s+)analyse\b", re.IGNORECASE),
     re.compile(r"de\s+tout\b", re.IGNORECASE),
     re.compile(r"de\s+l['’]ensemble\b", re.IGNORECASE),
 )
