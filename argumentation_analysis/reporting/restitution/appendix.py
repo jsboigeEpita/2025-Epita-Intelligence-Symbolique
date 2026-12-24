@@ -854,6 +854,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3884 — same family: the convergence sentence is the reader's (the
         # code grafted it in the act); its motif, counts only, is archived.
         "act2_lens_convergence",
+        # #3560 (item 288) — same family: the Dung verdict on the central
+        # claim rides the act (the code wrote it, after the writer); its
+        # motif, counts only, is archived.
+        "act2_dung_claim_verdict",
         # #3902 — same family: the quote-fidelity motif (#3389) says the
         # pipeline rewrote spans the document does not carry (labels and
         # counts, never a span); the reader sees the paraphrase, the note is

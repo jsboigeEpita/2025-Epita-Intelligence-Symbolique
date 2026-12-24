@@ -163,6 +163,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # act, the motif that says the code grafted it (counts, never a
         # passage) is archived.
         "act2_lens_convergence",
+        # #3560 (item 288) — twin of the appendix set: the Dung verdict on
+        # the central claim rides the act; its motif (counts, never a
+        # passage) is archived, never rendered.
+        "act2_dung_claim_verdict",
         # #3902 — twin of the appendix set: the quote-fidelity motif (#3389)
         # records a prose repair (labels and counts, never a span); it is
         # archived, never rendered. One entry per act.

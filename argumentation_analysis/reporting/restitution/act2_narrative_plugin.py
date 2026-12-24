@@ -91,6 +91,9 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     resolve_convergences,
     split_coverage_findings,
 )
+from .dung_claim_verdict import (  # #3560 item 288 — the Dung verdict on the
+    apply_dung_claim_sentences,  # central claim, written after the writer
+)
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
     carrying_fallacies_block,
@@ -3798,6 +3801,17 @@ async def build_act2_narrative(
     narrative, _convergence_motif = apply_convergence_sentences(
         narrative, evidence, state
     )
+    # #3560 (item 288) — the Dung verdict that bears on the central claim
+    # is WRITTEN BY THE CODE, after the writer. Measured on the c28 states:
+    # the graph settles the passage of the central claim (it retains it, on
+    # 21 of 40 recorded documents) and no act states that verdict about the
+    # claim — the reader meets the graph's result at most as a count, and
+    # only when the writer picks it up (the d1 draw of the c27b cycle, where
+    # one draw in four dropped the Dung result and the document's verdict
+    # moved with it). The sentence is the plain form of #4136: the passage
+    # and what the analysis does with it, never the label. It enters only
+    # where the act reads as it did without it.
+    narrative, _dung_claim_motif = apply_dung_claim_sentences(narrative, state)
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -3911,6 +3925,12 @@ async def build_act2_narrative(
     # convergence keeps its degraded map as it was.
     if _convergence_motif:
         degraded["act2_lens_convergence"] = _convergence_motif
+    # #3560 (item 288) — same family: the Dung verdict on the central claim
+    # rides the act (the code wrote it, after the writer); its motif counts
+    # only, never a passage (#3249), and is archived with the #2046
+    # fabrication notes.
+    if _dung_claim_motif:
+        degraded["act2_dung_claim_verdict"] = _dung_claim_motif
     vm = evidence.virtuous_mode
     # Positive outcome — reported by ``is_virtuous``, never filed under
     # ``degraded`` (see the note in ``act1_framing_plugin``): #1608 turned
