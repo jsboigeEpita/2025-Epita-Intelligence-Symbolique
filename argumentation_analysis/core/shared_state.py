@@ -1461,6 +1461,11 @@ class RhetoricalAnalysisState:
         state.extracts = data.get("extracts", [])
         state.errors = data.get("errors", [])
         state.final_conclusion = data.get("final_conclusion", None)
+        if isinstance(state, UnifiedAnalysisState):
+            check = data.get("speaker_party_check", {})
+            state.speaker_party_check = check if isinstance(check, dict) else {}
+            armed = data.get("speaker_party_check_armed", "")
+            state.speaker_party_check_armed = armed if isinstance(armed, str) else ""
         state._next_agent_designated = data.get("_next_agent_designated", None)
         state_logger.debug(
             f"Instance RhetoricalAnalysisState créée depuis dict (id: {id(state)})."
@@ -1666,6 +1671,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # per thing a persona said was left out. Written by Act III's invoker
         # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
         self.blind_spot_checks: Dict[str, Any] = {}
+        # #3556 — optional speaker/party check, resolved at pipeline setup.
+        self.speaker_party_check_armed: str = ""
+        self.speaker_party_check: Dict[str, Any] = {}
         # #4138 — the arm that runs that pass. Resolved once at pipeline setup
         # (``_resolve_read_first``); ``""`` is the control.
         self.read_first_armed: str = ""
@@ -3593,6 +3601,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"blind_spot_check_armed": self.blind_spot_check_armed}
                         if self.blind_spot_check_armed
+                        else {}
+                    ),
+                    # #3556 — the control remains absent from the summary.
+                    **(
+                        {"speaker_party_check_armed": self.speaker_party_check_armed}
+                        if self.speaker_party_check_armed
                         else {}
                     ),
                     **(

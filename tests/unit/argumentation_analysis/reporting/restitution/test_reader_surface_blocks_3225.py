@@ -179,6 +179,8 @@ def _render_graft(name: str, fn: object, state: UnifiedAnalysisState) -> str:
             kwargs[p] = reading_record.build_reading_record(state).lines[0]
         elif p == "source_chars":
             kwargs[p] = len(state.raw_text or "")
+        elif p == "document_quote":
+            kwargs[p] = "Le conseil prend la parole."
         else:
             pytest.fail(f"graft formatter {name} takes unknown parameter {p!r}")
     out = fn(**kwargs)  # type: ignore[operator]
