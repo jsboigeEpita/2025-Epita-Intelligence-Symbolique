@@ -384,6 +384,47 @@ def test_the_act_sentence():
     assert fol_inference_sentence("not a dict") == ""
 
 
+@pytest.mark.parametrize("query", ["true", "false", "UnparsedAtom"])
+async def test_unidentified_query_predicates_never_reach_solver(query):
+    """Logical constants and bare atoms are indeterminate at this guard."""
+    handler = _RecordingHandler(answer=True)
+    with patch(
+        "argumentation_analysis.services.nl_to_logic.NLToLogicTranslator",
+        _fake_translator_factory({_CONCLUSION_SPAN: query}),
+    ):
+        records = await _helper()([_unit("arg_1", _ARG_VALID)], fol_handler=handler)
+    assert len(records) == 1
+    assert records[0]["verdict"] == "no_verdict"
+    assert records[0]["reason"] == "query_predicates_unidentified"
+    assert handler.queries == []
+
+
+async def test_predicate_extraction_failure_never_reaches_solver():
+    from argumentation_analysis.agents.core.logic.fol_logic_agent import FOLLogicAgent
+
+    original = FOLLogicAgent.extract_fol_metadata
+    count = 0
+
+    def fail_after_joint_signature(formulas):
+        nonlocal count
+        count += 1
+        if count == 2:
+            raise ValueError("synthetic extraction failure")
+        return original(formulas)
+
+    handler = _RecordingHandler(answer=True)
+    with patch(
+        "argumentation_analysis.services.nl_to_logic.NLToLogicTranslator",
+        _fake_translator_factory(),
+    ), patch.object(
+        FOLLogicAgent, "extract_fol_metadata", side_effect=fail_after_joint_signature
+    ):
+        records = await _helper()([_unit("arg_1", _ARG_VALID)], fol_handler=handler)
+    assert records[0]["verdict"] == "no_verdict"
+    assert records[0]["reason"] == "query_predicates_unidentified"
+    assert handler.queries == []
+
+
 async def test_disjoint_query_predicate_never_reaches_solver():
     handler = _RecordingHandler(answer=False)
     with patch(
@@ -395,3 +436,38 @@ async def test_disjoint_query_predicate_never_reaches_solver():
     assert records[0]["verdict"] == "no_verdict"
     assert records[0]["reason"] == "query_predicate_absent_from_premises"
     assert handler.queries == []
+
+
+async def test_same_argument_shared_and_renamed_predicates_reach_reader_honestly():
+    from argumentation_analysis.orchestration.state_writers import _write_fol_to_state
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        _fol_entailment_finding,
+        build_act3_evidence,
+        build_act3_prompt,
+    )
+
+    for query, expected, calls in [
+        (_CONCLUSION, "entailed", 1),
+        ("DifferentPredicate(dana)", "no_verdict", 0),
+    ]:
+        handler = _RecordingHandler(answer=True)
+        with patch(
+            "argumentation_analysis.services.nl_to_logic.NLToLogicTranslator",
+            _fake_translator_factory({_CONCLUSION_SPAN: query}),
+        ):
+            records = await _helper()([_unit("arg_1", _ARG_VALID)], fol_handler=handler)
+        assert records[0]["verdict"] == expected
+        assert len(handler.queries) == calls
+        state = _planted_state()
+        _write_fol_to_state(
+            {"formulas": [], "consistent": True, "inferences": records}, state, {}
+        )
+        finding = _fol_entailment_finding(state)
+        prompt = build_act3_prompt(build_act3_evidence(state))
+        if calls:
+            assert finding is not None and finding.reader_statement
+            assert "Every licensed pilot" in finding.reader_statement
+        else:
+            assert records[0]["reason"] == "query_predicate_absent_from_premises"
+            assert finding is None
+            assert "s'ensuit" not in prompt

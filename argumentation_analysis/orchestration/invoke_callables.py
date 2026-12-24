@@ -13628,20 +13628,30 @@ async def _fol_entailment_inferences(
             # Compare the original predicate names before the common signature
             # legalises them. Independent translations can invent disjoint names;
             # a solver answer in that case would describe the translation only.
-            premise_predicates = set(
-                FOLLogicAgent.extract_fol_metadata(premise_formulas)["predicate_map"]
-            )
-            query_predicates = set(
-                FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
-                    "predicate_map"
-                ]
-            )
-            reason = (
-                "query_predicate_absent_from_premises"
-                if query_predicates
-                and not query_predicates.intersection(premise_predicates)
-                else ""
-            )
+            try:
+                premise_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata(premise_formulas)[
+                        "predicate_map"
+                    ]
+                )
+                query_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
+                        "predicate_map"
+                    ]
+                )
+            except Exception:
+                # The joint signature may succeed while a separate extraction
+                # fails. Without both sets there is no justified comparison.
+                reason = "query_predicates_unidentified"
+            else:
+                if not query_predicates:
+                    # Even a logical constant may be decidable by a solver; this
+                    # predicate-overlap gate cannot justify a verdict for it.
+                    reason = "query_predicates_unidentified"
+                elif not query_predicates.intersection(premise_predicates):
+                    reason = "query_predicate_absent_from_premises"
+                else:
+                    reason = ""
             verdict: Optional[bool] = None
             message = reason or "no handler; no query verdict"
             if fol_handler is not None and not reason:
