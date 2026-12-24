@@ -282,6 +282,7 @@ __all__ = [
     "_invoke_fol_reasoning",
     "_invoke_cross_passage_consistency",
     "_invoke_coverage_review",
+    "_invoke_read_first",
     "_coverage_route_to_lens",
     "_coverage_run_logic_lens",
     "_invoke_nl_to_logic",
@@ -3773,7 +3774,7 @@ async def _invoke_governance(
                 )
                 context_parts.append(
                     (
-                        "Quality assessment: unmeasured on this run, "
+                        "Quality assessment: unmeasured in this analysis, "
                         if avg_frac is None
                         else f"Quality assessment: {avg_frac:.0%} of the "
                         "applicable dimensions held on average, "
@@ -17138,11 +17139,15 @@ async def _invoke_act2_narrative(
 # is the one ``_invoke_stakes_extractor`` already uses; it is repeated here as a
 # named helper rather than a third inline copy so the two personas cannot drift
 # on sampling or on the guard.
-_PersonaCallable = Callable[[str], Awaitable[str]]
+#
+# It takes one prompt, or a whole conversation (#4138).
+_PersonaCallable = Callable[[Any], Awaitable[str]]
 
 
 def _build_persona_callable(
-    site: str, max_completion_tokens: Optional[int] = None
+    site: str,
+    max_completion_tokens: Optional[int] = None,
+    json_answer: bool = True,
 ) -> Tuple[Optional[_PersonaCallable], str]:
     """Resolve the route once; return ``(prompt -> str callable, reason)``.
 
@@ -17167,8 +17172,9 @@ def _build_persona_callable(
     messages), so the mode is what the prompt already asks for; on the
     anthropic endpoint the decision answers ``None`` — the key is then
     ABSENT, since ``response_format=None`` is a different request than no
-    key. No per-site flag: the decision is read once, where the route is
-    resolved.
+    key. The decision is read once, where the route is resolved.
+    ``json_answer=False`` (#4138) is for a call whose answer is prose: the
+    JSON mode would refuse it, or bend it.
     """
     try:
         llm_client, model_id = _get_openai_client()
@@ -17192,14 +17198,19 @@ def _build_persona_callable(
     # #3600 — the ONE decision (#3096), read from the endpoint the client was
     # built from. ``None`` means prompt-only JSON: the key is not sent.
     response_format, _base_url = resolved_json_response_format()
-    if response_format is not None:
+    if json_answer and response_format is not None:
         sampling = {**sampling, "response_format": response_format}
 
-    async def _call(prompt: str) -> str:
+    async def _call(prompt: Any) -> str:
         response = await _guarded_chat_completion(
             llm_client,
             model=model_id,
-            messages=[{"role": "user", "content": prompt}],
+            # #4138: a conversation goes through as it is, turn by turn.
+            messages=(
+                prompt
+                if isinstance(prompt, list)
+                else [{"role": "user", "content": prompt}]
+            ),
             **sampling,
         )
         # #3658 item 36d — expose the call's OWN finish reason (and the cap it
@@ -17877,6 +17888,49 @@ async def _invoke_coverage_review(
     return await extract_coverage_review(
         state=state, llm_callable=llm, dispatcher=_route
     )
+
+
+async def _invoke_read_first(
+    input_text: str, context: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Produce ``state.read_first``: what a reader must be warned about (#4138).
+
+    Off unless the run was set to it (``read_first_armed``, resolved once at
+    pipeline setup). Two turns of one conversation over the whole document: a
+    free analysis with its own output cap, then at most six passages. Printed
+    before Act I by the renderers; no act and no lens reads it.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        FREE_READING_MAX_TOKENS,
+        READ_FIRST_ON,
+        ReadFirst,
+        build_read_first,
+    )
+
+    state = context.get("_state_object") or context.get("unified_state")
+    if state is None or getattr(state, "read_first_armed", "") != READ_FIRST_ON:
+        return ReadFirst(status="off").to_state()
+
+    free_reading, reason = _build_persona_callable(
+        "read_first", max_completion_tokens=FREE_READING_MAX_TOKENS, json_answer=False
+    )
+    listing, _ = _build_persona_callable("read_first")
+    if free_reading is None:
+        logger.info("ReadFirst: %s, no section.", reason)
+
+    result = await build_read_first(
+        str(getattr(state, "raw_text", "") or ""), free_reading, listing
+    )
+    payload = result.to_state()
+    if result.status in ("llm_error", "parse_error"):
+        detail = f"read_first {result.status}: {result.reason or 'unspecified error'}"
+        payload["degraded"] = True
+        payload["degraded_reason"] = detail
+        log_error = getattr(state, "log_error", None)
+        if callable(log_error):
+            log_error("ReadFirst", detail)
+        logger.warning("Read-first pass failed loudly: %s", detail)
+    return payload
 
 
 async def _invoke_strategic_read(
@@ -18643,15 +18697,24 @@ async def _invoke_external_fol_solver(
     next to the handler's own "FOL consistency check (EProver)"). The solver
     was also read as ``str(settings.solver)``, ``'SolverChoice.EPROVER'``,
     which matched no branch.
+
+    #4152: with no formulas the phase calls no reasoner, like the modal lane.
     """
     _preflight_solver_check()
 
     fol_output = context.get("phase_fol_output", {})
     if not isinstance(fol_output, dict):
         fol_output = {}
-    formulas = fol_output.get("formulas", [input_text])
-    if not isinstance(formulas, list):
+    # #4152/#2993: when the FOL translation produced no formulas there is
+    # nothing to decide. The raw input text is not a KB, and a belief set
+    # holding the sort line alone is one Tweety refuses.
+    formulas = fol_output.get("formulas")
+    if isinstance(formulas, list):
+        formulas = [f for f in formulas if str(f).strip()]
+    elif formulas:
         formulas = [str(formulas)]
+    else:
+        formulas = []
 
     from argumentation_analysis.core.config import SolverChoice, settings
 
@@ -18668,6 +18731,21 @@ async def _invoke_external_fol_solver(
             "solver": "none",
             "degraded": True,
             "error": f"unknown fol_solver {requested!r}",
+            "logic_type": "first_order",
+        }
+
+    if not formulas:
+        return {
+            "formulas": [],
+            "consistent": None,
+            "solver": "none",
+            "degraded": True,
+            "message": (
+                "unavailable:no-translation — the FOL phase produced no "
+                "formulas to decide; the external FOL lane sends nothing "
+                "(#4152)."
+            ),
+            "fol_status": "unavailable:no-translation",
             "logic_type": "first_order",
         }
 

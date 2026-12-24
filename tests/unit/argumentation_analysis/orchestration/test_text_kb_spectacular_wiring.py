@@ -83,7 +83,9 @@ class TestSpectacularWorkflowPhases:
         # #3492 adds coverage_review (whole-document pass). 45 → 46.
         # #2928 adds dung_arbitration (the arbitration stage as a statement
         # on contested detections). 46 → 47.
-        assert len(wf.phases) == 47
+        # #4138 adds read_first (the passages a reader must be warned about
+        # first; off by default). 47 → 48.
+        assert len(wf.phases) == 48
 
 
 class TestInvokeCallables:

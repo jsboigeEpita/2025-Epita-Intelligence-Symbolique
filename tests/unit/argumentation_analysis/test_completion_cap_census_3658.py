@@ -62,6 +62,9 @@ CAP_PHASES: Dict[str, Tuple[str, ...]] = {
         "cross_passage_consistency",
         "coverage_review",
         "strategist",
+        # Its list call; its free first turn carries the module's own
+        # ``FREE_READING_MAX_TOKENS`` (#4138).
+        "read_first",
         "bipolar",
         "aba_reasoning",
         "aspic_analysis",
@@ -100,8 +103,8 @@ def _phase_budgets() -> Dict[str, Optional[float]]:
         if factory is None:  # a renamed builder must not look like "no phase"
             continue
         for phase in factory().phases:
-            declared = None if phase.timeout_seconds is None else float(
-                phase.timeout_seconds
+            declared = (
+                None if phase.timeout_seconds is None else float(phase.timeout_seconds)
             )
             if phase.name not in budgets:
                 budgets[phase.name] = declared
@@ -130,9 +133,7 @@ def test_the_census_is_read_from_the_code_and_covers_every_cap():
         "whose calls carry each one in CAP_PHASES; a cap with no phase found "
         "is named, never skipped"
     )
-    assert not stale, (
-        f"CAP_PHASES names cap(s) the code no longer defines: {stale}"
-    )
+    assert not stale, f"CAP_PHASES names cap(s) the code no longer defines: {stale}"
 
 
 def test_every_mapped_phase_exists_in_a_workflow():
@@ -144,9 +145,9 @@ def test_every_mapped_phase_exists_in_a_workflow():
         for phase in phases
         if phase not in budgets
     )
-    assert not missing, (
-        f"phase(s) named by the cap census are in no workflow: {missing}"
-    )
+    assert (
+        not missing
+    ), f"phase(s) named by the cap census are in no workflow: {missing}"
 
 
 @pytest.mark.parametrize(

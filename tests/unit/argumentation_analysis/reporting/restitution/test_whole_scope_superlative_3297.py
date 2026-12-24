@@ -460,6 +460,15 @@ class TestActThreeWiring:
                     ),
                 }
             ],
+            raw_text="Une revendication défendue par un raisonnement causal étayé. Le locuteur disqualifie l'adversaire par une attaque personnelle.",
+            argument_provenance={
+                "arg_2": {
+                    "source_quote": "Une revendication défendue par un raisonnement causal étayé."
+                },
+                "arg_1": {
+                    "source_quote": "Le locuteur disqualifie l'adversaire par une attaque personnelle."
+                },
+            },
             dung_frameworks={
                 "fw_1": {
                     "name": "verification_grounded",

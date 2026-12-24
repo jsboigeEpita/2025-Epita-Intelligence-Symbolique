@@ -40,6 +40,9 @@
 # 487 -> 485 cited lines, 65 files unchanged; three citations lost numbers.
 # Lowered on 2026-12-22 (#2894): 485 -> 484 cited lines, 65 -> 64 files; the
 # native-failures page lost its last numbered citation.
+# Lowered on 2026-12-24 (#3794 item 188): 484 -> 479 cited lines, 64 files
+# unchanged; ten citations whose line names an instance attribute, a class
+# field or a module binding of the cited file lost their number.
 
 argumentation_analysis/adapters/README.md	8
 argumentation_analysis/agents/channels/README.md	2
@@ -49,7 +52,7 @@ argumentation_analysis/agents/plugins/README.md	6
 argumentation_analysis/agents/tools/support/README.md	2
 argumentation_analysis/agents/utils/README.md	4
 argumentation_analysis/analytics/README.md	5
-argumentation_analysis/api/README.md	6
+argumentation_analysis/api/README.md	5
 argumentation_analysis/cli/README.md	3
 argumentation_analysis/core/communication/tests/README.md	1
 argumentation_analysis/core/integration/README.md	1
@@ -70,14 +73,14 @@ argumentation_analysis/plugin_framework/core/plugins/standard/README.md	2
 argumentation_analysis/plugin_framework/core/plugins/standard/external_verification/README.md	1
 argumentation_analysis/plugin_framework/core/plugins/standard/taxonomy_explorer/README.md	6
 argumentation_analysis/plugin_framework/core/services/README.md	4
-argumentation_analysis/plugins/README.md	53
-argumentation_analysis/plugins/analysis_tools/README.md	24
+argumentation_analysis/plugins/README.md	52
+argumentation_analysis/plugins/analysis_tools/README.md	22
 argumentation_analysis/plugins/analysis_tools/logic/README.md	3
 argumentation_analysis/plugins/semantic_kernel/README.md	3
 argumentation_analysis/reporting/README.md	40
 argumentation_analysis/reporting/restitution/README.md	4
 argumentation_analysis/service_setup/README.md	1
-argumentation_analysis/services/ai_shield/README.md	36
+argumentation_analysis/services/ai_shield/README.md	35
 argumentation_analysis/services/ai_shield/layers/README.md	18
 argumentation_analysis/services/jtms/README.md	9
 argumentation_analysis/services/mcp_server/tools/README.md	20

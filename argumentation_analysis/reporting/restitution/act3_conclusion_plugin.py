@@ -116,9 +116,11 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     is_native_dung_framework,
     native_semantics_label,
     select_primary_native,
+    sourced_rejection_attacks,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
+    in_guillemets,
     reads_clean,
     verbatim_anchor,
 )
@@ -176,6 +178,7 @@ from .global_projection import (
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .act_refusal import is_act_refusal
+from .printed_letters import name_printed_letters  # #4082 — shared with act2
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
@@ -1214,25 +1217,25 @@ def _collect_weak_points(
                 ),
             )
         )
+    sourced_attacks = sourced_rejection_attacks(state) if state is not None else {}
     for arg_id, semantics in dung_rejected.items():
-        # #3394 cycle 2 — the annex ref rides the point ONLY when the annex
-        # will print it (citable_appendix_refs, the appendix's own
-        # derivation); otherwise the point states its result in place. And
-        # when this rejection's semantics is not the one Act II's primary
-        # verdict spoke under, the line SAYS the two readings — the cycle-2
-        # census measured the same proposition sent to Annexe Dung[preferred]
-        # in Act II and Annexe Dung[multi] in Act III with the difference
-        # never said.
-        _ref = appendix_ref(semantics)
-        if _ref and (citable_refs is None or _ref in citable_refs):
-            _detail = f"{_ref} — {REJECTED_MEANS}"
-        else:
-            _detail = (
-                f"{REJECTED_MEANS} — conséquence énoncée en place "
-                f"(aucune annexe imprimée pour la sémantique {semantics})"
-            )
-        if primary_semantics and semantics != primary_semantics:
-            _detail += (
+        if str(arg_id) not in sourced_attacks:
+            continue
+        # Only a recorded, locatable attacking passage licenses the writer line.
+        _attacker_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][1], CITED_UNIT_TEXT_CAP
+        )
+        _target_quote = truncate_at_boundary(
+            sourced_attacks[str(arg_id)][3], CITED_UNIT_TEXT_CAP
+        )
+        _ref = appendix_ref(sourced_attacks[str(arg_id)][2])
+        _ref_note = (
+            f" — {_ref}"
+            if _ref and (citable_refs is None or _ref in citable_refs)
+            else ""
+        )
+        if primary_semantics and sourced_attacks[str(arg_id)][2] != primary_semantics:
+            _ref_note += (
                 " — le verdict principal (Acte II) est énoncé sous la "
                 f"sémantique {primary_semantics}"
             )
@@ -1245,20 +1248,11 @@ def _collect_weak_points(
                 # support of the analysed text. The shared qualifier reads the
                 # raw provenance; an unstated author changes nothing.
                 label=(
-                    f"argument rejeté par le cadre de Dung (sémantique {semantics})"
-                    + (
-                        reported_position_qualifier(state, str(arg_id))
-                        if state is not None
-                        else ""
-                    )
+                    "l'analyse met ces deux passages en opposition"
+                    + reported_position_qualifier(state, str(arg_id))
                 ),
                 target_arg_id=str(arg_id),
-                # #1908: the accepted/rejected meaning is shared with Act II —
-                # one helper (dung_reader), so the acts cannot diverge.
-                # #1914 résidu b: the same graph finding bears the same stable
-                # ref in both acts — the rejection's proof is the machinery
-                # the annexe folds under that ref.
-                detail=_detail,
+                detail=f"« {_target_quote} » et « {_attacker_quote} » (graphe de Dung){_ref_note}",
             )
         )
     if pl_inc:
@@ -1946,13 +1940,6 @@ def _unit_text(state: Any, labels: Mapping[str, str], unit_id: str) -> str:
     return str(text or labels.get(unit_id) or "")
 
 
-def _in_guillemets(anchor: str) -> str:
-    """The quote inside our sentence, without its own full stop: « … . ». »
-    closes twice. A question, an exclamation or an ellipsis stays."""
-    closed = anchor.endswith(".") and not anchor.endswith("..")
-    return f"« {anchor[:-1] if closed else anchor} »"
-
-
 def _multi_dependent_reader_sentence(
     state: Any,
     labels: Mapping[str, str],
@@ -1973,7 +1960,7 @@ def _multi_dependent_reader_sentence(
     def sentence(anchor: str) -> str:
         return (
             f"{count} arguments s'appuient sur le passage qui dit "
-            f"{_in_guillemets(anchor)}{tail}."
+            f"{in_guillemets(anchor)}{tail}."
         )
 
     anchor = verbatim_anchor(
@@ -2001,14 +1988,14 @@ def _cycle_reader_sentence(
             _unit_text(state, labels, node_id),
             document,
             admit=lambda printed: reads_clean(
-                f"Le passage dit {_in_guillemets(printed)}."
+                f"Le passage dit {in_guillemets(printed)}."
             ),
         )
         for node_id in node_ids
     ]
     if not all(anchors):
         return ""
-    quoted = [_in_guillemets(anchor) for anchor in anchors]
+    quoted = [in_guillemets(anchor) for anchor in anchors]
     if len(quoted) == 2:
         return (
             f"Deux passages s'appuient l'un sur l'autre : {quoted[0]} et {quoted[1]}."
@@ -3531,8 +3518,8 @@ def _vote_winner_examination(
             continue
         if examined is None:
             label = (
-                "couverture de la détection de sophismes non enregistrée sur "
-                "ce run — aucune conclusion sur ses défauts n'a été établie"
+                "couverture de la détection de sophismes non enregistrée dans "
+                "cette analyse — aucune conclusion sur ses défauts n'a été établie"
             )
         elif unit_id not in examined:
             label = (
@@ -4034,7 +4021,7 @@ _FAIL_LOUD_INSTRUCTION = (
     "- La bande de verdict ci-dessous gouverne la force de ta caractérisation.\n"
     "  Ne formule JAMAIS un claim au-delà de ce que la bande autorise.\n"
     "- Si un axe est manquant (liste fournie), DIS-LE explicitement (« l'axe\n"
-    "  qualité n'est pas concluable sur ce run »), ne le simule JAMAIS.\n"
+    "  qualité n'est pas concluable dans cette analyse »), ne le simule JAMAIS.\n"
     "- Si aucun point faible n'est localisé, titre sur les vertus mesurées.\n"
     "  Ne fabrique pas de sophisme pour remplir un bloc."
 )
@@ -4632,14 +4619,14 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         blind_spot_lines.append(f"  - l'historien : {evidence.historical_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - l'historien : (aucune tache aveugle nommée sur ce run — "
+            "  - l'historien : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     if evidence.strategic_blind_spot:
         blind_spot_lines.append(f"  - le stratège : {evidence.strategic_blind_spot}")
     else:
         blind_spot_lines.append(
-            "  - le stratège : (aucune tache aveugle nommée sur ce run — "
+            "  - le stratège : (aucune tache aveugle nommée dans cette analyse — "
             "n'en invente pas une)"
         )
     blind_spot_block = "\n".join(blind_spot_lines)
@@ -4666,8 +4653,8 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         )
     else:
         surplus_established = (
-            "  - RIEN au-delà d'une lecture attentive : aucun résultat de ce "
-            "run n'établit ce qu'une lecture unique ne peut pas. Les "
+            "  - RIEN au-delà d'une lecture attentive : aucun résultat de cette "
+            "analyse n'établit ce qu'une lecture unique ne peut pas. Les "
             "compteurs et labels disponibles NE SONT PAS un surplus "
             "interprétatif."
         )
@@ -4696,7 +4683,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     else:
         meta_block = (
             "  (aucune métadonnée renseignée — le locuteur et l'arène ne sont "
-            "pas documentés par ce run ; pour chacun, voir les blocs LOCUTEUR "
+            "pas documentés par cette analyse ; pour chacun, voir les blocs LOCUTEUR "
             "et ARÈNE DISCURSIVE ci-dessous, qui disent d'où vient chaque "
             "valeur — un locuteur INFÉRÉ du texte n'est pas une métadonnée)"
         )
@@ -4927,7 +4914,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  nommée » est une absence honnête : n'invente pas d'omission.\n"
         f"{ABSENCE_SCOPE_RULE}"
         "- QUATRE ORDRES DE JUGEMENT, jamais confondus : (1) VÉRITÉ FACTUELLE —\n"
-        "  aucun axe de ce run ne l'établit : ne formule jamais qu'un propos est\n"
+        "  aucun axe de cette analyse ne l'établit : ne formule jamais qu'un propos est\n"
         "  factuellement vrai ou faux ; (2) ACCEPTABILITÉ ARGUMENTATIVE — ce que\n"
         "  les verdicts formels et la qualité mesurée établissent ; (3)\n"
         "  EFFICACITÉ RHÉTORIQUE — ce que les procédés accomplissent sur\n"
@@ -5332,7 +5319,7 @@ async def weave_act3_conclusion(
     return await weave(build_act3_prompt(evidence), llm_callable, "Acte III")
 
 
-def build_act3_retry_prompt(
+def _assemble_act3_retry_prompt(
     evidence: Act3Evidence,
     flagged: List[str],
     virtue_flagged: Optional[List[str]] = None,
@@ -5373,7 +5360,7 @@ def build_act3_retry_prompt(
         prompt += (
             f"\n\nCORRECTION DEMANDÉE — ta conclusion ci-dessus contient "
             f"{len(flagged)} phrase(s) qui portent un superlatif sur TOUT le "
-            "rapport (« le plus… du dispositif », « … du discours », « … du run ») "
+            "rapport (« le plus… du dispositif », « … du discours », « … de l'analyse ») "
             "sans classement mesuré pour l'adosser. Le classement mesuré de cet "
             "acte est la hiérarchie de saillance fournie plus haut : seules les "
             "unités qu'elle classe en tête peuvent porter un « le plus ». Phrases "
@@ -5431,7 +5418,23 @@ def build_act3_retry_prompt(
             "pas les phrases repérées : rends la conclusion complète, prête à "
             "lire.\n"
         )
-    return label_writer_prompt(prompt, evidence.unit_texts)
+    return prompt
+
+
+def build_act3_retry_prompt(
+    evidence: Act3Evidence,
+    flagged: List[str],
+    virtue_flagged: Optional[List[str]] = None,
+    virtue_table: str = "",
+    letter_flagged: Optional[List[str]] = None,
+) -> str:
+    """The retry prompt as the writer receives it: assembled, then relabelled."""
+    return label_writer_prompt(
+        _assemble_act3_retry_prompt(
+            evidence, flagged, virtue_flagged, virtue_table, letter_flagged
+        ),
+        evidence.unit_texts,
+    )
 
 
 async def weave_act3_conclusion_retry(
@@ -5635,9 +5638,9 @@ def _dress_act3_prose(
     # #3393 (item 7) — the writer's own Greek handles must leave the prose:
     # a printed letter is a designation the reader cannot resolve (#3317 —
     # fixed for Act II by #3367, this is the same read for the conclusion).
-    # The sentences feed the bounded retry's correction; no deterministic
-    # strip — the fix is the writer's rewrite, not a behind-the-reader edit
-    # (#3317's own calibration).
+    # The sentences feed the bounded retry's correction. Nothing is stripped:
+    # the writer rewrites first, and a letter it leaves is named after the
+    # retry (#4082).
     from .readability_gate import greek_label_sentences
 
     _letters = greek_label_sentences(narrative)
@@ -5752,6 +5755,7 @@ async def build_act3_conclusion(
     # the reader's, an unkept retry's cut changes nothing).
     _cut_motif = outcome.cut
     _dressed = _dress_act3_prose(outcome.narrative, state, evidence)
+    _writer_prompt = _assemble_act3_prompt(evidence)
 
     # #3343 — the bounded ONE retry (#3159's rule was not enough: nothing read
     # the act, so the writer could break it in silence). Asked ONCE, with its
@@ -5795,14 +5799,15 @@ async def build_act3_conclusion(
         _retry_unit_scores = flatten_unit_scores(
             getattr(state, "argument_quality_scores", {}) or {}
         )
+        _virtue_table = held_virtues_table(
+            _retry_keys, _retry_unit_scores, display=VIRTUE_DISPLAY_FR
+        )
         _retry = await weave_act3_conclusion_retry(
             evidence,
             llm_callable,
             _first_superlative,
             virtue_flagged=_first_virtue,
-            virtue_table=held_virtues_table(
-                _retry_keys, _retry_unit_scores, display=VIRTUE_DISPLAY_FR
-            ),
+            virtue_table=_virtue_table,
             letter_flagged=_first_letters,
         )
         if _retry.narrative and not is_act_refusal(_retry.narrative):
@@ -5823,6 +5828,15 @@ async def build_act3_conclusion(
                 _dressed = _second
                 # #3658 item 46a — the kept draft is the retry's now.
                 _cut_motif = _retry.cut
+                # #4082 — and so are its letters: the virtue table can add
+                # units the first prompt did not cite.
+                _writer_prompt = _assemble_act3_retry_prompt(
+                    evidence,
+                    _first_superlative,
+                    _first_virtue,
+                    _virtue_table,
+                    _first_letters,
+                )
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
                     "Acte III",
@@ -5865,6 +5879,11 @@ async def build_act3_conclusion(
     # printed as the document's words loses its guillemets and reads as the
     # paraphrase it is.
     narrative, _quote_motif = sanitize_act_quotes(narrative, state, "Acte III")
+    # #4082 — after the quote check, which reads the writer's spans: the words
+    # put here are the document's by construction. See Act II.
+    narrative, _letter_named_motif = name_printed_letters(
+        narrative, _writer_prompt, state, "Acte III"
+    )
     _bound_removal = _dressed.bound_removal
     if _bound_removal.removed or _bound_removal.withdrawn:
         logger.info(
@@ -5902,6 +5921,8 @@ async def build_act3_conclusion(
     _bound_motif = bound_removal_motif(_bound_removal)
     if _bound_motif:
         degraded["act3_bound_restatement"] = _bound_motif
+    if _letter_named_motif:
+        degraded["act3_designation_letter_named"] = _letter_named_motif
     # #3389 — a « … » span was not the document's words: label, counts, never
     # a span (#3249). Filed under the #2046 fabrication-note keys with the
     # other acts' seam, so it is archived in the appendix.

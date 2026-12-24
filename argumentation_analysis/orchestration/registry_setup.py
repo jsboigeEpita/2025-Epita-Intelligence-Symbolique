@@ -64,6 +64,7 @@ from argumentation_analysis.orchestration.invoke_callables import (
     _invoke_first_reading,
     _invoke_cross_passage_consistency,
     _invoke_coverage_review,
+    _invoke_read_first,
     _invoke_act3_conclusion,
     _invoke_external_fol_solver,
     _invoke_external_modal_solver,
@@ -642,6 +643,27 @@ def setup_registry(
         registered.append("coverage_review_service")
     except Exception as e:
         skipped.append(("coverage_review_service", str(e)))
+
+    # --- What a reader must be warned about first (#4138, Epic #3374) ---
+    try:
+        registry.register_service(
+            name="read_first_service",
+            service_class=type("read_first_service", (), {}),
+            capabilities=["read_first"],
+            metadata={
+                "description": (
+                    "Section « À lire d'abord » : une analyse libre du document "
+                    "entier, puis au plus six passages qui agissent sur "
+                    "l'auditoire au lieu de lui donner une raison, chacun avec "
+                    "les mots du document. Imprimée avant l'Acte I ; éteinte par "
+                    "défaut (ARGUMENTATION_READ_FIRST=on)."
+                )
+            },
+            invoke=_invoke_read_first,
+        )
+        registered.append("read_first_service")
+    except Exception as e:
+        skipped.append(("read_first_service", str(e)))
 
     # --- Historian persona (#3377, Epic #3374) ---
     try:

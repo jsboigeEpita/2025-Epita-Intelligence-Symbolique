@@ -188,6 +188,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "blind_spot_check_armed",
     # #4090 — the check on the openings, resolved at pipeline setup too.
     "opening_check_armed",
+    # #4138 — the pass on what to read first, resolved at pipeline setup too.
+    "read_first_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.

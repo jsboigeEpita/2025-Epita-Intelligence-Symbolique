@@ -214,7 +214,7 @@ class TestReaderBoundsPassage:
         text = "\n".join(ledger)
         assert "« détection de sophismes — premier balayage du texte entier »" in text
         assert "« détection de sophismes — examen approfondi par fenêtres »" in text
-        assert "BASE DU RUN" in ledger[-1]
+        assert "BASE DE L'ANALYSE" in ledger[-1]
 
     def test_no_lines_no_passage_and_no_ledger(self):
         state = _state()

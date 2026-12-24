@@ -77,7 +77,7 @@ from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
 from .fr_accord import accord
 from .movement_render_contract import _runs
-from .native_dung import decode_native_dung
+from .native_dung import decode_native_dung, sourced_rejection_attacks
 from .quote_fidelity import citation_fragments, folded_with_offsets
 from .readability_gate import ReadabilityGate
 from .reader_vocabulary_check import check_reader_vocabulary
@@ -912,15 +912,23 @@ def _goes_on(document: str, end: int) -> bool:
     return re.match(r"\s+\w", document[end : end + 8]) is not None
 
 
+def in_guillemets(anchor: str) -> str:
+    """The quote inside our sentence, without its own full stop: « … . ». »
+    closes twice. A question, an exclamation or an ellipsis stays."""
+    closed = anchor.endswith(".") and not anchor.endswith("..")
+    return f"« {anchor[:-1] if closed else anchor} »"
+
+
 def verbatim_anchor(
     unit_text: str,
     document: str,
     admit: Optional[Callable[[str], bool]] = None,
+    cap: int = ANCHOR_CAP,
 ) -> str:
     """The passage's own words as the document carries them — or ``""``.
 
     The longest stretch that is exact under the citation rule, both ends on
-    word edges, inside ``ANCHOR_CAP``: a first sentence that fits is kept
+    word edges, inside ``cap``: a first sentence that fits is kept
     whole, a longer one is cut at a word and carries the marker that says so,
     as does a stretch that stops inside a clause of the document.
     A word that fails is dropped and the stretch tried again, so the
@@ -934,7 +942,7 @@ def verbatim_anchor(
     for candidate in _anchor_candidates(unit_text):
         text = candidate
         while len(text.split()) >= ANCHOR_MIN_WORDS:
-            cut = truncate_at_boundary(text, ANCHOR_CAP, marker="")
+            cut = truncate_at_boundary(text, cap, marker="")
             located = _located_on_word_edges(document, cut)
             anchor = cut
             if not _TERMINAL_RE.search(cut) and (
@@ -1223,12 +1231,30 @@ def apply_convergence_sentences(
     document = str(_read(state, "raw_text") or "")
     if not isinstance(units, Mapping) or not document:
         return narrative, ""
-    built = [
-        _sentence_and_anchor(
+    sourced_attacks = sourced_rejection_attacks(_state_view(state))
+    built = []
+    for convergence in convergences:
+        sentence, anchor = _sentence_and_anchor(
             convergence, str(units.get(convergence.unit_id, "")), document
         )
-        for convergence in convergences
-    ]
+        if any(signal.lens == LENS_DUNG for signal in convergence.signals):
+            attack = sourced_attacks.get(convergence.unit_id)
+            if not attack:
+                sentence = ""
+            elif sentence:
+                quote = truncate_at_boundary(attack[1], 120)
+                target_quote = truncate_at_boundary(attack[3], 120)
+                unsourced = "révèle un argument qui perd son assise dans le graphe, rien de plus"
+                sentence = (
+                    sentence.replace(
+                        unsourced,
+                        "montre que l'analyse met ces deux passages en opposition : "
+                        f"« {target_quote} » et « {quote} »",
+                    )
+                    if unsourced in sentence
+                    else ""
+                )
+        built.append((sentence, anchor))
     base = _without_closing(
         narrative, [sentence for sentence, _anchor in built if sentence]
     )
