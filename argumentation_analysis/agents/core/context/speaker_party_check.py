@@ -84,8 +84,10 @@ def verified_entries(
 
 def candidates(state: Any) -> Dict[str, List[Dict[str, str]]]:
     """Gather both producer lists without merging their identities."""
-    from argumentation_analysis.reporting.restitution.speaker_record import (
+    from argumentation_analysis.reporting.restitution.arena_record import (
         PROVENANCE_INFERRED,
+    )
+    from argumentation_analysis.reporting.restitution.speaker_record import (
         build_speaker_record,
     )
 
