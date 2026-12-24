@@ -46,6 +46,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 import pytest
 
 from argumentation_analysis.agents.core.context import blind_spot_check
+from argumentation_analysis.reporting.restitution import opening_check
 from scripts.panel import _common as c
 from scripts.panel import act_replay_fidelity as fidelity
 from scripts.panel import act_replay_live as live
@@ -60,9 +61,12 @@ WORKFLOW = "spectacular"
 RUN_NAME = "spectacular_analysis"
 INVENTED_MODEL = "invented-model-3658"
 NON_ARGUMENTATIVE = "doc_t3"
-#: What one document may cost when no arm is named: the acts, and the
-#: blind-spot check the pipeline runs before Act III (#3748).
-CALLS_PER_DOCUMENT = live.ACT_CALLS_PER_DOCUMENT + blind_spot_check.MAX_CALLS
+#: What one document may cost when no arm is named: the acts, the blind-spot
+#: check the pipeline runs before Act III (#3748), and the check on the acts'
+#: openings (#4090).
+CALLS_PER_DOCUMENT = (
+    live.ACT_CALLS_PER_DOCUMENT + blind_spot_check.MAX_CALLS + opening_check.MAX_CALLS
+)
 
 
 # ---------------------------------------------------------------------------
@@ -713,12 +717,14 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
     # and the record — produced before the switch existed — has no opinion on
     # it. The tag keeps the record's (its absence), like ``rests_on_armed``.
     # ``blind_spot_check_armed`` joined it when the check became the default
-    # (#3748): a control's own setup now names it.
+    # (#3748): a control's own setup now names it. Same for
+    # ``opening_check_armed`` (#4090).
     assert row["reverted"] == [
         "workflow_results",
         "phases_left_out",
         "formal_priority_armed",
         "blind_spot_check_armed",
+        "opening_check_armed",
     ]
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)
 
@@ -1099,6 +1105,40 @@ async def test_a_failed_act_is_filed_as_a_degraded_arm(
     assert assembled.row["ok"] is True
 
 
+async def test_an_act_the_writer_refused_is_filed_as_empty(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """The phase completed and paid its calls, and the act is empty: the writer
+    refused it twice. The row used to carry no code at all."""
+    runtime, harness = rig
+    harness.providers["act3_conclusion"].payload = {
+        "act3_conclusion": "",
+        "status": "completed",
+        "degraded": True,
+        "degraded_reasons": {"act3.refusal": 1},
+    }
+    cycle = build_cycle(tmp_path)
+    state, signature = _record(cycle, DOCS[0]), _record(cycle, DOCS[0], "signature")
+
+    replayed = await live.run_acts(DOCS[0], state, signature, runtime)
+    assembled = live.assemble(
+        replayed,
+        signature,
+        runtime,
+        live=True,
+        facts=live.Facts.of(signature),
+        source_cycle="c1",
+        source_head=None,
+    )
+
+    row = assembled.row["acts"]["act3_conclusion"]
+    assert row["status"] == "completed" and row["calls"] == 1
+    assert row["codes"] == [live.CODE_PHASE_FAILED]
+    filed = assembled.state["restitution_acts_degraded"]["act3_conclusion"]
+    assert filed[live.CODE_PHASE_FAILED] == "no_act"
+    assert assembled.row["acts"]["act1_framing"]["codes"] == []
+
+
 async def test_a_degraded_arm_is_what_the_judges_own_rule_refuses(
     tmp_path: Path, rig: tuple
 ) -> None:
@@ -1243,6 +1283,33 @@ def test_the_run_writes_a_tag_the_judges_stage_reads(
     assert unharvested(cfg, list(DOCS)) == []
     assert report["self_check"]["problems"] == []
     assert report["self_check"]["guard"]["would_refuse"] is False
+
+
+def test_the_report_counts_an_act_the_writer_refused(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """The count read zero on a run whose third act was missing on one document."""
+    runtime, harness = rig
+    harness.providers["act3_conclusion"].payload = {
+        "act3_conclusion": "",
+        "status": "completed",
+        "degraded": True,
+        "degraded_reasons": {"act3.refusal": 1},
+    }
+    cycle = build_cycle(tmp_path)
+
+    report = live.run(
+        cycle,
+        tmp_path / "panel_cycles" / "tag1",
+        list(DOCS),
+        ["--acts", "live"],
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+    )
+
+    assert sorted(report["counts"]["acts_degraded"]) == sorted(DOCS)
+    assert report["counts"]["acts_live"] == len(DOCS) * (len(c.ACTS) - 1)
 
 
 def test_variant_is_stamped_in_report_pipeline_and_live_signatures(
@@ -1492,6 +1559,7 @@ def test_the_call_bound_counts_the_check_the_pipeline_will_run(
     """#3748: the bound reads the arm where the pipeline's setup reads it."""
     from argumentation_analysis.orchestration import unified_pipeline as up
 
+    monkeypatch.setenv(opening_check.OPENING_CHECK_ENV_VAR, "off")
     if environment is None:
         monkeypatch.delenv(blind_spot_check.BLIND_SPOT_CHECK_ENV_VAR, raising=False)
     else:

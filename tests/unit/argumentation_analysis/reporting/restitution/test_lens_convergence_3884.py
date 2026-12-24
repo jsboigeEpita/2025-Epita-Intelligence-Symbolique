@@ -625,6 +625,32 @@ def test_a_paraphrase_the_document_does_not_carry_designates_nothing(
     assert "aucune phrase" in motif
 
 
+def test_dung_convergence_requires_an_attacking_quote(lc: Any) -> None:
+    import re
+
+    state = _passage_state(**_bipolar(), **_fallacy(), **_dung())
+    state["raw_text"] += " Un témoin conteste ce compte."
+    routes = lc.credit_routes(LEDGER)
+    convergences = lc.resolve_convergences(state, routes)
+    dung = [c for c in convergences if any(s.lens == lc.LENS_DUNG for s in c.signals)]
+    assert dung
+    out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
+    assert out == NO_BEAT
+    state["argument_provenance"] = {
+        "arg_2": {"source_quote": "Un témoin conteste ce compte."}
+    }
+    out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
+    assert out == NO_BEAT
+    state["argument_provenance"]["arg_1"] = {"source_quote": PASSAGE}
+    out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
+    assert "Un témoin conteste ce compte." in out
+    assert "l'analyse met ces deux passages en opposition" in out
+    assert not re.search(r"[\u0370-\u03ff]", out)
+    state["argument_provenance"]["arg_2"]["source_quote"] = "Une citation absente."
+    out, _ = lc.apply_convergence_sentences(NO_BEAT, _Evidence(dung), state)
+    assert out == NO_BEAT
+
+
 def test_the_beat_that_designates_the_passage_receives_the_sentence(
     lc: Any,
 ) -> None:

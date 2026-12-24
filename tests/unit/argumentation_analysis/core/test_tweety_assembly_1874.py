@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -363,7 +364,7 @@ def test_maven_is_found_through_maven_home_when_absent_from_path(tmp_path, monke
 
 
 def _no_sleep(monkeypatch):
-    monkeypatch.setattr(ta.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(ta, "time", SimpleNamespace(sleep=lambda _s: None))
 
 
 # The two markers really co-occurred on CI run 32776186323: Maven asks Central first

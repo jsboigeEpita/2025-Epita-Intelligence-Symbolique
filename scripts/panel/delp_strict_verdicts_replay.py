@@ -27,7 +27,9 @@ One row per program FACT. Its source is the extract phase's argument the
 translator drew it from (the ``program_sources`` join, #3845), not the
 document's own words — one restatement away from the text. A fact is
 flagged ``A`` when its source carries a French negation (ne, n', non,
-jamais, aucun(e), rien, personne, nul(le)) and the fact carries no ``~``;
+jamais, aucun(e), rien, personne, nul(le)) or an English negation or denial
+(not, n't, cannot, no, never, none, neither, nobody, nothing, deny, denies,
+denied, denying, denial, denials) and the fact carries no ``~``;
 ``A_broad`` when the source carries only « pas », « sans », « ni » or
 « point »; ``B`` when the fact carries ``~`` and its source carries none.
 ``agree`` is everything else. A flag is a CANDIDATE for reading, not a
@@ -206,6 +208,16 @@ _STRICT_NEGATION = re.compile(
     rf"|(?:ne|non|jamais|aucun|aucune|rien|personne|nul|nulle)(?![{_LETTERS}]))",
     re.IGNORECASE,
 )
+#: Negation and denial of English (#4150). The extract restates some passages
+#: in English, and a screen that read French only flagged none of the seven
+#: inversions read by hand on c28. ``n't`` is a suffix, so it takes no start
+#: boundary; its apostrophe may be typed or curly.
+_ENGLISH_NEGATION = re.compile(
+    rf"(?:(?<=[{_LETTERS}])n['’]t"
+    rf"|(?<![{_LETTERS}])(?:not|cannot|no|never|none|neither|nobody|nothing"
+    rf"|deny|denies|denied|denying|denial|denials))(?![{_LETTERS}])",
+    re.IGNORECASE,
+)
 #: « pas » is also a noun (a step); « sans » names an absence, not a denial.
 _BROAD_NEGATION = re.compile(
     rf"(?<![{_LETTERS}])(?:pas|sans|ni|point)(?![{_LETTERS}])", re.IGNORECASE
@@ -214,7 +226,7 @@ _BROAD_NEGATION = re.compile(
 
 def fact_kind(fact_negated: bool, source: str) -> str:
     """The census class of one fact, read against its source's text."""
-    strict = bool(_STRICT_NEGATION.search(source))
+    strict = bool(_STRICT_NEGATION.search(source) or _ENGLISH_NEGATION.search(source))
     broad = strict or bool(_BROAD_NEGATION.search(source))
     if fact_negated:
         return "agree" if broad else "B"

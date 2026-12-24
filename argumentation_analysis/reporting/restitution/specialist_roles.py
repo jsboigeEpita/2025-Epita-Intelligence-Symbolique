@@ -383,13 +383,20 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     # --- decisif: the Dung graph excludes an argument ------------------------
     # Lazy import (same pattern as global_projection): plugins import
     # restitution modules, so package-init order must not become load-bearing.
-    from .native_dung import decode_native_dung
+    from .native_dung import decode_native_dung, sourced_rejection_attacks
+    from .cited_units import truncate_at_boundary
 
+    sourced_attacks = sourced_rejection_attacks(state)
     for arg_id, label in sorted(decode_native_dung(state).rejected_by_arg.items()):
+        attack = sourced_attacks.get(arg_id)
+        if not attack:
+            continue
+        quote = truncate_at_boundary(attack[1], 120)
+        target_quote = truncate_at_boundary(attack[3], 120)
         _add(
             ROLE_DECISIF,
-            f"Le graphe de Dung ({label}) bâti sur les arguments extraits ne "
-            f"retient pas {arg_id} dans l'extension acceptée.",
+            "Graphe de Dung : l'analyse met ces deux passages en opposition : "
+            f"« {target_quote} » et « {quote} ».",
             (arg_id, f"Dung {label}"),
         )
 
@@ -489,7 +496,7 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     ):
         _add(
             ROLE_NON_DISCRIMINANT,
-            f"L'axe qualité ne discrimine pas ce run : "
+            f"L'axe qualité ne discrimine pas dans cette analyse : "
             f"{len(measured_fractions)}/{len(measured_fractions)} notes mesurées "
             f"sous le seuil faible ({QUALITY_WEAK_FRACTION:.0%} du maximum "
             f"applicable) — la faiblesse mesurée n'y distingue rien.",

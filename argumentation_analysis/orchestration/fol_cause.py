@@ -496,7 +496,7 @@ def cause_phrase(cause: Dict[str, Any]) -> str:
         phrase = (
             "contradiction entre unités sources"
             + (f" ({units})" if units else "")
-            + " — locuteurs non documentés par ce run"
+            + " — locuteurs non documentés par cette analyse"
         )
     elif kind == "batch_attribution":
         phrase = (
@@ -513,7 +513,7 @@ def cause_phrase(cause: Dict[str, Any]) -> str:
         phrase = (
             "contradiction dont un côté est sans unité source"
             f"{known} — ce côté du conflit n'appartient à aucun lot ni "
-            "locuteur documenté par ce run"
+            "locuteur documenté par cette analyse"
         )
     else:
         phrase = (

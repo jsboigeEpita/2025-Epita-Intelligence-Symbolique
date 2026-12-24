@@ -595,8 +595,8 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
                 _cite(
                     "contre-argument",
                     f"{counter_by_arg[arg_id]} — l'axe contre-argument a produit "
-                    "un contre-argument sur chaque unite echantillonnee de ce "
-                    "run : il ne discrimine rien, pas un temoin independant",
+                    "un contre-argument sur chaque unite echantillonnee de cette "
+                    "analyse : il ne discrimine rien, pas un temoin independant",
                 )
 
         # 4. JTMS belief retracted / invalid — #3145: DERIVED from the
@@ -664,7 +664,7 @@ def _cited_reason(method: str, detail: str) -> str:
     if method == "contre-argument":
         return (
             "un contre-argument a ete produit ; l'axe contre-argument ne "
-            "discriminait pas ce run, il n'est pas compte comme temoin"
+            "discriminait pas dans cette analyse, il n'est pas compte comme temoin"
         )
     return f"{method} ({detail}) — cite, pas un temoin independant"
 

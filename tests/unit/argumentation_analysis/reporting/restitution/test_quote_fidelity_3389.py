@@ -312,6 +312,36 @@ class TestGaps:
         reassemble the document."""
         assert not occurs_in_document("la salle commune […] Le comité invite", _RAW_FR)
 
+    def test_a_bare_ellipsis_keeps_the_guillemets_of_an_exact_quote(self):
+        """The ordinary way to shorten a quotation is not a translation."""
+        for span in (
+            "The committee invites the participants…",
+            "The committee invites the participants...",
+            "…to gather in the common room",
+            "The committee invites… in the common room",
+            "The committee […] the participants to gather…",
+        ):
+            assert classify_span(span, _RAW_EN) == VERBATIM, span
+        prose = "Le texte s'ouvre sur « The committee invites the participants… »."
+        audit = sanitize_document_quotes(prose, _RAW_EN)
+        assert audit.text == prose
+        assert (audit.verbatim, audit.degraded) == (1, 0)
+
+    def test_a_bare_ellipsis_does_not_excuse_a_changed_word(self):
+        """Neither a changed word, nor a reversed order, nor crumbs."""
+        assert classify_span("The committee orders the…", _RAW_EN) == TRANSLATION
+        assert (
+            classify_span("in the common room… The committee invites", _RAW_EN)
+            == TRANSLATION
+        )
+        assert classify_span("The… room", _RAW_EN) == TRANSLATION
+        assert classify_span("…", _RAW_EN) == TRANSLATION
+        assert classify_span("Le comité ordonne aux…", _RAW_FR) == UNVERIFIED
+
+    def test_the_judge_does_not_read_a_bare_ellipsis(self):
+        """Its acceptance is the panel's series: not widened by the render."""
+        assert not normalised_quote_in(_RAW_EN, "The committee invites… common room")
+
     def test_a_gap_only_span_is_not_a_citation(self):
         assert not occurs_in_document("[…]", _RAW_FR)
 

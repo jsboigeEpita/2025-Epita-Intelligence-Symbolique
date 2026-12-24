@@ -340,6 +340,26 @@ class TestTheDungRefCitesAPrintedAnnex:
         assert "demote_uncitable_dung_refs" in src
         assert "citable_appendix_refs(appendix_state)" in src
 
+    @staticmethod
+    def _sourced_state(semantics):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            raw_text="An attacking passage. A challenged passage.",
+            argument_provenance={
+                "arg_1": {"source_quote": "An attacking passage."},
+                "arg_2": {"source_quote": "A challenged passage."},
+            },
+            dung_frameworks={
+                "fw": {
+                    "name": f"verification_{semantics}",
+                    "arguments": ["arg_1", "arg_2"],
+                    "attacks": [["arg_1", "arg_2"]],
+                    "extensions": {"all_members": ["arg_1"]},
+                }
+            },
+        )
+
     def test_act3_names_the_semantics_divergence_with_act2(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             _collect_weak_points,
@@ -354,9 +374,11 @@ class TestTheDungRefCitesAPrintedAnnex:
             None,
             citable_refs={"Annexe Dung[multi]"},
             primary_semantics="preferred",
+            state=self._sourced_state("multi"),
         )
         assert len(points) == 1
-        assert points[0].detail.startswith("Annexe Dung[multi] — ")
+        assert "Annexe Dung[multi]" in points[0].detail
+        assert "An attacking passage." in points[0].detail
         assert (
             "le verdict principal (Acte II) est énoncé sous la sémantique "
             "preferred" in points[0].detail
@@ -365,9 +387,6 @@ class TestTheDungRefCitesAPrintedAnnex:
     def test_act3_adds_no_note_when_the_semantics_agree(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             _collect_weak_points,
-        )
-        from argumentation_analysis.reporting.restitution.dung_reader import (
-            REJECTED_MEANS,
         )
 
         points = _collect_weak_points(
@@ -379,10 +398,11 @@ class TestTheDungRefCitesAPrintedAnnex:
             None,
             citable_refs={"Annexe Dung[preferred]"},
             primary_semantics="preferred",
+            state=self._sourced_state("preferred"),
         )
-        # Same semantics, citable ref: the line is exactly the pre-cycle-2
-        # one — the note is earned by a divergence, never unconditional.
-        assert points[0].detail == f"Annexe Dung[preferred] — {REJECTED_MEANS}"
+        assert "Annexe Dung[preferred]" in points[0].detail
+        assert "An attacking passage." in points[0].detail
+        assert "verdict principal" not in points[0].detail
 
     def test_act3_states_the_result_in_place_when_the_ref_is_uncitable(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
@@ -390,7 +410,14 @@ class TestTheDungRefCitesAPrintedAnnex:
         )
 
         points = _collect_weak_points(
-            {}, {"arg_2": "multi"}, 0, 0, None, None, citable_refs=set()
+            {},
+            {"arg_2": "multi"},
+            0,
+            0,
+            None,
+            None,
+            citable_refs=set(),
+            state=self._sourced_state("multi"),
         )
-        assert "conséquence énoncée en place" in points[0].detail
+        assert "An attacking passage." in points[0].detail
         assert "Annexe Dung[" not in points[0].detail
