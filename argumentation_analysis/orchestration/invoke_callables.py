@@ -11909,19 +11909,6 @@ def _indeterminate_declaration_instruction(declared: Sequence[Any]) -> str:
     return _INDETERMINATE_DECLARATION_INSTRUCTION.format(declarations=named)
 
 
-_NONVERBAL_MOVE_INSTRUCTION = (
-    " Extract staged or non-verbal persuasive moves as separate arguments "
-    "when the document supports their rhetorical function: gestures, stage "
-    "directions, audience reactions or interjections. For each, set "
-    "'move_type' to 'non_verbal', name the claim it stages in "
-    "'staged_claim', describe the move and its function in 'text', and "
-    "quote its exact source span. An audience reaction belongs to the "
-    "audience, never the speaker. At most 12 such units for the whole "
-    "document; group repeated directions by scene instead of listing each. "
-    "Omit move_type and staged_claim for other arguments. "
-)
-
-
 def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -> str:
     """#3590 — le prompt système d'extraction, construit en UN lieu.
 
@@ -11941,14 +11928,11 @@ def _fact_extraction_system_content(lang_clause: str, declared: Sequence[Any]) -
         "(3) noting rhetorical strategies used (without labeling them as fallacies). "
         + _OPPOSING_POSITIONS_INSTRUCTION
         + _MOVE_AUTHOR_INSTRUCTION
-        + _NONVERBAL_MOVE_INSTRUCTION
         + _QUESTION_FORCE_INSTRUCTION
         + _indeterminate_declaration_instruction(declared)
         + lang_clause
         + " Respond with ONLY a JSON object:\n"
         '{"arguments": [{"text": "arg description", "source_quote": "exact quote...", '
-        '"move_type": "non_verbal", '
-        '"staged_claim": "the claim it stages (only for a staged move)", '
         f'"move_author": "{move_author_values()}"}}], '
         '"claims": [{"text": "claim description", "source_quote": "exact quote..."}], '
         '"summary": "brief analysis summary"}'
