@@ -1100,20 +1100,24 @@ def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
         if not isinstance(runs, list) or not runs:
             return "pipeline runs missing or malformed"
         expected = record.get("head")
+        mixed = "HEAD changed between or during pipeline runs"
         if not expected or any(
-            not isinstance(run, dict)
-            or run.get("head") != expected
-            or not (
-                run.get("head_after") == expected
-                # A writer that died left no end to read: only its start is known.
-                or (
-                    run.get("head_after") is None
-                    and run.get("stopped") == pipeline_resume.WRITER_GONE
-                )
+            not isinstance(run, dict) or run.get("head") != expected for run in runs
+        ):
+            return mixed
+        moved = [
+            run.get("head_after") != expected
+            # A writer that died left no end to read: only its start is known.
+            and not (
+                run.get("head_after") is None
+                and run.get("stopped") == pipeline_resume.WRITER_GONE
             )
             for run in runs
-        ):
-            return "HEAD changed between or during pipeline runs"
+        ]
+        # A move during the last run that the record itself shows is named
+        # below, with both commits.
+        if any(moved[:-1]) or (moved[-1] and record.get("head_after") == expected):
+            return mixed
         writer_gone = runs[-1].get("stopped") == pipeline_resume.WRITER_GONE
     rc, harvested = record.get("rc"), record.get("harvest") or {}
     complete = (
