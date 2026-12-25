@@ -18,6 +18,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     isolated_plan,
     isolated_scripted_arm,
     measure_justification,
+    plan_from_states,
     require_recorded_units,
     resolve_selected_inputs,
     select_units,
@@ -195,6 +196,32 @@ def test_plan_reports_bounded_calls_and_refuses_identical_arms():
     for invalid in (0, -1, True, 1.5):
         with pytest.raises(SelectionError, match="positive integers"):
             build_plan(a, b, invalid, 4, 24)
+
+
+def test_plan_from_states_connects_hydration_to_isolated_arms(monkeypatch):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    population = [{"key": "unit1", "text": "private"}]
+    states = {"doc_A": {}}
+    watched = {"doc_A": "fallacy_1"}
+    monkeypatch.setattr(
+        probe,
+        "hydrate_population",
+        lambda s, w: population if (s, w) == (states, watched) else None,
+    )
+    observed = []
+
+    def isolated(*args):
+        observed.append(args)
+        return {"request_bound": 24}
+
+    monkeypatch.setattr(probe, "isolated_plan", isolated)
+    result = plan_from_states(
+        states, watched, _common.REPO_ROOT, _common.REPO_ROOT, 3, 4, 24
+    )
+    assert result == {"request_bound": 24}
+    assert observed[0][2] is population
+    assert "private" not in repr(result)
 
 
 def test_hydrate_population_calls_document_wrappers(monkeypatch):

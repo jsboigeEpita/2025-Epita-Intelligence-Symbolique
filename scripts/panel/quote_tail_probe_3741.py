@@ -397,6 +397,26 @@ def hydrate_population(
     return population
 
 
+def plan_from_states(
+    states: Dict[str, Dict[str, Any]],
+    watched: Dict[str, str],
+    tree_a: Path,
+    tree_b: Path,
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Dict[str, int]:
+    """Select and hydrate recorded units, then compare their scripted asks.
+
+    This plan reads no model response. It captures only user-message text and
+    does not establish a spend limit or verify each revision's context wrappers.
+    """
+    population = hydrate_population(states, watched)
+    return isolated_plan(
+        tree_a, tree_b, population, draws, max_calls_per_walk, max_calls
+    )
+
+
 def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
     """Measure a reply without returning either the quotation or the reply.
 
