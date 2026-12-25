@@ -58,6 +58,9 @@ from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
+from argumentation_analysis.agents.core.counter_argument.document_reply import (
+    reply_note,  # #4176 — does the document reply to the objection
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     author_pair_on_document,  # #3919
     confidence_of,  # #3231
@@ -370,6 +373,9 @@ class CounterEvidence:
     # can cite counter-argument *validity*. None when the evaluator did not run.
     is_valid_attack: Optional[bool] = None
     counter_succeeds: Optional[bool] = None
+    # #4176 — whether the document replies to this objection, in one of the two
+    # fixed forms; empty when the run did not ask.
+    reply_note: str = ""
 
 
 # Total number of argumentative virtues the evaluator knows about. Used only
@@ -1657,6 +1663,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
                 is_valid_attack=is_valid_attack,
                 counter_succeeds=counter_succeeds,
+                reply_note=reply_note(ca),
             )
         )
 
@@ -2708,6 +2715,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 lines.append(
                     f"      Contre-argument{_slot}{_provenance} : {ca.snippet}"
                 )
+                if ca.reply_note:
+                    lines.append(f"        {ca.reply_note}")
             if a.dung_rejected and a.dung_attacker_quote and a.dung_target_quote:
                 lines.append(
                     "      Graphe de Dung : l'analyse met ces deux passages en opposition : "

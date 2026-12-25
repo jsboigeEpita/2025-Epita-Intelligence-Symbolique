@@ -147,6 +147,9 @@ from .unit_labels import (  # #3296 — per-act label table + legend
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
+from argumentation_analysis.agents.core.counter_argument.document_reply import (
+    reply_note,  # #4176 — does the document reply to the objection
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     confidence_of,  # #3231
     detector_confidence_note,  # #3231
@@ -582,6 +585,9 @@ class CounterStrategy:
     # None when the evaluator did not run (honest absence, not fabricated).
     is_valid_attack: Optional[bool] = None
     counter_succeeds: Optional[bool] = None
+    # #4176 — whether the document replies to this objection, in one of the two
+    # fixed forms; empty when the run did not ask.
+    reply_note: str = ""
 
 
 @dataclass
@@ -3716,6 +3722,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
                 snippet=_truncate(content, _COUNTER_CAP),
                 is_valid_attack=is_valid,
                 counter_succeeds=succeeds,
+                reply_note=reply_note(ca),
             )
         )
 
@@ -4333,10 +4340,16 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # move), surfaced in parentheses only when present — an empty strategy
     # renders as an absence, not as dangling empty parens (which read as a
     # labelled-but-empty slot).
-    shown_counters = evidence.counter_strategies[:_COUNTER_LIST_CAP]
+    # #4176 — the objections the run checked against the document come first, so
+    # the cap does not drop them; the sort is stable and changes nothing when no
+    # counter was checked.
+    shown_counters = sorted(
+        evidence.counter_strategies, key=lambda cs: not cs.reply_note
+    )[:_COUNTER_LIST_CAP]
     if shown_counters:
         counters_lines = "\n".join(
             f"  - Pour contrer {cs.target_arg_id}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
+            + (f"\n    {cs.reply_note}" if cs.reply_note else "")
             for cs in shown_counters
         )
     else:
