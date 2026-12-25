@@ -107,6 +107,34 @@ class CallBudget:
         return await call()
 
 
+class BudgetedTransport:
+    """Guard both chat entry points; use a fresh walk budget for each walk.
+
+    The wrapped service must have its own retries disabled. This wrapper limits
+    service invocations, not internal HTTP attempts or monetary expenditure.
+    """
+
+    def __init__(self, service: Any, total: CallBudget, walk: CallBudget) -> None:
+        self._service = service
+        self._total = total
+        self._walk = walk
+
+    async def _invoke(self, method: str, *args: Any, **kwargs: Any) -> Any:
+        async def reserve_total() -> Any:
+            async def transport_call() -> Any:
+                return await getattr(self._service, method)(*args, **kwargs)
+
+            return await self._total.invoke(transport_call)
+
+        return await self._walk.invoke(reserve_total)
+
+    async def get_chat_message_content(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._invoke("get_chat_message_content", *args, **kwargs)
+
+    async def get_chat_message_contents(self, *args: Any, **kwargs: Any) -> Any:
+        return await self._invoke("get_chat_message_contents", *args, **kwargs)
+
+
 def build_plan(
     arm_a: List[Dict[str, Any]],
     arm_b: List[Dict[str, Any]],

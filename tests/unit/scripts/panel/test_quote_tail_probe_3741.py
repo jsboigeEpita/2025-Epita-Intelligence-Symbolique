@@ -8,6 +8,7 @@ import pytest
 from scripts.panel import _common
 
 from scripts.panel.quote_tail_probe_3741 import (
+    BudgetedTransport,
     CallBudget,
     SelectionError,
     build_plan,
@@ -69,6 +70,36 @@ async def test_call_budget_reserves_attempts_before_concurrent_transport_calls()
     assert sum(isinstance(result, SelectionError) for result in results) == 1
     with pytest.raises(SelectionError, match="positive integer"):
         CallBudget(True)
+
+
+async def test_budgeted_transport_guards_both_methods_and_shared_total():
+    calls = []
+
+    class Service:
+        async def get_chat_message_content(self, value):
+            calls.append(value)
+            return value
+
+        async def get_chat_message_contents(self, value):
+            calls.append(value)
+            raise RuntimeError("failed attempt")
+
+    total = CallBudget(2)
+    first = BudgetedTransport(Service(), total, CallBudget(2))
+    second = BudgetedTransport(Service(), total, CallBudget(2))
+    assert await first.get_chat_message_content("one") == "one"
+    with pytest.raises(RuntimeError):
+        await second.get_chat_message_contents("two")
+    with pytest.raises(SelectionError, match="exhausted"):
+        await first.get_chat_message_contents("three")
+    assert calls == ["one", "two"]
+    assert total.attempted == 2
+
+    limited = BudgetedTransport(Service(), CallBudget(4), CallBudget(1))
+    await limited.get_chat_message_content("four")
+    with pytest.raises(SelectionError, match="exhausted"):
+        await limited.get_chat_message_contents("five")
+    assert calls == ["one", "two", "four"]
 
 
 def test_plan_reports_bounded_calls_and_refuses_identical_arms():
