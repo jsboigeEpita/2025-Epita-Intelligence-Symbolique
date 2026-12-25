@@ -92,7 +92,8 @@ def classify_document_cues(document: str) -> Dict[str, Any]:
     reaction_words = {
         "laughter": re.compile(r"\b(?:laugh(?:ter|s|ing)?|rires?|rire)\b", re.I),
         "approval": re.compile(
-            r"\b(?:applause|applauds?|applaudissements?|cheers?|ovations?)\b", re.I
+            r"\b(?:applause|applauds?|applaudissements?|cheer(?:s|ing)?|ovations?)\b",
+            re.I,
         ),
         "calls": re.compile(r"\b(?:cries|shouts?|calls?|cris|crie(?:nt)?)\b", re.I),
     }
@@ -106,9 +107,20 @@ def classify_document_cues(document: str) -> Dict[str, Any]:
             continue
         if re.search(r"(?:https?://|www\.)", inside, re.I):
             continue
+        if re.match(
+            r"(?:editor(?:'s)?\s+note|note\s+de\s+la\s+rédaction)\s*:", inside, re.I
+        ):
+            continue
         kinds = [
             kind for kind, pattern in reaction_words.items() if pattern.search(inside)
         ]
+        if re.match(
+            r"(?:an?\s+)?(?:audience\s+member|voice\s+from\s+the\s+(?:audience|crowd)|voice)\s*:",
+            inside,
+            re.I,
+        ):
+            if "calls" not in kinds:
+                kinds.append("calls")
         speaker_action = re.match(
             r"(?:the\s+speaker|l['’]orateur|le\s+locuteur)\b", inside, re.I
         )

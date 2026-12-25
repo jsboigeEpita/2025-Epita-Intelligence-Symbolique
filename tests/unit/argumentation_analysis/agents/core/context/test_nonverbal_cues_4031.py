@@ -41,6 +41,19 @@ def test_document_classifier_keeps_all_gestures_or_none_and_counts_reactions():
     assert audience["author"] == "audience"
 
 
+def test_audience_speech_and_editorial_notes_do_not_become_gestures():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    text = "Statement. [Cheering] Words. (A voice: No!) End. [Editor's note: omitted]"
+    result = classify_document_cues(text)
+    assert result["gestures"] == []
+    assert result["audience"]["count"] == 2
+    assert result["audience"]["kinds"]["approval"] == 1
+    assert result["audience"]["kinds"]["calls"] == 1
+
+
 def test_exact_offsets_timestamps_and_explicit_audience():
     text = "[01:23] Start [The speaker gestures.] (Audience laughs) [Crowd applauds] (a direction)"
     cues = select_cues(text)
@@ -143,7 +156,9 @@ async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
     assert prompts.pop() == "baseline prompt"
     assert result["arguments"] == []
     assert result["scene_cues"]["audience"]["count"] == 1
-    assert result["scene_cues"]["audience"]["examples"][0]["quote"] == "[Audience laughs]"
+    assert (
+        result["scene_cues"]["audience"]["examples"][0]["quote"] == "[Audience laughs]"
+    )
 
 
 async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
