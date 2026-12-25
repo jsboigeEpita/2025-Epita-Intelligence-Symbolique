@@ -21,6 +21,7 @@ Privacy Discipline"). All of it sits under
 | `panel_v1/panel.txt` | the panel: one document id per line | the coordinator, once (#3375); kept on the coordinator seat |
 | `panel_v1/zeroshot/` | the zero-shot arm: one answer per panel document | `scripts/dataset/run_zeroshot_arm.py --panel-file <panel>`, then a frozen copy |
 | `panel_cycles/<tag>/` | one cycle: `states/`, `signatures/`, `logs/`, `status.jsonl`, `pipeline.json`, `cycle.json`, `cycle_free.json`, `trace.jsonl`, `condition2.json` | `scripts/panel/run_cycle.py` |
+| `panel_cycles/<tag>/judged_text/` | the cycle's judged text, frozen once: the rendered text of each document, and their fingerprints | the first judged pass of the tag (`judge_panel.py`, #4169) |
 | `judge_panel_3375_<tag>_<judge>_p<i>/` | one judge pass: a row per document, `META.json`, `TABLE.md` | `scripts/dataset/judge_panel.py` |
 | `judge_panel_3375_<tag>_<judge>_cons<k>/` | the consensus of `k` passes, `STABILITY.md` against the previous cycle | `judge_panel.py --consensus` |
 
@@ -32,6 +33,16 @@ The zero-shot arm is frozen on purpose: the same answers are judged against
 every cycle, so what moves between two cycles is the pipeline. Produce it
 again only when the pipeline's model changes, and say so in the cycle's
 report.
+
+The **judged text** is frozen on purpose too, and by the cycle itself
+(#4169): the judge reads the text the code of the day renders, so a merge
+between two passes of one cycle would give the two passes two texts. The
+first judged pass of a tag writes the rendered texts and their fingerprints
+in `panel_cycles/<tag>/judged_text/`; every later pass, of any family,
+reads that copy, and prints one line naming the documents the code of the
+day renders differently. To judge today's rendering on purpose — and only
+that — pass `--rerender-text`; it refuses to write in the directory of a
+pass that read the frozen copy.
 
 On a seat that has neither file, the panel comes from the coordinator (private
 RooSync channel, never an issue or a PR) and the zero-shot arm is produced

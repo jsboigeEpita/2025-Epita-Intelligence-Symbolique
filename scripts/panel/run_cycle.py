@@ -316,6 +316,17 @@ class Config:
         return self.cycle_dir / "signatures"
 
     @property
+    def judged_text_dir(self) -> Path:
+        """The cycle's frozen judged text (#4169) — beside the states.
+
+        The first judged pass of the tag writes the rendered texts and
+        their fingerprints there; every later pass, of any family, reads
+        that copy, so a merge between two passes cannot change what the
+        judge reads.
+        """
+        return self.cycle_dir / "judged_text"
+
+    @property
     def logs_dir(self) -> Path:
         return self.cycle_dir / "logs"
 
@@ -420,6 +431,10 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         str(cfg.zeroshot_dir),
         "--out-dir",
         str(cfg.pass_dir(judge, number)),
+        # #4169 — the cycle's frozen judged text: the first judged pass of
+        # the tag writes it, every later pass reads it.
+        "--judged-text-dir",
+        str(cfg.judged_text_dir),
     ]
     if judge.batch:
         argv.append("--anthropic-batch")
@@ -1089,6 +1104,31 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
     except (OSError, ValueError):
         return None
     return record if isinstance(record, dict) else None
+
+
+def judged_text_record(cfg: Config) -> Optional[Dict[str, Any]]:
+    """The cycle's frozen judged text, as the cycle record carries it.
+
+    #4169 — the freeze is written by the first judged pass of the tag, and
+    the record says WHICH text every pass of this cycle read: the
+    fingerprints are the ones the passes' own records carry, so a reading
+    built later on the cycle's states can be tied to the text it judged.
+    ``None`` for a cycle that judged nothing yet.
+    """
+    from scripts.dataset.judge_panel import JUDGED_TEXT_MANIFEST
+
+    manifest_path = cfg.judged_text_dir / JUDGED_TEXT_MANIFEST
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    return {
+        "dir": str(cfg.judged_text_dir),
+        "frozen_at": manifest.get("frozen_at"),
+        "documents": manifest.get("documents"),
+    }
 
 
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
@@ -2261,6 +2301,8 @@ def run_cycle(
     summary["judges"] = {
         judge.name: result for judge, result in zip(cfg.judges, results)
     }
+    # #4169 — the cycle's judged text, frozen once and read by every pass.
+    summary["judged_text"] = judged_text_record(cfg)
     summary["judge_attempts"] = judge_attempts(cfg, panel)
     summary["judge_spend"] = judge_stage_spend(cfg, panel)
     summary["judge_spend"]["attempts_by_family"] = summary["judge_attempts"]
