@@ -9,6 +9,7 @@ from argumentation_analysis.core.utils.logging_utils import setup_logging
 
 # Import TweetyInitializer to access its static methods for parser/reasoner
 from .tweety_initializer import TweetyInitializer
+from .pl_formula_sanitizer import chained_arrow_defect
 
 from argumentation_analysis.core.config import settings, PLSolverChoice
 
@@ -49,6 +50,9 @@ def formula_shape_defect(tokens: List[str]) -> Optional[str]:
     fourth defect: the grammar has no such form, and reading it as one
     would silently rename the formula.
 
+    #4173 adds a chain of one arrow (``a => b => c``), which the parser
+    glues into ``(a=>bc)``.
+
     Returns the defect's name, or None when the token stream is shaped like a
     formula.
     """
@@ -82,7 +86,7 @@ def formula_shape_defect(tokens: List[str]) -> Optional[str]:
         following = tokens[i + 1] if i + 1 < len(tokens) else None
         if previous not in (None, "!", "(") or following not in (None, ")"):
             return "a constant used as an operand"
-    return None
+    return chained_arrow_defect(tokens)
 
 
 class PLHandler:
@@ -166,6 +170,10 @@ class PLHandler:
 
         logger.debug(f"Normalized formula to: '{formula_str}'")
         return formula_str
+
+    def shape_defect(self, formula_str: str) -> Optional[str]:
+        """The shape defect ``parse_pl_formula`` refuses a formula for, or None."""
+        return formula_shape_defect(self._normalize_formula(formula_str).split())
 
     def parse_pl_formula(self, formula_str: str, constants: Optional[List[str]] = None):
         """Parses a PL formula string into a TweetyProject PlFormula object."""

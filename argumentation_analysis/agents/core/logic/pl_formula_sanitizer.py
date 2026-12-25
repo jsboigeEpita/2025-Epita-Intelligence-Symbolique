@@ -61,6 +61,31 @@ _NL_TOKEN_RE = re.compile(
 )
 
 
+def chained_arrow_defect(tokens: List[str]) -> Optional[str]:
+    """A chain of one arrow, which Tweety 1.31 glues into a name (#4173).
+
+    It reads ``a => b => c`` as ``(a=>bc)`` and ``a <=> b <=> c`` as
+    ``(a<=>bc)``: ``bc`` is written nowhere. At one parenthesis level it
+    accepts one ``<=>``, and one ``=>`` on each side of it
+    (``a => b <=> c => d`` is read as two implications).
+
+    Returns the defect to report, or None.
+    """
+    seen: List[set] = [set()]  # the arrows met at each open parenthesis level
+    for token in tokens:
+        if token == "(":
+            seen.append(set())
+        elif token == ")" and len(seen) > 1:
+            seen.pop()
+        elif token in ("=>", "<=>"):
+            if token in seen[-1]:
+                return f"chained {token}, add parentheses to group it"
+            if token == "<=>":
+                seen[-1].discard("=>")
+            seen[-1].add(token)
+    return None
+
+
 @dataclass
 class SanitizationResult:
     """Result of sanitizing a batch of PL formulas."""

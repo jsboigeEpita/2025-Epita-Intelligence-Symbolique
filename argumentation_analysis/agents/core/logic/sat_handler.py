@@ -8,6 +8,8 @@ import logging
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
+from .pl_formula_sanitizer import chained_arrow_defect
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -156,6 +158,11 @@ class SATHandler:
         tokens = self._tokenize(formula)
         pos = [0]
         clauses: List[List[int]] = []
+
+        # #4173: refused as the Tweety path refuses it, not folded to the left.
+        chain = chained_arrow_defect(tokens)
+        if chain is not None:
+            raise ValueError(f"Invalid formula {formula!r}: {chain}")
 
         constant = self._constant_value(tokens)
         if constant is not None:
