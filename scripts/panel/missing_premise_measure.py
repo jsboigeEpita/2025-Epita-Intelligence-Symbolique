@@ -14,14 +14,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import Counter
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from dataclasses import asdict, dataclass
 import io
 import json
 import logging
 from pathlib import Path
-from contextlib import redirect_stdout, redirect_stderr
 from types import SimpleNamespace
-from typing import Any, Optional, Sequence
+from typing import Any, Iterator, Optional, Sequence
 
 from scripts.panel.missing_premise_checks import Proposal
 from scripts.panel.missing_premise_experiment import (
@@ -170,6 +170,18 @@ class ModelAdapter:
         return value if type(value) is bool else None
 
 
+@contextmanager
+def quiet() -> Iterator[None]:
+    """Swallow library output, which can carry source-derived formulas.
+
+    The sinks are real UTF-8 text streams: ``setup_logging`` runs on import and
+    calls ``reconfigure`` on stdout, which ``io.StringIO`` does not have.
+    """
+    with io.TextIOWrapper(io.BytesIO(), encoding="utf-8") as sink:
+        with redirect_stdout(sink), redirect_stderr(sink):
+            yield
+
+
 def safe_output_dir(path: Path) -> Path:
     base = (ROOT / "argumentation_analysis/evaluation/results").resolve()
     target = path.resolve()
@@ -246,6 +258,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
+    stage = "load_panel"
     try:
         documents = load_panel(args.results_dir)
         if args.dry_run:
@@ -260,6 +273,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 )
             )
             return 0
+        stage = "configuration"
         if args.output_dir is None or args.env_file is None:
             raise ValueError("output-dir and env-file are required")
         target = safe_output_dir(args.output_dir)
@@ -274,7 +288,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if not key or not url:
             raise ValueError("endpoint configuration missing")
         client = AsyncOpenAI(api_key=key, base_url=url, max_retries=0)
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        with quiet():
+            stage = "jvm"
             from argumentation_analysis.core import jvm_setup
             from argumentation_analysis.agents.core.logic.fol_handler import FOLHandler
             from argumentation_analysis.agents.core.logic.fol_logic_agent import (
@@ -291,17 +306,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             factory = lambda: FolSolver(
                 FOLHandler(initializer), FOLLogicAgent.extract_fol_metadata
             )
+            stage = "measure"
             summary, findings = asyncio.run(
                 measure(documents, ModelAdapter(client, args.model), factory)
             )
+        stage = "write"
         target.mkdir(parents=True, exist_ok=False)
         (target / "findings.json").write_text(
             json.dumps(findings, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         print(json.dumps(summary, sort_keys=True))
         return 0
-    except Exception:
-        print("Experiment failed; no diagnostic containing private content is printed.")
+    except Exception as exc:
+        # The stage and the type only: a message could carry source text.
+        print(f"Experiment failed at {stage}: {type(exc).__name__}")
         return 2
 
 

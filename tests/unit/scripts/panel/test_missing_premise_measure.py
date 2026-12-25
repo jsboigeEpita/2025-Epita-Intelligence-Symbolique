@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -11,6 +12,7 @@ from scripts.panel.missing_premise_measure import (
     ModelAdapter,
     ROOT,
     measure,
+    quiet,
     safe_output_dir,
 )
 from scripts.panel.missing_premise_checks import Proposal
@@ -91,6 +93,16 @@ async def test_measure_reports_counts_and_retains_private_finding():
     assert summary["reasons"]["premises_entail"] == 0
     assert findings[0]["passage"] == "passage"
     assert "passage" not in json.dumps(summary)
+
+
+def test_quiet_sink_takes_the_reconfigure_call_of_setup_logging(capsys):
+    """The first paid run died here: ``io.StringIO`` has no ``reconfigure``."""
+    with quiet():
+        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stderr.reconfigure(encoding="utf-8")
+        assert sys.stdout.encoding == "utf-8"
+        print("library output")
+    assert capsys.readouterr().out == ""
 
 
 def test_output_must_be_inside_ignored_results():
