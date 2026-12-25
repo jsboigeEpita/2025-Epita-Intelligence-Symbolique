@@ -15,7 +15,7 @@ Le paquet est un **filtre en profondeur** : `Shield.validate_input` (`shield.py`
 
 Frontière interne nette : `layers/` ne contient que les trois couches ; la composition (`Shield`, `load_preset`, `LayerResult`, `ShieldLayer`) vit à la racine. Le paquet est **isolé** : il n'importe rien d'autre de `services/` et rien de `services/` ne l'importe.
 
-Origine : « Recreated from project 2.5.6 soutenance description » (`__init__.py:6`) — **réimplémentation**, pas une intégration d'un projet étudiant.
+Origine : « Recreated from project 2.5.6 soutenance description » (docstring de `__init__.py`) — **réimplémentation**, pas une intégration d'un projet étudiant.
 
 ## Composants publics
 
@@ -42,15 +42,15 @@ Il y a **trois** voies d'activation de production, pas deux — dont **deux rout
    ```bash
    python argumentation_analysis/run_orchestration.py --file <f> --shield-preset advanced
    ```
-2. **Route REST directe.** `POST /api/shield/validate` — `@shield_router.post("/validate", ...)` (`api/shield_endpoints.py`) sur `APIRouter(prefix="/shield")` (`:25`), monté `app.include_router(shield_router, prefix="/api")` (`api/main.py:102`). Elle appelle `load_preset` (`:98`) puis `validate_output` (`:112`) ou `validate_input` (`:114`) et rend un `ShieldValidateResponse` (`:59-65`). C'est la **seule** voie qui exerce `validate_output`.
-3. **Route REST indirecte : `POST /api/workflow/custom`** — `@proposal_router.post("/workflow/custom", ...)` (`api/proposal_endpoints.py`), monté `app.include_router(proposal_router, prefix="/api")` (`api/main.py:100`). Le corps porte `shield_preset` (`api/proposal_models.py`, `Literal["off","basic","advanced","output_only","strict"]`) ; si le preset diffère de `off`, la route construit `context["shield_config"] = {"preset": request.shield_preset}` (`api/proposal_endpoints.py`) et le passe à `run_unified_analysis(..., context=context or None)` (`:273-277`, signature `unified_pipeline.py`). C'est la **même** phase qu'en (1), atteinte par HTTP et non par le CLI.
+2. **Route REST directe.** `POST /api/shield/validate` — `@shield_router.post("/validate", ...)` (`api/shield_endpoints.py`) sur `APIRouter(prefix="/shield")` (`:25`), monté `app.include_router(shield_router, prefix="/api")` (`api/main.py`). Elle appelle `load_preset` (`:98`) puis `validate_output` (`:112`) ou `validate_input` (`:114`) et rend un `ShieldValidateResponse` (`:59-65`). C'est la **seule** voie qui exerce `validate_output`.
+3. **Route REST indirecte : `POST /api/workflow/custom`** — `@proposal_router.post("/workflow/custom", ...)` (`api/proposal_endpoints.py`), monté `app.include_router(proposal_router, prefix="/api")` (`api/main.py`). Le corps porte `shield_preset` (`api/proposal_models.py`, `Literal["off","basic","advanced","output_only","strict"]`) ; si le preset diffère de `off`, la route construit `context["shield_config"] = {"preset": request.shield_preset}` (`api/proposal_endpoints.py`) et le passe à `run_unified_analysis(..., context=context or None)` (`:273-277`, signature `unified_pipeline.py`). C'est la **même** phase qu'en (1), atteinte par HTTP et non par le CLI.
 
 Aucun exécutable propre au paquet : `grep __main__` sur `ai_shield/` = 0.
 
 ## Amont / aval
 
 - **Amont (dépendances inter-paquets)** — deux, toutes deux seulement dans `LLMValidatorLayer` : `core/reading_window.py` (`selected_text`, importé `llm_validator.py`, appelé `:117`) et `core/utils/llm_completion_guard.py` (`assert_not_reasoning_starved`, importé `:13-15`, appelé `:126`). Le client `openai` est importé **au moment de l'appel** (`llm_validator.py`). Les couches `heuristic` et `output_filter` n'ont **aucune** dépendance hors `re`/`typing` — elles sont hermétiques.
-- **Amont (assemblage)** : `registry_setup.py` `setup_registry` (déclaration du service), `registry_setup.py:67` (import de `_invoke_ai_shield`), `invoke_callables.py` (liste de noms exportés), `unified_pipeline.py` `_inject_shield_phase` (injection de phase, appelée à `:378-390`), `api/main.py:100,102` (montage des deux routeurs), `api/proposal_endpoints.py` `run_custom_workflow` (construction du contexte REST).
+- **Amont (assemblage)** : `registry_setup.py` `setup_registry` (déclaration du service), `registry_setup.py` (import de `_invoke_ai_shield`), `invoke_callables.py` (liste de noms exportés), `unified_pipeline.py` `_inject_shield_phase` (injection de phase, appelée à `:378-390`), `api/main.py` (montage des deux routeurs), `api/proposal_endpoints.py` `run_custom_workflow` (construction du contexte REST).
 - **Aval écrit** : `state.ai_shield_results` (`core/shared_state.py`), alimenté par `invoke_callables.py` `_invoke_ai_shield` sous garde `hasattr` (`:10439`), plus une entrée de trace `phase="shield"` / `agent="AIShield"` (`:10441-10449`).
 - **Aval lu** : **un lecteur de production depuis #2095** — `unified_pipeline._shield_verdict` (`unified_pipeline.py`), en **lecture seule** (il n'ajoute jamais : un workflow peut invoquer une phase bouclier deux fois, `input_validation` puis `output_filtering`, et un lecteur qui écrirait doublerait la liste à chaque appel). Il rend la **dernière** entrée et expose le verdict sous la clé `shield_verdict` du résultat de pipeline (`:462`). Hors production, les lectures restent `tests/unit/api/test_shield_endpoints.py` `TestAIShieldInvoke.test_invoke_writes_state` et la liste de champs tolérés de `tests/unit/argumentation_analysis/evaluation/test_sanitize_coverage_guard_1702.py` `test_every_written_top_level_field_is_exercised`. Le champ est sérialisé dans les dumps d'état — **9 fichiers `analysis_kb/state_dumps/state_full_*.json` le portent, les 9 avec la valeur `[]`** : jamais alimenté dans ces runs.
 
@@ -101,7 +101,7 @@ Contrat vs chemin réel : **aucun test de bout en bout d'une voie d'activation**
 - **Parent** : `argumentation_analysis/services/` — son README (`services/README.md`, **324 lignes**) ne contient **aucune** occurrence mot-entier de `ai_shield` ni de « AI Shield » (seul `grep -i shield` remonte 1 hit, le badge `img.shields.io` de la ligne 286 — faux positif).
 - **README du paquet** : **créé avec ce fichier** ; avant lui, seul `layers/README.md` (99 lignes) existait, et il ne couvrait que les couches.
 - **Frères directs** (mêmes couches de service) : `jtms/` + `jtms_service.py`, `mcp_server/`, `web_api/`, `fetch_service.py`, `cache_service.py`, `local_llm_service.py`, `semantic_index_service.py`, `speech_transcription_service.py`.
-- **Consommateur dans un autre paquet** : `core/utils/llm_completion_guard.py` est importé par `llm_validator.py:14` — le seul lien `core/utils` ↔ `ai_shield`. `core/reading_window.py` en est un second (`:13`).
+- **Consommateur dans un autre paquet** : `core/utils/llm_completion_guard.py` est importé par `llm_validator.py` — le seul lien `core/utils` ↔ `ai_shield`. `core/reading_window.py` en est un second (`:13`).
 - **Absent** de tout autre paquet de `services/` et de `interface_web/` (0 occurrence de `shield` utile dans `interface_web/`).
 
 ## Limites connues

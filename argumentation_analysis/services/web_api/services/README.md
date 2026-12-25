@@ -5,13 +5,13 @@
 Logique métier pure, sans couche HTTP : analyse argumentative complète,
 validation heuristique, détection de sophismes, analyse de frameworks Dung,
 opérations logiques. Survivante de l'archivage Flask de la couche HTTP
-(#217, 2026-03-24 — voir `../__init__.py:4-13`) : ce répertoire et
+(#217, 2026-03-24 — voir la note de `../__init__.py`) : ce répertoire et
 [../models/](../models/) sont les deux parties vivantes de `web_api`.
 
 Frontière : ce n'est **pas** la couche service de l'API FastAPI moderne —
-`api/endpoints.py:26` utilise son propre `DungAnalysisService`
+`api/endpoints.py` utilise son propre `DungAnalysisService`
 (`api/services.py`). Les consommateurs production sont le serveur MCP
-(`../../mcp_server/main.py:27-39`).
+(`../../mcp_server/main.py`).
 
 ## Composants publics
 
@@ -22,7 +22,7 @@ Frontière : ce n'est **pas** la couche service de l'API FastAPI moderne —
 | `FallacyService` | `fallacy_service.py` | détection 3 niveaux : `detect_fallacies` (:316) via analyseur contextuel (:392), analyseur enrichi (:432), motifs regex (:480) ; `get_fallacy_types` (:704), `get_categories` (:724), `is_healthy` (:307) |
 | `FrameworkService` | `framework_service.py` | `analyze_dung_framework(arguments, attacks)` (:36) via `TweetyBridge.get_instance()` (:27) → `af_handler` (:61-63, sémantique preferred) ; `is_healthy` (:77-88, contrat #1864) |
 | `LogicService` | `logic_service.py` | Kernel SK + LLM injecté (:57-59), QueryExecutor (:67), belief_sets en mémoire (:69-71) ; `text_to_belief_set` (:89), `execute_query` (:165), `generate_queries` (:242), `interpret_results` (:312), `validate_argument_from_components` (:458) |
-| `Fallback*` (5 classes) | `fallback_services.py` | **résiduel** — zéro importeur (seule mention : commentaire `__init__.py:14`) |
+| `Fallback*` (5 classes) | `fallback_services.py` | **résiduel** — zéro importeur (seule mention : commentaire de `__init__.py`) |
 
 `__init__.py` déclare `__all__` (4 noms) mais n'importe rien — les
 consommateurs importent les modules directement.
@@ -30,8 +30,8 @@ consommateurs importent les modules directement.
 ## Points d'entrée valides
 
 Import direct des modules (le `__init__` n'exporte rien). Consommateur
-production principal : `../../mcp_server/main.py:27-39` importe les 5
-services ; conteneur `AppServices` (main.py:67-94), LLM par consommateur via
+production principal : `../../mcp_server/main.py` importe les 5
+services ; conteneur `AppServices` (main.py), LLM par consommateur via
 `create_llm_service` (:80-81, #1864), dict `is_healthy` à 6 clés
 (jvm + 5 services, :91-104).
 Outils MCP v1 exposant la surface : `analyze_text` (:254), `validate_argument`
@@ -45,9 +45,9 @@ Outils MCP v1 exposant la surface : `analyze_text` (:254), `validate_argument`
   `agents/` et `orchestration/` (via AnalysisService),
   `core/logic/tweety_bridge` (FrameworkService).
 - **Aval** : serveur MCP v1 (outils ci-dessus) ;
-  `tests/integration/workers/worker_logic_api.py:35` ;
+  `tests/integration/workers/worker_logic_api.py` ;
   `scripts/validation/test_web_api_direct.py` `test_direct_service_import` ;
-  `core/argumentation_analyzer.py:18` (cassé — cf. limites).
+  `core/argumentation_analyzer.py` (cassé — cf. limites).
 
 ## Statut d'intégration
 
@@ -106,4 +106,4 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
   currently disabled in some branches »).
 - Double surface Dung parallèle vivante : `FrameworkService` → TweetyBridge
   (MCP) vs `api/services.py DungAnalysisService` (FastAPI,
-  `api/endpoints.py:26`) — même capacité, deux câblages.
+  `api/endpoints.py`) — même capacité, deux câblages.

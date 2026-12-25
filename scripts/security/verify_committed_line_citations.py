@@ -126,7 +126,8 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # 2026-12-24 (item 188): 479; 485 -> 484 on 12-22 had left the ceiling at 485.
 # 2026-12-25 (item 287): 402 after the services README family, where a number
 # gives way to the definition that held the line when the citation was written.
-CENSUS_CEILING = 402
+# 362 once the numbers on import lines and module comments leave too.
+CENSUS_CEILING = 362
 
 
 class GuardError(RuntimeError):

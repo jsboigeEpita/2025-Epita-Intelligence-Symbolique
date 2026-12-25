@@ -43,10 +43,10 @@ fournit que la logique que ces consommateurs orchestrent.
 - **Amont (consommateurs prouvés)** : `orchestration/registry_setup.py`
   (services), `orchestration/invoke_callables.py` (invokers +
   `ExtendedBelief`), `plugins/atms_plugin.py` (4 `@kernel_function`),
-  `agents/sherlock_jtms_agent.py:17`
+  `agents/sherlock_jtms_agent.py`
   (`agents/watson_jtms/agent.py` et `agents/jtms_communication_hub.py`
   consommateurs retirés avec le bras mort, #2122 A4),
-  `agents/core/oracle/hypothesis_tracker.py:19` (ATMS),
+  `agents/core/oracle/hypothesis_tracker.py` (ATMS),
   `core/state_manager_plugin.py` et `core/phase_scoped_state.py`
   (`ExtendedBelief`), `orchestration/conversational_orchestrator.py` `_resolve_phase_conflicts`
   (`ConflictResolver`).
@@ -58,7 +58,7 @@ fournit que la logique que ces consommateurs orchestrent.
 | Famille | Statut | Preuve |
 |---|---|---|
 | `jtms_core` | **actif** | service `jtms_service` enregistré (`registry_setup.py` `setup_registry`) + invoker production `_invoke_jtms` (`invoke_callables.py`) |
-| `atms_core` | **actif** | `plugins/atms_plugin.py:31`, `registry_setup.py` `setup_registry`, `invoke_callables.py` `_invoke_atms`, `hypothesis_tracker.py:19` |
+| `atms_core` | **actif** | `plugins/atms_plugin.py`, `registry_setup.py` `setup_registry`, `invoke_callables.py` `_invoke_atms`, `hypothesis_tracker.py` |
 | `extended_belief` | **actif** | 6 importeurs production : sherlock, watson, hub, `state_manager_plugin.py`, `phase_scoped_state.py`, `invoke_callables.py` |
 | `conflict_resolution` | **actif** | appelant production unique `conversational_orchestrator.py` `_resolve_phase_conflicts` (mode conversationnel) |
 

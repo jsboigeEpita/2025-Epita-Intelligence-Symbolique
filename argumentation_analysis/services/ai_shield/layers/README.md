@@ -22,7 +22,7 @@ presets et la politique `fail_open` vivent dans le parent
 ## Points d'entrée valides
 
 Aucun point d'entrée exécutable propre. La voie d'entrée unique est l'import
-par le compositeur parent : `../presets.py:12-17` importe les trois couches et
+par le compositeur parent : `../presets.py` importe les trois couches et
 `load_preset` (`presets.py`) les assemble :
 
 | Preset | Couches | Lignes |

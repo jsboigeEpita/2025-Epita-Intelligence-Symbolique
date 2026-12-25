@@ -32,10 +32,10 @@ Unique importateur production : `../main.py` (`_register_v2_tools`,
 main.py), appelé depuis `MCPService.__init__` (main.py).
 L'enregistrement est **fail-silent par design** : le `try` de `_register_v2_tools` (main.py) avale toute
 exception (« V2 tools not registered ») pour préserver les 10 outils v1.
-Lancement du serveur : script direct `../main.py:734-738` (affiche
+Lancement du serveur : script direct `../main.py`, bloc `__main__` (affiche
 « 23 outils ») ou Docker (`../Dockerfile:36` — chemin et env corrigés #2096).
 Aucun importateur production de `MCPService` dans le repo (seuls
-`__init__.py:3` et les tests).
+`../__init__.py` et les tests).
 
 ## Amont / aval
 
@@ -44,7 +44,7 @@ Aucun importateur production de `MCPService` dans le repo (seuls
   :66 ; `setup_registry` main.py `_ensure_registry` ; `CAPABILITY_STATE_WRITERS`
   conversation_tools.py `_execute_round`), `orchestration/conversational_executor.WorkflowTurnStrategy`
   (conversation_tools.py `_execute_round`), `CapabilityRegistry` via getter injecté,
-  SDK pip `mcp` 2.x (`main.py:23`, #1559).
+  SDK pip `mcp` 2.x (`main.py`, `from mcp.server import MCPServer`, #1559).
 - **Aval (consommateurs)** : `mcp_server/main.py` seul en production. Tests :
   `tests/unit/services/test_mcp_server_v2/` (7 fichiers, 60 tests),
   `tests/unit/argumentation_analysis/services/test_mcp_server.py` (70 tests,
@@ -102,7 +102,7 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
   racine inexistant depuis la migration #34) sous l'env conda `projet-is-v2`
   périmée — l'image Docker ne peut pas démarrer le serveur.~~ **Corrigé
   (#2096)** : chemin `argumentation_analysis/services/mcp_server/main.py`,
-  env `projet-is` (environment.yml:1).
+  env `projet-is` (environment.yml).
 - La docstring de `generate_counter_argument` (specialized_tools.py)
   liste des types de contre-argument qui ne correspondent à aucune des deux
   énumérations réelles (`agents/core/counter_argument/definitions.py` `CounterArgumentType`, `RhetoricalStrategy`).
