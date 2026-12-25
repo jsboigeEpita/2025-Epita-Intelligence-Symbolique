@@ -781,6 +781,9 @@ class PLHandler:
         ``SimplePlReasoner`` (model enumeration, 2^n, OOM-prone, kept only as the
         no-PySAT fallback). The normalized formulas use Tweety double-form
         (``&&``/``||``) which ``PlParser`` accepts.
+
+        Sat4j cannot read ``^^`` (#4168): Tweety raises ``ClassCastException``
+        on ``ExclusiveDisjunction``, and the backend reports unavailable.
         """
         SatReasoner = jpype.JClass("org.tweetyproject.logics.pl.reasoner.SatReasoner")
         PlBeliefSet = jpype.JClass("org.tweetyproject.logics.pl.syntax.PlBeliefSet")

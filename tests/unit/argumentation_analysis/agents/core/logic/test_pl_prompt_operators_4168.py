@@ -15,6 +15,7 @@ without support turns it red: the test that says which operators have a
 truth table fails, naming it.
 """
 
+import itertools
 import re
 from typing import Dict, List, Set
 from unittest.mock import MagicMock, patch
@@ -109,8 +110,8 @@ BINARY_TRUTH_TABLES: Dict[str, object] = {
     "=>": lambda a, b: (not a) or b,
     "<=>": lambda a, b: a == b,
     # #4168: measured on the pinned 1.31 parser — the truth table of
-    # "a ^^ b" is (T,T)(T,F)(F,T)(F,F) = F T T F, i.e. EXACTLY ONE holds,
-    # not the parity of an odd count.
+    # "a ^^ b" is (T,T)(T,F)(F,T)(F,F) = F T T F. Longer chains are a
+    # parity, witnessed against Tweety in the chain test below.
     "^^": lambda a, b: a != b,
 }
 
@@ -263,6 +264,23 @@ class TestEveryOperatorReachesTheSolver:
                 self._both_solvers(
                     operator, kb, f"a {operator} b", expected_of(first, second)
                 )
+
+    @pytest.mark.parametrize("atoms", ["a b c", "a b c d"])
+    def test_a_chain_reads_as_tweety_reads_it(self, atoms):
+        """The wired path gives Tweety's verdict on every assignment of a chain.
+
+        Two operands cannot tell "exactly one" from a parity; three can. The
+        expected value is Tweety's answer, not a table written here.
+        """
+        names = atoms.split()
+        chain = " ^^ ".join(names)
+        verdicts = set()
+        for values in itertools.product((True, False), repeat=len(names)):
+            kb = "\n".join(n if v else f"! {n}" for n, v in zip(names, values))
+            tweety = self.handler.pl_query_tweety(kb, chain)
+            assert self.handler.pl_query(kb, chain) is tweety, (chain, values)
+            verdicts.add(tweety)
+        assert verdicts == {True, False}, "the witness must be able to differ"
 
     @pytest.mark.parametrize("operator", sorted(REQUIRED_OPERATORS))
     def test_the_formula_is_accepted_by_the_parser(self, operator):

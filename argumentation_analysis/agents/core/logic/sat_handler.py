@@ -206,20 +206,14 @@ class SATHandler:
             return left
 
         def parse_xor():
-            # #4168: the grammar's exclusive disjunction. Tweety's
-            # ``ExclusiveDisjunction`` is true iff EXACTLY ONE of its operands
-            # holds — measured on the pinned 1.31 parser: the truth table of
-            # "a ^^ b" is (T,T)(T,F)(F,T)(F,F) = F T T F. A parity reading
-            # ("a ^^ b ^^ c") would disagree with the solver, so the
-            # encoding below is the exactly-one one.
+            # #4168: the grammar's exclusive disjunction, folded pairwise as
+            # Tweety 1.31 reads it: a chain is a parity, so "a ^^ b ^^ c"
+            # holds when all three do.
             left = parse_or()
-            operands = [left]
             while pos[0] < len(tokens) and tokens[pos[0]] == "^^":
                 pos[0] += 1
-                operands.append(parse_or())
-            if len(operands) == 1:
-                return left
-            return self._encode_exactly_one(operands, clauses)
+                left = self._encode_xor(left, parse_or(), clauses)
+            return left
 
         def parse_or():
             left = parse_and()
@@ -307,34 +301,17 @@ class SATHandler:
         value = core[0] == "+"
         return (not value) if negated else value
 
-    def _encode_exactly_one(self, operands: List[int], clauses: List[List[int]]) -> int:
-        """The literal for "exactly one of ``operands`` holds" (the ``^^``).
-
-        #4168: Tweety's ``ExclusiveDisjunction`` is true iff EXACTLY ONE of
-        its operands holds — the truth table measured on the pinned 1.31
-        parser is (T,T)(T,F)(F,T)(F,F) = F T T F, not the parity of an odd
-        count. The encoding below is that reading:
-
-        * ``aux -> at least one`` holds;
-        * ``aux -> at most one`` holds (no pair of operands together);
-        * ``exactly one -> aux`` holds.
-        """
+    def _encode_xor(self, left: int, right: int, clauses: List[List[int]]) -> int:
+        """The literal for ``left ^^ right`` (#4168): exactly one of the two."""
         aux = self._new_aux_var()
-        count = len(operands)
-        # aux -> at least one operand holds
-        clauses.append([-aux] + list(operands))
-        # aux -> at most one operand holds
-        for i in range(count):
-            for j in range(i + 1, count):
-                clauses.append([-aux, -operands[i], -operands[j]])
-        # exactly one -> aux: one operand true, every other one false
-        for i in range(count):
-            clause = [-operands[i]]
-            for j in range(count):
-                if j != i:
-                    clause.append(operands[j])
-            clause.append(aux)
-            clauses.append(clause)
+        clauses.extend(
+            [
+                [-aux, left, right],
+                [-aux, -left, -right],
+                [aux, -left, right],
+                [aux, left, -right],
+            ]
+        )
         return aux
 
     # ── SAT solving ──────────────────────────────────────────────────
