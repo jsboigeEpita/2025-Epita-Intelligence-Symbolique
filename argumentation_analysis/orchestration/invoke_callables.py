@@ -1605,6 +1605,38 @@ def _parse_counter_array(raw: str) -> List[Dict[str, Any]]:
     return []
 
 
+# #4176 — a fallacy target opens with the passage of the document, then our
+# reading of it. The two openings are also how a stored counter is recognised
+# as a reply to a fallacy (``lens_convergence``).
+FALLACY_PASSAGE_OPENING = "passage: «"
+FALLACY_READING_OPENING = "our reading of it ["
+FALLACY_TARGET_OPENINGS = (FALLACY_PASSAGE_OPENING, FALLACY_READING_OPENING)
+
+_PASSAGE_REPLY_INSTRUCTION = (
+    "Each item is a passage of the document, followed by the analyst's own "
+    "reading of it. The counter-argument answers what the PASSAGE asserts; it "
+    "never argues for or against the analyst's reading or its label."
+)
+
+# The identifiers of the descent that the fallacy writer appends to a
+# justification: not part of the reading.
+_FALLACY_TRACE_SUFFIX_RE = re.compile(r"(?:\s*\[(?:taxonomy|trace):[^\]]*\])+\s*$")
+
+
+def _fallacy_reading_target(passage: str, fallacy_type: str, justification: str) -> str:
+    """#4176 — what the generator is offered for one fallacy.
+
+    The justification travels whole: cut at 100 characters and sent without the
+    passage, it left the model nothing but our label to answer. ``passage`` is
+    empty when no unit text is known for the finding; the reading then travels
+    alone.
+    """
+    reading = f"{FALLACY_READING_OPENING}{fallacy_type}]: {justification}"
+    if not passage:
+        return reading
+    return f"{FALLACY_PASSAGE_OPENING}{passage}»\n{reading}"
+
+
 async def _generate_counters_for_targets(
     client: Any,
     model_id: str,
@@ -1613,6 +1645,7 @@ async def _generate_counters_for_targets(
     k_per_target: int = 1,
     target_ids: Optional[List[Optional[str]]] = None,
     context_note: str = "",
+    passage_count: int = 0,
 ) -> List[Dict[str, Any]]:
     """Generate ``k_per_target`` counter-arguments per target via the LLM.
 
@@ -1642,6 +1675,11 @@ async def _generate_counters_for_targets(
     appended to the system prompt AFTER the base contract, same convention as
     nl_to_logic (one producer of the wording; empty note = the previous
     prompt byte for byte).
+
+    #4176 — the first ``passage_count`` targets are fallacy readings
+    (:func:`_fallacy_reading_target`). They are batched apart, under the
+    instruction to answer the passage and not the reading; the other batches
+    keep the prompt they had.
     """
     counters: List[Dict[str, Any]] = []
     det_params = _get_determinism_params()
@@ -1689,17 +1727,27 @@ async def _generate_counters_for_targets(
         '"attacked_component": "premise|inference|conclusion", '
         '"reasoning": "why this works"}, ...]\n' + DECISIVE_CRITERION
     )
+    passage_prompt = f"{system_prompt}\n\n{_PASSAGE_REPLY_INSTRUCTION}"
     # #3377 — the historian's situation rides on the SYSTEM prompt, after the
     # counter contract: same convention as nl_to_logic (one producer of the
     # wording; empty note = the previous prompt byte for byte).
     if context_note:
         system_prompt = f"{system_prompt}\n\n{context_note}"
+        passage_prompt = f"{passage_prompt}\n\n{context_note}"
     ids: List[Optional[str]] = (
         list(target_ids) if target_ids is not None else [None] * len(targets)
     )
-    for start in range(0, len(targets), batch_size):
-        batch = targets[start : start + batch_size]
-        batch_ids = ids[start : start + batch_size]
+    batches = [
+        (start, min(start + batch_size, end), prompt)
+        for first, end, prompt in (
+            (0, passage_count, passage_prompt),
+            (passage_count, len(targets), system_prompt),
+        )
+        for start in range(first, end, batch_size)
+    ]
+    for start, stop, batch_prompt in batches:
+        batch = targets[start:stop]
+        batch_ids = ids[start:stop]
         # #2968: the key is the offered id when there is one, unique per batch
         # (a positional key would rebuild the very defect this fixes).
         keys: List[str] = []
@@ -1716,7 +1764,7 @@ async def _generate_counters_for_targets(
                 client,
                 model=model_id,
                 messages=[
-                    {"role": "system", "content": system_prompt},
+                    {"role": "system", "content": batch_prompt},
                     {"role": "user", "content": targets_text},
                 ],
                 **det_params,
@@ -1731,7 +1779,7 @@ async def _generate_counters_for_targets(
             # the k floor instead of the one-per-target floor.
             if parsed and len(parsed) < expected:
                 logger.info(
-                    f"Counter-argument batch [{start}:{start + batch_size}] "
+                    f"Counter-argument batch [{start}:{stop}] "
                     f"thin ({len(parsed)}/{expected} with k={k}), retrying"
                 )
                 try:
@@ -1739,7 +1787,7 @@ async def _generate_counters_for_targets(
                         client,
                         model=model_id,
                         messages=[
-                            {"role": "system", "content": system_prompt},
+                            {"role": "system", "content": batch_prompt},
                             {"role": "user", "content": targets_text},
                         ],
                         **det_params,
@@ -1758,9 +1806,7 @@ async def _generate_counters_for_targets(
         except LLMCacheMiss:
             raise
         except Exception as e:
-            logger.warning(
-                f"Counter-argument batch [{start}:{start + batch_size}] failed: {e}"
-            )
+            logger.warning(f"Counter-argument batch [{start}:{stop}] failed: {e}")
     return counters
 
 
@@ -2162,6 +2208,33 @@ async def _run_quality_sweep_from_state(state: Any) -> Dict[str, int]:
     return result
 
 
+async def _annotate_document_replies(
+    context: Dict[str, Any], counters: List[Any], unit_texts: Dict[str, str]
+) -> Dict[str, int]:
+    """#4176 — ask whether the document replies to the best objections.
+
+    Off unless the run was set to it (``document_reply_armed``, resolved once
+    at pipeline setup). The verdicts are stamped on the counters themselves.
+    """
+    from argumentation_analysis.agents.core.counter_argument.document_reply import (
+        DOCUMENT_REPLY_ON,
+        annotate_document_replies,
+    )
+
+    state = context.get("_state_object")
+    if not counters or getattr(state, "document_reply_armed", "") != DOCUMENT_REPLY_ON:
+        return {}
+    call, reason = _build_persona_callable("document_reply")
+    if call is None:
+        logger.info("DocumentReply: %s, no verdict.", reason)
+        return {}
+    counts = await annotate_document_replies(
+        counters, unit_texts, str(getattr(state, "raw_text", "") or ""), call
+    )
+    logger.info("DocumentReply: %s", counts)
+    return counts
+
+
 async def _invoke_counter_argument(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -2211,6 +2284,8 @@ async def _invoke_counter_argument(
     # targets` would raise NameError on every other path). 0 = never ran.
     _ca_fallback_k = 0
     _ca_fallback_n = 0
+    # #4176 — the passage behind each unit id, read by the document-reply step.
+    unit_texts: Dict[str, str] = {}
     try:
         client, model_id = _get_openai_client()
         if client:
@@ -2233,12 +2308,9 @@ async def _invoke_counter_argument(
             # both phases see the same units); the positional arg_{i+1} key
             # the old sweep minted is replaced by the unit's own id.
             _ca_state = context.get("_state_object")
+            _ca_population = merged_population_units(_ca_state, fallback_args=arguments)
             # #4081 — same seam, same budget of 10.
-            _ca_selection = budgeted_selection(
-                _ca_state,
-                merged_population_units(_ca_state, fallback_args=arguments),
-                10,
-            )
+            _ca_selection = budgeted_selection(_ca_state, _ca_population, 10)
             if _ca_state is not None and hasattr(_ca_state, "record_analysis_coverage"):
                 _ca_state.record_analysis_coverage(
                     "counter",
@@ -2269,23 +2341,60 @@ async def _invoke_counter_argument(
             # selection carries, and _generate_counters_for_targets batches
             # the LLM calls so coverage stays reliable on dense corpora.
             # Fallacy-first priority kept (#2896): fallacious targets lead.
+            # #4176 — a fallacy target is the passage of its unit, then our
+            # reading with the whole justification.
+            unit_texts = {u.unit_id: u.text for u in _ca_population}
+            if _ca_state is not None:
+                for u in anchored_units_for_named_moves(_ca_state, _ca_population):
+                    unit_texts.setdefault(u.unit_id, u.text)
+            stored_fallacies = getattr(_ca_state, "identified_fallacies", None)
+            # The phase index is the persisted join to the fallacy producer.
+            records_by_rank: Dict[int, List[Tuple[str, Dict[str, Any]]]] = {}
+            if isinstance(stored_fallacies, dict):
+                for key, value in stored_fallacies.items():
+                    if isinstance(value, dict) and isinstance(
+                        value.get("phase_index"), int
+                    ):
+                        records_by_rank.setdefault(value["phase_index"], []).append(
+                            (str(key), value)
+                        )
+
             targets = []
             target_ids: List[Optional[str]] = []
-            fallacy_target_indexes: Dict[str, List[int]] = {}
+            # offered text -> the stored id of each finding offered with it
+            fallacy_ids_by_target: Dict[str, List[Optional[str]]] = {}
             for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
-                    targets.append(
-                        f"[FALLACY: {f.get('type', f.get('fallacy_type', ''))}] "
-                        f"{f.get('explanation', '')[:100]}"
-                    )
-                    fallacy_target_indexes.setdefault(targets[-1], []).append(
-                        phase_index
-                    )
+                    fallacy_type = f.get("type", f.get("fallacy_type", "unknown"))
+                    found = [
+                        entry
+                        for entry in records_by_rank.get(phase_index, [])
+                        if entry[1].get("type") == fallacy_type
+                    ]
+                    fallacy_id, record = found[0] if len(found) == 1 else (None, {})
                     # #2968: the fallacy payload carries the arg_N it attacks
                     # (#1633: an identifier HERE, free text in the counter
-                    # payload) — the counter answers that same unit.
-                    fallacy_target = str(f.get("target_argument", "") or "")
-                    target_ids.append(fallacy_target or None)
+                    # payload) — the counter answers that same unit. The stored
+                    # record's resolved id comes first.
+                    unit_id = str(
+                        record.get("target_argument_id")
+                        or f.get("target_argument")
+                        or ""
+                    )
+                    justification = _FALLACY_TRACE_SUFFIX_RE.sub(
+                        "",
+                        str(record.get("justification") or f.get("explanation") or ""),
+                    )
+                    targets.append(
+                        _fallacy_reading_target(
+                            unit_texts.get(unit_id, ""),
+                            str(fallacy_type),
+                            justification,
+                        )
+                    )
+                    fallacy_ids_by_target.setdefault(targets[-1], []).append(fallacy_id)
+                    target_ids.append(unit_id or None)
+            fallacy_count = len(targets)
 
             # Sort the SELECTED units by quality score (weakest first)
             scored_args = []
@@ -2345,30 +2454,19 @@ async def _invoke_counter_argument(
                 targets,
                 target_ids=target_ids,
                 context_note=_ca_context_note,
+                passage_count=fallacy_count,
             )
-            # The phase index is the persisted join to the fallacy producer.
-            # Duplicate offered texts or phase indices are ambiguous, never
-            # choose the first candidate.
-            stored_fallacies = getattr(_ca_state, "identified_fallacies", {})
-            if isinstance(stored_fallacies, dict):
-                for counter in llm_counters:
-                    if not isinstance(counter, dict):
-                        continue
-                    indexes = fallacy_target_indexes.get(
-                        str(counter.get("target_text") or ""), []
-                    )
-                    if len(indexes) != 1:
-                        continue
-                    matches = [
-                        str(key)
-                        for key, value in stored_fallacies.items()
-                        if isinstance(value, dict)
-                        and value.get("phase_index") == indexes[0]
-                        and value.get("target_argument_id")
-                        == counter.get("target_unit_id")
-                    ]
-                    if len(matches) == 1:
-                        counter["source_fallacy_id"] = matches[0]
+            # The counter answers the finding whose offered text its key names.
+            # Two findings offered in the same words are ambiguous: no id,
+            # never the first candidate.
+            for counter in llm_counters:
+                if not isinstance(counter, dict):
+                    continue
+                behind = fallacy_ids_by_target.get(
+                    str(counter.get("target_text") or ""), []
+                )
+                if len(behind) == 1 and behind[0]:
+                    counter["source_fallacy_id"] = behind[0]
     except LLMCacheMiss:
         raise
     except Exception as e:
@@ -2379,11 +2477,16 @@ async def _invoke_counter_argument(
     if llm_counters:
         llm_counters = _evaluate_counter_arguments(llm_counters, input_text)
 
+    # #4176 step 2 — after the scores: the best objections are asked about.
+    reply_counts = await _annotate_document_replies(context, llm_counters, unit_texts)
+
     result = {
         "parsed_argument": parsed,
         "suggested_strategy": strategy,
         "quality_context": context.get("phase_quality_output"),
     }
+    if reply_counts:
+        result["document_replies"] = reply_counts
     if llm_counters:
         # Keep first as llm_counter_argument for backward compat
         result["llm_counter_argument"] = llm_counters[0] if llm_counters else None

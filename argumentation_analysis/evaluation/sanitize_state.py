@@ -255,7 +255,13 @@ _OPAQUE_FORMALISM_SPECIFIC = {
 # List-of-dicts fields: top-level field -> sub-keys whose values are
 # nominative text to drop (the rest of each item is preserved).
 _TEXT_STRIP_LISTS = {
-    "counter_arguments": {"counter_content", "generated_text", "original_argument"},
+    # #4176 — ``document_reply_quote`` is the document's own words.
+    "counter_arguments": {
+        "counter_content",
+        "generated_text",
+        "original_argument",
+        "document_reply_quote",
+    },
     # #3242 — ``source_quote`` is the verbatim source span the fact-extraction
     # writer attaches to each claim (``_write_fact_extraction_to_state``,
     # state_writers.py:1592, which appends straight onto ``state.extracts``,

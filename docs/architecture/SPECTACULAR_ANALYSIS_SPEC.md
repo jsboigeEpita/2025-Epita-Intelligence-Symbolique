@@ -186,7 +186,7 @@ This table maps each report section to the pipeline capability (snake_case) that
 | **A — Quality profile** | `argument_quality` | `argument_quality_scores` | `quality` | `quality_evaluator` |
 | **A — Quality virtues** | `quality_scoring` | `argument_quality_scores[*.scores_par_vertu]` | `quality` | `quality_evaluator` |
 | **B — Fallacy detection** | `hierarchical_fallacy_detection` | `identified_fallacies` | `hierarchical_fallacy` | `informal_handler` |
-| **B — Neural fallacy** | `neural_fallacy_detection` | `neural_fallacy_scores` | `neural_detect` | `fallacy_detection_service` |
+| **B — Neural fallacy** | `neural_fallacy_detection` | `neural_fallacy_scores` | — (not a phase of `spectacular`, #4040) | `fallacy_detection_service` |
 | **B — Fallacy taxonomy** | `fallacy_detection` | `identified_fallacies[*.family]` | `hierarchical_fallacy` | `informal_handler` |
 | **C — PL verdicts** | `propositional_logic` | `propositional_analysis_results` | `pl` | `propositional_logic_service` |
 | **C — FOL consistency** | `fol_reasoning` | `fol_analysis_results` | `fol` | `fol_reasoning_service` |

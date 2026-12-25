@@ -2664,7 +2664,9 @@ def _dominant_nature(rows: Sequence[Dict[str, Any]]) -> str:
 # ---------------------------------------------------------------------------
 
 META_FILENAME = "META.json"
-_NON_ROW_FILES = frozenset({META_FILENAME, "attempts-state.json"})
+# STABILITY.json is this script's own comparison report (#3543), written beside
+# the rows of a consensus: a directory once compared must still be readable.
+_NON_ROW_FILES = frozenset({META_FILENAME, "attempts-state.json", "STABILITY.json"})
 
 
 def _refuse_directory_comparator_mix(left: Path, right: Path) -> None:

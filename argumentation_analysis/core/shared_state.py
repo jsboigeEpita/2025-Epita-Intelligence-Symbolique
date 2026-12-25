@@ -1681,6 +1681,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4138 — the arm that runs that pass. Resolved once at pipeline setup
         # (``_resolve_read_first``); ``""`` is the control.
         self.read_first_armed: str = ""
+        # #4176 — whether this run asks if the document replies to its best
+        # objections, resolved at pipeline setup; ``""`` is the control.
+        self.document_reply_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -2218,6 +2221,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         target_unresolved_reason: Optional[str] = None,
         attacked_component: Optional[str] = None,
         source_fallacy_id: Optional[str] = None,
+        document_reply: Optional[Dict[str, Any]] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2262,6 +2266,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["attacked_component"] = attacked_component
         if source_fallacy_id:
             entry["source_fallacy_id"] = source_fallacy_id
+        # #4176 — ``document_reply`` and its ``document_reply_*`` keys, present
+        # only on the objections that were asked about.
+        if document_reply:
+            entry.update(document_reply)
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id
@@ -3616,6 +3624,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"read_first_armed": self.read_first_armed}
                         if self.read_first_armed
+                        else {}
+                    ),
+                    # #4176 — same rule: named only when the run was set to it.
+                    **(
+                        {"document_reply_armed": self.document_reply_armed}
+                        if self.document_reply_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.

@@ -260,6 +260,24 @@ def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
     return read_first_from_env()
 
 
+def _resolve_document_reply(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run asks if the text replies to its objections (#4176).
+
+    Same convention: ``context["document_reply"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.agents.core.counter_argument.document_reply import (
+        document_reply_from_env,
+        parse_document_reply_value,
+    )
+
+    if context:
+        raw = context.get("document_reply")
+        if raw is not None:
+            return parse_document_reply_value(str(raw))
+    return document_reply_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -740,6 +758,15 @@ async def run_unified_analysis(
     read_first = read_first_state_value(_resolve_read_first(context))
     if state is not None:
         state.read_first_armed = read_first
+
+    # #4176 — the reply to the best objections, same convention.
+    from argumentation_analysis.agents.core.counter_argument.document_reply import (
+        document_reply_state_value,
+    )
+
+    document_reply = document_reply_state_value(_resolve_document_reply(context))
+    if state is not None:
+        state.document_reply_armed = document_reply
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

@@ -11,7 +11,7 @@ from statistics import mean
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 Counts = Tuple[int, int]
-NON_ROW_FILES = frozenset({"META.json", "attempts-state.json"})
+NON_ROW_FILES = frozenset({"META.json", "attempts-state.json", "STABILITY.json"})
 
 
 def read_passes(

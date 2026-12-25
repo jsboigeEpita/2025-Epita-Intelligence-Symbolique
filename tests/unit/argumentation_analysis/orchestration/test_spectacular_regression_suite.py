@@ -316,7 +316,6 @@ class TestSpectacularWorkflowGolden:
         "semantic_indexing",
         "quality",
         "nl_to_logic",
-        "neural_detect",
         "hierarchical_fallacy",
         "pl",
         "fol",
@@ -396,8 +395,10 @@ class TestSpectacularWorkflowGolden:
         # renders which units rival families contest). 46 → 47.
         # #4138 adds read_first (the passages a reader must be warned about
         # first; off by default). 47 → 48.
+        # #4040 removes neural_detect: its output reached the state but no
+        # line of the three acts. 48 → 47.
         wf = build_spectacular_workflow()
-        assert len(wf.phases) == 48
+        assert len(wf.phases) == 47
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -457,8 +458,8 @@ class TestSpectacularWorkflowGolden:
         wf = build_spectacular_workflow()
         levels = wf.get_execution_order()
         # L1 = the extract fan-out phases that read NO merged population:
-        # text_to_kb (#506, the heuristic whole-text PRODUCER), neural_detect
-        # and dl_reasoning (W1 #1169). #2890 moved quality /
+        # text_to_kb (#506, the heuristic whole-text PRODUCER) and
+        # dl_reasoning (W1 #1169). #2890 moved quality /
         # hierarchical_fallacy / nl_to_logic one level later — they select
         # from the population text_to_kb writes, and the executor applies
         # state writers only after the level.
@@ -474,7 +475,6 @@ class TestSpectacularWorkflowGolden:
         # #4138: `read_first` joins them — it reads the raw document.
         assert set(levels[1]) == {
             "read_first",
-            "neural_detect",
             "text_to_kb",
             "dl_reasoning",
             "historian",
@@ -702,10 +702,12 @@ class TestSpectacularWorkflowGolden:
         assert len(state.nl_to_logic_translations) >= 1
 
     @pytest.mark.asyncio
-    async def test_state_populated_neural_fallacy(self):
+    async def test_no_neural_fallacy_phase_on_spectacular(self):
+        """#4040: the mocked neural writer is still registered — the workflow
+        asks for no neural phase, so it never runs."""
         wf = build_spectacular_workflow()
         _, state = await _execute_workflow(wf)
-        assert len(state.neural_fallacy_scores) >= 1
+        assert state.neural_fallacy_scores == []
 
     @pytest.mark.asyncio
     async def test_state_field_coverage_minimum_15(self):
@@ -878,8 +880,9 @@ class TestWorkflowCatalogGolden:
         # #2928: +1 dung_arbitration (the statement on contested detections).
         # 46 → 47.
         # #4138 adds read_first (the passages a reader must be warned about
-        # first; off by default). 47 → 48.
-        assert len(catalog["spectacular"].phases) == 48
+        # first; off by default). 47 → 48. #4040 removes neural_detect.
+        # 48 → 47.
+        assert len(catalog["spectacular"].phases) == 47
 
     def test_catalog_includes_sherlock_modern(self):
         catalog = get_workflow_catalog()
