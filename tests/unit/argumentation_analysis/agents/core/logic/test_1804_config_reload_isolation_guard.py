@@ -21,9 +21,10 @@ Sans le correctif (reload encore présent dans le pollueur) : rc=1, 6 failed.
 Avec le correctif : rc=0.
 """
 
-import subprocess
 import sys
 from pathlib import Path
+
+from tests.nested_pytest import run_bounded
 
 REPO_ROOT = Path(__file__).resolve().parents[6]
 
@@ -41,7 +42,7 @@ def test_pair_fol_config_then_invoke_modal_green():
     for path in (POLLUTER, VICTIM):
         assert path.exists(), f"pair member missing: {path}"
 
-    result = subprocess.run(
+    result = run_bounded(  # type: ignore[no-untyped-call]
         [
             sys.executable,
             "-m",
@@ -54,10 +55,7 @@ def test_pair_fol_config_then_invoke_modal_green():
             "--no-header",
             "--tb=no",
         ],
-        capture_output=True,
-        text=True,
-        timeout=300,
-        cwd=str(REPO_ROOT),
+        bound=300,
     )
     tail = (result.stdout + result.stderr)[-600:]
     assert result.returncode == 0, (

@@ -135,6 +135,7 @@ def test_self_attack_preserved() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.tweety
 def test_verify_aif_to_dung_nixon_returns_python_report() -> None:
     """``verify_aif_to_dung`` must run the pure-Python backend and
     expose its report. The Tweety slot is either populated (and agrees)
