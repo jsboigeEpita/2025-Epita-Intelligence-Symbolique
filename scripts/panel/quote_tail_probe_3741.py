@@ -12,7 +12,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
 _T = TypeVar("_T")
 
-from scripts.panel import _common
+from scripts.panel import _common, replay_quote_tail_3741 as replay
 from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_run
 
 
@@ -73,13 +73,18 @@ def fingerprint_unit(
     if not isinstance(key, str) or not key or not inputs or not requests:
         raise SelectionError("empty comparison inputs or captured requests")
     try:
+
         def digest(value: Any) -> str:
             encoded = json.dumps(
                 value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
             ).encode("utf-8")
             return hashlib.sha256(encoded).hexdigest()
 
-        return {"key": key, "inputs_sha": digest(inputs), "prompt_sha": digest(requests)}
+        return {
+            "key": key,
+            "inputs_sha": digest(inputs),
+            "prompt_sha": digest(requests),
+        }
     except (TypeError, ValueError) as exc:
         raise SelectionError("comparison inputs or requests are not JSON") from exc
 
@@ -162,6 +167,53 @@ def build_plan(
         "max_calls": max_calls,
         "request_bound": bound,
     }
+
+
+async def scripted_plan(
+    arm_a: Any,
+    arm_b: Any,
+    population: List[Dict[str, Any]],
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Dict[str, int]:
+    """Compare real walk prompts under scripted replies, with no model calls.
+
+    This is an in-process building block, not revision isolation or a complete
+    request capture: the replay records user-message text, not settings, tools,
+    or other roles. A caller must isolate revision imports before using it.
+    """
+    records: List[List[Dict[str, Any]]] = [[], []]
+    for unit in population:
+        try:
+            key = unit["key"]
+            inputs = {
+                name: unit[name] for name in ("text", "statements", "frame", "author")
+            }
+            text = inputs["text"]
+            if not isinstance(text, str) or not text:
+                raise SelectionError("invalid unit text")
+            for index, cls in enumerate((arm_a, arm_b)):
+                requests: List[Dict[str, Any]] = []
+                for path, options in replay.paths_for(text).items():
+                    with replay._quiet_plugin():
+                        prompts, error = await replay.walk(
+                            cls,
+                            text,
+                            inputs["statements"],
+                            inputs["frame"],
+                            inputs["author"],
+                            **options,
+                        )
+                    if error or not prompts:
+                        raise SelectionError(
+                            "scripted walk failed or captured no prompts"
+                        )
+                    requests.append({"path": path, "user_prompts": prompts})
+                records[index].append(fingerprint_unit(key, inputs, requests))
+        except (KeyError, TypeError) as exc:
+            raise SelectionError("malformed scripted population") from exc
+    return build_plan(records[0], records[1], draws, max_calls_per_walk, max_calls)
 
 
 def select_units(

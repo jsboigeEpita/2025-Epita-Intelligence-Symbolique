@@ -18,6 +18,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     require_recorded_units,
     resolve_selected_inputs,
     select_units,
+    scripted_plan,
     select_panel_inputs,
     watched_spec,
 )
@@ -100,6 +101,49 @@ async def test_budgeted_transport_guards_both_methods_and_shared_total():
     with pytest.raises(SelectionError, match="exhausted"):
         await limited.get_chat_message_contents("five")
     assert calls == ["one", "two", "four"]
+
+
+async def test_scripted_plan_checks_actual_walk_and_refuses_identical_arms():
+    from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+        FallacyWorkflowPlugin,
+    )
+
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    with pytest.raises(SelectionError, match="same asks"):
+        await scripted_plan(
+            FallacyWorkflowPlugin, FallacyWorkflowPlugin, population, 3, 4, 24
+        )
+
+
+async def test_scripted_plan_handles_differences_and_failed_walk(monkeypatch):
+    from scripts.panel import replay_quote_tail_3741 as replay
+
+    async def walk(cls, *args, **kwargs):
+        return ([cls], "") if cls else (None, "failure")
+
+    monkeypatch.setattr(replay, "walk", walk)
+    population = [
+        {
+            "key": "unit1",
+            "text": "synthetic",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    plan = await scripted_plan("a", "b", population, 3, 4, 24)
+    assert plan["request_bound"] == 24
+    assert "synthetic" not in repr(plan)
+    with pytest.raises(SelectionError, match="scripted walk failed"):
+        await scripted_plan("a", None, population, 3, 4, 24)
 
 
 def test_plan_reports_bounded_calls_and_refuses_identical_arms():
