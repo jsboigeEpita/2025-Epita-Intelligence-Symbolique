@@ -296,8 +296,18 @@ async def test_branch_supersession_only_cuts_the_same_occurrence():
         )
         plugin.descent_sequential = True
         service.plan = [
-            {"name": "confirm_fallacy", "node_pk": "111", "matches": True},
-            {"name": "confirm_fallacy", "node_pk": "11", "matches": True},
+            {
+                "name": "confirm_fallacy",
+                "node_pk": "111",
+                "matches": True,
+                "justification": "motif scripté",
+            },
+            {
+                "name": "confirm_fallacy",
+                "node_pk": "11",
+                "matches": True,
+                "justification": "motif scripté",
+            },
         ]
         payload = json.loads(await plugin.run_guided_analysis(_text()))
         assert "error" not in payload, payload

@@ -24,7 +24,10 @@ This module is the ONE producer of that record, and its ONE reader:
   * ``branch_refutations`` — the refutations that cite the document, one
     entry per distinct citation on a unit (``unit``, ``pass``, ``start_pk``,
     ``action``, ``reason``, ``document_statement``);
-  * ``author_disagreements`` — #3747, below.
+  * ``author_disagreements`` — #3747, below;
+  * ``confirmations_asked_again`` / ``confirmations_without_verdict`` —
+    #4099: the confirmations that stated no reason and were sent back once,
+    and the branches that left without a verdict, by unit and pass.
 
 **#3747 — the stated author.** The per-unit walks are told whose move the
 unit's extraction says it is, and keep the right to answer another author.
@@ -86,6 +89,8 @@ __all__ = [
     "AUTHOR_DISAGREEMENTS_KEY",
     "BRANCH_OUTCOMES_KEY",
     "BRANCH_REFUTATIONS_KEY",
+    "CONFIRMATIONS_ASKED_AGAIN_KEY",
+    "CONFIRMATIONS_WITHOUT_VERDICT_KEY",
     "PASS_PER_ARGUMENT",
     "PASS_WINNER_READING",
     "REFUTED_BY_DOCUMENT",
@@ -131,6 +136,10 @@ STATED_MOVE_AUTHOR_KEY = "stated_move_author"
 #: #3747 — the findings that answered another author than their unit's
 #: extraction states, counted by unit and pass.
 AUTHOR_DISAGREEMENTS_KEY = "author_disagreements"
+#: #4099 — confirmations sent back for their reason, and the branches that
+#: left without a verdict, counted by unit and pass.
+CONFIRMATIONS_ASKED_AGAIN_KEY = "confirmations_asked_again"
+CONFIRMATIONS_WITHOUT_VERDICT_KEY = "confirmations_without_verdict"
 
 _OutcomeCounts = Dict[str, Dict[str, Dict[str, int]]]
 _Refutations = List[Dict[str, str]]
@@ -139,6 +148,7 @@ _Refutations = List[Dict[str, str]]
 _PassCounts = Dict[str, Dict[str, int]]
 _UnmatchedCounts = _PassCounts
 _DisagreementCounts = _PassCounts
+_ConfirmationCounts = _PassCounts
 
 
 def _measured_count(count: Any) -> bool:
@@ -273,6 +283,8 @@ class WalkRecord:
         self._unmatched: _UnmatchedCounts = {}
         self._cited: Set[Tuple[str, str, str]] = set()
         self._disagreements: _DisagreementCounts = {}
+        self._asked_again: _ConfirmationCounts = {}
+        self._without_verdict: _ConfirmationCounts = {}
 
     @classmethod
     def from_mapping(cls, holder: Any) -> "WalkRecord":
@@ -337,7 +349,25 @@ class WalkRecord:
                 for pass_name, count in passes.items():
                     if isinstance(pass_name, str) and _measured_count(count):
                         record._disagreement_count(unit, pass_name, count)
+        for key, held in (
+            (CONFIRMATIONS_ASKED_AGAIN_KEY, record._asked_again),
+            (CONFIRMATIONS_WITHOUT_VERDICT_KEY, record._without_verdict),
+        ):
+            confirmations = holder.get(key)
+            if not isinstance(confirmations, Mapping):
+                continue
+            for unit, passes in confirmations.items():
+                if not isinstance(unit, str) or not isinstance(passes, Mapping):
+                    continue
+                for pass_name, count in passes.items():
+                    if isinstance(pass_name, str) and _measured_count(count):
+                        cls._add(held, unit, pass_name, count)
         return record
+
+    @staticmethod
+    def _add(held: _PassCounts, unit: str, pass_name: str, count: int) -> None:
+        per_pass = held.setdefault(unit, {})
+        per_pass[pass_name] = per_pass.get(pass_name, 0) + count
 
     def _count(self, unit: str, pass_name: str, action: str, count: int) -> None:
         per_pass = self._counts.setdefault(unit, {})
@@ -372,6 +402,13 @@ class WalkRecord:
             # counted apart, its text never kept.
             if outcome.get("citation_unmatched"):
                 self._unmatched_count(unit_id, pass_name, 1)
+            # #4099 — the second asks of this branch, and whether it left
+            # without a verdict.
+            asked: Any = outcome.get("confirmations_asked_again")
+            if _measured_count(asked):
+                self._add(self._asked_again, unit_id, pass_name, asked)
+            if outcome.get("confirmation_without_verdict"):
+                self._add(self._without_verdict, unit_id, pass_name, 1)
             if action == REFUTED_BY_DOCUMENT:
                 self._cite(
                     {
@@ -411,6 +448,13 @@ class WalkRecord:
         for unit, counted_passes in other.author_disagreements().items():
             for pass_name, count in counted_passes.items():
                 self._disagreement_count(unit, pass_name, count)
+        for held, arriving in (
+            (self._asked_again, other.confirmations_asked_again()),
+            (self._without_verdict, other.confirmations_without_verdict()),
+        ):
+            for unit, counted_passes in arriving.items():
+                for pass_name, count in counted_passes.items():
+                    self._add(held, unit, pass_name, count)
         for entry in other.refutations():
             self._cite(dict(entry))
         return arrived
@@ -435,6 +479,14 @@ class WalkRecord:
             for name, count in counted_passes.items():
                 if name != pass_name:
                     kept._disagreement_count(unit, name, count)
+        for held, kept_counts in (
+            (self._asked_again, kept._asked_again),
+            (self._without_verdict, kept._without_verdict),
+        ):
+            for unit, counted_passes in held.items():
+                for name, count in counted_passes.items():
+                    if name != pass_name:
+                        self._add(kept_counts, unit, name, count)
         for entry in self._refutations:
             if entry["pass"] != pass_name:
                 kept._cite(dict(entry))
@@ -461,6 +513,16 @@ class WalkRecord:
         unit's extraction states, by unit and pass."""
         return {unit: dict(passes) for unit, passes in self._disagreements.items()}
 
+    def confirmations_asked_again(self) -> _ConfirmationCounts:
+        """#4099 — confirmations that stated no reason and were sent back, by
+        unit and pass."""
+        return {unit: dict(passes) for unit, passes in self._asked_again.items()}
+
+    def confirmations_without_verdict(self) -> _ConfirmationCounts:
+        """#4099 — branches such a confirmation left without a verdict, by
+        unit and pass."""
+        return {unit: dict(passes) for unit, passes in self._without_verdict.items()}
+
     def fields(self) -> Dict[str, Any]:
         """The keys to set on the entry — empty when nothing is held.
 
@@ -477,6 +539,12 @@ class WalkRecord:
             fields[UNMATCHED_CITATIONS_KEY] = self.unmatched_citations()
         if self._disagreements:
             fields[AUTHOR_DISAGREEMENTS_KEY] = self.author_disagreements()
+        if self._asked_again:
+            fields[CONFIRMATIONS_ASKED_AGAIN_KEY] = self.confirmations_asked_again()
+        if self._without_verdict:
+            fields[CONFIRMATIONS_WITHOUT_VERDICT_KEY] = (
+                self.confirmations_without_verdict()
+            )
         return fields
 
     def __bool__(self) -> bool:
@@ -497,6 +565,8 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
                              document_statement}],
             "unmatched_citations": {unit: {pass: n}},  # #3956, text not kept
             "author_disagreements": {unit: {pass: n}},  # #3747
+            "confirmations_asked_again": {unit: {pass: n}},  # #4099
+            "confirmations_without_verdict": {unit: {pass: n}},  # #4099
         }
 
     A state without the record counts nothing — which is « no branch
@@ -525,4 +595,6 @@ def walk_outcome_census(state: Any) -> Dict[str, Any]:
         "refutations": record.refutations(),
         "unmatched_citations": record.unmatched_citations(),
         "author_disagreements": record.author_disagreements(),
+        "confirmations_asked_again": record.confirmations_asked_again(),
+        "confirmations_without_verdict": record.confirmations_without_verdict(),
     }
