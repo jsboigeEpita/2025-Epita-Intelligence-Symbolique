@@ -124,7 +124,9 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # The census never grows past this number.
 # Item 188: architecture citations, 487 -> 485 lines.
 # 2026-12-24 (item 188): 479; 485 -> 484 on 12-22 had left the ceiling at 485.
-CENSUS_CEILING = 479
+# 2026-12-25 (item 287): 402 after the services README family, where a number
+# gives way to the definition that held the line when the citation was written.
+CENSUS_CEILING = 402
 
 
 class GuardError(RuntimeError):

@@ -55,14 +55,14 @@ serveur MCP v1 (`../../mcp_server/main.py:42-59,387`). L'API FastAPI
 |---|---|---|
 | Analyse / Sophismes / Validation / Logique (req + resp) | **actif** | consommés par les 4 services + MCP v1 (main.py:42-52) ; dans le gate CI (`tests/unit/services/web_api/`, `tests/unit/argumentation_analysis/services/`) |
 | `Argument` | **actif** | seul survivant framework côté production (outil MCP `build_framework`, main.py:387-404) |
-| `FrameworkRequest` / `FrameworkOptions` | **compatibilité** (test-only) | plus aucun consommateur production depuis #1864 — bypass documenté main.py:404-414 (`build_framework(FrameworkRequest)` était une « interface fantôme ») ; tests `test_web_api_models_and_services.py:252-322` |
+| `FrameworkRequest` / `FrameworkOptions` | **compatibilité** (test-only) | plus aucun consommateur production depuis #1864 — bypass documenté main.py:404-414 (`build_framework(FrameworkRequest)` était une « interface fantôme ») ; tests `test_web_api_models_and_services.py` `TestFrameworkRequestModel` |
 | `FrameworkResponse` | **résiduel** | importé jamais utilisé (main.py:57) |
 | `SuccessResponse` / `ErrorResponse` | **résiduel** | consommateurs uniquement archives (`framework_routes.py:13,43`) et tests |
 
 ## Artefacts et lecteurs
 
 Instances Pydantic → `result.model_dump()` dans les réponses d'outils MCP
-(main.py:256,292,353,501,543,585). Lecteurs : clients MCP, suites de tests.
+(main.py : `analyze_text`, `validate_argument`, `detect_fallacies`, `create_belief_set`, `execute_logic_query`, `generate_logic_queries`). Lecteurs : clients MCP, suites de tests.
 
 ## Tests représentatifs
 

@@ -31,7 +31,7 @@ archivée (`docs/archives/services_web_api_flask/app.py:34-37`) :
 Aucun. Seul importeur des chemins `web_api.routes.*` : l'app archivée
 elle-même (`docs/archives/services_web_api_flask/app.py:34-37`). Le script de
 lancement historique cible désormais `api.main:app`
-(`scripts/apps/webapp/launch_webapp_background.py:50-53`, #1853).
+(`scripts/apps/webapp/launch_webapp_background.py` `launch_backend_detached`, #1853).
 
 ## Amont / aval
 

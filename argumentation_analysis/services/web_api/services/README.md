@@ -46,25 +46,25 @@ Outils MCP v1 exposant la surface : `analyze_text` (:254), `validate_argument`
   `core/logic/tweety_bridge` (FrameworkService).
 - **Aval** : serveur MCP v1 (outils ci-dessus) ;
   `tests/integration/workers/worker_logic_api.py:35` ;
-  `scripts/validation/test_web_api_direct.py:107` ;
+  `scripts/validation/test_web_api_direct.py` `test_direct_service_import` ;
   `core/argumentation_analyzer.py:18` (cassé — cf. limites).
 
 ## Statut d'intégration
 
 | Famille | Statut | Preuve |
 |---|---|---|
-| `AnalysisService` | **actif** | monté dans `AppServices` (mcp main.py:83) + outil MCP `analyze_text` (:254) |
-| `ValidationService` | **actif** | monté (main.py:84) + outil `validate_argument` (:288) ; branche formelle désactivée en son sein |
-| `FallacyService` | **actif** | monté (main.py:85) + outil `detect_fallacies` (:349) |
-| `FrameworkService` | **actif** | monté (main.py:86) + outil `analyze_dung_framework` (:422) ; initialise le vrai TweetyBridge (framework_service.py) |
-| `LogicService` | **actif** | monté (main.py:82) + outils `execute_query` (:542) / `generate_queries` (:584) |
-| — sous-surface `text_to_belief_set`/`interpret_results` | **résiduel** | zéro appelant production (leur seule route, archivée `docs/archives/services_web_api_flask/routes/logic_routes.py:66` ; le MCP ne les expose pas) |
+| `AnalysisService` | **actif** | monté dans `AppServices` (mcp main.py `AppServices`) + outil MCP `analyze_text` (:254) |
+| `ValidationService` | **actif** | monté (main.py `AppServices`) + outil `validate_argument` (:288) ; branche formelle désactivée en son sein |
+| `FallacyService` | **actif** | monté (main.py `AppServices`) + outil `detect_fallacies` (:349) |
+| `FrameworkService` | **actif** | monté (main.py `AppServices`) + outil `analyze_dung_framework` (:422) ; initialise le vrai TweetyBridge (framework_service.py) |
+| `LogicService` | **actif** | monté (main.py `AppServices`) + outils `execute_query` (:542) / `generate_queries` (:584) |
+| — sous-surface `text_to_belief_set`/`interpret_results` | **résiduel** | zéro appelant production (leur seule route, archivée `docs/archives/services_web_api_flask/routes/logic_routes.py` `logic_text_to_belief_set` ; le MCP ne les expose pas) |
 | `fallback_services.py` | **résiduel** | zéro importeur repo-wide |
 
 ## Artefacts et lecteurs
 
 Instances Pydantic de [../models/](../models/) sérialisées (`model_dump()`)
-dans les réponses d'outils MCP (main.py:256,292,353,501,543,585). Seul état :
+dans les réponses d'outils MCP (main.py : `analyze_text`, `validate_argument`, `detect_fallacies`, `create_belief_set`, `execute_logic_query`, `generate_logic_queries`). Seul état :
 `LogicService.belief_sets` en mémoire (logic_service.py), perdu au
 restart. Lecteurs : clients MCP, suites de tests.
 
@@ -93,16 +93,16 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
 
 ## Limites connues
 
-- ~~`core/argumentation_analyzer.py:80` instancie `AnalysisService()` **sans**
-  le `llm_service` positionnel requis (`analysis_service.py:84`) → TypeError
+- ~~`core/argumentation_analyzer.py` `_init_components` instancie `AnalysisService()` **sans**
+  le `llm_service` positionnel requis (`analysis_service.py` `AnalysisService.__init__`) → TypeError
   avalée par le try/except (:84-88), `analysis_service=None` silencieux en
   mode dégradé.~~ **Corrigé (#2097)** : l'analyseur construit son service via
   `create_llm_service` (miroir #1864) ; les kwargs `enable_*` inexistants qui
   tuaient `_init_components` en amont sont mappés sur les modes réels.
 - Branche formelle de la validation désactivée : la condition
-  (`validation_service.py:84-92`) exige `request.logic_type`, champ que
+  (`validation_service.py` `validate_argument`) exige `request.logic_type`, champ que
   `ValidationRequest` ne définit plus — ne s'exécute jamais.
-- TODO vivant `fallacy_service.py:60` (« EnhancedContextualFallacyAnalyzer is
+- TODO vivant `fallacy_service.py` `_initialize_analyzers` (« EnhancedContextualFallacyAnalyzer is
   currently disabled in some branches »).
 - Double surface Dung parallèle vivante : `FrameworkService` → TweetyBridge
   (MCP) vs `api/services.py DungAnalysisService` (FastAPI,
