@@ -8,6 +8,7 @@ from scripts.panel import _common
 
 from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
+    build_plan,
     compare_arms,
     measure_justification,
     require_recorded_units,
@@ -32,6 +33,21 @@ def test_comparison_requires_paired_inputs_and_distinct_asks():
     ]:
         with pytest.raises(SelectionError, match=reason):
             compare_arms(left, right)
+
+
+def test_plan_reports_bounded_calls_and_refuses_identical_arms():
+    a = [{"key": "unit1", "inputs_sha": "input", "prompt_sha": "a"}]
+    b = [{**a[0], "prompt_sha": "b"}]
+    plan = build_plan(a, b, draws=3, max_calls_per_walk=4, max_calls=24)
+    assert plan["request_bound"] == 24
+    assert plan["units"] == 1
+    with pytest.raises(SelectionError, match="same asks"):
+        build_plan(a, a, 3, 4, 24)
+    with pytest.raises(SelectionError, match="exceeds"):
+        build_plan(a, b, 3, 4, 23)
+    for invalid in (0, -1, True, 1.5):
+        with pytest.raises(SelectionError, match="positive integers"):
+            build_plan(a, b, invalid, 4, 24)
 
 
 def test_justification_measurement_matches_record_screen_without_text():

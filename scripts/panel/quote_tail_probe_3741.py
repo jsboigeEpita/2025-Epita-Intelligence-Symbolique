@@ -57,6 +57,35 @@ def compare_arms(arm_a: List[Dict[str, Any]], arm_b: List[Dict[str, Any]]) -> No
         raise SelectionError("malformed comparison record") from exc
 
 
+def build_plan(
+    arm_a: List[Dict[str, Any]],
+    arm_b: List[Dict[str, Any]],
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Dict[str, int]:
+    """Validate paired asks and state a hard upper bound before any paid run.
+
+    ``max_calls_per_walk`` must be enforced by the transport, not merely used
+    in this arithmetic. The plan carries no source text or model responses.
+    """
+    compare_arms(arm_a, arm_b)
+    for value in (draws, max_calls_per_walk, max_calls):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise SelectionError("draws and call limits must be positive integers")
+    bound = 2 * len(arm_a) * draws * max_calls_per_walk
+    if bound > max_calls:
+        raise SelectionError("planned request bound exceeds the call limit")
+    return {
+        "units": len(arm_a),
+        "arms": 2,
+        "draws_per_arm": draws,
+        "max_calls_per_walk": max_calls_per_walk,
+        "max_calls": max_calls,
+        "request_bound": bound,
+    }
+
+
 def select_units(
     state: Dict[str, Any], watched_record: Optional[str] = None
 ) -> List[str]:
