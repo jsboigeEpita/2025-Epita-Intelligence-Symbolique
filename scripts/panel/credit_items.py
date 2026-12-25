@@ -57,6 +57,10 @@ from scripts.panel import _common as c  # noqa: E402
 from argumentation_analysis.agents.core.logic.bipolar_insight import (  # noqa: E402
     detect_multi_dependent_supports,
 )
+from argumentation_analysis.orchestration.delp_derivation import (  # noqa: E402
+    KIND_RULE,
+    read_delp_record,
+)
 from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
     _aspic_signals,
     _identified_units,
@@ -235,6 +239,30 @@ def _present(key: str) -> Callable[[Dict[str, Any]], str]:
     return read
 
 
+def _in_frames(leaf_of: str, leaf: str) -> Callable[[Dict[str, Any]], str]:
+    """Present when a recorded framework carries ``leaf`` under ``leaf_of``:
+    ``formalism_specific`` (the #1648 sidecar) or ``extensions`` (the native
+    reasoner leaves), the two channels the act's projectors read."""
+
+    def read(state: Dict[str, Any]) -> str:
+        for frame in (state.get("dung_frameworks") or {}).values():
+            holder = frame.get(leaf_of) if isinstance(frame, dict) else None
+            if isinstance(holder, dict) and holder.get(leaf):
+                return UNREAD
+        return ABSENT
+
+    return read
+
+
+def _delp_fol_coverage(state: Dict[str, Any]) -> str:
+    """Present when the recorded DeLP program holds a rule line (#3545): the
+    projector's own condition for handing the coverage line."""
+    rules = [
+        d for d in read_delp_record(state).derivations if d.kind == KIND_RULE
+    ]
+    return UNREAD if rules else ABSENT
+
+
 @dataclass(frozen=True)
 class Lens:
     name: str
@@ -270,10 +298,12 @@ class Lens:
 # - Dropped: the three stems of the render's absence tables (no producer
 #   prints them), « ranking » (it only ever names identifiers) and « maintien
 #   de la vérité » (no producer at all).
-# - Accepted gaps, rendered findings credited to no lens until one is given
-#   (a separate issue, opened when a judge credit names one):
-#   ``delp_fol_coverage``, ``aba_reasoning``, ``setaf_reasoning``,
-#   ``weighted_argumentation``, ``eaf_reasoning``, ``adf_reasoning``.
+#
+# #3883 — every collector an act writer runs is followed by a lens here, or is
+# listed with its reason in ``tests/unit/scripts/panel/test_credit_census_3883.py``.
+# « premier ordre » names ``fol`` too, so a credit quoting the DeLP coverage
+# line counts for both. The act writers also see ``local_llm``, which has no
+# lens: it is a tier of model, not a method.
 LENSES: Tuple[Lens, ...] = (
     Lens(
         "propositional",
@@ -358,6 +388,65 @@ LENSES: Tuple[Lens, ...] = (
         "S3",
         ("révision des croyances", "belief revision", "rétractation minimale"),
         _present("belief_revision_results"),
+    ),
+    # #3883 — the axis label, then the finding's own phrase.
+    Lens(
+        "aba",
+        "S2",
+        ("aba", "hypothèses et contraires", "relations de contrariété"),
+        _in_frames("formalism_specific", "contraries"),
+    ),
+    Lens(
+        "setaf",
+        "S2",
+        ("setaf", "attaques collectives"),
+        _in_frames("formalism_specific", "set_attacks"),
+    ),
+    Lens(
+        "weighted",
+        "S2",
+        ("cadre pondéré", "force pondérée"),
+        _in_frames("formalism_specific", "attack_weights"),
+    ),
+    Lens(
+        "eaf",
+        "S2",
+        ("croyances épistémiques",),
+        _in_frames("formalism_specific", "epistemic_beliefs"),
+    ),
+    Lens(
+        "adf",
+        "S2",
+        ("acceptation à trois valeurs", "acceptation conditionnelle"),
+        _in_frames("extensions", "adf_models"),
+    ),
+    Lens(
+        "delp_fol_coverage",
+        "S4",
+        ("couverture du premier ordre", "ligne de règle"),
+        _delp_fol_coverage,
+    ),
+    # The vote's origin label and the support band (``cited_units``); not
+    # « gouvernance », which is ordinary political prose.
+    Lens(
+        "governance",
+        "S3",
+        (
+            "vote de la délibération",
+            "scrutins",
+            "méthode de vote",
+            "méthodes de vote",
+        ),
+        _present("governance_decisions"),
+    ),
+    # The reading record's coverage label for the debate phase.
+    Lens("debate", "S3", ("débat contradictoire",), _present("debate_transcripts")),
+    # The claim markers by which a conclusion asserts the axis.
+    Lens(
+        "counter_arguments",
+        "S3",
+        ("contre-argument", "contre-argumentation"),
+        _present("counter_arguments"),
     ),
 )
 LENS_NAMES = tuple(lens.name for lens in LENSES)
