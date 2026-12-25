@@ -72,7 +72,8 @@ def chained_arrow_defect(tokens: List[str]) -> Optional[str]:
     Returns the defect to report, or None.
     """
     seen: List[set] = [set()]  # the arrows met at each open parenthesis level
-    for token in tokens:
+    # A parenthesis may be stuck to its neighbour ("((a"): read it on its own.
+    for token in re.findall(r"[()]|[^()\s]+", " ".join(tokens)):
         if token == "(":
             seen.append(set())
         elif token == ")" and len(seen) > 1:

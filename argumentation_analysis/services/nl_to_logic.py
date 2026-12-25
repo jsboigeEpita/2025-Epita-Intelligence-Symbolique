@@ -1201,9 +1201,10 @@ class NLToLogicTranslator:
 
             if len(variables) >= 2:
                 var_names = list(variables.keys())
-                # Implication chain: stem_a => stem_b => ... => stemN
+                # stem_a && (stem_a => stem_b) && ...: without the
+                # parentheses it is one chain of "=>" (#4173).
                 implications = [
-                    f"{var_names[i]} => {var_names[i+1]}"
+                    f"({var_names[i]} => {var_names[i+1]})"
                     for i in range(len(var_names) - 1)
                 ]
                 formula = " && ".join([var_names[0]] + implications)

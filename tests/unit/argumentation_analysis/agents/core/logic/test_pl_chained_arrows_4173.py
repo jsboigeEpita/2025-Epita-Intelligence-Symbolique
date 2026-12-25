@@ -51,6 +51,26 @@ class TestTheRetryReceivesTheDefect:
         assert valid is True, message
 
 
+#: Invented text: three sentences, so the no-LLM fallback writes two implications.
+HEURISTIC_TEXT = "The road is wet. It rained last night. The match is off."
+
+
+def _heuristic():
+    from argumentation_analysis.services.nl_to_logic import NLToLogicTranslator
+
+    translator = NLToLogicTranslator()
+    return translator, translator._translate_heuristic(HEURISTIC_TEXT, "propositional")
+
+
+def test_the_fallback_formula_is_not_a_chain():
+    """It was ``a && a => b && b => c``: one chain for the whole text."""
+    translator, result = _heuristic()
+
+    assert result.formula.count("=>") == 2
+    valid, message = translator._validate_pl_python(result.formula)
+    assert valid is True, message
+
+
 @pytest.mark.jpype
 @pytest.mark.tweety
 class TestBothSolversRefuseTheChain:
@@ -94,6 +114,12 @@ class TestBothSolversRefuseTheChain:
             assert self.handler.pl_query(kb, formula) is tweety, values
             verdicts.add(tweety)
         assert verdicts == {True, False}, "the witness must be able to differ"
+
+    def test_the_fallback_formula_entails_its_last_sentence(self):
+        _translator, result = _heuristic()
+        last = list(result.variables)[-1]
+
+        assert self.handler.pl_query_tweety(result.formula, last) is True
 
     async def test_the_translator_passes_the_defect_on(self):
         from argumentation_analysis.services.nl_to_logic import NLToLogicTranslator
