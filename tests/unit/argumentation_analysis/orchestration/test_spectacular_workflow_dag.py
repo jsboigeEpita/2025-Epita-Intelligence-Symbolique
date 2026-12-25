@@ -60,7 +60,8 @@ class TestSpectacularWorkflowDAG:
         # first; off by default). 47 → 48.
         # #4040 removes neural_detect: its output reached the state but no
         # line of the three acts. 48 → 47.
-        assert len(wf.phases) == 47
+        # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
+        assert len(wf.phases) == 46
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -93,7 +94,6 @@ class TestSpectacularWorkflowDAG:
             "probabilistic",
             "aspic_analysis",
             "setaf_reasoning",
-            "aba_reasoning",
             "delp_reasoning",
             "dl_reasoning",
             "dialogue_reasoning",

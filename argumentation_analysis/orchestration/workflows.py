@@ -1206,13 +1206,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=180,
         )
-        .add_phase(
-            "aba_reasoning",
-            capability="aba_reasoning",
-            depends_on=["dung_extensions"],
-            optional=True,
-            timeout_seconds=180,
-        )
+        # #4183 — no ABA phase here: its frames record no attack, and a theory
+        # built from the recorded fields derives none. The component stays
+        # registered and the other workflows that request it keep it.
         .add_phase(
             "delp_reasoning",
             capability="defeasible_logic",

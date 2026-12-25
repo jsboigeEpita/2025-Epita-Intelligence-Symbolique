@@ -85,8 +85,8 @@ class TestSpectacularWorkflowPhases:
         # on contested detections). 46 → 47.
         # #4138 adds read_first (the passages a reader must be warned about
         # first; off by default). 47 → 48. #4040 removes neural_detect.
-        # 48 → 47.
-        assert len(wf.phases) == 47
+        # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
+        assert len(wf.phases) == 46
 
 
 class TestInvokeCallables:
