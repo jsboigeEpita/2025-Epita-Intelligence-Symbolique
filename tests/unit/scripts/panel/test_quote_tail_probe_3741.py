@@ -17,6 +17,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     hydrate_population,
     isolated_plan,
     isolated_scripted_arm,
+    main,
     measure_justification,
     plan_from_states,
     require_recorded_units,
@@ -203,6 +204,42 @@ def test_plan_reports_bounded_calls_and_refuses_identical_arms():
     for invalid in (0, -1, True, 1.5):
         with pytest.raises(SelectionError, match="positive integers"):
             build_plan(a, b, invalid, 4, 24)
+
+
+def test_plan_cli_reports_only_aggregate_and_hides_failure(monkeypatch, capsys):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    monkeypatch.setattr(_common, "resolve_panel", lambda *args: (["private-doc"], None))
+    monkeypatch.setattr(_common, "load_state", lambda *args: {"text": "private-text"})
+    monkeypatch.setattr(probe, "plan_from_states", lambda *args: {"request_bound": 24})
+    args = [
+        "plan",
+        "--states-dir",
+        ".",
+        "--panel-file",
+        "panel",
+        "--tree-a",
+        ".",
+        "--tree-b",
+        ".",
+        "--max-calls-per-walk",
+        "4",
+        "--max-calls",
+        "24",
+    ]
+    assert main(args) == 0
+    output = capsys.readouterr()
+    assert '"request_bound": 24' in output.out
+    assert "private" not in output.out + output.err
+
+    def fail(*args):
+        raise ValueError("private-doc private-text")
+
+    monkeypatch.setattr(probe, "plan_from_states", fail)
+    assert main(args) == 2
+    output = capsys.readouterr()
+    assert "refused" in output.err
+    assert "private" not in output.out + output.err
 
 
 def test_plan_from_states_connects_hydration_to_isolated_arms(monkeypatch):

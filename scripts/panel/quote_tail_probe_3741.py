@@ -4,6 +4,7 @@ This first increment only selects recorded units. It makes no model calls and
 is not yet the plan/paid instrument requested by the dispatch.
 """
 
+import argparse
 import asyncio
 import hashlib
 import json
@@ -502,3 +503,48 @@ def resolve_selected_inputs(
     if len(texts) != len(selected):
         raise SelectionError("selected unit absent from reconstructed population")
     return {unit_id: texts[unit_id] for unit_id in selected}
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    """Run the scripted plan only; paid execution is intentionally unavailable."""
+    parser = argparse.ArgumentParser(description="Paired scripted quote-tail probe")
+    parser.add_argument("mode", choices=["plan"])
+    parser.add_argument("--states-dir", type=Path, required=True)
+    parser.add_argument("--panel-file", type=Path, required=True)
+    parser.add_argument("--tree-a", type=Path, required=True)
+    parser.add_argument("--tree-b", type=Path, required=True)
+    parser.add_argument("--watched", default=None)
+    parser.add_argument("--draws", type=int, default=3)
+    parser.add_argument("--max-calls-per-walk", type=int, required=True)
+    parser.add_argument("--max-calls", type=int, required=True)
+    args = parser.parse_args(argv)
+    try:
+        panel, _ = _common.resolve_panel(args.states_dir, args.panel_file)
+        if not panel or len(panel) > 26 or len(set(panel)) != len(panel):
+            raise SelectionError("invalid panel population")
+        states = {
+            f"doc_{chr(ord('A') + index)}": _common.load_state(args.states_dir, doc)
+            for index, doc in enumerate(panel)
+        }
+        plan = plan_from_states(
+            states,
+            watched_spec(args.watched),
+            args.tree_a,
+            args.tree_b,
+            args.draws,
+            args.max_calls_per_walk,
+            args.max_calls,
+        )
+    except (OSError, ValueError, TypeError):
+        # Exceptions can include private document identifiers or input text.
+        print(
+            "plan refused: invalid inputs or scripted comparison failed",
+            file=sys.stderr,
+        )
+        return 2
+    print(json.dumps({"mode": "scripted_plan", **plan}, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
