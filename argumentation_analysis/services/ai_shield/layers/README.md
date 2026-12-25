@@ -22,30 +22,30 @@ presets et la politique `fail_open` vivent dans le parent
 ## Points d'entrée valides
 
 Aucun point d'entrée exécutable propre. La voie d'entrée unique est l'import
-par le compositeur parent : `../presets.py:12-17` importe les trois couches et
+par le compositeur parent : `../presets.py` importe les trois couches et
 `load_preset` (`presets.py`) les assemble :
 
 | Preset | Couches | Lignes |
 |---|---|---|
-| `basic` | heuristic seule | `presets.py:36-44` |
-| `advanced` | heuristic + LLM + output | `presets.py:45-55` |
-| `output_only` | output seule | `presets.py:56-64` |
-| `strict` | les trois, seuils abaissés, `fail_open=False` | `presets.py:65-77` |
+| `basic` | heuristic seule | `presets.py` `load_preset` |
+| `advanced` | heuristic + LLM + output | `presets.py` `load_preset` |
+| `output_only` | output seule | `presets.py` `load_preset` |
+| `strict` | les trois, seuils abaissés, `fail_open=False` | `presets.py` `load_preset` |
 
 Activation production : CLI `run_orchestration.py --shield-preset`
-(défaut **`off`** — `run_orchestration.py:180` ; construction du
+(défaut **`off`** — `run_orchestration.py` `run_modern_analysis` ; construction du
 `shield_config` seulement si le preset diffère de `off`, `:214-217`), puis
 exécution par `_invoke_ai_shield`
-(`orchestration/invoke_callables.py:10369`). Le bouclier est donc
+(`orchestration/invoke_callables.py` `_invoke_ai_shield`). Le bouclier est donc
 **opt-in**, inactif par défaut.
 
 ## Amont / aval
 
 - **Amont** : `../presets.py` (composition), `../shield.py` (base
-  `ShieldLayer` + agrégation), `orchestration/invoke_callables.py:10369`
+  `ShieldLayer` + agrégation), `orchestration/invoke_callables.py` `_invoke_ai_shield`
   (invocation).
 - **Aval** : résultats agrégés dans `state.ai_shield_results`
-  (`core/shared_state.py:613`, append `invoke_callables.py:10439-10440`).
+  (`core/shared_state.py` `UnifiedAnalysisState.__init__`, append `invoke_callables.py` `_invoke_ai_shield`).
   Depuis #2095 ce champ a un **lecteur de production** :
   `unified_pipeline._shield_verdict` (`unified_pipeline.py`) le relit sans
   jamais y ajouter, et le verdict sort du pipeline sous la clé
@@ -55,9 +55,9 @@ exécution par `_invoke_ai_shield`
 
 | Famille | Statut | Preuve |
 |---|---|---|
-| `HeuristicLayer` | **actif** (opt-in) | composé dans les 3 presets le mobilisant (`presets.py:38,48-49,69-70`), exécution production `_invoke_ai_shield` (`invoke_callables.py`) |
-| `LLMValidatorLayer` | **actif** (opt-in) | composé dans `advanced` et `strict` (`presets.py:49,70`) ; sans `api_key` il **lève** au lieu de rendre un score (`llm_validator.py`) — c'est la politique `fail_open` du `Shield` qui décide ensuite (#2095) |
-| `OutputFilterLayer` | **actif** (opt-in) | composé dans `advanced`, `output_only` et `strict` (`presets.py:50,58,71`) |
+| `HeuristicLayer` | **actif** (opt-in) | composé dans les 3 presets le mobilisant (`presets.py` `load_preset`), exécution production `_invoke_ai_shield` (`invoke_callables.py`) |
+| `LLMValidatorLayer` | **actif** (opt-in) | composé dans `advanced` et `strict` (`presets.py` `load_preset`) ; sans `api_key` il **lève** au lieu de rendre un score (`llm_validator.py`) — c'est la politique `fail_open` du `Shield` qui décide ensuite (#2095) |
+| `OutputFilterLayer` | **actif** (opt-in) | composé dans `advanced`, `output_only` et `strict` (`presets.py` `load_preset`) |
 
 « Actif » signifie câblé et exécutable en production via `--shield-preset` ;
 le défaut `off` fait qu'aucun run standard n'exécute ces couches.
@@ -67,7 +67,7 @@ le défaut `off` fait qu'aucun run standard n'exécute ces couches.
 `LayerResult` (score, matches détaillés, raison, `error_type`) retourné à
 `Shield` qui agrège ; trace et résultats poussés dans
 `state.ai_shield_results` et l'entrée de trace du pipeline
-(`invoke_callables.py:10439-10449`). Ces mêmes `LayerResult` sont ensuite
+(`invoke_callables.py` `_invoke_ai_shield`). Ces mêmes `LayerResult` sont ensuite
 relus par `unified_pipeline._shield_verdict` (`unified_pipeline.py`) —
 en lecture seule.
 
@@ -98,22 +98,22 @@ conda run -n projet-is-roo-new --no-capture-output pytest \
 >   l'erreur est porté par `LayerResult.error_type` (`shield.py`).
 > - **Sans `api_key`** : plus de score silencieux — même exception nommée.
 > - **Appel synchrone** : `_invoke_ai_shield` déporte l'appel hors de la boucle
->   d'événements (`invoke_callables.py:10416`). L'ABC `ShieldLayer.validate`
+>   d'événements (`invoke_callables.py` `_invoke_ai_shield`). L'ABC `ShieldLayer.validate`
 >   reste synchrone — c'est le **seul** point frontière async de production qui
 >   est déporté, pas les 41 autres sites du même fichier qui suivent déjà ce
 >   motif.
 > - **Verdict sans effet** : un verdict `blocked` rend la phase **terminale**
->   (`workflow_dsl.py:987`, helper `:730`) ; les phases dépendantes sont
+>   (`workflow_dsl.py` `WorkflowExecutor._execute_phase`, helper `:730`) ; les phases dépendantes sont
 >   SKIPPED et le motif nomme le bouclier (`:543`), pas la classification
 >   #1909 qui emprunte le même chemin. Reprise R995 : l'effet est **réel en
 >   production** parce que l'injection barre le DAG — chaque racine du
 >   workflow reçoit `depends_on=["shield"]` (`_inject_shield_phase`,
->   `unified_pipeline.py:89-119`) ; avant, le bouclier était frère des racines
+>   `unified_pipeline.py` `_inject_shield_phase`) ; avant, le bouclier était frère des racines
 >   au niveau 0 et le verdict ne pouvait rien arrêter.
 
 - Repli « propre » sur erreur générique : une exception du validateur LLM
   retourne `score=0.0` (`llm_validator.py:159-165` d'alors) alors que le preset
-  `strict` pose `fail_open=False` (`presets.py:65`) — une panne du LLM fait
+  `strict` pose `fail_open=False` (`presets.py` `load_preset`) — une panne du LLM fait
   passer un texte non analysé. Seul l'épuisement de budget lève nommément
   (#1929).
 - Sans `api_key`, `LLMValidatorLayer` retournait systématiquement score 0,0
