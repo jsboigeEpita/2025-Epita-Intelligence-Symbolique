@@ -58,6 +58,10 @@ from argumentation_analysis.reporting.restitution.dung_claim_verdict import (  #
     apply_dung_claim_sentences,
     dung_claim_verdicts,
 )
+from argumentation_analysis.reporting.restitution.native_dung import (  # noqa: E402
+    select_primary_native,
+    sourced_rejection_attacks,
+)
 from scripts.panel._common import (  # noqa: E402
     doc_labels,
     ensure_gitignored,
@@ -135,6 +139,34 @@ def _states_of(cycle_dir: Path) -> List[Path]:
     return sorted(states.glob("*.json"))
 
 
+def _attacks_on(state: Any, unit_id: str) -> List[Any]:
+    """The attacks the recorded graph holds ON this unit.
+
+    A node nobody attacks is always retained: the verdict is then known
+    before the graph is built, and the sentence that carries it states an
+    absence the analysis never established. The column that says so is the
+    one this count was missing.
+    """
+    try:
+        attacks = sourced_rejection_attacks(state)
+    except Exception:  # pragma: no cover - a state the attacks cannot read
+        return []
+    return list(attacks.get(str(unit_id), ()) or ())
+
+
+def _graph_attacks(state: Any) -> int:
+    """The number of attack edges the primary framework holds at all."""
+    frameworks = getattr(state, "dung_frameworks", {}) or {}
+    try:
+        primary = select_primary_native(frameworks)
+    except Exception:  # pragma: no cover - a state the frameworks cannot read
+        return 0
+    if not primary:
+        return 0
+    edges = primary.get("attacks") or []
+    return len(edges)
+
+
 def replay(cycle_dir: Path) -> Dict[str, Any]:
     """The measurement for one cycle."""
     files = _states_of(cycle_dir)
@@ -165,6 +197,11 @@ def replay(cycle_dir: Path) -> Dict[str, Any]:
             after, motif = apply_dung_claim_sentences(act2, ns)
             written = after if after != act2 else ""
             refused = motif
+        attacks_on_claim = 0
+        graph_attacks = 0
+        if central is not None:
+            attacks_on_claim = len(_attacks_on(ns, central.unit_id))
+            graph_attacks = _graph_attacks(ns)
         rows.append(
             {
                 "doc": labels.get(doc_id, "s?"),
@@ -173,6 +210,8 @@ def replay(cycle_dir: Path) -> Dict[str, Any]:
                 "central_unit": central.unit_id if central else "",
                 "central_roles": list(central.roles) if central else [],
                 "passage_recorded": bool(passage),
+                "attacks_on_claim": attacks_on_claim,
+                "graph_attacks": graph_attacks,
                 "act2_says_6": said2_6,
                 "act3_says_6": said3_6,
                 "act2_says_4": said2_4,
@@ -194,6 +233,10 @@ def replay(cycle_dir: Path) -> Dict[str, Any]:
         "central_claim_rejected": sum(
             1 for r in settled if r["central_kind"] == "rejected"
         ),
+        "central_claim_with_attack": sum(
+            1 for r in settled if r["attacks_on_claim"] > 0
+        ),
+        "graph_without_attack": sum(1 for r in settled if r["graph_attacks"] == 0),
         "act2_says_6": sum(1 for r in settled if r["act2_says_6"]),
         "act3_says_6": sum(1 for r in settled if r["act3_says_6"]),
         "act2_says_4": sum(1 for r in settled if r["act2_says_4"]),

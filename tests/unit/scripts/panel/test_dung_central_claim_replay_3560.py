@@ -67,11 +67,28 @@ def _state() -> Dict[str, Any]:
     }
 
 
+def _attacked_state() -> Dict[str, Any]:
+    """The same state, with an attack ON the thesis."""
+    state = _state()
+    state["dung_frameworks"]["dung_1"]["attacks"] = [["arg_2", "arg_1"]]
+    state["dung_frameworks"]["dung_1"]["extensions"] = {"all_members": ["arg_2"]}
+    return state
+
+
 def _states_dir(root: Path) -> Path:
     states = root / "cycle" / "states"
     states.mkdir(parents=True)
     (states / "state_full_doc_alpha.json").write_text(
         json.dumps(_state(), ensure_ascii=False), encoding="utf-8"
+    )
+    return states
+
+
+def _attacked_states_dir(root: Path) -> Path:
+    states = root / "cycle" / "states"
+    states.mkdir(parents=True)
+    (states / "state_full_doc_alpha.json").write_text(
+        json.dumps(_attacked_state(), ensure_ascii=False), encoding="utf-8"
     )
     return states
 
@@ -156,3 +173,35 @@ def test_an_output_path_git_would_track_is_refused(tmp_path: Path) -> None:
 
 def test_a_directory_that_is_not_one_exits_one(tmp_path: Path) -> None:
     assert replay.main([str(tmp_path / "absent")]) == 1
+
+
+def test_the_count_names_the_attacks_the_graph_holds_on_the_claim(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A node nobody attacks is always retained: the column that says so is
+    the one whose absence let 21 of 21 look like a finding."""
+    states = _states_dir(tmp_path)
+
+    assert replay.main([str(states)]) == 0
+
+    cycle = json.loads(capsys.readouterr().out)["cycles"][0]
+    assert cycle["central_claim_settled"] == 1
+    assert cycle["central_claim_with_attack"] == 0
+    assert cycle["graph_without_attack"] == 1
+    assert cycle["rows"][0]["attacks_on_claim"] == 0
+    assert cycle["rows"][0]["graph_attacks"] == 0
+
+
+def test_an_attack_on_the_claim_is_counted(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    states = _attacked_states_dir(tmp_path)
+
+    assert replay.main([str(states)]) == 0
+
+    cycle = json.loads(capsys.readouterr().out)["cycles"][0]
+    assert cycle["central_claim_settled"] == 1
+    assert cycle["central_claim_with_attack"] == 1
+    assert cycle["graph_without_attack"] == 0
+    assert cycle["rows"][0]["attacks_on_claim"] >= 1
+    assert cycle["rows"][0]["graph_attacks"] >= 1
