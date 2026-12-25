@@ -97,6 +97,7 @@ class ModelAdapter:
     def __init__(self, client: Any, model: str) -> None:
         self.client = client
         self.model = model
+        self.served: set[str] = set()
 
     async def _ask(self, instruction: str, payload: str) -> dict[str, Any]:
         result = await self.client.chat.completions.create(
@@ -107,6 +108,9 @@ class ModelAdapter:
             ],
             response_format={"type": "json_object"},
         )
+        served = getattr(result, "model", None)
+        if isinstance(served, str):
+            self.served.add(served)
         value = json.loads(result.choices[0].message.content)
         if not isinstance(value, dict):
             raise ValueError("model response is not an object")
@@ -182,6 +186,12 @@ def quiet() -> Iterator[None]:
             yield
 
 
+def nothing_measured(summary: dict[str, Any]) -> bool:
+    """Calls that all failed are not a count of zero findings."""
+    failed: int = summary["reasons"]["generator_error"]
+    return failed > 0 and failed == summary["units"]
+
+
 def safe_output_dir(path: Path) -> Path:
     base = (ROOT / "argumentation_analysis/evaluation/results").resolve()
     target = path.resolve()
@@ -197,6 +207,7 @@ async def measure(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     experiment = Experiment(adapter.generate, adapter.document_check)
     counts: Counter[str] = Counter()
+    errors: Counter[str] = Counter()
     retained: list[dict[str, Any]] = []
     documents_kept = 0
     for number, doc in enumerate(documents):
@@ -204,6 +215,8 @@ async def measure(
         kept = 0
         for index, finding in enumerate(findings):
             counts[finding.reason] += 1
+            if finding.error_type:
+                errors[finding.error_type] += 1
             if finding.reason == "kept" and finding.proposal is not None:
                 kept += 1
                 retained.append(
@@ -245,6 +258,8 @@ async def measure(
             )
         },
         "kept": len(retained),
+        "error_types": dict(errors),
+        "served": sorted(adapter.served),
         "documents_with_kept": documents_kept,
     }, retained
 
@@ -255,6 +270,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--output-dir", type=Path)
     parser.add_argument("--env-file", type=Path)
     parser.add_argument("--model", default="gpt-6-luna")
+    parser.add_argument("--key-var", default="OPENAI_API_KEY")
+    parser.add_argument("--url-var", default="OPENAI_BASE_URL")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     logging.disable(logging.CRITICAL)
@@ -283,8 +300,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         from openai import AsyncOpenAI
 
         values = dotenv_values(args.env_file)
-        key = values.get("OPENAI_API_KEY")
-        url = values.get("OPENAI_BASE_URL")
+        key = values.get(args.key_var)
+        url = values.get(args.url_var)
         if not key or not url:
             raise ValueError("endpoint configuration missing")
         client = AsyncOpenAI(api_key=key, base_url=url, max_retries=0)
@@ -310,6 +327,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             summary, findings = asyncio.run(
                 measure(documents, ModelAdapter(client, args.model), factory)
             )
+        if nothing_measured(summary):
+            # No output directory: the same command can be run again.
+            print(json.dumps(summary, sort_keys=True))
+            print("Nothing measured: every proposal call failed.")
+            return 3
         stage = "write"
         target.mkdir(parents=True, exist_ok=False)
         (target / "findings.json").write_text(

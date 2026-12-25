@@ -26,6 +26,7 @@ class Finding:
     proposal: Optional[GeneratedProposal]
     checks: Optional[Checks]
     reason: str
+    error_type: str = ""
 
 
 Generator = Callable[[str], Awaitable[Optional[GeneratedProposal]]]
@@ -57,8 +58,8 @@ class Experiment:
             try:
                 async with self._model_slots:
                     item = await self.generator(unit)
-            except Exception:
-                return Finding(None, None, "generator_error")
+            except Exception as exc:
+                return Finding(None, None, "generator_error", type(exc).__name__)
             if item is None:
                 return Finding(None, None, "no_proposal")
             proposal = item.formulas
@@ -112,8 +113,8 @@ class Experiment:
             try:
                 async with self._model_slots:
                     stated = await self.document_check(document, item.rule_sentence)
-            except Exception:
-                return Finding(item, None, "document_check_error")
+            except Exception as exc:
+                return Finding(item, None, "document_check_error", type(exc).__name__)
             if type(stated) is not bool:
                 return Finding(item, None, "document_check_unknown")
             checks = Checks(False, True, True, False, stated)

@@ -12,6 +12,7 @@ from scripts.panel.missing_premise_measure import (
     ModelAdapter,
     ROOT,
     measure,
+    nothing_measured,
     quiet,
     safe_output_dir,
 )
@@ -60,6 +61,8 @@ async def test_joint_proposal_and_whole_document_questions():
 @pytest.mark.asyncio
 async def test_measure_reports_counts_and_retains_private_finding():
     class Adapter:
+        served = {"served-name"}
+
         async def generate(self, unit):
             return GeneratedProposal(
                 Proposal(("P(a)",), "P(b)", "P(c)"), (unit,), unit, "rule"
@@ -103,6 +106,27 @@ def test_quiet_sink_takes_the_reconfigure_call_of_setup_logging(capsys):
         assert sys.stdout.encoding == "utf-8"
         print("library output")
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.asyncio
+async def test_failed_calls_are_not_a_measure():
+    class Adapter:
+        served: set[str] = set()
+
+        async def generate(self, unit):
+            raise PermissionError("secret")
+
+        async def document_check(self, document, rule):
+            raise AssertionError("must not run")
+
+    summary, _ = await measure(
+        [Document("whole passage", ("passage",))], Adapter(), None
+    )
+    assert summary["error_types"] == {"PermissionError": 1}
+    assert "secret" not in json.dumps(summary)
+    assert nothing_measured(summary)
+    summary["reasons"]["generator_error"] = 0
+    assert not nothing_measured(summary)
 
 
 def test_output_must_be_inside_ignored_results():
