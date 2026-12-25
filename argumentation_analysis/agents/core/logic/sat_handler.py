@@ -45,6 +45,11 @@ RECOMMENDED_SOLVERS = [
     "minisat22",
 ]
 
+#: The two constants of the PL grammar (#4168): ``+`` is the tautology (true
+#: whatever the atoms) and ``-`` the contradiction (false whatever the atoms).
+#: Neither is an operand — the grammar gives each a line of its own.
+_PL_CONSTANT_TOKENS = frozenset({"+", "-"})
+
 
 class SATHandler:
     """SAT/MaxSAT/MUS solver using PySAT and Z3-MARCO.
@@ -100,7 +105,8 @@ class SATHandler:
     def formulas_to_cnf(self, formulas: List[str]) -> List[List[int]]:
         """Convert a list of propositional formula strings to CNF clauses.
 
-        Supports: & (and), | (or), ! (not), => (implies), <=> (iff),
+        Supports: & (and), | (or), ! (not), => (implies), <=> (iff), ^^
+                  (exclusive disjunction), + and - (the two constants),
                   parentheses, proposition names.
 
         Uses Tseitin transformation to keep clause count linear.
@@ -113,7 +119,11 @@ class SATHandler:
                 continue
             lit, clauses = self._tseitin(formula)
             all_clauses.extend(clauses)
-            all_clauses.append([lit])  # assert the formula is true
+            if lit is not None:
+                # #4168: a tautology ("+") constrains nothing — there is no
+                # literal to assert. A contradiction ("-") comes back as an
+                # empty clause and makes the knowledge base unsatisfiable.
+                all_clauses.append([lit])  # assert the formula is true
         return all_clauses
 
     def _tokenize(self, formula: str) -> List[str]:
@@ -129,16 +139,33 @@ class SATHandler:
         """
         # Collapse any run of & or | to the single-form operator first, then
         # space operators/parens. Longest-first so <=> wins =>.
+        # #4168: "^^" is the grammar's exclusive disjunction and is kept whole
+        # (two carets are ONE operator, not two tokens).
         formula = re.sub(r"&+", "&", formula)
         formula = re.sub(r"\|+", "|", formula)
-        formula = re.sub(r"(<=>|=>|&|\||!|\(|\))", r" \1 ", formula)
+        formula = re.sub(r"(<=>|=>|\^\^|&|\||!|\(|\))", r" \1 ", formula)
         return [t for t in formula.split() if t]
 
-    def _tseitin(self, formula: str) -> Tuple[int, List[List[int]]]:
-        """Tseitin transformation: returns (root_literal, cnf_clauses)."""
+    def _tseitin(self, formula: str) -> Tuple[Optional[int], List[List[int]]]:
+        """Tseitin transformation: returns (root_literal, cnf_clauses).
+
+        #4168: the root literal is ``None`` when the formula is the
+        tautology ("+") — it constrains nothing and there is nothing to
+        assert.
+        """
         tokens = self._tokenize(formula)
         pos = [0]
         clauses: List[List[int]] = []
+
+        constant = self._constant_value(tokens)
+        if constant is not None:
+            if constant:
+                return None, []
+            # A contradiction: the knowledge base cannot hold. The two
+            # clauses contradict each other (an EMPTY clause is not an
+            # option: PySAT's solver bootstrap reads clause[0]).
+            var = self._new_aux_var()
+            return var, [[var], [-var]]
 
         def parse_equiv():
             left = parse_implies()
@@ -162,10 +189,10 @@ class SATHandler:
             return left
 
         def parse_implies():
-            left = parse_or()
+            left = parse_xor()
             while pos[0] < len(tokens) and tokens[pos[0]] == "=>":
                 pos[0] += 1
-                right = parse_or()
+                right = parse_xor()
                 aux = self._new_aux_var()
                 # aux <=> (left => right) i.e. aux <=> (!left | right)
                 clauses.extend(
@@ -177,6 +204,22 @@ class SATHandler:
                 )
                 left = aux
             return left
+
+        def parse_xor():
+            # #4168: the grammar's exclusive disjunction. Tweety's
+            # ``ExclusiveDisjunction`` is true iff EXACTLY ONE of its operands
+            # holds — measured on the pinned 1.31 parser: the truth table of
+            # "a ^^ b" is (T,T)(T,F)(F,T)(F,F) = F T T F. A parity reading
+            # ("a ^^ b ^^ c") would disagree with the solver, so the
+            # encoding below is the exactly-one one.
+            left = parse_or()
+            operands = [left]
+            while pos[0] < len(tokens) and tokens[pos[0]] == "^^":
+                pos[0] += 1
+                operands.append(parse_or())
+            if len(operands) == 1:
+                return left
+            return self._encode_exactly_one(operands, clauses)
 
         def parse_or():
             left = parse_and()
@@ -228,6 +271,11 @@ class SATHandler:
                 return result
             if token in {")", "&", "|", "!", "=>", "<=>"}:
                 raise ValueError(f"Expected operand, got {token!r}")
+            # #4168: a constant is not an operand. The grammar gives "+" and
+            # "-" a line of their own; reading one as an atom would name a
+            # proposition "+" and compute on a formula nobody wrote.
+            if token in _PL_CONSTANT_TOKENS:
+                raise ValueError(f"A constant is not an operand: {token!r}")
             pos[0] += 1
             return self._get_var(token)
 
@@ -238,6 +286,56 @@ class SATHandler:
         except ValueError as e:
             raise ValueError(f"Invalid formula {formula!r}: {e}") from e
         return root, clauses
+
+    @staticmethod
+    def _constant_value(tokens: List[str]) -> Optional[bool]:
+        """The value of a formula that IS one of the grammar's two constants.
+
+        ``+`` is the tautology (true whatever the atoms), ``-`` the
+        contradiction (false whatever the atoms). Each may stand alone, be
+        negated ("! -") or be parenthesised ("( + )"). Returns ``None`` when
+        the token stream is not a constant at all — the caller then parses it
+        as a formula.
+        """
+        core = [t for t in tokens if t not in ("(", ")")]
+        negated = False
+        if core and core[0] == "!":
+            negated = True
+            core = core[1:]
+        if len(core) != 1 or core[0] not in _PL_CONSTANT_TOKENS:
+            return None
+        value = core[0] == "+"
+        return (not value) if negated else value
+
+    def _encode_exactly_one(self, operands: List[int], clauses: List[List[int]]) -> int:
+        """The literal for "exactly one of ``operands`` holds" (the ``^^``).
+
+        #4168: Tweety's ``ExclusiveDisjunction`` is true iff EXACTLY ONE of
+        its operands holds — the truth table measured on the pinned 1.31
+        parser is (T,T)(T,F)(F,T)(F,F) = F T T F, not the parity of an odd
+        count. The encoding below is that reading:
+
+        * ``aux -> at least one`` holds;
+        * ``aux -> at most one`` holds (no pair of operands together);
+        * ``exactly one -> aux`` holds.
+        """
+        aux = self._new_aux_var()
+        count = len(operands)
+        # aux -> at least one operand holds
+        clauses.append([-aux] + list(operands))
+        # aux -> at most one operand holds
+        for i in range(count):
+            for j in range(i + 1, count):
+                clauses.append([-aux, -operands[i], -operands[j]])
+        # exactly one -> aux: one operand true, every other one false
+        for i in range(count):
+            clause = [-operands[i]]
+            for j in range(count):
+                if j != i:
+                    clause.append(operands[j])
+            clause.append(aux)
+            clauses.append(clause)
+        return aux
 
     # ── SAT solving ──────────────────────────────────────────────────
 
