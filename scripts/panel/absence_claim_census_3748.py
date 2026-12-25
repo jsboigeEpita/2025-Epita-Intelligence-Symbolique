@@ -185,7 +185,7 @@ _PARTICIPLE = r"(?:e|é|és|ée|ées|ent|er|ant)"
 #: Naming, addressing and saying: a denial of one of these is a claim about
 #: what the document holds.
 _CONTENT_VERB = re.compile(
-    r"(?:nomm\w*|désign\w*|identifi\w*|mentionn\w*|indiqu\w*|spécifi\w*"
+    r"(?:nomm\w*|énum[eé]r\w*|énumèr\w*|désign\w*|identifi\w*|mentionn\w*|indiqu\w*|spécifi\w*"
     r"|précis" + _PARTICIPLE + r"|cite|citent|cité\w*|citer|citant|citait"
     r"|daté\w*|dater|chiffr" + _PARTICIPLE + r"|quantifi\w*|détaill\w*"
     r"|abord\w*|répond\w*|traite\w*|traité\w*|traiter|envisag\w*|discut\w*"
