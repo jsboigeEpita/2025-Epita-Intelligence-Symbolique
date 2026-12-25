@@ -53,27 +53,6 @@ PLUGIN = (
 )
 
 # The render's capability keys, and the ledger lens each one's credits go to.
-LENS_OF_CAPABILITY = {
-    "aba_reasoning": "aba",
-    "adf_reasoning": "adf",
-    "aspic_plus_reasoning": "aspic",
-    "belief_maintenance": "jtms",
-    "belief_revision": "belief_revision",
-    "bipolar_argumentation": "bipolar",
-    "counter_arguments": "counter_arguments",
-    "delp_fol_coverage": "delp_fol_coverage",
-    "delp_reasoning": "delp",
-    "dung": "dung",
-    "eaf_reasoning": "eaf",
-    "fallacies": "fallacy",
-    "fol_reasoning": "fol",
-    "formal_fol": "fol",
-    "formal_pl": "propositional",
-    "quality": "quality",
-    "setaf_reasoning": "setaf",
-    "weighted_argumentation": "weighted",
-}
-
 # --- the witness: the judge credits the verdict statement ---------------------
 
 
@@ -394,7 +373,7 @@ def _printed(tree: ast.Module) -> Dict[str, List[str]]:
 def test_each_printed_finding_is_named_by_its_lens_or_its_gap_is_named():
     tree = _plugin()
     constants = _module_constants(tree)
-    assert set(LENS_OF_CAPABILITY.values()) <= set(ci.LENS_NAMES)
+    assert set(ci.LENS_OF_CAPABILITY.values()) <= set(ci.LENS_NAMES)
     built = Counter(_finding_capabilities(tree, constants))
     listed = Counter(row.capability for row in PRINTED_FINDINGS)
     assert listed == built, "a finding without a row, or a row without a finding"
@@ -404,7 +383,7 @@ def test_each_printed_finding_is_named_by_its_lens_or_its_gap_is_named():
             _norm(row.head) in text for text in printed[row.holder]
         ), f"{row.holder} no longer prints « {row.head} »"
         named = ci.lenses_named(row.head)
-        lens = LENS_OF_CAPABILITY.get(row.capability)
+        lens = ci.LENS_OF_CAPABILITY.get(row.capability)
         if lens is None:
             assert (
                 named == [] and row.gap == NO_LENS
@@ -428,7 +407,7 @@ def test_each_axis_the_render_labels_is_named_by_its_lens_or_is_listed():
         labelled.update(_literal_table(tree, table, constants))
     assert labelled
     for capability, label in sorted(labelled.items()):
-        lens = LENS_OF_CAPABILITY.get(capability)
+        lens = ci.LENS_OF_CAPABILITY.get(capability)
         if lens is None:
             assert (
                 capability in AXES_WITHOUT_LENS
@@ -594,7 +573,7 @@ def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
         holders = {
             row.holder
             for row in PRINTED_FINDINGS
-            if LENS_OF_CAPABILITY.get(row.capability) == lens
+            if ci.LENS_OF_CAPABILITY.get(row.capability) == lens
         }
         pattern = ci._stem_pattern(stem)
         carriers = sorted(
@@ -674,7 +653,7 @@ def test_the_kept_silent_stems_are_the_claim_marker_lexicon():
     for stem, axis in KEPT_CLAIM_MARKERS:
         axis_key = constants[axis]
         assert stem in markers[axis_key], (stem, axis_key)
-        lens = LENS_OF_CAPABILITY[axis_key]
+        lens = ci.LENS_OF_CAPABILITY[axis_key]
         assert stem in next(l.stems for l in ci.LENSES if l.name == lens), (stem, lens)
         pattern = ci._stem_pattern(stem)
         carriers = [

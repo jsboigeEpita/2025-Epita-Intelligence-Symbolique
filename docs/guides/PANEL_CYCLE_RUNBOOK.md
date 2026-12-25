@@ -525,6 +525,18 @@ credited by no pass is **latent**: its finding reaches the reader in a form the
 judge does not credit. That is an orchestration defect (#3882), not a lens one.
 A lens that is latent under both families is not one judge's blind spot.
 
+**Could a lens have answered otherwise?** (#3883) Before reading a lens's
+credits, check that its line can differ from one document to the next:
+
+```bash
+python scripts/panel/lens_answers.py \
+    --states-dir $R/panel_cycles/<tag1>/states $R/panel_cycles/<tag2>/states \
+    [--skeletons $R/lens_answers_<tags>.json]
+```
+
+A row marked `fixed` handed every document the same line once the documents' own
+words are removed: the line adds only what it quotes.
+
 **Would a change to the selection examine more of them?** Check out the
 change, then:
 

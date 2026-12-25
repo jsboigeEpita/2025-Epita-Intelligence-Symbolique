@@ -48,7 +48,17 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import (
+    Any,
+    Callable,
+    Dict,
+    Iterable,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -257,9 +267,7 @@ def _in_frames(leaf_of: str, leaf: str) -> Callable[[Dict[str, Any]], str]:
 def _delp_fol_coverage(state: Dict[str, Any]) -> str:
     """Present when the recorded DeLP program holds a rule line (#3545): the
     projector's own condition for handing the coverage line."""
-    rules = [
-        d for d in read_delp_record(state).derivations if d.kind == KIND_RULE
-    ]
+    rules = [d for d in read_delp_record(state).derivations if d.kind == KIND_RULE]
     return UNREAD if rules else ABSENT
 
 
@@ -451,6 +459,29 @@ LENSES: Tuple[Lens, ...] = (
 )
 LENS_NAMES = tuple(lens.name for lens in LENSES)
 
+# The lens each capability of an Act III finding line feeds; ``lens_answers``
+# reads it, and ``test_credit_items_4008`` checks every capability is here.
+LENS_OF_CAPABILITY = {
+    "aba_reasoning": "aba",
+    "adf_reasoning": "adf",
+    "aspic_plus_reasoning": "aspic",
+    "belief_maintenance": "jtms",
+    "belief_revision": "belief_revision",
+    "bipolar_argumentation": "bipolar",
+    "counter_arguments": "counter_arguments",
+    "delp_fol_coverage": "delp_fol_coverage",
+    "delp_reasoning": "delp",
+    "dung": "dung",
+    "eaf_reasoning": "eaf",
+    "fallacies": "fallacy",
+    "fol_reasoning": "fol",
+    "formal_fol": "fol",
+    "formal_pl": "propositional",
+    "quality": "quality",
+    "setaf_reasoning": "setaf",
+    "weighted_argumentation": "weighted",
+}
+
 
 def _stem_pattern(stem: str) -> "re.Pattern[str]":
     """A stem matches at a word start; a stem of four letters or fewer is a
@@ -576,13 +607,13 @@ def trace(
         )
         judged = {doc: judged_text(states_dir, sig_dir, doc) for doc in docs}
 
-    passes: Dict[str, set] = defaultdict(set)
+    passes: Dict[str, Set[int]] = defaultdict(set)
     for directory in pass_dirs:
         family, number = pass_identity(directory)
         passes[family].add(number)
 
     items: List[Dict[str, Any]] = []
-    credited: Dict[Tuple[str, str, str], set] = defaultdict(set)
+    credited: Dict[Tuple[str, str, str], Set[int]] = defaultdict(set)
     for family, number, doc, item in iter_surplus_items(pass_dirs):
         quote = item.get("pipeline_quote")
         named = lenses_named(quote)
@@ -600,8 +631,8 @@ def trace(
                 "pipeline_quote": quote,
             }
         )
-        for lens in named:
-            credited[(family, doc, lens)].add(number)
+        for name in named:
+            credited[(family, doc, name)].add(number)
 
     lens_rows: List[Dict[str, Any]] = []
     for doc in docs:

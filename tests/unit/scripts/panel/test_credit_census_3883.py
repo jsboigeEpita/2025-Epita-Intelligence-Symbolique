@@ -125,7 +125,9 @@ def _trees() -> Dict[str, ast.Module]:
 
 
 def test_every_collector_of_an_act_writer_has_a_row():
-    found = {(act, name) for act, tree in _trees().items() for name in _collectors(tree)}
+    found = {
+        (act, name) for act, tree in _trees().items() for name in _collectors(tree)
+    }
     assert found == set(COLLECTORS), "a collector without a row, or a row without one"
 
 
