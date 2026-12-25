@@ -123,6 +123,8 @@ def test_isolated_scripted_arm_runs_checkout_without_exposing_text(tmp_path):
     assert "synthetic private" not in repr(result)
     with pytest.raises(SelectionError, match="no package"):
         isolated_scripted_arm(tmp_path, population)
+    with pytest.raises(SelectionError, match="isolated scripted arm failed"):
+        isolated_scripted_arm(_common.REPO_ROOT, [{"object": object()}])
 
 
 def test_isolated_plan_rejects_identical_checkout(monkeypatch):
@@ -136,8 +138,13 @@ def test_isolated_plan_rejects_identical_checkout(monkeypatch):
         "scripts.panel.quote_tail_probe_3741.isolated_scripted_arm", run
     )
     with pytest.raises(SelectionError, match="same asks"):
-        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [], 3, 4, 24)
+        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [{}], 3, 4, 24)
     assert len(calls) == 2
+    calls.clear()
+    for draws, maximum in ((0, 24), (3, 23)):
+        with pytest.raises(SelectionError):
+            isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [{}], draws, 4, maximum)
+    assert not calls
 
 
 async def test_scripted_plan_checks_actual_walk_and_refuses_identical_arms():

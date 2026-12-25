@@ -143,6 +143,18 @@ class BudgetedTransport:
         return await self._invoke("get_chat_message_contents", *args, **kwargs)
 
 
+def _request_bound(units: int, draws: int, per_walk: int, maximum: int) -> int:
+    if not units:
+        raise SelectionError("empty comparison population")
+    for value in (draws, per_walk, maximum):
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise SelectionError("draws and call limits must be positive integers")
+    bound = 2 * units * draws * per_walk
+    if bound > maximum:
+        raise SelectionError("planned request bound exceeds the call limit")
+    return bound
+
+
 def build_plan(
     arm_a: List[Dict[str, Any]],
     arm_b: List[Dict[str, Any]],
@@ -152,16 +164,13 @@ def build_plan(
 ) -> Dict[str, int]:
     """Validate paired asks and state a hard upper bound before any paid run.
 
-    ``max_calls_per_walk`` must be enforced by the transport, not merely used
-    in this arithmetic. The plan carries no source text or model responses.
+    The arithmetic assumes one live walk per unit, arm and draw; the several
+    scripted paths explored for comparison are not live walks. A future runner
+    must enforce that assumption and ``max_calls_per_walk`` at the transport.
+    The plan carries no source text or model responses.
     """
     compare_arms(arm_a, arm_b)
-    for value in (draws, max_calls_per_walk, max_calls):
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise SelectionError("draws and call limits must be positive integers")
-    bound = 2 * len(arm_a) * draws * max_calls_per_walk
-    if bound > max_calls:
-        raise SelectionError("planned request bound exceeds the call limit")
+    bound = _request_bound(len(arm_a), draws, max_calls_per_walk, max_calls)
     return {
         "units": len(arm_a),
         "arms": 2,
@@ -214,9 +223,14 @@ _CHILD_SCRIPT = r"""
 import asyncio, json, pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
 repo = pathlib.Path(sys.argv[2]).resolve()
-sys.path[:0] = [str(root), str(repo)]
+sys.path.insert(0, str(repo))
 try:
+    # The comparator and scripted transport belong to this checkout, not the
+    # revision: only the production package is varied between the arms.
     from scripts.panel.quote_tail_probe_3741 import scripted_arm
+    if any(n == "argumentation_analysis" or n.startswith("argumentation_analysis.") for n in sys.modules):
+        raise ValueError("production package loaded before selecting revision")
+    sys.path.insert(0, str(root))
     from argumentation_analysis.plugins.fallacy_workflow_plugin import FallacyWorkflowPlugin
     result = asyncio.run(scripted_arm(FallacyWorkflowPlugin, json.load(sys.stdin)))
     for name, module in list(sys.modules.items()):
@@ -266,7 +280,7 @@ def isolated_scripted_arm(
         if not isinstance(records, list):
             raise SelectionError("isolated scripted arm returned invalid records")
         return records
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (OSError, TypeError, ValueError, subprocess.TimeoutExpired) as exc:
         if isinstance(exc, SelectionError):
             raise
         raise SelectionError("isolated scripted arm failed") from exc
@@ -285,6 +299,7 @@ def isolated_plan(
     This is not a paid runner. The caller supplies both already-materialized
     trees and the same hydrated population; full requests are not captured.
     """
+    _request_bound(len(population), draws, max_calls_per_walk, max_calls)
     first = isolated_scripted_arm(tree_a, population)
     second = isolated_scripted_arm(tree_b, population)
     return build_plan(first, second, draws, max_calls_per_walk, max_calls)
@@ -299,6 +314,7 @@ async def scripted_plan(
     max_calls: int,
 ) -> Dict[str, int]:
     """In-process comparison only; revision isolation is not provided here."""
+    _request_bound(len(population), draws, max_calls_per_walk, max_calls)
     first = await scripted_arm(arm_a, population)
     second = await scripted_arm(arm_b, population)
     return build_plan(first, second, draws, max_calls_per_walk, max_calls)
