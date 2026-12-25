@@ -14,7 +14,7 @@
 | # | Component | Purpose | Wired in | Gap | Priority |
 |---|-----------|---------|----------|-----|----------|
 | 1 | ExtractAgent | Extract verifiable claims from text | spectacular (extract), formal_extended (extract), light/standard/full/iterative | None | P0 |
-| 2 | InformalFallacyAgent | Hybrid fallacy detection (8 families, symbolic+NLI+LLM) | spectacular (hierarchical_fallacy, neural_detect) | None | P0 |
+| 2 | InformalFallacyAgent | Hybrid fallacy detection (8 families, symbolic+NLI+LLM) | spectacular (hierarchical_fallacy), standard (neural_detect) | None | P0 |
 | 3 | CounterArgumentAgent | Generate counter-arguments via 5 rhetorical strategies | spectacular (counter), standard/full/iterative/quality_gated | None | P0 |
 | 4 | DebateAgent | Multi-personality adversarial debate (argument scoring) | spectacular (debate), debate_governance | None | P1 |
 | 5 | DeepSynthesisAgent | 9-section state-grounded synthesis report (mandatory L10 phase) | spectacular (deep_synthesis) | None | P2 |
