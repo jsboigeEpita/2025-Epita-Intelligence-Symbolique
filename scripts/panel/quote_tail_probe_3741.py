@@ -5,6 +5,8 @@ is not yet the plan/paid instrument requested by the dispatch.
 """
 
 import asyncio
+import hashlib
+import json
 import re
 from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
@@ -58,6 +60,28 @@ def compare_arms(arm_a: List[Dict[str, Any]], arm_b: List[Dict[str, Any]]) -> No
             raise SelectionError("arms build the same asks")
     except (KeyError, TypeError) as exc:
         raise SelectionError("malformed comparison record") from exc
+
+
+def fingerprint_unit(
+    key: str, inputs: Dict[str, Any], requests: List[Dict[str, Any]]
+) -> Dict[str, str]:
+    """Digest complete inputs and ordered captured requests, never their text.
+
+    Callers capture requests at the transport boundary; a fabricated request
+    list cannot establish that the real producer built those requests.
+    """
+    if not isinstance(key, str) or not key or not inputs or not requests:
+        raise SelectionError("empty comparison inputs or captured requests")
+    try:
+        def digest(value: Any) -> str:
+            encoded = json.dumps(
+                value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+            return hashlib.sha256(encoded).hexdigest()
+
+        return {"key": key, "inputs_sha": digest(inputs), "prompt_sha": digest(requests)}
+    except (TypeError, ValueError) as exc:
+        raise SelectionError("comparison inputs or requests are not JSON") from exc
 
 
 class CallBudget:

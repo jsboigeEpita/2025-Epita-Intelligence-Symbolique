@@ -12,6 +12,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     SelectionError,
     build_plan,
     compare_arms,
+    fingerprint_unit,
     measure_justification,
     require_recorded_units,
     resolve_selected_inputs,
@@ -35,6 +36,20 @@ def test_comparison_requires_paired_inputs_and_distinct_asks():
     ]:
         with pytest.raises(SelectionError, match=reason):
             compare_arms(left, right)
+
+
+def test_request_fingerprints_are_order_sensitive_and_hide_text():
+    inputs = {"unit": "private synthetic unit", "author": "speaker"}
+    requests = [{"role": "system", "content": "a"}, {"role": "user", "content": "b"}]
+    first = fingerprint_unit("doc_A/unit1", inputs, requests)
+    reversed_asks = fingerprint_unit("doc_A/unit1", inputs, list(reversed(requests)))
+    assert first["inputs_sha"] == reversed_asks["inputs_sha"]
+    assert first["prompt_sha"] != reversed_asks["prompt_sha"]
+    assert "private synthetic unit" not in repr(first)
+    with pytest.raises(SelectionError, match="empty"):
+        fingerprint_unit("doc_A/unit1", inputs, [])
+    with pytest.raises(SelectionError, match="not JSON"):
+        fingerprint_unit("doc_A/unit1", {"x": object()}, requests)
 
 
 async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
