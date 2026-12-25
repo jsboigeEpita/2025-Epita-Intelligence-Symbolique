@@ -297,15 +297,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if target.exists():
             raise ValueError("output directory already exists")
         from dotenv import dotenv_values
-        from openai import AsyncOpenAI
 
         values = dotenv_values(args.env_file)
         key = values.get(args.key_var)
         url = values.get(args.url_var)
         if not key or not url:
             raise ValueError("endpoint configuration missing")
-        client = AsyncOpenAI(api_key=key, base_url=url, max_retries=0)
         with quiet():
+            stage = "client"
+            # The single AsyncOpenAI constructor (#2391).
+            from argumentation_analysis.core.utils.network_utils import (
+                build_async_openai_client,
+            )
+
+            client = build_async_openai_client(api_key=key, base_url=url, max_retries=0)
             stage = "jvm"
             from argumentation_analysis.core import jvm_setup
             from argumentation_analysis.agents.core.logic.fol_handler import FOLHandler
