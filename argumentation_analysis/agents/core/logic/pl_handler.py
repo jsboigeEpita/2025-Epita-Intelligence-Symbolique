@@ -53,7 +53,11 @@ def formula_shape_defect(tokens: List[str]) -> Optional[str]:
     formula.
     """
     kinds = [
-        "bin" if t in _PL_BINARY_OPERATORS else ("const" if t in _PL_CONSTANTS else "other")
+        (
+            "bin"
+            if t in _PL_BINARY_OPERATORS
+            else ("const" if t in _PL_CONSTANTS else "other")
+        )
         for t in tokens
     ]
     for i in range(len(tokens) - 1):

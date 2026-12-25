@@ -37,7 +37,9 @@ logger = logging.getLogger(__name__)
 # names, so the sanitizer must not reject them as illegal atoms.
 _TWEETY_OPERATORS = frozenset({"=>", "<=>", "&&", "||", "!", "^^"})
 _PARENS = frozenset({"(", ")"})
-_SPECIAL_TOKENS = frozenset({"=>", "<=>", "&&", "||", "!", "^^", "+", "-", "(", ")", ""})
+_SPECIAL_TOKENS = frozenset(
+    {"=>", "<=>", "&&", "||", "!", "^^", "+", "-", "(", ")", ""}
+)
 
 # Valid proposition name: starts with letter/underscore, followed by alphanumeric/underscore
 _PROP_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
