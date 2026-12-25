@@ -167,6 +167,62 @@ class TestSpectrumDerivation:
         assert weights == sorted(weights, reverse=True)
 
 
+class TestKnownGenreGeneralSpectrum:
+    @pytest.mark.parametrize("value", ["other", " Other "])
+    def test_catch_all_discourse_type_is_omitted_from_act1(self, value):
+        state = _state(
+            source_metadata={"discourse_type": value},
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"},
+        )
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "parliamentary debate" in prompt
+        assert "type de discours" not in prompt
+        assert "other" not in prompt.lower()
+
+    @pytest.mark.parametrize("value", ["unknown", "None", "n/a"])
+    def test_placeholder_type_is_left_out_once_the_genre_is_known(self, value):
+        """The type line said « non renseigné » above a genre the state names:
+        three panel documents of ten, and both first acts of the one re-read
+        wrote that the genre is not recorded."""
+        state = _state(
+            source_metadata={"discourse_type": value, "era": value},
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"},
+        )
+        view = build_act1_evidence(state).metadata
+        assert "type de discours" not in view
+        assert view["époque"] == "non renseigné"
+
+    def test_placeholder_type_stays_when_no_genre_is_known(self):
+        view = build_act1_evidence(
+            _state(source_metadata={"discourse_type": "unknown"})
+        ).metadata
+        assert view["type de discours"] == "non renseigné"
+
+    def test_specific_discourse_type_remains_visible(self):
+        state = _state(source_metadata={"discourse_type": "scientific"})
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "type de discours" in prompt
+        assert "scientific" in prompt
+
+    def test_known_unmatched_genre_is_not_called_unknown(self):
+        state = _state(
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"}
+        )
+        evidence = build_act1_evidence(state)
+        assert evidence.genre == "parliamentary debate"
+        assert evidence.spectrum_general and evidence.spectrum_available
+        prompt = build_act1_prompt(evidence)
+        assert "genre renseigné" in prompt
+        assert "parliamentary debate" in prompt
+        assert "aucun contexte de la taxonomie ne lui correspond" in prompt
+        assert "genre non renseigné" not in prompt
+        assert "on ne sait pas quel genre" not in prompt
+
+    def test_missing_genre_still_reports_absence(self):
+        prompt = build_act1_prompt(build_act1_evidence(_state()))
+        assert "genre non renseigné" in prompt
+
+
 class TestGenreDerivation:
     def test_arena_takes_precedence(self):
         # The arena (concrete domain) wins over the register (Aristotelian mode)

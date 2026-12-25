@@ -3,11 +3,13 @@
   "value": [
     {
       "role": "assistant",
-      "content": "{\"fallacy_name\": \"Lapalissade\", \"taxonomy_pk\": \"31\", \"explanation\": \"Le texte ne contient aucun sophisme évident : il s'agit de deux constats simples et vérifiables sur la météo. Le nœud 'Lapalissade' (PK=31) est le plus proche, car il s'agit d'une énonciation tautologique ou d'une évidence sans valeur argumentative. Le signal est très faible et le texte n'est probablement pas fallacieux.\", \"confidence\": 0.05, \"move_author\": \"speaker\", \"move_author_label\": \"\", \"register_test\": \"proportionate\"}",
+      "content": "{\"fallacy_name\": \"Aucun sophisme identifié\", \"taxonomy_pk\": \"\", \"explanation\": \"Le texte se compose de deux constats factuels simples et vérifiables (« Le soleil brille. Il fait beau. ») sans prémisse, inférence ni conclusion qui puisse être examinée. Aucun sophisme de la taxonomie ne s'y applique.\", \"confidence\": 0.0, \"move_author\": \"speaker\", \"move_author_label\": \"\"}",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3oavUjV8fwzmzJuocrf",
-        "created": 1797351056,
+        "id": "msg_011CiLEWe95cv7oBNZDk8txY",
+        "created": 1798100839,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 29724,

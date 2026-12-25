@@ -1,0 +1,36 @@
+{
+  "key": "264706450c8a200e21a4e988114a325ae664de02906771420b15a871baad7033",
+  "value": {
+    "id": "msg_011CiLFamttgSwP3kLVZutQE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"La peine de mort est justifiée pour les criminels irrécupérables, qui représentent un danger permanent pour la société.\", \"main_thesis\": \"La peine de mort doit être rejetée, en raison de son caractère irréversible (toute erreur judiciaire est fatale) et du coût des procédures d'appel, supérieur à celui de l'emprisonnement à vie.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101682,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 798,
+      "prompt_tokens": 499,
+      "total_tokens": 1297,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

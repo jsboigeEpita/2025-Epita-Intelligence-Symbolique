@@ -1,0 +1,36 @@
+{
+  "key": "b69b8c5c31e90771c56a0f4f9efee33acde7ce340267605cdb05123b33e2b713",
+  "value": {
+    "id": "msg_011CiLF3WezMoxFpAR8pU6JY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Cinq points distincts : (1) élargir le fonds de livres jeunesse ; (2) le fonds actuel vieillit ; (3) les plus jeunes lecteurs sont les plus nombreux ; (4) créer un espace numérique avec ordinateurs en libre accès ; (5) cet espace vise à réduire la fracture numérique. Redondances localisées : aucune reprise en substance. Le point 2 sert de prémisse au point 1 sans le répéter, et les points 4 et 5 relient une mesure à son objectif sans se répéter.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101258,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 581,
+      "prompt_tokens": 454,
+      "total_tokens": 1035,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -77,7 +77,13 @@ from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import CUT_MARKER, truncate_at_boundary
 from .fr_accord import accord
 from .movement_render_contract import _runs
-from .native_dung import decode_native_dung
+from .native_dung import (
+    decode_accepted_members,
+    decode_native_dung,
+    grounded_labelling,
+    is_native_dung_framework,
+    sourced_rejection_attacks,
+)
 from .quote_fidelity import citation_fragments, folded_with_offsets
 from .readability_gate import ReadabilityGate
 from .reader_vocabulary_check import check_reader_vocabulary
@@ -216,6 +222,7 @@ class LensSignal:
     detail: str
     related: Tuple[str, ...] = ()
     kind: str = ""
+    records: Tuple[Tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -412,6 +419,10 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                         + " sur ce passage"
                     ),
                     related=dependents,
+                    records=tuple(
+                        (f"unit:{node}", f"unit:{dependent}", "support")
+                        for dependent in dependents
+                    ),
                 )
             )
         for cycle in entry.get("support_cycles") or []:
@@ -425,6 +436,18 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                         roles=(ROLE_FRAGILE,),
                         detail="appui circulaire : ce passage est soutenu par ce qu'il soutient",
                         related=tuple(other for other in members if other != node),
+                        records=tuple(
+                            sorted(
+                                {
+                                    (f"unit:{edge[0]}", f"unit:{edge[1]}", "support")
+                                    for edge in supports
+                                    if isinstance(edge, (list, tuple))
+                                    and len(edge) == 2
+                                    and edge[0] in members
+                                    and edge[1] in members
+                                }
+                            )
+                        ),
                     )
                 )
     return found
@@ -456,7 +479,9 @@ def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             if not isinstance(name, str) or name.startswith("ATMS:") or ":" not in name:
                 continue
             unit = name.split(":", 1)[0]
-            if unit not in units or unit in targeted:
+            if unit in targeted:
+                continue
+            if unit not in units:
                 continue
             found.setdefault(unit, []).append(
                 LensSignal(
@@ -466,6 +491,77 @@ def _jtms_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 )
             )
     return found
+
+
+def _undercut_record(
+    state: Any, decision: Mapping[str, Any], target: str
+) -> Tuple[Tuple[str, str, str], ...]:
+    """Resolve an undercut to its source, refusing ambiguous historical joins."""
+    atom = decision.get("counter_atom")
+    counter_id = decision.get("counter_id")
+    if not atom:
+        return (
+            ((f"counter:{counter_id}", f"unit:{target}", "attack"),)
+            if isinstance(counter_id, str)
+            and counter_id.strip()
+            and not counter_id.startswith("#")
+            else ()
+        )
+    from argumentation_analysis.orchestration.invoke_callables import _pl_atom
+
+    counters = _read(state, "counter_arguments") or []
+    matches = [
+        c
+        for c in counters
+        if isinstance(c, Mapping)
+        and isinstance(c.get("counter_content"), str)
+        and c.get("target_arg_id") == target
+        and _pl_atom(c["counter_content"], prefix="wk_ca") == atom
+    ]
+    if len(matches) != 1:
+        return ()
+    counter = matches[0]
+    original = counter.get("original_argument")
+    fallacies = _read(state, "identified_fallacies") or {}
+    if not isinstance(fallacies, Mapping):
+        fallacies = {}
+    source_id = counter.get("source_fallacy_id")
+    if source_id or (isinstance(original, str) and original.startswith("[FALLACY:")):
+        if source_id and not isinstance(source_id, str):
+            return ()
+        if source_id:
+            ids = (
+                [source_id]
+                if source_id in fallacies
+                and isinstance(fallacies[source_id], Mapping)
+                and fallacies[source_id].get("target_argument_id") == target
+                else []
+            )
+        else:
+            ids = [
+                key
+                for key, value in fallacies.items()
+                if isinstance(key, str)
+                and key
+                and isinstance(value, Mapping)
+                and value.get("target_argument_id") == target
+                and isinstance(value.get("justification"), str)
+                and value["justification"]
+                and isinstance(original, str)
+                and original
+                == f"[FALLACY: {value.get('type', '')}] {value['justification'][:100]}"
+            ]
+        return (
+            ((f"fallacy:{ids[0]}", f"unit:{target}", "detection"),)
+            if len(ids) == 1
+            else ()
+        )
+    stored_id = counter.get("id")
+    return (
+        ((f"counter:{stored_id}", f"unit:{target}", "attack"),)
+        if isinstance(stored_id, str) and stored_id.strip()
+        else ()
+    )
 
 
 def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
@@ -479,15 +575,30 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 continue
             scope = attack.get("scope")
             target = attack.get("target")
-            if not isinstance(target, str) or scope not in ("rebut", "undermine"):
+            if scope not in ("rebut", "undermine"):
                 continue
-            if target not in units:
+            if not isinstance(target, str) or target not in units:
                 continue
+            premises = attack.get("attacker_premises")
+            records = (
+                tuple(
+                    sorted(
+                        {
+                            (f"unit:{source}", f"unit:{target}", "attack")
+                            for source in premises
+                            if isinstance(source, str) and source in units
+                        }
+                    )
+                )
+                if isinstance(premises, (list, tuple))
+                else ()
+            )
             found.setdefault(target, []).append(
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
                     detail="une objection attaque ce passage dans le cadre ASPIC+",
+                    records=records,
                 )
             )
         for decision in entry.get("aspic_undercut_decisions") or []:
@@ -496,11 +607,13 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             target = str(decision.get("target_unit") or "")
             if not target or target not in units:
                 continue
+            records = _undercut_record(state, decision, target)
             found.setdefault(target, []).append(
                 LensSignal(
                     lens=LENS_ASPIC,
                     roles=(ROLE_FRAGILE,),
                     detail="une objection formulée par ce rapport attaque l'inférence qui part de ce passage",
+                    records=records,
                 )
             )
     return found
@@ -553,6 +666,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     record = read_delp_record(view)
     roles_by_unit: Dict[str, Set[str]] = {}
     outcomes_by_unit: Dict[str, Set[str]] = {}
+    records_by_unit: Dict[str, Set[Tuple[str, str, str]]] = {}
     for entry in answers:
         answer = str(entry.get("answer") or "").strip().upper()
         if answer not in _DELP_DECIDED:
@@ -581,6 +695,12 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                     continue
                 roles_by_unit.setdefault(unit, set()).add(role)
                 outcomes_by_unit.setdefault(unit, set()).add(outcome)
+                atom = query[1]
+                if query[2]:
+                    atom += "(" + ",".join(query[2]) + ")"
+                records_by_unit.setdefault(unit, set()).add(
+                    (f"delp:{atom}", f"unit:{unit}", "verdict")
+                )
     found: Dict[str, List[LensSignal]] = {}
     for unit, roles in roles_by_unit.items():
         outcome = _delp_outcome(outcomes_by_unit[unit])
@@ -592,6 +712,7 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 ),
                 detail=f"une règle tirée de ce passage soutient une conclusion ({outcome})",
                 kind=outcome,
+                records=tuple(sorted(records_by_unit[unit])),
             )
         ]
     return found
@@ -600,6 +721,25 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
 def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The Dung lens: the passages the grounded extension settles against."""
     found: Dict[str, List[LensSignal]] = {}
+    records_by_target: Dict[str, Set[Tuple[str, str, str]]] = {}
+    frameworks = _read(state, "dung_frameworks") or {}
+    if isinstance(frameworks, Mapping):
+        for fw in frameworks.values():
+            if not is_native_dung_framework(fw):
+                continue
+            labels = grounded_labelling(fw)
+            if labels is None or decode_accepted_members(fw.get("extensions")) is None:
+                continue
+            for source, target in fw["attacks"]:
+                if (
+                    source in units
+                    and target in units
+                    and labels.get(source) == "in"
+                    and labels.get(target) == "out"
+                ):
+                    records_by_target.setdefault(target, set()).add(
+                        (f"unit:{source}", f"unit:{target}", "attack")
+                    )
     for argument, _label in decode_native_dung(state).rejected_by_arg.items():
         unit = str(argument)
         if unit not in units:
@@ -609,6 +749,7 @@ def _dung_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                 lens=LENS_DUNG,
                 roles=(ROLE_FRAGILE,),
                 detail="l'extension Dung retenue écarte ce passage",
+                records=tuple(sorted(records_by_target.get(unit, set()))),
             )
         )
     return found
@@ -624,13 +765,13 @@ def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
     fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, Mapping):
         return found
-    for record in fallacies.values():
+    for record_id, record in fallacies.items():
         if not isinstance(record, Mapping):
+            continue
+        if not is_speaker_move(record):
             continue
         target = str(record.get("target_argument_id") or "")
         if not target or target not in units:
-            continue
-        if not is_speaker_move(record):
             continue
         kind = str(record.get("type") or "").strip()
         found.setdefault(target, []).append(
@@ -641,6 +782,11 @@ def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
                     "un sophisme y est enregistré" + (f" ({kind})" if kind else "")
                 ),
                 kind=kind,
+                records=(
+                    ((f"fallacy:{record_id}", f"unit:{target}", "detection"),)
+                    if record_id is not None and str(record_id).strip()
+                    else ()
+                ),
             )
         )
     return found
@@ -678,6 +824,24 @@ def lens_signals(state: Any) -> Dict[str, List[LensSignal]]:
     )
 
 
+def lens_record_table(
+    signals: Mapping[str, List[LensSignal]],
+) -> Tuple[Dict[Tuple[str, str, str], Set[str]], Dict[str, int]]:
+    """Index emitted observations by record and count signals without records.
+
+    This is not a census of candidates filtered before signal emission.
+    """
+    readers: Dict[Tuple[str, str, str], Set[str]] = {}
+    unidentified: Dict[str, int] = {}
+    for unit_signals in signals.values():
+        for signal in unit_signals:
+            if not signal.records:
+                unidentified[signal.lens] = unidentified.get(signal.lens, 0) + 1
+            for record in signal.records:
+                readers.setdefault(record, set()).add(signal.lens)
+    return readers, unidentified
+
+
 def _figure(load_bearing: bool, fragile: bool) -> str:
     """What the passage IS — never what the analysis established."""
     if load_bearing and fragile:
@@ -685,6 +849,40 @@ def _figure(load_bearing: bool, fragile: bool) -> str:
     if load_bearing:
         return FIGURE_SUPPORT
     return FIGURE_CRACKED
+
+
+def _independent_signals(signals: Sequence[LensSignal]) -> List[LensSignal]:
+    """Assign at most one distinct recorded observation to each named lens."""
+    by_lens: Dict[str, List[LensSignal]] = {}
+    for signal in signals:
+        if signal.records:
+            by_lens.setdefault(signal.lens, []).append(signal)
+    table, _ = lens_record_table({"unit": list(signals)})
+    record_owner: Dict[Tuple[str, str, str], str] = {}
+
+    def assign(lens: str, visited: Set[Tuple[str, str, str]]) -> bool:
+        for record, readers in table.items():
+            if (
+                lens not in readers
+                or record in visited
+                or (record[2] == "detection" and lens != LENS_FALLACY)
+            ):
+                continue
+            visited.add(record)
+            owner = record_owner.get(record)
+            if owner is None or assign(owner, visited):
+                record_owner[record] = lens
+                return True
+        return False
+
+    for lens in by_lens:
+        assign(lens, set())
+    assigned = {lens: record for record, lens in record_owner.items()}
+    return [
+        next(signal for signal in by_lens[lens] if assigned[lens] in signal.records)
+        for lens in by_lens
+        if lens in assigned
+    ]
 
 
 def resolve_convergences(
@@ -708,20 +906,18 @@ def resolve_convergences(
     found_signals = lens_signals(state) if signals is None else signals
     found: List[NamedConvergence] = []
     for unit in sorted(found_signals):
-        kept: List[LensSignal] = []
-        seen: Set[str] = set()
+        eligible: List[LensSignal] = []
         for lens in LENS_ORDER:
             route = routes.get(lens)
             if route is None or route.route == ROUTE_COVERAGE:
                 continue
             if not route.discriminates:
                 continue
-            for signal in found_signals[unit]:
-                if signal.lens != lens or lens in seen:
-                    continue
-                kept.append(signal)
-                seen.add(lens)
-        if len(seen) < minimum:
+            eligible.extend(
+                signal for signal in found_signals[unit] if signal.lens == lens
+            )
+        kept = _independent_signals(eligible)
+        if len(kept) < minimum:
             continue
         roles = {role for signal in kept for role in signal.roles}
         load_bearing = ROLE_PORTEUR in roles
@@ -912,15 +1108,23 @@ def _goes_on(document: str, end: int) -> bool:
     return re.match(r"\s+\w", document[end : end + 8]) is not None
 
 
+def in_guillemets(anchor: str) -> str:
+    """The quote inside our sentence, without its own full stop: « … . ». »
+    closes twice. A question, an exclamation or an ellipsis stays."""
+    closed = anchor.endswith(".") and not anchor.endswith("..")
+    return f"« {anchor[:-1] if closed else anchor} »"
+
+
 def verbatim_anchor(
     unit_text: str,
     document: str,
     admit: Optional[Callable[[str], bool]] = None,
+    cap: int = ANCHOR_CAP,
 ) -> str:
     """The passage's own words as the document carries them — or ``""``.
 
     The longest stretch that is exact under the citation rule, both ends on
-    word edges, inside ``ANCHOR_CAP``: a first sentence that fits is kept
+    word edges, inside ``cap``: a first sentence that fits is kept
     whole, a longer one is cut at a word and carries the marker that says so,
     as does a stretch that stops inside a clause of the document.
     A word that fails is dropped and the stretch tried again, so the
@@ -934,7 +1138,7 @@ def verbatim_anchor(
     for candidate in _anchor_candidates(unit_text):
         text = candidate
         while len(text.split()) >= ANCHOR_MIN_WORDS:
-            cut = truncate_at_boundary(text, ANCHOR_CAP, marker="")
+            cut = truncate_at_boundary(text, cap, marker="")
             located = _located_on_word_edges(document, cut)
             anchor = cut
             if not _TERMINAL_RE.search(cut) and (
@@ -1223,12 +1427,30 @@ def apply_convergence_sentences(
     document = str(_read(state, "raw_text") or "")
     if not isinstance(units, Mapping) or not document:
         return narrative, ""
-    built = [
-        _sentence_and_anchor(
+    sourced_attacks = sourced_rejection_attacks(_state_view(state))
+    built = []
+    for convergence in convergences:
+        sentence, anchor = _sentence_and_anchor(
             convergence, str(units.get(convergence.unit_id, "")), document
         )
-        for convergence in convergences
-    ]
+        if any(signal.lens == LENS_DUNG for signal in convergence.signals):
+            attack = sourced_attacks.get(convergence.unit_id)
+            if not attack:
+                sentence = ""
+            elif sentence:
+                quote = truncate_at_boundary(attack[1], 120)
+                target_quote = truncate_at_boundary(attack[3], 120)
+                unsourced = "révèle un argument qui perd son assise dans le graphe, rien de plus"
+                sentence = (
+                    sentence.replace(
+                        unsourced,
+                        "montre que l'analyse met ces deux passages en opposition : "
+                        f"« {target_quote} » et « {quote} »",
+                    )
+                    if unsourced in sentence
+                    else ""
+                )
+        built.append((sentence, anchor))
     base = _without_closing(
         narrative, [sentence for sentence, _anchor in built if sentence]
     )

@@ -1,0 +1,36 @@
+{
+  "key": "d3052b0b1290e0e0cd61bc0c3f018f07032535f1e7c560210bf85ad616ddf3b6",
+  "value": {
+    "id": "msg_011CiLFfQkYF2WGWH48L7uh5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Ceux qui minimisent la crise climatique ont tort, car ils s'appuient sur des données sélectives pour défendre leur position.\", \"digressions\": \"La phrase « La transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme. » s'écarte de la thèse, qui porte sur la critique des minimisateurs de la crise climatique et non sur les avantages économiques de la transition.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101745,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 673,
+      "prompt_tokens": 454,
+      "total_tokens": 1127,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

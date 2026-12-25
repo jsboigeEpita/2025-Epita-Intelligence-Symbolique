@@ -1,0 +1,36 @@
+{
+  "key": "41ecb63dfb7de93b418f11d14e74cd5fff2a45f32576a9d29b0044521ed3bcb5",
+  "value": {
+    "id": "msg_011CiLFfarWFKV4jMTKrQWXe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la transition énergétique est nécessaire et serait aussi économiquement avantageuse à long terme. Digression localisée : la phrase « Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position. » vise les contradicteurs sans apporter d'argument en faveur de la thèse. Le reste de l'argumentation reste centré sur la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101745,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 296,
+      "prompt_tokens": 453,
+      "total_tokens": 749,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -128,7 +128,7 @@ class TestTheBriefingFallacyLines:
         )
         brief = DeepSynthesisAgent.build_artifact_briefing(state)
         assert (
-            "PORTÉE DES DÉTECTIONS : les 2 détection(s) de ce run portent "
+            "PORTÉE DES DÉTECTIONS : les 2 détection(s) de cette analyse portent "
             "sur 2 unités distinctes, parmi 5 unités identifiées" in brief
         ), brief[:400]
         assert "se lit sur ces 2 unités" in brief

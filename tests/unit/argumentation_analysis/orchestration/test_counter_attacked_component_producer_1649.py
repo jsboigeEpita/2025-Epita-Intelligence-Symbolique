@@ -109,6 +109,35 @@ def _fake_chat_factory(echoes, captured=None, component="inference"):
 _KEYS = ["arg_1", "arg_2", "arg_3"]
 
 
+def test_fallacy_provenance_travels_from_phase_to_counter_state(monkeypatch):
+    state = _units_state()
+    state.identified_fallacies = {
+        "f1": {
+            "type": "example",
+            "justification": "invented",
+            "target_argument_id": "arg_1",
+            "phase_index": 0,
+        }
+    }
+    context = _context_for(state)
+    context["phase_hierarchical_fallacy_output"] = {
+        "fallacies": [
+            {"type": "example", "explanation": "invented", "target_argument": "arg_1"}
+        ]
+    }
+    monkeypatch.setenv("OPENAI_API_KEY", _FAKE_KEY)
+    monkeypatch.setattr(
+        invoke_callables, "_guarded_chat_completion", _fake_chat_factory(["arg_1"])
+    )
+    result = asyncio.run(_invoke_counter_argument(state.raw_text, context))
+    sourced = [
+        c for c in result["llm_counter_arguments"] if c.get("source_fallacy_id") == "f1"
+    ]
+    assert sourced
+    _write_counter_argument_to_state(result, state, {})
+    assert any(c.get("source_fallacy_id") == "f1" for c in state.counter_arguments)
+
+
 class TestThePromptAsksForTheComponent:
     """#1649 — the producer's contract: the prompt OFFERS the field and its
     vocabulary. Born red on main: main's counter prompt names neither."""

@@ -1,0 +1,36 @@
+{
+  "key": "f5dca02fae6151405219598106cfbc62cda86142d10db6eea50e2297a59d7188",
+  "value": {
+    "id": "msg_011CiLFaGUKzq7FHqsNxGqmc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 1.0, \"exhibit\": \"Thèse : la peine de mort est une sanction nécessaire dans certains cas extrêmes, car elle a un effet dissuasif contre les crimes les plus graves, comme le meurtre (formulation tronquée dans l'entrée). Digressions identifiées : aucune. Verdict de l'étape 2 : toutes les propositions sont pertinentes et servent la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101673,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 296,
+      "prompt_tokens": 405,
+      "total_tokens": 701,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

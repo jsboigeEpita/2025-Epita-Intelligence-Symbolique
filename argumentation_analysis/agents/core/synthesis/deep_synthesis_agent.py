@@ -1306,7 +1306,7 @@ class DeepSynthesisAgent(BaseAgent):
                 sections.append(f"| `{a.arg_id}` | {desc} | {attacked} |")
             sections.append("")
         else:
-            sections.append("_No arguments identified in this run._\n")
+            sections.append("_No arguments identified in this analysis._\n")
 
         # S3 — Fallacy diagnosis
         sections.append("## 3. Fallacy Diagnosis by Family\n")
@@ -1331,7 +1331,7 @@ class DeepSynthesisAgent(BaseAgent):
                         f"_Impacts: {', '.join(f'`{a}`' for a in f.impacted_args)}_\n"
                     )
         else:
-            sections.append("_No fallacies detected in this run._\n")
+            sections.append("_No fallacies detected in this analysis._\n")
 
         # S4 — Formal method findings
         sections.append("## 4. Formal-Method Findings\n")
@@ -1362,7 +1362,7 @@ class DeepSynthesisAgent(BaseAgent):
                         f"_Linked to arguments: {', '.join(f'`{a}`' for a in ff.linked_args)}_\n"
                     )
         else:
-            sections.append("_No formal findings in this run._\n")
+            sections.append("_No formal findings in this analysis._\n")
 
         # S5 — Dung dialectical structure
         sections.append("## 5. Dialectical Structure (Dung)\n")
@@ -1393,7 +1393,7 @@ class DeepSynthesisAgent(BaseAgent):
             if ds.interpretation:
                 sections.append(f"{ds.interpretation}\n")
         else:
-            sections.append("_No Dung framework computed in this run._\n")
+            sections.append("_No Dung framework computed in this analysis._\n")
 
         # S6 — Belief revision trace
         sections.append("## 6. Belief Revision Trace\n")
@@ -1405,7 +1405,7 @@ class DeepSynthesisAgent(BaseAgent):
                 )
             sections.append("")
         else:
-            sections.append("_No belief retractions in this run._\n")
+            sections.append("_No belief retractions in this analysis._\n")
 
         # S7 — Counter-arguments
         sections.append("## 7. Counter-Arguments\n")
@@ -1422,7 +1422,7 @@ class DeepSynthesisAgent(BaseAgent):
                 )
             sections.append("")
         else:
-            sections.append("_No counter-arguments generated in this run._\n")
+            sections.append("_No counter-arguments generated in this analysis._\n")
 
         # S8 — Cross-text parallels
         sections.append("## 8. Cross-Text Rhetorical Parallels\n")
@@ -1439,7 +1439,7 @@ class DeepSynthesisAgent(BaseAgent):
             # #2344: say why the section is empty, and only what the report knows.
             status = report.cross_text_parallels_status or "not_computed"
             if status == "computed":
-                sections.append("_No cross-text parallels found in this run._\n")
+                sections.append("_No cross-text parallels found in this analysis._\n")
             elif status == "not_computed":
                 sections.append(
                     "_Cross-text parallels not computed: no phase of this pipeline "
@@ -1497,7 +1497,7 @@ class DeepSynthesisAgent(BaseAgent):
             status = report.grounded_synthesis_status or "not attempted"
             sections.append(
                 f"_Grounded transversal synthesis {status} — no LLM-grounded "
-                f"cross-artifact synthesis was produced for this run._\n"
+                f"cross-artifact synthesis was produced for this analysis._\n"
             )
         if report.value_gates:
             vg = report.value_gates
@@ -1525,7 +1525,7 @@ class DeepSynthesisAgent(BaseAgent):
             status = report.final_synthesis_status or "not generated"
             sections.append(
                 f"_Final synthesis {status} — no LLM-conducted synthesis "
-                f"was produced for this run._\n"
+                f"was produced for this analysis._\n"
             )
 
         return "\n".join(sections)
@@ -1646,7 +1646,7 @@ class DeepSynthesisAgent(BaseAgent):
         ]
         if not by_semantics:
             lines.append(
-                "No extension was computed for it in this run, so no argument "
+                "No extension was computed for it in this analysis, so no argument "
                 "is reported as accepted or rejected."
             )
         if grounded:
@@ -2191,7 +2191,7 @@ class DeepSynthesisAgent(BaseAgent):
             _k_units = len(_fallacy_targets)
             lines.append(
                 f"PORTÉE DES DÉTECTIONS : les {len(fallacies)} détection(s) de "
-                f"ce run portent sur {_k_units} unités distinctes, parmi "
+                f"cette analyse portent sur {_k_units} unités distinctes, parmi "
                 f"{_n_units} unités identifiées — toute régularité d'un geste "
                 f"se lit sur ces {_k_units} unités, pas sur le document entier."
             )

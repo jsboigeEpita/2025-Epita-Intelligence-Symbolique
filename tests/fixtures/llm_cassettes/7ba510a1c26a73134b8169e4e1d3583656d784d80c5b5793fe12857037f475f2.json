@@ -1,0 +1,36 @@
+{
+  "key": "7ba510a1c26a73134b8169e4e1d3583656d784d80c5b5793fe12857037f475f2",
+  "value": {
+    "id": "msg_011CiLF3u29UXR1oSxgXBcBZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Les points 1 et 2 sont deux prémisses distinctes (vieillissement du fonds actuel ; prépondérance des jeunes lecteurs). Le point 3 est une conclusion qui s'appuie sur ces deux prémisses et introduit une proposition nouvelle (élargir le fonds jeunesse, option A). Le point 4 introduit une autre option (espace numérique avec ordinateurs), non reprise des points précédents, mais son énoncé est tronqué. Aucune reprise en substance n'est relevée : chaque point apporte une idée nouvelle. Verdict de l'étape 2 : points_distincts.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101262,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 548,
+      "prompt_tokens": 450,
+      "total_tokens": 998,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

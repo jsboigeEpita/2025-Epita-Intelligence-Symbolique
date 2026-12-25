@@ -1,0 +1,36 @@
+{
+  "key": "be6f2af70c6833d93ceca4203831bbfc2de3ef3d277f71514f9dea8ddb246311",
+  "value": {
+    "id": "msg_011CiLEPhGeypyrEYn65TLbo",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Travailler plus longtemps est dans l'ordre des choses » → conclusion « Travailler plus longtemps est légitime ». Verdict : saut_logique. La conclusion ne découle pas de la prémisse : « dans l'ordre des choses » exprime une idée de normalité ou de naturalité, et l'argument passe à une conclusion de légitimité sans justification intermédiaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100744,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 453,
+      "prompt_tokens": 404,
+      "total_tokens": 857,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

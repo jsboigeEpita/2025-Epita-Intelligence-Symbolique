@@ -24,11 +24,84 @@ class Reworded(NamedTuple):
     acts: Tuple[str, ...]
     now: str
     former: str
+    #: how many times the passage is in the prompt of the test state.
+    count: int = 1
 
 
 _BOTH = ("act2", "act3")
 
+#: #4127: the prompts say « cette analyse » where they said « ce run ».
+_WITHOUT_RUN_4127: List[Reworded] = [
+    Reworded("#4127", acts, now, former, count)
+    for acts, now, former, count in (
+        (
+            ("act2",),
+            "indisponible dans cette analyse).",
+            "indisponible sur ce run).",
+            2,
+        ),
+        (
+            ("act2",),
+            "INDISPONIBLE dans cette analyse :",
+            "INDISPONIBLE sur ce run :",
+            1,
+        ),
+        (
+            _BOTH,
+            "LIGNES LECTURES DE L'ANALYSE ci-dessus",
+            "LIGNES LECTURES DU RUN ci-dessus",
+            1,
+        ),
+        (
+            _BOTH,
+            "La ligne BASE DE L'ANALYSE dit sur\n  quoi repose le reste de l'analyse (",
+            "La ligne BASE DU RUN dit sur\n  quoi repose le reste du run (",
+            1,
+        ),
+        (
+            ("act3",),
+            "pas concluable dans cette analyse »)",
+            "pas concluable sur ce run »)",
+            1,
+        ),
+        (
+            ("act3",),
+            "pas documentés par cette analyse ;",
+            "pas documentés par ce run ;",
+            1,
+        ),
+        (
+            ("act3",),
+            "tache aveugle nommée dans cette analyse",
+            "tache aveugle nommée sur ce run",
+            2,
+        ),
+        (
+            ("act3",),
+            "aucun résultat de cette analyse n'établit",
+            "aucun résultat de ce run n'établit",
+            1,
+        ),
+        (("act3",), "aucun axe de cette analyse ne", "aucun axe de ce run ne", 1),
+    )
+]
+
 REWORDED: List[Reworded] = [
+    # #3560: the writer is no longer asked for the movements' count — the
+    # pipeline counts them.
+    Reworded(
+        "#3560",
+        ("act2",),
+        "nommé dans la clôture du récit. Les constats que la clôture ne reprend "
+        "pas se comptent à la fin, sous la forme exacte « N constats de "
+        "couverture non repris sur M ».\n",
+        "nommé dans la clôture du récit. Ce que tu ne traites pas se compte à "
+        "la fin, sous la forme exacte « N mouvements non traités sur M » — et, "
+        "pour les constats que la clôture ne reprend pas, « N constats de "
+        "couverture non repris sur M ». Un absent sans son compte est une "
+        "perte silencieuse, jamais un choix mesuré.\n",
+    ),
+    *_WITHOUT_RUN_4127,
     # #4125: the prompts no longer say what a formal result is FOR, nor offer a
     # sentence saying that consistency confirms the reasoning.
     Reworded(
@@ -102,6 +175,8 @@ def restore_former_wording(prompt: str, act: str, *extra: Reworded) -> str:
         if act not in change.acts:
             continue
         found = prompt.count(change.now)
-        assert found == 1, f"{change.issue}: passage found {found} times in {act}"
-        prompt = prompt.replace(change.now, change.former, 1)
+        assert (
+            found == change.count
+        ), f"{change.issue}: passage found {found} times in {act}"
+        prompt = prompt.replace(change.now, change.former)
     return prompt

@@ -1,0 +1,36 @@
+{
+  "key": "d5c56a246fe56f386ff58a9149622eb2b70d0739c00516d963dacc3e868eefef",
+  "value": {
+    "id": "msg_011CiLFVLKccXpabhxdYr6mq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101607,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 405,
+      "prompt_tokens": 723,
+      "total_tokens": 1128,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

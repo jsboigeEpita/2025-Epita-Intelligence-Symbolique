@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\"logic_coherent\", \"proof_found\"],\n  \"modal_formulas\": [\"[](logic_coherent)\", \"<>(proof_found)\"]\n}\n```",
+      "content": "```json\n{\n  \"propositions\": [\"logic_coherent\", \"proof_found\"],\n  \"modal_formulas\": [\"[](logic_coherent)\", \"<>(proof_found)\"]\n}\n```\n\n- « Il est nécessaire que la logique soit cohérente » → `[](logic_coherent)` (nécessité)\n- « Il est possible que nous trouvions une preuve » → `<>(proof_found)` (possibilité)",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pKPyt1QnyU9bnUHAhU",
-        "created": 1797351630,
+        "id": "msg_011CiLFSnPBo4cmuxHnzG2F3",
+        "created": 1798101572,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 534,
           "prompt_tokens_details": null,
-          "completion_tokens": 203,
+          "completion_tokens": 262,
           "completion_tokens_details": null
         }
       }

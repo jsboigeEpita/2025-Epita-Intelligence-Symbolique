@@ -1,0 +1,36 @@
+{
+  "key": "bbb07bb0eb37eb026f51f38a24cf17dcfdea8ed08104c0ff48718e07fee04e9a",
+  "value": {
+    "id": "msg_011CiLENBqKMGABGqLngKNXu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"La réforme des retraites est nécessaire, car tous les pays européens l'ont déjà faite.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1290,
+      "prompt_tokens": 491,
+      "total_tokens": 1781,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

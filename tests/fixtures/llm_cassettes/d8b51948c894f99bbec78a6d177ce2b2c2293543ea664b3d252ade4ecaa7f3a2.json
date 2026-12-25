@@ -1,0 +1,36 @@
+{
+  "key": "d8b51948c894f99bbec78a6d177ce2b2c2293543ea664b3d252ade4ecaa7f3a2",
+  "value": {
+    "id": "msg_011CiLF36fburUGMSFMsGHKj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses « Le fonds actuel vieillit ; les plus jeunes lecteurs sont les plus nombreux ». Conclusion « Il faut élargir le fonds de livres jeunesse (Option A) et orienter la subvention vers les livres jeunesse ». Verdict de structure : progression_logique. Une inférence réelle relie le vieillissement du fonds et le poids des jeunes lecteurs à l'élargissement du fonds jeunesse. Elle reste imparfaite : l'orientation de la subvention n'est pas justifiée par les prémisses et l'Option A n'est pas explicitée.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101251,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 500,
+      "prompt_tokens": 442,
+      "total_tokens": 942,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

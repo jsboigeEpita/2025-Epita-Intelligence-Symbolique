@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n[\n  {\"fallacy_name\": \"Argumentum ad populum (appel à la popularité)\", \"root_category\": \"Influence\", \"confidence\": 0.9, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit, donc elle doit l'être.\"},\n  {\"fallacy_name\": \"Confusion du désir et de l'obligation (passage du « est voulu » au « doit être »)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.7, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit, donc elle doit l'être.\"},\n  {\"fallacy_name\": \"Non sequitur (la conclusion ne découle pas des prémisses)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.5, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit, donc elle doit l'être.\"},\n  {\"fallacy_name\": \"Généralisation hâtive (affirmation universelle « tout le hameau » non étayée)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.3, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit\"}\n]\n```",
+      "content": "```json\n[\n  {\"fallacy_name\": \"Argumentum ad populum (appel à la popularité)\", \"root_category\": \"Influence\", \"confidence\": 0.85, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit, donc elle doit l'être.\"},\n  {\"fallacy_name\": \"Confusion du descriptif et du normatif (is-ought)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.7, \"quote\": \"veut la fontaine ouverte la nuit, donc elle doit l'être\"},\n  {\"fallacy_name\": \"Non sequitur\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.4, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit, donc elle doit l'être.\"},\n  {\"fallacy_name\": \"Généralisation hâtive (généralisation abusive)\", \"root_category\": \"Erreur de raisonnement\", \"confidence\": 0.25, \"quote\": \"Tout le hameau veut la fontaine ouverte la nuit\"}\n]\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3okYtVMSKFeyPXNfqy1",
-        "created": 1797351189,
+        "id": "msg_011CiLEscyiT5tc293nidMjp",
+        "created": 1798101126,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 425,
           "prompt_tokens_details": null,
-          "completion_tokens": 1346,
+          "completion_tokens": 1352,
           "completion_tokens_details": null
         }
       }

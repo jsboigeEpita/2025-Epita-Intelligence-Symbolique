@@ -1,0 +1,36 @@
+{
+  "key": "34e0fce0ffa93f070ba28c00b741a6d208f70d66f9750bae58d9064f136c7e5a",
+  "value": {
+    "id": "msg_011CiLENbJhe677aZPP92rw8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement justifie le report de l'âge de départ à la retraite par des arguments fallacieux, notamment l'idée que travailler plus longtemps relève de l'évidence. Digression localisée : une seule phrase, consacrée au ministre des finances, critique chiffrée distincte (déficit de 2,3 % du PIB d'ici 2030 fondé sur une hypothèse de croissance optimiste de 1,8 % par an). Elle reste isolée, l'ensemble du passage demeure centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100729,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 471,
+      "prompt_tokens": 486,
+      "total_tokens": 957,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

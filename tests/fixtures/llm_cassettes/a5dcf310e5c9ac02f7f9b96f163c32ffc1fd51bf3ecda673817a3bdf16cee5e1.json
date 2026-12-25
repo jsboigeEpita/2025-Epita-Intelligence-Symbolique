@@ -1,0 +1,36 @@
+{
+  "key": "a5dcf310e5c9ac02f7f9b96f163c32ffc1fd51bf3ecda673817a3bdf16cee5e1",
+  "value": {
+    "id": "msg_011CiLENAYvrdyG6dSun4DDE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le gouvernement justifie le report de l'âge de départ à la retraite par des arguments fallacieux : l'idée que travailler plus longtemps relève de l'ordre naturel est un sophisme naturaliste, et la menace d'un effondrement du système dans cinq ans est un appel à la peur.\", \"digressions\": \"La phrase sur le ministre des finances : le déficit de 2,3 % du PIB d'ici 2030 repose sur une hypothèse de croissance optimiste de 1,8 % par an. Elle introduit une critique chiffrée distincte de la thèse sur les sophismes (naturalisme, appel à la peur) et ne sert pas à la démontrer.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 578,
+      "prompt_tokens": 555,
+      "total_tokens": 1133,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

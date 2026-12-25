@@ -1,0 +1,36 @@
+{
+  "key": "9bf5830aeea56516eb76434fc67cb06cd0b17895d8f4c33b5912f817dc70d980",
+  "value": {
+    "id": "msg_011CiLFhMuCNu9p1r6YB2NZB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points complets et distincts : (1) la position adverse attribuée, selon laquelle la crise climatique serait exagérée ou moins grave qu'on ne le dit ; (2) l'unanimité des modèles prédictifs sur l'impact des activités humaines. Le point 1 concerne la gravité perçue de la crise et le point 2 l'attribution causale, sans reprise en substance entre eux. Le point 3 est tronqué (« Ceux ») et ne peut pas être évalué, donc aucune redondance localisée n'est démontrée. Le verdict d'étape 2 (points_distincts) est cohérent avec ce qui est visible.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101771,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 470,
+      "prompt_tokens": 449,
+      "total_tokens": 919,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

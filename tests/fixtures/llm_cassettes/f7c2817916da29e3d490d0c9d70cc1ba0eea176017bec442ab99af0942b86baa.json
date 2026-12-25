@@ -1,0 +1,36 @@
+{
+  "key": "f7c2817916da29e3d490d0c9d70cc1ba0eea176017bec442ab99af0942b86baa",
+  "value": {
+    "id": "msg_011CiLFg6J4o7KyNQ5N4mooe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation reprend fidèlement l'objection (le climat a toujours changé, donc le réchauffement actuel ne se distingue pas) et y répond directement en soutenant que la vitesse du changement actuel, distincte des variations passées, invalide ce rapprochement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101753,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 390,
+      "prompt_tokens": 622,
+      "total_tokens": 1012,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

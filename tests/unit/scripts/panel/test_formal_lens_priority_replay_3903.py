@@ -71,7 +71,12 @@ def _signals(spec: Dict[str, List[str]]) -> Dict[str, List[Any]]:
     lc, _nd = replay._lenses()
     return {
         unit: [
-            lc.LensSignal(lens=lens, roles=(lc.ROLE_FRAGILE,), detail="")
+            lc.LensSignal(
+                lens=lens,
+                roles=(lc.ROLE_FRAGILE,),
+                detail="",
+                records=((f"fixture:{lens}", f"unit:{unit}", "observation"),),
+            )
             for lens in lenses
         ]
         for unit, lenses in spec.items()

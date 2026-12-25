@@ -1,0 +1,36 @@
+{
+  "key": "8d77e2ff24ad11e2fb5447b657b2a7cc4f91de7f1f3dea29399dbe2ff8f07dd5",
+  "value": {
+    "id": "msg_011CiLEMk1JadcGQVd8v5cqu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_thesis\": true, \"thesis\": \"L'argument d'autorité du Premier ministre, selon lequel la réforme des retraites est nécessaire parce que tous les pays européens l'ont déjà faite, est invalide, car il ne tient pas compte des différences structurelles entre les systèmes de retraite.\", \"digressions\": \"« De plus, affirmer que « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur classique. » : cette phrase critique un autre sophisme (l'appel à la peur) et ne porte pas sur l'argument d'autorité, qui est le seul objet de la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100718,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 685,
+      "prompt_tokens": 490,
+      "total_tokens": 1175,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

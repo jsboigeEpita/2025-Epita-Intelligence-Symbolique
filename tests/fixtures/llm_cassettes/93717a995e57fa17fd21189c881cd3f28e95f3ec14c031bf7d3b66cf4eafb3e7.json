@@ -1,0 +1,36 @@
+{
+  "key": "93717a995e57fa17fd21189c881cd3f28e95f3ec14c031bf7d3b66cf4eafb3e7",
+  "value": {
+    "id": "msg_011CiLFaoJyEqhMDJWFJxffP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La peine de mort ne devrait pas être appliquée, car le système judiciaire peut se tromper\", \"main_thesis\": \"La peine de mort est justifiée, car certains criminels sont irrécupérables et représentent un danger permanent pour la société\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101683,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 553,
+      "prompt_tokens": 515,
+      "total_tokens": 1068,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

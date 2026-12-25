@@ -1,0 +1,36 @@
+{
+  "key": "9eb7c8a3b77a8808d1a5861426d213ae582ace184db5ad4b3db93def2cfc6bba",
+  "value": {
+    "id": "msg_011CiLFfrDygXQtGncYS7p7r",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : l'objection sceptique selon laquelle le climat a toujours changé est affaiblie, car elle omet la vitesse sans précédent du réchauffement actuel. Digression localisée : la phrase « Les modèles prédictifs sont unanimes sur l'impact des activités humaines. » introduit une thèse distincte (l'attribution du réchauffement aux activités humaines) qui ne sert pas l'argument. L'ensemble reste centré sur la thèse principale.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 354,
+      "prompt_tokens": 481,
+      "total_tokens": 835,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

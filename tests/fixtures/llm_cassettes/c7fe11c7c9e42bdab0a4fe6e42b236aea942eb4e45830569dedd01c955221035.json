@@ -1,0 +1,36 @@
+{
+  "key": "c7fe11c7c9e42bdab0a4fe6e42b236aea942eb4e45830569dedd01c955221035",
+  "value": {
+    "id": "msg_011CiLFbAGnfPt3nqR9xkqc6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « La peine de mort a un effet dissuasif contre les crimes les plus graves, comme le meurtre de masse ; les avancées en ADN réduisent considérablement le » (prémisse tronquée) ; conclusion = « La peine de mort est une sanction nécessaire dans certains cas extrêmes. » Verdict de structure : saut_logique. La conclusion ne découle pas des prémisses : un effet dissuasif allégué et une prémisse incomplète ne suffisent pas à établir la nécessité de la peine de mort dans certains cas extrêmes. Aucune inférence solide n'est démontrée, d'où un score de 0.0.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101686,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 410,
+      "prompt_tokens": 449,
+      "total_tokens": 859,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

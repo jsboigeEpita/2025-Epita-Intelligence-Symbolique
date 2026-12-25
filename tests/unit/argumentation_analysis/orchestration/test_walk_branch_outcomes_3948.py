@@ -337,16 +337,19 @@ class TestNothingMovesWithoutANamedOutcome:
         # The sibling record is written as before: nothing else moved.
         assert entry["per_unit_outcomes"] == {"arg_1": 0, "arg_2": 0}
         assert entry["unit_ids"] == ["arg_1", "arg_2"]
-        # #3956/#3747 — the census gains a key per measure (the
-        # mismatched-citation count, the disagreement count) and the keys it
-        # already carried are unchanged: the measure is additive, and the
-        # entry itself still holds no branch key.
+        # #3956/#3747/#4099 — the census gains a key per measure (the
+        # mismatched-citation count, the disagreement count, the two
+        # confirmation counts) and the keys it already carried are unchanged:
+        # the measure is additive, and the entry itself still holds no branch
+        # key.
         assert wo.walk_outcome_census(state) == {
             "by_action": {},
             "by_unit": {},
             "refutations": [],
             "unmatched_citations": {},
             "author_disagreements": {},
+            "confirmations_asked_again": {},
+            "confirmations_without_verdict": {},
         }
 
     async def test_a_refutation_free_record_holds_counts_and_an_empty_list(

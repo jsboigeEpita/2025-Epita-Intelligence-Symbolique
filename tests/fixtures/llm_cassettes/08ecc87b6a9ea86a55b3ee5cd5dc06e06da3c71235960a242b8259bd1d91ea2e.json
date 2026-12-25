@@ -1,0 +1,36 @@
+{
+  "key": "08ecc87b6a9ea86a55b3ee5cd5dc06e06da3c71235960a242b8259bd1d91ea2e",
+  "value": {
+    "id": "msg_011CiLFbn4qLFn9dBnk3F8Vf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Trois points distincts : (1) effet dissuasif de la peine de mort contre les crimes les plus graves, argument conséquentialiste ; (2) nécessité de la peine de mort dans certains cas extrêmes, argument de justice ou de rétribution ; (3) risque d'erreur judiciaire, objection des opposants. Redondance localisée : les points 1 et 2 visent le même périmètre (crimes extrêmes) et se recoupent partiellement, sans reprise substantielle de la même idée. Le point 3 est une objection et n'apporte aucune reprise.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101695,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 587,
+      "prompt_tokens": 443,
+      "total_tokens": 1030,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

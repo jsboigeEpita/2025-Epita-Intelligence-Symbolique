@@ -1,0 +1,36 @@
+{
+  "key": "e525379e89166aafd0aa43a33a6d6b66cfe45902fa7220d595062435ee6117d8",
+  "value": {
+    "id": "msg_011CiLFVopLbZYp7kAfV1Cku",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective.\", \"conclusion\": \"Cela renforce l'argument en faveur de la vaccination généralisée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101614,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 566,
+      "prompt_tokens": 523,
+      "total_tokens": 1089,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

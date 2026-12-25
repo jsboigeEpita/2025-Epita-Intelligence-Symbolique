@@ -1,0 +1,36 @@
+{
+  "key": "3c2fe8aa749c38809bd58ac3a2a40f5ea2dfd42bc650a683dd0d7744c3888f82",
+  "value": {
+    "id": "msg_011CiLFcMuoUxvQ5DXNK1Aou",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Point 1 : la peine capitale est justifiée par l'irrécupérabilité de certains criminels, qui constituent un danger permanent pour la société. Cette thèse est formulée deux fois, mais l'étape 1 la compte comme un seul point : la reprise est localisée et ne couvre pas de nouvelle idée. Point 2 : objection des opposants, dont le texte est tronqué (« le sy… »), donc non évaluable en détail. Verdict de l'étape 2 : redondance sémantique signalée. Les éléments visibles ne permettent pas de confirmer des répétitions sur plusieurs points, d'où un score intermédiaire et provisoire, à réviser si le texte complet montre d'autres reprises en substance.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101704,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 750,
+      "prompt_tokens": 432,
+      "total_tokens": 1182,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

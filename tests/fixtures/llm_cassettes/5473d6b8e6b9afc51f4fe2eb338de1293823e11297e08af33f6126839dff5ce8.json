@@ -1,0 +1,36 @@
+{
+  "key": "5473d6b8e6b9afc51f4fe2eb338de1293823e11297e08af33f6126839dff5ce8",
+  "value": {
+    "id": "msg_011CiLEQZ8Y73spSKRdHk5Wu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Deux points distincts : (1) le gouvernement présente le report de l'âge de la retraite comme légitime parce que « dans l'ordre des choses » (argument de naturalité, relayé par les syndicats) ; (2) l'affirmation que le système s'effondrera dans cinq ans sans action immédiate, formulée comme appel à l'urgence (argument de crise). Aucune reprise en substance entre les deux : l'un fonde la légitimité sur la normalité, l'autre sur la menace. Le verdict « redondance_sémantique » fourni à l'étape 2 n'est pas étayé par les points listés. Le point 2 est tronqué (« est un appel à »), ce qui limite l'analyse de sa structure complète.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100756,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 550,
+      "prompt_tokens": 440,
+      "total_tokens": 990,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

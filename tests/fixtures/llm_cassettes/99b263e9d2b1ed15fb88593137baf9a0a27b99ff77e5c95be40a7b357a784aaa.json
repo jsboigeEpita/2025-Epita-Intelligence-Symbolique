@@ -1,0 +1,36 @@
+{
+  "key": "99b263e9d2b1ed15fb88593137baf9a0a27b99ff77e5c95be40a7b357a784aaa",
+  "value": {
+    "id": "msg_011CiLFfEqz8XP6cJpnPENQT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_clarity_obstacle\": true, \"obstacles\": \"Jargon technique non défini : « modeles predictifs » (terme spécialisé de la modélisation climatique, employé sans explication ; le lecteur ne sait pas quels modèles sont visés ni sur quelle base ils sont jugés unanimes).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101743,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 598,
+      "prompt_tokens": 498,
+      "total_tokens": 1096,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

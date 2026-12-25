@@ -1,0 +1,36 @@
+{
+  "key": "af49a3d1852d6dc2eac54b0d1b0973a73dafd707f31a63bebe6a1c4bacbe2427",
+  "value": {
+    "id": "msg_011CiLEvfx9RnVNdopyADmNK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Aucune thèse principale n'est défendue : le texte présente trois options pour l'usage de 2000 euros d'un club d'échecs (A : tournoi inter-villes ; B : matériel pédagogique et échiquiers ; C : format hybride à 1000 euros chacun) sans argumenter en faveur de l'une d'elles.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101164,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 342,
+      "prompt_tokens": 506,
+      "total_tokens": 848,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

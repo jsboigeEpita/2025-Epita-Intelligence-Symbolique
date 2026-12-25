@@ -135,7 +135,7 @@ class TestReadingLicenseCheck:
         state = _state_with_cause("between_sources")
         text = (
             "Le discours porte une contradiction entre unités sources "
-            "(u1 / u2) — locuteurs non documentés par ce run."
+            "(u1 / u2) — locuteurs non documentés par cette analyse."
         )
         assert check_reading_license(text, state)["flags"] == []
 

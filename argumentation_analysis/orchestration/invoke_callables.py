@@ -282,6 +282,7 @@ __all__ = [
     "_invoke_fol_reasoning",
     "_invoke_cross_passage_consistency",
     "_invoke_coverage_review",
+    "_invoke_read_first",
     "_coverage_route_to_lens",
     "_coverage_run_logic_lens",
     "_invoke_nl_to_logic",
@@ -1783,6 +1784,8 @@ def _stamp_counter_targets(
         if not isinstance(ca, dict):
             stamped.append(ca)
             continue
+        # Provenance is assigned by the producer, never by the model reply.
+        ca.pop("source_fallacy_id", None)
         echo = str(ca.get("target_argument", "")).strip()
         key = (
             echo[1:-1].strip() if echo.startswith("[") and echo.endswith("]") else echo
@@ -2268,11 +2271,15 @@ async def _invoke_counter_argument(
             # Fallacy-first priority kept (#2896): fallacious targets lead.
             targets = []
             target_ids: List[Optional[str]] = []
-            for f in fallacies:
+            fallacy_target_indexes: Dict[str, List[int]] = {}
+            for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
                     targets.append(
                         f"[FALLACY: {f.get('type', f.get('fallacy_type', ''))}] "
                         f"{f.get('explanation', '')[:100]}"
+                    )
+                    fallacy_target_indexes.setdefault(targets[-1], []).append(
+                        phase_index
                     )
                     # #2968: the fallacy payload carries the arg_N it attacks
                     # (#1633: an identifier HERE, free text in the counter
@@ -2339,6 +2346,29 @@ async def _invoke_counter_argument(
                 target_ids=target_ids,
                 context_note=_ca_context_note,
             )
+            # The phase index is the persisted join to the fallacy producer.
+            # Duplicate offered texts or phase indices are ambiguous, never
+            # choose the first candidate.
+            stored_fallacies = getattr(_ca_state, "identified_fallacies", {})
+            if isinstance(stored_fallacies, dict):
+                for counter in llm_counters:
+                    if not isinstance(counter, dict):
+                        continue
+                    indexes = fallacy_target_indexes.get(
+                        str(counter.get("target_text") or ""), []
+                    )
+                    if len(indexes) != 1:
+                        continue
+                    matches = [
+                        str(key)
+                        for key, value in stored_fallacies.items()
+                        if isinstance(value, dict)
+                        and value.get("phase_index") == indexes[0]
+                        and value.get("target_argument_id")
+                        == counter.get("target_unit_id")
+                    ]
+                    if len(matches) == 1:
+                        counter["source_fallacy_id"] = matches[0]
     except LLMCacheMiss:
         raise
     except Exception as e:
@@ -3773,7 +3803,7 @@ async def _invoke_governance(
                 )
                 context_parts.append(
                     (
-                        "Quality assessment: unmeasured on this run, "
+                        "Quality assessment: unmeasured in this analysis, "
                         if avg_frac is None
                         else f"Quality assessment: {avg_frac:.0%} of the "
                         "applicable dimensions held on average, "
@@ -13654,9 +13684,36 @@ async def _fol_entailment_inferences(
                     signature_err,
                 )
                 continue
+            # Compare the original predicate names before the common signature
+            # legalises them. Independent translations can invent disjoint names;
+            # a solver answer in that case would describe the translation only.
+            try:
+                premise_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata(premise_formulas)[
+                        "predicate_map"
+                    ]
+                )
+                query_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
+                        "predicate_map"
+                    ]
+                )
+            except Exception:
+                # The joint signature may succeed while a separate extraction
+                # fails. Without both sets there is no justified comparison.
+                reason = "query_predicates_unidentified"
+            else:
+                if not query_predicates:
+                    # Even a logical constant may be decidable by a solver; this
+                    # predicate-overlap gate cannot justify a verdict for it.
+                    reason = "query_predicates_unidentified"
+                elif not query_predicates.intersection(premise_predicates):
+                    reason = "query_predicate_absent_from_premises"
+                else:
+                    reason = ""
             verdict: Optional[bool] = None
-            message = "no handler; no query verdict"
-            if fol_handler is not None:
+            message = reason or "no handler; no query verdict"
+            if fol_handler is not None and not reason:
                 try:
                     verdict, message = await asyncio.to_thread(
                         fol_handler.execute_fol_query, kb_text, query
@@ -13671,6 +13728,7 @@ async def _fol_entailment_inferences(
                     "minted_under": minted_under,
                     "query": query,
                     "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
+                    **({"reason": reason} if reason else {}),
                     "message": str(message or "")[:200],
                 }
             )
@@ -17168,11 +17226,15 @@ async def _invoke_act2_narrative(
 # is the one ``_invoke_stakes_extractor`` already uses; it is repeated here as a
 # named helper rather than a third inline copy so the two personas cannot drift
 # on sampling or on the guard.
-_PersonaCallable = Callable[[str], Awaitable[str]]
+#
+# It takes one prompt, or a whole conversation (#4138).
+_PersonaCallable = Callable[[Any], Awaitable[str]]
 
 
 def _build_persona_callable(
-    site: str, max_completion_tokens: Optional[int] = None
+    site: str,
+    max_completion_tokens: Optional[int] = None,
+    json_answer: bool = True,
 ) -> Tuple[Optional[_PersonaCallable], str]:
     """Resolve the route once; return ``(prompt -> str callable, reason)``.
 
@@ -17197,8 +17259,9 @@ def _build_persona_callable(
     messages), so the mode is what the prompt already asks for; on the
     anthropic endpoint the decision answers ``None`` — the key is then
     ABSENT, since ``response_format=None`` is a different request than no
-    key. No per-site flag: the decision is read once, where the route is
-    resolved.
+    key. The decision is read once, where the route is resolved.
+    ``json_answer=False`` (#4138) is for a call whose answer is prose: the
+    JSON mode would refuse it, or bend it.
     """
     try:
         llm_client, model_id = _get_openai_client()
@@ -17222,14 +17285,19 @@ def _build_persona_callable(
     # #3600 — the ONE decision (#3096), read from the endpoint the client was
     # built from. ``None`` means prompt-only JSON: the key is not sent.
     response_format, _base_url = resolved_json_response_format()
-    if response_format is not None:
+    if json_answer and response_format is not None:
         sampling = {**sampling, "response_format": response_format}
 
-    async def _call(prompt: str) -> str:
+    async def _call(prompt: Any) -> str:
         response = await _guarded_chat_completion(
             llm_client,
             model=model_id,
-            messages=[{"role": "user", "content": prompt}],
+            # #4138: a conversation goes through as it is, turn by turn.
+            messages=(
+                prompt
+                if isinstance(prompt, list)
+                else [{"role": "user", "content": prompt}]
+            ),
             **sampling,
         )
         # #3658 item 36d — expose the call's OWN finish reason (and the cap it
@@ -17909,6 +17977,49 @@ async def _invoke_coverage_review(
     )
 
 
+async def _invoke_read_first(
+    input_text: str, context: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Produce ``state.read_first``: what a reader must be warned about (#4138).
+
+    Off unless the run was set to it (``read_first_armed``, resolved once at
+    pipeline setup). Two turns of one conversation over the whole document: a
+    free analysis with its own output cap, then at most six passages. Printed
+    before Act I by the renderers; no act and no lens reads it.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        FREE_READING_MAX_TOKENS,
+        READ_FIRST_ON,
+        ReadFirst,
+        build_read_first,
+    )
+
+    state = context.get("_state_object") or context.get("unified_state")
+    if state is None or getattr(state, "read_first_armed", "") != READ_FIRST_ON:
+        return ReadFirst(status="off").to_state()
+
+    free_reading, reason = _build_persona_callable(
+        "read_first", max_completion_tokens=FREE_READING_MAX_TOKENS, json_answer=False
+    )
+    listing, _ = _build_persona_callable("read_first")
+    if free_reading is None:
+        logger.info("ReadFirst: %s, no section.", reason)
+
+    result = await build_read_first(
+        str(getattr(state, "raw_text", "") or ""), free_reading, listing
+    )
+    payload = result.to_state()
+    if result.status in ("llm_error", "parse_error"):
+        detail = f"read_first {result.status}: {result.reason or 'unspecified error'}"
+        payload["degraded"] = True
+        payload["degraded_reason"] = detail
+        log_error = getattr(state, "log_error", None)
+        if callable(log_error):
+            log_error("ReadFirst", detail)
+        logger.warning("Read-first pass failed loudly: %s", detail)
+    return payload
+
+
 async def _invoke_strategic_read(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -18057,9 +18168,40 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    result: Act1Result = await build_act1_framing(
-        state, llm_callable=_llm if llm_service_id else None
-    )
+    speaker_party_status = ""
+    if getattr(state, "speaker_party_check_armed", "") == "on":
+        from argumentation_analysis.agents.core.context.speaker_party_check import (
+            CHECK_MAX_TOKENS,
+            check_document,
+        )
+
+        checked = getattr(state, "speaker_party_check", {})
+        if not checked:
+            # Record the attempt before awaiting so concurrent invocations do
+            # not issue another request for the same document state.
+            state.speaker_party_check = {"status": "in_progress"}
+            check_llm, _reason = _build_persona_callable(
+                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+            )
+            try:
+                checked = await asyncio.wait_for(
+                    check_document(state, check_llm), timeout=180.0
+                )
+            except asyncio.TimeoutError:
+                checked = {"status": "timeout"}
+            state.speaker_party_check = checked
+        # The check and its source passages are retained for cycle audit.
+        speaker_party_status = str(checked.get("status") or "unknown")
+        logger.info("Speaker/party check status=%s", speaker_party_status)
+        result: Act1Result = await build_act1_framing(
+            state,
+            llm_callable=_llm if llm_service_id else None,
+            speaker_party_check=checked,
+        )
+    else:
+        result = await build_act1_framing(
+            state, llm_callable=_llm if llm_service_id else None
+        )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
@@ -18083,6 +18225,11 @@ async def _invoke_act1_framing(
         # #3432 (ask 3) — the points the framing announced as needing to be
         # settled; the same writer persists them so Acte III can close each one.
         "announced_checks": list(result.announced_checks),
+        **(
+            {"speaker_party_check_status": speaker_party_status}
+            if speaker_party_status
+            else {}
+        ),
     }
 
 
@@ -18673,15 +18820,24 @@ async def _invoke_external_fol_solver(
     next to the handler's own "FOL consistency check (EProver)"). The solver
     was also read as ``str(settings.solver)``, ``'SolverChoice.EPROVER'``,
     which matched no branch.
+
+    #4152: with no formulas the phase calls no reasoner, like the modal lane.
     """
     _preflight_solver_check()
 
     fol_output = context.get("phase_fol_output", {})
     if not isinstance(fol_output, dict):
         fol_output = {}
-    formulas = fol_output.get("formulas", [input_text])
-    if not isinstance(formulas, list):
+    # #4152/#2993: when the FOL translation produced no formulas there is
+    # nothing to decide. The raw input text is not a KB, and a belief set
+    # holding the sort line alone is one Tweety refuses.
+    formulas = fol_output.get("formulas")
+    if isinstance(formulas, list):
+        formulas = [f for f in formulas if str(f).strip()]
+    elif formulas:
         formulas = [str(formulas)]
+    else:
+        formulas = []
 
     from argumentation_analysis.core.config import SolverChoice, settings
 
@@ -18698,6 +18854,21 @@ async def _invoke_external_fol_solver(
             "solver": "none",
             "degraded": True,
             "error": f"unknown fol_solver {requested!r}",
+            "logic_type": "first_order",
+        }
+
+    if not formulas:
+        return {
+            "formulas": [],
+            "consistent": None,
+            "solver": "none",
+            "degraded": True,
+            "message": (
+                "unavailable:no-translation — the FOL phase produced no "
+                "formulas to decide; the external FOL lane sends nothing "
+                "(#4152)."
+            ),
+            "fol_status": "unavailable:no-translation",
             "logic_type": "first_order",
         }
 

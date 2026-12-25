@@ -75,6 +75,7 @@ import os
 import random
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -218,6 +219,7 @@ PERSONA_READ_STATUS_KEYS: Dict[str, str] = {
     "historical_context": "historian",
     "defining_moves": "first_reading",
     "coverage_review": "coverage_review",
+    "read_first": "read_first",
 }
 # A read that RAN and failed. ``no_llm`` is an honest empty (a document with no
 # LLM read by design — doc_A), ``empty_input`` / ``no_reading`` / ``no_document``
@@ -3819,6 +3821,276 @@ def zeroshot_input_record(
     }
 
 
+# ---------------------------------------------------------------------------
+# #4169 — the judged text of a cycle is frozen once
+# ---------------------------------------------------------------------------
+#
+# A cycle is judged over several days while pull requests merge. The judge
+# read the text the code OF THE DAY rendered: on c28 a merge of the morning
+# changed two words in the notes, and two passes of one cycle read two
+# texts (9 documents of 10). The consensus then refused — rightly — after
+# the calls were spent. Nothing said so when the pass started.
+#
+# The freeze: the first judged pass of a tag writes the ten rendered texts
+# beside the states, with their fingerprints; every later pass, of ANY
+# family, reads that copy and says, in one line, which documents today's
+# rendering differs on. ``--rerender-text`` is the way out: it judges
+# today's rendering, and it refuses to write in the directory of a pass
+# that read the frozen copy.
+#
+# Only the pipeline arm moves with the code: the zero-shot arm is read from
+# stored files (``zeroshot_input_record``) and the source document is
+# decrypted in memory, so neither is frozen.
+
+#: The frozen judged text sits beside the cycle's states.
+JUDGED_TEXT_DIRNAME = "judged_text"
+
+#: The manifest of a frozen judged text: one entry per document.
+JUDGED_TEXT_MANIFEST = "MANIFEST.json"
+
+#: The META key that says which judged text the pass read.
+JUDGED_TEXT_KEY = "judged_text"
+
+#: The judged text IS the cycle's frozen copy (the pass that froze it reads
+#: it too — the two are the same text).
+JUDGED_TEXT_FROZEN = "frozen"
+
+#: The judged text is today's rendering: the frozen copy was ignored.
+JUDGED_TEXT_RERENDERED = "rerendered"
+
+#: There is no frozen copy for this pass: today's path.
+JUDGED_TEXT_RENDERED = "rendered"
+
+
+def judged_text_dir(
+    states_dir: Path, explicit: Optional[Path] = None
+) -> Optional[Path]:
+    """The cycle's frozen judged-text directory, or None when there is none.
+
+    A cycle's states live in ``panel_cycles/<tag>/states``; the frozen copy
+    sits beside them, in ``panel_cycles/<tag>/judged_text/``. Any other
+    states directory names no cycle to freeze for, and the pass keeps
+    today's path — the fixtures and the dry-run are two of them.
+    """
+    if explicit is not None:
+        return explicit
+    if states_dir.name != "states" or states_dir.parent.parent.name != "panel_cycles":
+        return None
+    return states_dir.parent / JUDGED_TEXT_DIRNAME
+
+
+def judged_text_sha256(text: str) -> str:
+    """The fingerprint of a judged text — the same bytes the prompt carries."""
+    return hashlib.sha256(str(text).encode("utf-8")).hexdigest()
+
+
+def ensure_judged_text_gitignored(directory: Path) -> None:
+    """Refuse a frozen judged text git would track.
+
+    The frozen text is a rendering of the corpus: it stays under the
+    ignored results root, like every other downstream artefact
+    (privacy rule 3). A path outside the repository cannot be tracked by
+    it and is accepted.
+    """
+    try:
+        rel = directory.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        return
+    probe = subprocess.run(
+        ["git", "check-ignore", "-q", rel], cwd=REPO_ROOT, capture_output=True
+    )
+    if probe.returncode != 0:
+        raise SystemExit(
+            f"the frozen judged text would be tracked by git ({rel}): it "
+            "carries the corpus — write it under "
+            "argumentation_analysis/evaluation/results/"
+        )
+
+
+def write_judged_text_freeze(
+    directory: Path, documents: Sequence[Mapping[str, Any]]
+) -> Dict[str, Any]:
+    """Write the judged texts and their fingerprints; the manifest comes last.
+
+    The manifest is written after the texts: a reader that finds it knows
+    the texts are there. A reader that finds a text without a manifest
+    reads no frozen copy at all (the pass renders), so the two orders never
+    disagree.
+    """
+    ensure_judged_text_gitignored(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    entries: Dict[str, Any] = {}
+    for doc in documents:
+        doc_id = str(doc["opaque_id"])
+        text = str(doc["pipeline_text"])
+        _atomic_text(directory / f"{doc_id}.txt", text)
+        entries[doc_id] = {
+            "sha256": judged_text_sha256(text),
+            "bytes": len(text.encode("utf-8")),
+        }
+    manifest = {
+        "frozen_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "documents": entries,
+    }
+    _atomic_text(
+        directory / JUDGED_TEXT_MANIFEST,
+        json.dumps(manifest, ensure_ascii=False, indent=1),
+    )
+    return manifest
+
+
+def read_judged_text_freeze(
+    directory: Path, documents: Sequence[Mapping[str, Any]]
+) -> Tuple[Dict[str, str], List[str]]:
+    """The frozen texts, and the documents today's rendering differs on.
+
+    A frozen copy that does not reproduce its own fingerprint is refused:
+    a judged text nobody can prove is not a judged text. A frozen copy
+    that does not carry a document of the panel is refused too — the
+    cycle's panel changed under the freeze, and a pass that judged half
+    frozen and half fresh texts would read as one reading.
+    """
+    manifest = load_json(directory / JUDGED_TEXT_MANIFEST)
+    entries = manifest.get("documents")
+    if not isinstance(entries, dict):
+        raise SystemExit(
+            f"the frozen judged text of {directory} carries no manifest of "
+            "documents: the copy is not the one that was frozen"
+        )
+    frozen: Dict[str, str] = {}
+    differing: List[str] = []
+    for doc in documents:
+        doc_id = str(doc["opaque_id"])
+        entry = entries.get(doc_id)
+        if not isinstance(entry, dict):
+            raise SystemExit(
+                f"the frozen judged text of {directory} carries no document "
+                f"{doc_id}: the cycle's panel changed under the freeze — "
+                "use a new tag"
+            )
+        path = directory / f"{doc_id}.txt"
+        if not path.is_file():
+            raise SystemExit(f"the frozen judged text of {doc_id} is missing: {path}")
+        text = path.read_text(encoding="utf-8")
+        sha = judged_text_sha256(text)
+        if sha != entry.get("sha256"):
+            raise SystemExit(
+                f"the frozen judged text of {doc_id} does not reproduce its "
+                f"fingerprint ({sha} against {entry.get('sha256')}): the copy "
+                "is not the one that was frozen"
+            )
+        frozen[doc_id] = text
+        if sha != judged_text_sha256(str(doc.get("pipeline_text") or "")):
+            differing.append(doc_id)
+    return frozen, differing
+
+
+def judged_text_provenance(
+    source: str,
+    directory: Optional[Path],
+    documents: Sequence[Mapping[str, Any]],
+    differs: Optional[Sequence[str]] = None,
+) -> Dict[str, Any]:
+    """What a pass read, in the META — apart from ``pipeline_run``.
+
+    ``pipeline_run`` is compared WHOLE by the consensus: the frozen text
+    and today's rendering are two different readings, and a consensus of
+    the two must be refused. This record says which of the two the pass
+    read, and the fingerprint of each document's text.
+
+    ``differs`` names the documents whose text the code of the day renders
+    differently from the frozen copy. The pass prints that list when it
+    starts; the record keeps it, because the printed line scrolls away
+    and the META is what a later reader holds.
+    """
+    return {
+        "source": source,
+        "dir": str(directory) if directory is not None else None,
+        "sha256": {
+            str(doc["opaque_id"]): judged_text_sha256(str(doc["pipeline_text"]))
+            for doc in documents
+        },
+        "differs": sorted(str(doc_id) for doc_id in (differs or ())),
+    }
+
+
+def refuse_judged_text_mix(out_dir: Path, source: str) -> None:
+    """Refuse to write a pass into the directory of another kind of pass.
+
+    The frozen text and today's rendering are two readings; a directory
+    that holds one of them must not receive the other. A pass recorded
+    before this rule carries no provenance and is left alone (the c2-c21
+    shape).
+    """
+    meta_path = out_dir / META_FILENAME
+    if not meta_path.is_file():
+        return
+    try:
+        meta = load_json(meta_path)
+    except (OSError, ValueError):
+        return
+    recorded = meta.get(JUDGED_TEXT_KEY)
+    if not isinstance(recorded, dict):
+        return
+    previous = str(recorded.get("source") or "")
+    if previous and previous != source:
+        raise SystemExit(
+            f"{out_dir} holds a pass that read the {previous} judged text; "
+            f"this pass reads the {source} one — one directory, two "
+            "readings. Use another --out-dir, or --rerender-text to judge "
+            "today's rendering on purpose"
+        )
+
+
+def apply_judged_text(
+    args: argparse.Namespace, documents: List[Dict[str, Any]]
+) -> Tuple[Dict[str, Any], Optional[Path]]:
+    """The judged text of this pass: the cycle's frozen copy, or today's.
+
+    The first judged pass of a tag freezes what it rendered; every later
+    pass, of any family, reads that copy — and says, in one line, which
+    documents today's rendering differs on. ``--rerender-text`` judges
+    today's rendering and freezes nothing. A dry-run keeps today's path:
+    it renders, it reads no frozen copy and it writes none.
+
+    The pass is refused BEFORE anything is written when its out-dir holds
+    a pass that read the other kind of text.
+
+    The freeze is NOT written here: it is written by the caller, once the
+    pass is going to judge. A pass refused for a degraded arm judges
+    nothing, and a judged text nobody judged is not the cycle's text.
+    """
+    directory = judged_text_dir(args.states_dir, args.judged_text_dir)
+    if args.dry_run:
+        source = JUDGED_TEXT_RENDERED
+    elif args.rerender_text:
+        source = JUDGED_TEXT_RERENDERED
+    elif directory is None:
+        source = JUDGED_TEXT_RENDERED
+    else:
+        source = JUDGED_TEXT_FROZEN
+    refuse_judged_text_mix(args.out_dir, source)
+    differing: List[str] = []
+    pending: Optional[Path] = None
+    if source == JUDGED_TEXT_FROZEN and directory is not None:
+        manifest_path = directory / JUDGED_TEXT_MANIFEST
+        if manifest_path.is_file():
+            frozen, differing = read_judged_text_freeze(directory, documents)
+            for doc in documents:
+                doc["pipeline_text"] = frozen[str(doc["opaque_id"])]
+            if differing:
+                print(
+                    "judged text: the code of the day renders a different "
+                    f"text for {len(differing)} document(s) — the frozen "
+                    "copy of the cycle is judged instead: "
+                    f"{', '.join(differing)}",
+                    flush=True,
+                )
+        else:
+            pending = directory
+    return judged_text_provenance(source, directory, documents, differing), pending
+
+
 #: Waits between two tries when Windows refuses to replace a file another
 #: process holds open for a moment (an indexer, an antivirus, a reader).
 _REPLACE_WAITS_S = (0.05, 0.2, 0.5, 1.0, 2.0)
@@ -3962,6 +4234,23 @@ async def run(
     parser.add_argument("--zeroshot-dir", type=Path, default=DEFAULT_ZEROSHOT_DIR)
     parser.add_argument("--out-dir", type=Path, default=DEFAULT_OUT)
     parser.add_argument(
+        "--judged-text-dir",
+        type=Path,
+        default=None,
+        help="#4169: where the cycle's judged text is frozen — the first "
+        "judged pass of a tag writes the rendered texts and their "
+        "fingerprints there, and every later pass reads that copy. Default: "
+        "panel_cycles/<tag>/judged_text/ beside the states; a states "
+        "directory that names no cycle keeps today's path",
+    )
+    parser.add_argument(
+        "--rerender-text",
+        action="store_true",
+        help="#4169: judge today's rendering instead of the cycle's frozen "
+        "text — the way out of a freeze. It freezes nothing, and it refuses "
+        "to write in the directory of a pass that read the frozen copy",
+    )
+    parser.add_argument(
         "--resume", action="store_true", help="resume a compatible partial pass"
     )
     parser.add_argument("--timeout", type=int, default=600)
@@ -4061,7 +4350,8 @@ async def run(
         "--rerender",
         action="store_true",
         help="#3417: re-derive the states of the rows in --out-dir and rewrite "
-        "its table — no judge call, no document read",
+        "its table — no judge call, no document read. NOT the way out of a "
+        "frozen judged text: that one is --rerender-text",
     )
     parser.add_argument(
         "--reverify",
@@ -4122,6 +4412,11 @@ async def run(
     if len(modes) > 1:
         parser.error(
             f"{' and '.join(modes)} are different reads of the same rows: pick one"
+        )
+    if args.rerender_text and (args.rerender or args.consensus or args.reverify):
+        parser.error(
+            "--rerender-text judges today's rendering: it goes with a "
+            "judging pass, not with a stored-rows read"
         )
     if args.rerender or args.consensus or args.reverify:
         if args.compare_with is not None:
@@ -4299,6 +4594,12 @@ async def run(
             f"{', '.join(missing)} — the table cannot be built on a subset "
             "reported as the panel (#3375)"
         )
+
+    # #4169 — the judged text is settled BEFORE the prompt is built: the
+    # cycle's frozen copy, or today's rendering. The prompt, the
+    # fingerprint of the judged texts and the table are then all read on
+    # the same text.
+    judged_text, pending_freeze = apply_judged_text(args, documents)
 
     prompts = {
         doc["opaque_id"]: build_judge_prompt(
@@ -4573,6 +4874,12 @@ async def run(
         # and the gates stay the synchronous ones.
         endpoint["route"] = "anthropic-batch"
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    # #4169 — the cycle's judged text is frozen NOW, by the first judged
+    # pass of the tag: the refusals above are past, so this pass is going
+    # to judge, and what it judges becomes the cycle's text for every later
+    # pass, of any family.
+    if pending_freeze is not None:
+        write_judged_text_freeze(pending_freeze, documents)
     # A non-resume invocation may not certify an existing, possibly interrupted
     # or pre-ledger history merely by replacing its rows and metadata.
     prior_output = any(args.out_dir.iterdir())
@@ -4901,6 +5208,11 @@ async def run(
         # the prompt carried it. Its own record, apart from ``pipeline_run``,
         # which the consensus compares whole.
         "zeroshot_input": zeroshot_input_record(documents, args.zeroshot_dir),
+        # #4169 — WHICH judged text the pass read: the cycle's frozen copy,
+        # or today's rendering. Its own record, apart from ``pipeline_run``,
+        # which the consensus compares whole: the two readings differ in
+        # their fingerprints, and a consensus of the two is refused.
+        JUDGED_TEXT_KEY: judged_text,
         # #4026 — WHICH prompt the zero-shot answers were given, as the arm
         # stamped them. ``unstamped`` for answers produced before the stamp
         # existed (judged against the generic prompt, the only one there
@@ -4926,6 +5238,15 @@ async def run(
             + _directory_arg("--states-dir", args.states_dir)
             + _directory_arg("--signatures-dir", args.signatures_dir)
             + _directory_arg("--zeroshot-dir", args.zeroshot_dir)
+            + (
+                # #4169 — the directory the freeze lives in rides in the
+                # command, derived or given: a replay freezes where the pass
+                # froze.
+                _directory_arg("--judged-text-dir", Path(str(judged_text["dir"])))
+                if judged_text.get("dir")
+                else ""
+            )
+            + (" --rerender-text" if args.rerender_text else "")
             + f" --judge-temperature {_temperature_arg(args.judge_temperature)}"
             + (
                 f" --judge-max-tokens {args.judge_max_tokens}"

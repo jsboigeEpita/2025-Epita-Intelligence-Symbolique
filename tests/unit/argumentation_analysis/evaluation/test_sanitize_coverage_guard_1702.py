@@ -427,6 +427,16 @@ def _canaried_state() -> UnifiedAnalysisState:
         "reason": "",
         "basis": "coverage_review",
     }
+    # #4138: what a reader must be warned about first — the quote is a
+    # document span, the three other fields are the model's own prose.
+    s.read_first = {
+        "status": "ok",
+        "items": [{"quote": NL, "who": NL2, "says": NL, "effect": NL2, "offset": 7}],
+        "document_chars": 20480,
+        "dropped": {"quote_not_in_document": 1},
+        "reason": "",
+        "basis": "read_first",
+    }
 
     # --- dung_frameworks: covered paths (4b/4c) + the GAP sidecar ------------
     # The real ``extensions`` shape is heterogeneous (``extensions`` = list of
@@ -686,6 +696,9 @@ WRITTEN_TOP_LEVEL_FIELDS = frozenset(
         # canaried above and reduced to a count by _STRUCT_LIST_SCRUB, same
         # verdict as defining_moves and cross_passage_consistency.
         "coverage_review",
+        # #4138 — the opening section's passages, canaried above and reduced
+        # to a count by _STRUCT_LIST_SCRUB, same verdict.
+        "read_first",
         "dung_frameworks",
         # #3242 — populated by the real ``_write_fact_extraction_to_state``
         # writer's ``record_anchor_census()`` (#2973): counts, per-producer

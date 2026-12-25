@@ -1,0 +1,36 @@
+{
+  "key": "40616c00f622773b602200ee6100e9fa8ff27529028f5dfa4ede2cd0a699a03b",
+  "value": {
+    "id": "msg_011CiLF2aRS89nehrQ6YhmTE",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": false, \"opposing_claim\": \"\", \"main_thesis\": \"Il faut élargir le fonds de livres jeunesse (Option A) et orienter la subvention vers ce fonds, car le fonds actuel vieillit et les plus jeunes lecteurs sont les plus nombreux.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101244,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 438,
+      "prompt_tokens": 555,
+      "total_tokens": 993,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

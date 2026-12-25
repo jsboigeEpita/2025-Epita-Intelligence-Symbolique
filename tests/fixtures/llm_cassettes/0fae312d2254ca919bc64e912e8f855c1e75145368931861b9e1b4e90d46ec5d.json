@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "**Analyse du texte source**\n\nLe texte comporte trois phrases :\n1. « Le chômage a atteint son niveau le plus bas en 50 ans. » : constat sur le chômage, qui relève de l'emploi mais ne parle pas de création d'emplois.\n2. « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » : affirmation directe sur la création d'emplois, qui correspond exactement à la dénomination.\n3. « C'est un progrès économique réel. » : appréciation générale, qui ne décrit pas la création d'emplois elle-même.\n\nLa deuxième phrase est donc la seule qui couvre entièrement la dénomination « Déclaration sur la création d'emplois ».\n\n```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La dénomination porte sur la création d'emplois. Seule la deuxième phrase l'exprime directement : « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » Le marqueur de début « Nous avons créé plus d'emplois » ouvre cette affirmation, et le marqueur de fin « en quatre. » en referme la comparaison, point final inclus. La première phrase, consacrée au chômage, est exclue car elle décrit un indicateur de l'emploi plutôt que la création d'emplois. La troisième phrase, qui qualifie le résultat de « progrès économique réel », est exclue car elle relève de l'appréciation et non du fait de création. Les deux marqueurs sont des sous-chaînes exactes du texte source. Aucun template de début n'est nécessaire, car le marqueur de début est suffisamment distinctif.\"\n}\n```",
+      "content": "**Analyse du texte source**\n\nLe texte comporte trois phrases :\n1. « Le chômage a atteint son niveau le plus bas en 50 ans. » : constat sur le niveau de chômage.\n2. « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. » : affirmation directe sur la création d'emplois.\n3. « C'est un progrès économique réel. » : appréciation générale.\n\nLa dénomination « Déclaration sur la création d'emplois » correspond au cœur de la deuxième phrase, qui porte explicitement sur la création d'emplois et la comparaison avec les administrations précédentes. La première phrase traite du chômage, un thème voisin mais distinct, et la troisième est une conclusion évaluative.\n\n**Bornes proposées**\n\n```json\n{\n  \"start_marker\": \"Nous avons créé plus d'emplois\",\n  \"end_marker\": \"en quatre.\",\n  \"template_start\": null,\n  \"explanation\": \"La borne de début, « Nous avons créé plus d'emplois », marque le début de l'affirmation sur la création d'emplois. La borne de fin, « en quatre. », ferme la phrase en incluant la comparaison temporelle qui constitue le fond de la déclaration. L'extrait obtenu est « Nous avons créé plus d'emplois en deux ans que n'importe quelle administration en quatre. ». Le constat sur le chômage (phrase 1) est exclu car il relève davantage de la situation du chômage que de la création d'emplois. La phrase de conclusion (« C'est un progrès économique réel. ») est également exclue, car elle constitue une appréciation générale et non une déclaration sur la création d'emplois elle-même. Si la dénomination doit couvrir le thème de l'emploi au sens large, on peut étendre le début à « Le chômage a atteint son niveau le plus bas en 50 ans. » (borne de début : « Le chômage a atteint »), mais cela risque de mélanger deux sujets.\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pDLFixWiMEc8fVNqke",
-        "created": 1797351552,
+        "id": "msg_011CiLFLfv5Z2w23StxiCswx",
+        "created": 1798101492,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 389,
           "prompt_tokens_details": null,
-          "completion_tokens": 1112,
+          "completion_tokens": 1119,
           "completion_tokens_details": null
         }
       }

@@ -21,6 +21,9 @@ from argumentation_analysis.agents.core.context.arena_place import (
     ARENA_PLACE_CHECK_KEY,
     confront_arena_place,
 )
+from argumentation_analysis.core.fallacy_attribution import (
+    settle_reported_moves,  # #3747
+)
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -445,6 +448,7 @@ _PHASE_FAILED_CAUSE_FIELDS: Dict[str, str] = {
     "historical_context": "error",
     "strategic_read": "error",
     "coverage_review": "reason",
+    "read_first": "reason",
 }
 
 
@@ -857,6 +861,12 @@ def _write_counter_argument_to_state(
                 validation=validation,
                 target_unresolved_reason=unresolved,
                 attacked_component=component,
+                **(
+                    {"source_fallacy_id": llm_ca["source_fallacy_id"]}
+                    if isinstance(llm_ca.get("source_fallacy_id"), str)
+                    and llm_ca["source_fallacy_id"]
+                    else {}
+                ),
             )
         return
 
@@ -3965,6 +3975,9 @@ def _write_stakes_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
         state["stakes_and_stakeholders"] = record
     elif hasattr(state, "stakes_and_stakeholders"):
         state.stakes_and_stakeholders = record
+        # #3747 — the speaker may be named here for the first time: a fallacy
+        # record that names him as the third party he reports is re-read.
+        settle_reported_moves(state)
 
 
 def _persisted_status(output: dict[str, Any]) -> str:
@@ -4244,12 +4257,23 @@ def _write_coverage_review_to_state(
         state.coverage_review = payload
 
 
+def _write_read_first_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
+    """Persist the passages a reader is warned about first (#4138), as computed.
+
+    An arm that is off leaves the constructor's record alone.
+    """
+    if not isinstance(output, dict) or output.get("status") in (None, "", "off"):
+        return
+    _write_record(state, "read_first", dict(output))
+
+
 CAPABILITY_STATE_WRITERS: Dict[str, Any] = {
     "historical_context": _write_historical_context_to_state,
     "strategic_read": _write_strategic_read_to_state,
     "first_reading": _write_first_reading_to_state,
     "cross_passage_consistency": _write_cross_passage_to_state,
     "coverage_review": _write_coverage_review_to_state,
+    "read_first": _write_read_first_to_state,
     "argument_quality": _write_quality_to_state,
     "counter_argument_generation": _write_counter_argument_to_state,
     "belief_maintenance": _write_jtms_to_state,

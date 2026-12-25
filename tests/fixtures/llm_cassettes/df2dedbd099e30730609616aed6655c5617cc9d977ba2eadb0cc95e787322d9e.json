@@ -1,0 +1,36 @@
+{
+  "key": "df2dedbd099e30730609616aed6655c5617cc9d977ba2eadb0cc95e787322d9e",
+  "value": {
+    "id": "msg_011CiLFVmBav9oQ91kR24fBk",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « Les vaccins sont dangereux », attribuée à ceux qui l'affirment et qui, selon l'auteur, ignorent les décennies de recherche clinique. Verdict d'engagement : non_sequitur. L'argumentation ne s'engage pas sur la thèse adverse ; elle ne la réfute pas logiquement, donc aucune réfutation constructive n'est démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101612,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 351,
+      "prompt_tokens": 437,
+      "total_tokens": 788,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

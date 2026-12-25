@@ -1,0 +1,36 @@
+{
+  "key": "bd999cdfad6273b250608604179a51aef9e7fac050ae7538d8ba93fd1fb936a3",
+  "value": {
+    "id": "msg_011CiLFgajM1bjXBewW87NrK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La vitesse sans précédent du changement et le consensus des modèles sur l'influence humaine fournissent une base inférentielle raisonnable pour conclure qu'il ne s'agit pas d'une variation naturelle ordinaire, même si le seul chiffre de 1,1 degré ne suffit pas à lui seul à établir cette conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 581,
+      "prompt_tokens": 735,
+      "total_tokens": 1316,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

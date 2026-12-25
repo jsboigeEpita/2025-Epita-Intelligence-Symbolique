@@ -1,0 +1,36 @@
+{
+  "key": "f72955ebc980bf0ee543da16669469ee007118f33b6b70fe0cf4ce0587183863",
+  "value": {
+    "id": "msg_011CiLFVHVChBj5TKyCapqyR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio.\", \"conclusion\": \"Les vaccins sont indispensables pour la santé publique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101607,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 400,
+      "prompt_tokens": 425,
+      "total_tokens": 825,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

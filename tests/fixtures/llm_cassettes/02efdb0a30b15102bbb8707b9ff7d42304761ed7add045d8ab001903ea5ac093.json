@@ -1,0 +1,36 @@
+{
+  "key": "02efdb0a30b15102bbb8707b9ff7d42304761ed7add045d8ab001903ea5ac093",
+  "value": {
+    "id": "msg_011CiLFVUPHxRqwgLLgVaoZP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : les affirmations selon lesquelles les vaccins sont dangereux et selon lesquelles les produits pharmaceutiques cachent leurs effets secondaires sont sans fondement (formulation tronquée dans l'entrée). Digression localisée : la phrase sur l'immunité collective (protection des personnes non vaccinables grâce à des taux de vaccination élevés) traite des bénéfices collectifs de la vaccination et ne réfute pas les deux affirmations visées. Le reste de l'argument reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101609,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 366,
+      "prompt_tokens": 487,
+      "total_tokens": 853,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

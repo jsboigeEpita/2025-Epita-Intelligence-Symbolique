@@ -1,0 +1,36 @@
+{
+  "key": "eb00d009f5c2ab1ef064187d3a043134505c80d1bc0a63f23128e5d181472563",
+  "value": {
+    "id": "msg_011CiLEPi3Hdsa3ZGpWYBsjM",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"Le gouvernement combat une position qu'on ne tient pas : personne n'a proposé de supprimer les retraites, le débat porte seulement sur une réforme différente (homme de paille).\", \"digressions\": \"Phrase « Par ailleurs, le ministre des finances a présenté des chiffres montrant que le déficit atteindra 2.3% du PIB d'ici 2030, mais cette projection repose sur des hypothèses de croissance optimistes de 1.8% par an. » : critique des prévisions budgétaires, sans lien direct avec le reproche d'homme de paille. Phrase « Enfin, le recours à l'argument « pensez à vos enfants » constitue un appel à l'émotion qui détourne le débat des questions techniques de financement. » : critique d'un procédé rhétorique du gouvernement, qui s'écarte de la thèse sur la position attribuée à l'opposition.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100745,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 732,
+      "prompt_tokens": 550,
+      "total_tokens": 1282,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

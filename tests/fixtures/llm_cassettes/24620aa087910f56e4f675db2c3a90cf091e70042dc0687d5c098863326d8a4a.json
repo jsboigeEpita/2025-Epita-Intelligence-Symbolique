@@ -1,0 +1,36 @@
+{
+  "key": "24620aa087910f56e4f675db2c3a90cf091e70042dc0687d5c098863326d8a4a",
+  "value": {
+    "id": "msg_011CiLFWtQCR5BG8WfRw6Cgj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Points distincts : (1) la thèse selon laquelle les produits pharmaceutiques cachent leurs effets secondaires est rejetée comme théorie du complot sans fondement ; (2) les partisans de la dangerosité des vaccins ignorent des décennies de données scientifiques (le point 2 est tronqué dans l'entrée). Redondance localisée : les deux points rejettent la même idée sous-jacente, à savoir qu'un produit de santé serait dangereux et que la critique s'appuie sur une dissimulation ou un déni des preuves. Le verdict de redondance sémantique est confirmé : plusieurs points se recouvrent en substance, ce qui réduit la couverture effective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101629,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 597,
+      "prompt_tokens": 435,
+      "total_tokens": 1032,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

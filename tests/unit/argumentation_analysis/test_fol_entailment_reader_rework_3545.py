@@ -42,6 +42,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from argumentation_analysis.reporting.restitution.act3_render_contract import (
+    uncounted_section_plan,
+)
 
 
 def _record(verdict: str, message: str = "") -> dict[str, Any]:
@@ -274,3 +277,60 @@ class TestSanitizeNestedInferences:
         out = sanitize_state(self._state("Erreur de parsing Tweety: boom"))
         check = out["fol_analysis_results"][0]["external_checks"][0]
         assert "Tweety" not in (check.get("message") or "")
+
+
+_PASSAGE = "Si chacun paie sa part, la ville pourra refaire le pont avant l'hiver."
+
+
+def _quotable_state(unit_text: str, document: str) -> SimpleNamespace:
+    """A decided record on a pipeline-shaped unit id, with the unit's text."""
+    record = dict(_record("not_entailed"), unit_ids=["arg_1"])
+    state = _act3_state([record])
+    state.identified_arguments = {"arg_1": unit_text}
+    state.raw_text = document
+    return state
+
+
+def test_disjoint_no_verdict_is_not_a_reader_or_prompt_verdict() -> None:
+    record = dict(
+        _record("no_verdict"),
+        reason="query_predicate_absent_from_premises",
+        unit_ids=["arg_1"],
+    )
+    state = _quotable_state(_PASSAGE, _PASSAGE)
+    state.fol_analysis_results[0]["inferences"] = [record]
+    assert _fol_entailment_finding_fn()(state) is None
+    evidence = build_act3_evidence(state)
+    assert not any("s'ensuit" in f.statement for f in evidence.structured_findings)
+    carried, _ = uncounted_section_plan("Le débat porte sur le pont.", evidence)
+    assert not any("s'ensuit" in text for _, text in carried)
+
+
+class TestReaderForm:
+    """#3545 — the statement names the unit by its id, which the reader gate
+    refuses, so the act never carried the verdict. The reader form names the
+    passage in the document's own words."""
+
+    def test_the_reader_form_quotes_the_passage_and_drops_the_id(self) -> None:
+        state = _quotable_state(_PASSAGE, f"Un avant-propos. {_PASSAGE} Une suite.")
+        finding = _fol_entailment_finding_fn()(state)
+        assert finding is not None
+        assert "arg_1" in finding.statement
+        assert finding.reader_statement is not None
+        assert "arg_1" not in finding.reader_statement
+        assert _PASSAGE.rstrip(".") in finding.reader_statement
+        assert "ne s'ensuit pas" in finding.reader_statement
+
+    def test_the_act_carries_the_verdict_the_writer_did_not_count(self) -> None:
+        state = _quotable_state(_PASSAGE, f"Un avant-propos. {_PASSAGE} Une suite.")
+        carried, _refused = uncounted_section_plan(
+            "Le débat porte sur le pont de la ville.", build_act3_evidence(state)
+        )
+        assert [text for _name, text in carried if "ne s'ensuit pas" in text]
+
+    def test_no_usable_quote_leaves_the_statement_to_the_gate(self) -> None:
+        """A unit whose words are not the document's gets no invented quote."""
+        state = _quotable_state(_PASSAGE, "Un document qui ne dit rien de tel.")
+        finding = _fol_entailment_finding_fn()(state)
+        assert finding is not None
+        assert finding.reader_statement is None

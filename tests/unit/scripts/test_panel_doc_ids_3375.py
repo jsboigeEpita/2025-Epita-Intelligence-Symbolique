@@ -147,8 +147,10 @@ class TestExpandCorpusAppliesThePanel:
 class TestBothArmsTakeTheSelection:
     """The wiring: each arm parses the flag and hands it to the same seam."""
 
-    def test_the_batch_runner_passes_its_selection_on(self, monkeypatch):
+    def test_the_batch_runner_passes_its_selection_on(self, monkeypatch, tmp_path):
         seen = {}
+        # #4111 — ``main()`` locks its knowledge base: never the checkout's own.
+        monkeypatch.setattr(batch, "DEFAULT_KB", tmp_path / "kb")
 
         def _spy(definitions, max_chars=0, doc_ids=None):
             seen["doc_ids"] = doc_ids

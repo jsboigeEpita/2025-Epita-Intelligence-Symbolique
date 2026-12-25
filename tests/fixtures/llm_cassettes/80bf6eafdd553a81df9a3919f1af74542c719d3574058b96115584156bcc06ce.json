@@ -1,0 +1,36 @@
+{
+  "key": "80bf6eafdd553a81df9a3919f1af74542c719d3574058b96115584156bcc06ce",
+  "value": {
+    "id": "msg_011CiLERR7rkndK1cTHvmxhw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse établit que personne n'a proposé de supprimer les retraites, ce qui permet de conclure que la critique gouvernementale visant cette position est un homme de paille, à condition d'admettre implicitement que c'est bien cette position que le gouvernement combat.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100768,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 576,
+      "prompt_tokens": 764,
+      "total_tokens": 1340,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

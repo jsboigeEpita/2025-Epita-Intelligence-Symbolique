@@ -228,6 +228,38 @@ def _resolve_opening_check(context: Optional[Dict[str, Any]]) -> str:
     return opening_check_from_env()
 
 
+def _resolve_speaker_party_check(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the experimental speaker/party check once before the DAG."""
+    from argumentation_analysis.agents.core.context.speaker_party_check import (
+        check_from_env,
+        parse_check_value,
+    )
+
+    if context:
+        raw = context.get("speaker_party_check")
+        if raw is not None:
+            return parse_check_value(str(raw))
+    return check_from_env()
+
+
+def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run opens its report on the passages to be wary of (#4138).
+
+    Same convention: ``context["read_first"]`` wins, otherwise the environment
+    is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        parse_read_first_value,
+        read_first_from_env,
+    )
+
+    if context:
+        raw = context.get("read_first")
+        if raw is not None:
+            return parse_read_first_value(str(raw))
+    return read_first_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -686,6 +718,11 @@ async def run_unified_analysis(
                 "Could not record the blind-spot-check arm on the state: %s", e
             )
 
+    # #3556 — experimental, off unless explicitly armed at setup.
+    speaker_party_check = _resolve_speaker_party_check(context)
+    if state is not None:
+        state.speaker_party_check_armed = speaker_party_check
+
     # #4090 — the check on the acts' openings, resolved once here, before the DAG.
     from argumentation_analysis.reporting.restitution.opening_check import (
         opening_check_state_value,
@@ -694,6 +731,15 @@ async def run_unified_analysis(
     opening_check = opening_check_state_value(_resolve_opening_check(context))
     if state is not None:
         state.opening_check_armed = opening_check
+
+    # #4138 — the pass on what to read first, same convention.
+    from argumentation_analysis.agents.core.reading.read_first import (
+        read_first_state_value,
+    )
+
+    read_first = read_first_state_value(_resolve_read_first(context))
+    if state is not None:
+        state.read_first_armed = read_first
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel

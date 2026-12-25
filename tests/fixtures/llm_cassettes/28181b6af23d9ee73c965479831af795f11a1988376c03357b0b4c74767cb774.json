@@ -1,0 +1,36 @@
+{
+  "key": "28181b6af23d9ee73c965479831af795f11a1988376c03357b0b4c74767cb774",
+  "value": {
+    "id": "msg_011CiLENiscxdX44RcuA6vaj",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le ministre des finances affirme que le déficit atteindra 2.3% du PIB d'ici 2030\", \"main_thesis\": \"La projection de déficit de 2.3% du PIB d'ici 2030 repose sur une hypothèse de croissance optimiste de 1.8% par an, ce qui fragilise sa fiabilité\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100732,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 861,
+      "prompt_tokens": 594,
+      "total_tokens": 1455,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

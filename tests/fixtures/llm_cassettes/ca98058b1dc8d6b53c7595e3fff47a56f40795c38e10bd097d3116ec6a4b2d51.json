@@ -1,0 +1,36 @@
+{
+  "key": "ca98058b1dc8d6b53c7595e3fff47a56f40795c38e10bd097d3116ec6a4b2d51",
+  "value": {
+    "id": "msg_011CiLF1i2YwoorBz4jpT4dR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'option B (créer un espace numérique avec des ordinateurs en libre accès) vise à réduire la fracture numérique du quartier.\", \"digressions\": \"Option A : élargir le fonds de livres jeunesse, car le fonds actuel vieillit et les plus jeunes lecteurs sont les plus nombreux. Option C : répartir la somme, moitié fonds livre, moitié espace numérique, afin de servir les deux publics sans en favoriser un. (Ces deux propositions portent sur d'autres options et ne servent pas la thèse sur l'option B.)\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101233,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 673,
+      "prompt_tokens": 498,
+      "total_tokens": 1171,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "c031e314928544723aaa562595b76b4233a61cc2e24d4ab041474175835d989c",
+  "value": {
+    "id": "msg_011CiLEPjGDCibSa4Eqn8pwr",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Affirmer que travailler plus longtemps relève de l'ordre naturel (« dans l'ordre des choses ») est un sophisme naturaliste. 2. Affirmer que « si nous n'agissons pas maintenant, le système s'effondrera dans cinq ans » est un appel à la peur. 3. La projection de déficit à 2,3 % du PIB d'ici 2030, présentée par le ministre des Finances, repose sur des hypothèses de croissance optimistes de 1,8 % par an.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100744,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 528,
+      "prompt_tokens": 523,
+      "total_tokens": 1051,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

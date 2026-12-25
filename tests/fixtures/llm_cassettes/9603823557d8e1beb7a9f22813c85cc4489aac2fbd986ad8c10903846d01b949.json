@@ -1,0 +1,36 @@
+{
+  "key": "9603823557d8e1beb7a9f22813c85cc4489aac2fbd986ad8c10903846d01b949",
+  "value": {
+    "id": "msg_011CiLEQr4X9vAZ3hqiEgssW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts : (1) annonce d'un déficit de 2,3 % du PIB d'ici 2030 (projection chiffrée) ; (2) cette projection repose sur une hypothèse de croissance de 1,8 % par an. Les deux points apportent des informations différentes (le résultat chiffré et sa condition de fondement) sans reprise en substance. Aucune redondance localisée. Limite : le point (3) est tronqué (« Cette hypothèse de croissance est ») et ne peut pas être évalué ; le score porte sur les points (1) et (2) seulement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 500,
+      "prompt_tokens": 447,
+      "total_tokens": 947,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

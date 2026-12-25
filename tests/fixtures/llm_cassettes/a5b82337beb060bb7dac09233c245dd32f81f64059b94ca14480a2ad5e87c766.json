@@ -1,0 +1,30 @@
+{
+  "key": "a5b82337beb060bb7dac09233c245dd32f81f64059b94ca14480a2ad5e87c766",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_01HToJzHWVAz3kiPwv7X1MY3",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"323\", \"matches\": true, \"justification\": \"The unit labels opponents of a night closure as despisers of the common good instead of addressing the argument (night as a time of rest for each resident). It presents the opposing position as condemnable and unworthy of esteem, so it discredits the idea by its supporters rather than examining it. The claim is categorical (\\\"m\\u00e9prisent\\\"), not modal or conditional. Move author: the frame attributes the line to the gardien (\\\"Le gardien r\\u00e9plique\\\"; \\\"Il ajoute\\\"), a third party whose position the document relays, so the move is reported, not the narrator's own. Register: the appeal to contempt drives past the stated facts (a fountain's opening hours in a hamlet, with no evidence of contempt), so it is disproportionate.\", \"move_author\": \"reported\", \"move_author_label\": \"le gardien\", \"register_test\": \"disproportionate\", \"confidence\": \"0.7\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiLEuJodegKqntgUsX1zh",
+        "created": 1798101149,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5966,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1211,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

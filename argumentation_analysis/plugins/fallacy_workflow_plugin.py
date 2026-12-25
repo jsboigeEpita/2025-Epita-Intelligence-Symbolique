@@ -34,7 +34,9 @@ from semantic_kernel.connectors.ai.chat_completion_client_base import (
     ChatCompletionClientBase,
 )
 from semantic_kernel.contents import (
+    AuthorRole,
     ChatHistory,
+    ChatMessageContent,
     FunctionCallContent,
     FunctionResultContent,
 )
@@ -1062,6 +1064,20 @@ class FallacyWorkflowPlugin:
                 "status": selection.status,
             }
         )
+        self._write_descent_entry()
+
+    def _write_descent_entry(
+        self, confirmation_counts: Optional[Dict[str, int]] = None
+    ) -> None:
+        """The ``fallacy_descent`` entry, rebuilt from the reads of this run.
+
+        #4099 — ``confirmation_counts`` is known only once the branches have
+        ended, so the entry is written again with it. A run whose branches
+        were never awaited by :meth:`run_guided_analysis` writes no count,
+        which reads « not counted », never « none asked ».
+        """
+        if not self._descent_reads:
+            return
         offsets = [read["offset"] for read in self._descent_reads]
         distinct = sorted(set(offsets))
         merged: List[List[int]] = []
@@ -1071,10 +1087,11 @@ class FallacyWorkflowPlugin:
                 merged[-1][1] = max(merged[-1][1], span_end)
             else:
                 merged.append([offset, span_end])
+        last_status = self._descent_reads[-1]["status"]
         base_status = (
             "selected"
-            if selection.status in (STATUS_CENTRED_ON_QUOTE, STATUS_HEAD_FALLBACK)
-            else selection.status
+            if last_status in (STATUS_CENTRED_ON_QUOTE, STATUS_HEAD_FALLBACK)
+            else last_status
         )
         self._record_window(
             "",
@@ -1091,6 +1108,7 @@ class FallacyWorkflowPlugin:
                 ],
                 "windows": len(distinct),
                 "chars_read": sum(hi - lo for lo, hi in merged),
+                **(confirmation_counts or {}),
             },
         )
 
@@ -1911,6 +1929,178 @@ class FallacyWorkflowPlugin:
 
         return results
 
+    async def _branch_llm_call(
+        self,
+        history: ChatHistory,
+        slave_kernel: Kernel,
+        slave_settings: OpenAIPromptExecutionSettings,
+        label: str,
+    ) -> Any:
+        """One call of a branch: the cap refusal and the 30 s bound.
+
+        The leaf question, the navigation question and the #4099 second ask go
+        through here, so none of them can lose a guard the others have.
+        """
+        return await asyncio.wait_for(
+            self._llm_call_with_cap_refusal(
+                lambda pinned: self.llm_service.get_chat_message_contents(
+                    chat_history=history,
+                    settings=pinned,
+                    kernel=slave_kernel,
+                ),
+                slave_settings,
+                label,
+            ),
+            timeout=30.0,
+        )
+
+    @staticmethod
+    def _function_calls_of(response: Any) -> List[FunctionCallContent]:
+        """The function calls a chat reply carries, in order."""
+        return [
+            item
+            for msg in (response or [])
+            for item in getattr(msg, "items", [])
+            if isinstance(item, FunctionCallContent)
+        ]
+
+    @staticmethod
+    def _bare_confirmation(results: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        """#4099 — the confirmation deciding this reply, when it says no why.
+
+        ``confirm_fallacy`` can be sent with ``node_pk`` alone: the tool then
+        defaults ``matches`` to ``True`` (kept for the recorded cassettes, see
+        its docstring) and the walk filed « confirmed » for a call that said
+        neither yes nor why. The deciding result is the first confirm/conclude,
+        as in the walk's own reading. A refusal is not concerned, nor is a
+        ``proportionate`` register verdict (#3391): neither files a finding.
+        """
+        for result in results:
+            name = result.get("function_name")
+            if name == "conclude_no_fallacy":
+                return None
+            if name != "confirm_fallacy" or "confirmed" not in result:
+                continue
+            reason = result.get("justification")
+            if (
+                result.get("confirmed")
+                and register_test_of(result) != REGISTER_TEST_PROPORTIONATE
+                and not (isinstance(reason, str) and reason.strip())
+            ):
+                return result
+            return None
+        return None
+
+    async def _ask_confirmation_again(
+        self,
+        history: ChatHistory,
+        slave_kernel: Kernel,
+        slave_settings: OpenAIPromptExecutionSettings,
+        calls: List[FunctionCallContent],
+        bare_pk: str,
+        current_pk: str,
+        can_explore: bool,
+        within_branch_budget: bool,
+        supersession_tracker: Optional["_BranchSupersessionTracker"],
+        outcome: Dict[str, Any],
+    ) -> Optional[List[Dict[str, Any]]]:
+        """#4099 — send a confirmation without a reason back, once.
+
+        Returns the tool results of the second reply when it answers: a
+        verdict that states its reason, a refusal, or — in navigation
+        (``can_explore``) — a move to another node. Returns ``None`` when the
+        branch ends here, with ``outcome`` saying how. The reason is never
+        written by this code.
+
+        The second ask is one more call: it counts against the branch and the
+        global budgets like any other (#1121).
+        """
+        if not within_branch_budget or (
+            supersession_tracker is not None
+            and not supersession_tracker.try_consume_descent_call()
+        ):
+            outcome["action"] = "budget"
+            outcome["reason"] = (
+                f"no call budget left to ask again for the reason at {bare_pk}"
+            )
+            outcome["confirmation_without_verdict"] = True
+            return None
+
+        outcome["confirmations_asked_again"] = (
+            outcome.get("confirmations_asked_again", 0) + 1
+        )
+        # The history holds one tool result per call (``_execute_tool_calls``)
+        # and not the assistant turn that made them. The API refuses a
+        # ``tool`` message that follows no ``tool_calls``, so the turn goes in
+        # before its results, or the second ask is a rejected request.
+        history.messages.insert(
+            len(history.messages) - len(calls),
+            ChatMessageContent(role=AuthorRole.ASSISTANT, items=list(calls)),
+        )
+        explore_shape = (
+            "- explore_branch(node_pk='<a listed node>') if you meant to go "
+            "deeper, not to confirm.\n"
+            if can_explore
+            else ""
+        )
+        history.add_user_message(
+            f"Your confirm_fallacy call on node {bare_pk} gave no justification: "
+            "the reason and the verdict are both missing, so nothing is "
+            "recorded from it. Answer again with exactly one function call:\n"
+            f"- confirm_fallacy(node_pk='{bare_pk}', matches=true, "
+            "justification='...', confidence=0.0-1.0) with the other fields "
+            "asked above, if the text commits this fallacy — the justification "
+            "says what in the text shows it.\n"
+            f"- confirm_fallacy(node_pk='{bare_pk}', matches=false, "
+            "justification='...') if it does not.\n"
+            f"{explore_shape}"
+            "- conclude_no_fallacy(reason='...') if no node here matches."
+        )
+
+        try:
+            response = await self._branch_llm_call(
+                history, slave_kernel, slave_settings, "confirmation asked again"
+            )
+        except asyncio.TimeoutError:
+            self.logger.warning(f"  Second ask timed out for {bare_pk}")
+            outcome["action"] = "timeout"
+            outcome["reason"] = f"second ask timed out at {bare_pk}"
+            outcome["confirmation_without_verdict"] = True
+            return None
+        except Exception as e:
+            self.logger.warning(f"  Second ask LLM call failed: {e}")
+            outcome["action"] = "error"
+            outcome["reason"] = f"second ask failed: {type(e).__name__}: {e}"
+            outcome["confirmation_without_verdict"] = True
+            return None
+
+        results = await self._execute_tool_calls(
+            self._function_calls_of(response), slave_kernel, history
+        )
+        if self._bare_confirmation(results) is None:
+            for result in results:
+                name = result.get("function_name")
+                if name == "conclude_no_fallacy" or (
+                    name == "confirm_fallacy" and "confirmed" in result
+                ):
+                    return results
+                if can_explore and name == "explore_branch":
+                    target = result.get("node", {}).get("pk", "")
+                    if target and target != current_pk:
+                        return results
+
+        self.logger.info(
+            f"  Confirmation at {bare_pk} asked again, still no verdict — "
+            "nothing filed"
+        )
+        outcome["action"] = "no_verdict"
+        outcome["reason"] = (
+            f"confirmation without a reason at {bare_pk}, asked again, "
+            "no verdict given"
+        )
+        outcome["confirmation_without_verdict"] = True
+        return None
+
     def _render_subtree_cluster(self, root_pk: str, max_levels: int = 2) -> str:
         """Render a truncated multi-level subtree under ``root_pk``.
 
@@ -2256,17 +2446,11 @@ class FallacyWorkflowPlugin:
                 leaf_history.add_user_message(leaf_prompt)
 
                 try:
-                    leaf_response = await asyncio.wait_for(
-                        self._llm_call_with_cap_refusal(
-                            lambda pinned: self.llm_service.get_chat_message_contents(
-                                chat_history=leaf_history,
-                                settings=pinned,
-                                kernel=slave_kernel,
-                            ),
-                            slave_settings,
-                            "leaf confirmation",
-                        ),
-                        timeout=30.0,
+                    leaf_response = await self._branch_llm_call(
+                        leaf_history,
+                        slave_kernel,
+                        slave_settings,
+                        "leaf confirmation",
                     )
                 except asyncio.TimeoutError:
                     self.logger.warning(
@@ -2281,15 +2465,7 @@ class FallacyWorkflowPlugin:
                     outcome["reason"] = f"leaf call failed: {type(e).__name__}: {e}"
                     break
 
-                leaf_items = []
-                if leaf_response:
-                    for msg in leaf_response:
-                        if hasattr(msg, "items"):
-                            leaf_items.extend(msg.items)
-
-                leaf_calls = [
-                    i for i in leaf_items if isinstance(i, FunctionCallContent)
-                ]
+                leaf_calls = self._function_calls_of(leaf_response)
                 if not leaf_calls:
                     self.logger.info("  No function call at leaf — branch abandoned")
                     outcome["action"] = "no_function_call"
@@ -2301,6 +2477,28 @@ class FallacyWorkflowPlugin:
                 leaf_results = await self._execute_tool_calls(
                     leaf_calls, slave_kernel, leaf_history
                 )
+                # #4099 — a confirmation that states no reason is asked again,
+                # once, before anything is read from it.
+                bare = self._bare_confirmation(leaf_results)
+                if bare is not None:
+                    second = await self._ask_confirmation_again(
+                        leaf_history,
+                        slave_kernel,
+                        slave_settings,
+                        leaf_calls,
+                        bare_pk=current_pk,
+                        current_pk=current_pk,
+                        can_explore=False,
+                        within_branch_budget=(
+                            llm_call_count < self.MAX_NAVIGATION_LLM_CALLS
+                        ),
+                        supersession_tracker=supersession_tracker,
+                        outcome=outcome,
+                    )
+                    llm_call_count += 1
+                    if second is None:
+                        break
+                    leaf_results = second
 
                 # The first confirm/conclude decides the branch. #2972 — a
                 # NEGATIVE verdict is read here too: the model that says
@@ -2579,17 +2777,8 @@ class FallacyWorkflowPlugin:
             history.add_user_message(prompt)
 
             try:
-                response = await asyncio.wait_for(
-                    self._llm_call_with_cap_refusal(
-                        lambda pinned: self.llm_service.get_chat_message_contents(
-                            chat_history=history,
-                            settings=pinned,
-                            kernel=slave_kernel,
-                        ),
-                        slave_settings,
-                        "branch exploration",
-                    ),
-                    timeout=30.0,
+                response = await self._branch_llm_call(
+                    history, slave_kernel, slave_settings, "branch exploration"
                 )
             except asyncio.TimeoutError:
                 self.logger.warning(
@@ -2604,14 +2793,7 @@ class FallacyWorkflowPlugin:
                 outcome["reason"] = f"navigation call failed: {type(e).__name__}: {e}"
                 break
 
-            # Extract function calls from response
-            all_items = []
-            if response:
-                for msg in response:
-                    if hasattr(msg, "items"):
-                        all_items.extend(msg.items)
-
-            tool_calls = [i for i in all_items if isinstance(i, FunctionCallContent)]
+            tool_calls = self._function_calls_of(response)
             if not tool_calls:
                 self.logger.info("  No function calls in response — branch exhausted")
                 outcome["action"] = "no_function_call"
@@ -2624,6 +2806,33 @@ class FallacyWorkflowPlugin:
             tool_results = await self._execute_tool_calls(
                 tool_calls, slave_kernel, history
             )
+
+            # #4099 — the same rule as the leaf site. A confirmation the depth
+            # gate below refuses files nothing, so it keeps its own path.
+            bare = self._bare_confirmation(tool_results)
+            if bare is not None:
+                bare_pk = bare.get("pk", "")
+                bare_node = self.taxonomy_navigator.get_node(bare_pk)
+                bare_depth = int(bare_node.get("depth", 0)) if bare_node else 0
+                if not (bare_depth < self.MIN_CONFIRM_DEPTH and children):
+                    second = await self._ask_confirmation_again(
+                        history,
+                        slave_kernel,
+                        slave_settings,
+                        tool_calls,
+                        bare_pk=bare_pk,
+                        current_pk=current_pk,
+                        can_explore=True,
+                        within_branch_budget=(
+                            llm_call_count < self.MAX_NAVIGATION_LLM_CALLS
+                        ),
+                        supersession_tracker=supersession_tracker,
+                        outcome=outcome,
+                    )
+                    llm_call_count += 1
+                    if second is None:
+                        break
+                    tool_results = second
 
             # Classify the LLM's tool calls. Original behaviour: the first
             # confirm/conclude decides the branch; explore_branch advances the
@@ -3217,6 +3426,19 @@ class FallacyWorkflowPlugin:
                     f"extra branch(es) (RA-3 #1048 item 2)"
                 )
 
+            # #4099 — how many confirmations came without a reason and were
+            # sent back, and how many branches that left without a verdict.
+            # Fan-out branches share ``branch_outcomes``, so they are counted.
+            confirmation_counts = {
+                "confirmations_asked_again": sum(
+                    o.get("confirmations_asked_again", 0) for o in branch_outcomes
+                ),
+                "confirmations_without_verdict": sum(
+                    1 for o in branch_outcomes if o.get("confirmation_without_verdict")
+                ),
+            }
+            self._write_descent_entry(confirmation_counts)
+
             # #4107 — a unit the walk settled stays settled. When every branch
             # had answered "no fallacy", the one-shot below was still called,
             # and its prompt must name one: on nine documents of one cycle it
@@ -3269,6 +3491,7 @@ class FallacyWorkflowPlugin:
                 # the next paid run reads to tell "refused" from "the evidence
                 # never reached the window".
                 result_obj["branch_outcomes"] = branch_outcomes
+                result_obj.update(confirmation_counts)
                 if tracker.descent_budget_exceeded:
                     result_obj["descent_budget_exceeded"] = True
                     result_obj["exploration_method"] = "wide_net_parallel_budget_capped"
@@ -3306,6 +3529,7 @@ class FallacyWorkflowPlugin:
                 # #3376 — the branches ran before the fallback; their ends are
                 # part of why the run fell back, so they travel with it.
                 _os_obj["branch_outcomes"] = branch_outcomes
+                _os_obj.update(confirmation_counts)
                 if tracker.descent_budget_exceeded:
                     _os_obj["descent_budget_exceeded"] = True
                 one_shot_result = json.dumps(_os_obj, indent=2, ensure_ascii=False)

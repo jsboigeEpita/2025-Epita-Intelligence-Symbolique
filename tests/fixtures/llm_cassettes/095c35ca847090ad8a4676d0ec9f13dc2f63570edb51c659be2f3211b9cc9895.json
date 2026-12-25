@@ -1,0 +1,36 @@
+{
+  "key": "095c35ca847090ad8a4676d0ec9f13dc2f63570edb51c659be2f3211b9cc9895",
+  "value": {
+    "id": "msg_011CiLEwV26xFgw5bFAEAZDf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Points distincts visibles : (1) tournoi inter-villes avec buffet et prix de 2000 € pour la visibilité du club ; (2) investissement des 2000 € en matériel pédagogique et échiquiers neufs. Ces deux points ne se recouvrent pas en substance. Le point (3), option C « format hybride », est tronqué et ne peut pas être évalué. Le verdict de l'étape 2 (redondance_sémantique) indique une reprise en substance, mais elle n'est pas localisable dans le texte visible : elle se situerait vraisemblablement dans la partie tronquée. Score intermédiaire : redondance présente mais limitée, non démontrée sur les points visibles.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101177,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 735,
+      "prompt_tokens": 445,
+      "total_tokens": 1180,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

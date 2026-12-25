@@ -1,0 +1,36 @@
+{
+  "key": "c79abd1ad7d39725ca56d156882822f3a9f9421beb7d1a0b035011c07fae3686",
+  "value": {
+    "id": "msg_011CiLFBBFA4D9deiDdkPUte",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.2, \"exhibit\": \"Obstacle identifié : référence non résolvable. La phrase annonce « Trois options divergentes s'affrontent », mais seules deux options (A et B) sont présentées, de sorte que le lecteur ne peut pas identifier la troisième option annoncée. Verdict d'opacité : opaque_réel. L'obstacle est opaque et ne se résout pas par le contexte. Le sens reste partiellement reconstructible à partir des options A et B, mais l'annonce d'une troisième option reste inaccessible, ce qui correspond au niveau « clarté faible ».\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101361,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 539,
+      "prompt_tokens": 417,
+      "total_tokens": 956,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

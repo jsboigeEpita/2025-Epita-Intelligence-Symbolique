@@ -1,0 +1,36 @@
+{
+  "key": "0504beed6d3e15f7ce7374c1a7ab9c3e1545a513bd382b8abe34a75095a384f8",
+  "value": {
+    "id": "msg_011CiLFbiqcSUqvjdjn2gUfS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisses = « Certains criminels sont irrécupérables et représentent un danger permanent pour la société. » et « Les avancées en ADN réduisent considérablement le risque d' » (phrase tronquée) ; conclusion = « La peine capitale est justifiée. » Verdict de structure : saut_logique. La conclusion ne découle pas des prémisses : le danger permanent de certains criminels et la réduction du risque par l'ADN n'établissent pas à eux seuls la justification de la peine capitale, et aucune prémisse intermédiaire ne relie ces éléments à cette conclusion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101694,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 473,
+      "prompt_tokens": 427,
+      "total_tokens": 900,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

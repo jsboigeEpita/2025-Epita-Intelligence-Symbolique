@@ -1,0 +1,36 @@
+{
+  "key": "44ccfff132f52a459ff3b0a6ab34b876eeb67476b5a92e67eb6988899f349eb8",
+  "value": {
+    "id": "msg_011CiLENpTihfr7K5DNY5y13",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": false, \"engagement_verdict\": \"homme_de_paille\", \"reasoning\": \"La réfutation attribue au gouvernement un « sophisme naturaliste » (travailler plus longtemps serait « dans l'ordre des choses ») qui n'apparaît pas dans la position citée, et l'objection d'« argument d'autorité » ne précise pas quelles différences structurelles invalideraient la prévision d'effondrement en cinq ans.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100733,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 672,
+      "prompt_tokens": 621,
+      "total_tokens": 1293,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"propositions\": [\"all_men_mortal\", \"socrates_wise\"],\n  \"modal_formulas\": [\"[](all_men_mortal)\", \"<>(socrates_wise)\"]\n}\n```\n\nNotes :\n- « Il est nécessaire que tous les hommes soient mortels » devient `[](all_men_mortal)`. La quantification (« tous ») n'est pas exprimable en logique modale propositionnelle, elle est donc encodée dans le nom de la proposition.\n- « Il est possible que Socrate soit sage » devient `<>(socrates_wise)`.",
+      "content": "```json\n{\n  \"propositions\": [\"all_men_mortal\", \"socrates_wise\"],\n  \"modal_formulas\": [\"[](all_men_mortal)\", \"<>(socrates_wise)\"]\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pK6J19srADHi3JYHEF",
-        "created": 1797351627,
+        "id": "msg_011CiLFSWq41Ktvew7vc6aRU",
+        "created": 1798101568,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 534,
           "prompt_tokens_details": null,
-          "completion_tokens": 411,
+          "completion_tokens": 286,
           "completion_tokens_details": null
         }
       }

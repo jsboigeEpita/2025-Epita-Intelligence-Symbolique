@@ -1470,6 +1470,17 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             optional=True,
             timeout_seconds=300,
         )
+        # #4138 — what a reader must be warned about first: a free analysis of
+        # the whole document, then at most six passages. The renderers print it
+        # before Act I; no act reads it. Off by default: without the arm the
+        # phase answers ``off`` and calls nothing.
+        .add_phase(
+            "read_first",
+            capability="read_first",
+            depends_on=["extract"],
+            optional=True,
+            timeout_seconds=600,
+        )
         # L11a — Acte I framing (Epic #1134 / R2 #1136). Mise en situation:
         # genre, enjeux, derived expected fallacy spectrum, game-theoretic read.
         # LLM-conducted + fail-loud, produced BEFORE the microscope (the only

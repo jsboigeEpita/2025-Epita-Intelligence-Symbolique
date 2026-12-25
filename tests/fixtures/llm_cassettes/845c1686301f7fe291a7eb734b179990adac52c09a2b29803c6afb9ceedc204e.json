@@ -1,14 +1,14 @@
 {
   "key": "845c1686301f7fe291a7eb734b179990adac52c09a2b29803c6afb9ceedc204e",
   "value": {
-    "id": "msg_011Ci3pMwcCbmf9o3g6DbWCS",
+    "id": "msg_011CiLFVcJnqkEqbR4Ge8saT",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses = « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio. » ; conclusion = « Les vaccins sont indispensables pour la santé publique. » Verdict de structure : progression_logique. Une inférence est présente, la conclusion s'appuie sur des exemples concrets d'efficacité vaccinale. Elle reste imparfaite : le passage de l'efficacité démontrée (éradication, réduction de maladies) au caractère « indispensable » est une généralisation plus forte que ce que les prémisses établissent directement.\"}",
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse = « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio. » ; conclusion = « Les vaccins sont indispensables pour la santé publique. » Il existe une inférence réelle : des preuves d'efficacité concrètes (éradication de la variole, réduction de la polio) sont avancées pour appuyer une conclusion générale sur le rôle des vaccins en santé publique. Le raisonnement est inductif et la formulation « indispensables » est un peu plus forte que ce que deux exemples établissent, mais il n'y a pas de saut logique net. Verdict de structure : progression_logique.\"}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1797351666,
+    "created": 1798101612,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 514,
+      "completion_tokens": 775,
       "prompt_tokens": 423,
-      "total_tokens": 937,
+      "total_tokens": 1198,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

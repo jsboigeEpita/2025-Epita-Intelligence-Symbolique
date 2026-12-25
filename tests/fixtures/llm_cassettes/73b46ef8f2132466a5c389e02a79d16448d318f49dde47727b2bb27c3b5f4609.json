@@ -1,0 +1,36 @@
+{
+  "key": "73b46ef8f2132466a5c389e02a79d16448d318f49dde47727b2bb27c3b5f4609",
+  "value": {
+    "id": "msg_011CiLF2txQCbc6fEjRVifTQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Chaîne reconstruite : prémisses « Le fonds actuel de livres jeunesse vieillit ; les plus jeunes lecteurs sont les plus nombreux » → conclusion « Il faut élargir le fonds de livres jeunesse (Option A) ». Verdict de structure : progression_logique. Une inférence réelle relie les prémisses à la conclusion, mais elle reste imprécise : le vieillissement du fonds justifie un renouvellement plutôt qu'un élargissement, et le lien entre la taille du lectorat jeune et l'élargissement n'est pas explicité.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101249,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 496,
+      "prompt_tokens": 433,
+      "total_tokens": 929,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

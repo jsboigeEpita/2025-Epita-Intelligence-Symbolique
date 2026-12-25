@@ -1,0 +1,36 @@
+{
+  "key": "6c2536bc5ab012dc166322f30e790a9c9dbf2447f90d69d3207e43069bb2044a",
+  "value": {
+    "id": "msg_011CiLFWtgZZg7r9PAYXrsdA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Points distincts : (1) les vaccins sont indispensables à la santé publique ; (2) les études montrent leur efficacité (éradication de la variole, forte réduction de la polio) ; (3) tronqué (« ceux qui affirment que les vaccins sont dangereux ignorent… »), probablement une réfutation des objections de sécurité. Redondances localisées : le point 2 sert de preuve directe du point 1 et en reprend donc la substance (« les vaccins sont utiles »), tandis que le point 3 semble revenir sur l'efficacité et la sécurité déjà affirmées. Le verdict de redondance sémantique est retenu, mais l'argument est trop court et tronqué pour établir plus qu'une faible couverture effective.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101629,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 635,
+      "prompt_tokens": 443,
+      "total_tokens": 1078,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

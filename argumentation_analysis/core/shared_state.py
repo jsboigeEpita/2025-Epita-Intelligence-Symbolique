@@ -12,9 +12,8 @@ from .fallacy_attribution import (
     AUTHOR_DISAGREEMENT_KEY,  # #3747
     MOVE_AUTHORS,
     move_author_disagreement,  # #3747
-    move_author_on_frame,
+    move_author_on_document,
     normalize_register_test,
-    unit_editorial_note,
 )
 
 # Logger spécifique pour l'état
@@ -1131,13 +1130,10 @@ class RhetoricalAnalysisState:
             _stated_prov = _prov_entry.get("move_author")
             if isinstance(_stated_prov, str):
                 _provenance_author = _stated_prov
-        _author, _author_label, _author_refusal = move_author_on_frame(
-            move_author,
-            move_author_label,
-            _provenance_author,
-            unit_editorial_note(
-                self, target_arg_id if isinstance(target_arg_id, str) else ""
-            ),
+        # #3747 — hors note, un ``reported`` qui ne nomme aucun tiers, ou qui
+        # nomme l'orateur lui-même, cède aussi la place à l'extraction.
+        _author, _author_label, _author_refusal = move_author_on_document(
+            self, target_arg_id, move_author, move_author_label
         )
         if _author:
             entry["move_author"] = _author
@@ -1465,6 +1461,11 @@ class RhetoricalAnalysisState:
         state.extracts = data.get("extracts", [])
         state.errors = data.get("errors", [])
         state.final_conclusion = data.get("final_conclusion", None)
+        if isinstance(state, UnifiedAnalysisState):
+            check = data.get("speaker_party_check", {})
+            state.speaker_party_check = check if isinstance(check, dict) else {}
+            armed = data.get("speaker_party_check_armed", "")
+            state.speaker_party_check_armed = armed if isinstance(armed, str) else ""
         state._next_agent_designated = data.get("_next_agent_designated", None)
         state_logger.debug(
             f"Instance RhetoricalAnalysisState créée depuis dict (id: {id(state)})."
@@ -1670,6 +1671,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # per thing a persona said was left out. Written by Act III's invoker
         # when the arm runs, read by ``blind_spots_for_act``; empty otherwise.
         self.blind_spot_checks: Dict[str, Any] = {}
+        # #3556 — optional speaker/party check, resolved at pipeline setup.
+        self.speaker_party_check_armed: str = ""
+        self.speaker_party_check: Dict[str, Any] = {}
+        # #4138 — the arm that runs that pass. Resolved once at pipeline setup
+        # (``_resolve_read_first``); ``""`` is the control.
+        self.read_first_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -1773,6 +1780,17 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             "dropped": {},
             "reason": "",
             "basis": "coverage_review",
+        }
+        # #4138 — the passages a reader is warned about first, printed before
+        # Act I. ``off`` is the default arm; ``ok`` with no item says that the
+        # pass ran and named nothing.
+        self.read_first: Dict[str, Any] = {
+            "status": "off",
+            "items": [],
+            "dropped": {},
+            "document_chars": 0,
+            "reason": "",
+            "basis": "read_first",
         }
         # Track UU #724: specialist commentary + analysis trace
         self.analysis_trace: List[Dict[str, Any]] = (
@@ -2195,6 +2213,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         validation: Optional[Dict[str, Any]] = None,
         target_unresolved_reason: Optional[str] = None,
         attacked_component: Optional[str] = None,
+        source_fallacy_id: Optional[str] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2237,6 +2256,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
             entry["target_unresolved_reason"] = target_unresolved_reason
         if attacked_component:
             entry["attacked_component"] = attacked_component
+        if source_fallacy_id:
+            entry["source_fallacy_id"] = source_fallacy_id
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id
@@ -3580,6 +3601,17 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"blind_spot_check_armed": self.blind_spot_check_armed}
                         if self.blind_spot_check_armed
+                        else {}
+                    ),
+                    # #3556 — the control remains absent from the summary.
+                    **(
+                        {"speaker_party_check_armed": self.speaker_party_check_armed}
+                        if self.speaker_party_check_armed
+                        else {}
+                    ),
+                    **(
+                        {"read_first_armed": self.read_first_armed}
+                        if self.read_first_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.

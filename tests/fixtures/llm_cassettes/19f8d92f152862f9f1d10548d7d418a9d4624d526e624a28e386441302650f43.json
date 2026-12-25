@@ -1,0 +1,36 @@
+{
+  "key": "19f8d92f152862f9f1d10548d7d418a9d4624d526e624a28e386441302650f43",
+  "value": {
+    "id": "msg_011CiLFadXbzAnk3xdwjRe1V",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Thèse : la peine de mort devrait être rejetée, au profit de l'emprisonnement à vie (implicite). Digression localisée : la phrase « certains criminels sont irrécupérables et représentent un danger permanent pour la société » ne porte ni sur la peine de mort ni sur sa comparaison avec l'emprisonnement à vie. L'argumentation reste centrée sur la thèse, la digression étant unique et mineure.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101679,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 386,
+      "prompt_tokens": 457,
+      "total_tokens": 843,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -16,7 +16,7 @@ Le package **JTMS-spécifique** de l'API : un `APIRouter` FastAPI + ses modèles
 
 ## Points d'entrée valides
 
-- [`api/main.py:31-33`](../../api/main.py) (racine) importe `jtms_router` + `initialize_jtms_services`, monte à `:106` `app.include_router(jtms_router, prefix="/api/v1")`, appelle au startup `:73-75` — dégradation gracieuse si JVM absente (guard #857, `:43-44`) ;
+- [`api/main.py`](../../api/main.py) (racine) importe `jtms_router` + `initialize_jtms_services`, monte à `:106` `app.include_router(jtms_router, prefix="/api/v1")`, appelle au startup `:73-75` — dégradation gracieuse si JVM absente (guard #857, `:43-44`) ;
 - `interface_web/routes/jtms_routes.py` importe `jtms_models.BeliefInfo/JustificationInfo` — **mais** ce fichier est un Blueprint Flask orphelin : `interface_web/app.py` est Starlette (:39-51, aucun Flask) et `jtms_bp` (:34) n'est enregistré nulle part ;
 - `main.py` local : 0 importeur production (seul `tests/integration/argumentation_analysis/api/test_main_api.py:5`).
 

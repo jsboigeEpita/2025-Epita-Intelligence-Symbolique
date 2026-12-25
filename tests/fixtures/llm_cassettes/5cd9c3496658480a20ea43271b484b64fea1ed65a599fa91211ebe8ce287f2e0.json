@@ -1,0 +1,36 @@
+{
+  "key": "5cd9c3496658480a20ea43271b484b64fea1ed65a599fa91211ebe8ce287f2e0",
+  "value": {
+    "id": "msg_011CiLEN9QDrBG9ZxeHaeqZf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La projection de déficit de 2.3 % du PIB d'ici 2030 repose sur une hypothèse de croissance optimiste de 1.8 % par an, ce qui fragilise ces chiffres.\", \"digressions\": \"Phrase des syndicats : le gouvernement utiliserait un sophisme naturaliste en présentant le travail plus long comme « dans l'ordre des choses » (débat sur les retraites, hors sujet par rapport à la projection de déficit). Phrase de l'opposition : accusation d'« homme de paille » au sujet de la suppression des retraites, qui ne concerne pas la fiabilité de l'hypothèse de croissance.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100724,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 595,
+      "prompt_tokens": 542,
+      "total_tokens": 1137,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

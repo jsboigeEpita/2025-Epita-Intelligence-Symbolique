@@ -1,0 +1,36 @@
+{
+  "key": "0343d4d8eb726b30f943da86dc92ffc166992faca8cc7460788f0ba12838e44e",
+  "value": {
+    "id": "msg_011CiLFVVewffwKgtDkX99sd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : les vaccins ne sont pas dangereux ; la thèse contraire est infondée et ignore des décennies de recherche clinique. Digression localisée : la phrase « Les études scientifiques montrent que la vaccination a éradiqué la variole et réduit considérablement la polio » porte sur l'efficacité des vaccins et non sur leur innocuité, donc ne répond pas directement à la question de la dangerosité. Cette digression reste mineure et isolée, et l'ensemble de l'argumentation demeure centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101609,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 397,
+      "prompt_tokens": 473,
+      "total_tokens": 870,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "5b0ff378034d601adb6888e456c83c6cbb052d5ee61641dcf960198ee49fb593",
+  "value": {
+    "id": "msg_011CiLENrbhujERtTySiK66k",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Travailler plus longtemps est « dans l'ordre des choses », donc légitime, et il faut agir maintenant sous peine de voir le système s'effondrer dans cinq ans.\", \"main_thesis\": \"La justification gouvernementale de l'allongement de la durée de travail repose sur des sophismes (naturaliste, appel à la peur) et sur une projection budgétaire optimiste, elle n'est donc pas suffisamment fondée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100734,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 658,
+      "prompt_tokens": 593,
+      "total_tokens": 1251,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

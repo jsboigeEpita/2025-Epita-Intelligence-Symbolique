@@ -4,22 +4,24 @@
     {
       "role": "assistant",
       "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
       "function_calls": [
         {
-          "id": "toolu_011H4mNdpxbRtjDviVwKNKep",
-          "name": "Exploration-confirm_fallacy",
+          "id": "toolu_015YvE8nXVs87nXxL7AE6rpo",
+          "name": "Exploration-explore_branch",
           "arguments": "{\"node_pk\": \"322\"}"
         }
       ],
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3on3mqR3mKYvfp6Dsne",
-        "created": 1797351208,
+        "id": "msg_011CiLEu5mZR1TkUELqfnmBy",
+        "created": 1798101143,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 5657,
           "prompt_tokens_details": null,
-          "completion_tokens": 712,
+          "completion_tokens": 558,
           "completion_tokens_details": null
         }
       }

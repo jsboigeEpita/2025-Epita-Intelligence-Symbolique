@@ -1,0 +1,36 @@
+{
+  "key": "69efd639afb1dea0badb95663e635ca15cef03d84b536aa100b2217646d15b98",
+  "value": {
+    "id": "msg_011CiLFhcUnxmTuom1DaLVYc",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) les sceptiques ignorent la vitesse inédite du réchauffement actuel ; (2) cette omission affaiblit leur objection selon laquelle le climat a toujours changé ; (3) les mesures de température globale montrent une hausse de 1,1 °C (énoncé tronqué). Redondance localisée : le point 2 reprend le point 1 en le reliant à l'objection sceptique. Cette reprise ajoute une conséquence logique et fait progresser l'argument sans répéter le même contenu. Le point 3 apporte une donnée empirique nouvelle. Verdict de l'étape 2 : reformulation_utile, cohérent avec un score de 0.5.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101774,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 547,
+      "prompt_tokens": 443,
+      "total_tokens": 990,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

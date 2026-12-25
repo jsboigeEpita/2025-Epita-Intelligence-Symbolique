@@ -1,0 +1,36 @@
+{
+  "key": "463500a00b6cfa91211a484690f6ea8232f5f2c974302d58b095e8cc613bd3b3",
+  "value": {
+    "id": "msg_011CiLFbr3wq9A3ESsJ1dfPG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"Le point sur l'irréversibilité de la peine de mort et le caractère fatal de toute erreur judiciaire apparaît deux fois, en ouverture (concession) et dans la phrase « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale ». La seconde occurrence n'apporte aucun élément nouveau.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101697,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 682,
+      "prompt_tokens": 681,
+      "total_tokens": 1363,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

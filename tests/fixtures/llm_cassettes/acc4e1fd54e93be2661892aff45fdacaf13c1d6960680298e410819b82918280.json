@@ -1,0 +1,23 @@
+{
+  "key": "acc4e1fd54e93be2661892aff45fdacaf13c1d6960680298e410819b82918280",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "Aha ! Le Manoir Tudor, une nuit de sang. Voyons voir les suspects, les armes et les lieux avant toute conclusion. Concentrons-nous d'abord sur les éléments du jeu.",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiLFKQ16BbPgKq5HhRd3Z",
+        "created": 1798101472,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 735,
+          "prompt_tokens_details": null,
+          "completion_tokens": 357,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

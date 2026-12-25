@@ -1,0 +1,36 @@
+{
+  "key": "711fac99b7f424accf19bbdf706656f5443f8aeab800dafdefb91d5ede51e0dc",
+  "value": {
+    "id": "msg_011CiLFfPabR3Czp6bjJMkSy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"L'objection sceptique selon laquelle le climat a toujours changé est affaiblie, parce qu'elle omet la vitesse sans précédent du réchauffement actuel.\", \"digressions\": \"La phrase « Les modèles prédictifs sont unanimes sur l'impact des activités humaines. » introduit une thèse distincte (l'attribution du réchauffement aux activités humaines) qui ne sert pas l'argument sur la vitesse du changement. La mesure « augmentation de 1.1 degrés depuis l'ère préindustrielle » donne une ampleur, non une vitesse, et ne soutient donc pas directement la thèse, même si elle sert de contexte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101746,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 901,
+      "prompt_tokens": 478,
+      "total_tokens": 1379,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

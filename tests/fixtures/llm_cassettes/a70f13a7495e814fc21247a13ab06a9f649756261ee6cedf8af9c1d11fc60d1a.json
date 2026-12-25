@@ -1,0 +1,36 @@
+{
+  "key": "a70f13a7495e814fc21247a13ab06a9f649756261ee6cedf8af9c1d11fc60d1a",
+  "value": {
+    "id": "msg_011CiLERuMEg3H3ZGkTNZpQQ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) l'appel émotionnel « pensez à vos enfants » qui détourne du débat sur le financement ; (2) l'attaque d'un homme de paille, puisque personne n'a proposé de supprimer les retraites, seulement de les réformer. Ces deux points portent sur des mécanismes différents (émotion vs déformation de la position adverse) et ne se recouvrent pas en substance. Le verdict de redondance sémantique indique toutefois des reprises d'idées entre les points, qui ne sont pas localisées dans l'extrait fourni (le point 2 est tronqué). Ces reprises semblent limitées et peuvent clarifier l'argumentation, d'où un score intermédiaire.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100774,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 596,
+      "prompt_tokens": 433,
+      "total_tokens": 1029,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -32,9 +32,14 @@ logger = logging.getLogger(__name__)
 
 # Tweety PL operators (after normalization). NB (#1132): Tweety's PlParser
 # accepts the DOUBLE-form "&&"/"||" and rejects single-form "&"/"|".
-_TWEETY_OPERATORS = frozenset({"=>", "<=>", "&&", "||", "!"})
+# #4168: "^^" is the grammar's exclusive disjunction, and "+"/"-" are its two
+# constants (tautology, contradiction) — they are tokens, not proposition
+# names, so the sanitizer must not reject them as illegal atoms.
+_TWEETY_OPERATORS = frozenset({"=>", "<=>", "&&", "||", "!", "^^"})
 _PARENS = frozenset({"(", ")"})
-_SPECIAL_TOKENS = frozenset({"=>", "<=>", "&&", "||", "!", "(", ")", ""})
+_SPECIAL_TOKENS = frozenset(
+    {"=>", "<=>", "&&", "||", "!", "^^", "+", "-", "(", ")", ""}
+)
 
 # Valid proposition name: starts with letter/underscore, followed by alphanumeric/underscore
 _PROP_RE = re.compile(r"^[a-zA-Z_][a-zA-Z0-9_]*$")
@@ -54,6 +59,32 @@ _NL_TOKEN_RE = re.compile(
     r"\\"
     r"]"
 )
+
+
+def chained_arrow_defect(tokens: List[str]) -> Optional[str]:
+    """A chain of one arrow, which Tweety 1.31 glues into a name (#4173).
+
+    It reads ``a => b => c`` as ``(a=>bc)`` and ``a <=> b <=> c`` as
+    ``(a<=>bc)``: ``bc`` is written nowhere. At one parenthesis level it
+    accepts one ``<=>``, and one ``=>`` on each side of it
+    (``a => b <=> c => d`` is read as two implications).
+
+    Returns the defect to report, or None.
+    """
+    seen: List[set] = [set()]  # the arrows met at each open parenthesis level
+    # A parenthesis may be stuck to its neighbour ("((a"): read it on its own.
+    for token in re.findall(r"[()]|[^()\s]+", " ".join(tokens)):
+        if token == "(":
+            seen.append(set())
+        elif token == ")" and len(seen) > 1:
+            seen.pop()
+        elif token in ("=>", "<=>"):
+            if token in seen[-1]:
+                return f"chained {token}, add parentheses to group it"
+            if token == "<=>":
+                seen[-1].discard("=>")
+            seen[-1].add(token)
+    return None
 
 
 @dataclass
@@ -212,8 +243,14 @@ class PLFormulaSanitizer:
 
     @staticmethod
     def _check_not_empty(formula: str) -> bool:
-        """Check that formula contains at least one proposition."""
+        """Check that formula contains at least one proposition.
+
+        #4168: the grammar's two constants are formulas on their own — ``+``
+        (the tautology) and ``-`` (the contradiction) carry no proposition.
+        """
         tokens = formula.split()
+        if any(t in {"+", "-"} for t in tokens):
+            return True
         return any(t not in _SPECIAL_TOKENS for t in tokens)
 
     def _has_nl_props(self, formula: str) -> bool:
@@ -230,7 +267,9 @@ class PLFormulaSanitizer:
         f = re.sub(r"\s*\|+\s*", " || ", f)
         f = f.replace("<->", " <=> ").replace("->", " => ")
         f = f.replace(" NOT ", " ! ").replace(" Not ", " ! ")
-        f = re.sub(r"\s*(<=>|=>|!|\(|\))\s*", r" \1 ", f)
+        # #4168: "^^" is spaced like the other binary operators, so a glued
+        # "a^^b" reaches the parser as an operator, not as one atom.
+        f = re.sub(r"\s*(<=>|=>|\^\^|!|\(|\))\s*", r" \1 ", f)
         # Sanitize proposition names
         tokens = f.split(" ")
         sanitized = []

@@ -1,0 +1,36 @@
+{
+  "key": "f8e4650f05635563c21f1cf0291db20cebcf47e6a7ddcfa53dd308ad1b161f2f",
+  "value": {
+    "id": "msg_011CiLEP7Rw4cco9LfUvrfHe",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cite fidèlement la formule « dans l'ordre des choses » et attaque précisément l'inférence de la légitimité à partir de l'ordre naturel (sophisme naturaliste), tandis que la critique de l'appel à la peur vise bien l'affirmation d'un effondrement dans cinq ans.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100736,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 473,
+      "prompt_tokens": 695,
+      "total_tokens": 1168,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
