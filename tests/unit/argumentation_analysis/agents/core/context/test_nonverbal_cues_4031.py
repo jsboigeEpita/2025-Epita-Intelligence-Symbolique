@@ -263,3 +263,24 @@ def test_scene_fact_roundtrip_and_private_export():
     assert restored.scene_cues == scene_cues
     assert restored.scene_cues["audience"]["examples"][0]["quote"] == "[Laughter]"
     assert "[Laughter]" not in repr(sanitize_state(snapshot))
+
+
+def test_audience_fact_reaches_act1_as_one_neutral_line():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+        build_act1_evidence,
+        build_act1_prompt,
+    )
+
+    text = "Statement. [Laughter]"
+    state = UnifiedAnalysisState(text)
+    empty_prompt = build_act1_prompt(build_act1_evidence(state))
+    state.scene_cues = classify_document_cues(text)
+    prompt = build_act1_prompt(build_act1_evidence(state))
+    assert "Réactions du public indiquées dans le texte" not in empty_prompt
+    assert prompt.count("Réactions du public indiquées dans le texte : 1 (rires)") == 1
+    assert "pas preuve d'unanimité" in prompt
+    assert "[Laughter]" not in prompt

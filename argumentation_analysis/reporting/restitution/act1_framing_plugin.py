@@ -285,6 +285,7 @@ class Act1Evidence:
     speaker: SpeakerRecord = field(default_factory=SpeakerRecord)
     # Ephemeral, source-located findings; never part of the persisted state.
     speaker_party_check: Dict[str, Any] = field(default_factory=dict)
+    audience_reactions: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
     spectrum_general: bool = False  # True when genre unknown → full taxonomy
@@ -1070,6 +1071,11 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         has_stakes=has_stakes,
         arena=arena_record,
         speaker=speaker_record,
+        audience_reactions=(
+            getattr(state, "scene_cues", {}).get("audience", {})
+            if isinstance(getattr(state, "scene_cues", None), dict)
+            else {}
+        ),
         expected_spectrum=expected_spectrum,
         spectrum_general=spectrum_general,
         spectrum_available=spectrum_available,
@@ -1325,6 +1331,22 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # II et III, rendue hors du conditionnel `has_stakes` pour les mêmes
     # raisons (un locuteur documenté n'est pas un enjeu extrait).
     stakes_block += f"\n  {format_speaker_line(evidence.speaker, speaker_quote)}"
+    reactions = evidence.audience_reactions
+    if isinstance(reactions, dict):
+        count = reactions.get("count")
+        kinds = reactions.get("kinds")
+        if isinstance(count, int) and not isinstance(count, bool) and count > 0:
+            labels = {"laughter": "rires", "approval": "approbations", "calls": "interpellations"}
+            present = [
+                label for key, label in labels.items()
+                if isinstance(kinds, dict) and isinstance(kinds.get(key), int)
+                and not isinstance(kinds.get(key), bool) and kinds[key] > 0
+            ]
+            detail = ", ".join(present) if present else "types non précisés"
+            stakes_block += (
+                f"\n  Réactions du public indiquées dans le texte : {count} "
+                f"({detail}) — annotations, pas preuve d'unanimité."
+            )
 
     # --- Spectre attendu (derived) ---
     if not evidence.spectrum_available:
