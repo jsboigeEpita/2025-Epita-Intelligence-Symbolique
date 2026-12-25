@@ -21,6 +21,12 @@ things with their passage cost 3 to 5 wrong sentences out of 16: the passage of 
 wrong find got relayed, and the two lists got mixed. Three votes per passage kept
 on the list 39 things of 197, and the text spoke of about 24 of them.
 
+The ``named`` arm adds one call per document, after the search: for each thing
+still on a list, the actor it is about and whether the document names that
+actor. A thing can stay left out while its actor is named in another role, and
+nothing on the record said so. No act reads these fields; the prompts of the
+three acts are those of ``withdraw``.
+
 On by default: over two paid draws of the ten panel documents, read blind, the
 acts printed 6 false absences taken from these lists without the check, and none
 with it. ``ARGUMENTATION_BLIND_SPOT_CHECK=off`` is the control. The switch
@@ -42,6 +48,9 @@ logger = logging.getLogger(__name__)
 
 BLIND_SPOT_CHECK_OFF = "off"
 BLIND_SPOT_CHECK_WITHDRAW = "withdraw"
+BLIND_SPOT_CHECK_NAMED = "named"
+#: The arms that run the check; ``named`` also records the actors.
+_ARMS_THAT_CHECK = (BLIND_SPOT_CHECK_WITHDRAW, BLIND_SPOT_CHECK_NAMED)
 BLIND_SPOT_CHECK_ENV_VAR = "ARGUMENTATION_BLIND_SPOT_CHECK"
 
 HISTORIAN = "historian"
@@ -78,6 +87,8 @@ MAX_THINGS = 12
 #: The most calls the check can make on one document, malformed replies
 #: included: what a paid re-draw announces before it spends.
 MAX_CALLS = CHECK_ATTEMPTS * len(PERSONA_FIELDS) * 2
+#: What the ``named`` arm adds: one call for the two lists together.
+MAX_NAMING_CALLS = CHECK_ATTEMPTS
 #: Cap on the persona's field (#3432 ask 2): it rides the Act III prompt, so an
 #: unbounded sentence would crowd the conclusion it is there to sharpen. Same
 #: order of magnitude as the interpretive question's cap (#1914).
@@ -104,6 +115,17 @@ each of at least five words, where it speaks of the thing.
 Answer with only a JSON object, one entry per number: {"things": [{"n": 1, "spoken": \
 "yes|no", "quotes": ["..."]}]}"""
 
+NAMED_PROMPT = """You get a whole document, then a numbered list of things that a \
+remark says the document leaves out. For each thing, say which actor it is about and \
+whether the document names that actor.
+- actor: the person, group, people, institution or state the thing is about, as a short \
+French noun phrase; an empty string when the thing is about no actor.
+- words: when the document names that actor, at any place, under any name or in any \
+language, the words that name it, copied character for character from the document; \
+an empty string when it does not.
+Answer with only a JSON object, one entry per number: {"things": [{"n": 1, "actor": \
+"...", "words": "..."}]}"""
+
 
 def cap_blind_spot(value: Any) -> str:
     """The persona's field under its cap, cut where a sentence or a word ends.
@@ -129,13 +151,13 @@ def parse_blind_spot_check_value(
     """The switch's closed vocabulary; blank is the check, an unknown value
     refuses."""
     value = (raw or "").strip().lower()
-    if not value or value == BLIND_SPOT_CHECK_WITHDRAW:
+    if not value:
         return BLIND_SPOT_CHECK_WITHDRAW
-    if value == BLIND_SPOT_CHECK_OFF:
-        return BLIND_SPOT_CHECK_OFF
+    if value in (BLIND_SPOT_CHECK_OFF, *_ARMS_THAT_CHECK):
+        return value
     raise ValueError(
         f"{env_var}={value!r} is not a recognised arm "
-        f"(arms: {[BLIND_SPOT_CHECK_OFF, BLIND_SPOT_CHECK_WITHDRAW]}) — "
+        f"(arms: {[BLIND_SPOT_CHECK_OFF, *_ARMS_THAT_CHECK]}) — "
         "refusing to run an ambiguous arm of the paired draw"
     )
 
@@ -152,7 +174,14 @@ def blind_spot_check_state_value(arm: str) -> str:
 
 def blind_spot_check_armed(state: Any) -> bool:
     """Read the arm the setup recorded on the state, never an environment pin."""
-    return getattr(state, "blind_spot_check_armed", "") == BLIND_SPOT_CHECK_WITHDRAW
+    return getattr(state, "blind_spot_check_armed", "") in _ARMS_THAT_CHECK
+
+
+def blind_spot_check_calls(arm: str) -> int:
+    """The most calls ``arm`` can add to one document."""
+    if arm == BLIND_SPOT_CHECK_NAMED:
+        return MAX_CALLS + MAX_NAMING_CALLS
+    return MAX_CALLS if arm in _ARMS_THAT_CHECK else 0
 
 
 # ---------------------------------------------------------------------------
@@ -189,6 +218,27 @@ class _Document:
             return None
         last = found + len(fragments[0]) - 1
         return self.offsets[found], self.offsets[last] + 1
+
+    def name_span(self, words: Any) -> Optional[Tuple[int, int]]:
+        """Where the document holds the name ``words``, as whole words.
+
+        A name has no length floor, so it must not be read inside another word.
+        """
+        from argumentation_analysis.reporting.restitution.quote_fidelity import (
+            citation_fragments,
+        )
+
+        fragments = citation_fragments(str(words or "").strip(' ".'))
+        if len(fragments) != 1:
+            return None
+        found = self.folded.find(fragments[0])
+        while found >= 0:
+            start = self.offsets[found]
+            end = self.offsets[found + len(fragments[0]) - 1] + 1
+            if not (self.text[:start][-1:].isalnum() or self.text[end:][:1].isalnum()):
+                return start, end
+            found = self.folded.find(fragments[0], found + 1)
+        return None
 
 
 def _object_text(reply: Any) -> str:
@@ -242,25 +292,79 @@ async def _check_field(
     things = [str(thing).strip() for thing in named if str(thing or "").strip()]
     if not things:
         return "ok", []
-    listed = "\n".join(
-        f"{i}. {thing}" for i, thing in enumerate(things, start=1) if i <= MAX_THINGS
-    )
-    # The document comes FIRST and the instruction after it. The other way round,
-    # in one message, the search overlooked a thing the text speaks of in 4 of 6
-    # paired calls, against 0 of 3 in this order (#3748).
-    found = await ask(
-        f"DOCUMENT\n<<<\n{document.text}\n>>>\n\n{FIND_PROMPT}\n\nTHE THINGS\n{listed}"
-    )
+    found = await ask(_about(document, FIND_PROMPT, things[:MAX_THINGS]))
     if found.status != "ok":
         return found.status, []
-    entries = _entries(found.payload, "things")
-    if entries is None:
+    by_number = _by_number(found.payload)
+    if by_number is None:
         return "parse_error", []
-    by_number = {str(e.get("n")).strip(): e for e in entries if isinstance(e, dict)}
     return "ok", [
         _read_thing(thing, by_number.get(str(i)), document)
         for i, thing in enumerate(things, start=1)
     ]
+
+
+def _about(document: _Document, instruction: str, things: List[str]) -> str:
+    """A question about numbered things, asked of the whole document.
+
+    The document comes FIRST and the instruction after it. The other way round,
+    in one message, the search overlooked a thing the text speaks of in 4 of 6
+    paired calls, against 0 of 3 in this order (#3748).
+    """
+    listed = "\n".join(f"{i}. {thing}" for i, thing in enumerate(things, start=1))
+    return (
+        f"DOCUMENT\n<<<\n{document.text}\n>>>\n\n{instruction}\n\nTHE THINGS\n{listed}"
+    )
+
+
+def _by_number(payload: Any) -> Optional[Dict[str, Any]]:
+    """The reply's ``things`` keyed by their number, or None without the list."""
+    entries = _entries(payload, "things")
+    if entries is None:
+        return None
+    return {str(e.get("n")).strip(): e for e in entries if isinstance(e, dict)}
+
+
+def _read_actor(entry: Any, document: _Document) -> Dict[str, Any]:
+    """What the record says of the actor of one thing.
+
+    ``actor_named`` is absent when the reply does not settle it: no entry, or
+    words the document does not hold.
+    """
+    if not isinstance(entry, dict) or "actor" not in entry:
+        return {}
+    actor = str(entry.get("actor") or "").strip()
+    if not actor:
+        return {"actor": ""}
+    words = str(entry.get("words") or "").strip()
+    if not words:
+        return {"actor": actor, "actor_named": False}
+    span = document.name_span(words)
+    if span is None:
+        return {"actor": actor}
+    return {
+        "actor": actor,
+        "actor_named": True,
+        "actor_words": document.text[span[0] : span[1]],
+        "actor_offset": span[0],
+    }
+
+
+async def _name_actors(
+    things: List[Dict[str, Any]],
+    document: _Document,
+    ask: Callable[[str], Awaitable[Any]],
+) -> str:
+    """Add the actor fields to ``things``; return the status of the call."""
+    reply = await ask(_about(document, NAMED_PROMPT, [t["thing"] for t in things]))
+    if reply.status != "ok":
+        return str(reply.status)
+    by_number = _by_number(reply.payload)
+    if by_number is None:
+        return "parse_error"
+    for i, thing in enumerate(things, start=1):
+        thing.update(_read_actor(by_number.get(str(i)), document))
+    return "ok"
 
 
 async def check_blind_spots(
@@ -269,6 +373,7 @@ async def check_blind_spots(
     llm_callable: Optional[Callable[[str], Awaitable[str]]],
     *,
     budget_s: float = CHECK_BUDGET_S,
+    name_actors: bool = False,
 ) -> Dict[str, Any]:
     """Confront each persona's blind spot with the whole document.
 
@@ -279,6 +384,10 @@ async def check_blind_spots(
       ``timeout``;
     - ``things``: one entry per thing of an ``ok`` persona, with its verdict
       and, for a thing found, the document's own words and their offset.
+      With ``name_actors``, a thing not found also carries ``actor`` (``""``
+      when it is about none), ``actor_named`` and, when the document names it,
+      ``actor_words`` and ``actor_offset``;
+    - ``naming``: the status of that second question, when it was asked.
 
     Fail-open by design, and named: whatever is not ``ok`` leaves the persona's
     sentence as it was. The check never raises, because the act it serves is
@@ -330,7 +439,19 @@ async def check_blind_spots(
         len(things),
         sum(1 for thing in things if thing["verdict"] == SPOKEN),
     )
-    return {"status": status, "things": things}
+    record: Dict[str, Any] = {"status": status, "things": things}
+    kept = [thing for thing in things if thing["verdict"] != SPOKEN]
+    if name_actors and kept:
+        try:
+            record["naming"] = await asyncio.wait_for(
+                _name_actors(kept, source, _ask), timeout=budget_s
+            )
+        except asyncio.TimeoutError:
+            record["naming"] = "timeout"
+        except Exception as exc:  # noqa: BLE001 — named, and the act still runs
+            logger.warning("Blind-spot check (actors) failed: %s", type(exc).__name__)
+            record["naming"] = "llm_error"
+    return record
 
 
 async def run_blind_spot_check(
@@ -342,7 +463,11 @@ async def run_blind_spot_check(
         for persona, key in PERSONA_FIELDS.items()
     }
     record = await check_blind_spots(
-        str(getattr(state, "raw_text", "") or ""), fields, llm_callable
+        str(getattr(state, "raw_text", "") or ""),
+        fields,
+        llm_callable,
+        name_actors=getattr(state, "blind_spot_check_armed", "")
+        == BLIND_SPOT_CHECK_NAMED,
     )
     state.blind_spot_checks = record
     return record
@@ -380,9 +505,11 @@ def blind_spots_for_act(state: Any) -> Dict[str, str]:
 __all__ = [
     "BLIND_SPOT_CAP",
     "BLIND_SPOT_CHECK_WITHDRAW",
+    "BLIND_SPOT_CHECK_NAMED",
     "BLIND_SPOT_CHECK_ENV_VAR",
     "BLIND_SPOT_CHECK_OFF",
     "blind_spot_check_armed",
+    "blind_spot_check_calls",
     "blind_spot_check_from_env",
     "blind_spot_check_state_value",
     "blind_spots_for_act",
