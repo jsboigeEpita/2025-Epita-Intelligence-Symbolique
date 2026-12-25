@@ -84,7 +84,11 @@ from .native_dung import (
     is_native_dung_framework,
     sourced_rejection_attacks,
 )
-from .quote_fidelity import citation_fragments, folded_with_offsets
+from .quote_fidelity import (
+    citation_fragments,
+    folded_with_offsets,
+    normalise_for_citation,
+)
 from .readability_gate import ReadabilityGate
 from .reader_vocabulary_check import check_reader_vocabulary
 
@@ -377,6 +381,28 @@ def _identified_units(state: Any) -> Set[str]:
     return set()
 
 
+def unit_passages(state: Any) -> Dict[str, str]:
+    """The words each unit takes from the document, in comparison form (#3544).
+
+    The recorded source_quote, else the unit's own text when the document
+    carries it. A unit with neither has no entry: a paraphrase takes no words
+    that could be shown to repeat another unit's.
+    """
+    provenance = _read(state, "argument_provenance") or {}
+    arguments = _read(state, "identified_arguments") or {}
+    if not isinstance(arguments, Mapping):
+        return {}
+    document = normalise_for_citation(str(_read(state, "raw_text") or ""))
+    passages: Dict[str, str] = {}
+    for unit, text in arguments.items():
+        entry = provenance.get(unit) if isinstance(provenance, Mapping) else None
+        quote = entry.get("source_quote") if isinstance(entry, Mapping) else None
+        words = normalise_for_citation(str(quote or text or ""))
+        if words and (quote or words in document):
+            passages[str(unit)] = words
+    return passages
+
+
 def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     """The bipolar lens: the passages several other arguments rest on (#4060).
 
@@ -387,13 +413,14 @@ def _bipolar_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
     it keeps up: fragile, and carrying nothing.
     """
     found: Dict[str, List[LensSignal]] = {}
+    passages = unit_passages(state)
     for entry in _read(state, "bipolar_results") or []:
         if not isinstance(entry, Mapping):
             continue
         supports = entry.get("supports") or []
         if not isinstance(supports, (list, tuple)):
             supports = []
-        for point in detect_multi_dependent_supports(supports):
+        for point in detect_multi_dependent_supports(supports, passages):
             node = str(point.get("node") or "")
             if not node or node not in units:
                 continue

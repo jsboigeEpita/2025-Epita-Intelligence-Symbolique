@@ -61,6 +61,7 @@ from argumentation_analysis.reporting.restitution.lens_convergence import (  # n
     _aspic_signals,
     _identified_units,
     _jtms_signals,
+    unit_passages,
 )
 
 DISCRIMINATES = "discriminates"
@@ -198,7 +199,7 @@ def _bipolar(state: Dict[str, Any]) -> str:
     for row in rows:
         supports = row.get("supports")
         multi = isinstance(supports, (list, tuple)) and bool(
-            detect_multi_dependent_supports(supports)
+            detect_multi_dependent_supports(supports, unit_passages(state))
         )
         if row.get("support_cycles") or multi:
             return DISCRIMINATES
