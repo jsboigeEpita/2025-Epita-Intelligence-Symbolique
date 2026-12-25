@@ -710,8 +710,10 @@ class NLToLogicTranslator:
             result = await asyncio.to_thread(bridge.validate_pl_formula, formula)
             if result:
                 return True, "Valid propositional formula (Tweety)"
-            else:
-                return False, "Invalid propositional formula syntax"
+            # #4173: the retry prompt receives the defect's name.
+            defect = bridge.pl_handler.shape_defect(formula)
+            detail = f": {defect}" if isinstance(defect, str) else ""
+            return False, f"Invalid propositional formula syntax{detail}"
         elif logic_type == "modal":
             # #1391: validate the FULL modal belief set the way the decider
             # consumes it (parseBeliefBase). Use the ready SINGLETON
@@ -970,6 +972,17 @@ class NLToLogicTranslator:
         if depth != 0:
             return False, f"Unmatched parentheses (depth {depth})"
 
+        # #4173: the chain Tweety would glue, without a JVM.
+        from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
+            chained_arrow_defect,
+        )
+
+        chain = chained_arrow_defect(
+            re.sub(r"(<=>|=>|\(|\))", r" \1 ", formula).split()
+        )
+        if chain is not None:
+            return False, chain
+
         # Check for valid tokens
         # Remove known operators and whitespace
         cleaned = formula
@@ -1188,9 +1201,10 @@ class NLToLogicTranslator:
 
             if len(variables) >= 2:
                 var_names = list(variables.keys())
-                # Implication chain: stem_a => stem_b => ... => stemN
+                # stem_a && (stem_a => stem_b) && ...: without the
+                # parentheses it is one chain of "=>" (#4173).
                 implications = [
-                    f"{var_names[i]} => {var_names[i+1]}"
+                    f"({var_names[i]} => {var_names[i+1]})"
                     for i in range(len(var_names) - 1)
                 ]
                 formula = " && ".join([var_names[0]] + implications)

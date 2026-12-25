@@ -9,14 +9,22 @@ from argumentation_analysis.core.utils.logging_utils import setup_logging
 
 # Import TweetyInitializer to access its static methods for parser/reasoner
 from .tweety_initializer import TweetyInitializer
+from .pl_formula_sanitizer import chained_arrow_defect
 
 from argumentation_analysis.core.config import settings, PLSolverChoice
 
 setup_logging()  # Appel de la configuration globale du logging
 logger = logging.getLogger(__name__)  # Obtient le logger pour ce module
 
-#: Binary operators of the PL grammar, once normalised (#4157).
-_PL_BINARY_OPERATORS = frozenset({"=>", "<=>", "&&", "||"})
+#: Binary operators of the PL grammar, once normalised (#4157, #4168).
+_PL_BINARY_OPERATORS = frozenset({"=>", "<=>", "&&", "||", "^^"})
+
+#: The two constants of the PL grammar (#4168). They are not operators: ``+``
+#: is the tautology, ``-`` the contradiction, and each stands alone (the
+#: grammar writes them as ``FORMULA "+" | "-"``). Measured on the pinned
+#: Tweety 1.31 parser: ``+`` parses to a ``Tautology`` and ``-`` to a
+#: ``Contradiction``.
+_PL_CONSTANTS = frozenset({"+", "-"})
 
 
 def formula_shape_defect(tokens: List[str]) -> Optional[str]:
@@ -36,10 +44,26 @@ def formula_shape_defect(tokens: List[str]) -> Optional[str]:
     forbids, not to re-parse the formula (Tweety owns the semantics, and
     ``!`` stays unary — ``a ! b`` is not this defect).
 
+    #4168 adds the grammar's two constants: ``+`` (tautology) and ``-``
+    (contradiction) are not operators, so they stand alone — under a ``!``
+    or inside parentheses. A constant used as an operand (``a + b``) is a
+    fourth defect: the grammar has no such form, and reading it as one
+    would silently rename the formula.
+
+    #4173 adds a chain of one arrow (``a => b => c``), which the parser
+    glues into ``(a=>bc)``.
+
     Returns the defect's name, or None when the token stream is shaped like a
     formula.
     """
-    kinds = ["bin" if t in _PL_BINARY_OPERATORS else "other" for t in tokens]
+    kinds = [
+        (
+            "bin"
+            if t in _PL_BINARY_OPERATORS
+            else ("const" if t in _PL_CONSTANTS else "other")
+        )
+        for t in tokens
+    ]
     for i in range(len(tokens) - 1):
         if kinds[i] == "other" and kinds[i + 1] == "other":
             # Two operands in a row: only an operator may separate them. A
@@ -55,7 +79,14 @@ def formula_shape_defect(tokens: List[str]) -> Optional[str]:
             return "doubled binary operator"
     if kinds and kinds[-1] == "bin":
         return "trailing binary operator"
-    return None
+    for i, kind in enumerate(kinds):
+        if kind != "const":
+            continue
+        previous = tokens[i - 1] if i > 0 else None
+        following = tokens[i + 1] if i + 1 < len(tokens) else None
+        if previous not in (None, "!", "(") or following not in (None, ")"):
+            return "a constant used as an operand"
+    return chained_arrow_defect(tokens)
 
 
 class PLHandler:
@@ -107,15 +138,25 @@ class PLHandler:
         # Space the remaining operators and parentheses that might be stuck
         # together (e.g. "(p=>q)"). Conjunction/disjunction are already
         # canonicalised above and are deliberately excluded here.
-        formula_str = re.sub(r"\s*(<=>|=>|!|\(|\))\s*", r" \1 ", formula_str)
+        # #4168: ``^^`` is spaced like the other binary operators, so a
+        # formula the model wrote glued ("a^^b") still reaches the parser
+        # as an operator and not as one atom.
+        formula_str = re.sub(r"\s*(<=>|=>|\^\^|!|\(|\))\s*", r" \1 ", formula_str)
 
         # Sanitize proposition names: replace invalid characters with underscore
         # This is done after operator spacing to avoid corrupting them.
         tokens = formula_str.split(" ")
         sanitized_tokens = []
-        operators_and_parentheses = {"=>", "<=>", "&&", "||", "!", "(", ")"}
+        operators_and_parentheses = {"=>", "<=>", "&&", "||", "^^", "!", "(", ")"}
+        # #4168: the two constants of the grammar (``+`` the tautology, ``-``
+        # the contradiction) are kept as they are. They used to be sanitised
+        # into "_", which turned a constant into a proposition NAME — the
+        # very defect this issue names. A ``-`` or ``+`` inside a name
+        # ("some-name") is still sanitised: only the standalone token is
+        # the constant.
+        constants = {"+", "-"}
         for token in tokens:
-            if token in operators_and_parentheses or token == "":
+            if token in operators_and_parentheses or token in constants or token == "":
                 sanitized_tokens.append(token)
             else:
                 # It's a proposition name, sanitize it
@@ -129,6 +170,10 @@ class PLHandler:
 
         logger.debug(f"Normalized formula to: '{formula_str}'")
         return formula_str
+
+    def shape_defect(self, formula_str: str) -> Optional[str]:
+        """The shape defect ``parse_pl_formula`` refuses a formula for, or None."""
+        return formula_shape_defect(self._normalize_formula(formula_str).split())
 
     def parse_pl_formula(self, formula_str: str, constants: Optional[List[str]] = None):
         """Parses a PL formula string into a TweetyProject PlFormula object."""
@@ -744,6 +789,9 @@ class PLHandler:
         ``SimplePlReasoner`` (model enumeration, 2^n, OOM-prone, kept only as the
         no-PySAT fallback). The normalized formulas use Tweety double-form
         (``&&``/``||``) which ``PlParser`` accepts.
+
+        Sat4j cannot read ``^^`` (#4168): Tweety raises ``ClassCastException``
+        on ``ExclusiveDisjunction``, and the backend reports unavailable.
         """
         SatReasoner = jpype.JClass("org.tweetyproject.logics.pl.reasoner.SatReasoner")
         PlBeliefSet = jpype.JClass("org.tweetyproject.logics.pl.syntax.PlBeliefSet")
