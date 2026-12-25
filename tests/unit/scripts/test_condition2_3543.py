@@ -418,6 +418,19 @@ class TestPositiveControl:
         assert data["report"][0]["state_a"] == S
         assert data["report"][0]["state_b"] == P
 
+    def test_a_directory_already_compared_is_still_read(self, tmp_path):
+        # Every consensus of a cycle carries the report of its comparison with
+        # the previous one. Read without a panel list, that report was taken
+        # for a judged document and the reading died on a KeyError.
+        cur = _write_dir(tmp_path / "st_cur", [_row("doc_A", core=True, severe=False)])
+        prev = _write_dir(
+            tmp_path / "st_prev", [_row("doc_A", core=False, severe=False)]
+        )
+        before = condition2.family_direction(cur, prev)
+        jp._write_stability(cur, jp.load_rows(cur), prev, None)
+        assert [r["opaque_id"] for r in jp.load_rows(cur)] == ["doc_A"]
+        assert condition2.family_direction(cur, prev) == before
+
 
 class TestCrossFamily:
     def _reading(self, direction, **kw):
