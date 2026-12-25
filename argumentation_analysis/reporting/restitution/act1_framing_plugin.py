@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
@@ -283,6 +283,8 @@ class Act1Evidence:
     # l'arène (métadonnée d'un côté, stakeholder « speaker » de l'extracteur
     # de l'autre). Un enregistrement, une étiquette, lus par les trois actes.
     speaker: SpeakerRecord = field(default_factory=SpeakerRecord)
+    # Ephemeral, source-located findings; never part of the persisted state.
+    speaker_party_check: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
     spectrum_general: bool = False  # True when genre unknown → full taxonomy
@@ -633,7 +635,8 @@ def _naming_quote(player: Dict[str, Any]) -> str:
 
 
 def _format_strategic_block(
-    read: Dict[str, Any], place_check: Optional[ArenaPlaceCheck] = None
+    read: Dict[str, Any], place_check: Optional[ArenaPlaceCheck] = None,
+    checked_parties: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
 
@@ -684,7 +687,18 @@ def _format_strategic_block(
         # on the OFFERED quote — #3556 c12: the label says the citation was
         # not found, never that the text lacks the passage).
         quote = _truncate(player.get("quote", ""), _MODEL_READ_CAP)
-        if player.get("basis") == TEXT_BASIS and quote:
+        raw_name = str(player.get("name") or "")
+        matching = [
+            item for item in (read.get("players") or [])
+            if isinstance(item, dict) and str(item.get("name") or "") == raw_name
+        ]
+        checked = (checked_parties or {}).get(raw_name) if len(matching) == 1 else None
+        if checked:
+            label += (
+                f" — le texte nomme ce joueur : « {checked['quote']} » ; "
+                "la position est notre lecture du texte"
+            )
+        elif player.get("basis") == TEXT_BASIS and quote:
             label += f" — le texte dit : « {quote} »"
         elif player.get("anchor") == ANCHOR_UNANCHORED:
             # #3556 (c12) — quote_occurs_in failed on the offered string:
@@ -1230,6 +1244,37 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     The prompt varies with the evidence (hence with the corpus) — it is not a
     static template (#1108/#405).
     """
+    check = evidence.speaker_party_check
+    checked_parties: Dict[str, Dict[str, Dict[str, Any]]] = {
+        "players": {}, "stakeholders": {}
+    }
+    speaker_quote = ""
+    if check.get("status") == "ok":
+        for entry in check.get("parties", []):
+            source, name = entry.get("source"), entry.get("name")
+            if source in checked_parties and name and entry.get("quote"):
+                checked_parties[source][name] = entry
+        for entry in check.get("speaker", []):
+            if entry.get("name") == evidence.speaker.value and entry.get("quote"):
+                speaker_quote = entry["quote"]
+                break
+        characters = {
+            entry["name"]
+            for entry in check.get("names", [])
+            if entry.get("is") == "character" and entry.get("name")
+        }
+        if characters:
+            evidence = replace(
+                evidence,
+                speaker=replace(
+                    evidence.speaker,
+                    other_voices=tuple(
+                        voice for voice in evidence.speaker.other_voices
+                        if voice.value not in characters
+                    ),
+                ),
+            )
+
     # --- Mode vertueux (spec §5) — anticipation qui ne se concrétise pas ---
     vm = evidence.virtuous_mode
     is_virtuous = vm is not None and vm.is_virtuous
@@ -1279,7 +1324,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # #3082 — le locuteur, même partage : la même ligne que celle des Actes
     # II et III, rendue hors du conditionnel `has_stakes` pour les mêmes
     # raisons (un locuteur documenté n'est pas un enjeu extrait).
-    stakes_block += f"\n  {format_speaker_line(evidence.speaker)}"
+    stakes_block += f"\n  {format_speaker_line(evidence.speaker, speaker_quote)}"
 
     # --- Spectre attendu (derived) ---
     if not evidence.spectrum_available:
@@ -1338,9 +1383,18 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # ``role : detail`` shape it had (the detail, when present, stays after
     # the colon).
     if evidence.stakeholders:
-        gt_block = "\n".join(
-            _format_stakeholder_line(sh) for sh in evidence.stakeholders
-        )
+        stakeholder_lines = []
+        for sh in evidence.stakeholders:
+            line = _format_stakeholder_line(sh)
+            unique_name = sum(item.name == sh.name for item in evidence.stakeholders) == 1
+            found = checked_parties["stakeholders"].get(sh.name) if unique_name else None
+            if found:
+                line += (
+                    f" — le texte nomme cette partie : « {found['quote']} » ; "
+                    "la position est notre lecture du texte"
+                )
+            stakeholder_lines.append(line)
+        gt_block = "\n".join(stakeholder_lines)
     else:
         gt_block = "  (parties engagées non extraites — cadrage stratégique limité)"
     # #4121: no figure of the reading here. Which reader extracted the units,
@@ -1358,7 +1412,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # place the document contradicts reaches the prompt, not in the players'
     # names nor in the engine's lines.
     strategic_block = _format_strategic_block(
-        evidence.strategic_read, evidence.arena_place_check
+        evidence.strategic_read, evidence.arena_place_check, checked_parties["players"]
     )
     # #3548 — the corpus echo: present only when the reader measured a match.
     corpus_block = _format_corpus_echo_block(evidence.semantic_index_refs)
@@ -1418,7 +1472,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         # #3572 — the rule of the record quoted above, not the constant: a
         # documented speaker never receives the absent case's sentence, and
         # a line carrying two names gets the conflict's branch.
-        f"{speaker_naming_rule(evidence.speaker)}\n"
+        f"{speaker_naming_rule(evidence.speaker, speaker_quote)}\n"
         "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
         "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
         "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
@@ -1527,7 +1581,9 @@ def _extract_announced_checks(narrative: str) -> List[str]:
 
 
 async def build_act1_framing(
-    state: Any, llm_callable: Optional[LlmCallable] = None
+    state: Any,
+    llm_callable: Optional[LlmCallable] = None,
+    speaker_party_check: Optional[Dict[str, Any]] = None,
 ) -> Act1Result:
     """Build the Acte I framing narrative for ``state``.
 
@@ -1539,6 +1595,8 @@ async def build_act1_framing(
     the verdict is auditable; it never fabricates a pass.
     """
     evidence = build_act1_evidence(state)
+    if speaker_party_check:
+        evidence.speaker_party_check = speaker_party_check
 
     # Acte I can be produced even with empty metadata (framing degrades to
     # "contexte limité au texte") — but not without an LLM to conduct it.

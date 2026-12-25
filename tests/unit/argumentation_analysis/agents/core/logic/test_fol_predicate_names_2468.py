@@ -231,13 +231,35 @@ def test_one_function_renames():
         / "invoke_callables.py"
     ).read_text(encoding="utf-8-sig")
     tree = ast.parse(source)
-    readers = [
-        node.lineno
-        for node in ast.walk(tree)
-        if (
-            isinstance(node, ast.Constant)
-            and node.value in ("predicate_map", "constant_map")
-        )
-        or (isinstance(node, ast.Name) and node.id in ("predicate_map", "constant_map"))
-    ]
+    parents = {
+        child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)
+    }
+    readers = []
+    predicate_set_reads = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and node.value in (
+            "predicate_map",
+            "constant_map",
+        ):
+            subscript = parents.get(node)
+            call = parents.get(subscript)
+            if (
+                node.value == "predicate_map"
+                and isinstance(subscript, ast.Subscript)
+                and subscript.slice is node
+                and isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Name)
+                and call.func.id == "set"
+                and call.args == [subscript]
+                and not call.keywords
+            ):
+                predicate_set_reads += 1
+            else:
+                readers.append(node.lineno)
+        elif isinstance(node, ast.Name) and node.id in (
+            "predicate_map",
+            "constant_map",
+        ):
+            readers.append(node.lineno)
+    assert predicate_set_reads == 2
     assert readers == []

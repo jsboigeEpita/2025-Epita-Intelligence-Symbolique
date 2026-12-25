@@ -13654,9 +13654,36 @@ async def _fol_entailment_inferences(
                     signature_err,
                 )
                 continue
+            # Compare the original predicate names before the common signature
+            # legalises them. Independent translations can invent disjoint names;
+            # a solver answer in that case would describe the translation only.
+            try:
+                premise_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata(premise_formulas)[
+                        "predicate_map"
+                    ]
+                )
+                query_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
+                        "predicate_map"
+                    ]
+                )
+            except Exception:
+                # The joint signature may succeed while a separate extraction
+                # fails. Without both sets there is no justified comparison.
+                reason = "query_predicates_unidentified"
+            else:
+                if not query_predicates:
+                    # Even a logical constant may be decidable by a solver; this
+                    # predicate-overlap gate cannot justify a verdict for it.
+                    reason = "query_predicates_unidentified"
+                elif not query_predicates.intersection(premise_predicates):
+                    reason = "query_predicate_absent_from_premises"
+                else:
+                    reason = ""
             verdict: Optional[bool] = None
-            message = "no handler; no query verdict"
-            if fol_handler is not None:
+            message = reason or "no handler; no query verdict"
+            if fol_handler is not None and not reason:
                 try:
                     verdict, message = await asyncio.to_thread(
                         fol_handler.execute_fol_query, kb_text, query
@@ -13671,6 +13698,7 @@ async def _fol_entailment_inferences(
                     "minted_under": minted_under,
                     "query": query,
                     "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
+                    **({"reason": reason} if reason else {}),
                     "message": str(message or "")[:200],
                 }
             )
@@ -18110,9 +18138,40 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    result: Act1Result = await build_act1_framing(
-        state, llm_callable=_llm if llm_service_id else None
-    )
+    speaker_party_status = ""
+    if getattr(state, "speaker_party_check_armed", "") == "on":
+        from argumentation_analysis.agents.core.context.speaker_party_check import (
+            CHECK_MAX_TOKENS,
+            check_document,
+        )
+
+        checked = getattr(state, "speaker_party_check", {})
+        if not checked:
+            # Record the attempt before awaiting so concurrent invocations do
+            # not issue another request for the same document state.
+            state.speaker_party_check = {"status": "in_progress"}
+            check_llm, _reason = _build_persona_callable(
+                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+            )
+            try:
+                checked = await asyncio.wait_for(
+                    check_document(state, check_llm), timeout=180.0
+                )
+            except asyncio.TimeoutError:
+                checked = {"status": "timeout"}
+            state.speaker_party_check = checked
+        # The check and its source passages are retained for cycle audit.
+        speaker_party_status = str(checked.get("status") or "unknown")
+        logger.info("Speaker/party check status=%s", speaker_party_status)
+        result: Act1Result = await build_act1_framing(
+            state,
+            llm_callable=_llm if llm_service_id else None,
+            speaker_party_check=checked,
+        )
+    else:
+        result = await build_act1_framing(
+            state, llm_callable=_llm if llm_service_id else None
+        )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
@@ -18136,6 +18195,11 @@ async def _invoke_act1_framing(
         # #3432 (ask 3) — the points the framing announced as needing to be
         # settled; the same writer persists them so Acte III can close each one.
         "announced_checks": list(result.announced_checks),
+        **(
+            {"speaker_party_check_status": speaker_party_status}
+            if speaker_party_status
+            else {}
+        ),
     }
 
 

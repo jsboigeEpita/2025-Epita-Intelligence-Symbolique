@@ -6,6 +6,10 @@ disjunction ("&&", "||"); the previous normalization collapsed them to single
 formulas/run of formal coverage. These tests guard the canonicalisation
 (no-JVM, runs in CI) and the negative controls (genuinely-illegal formulas stay
 rejected). End-to-end Tweety parsing is covered by the tweety-marked class.
+
+#4157 added a shape check (``a b`` is not two atoms, ``a => => b`` is not a
+formula): a formula the shape check refuses now returns None instead of
+reaching the Java parser, so the negative controls are split in two classes.
 """
 
 import pytest
@@ -138,9 +142,22 @@ class TestParsePlFormulaTweetyIntegration:
         "p && q)",  # unbalanced parens
         "```p && q```",  # markdown fence
     ]
-    # These pass the sanitizer but Tweety rejects them -> ValueError (fail-loud).
+    # #4157: the shape check refuses these before the parser sees them ->
+    # parse_pl_formula returns None. "p =>" was here before the change (it
+    # reached the Java parser and raised); the refusal is now earlier, the
+    # verdict is the same.
+    _PATTERNS_SHAPE_REJECTS = [
+        "p =>",  # trailing binary operator
+        "p && && q",  # doubled binary operator
+        "p &&",  # trailing binary operator
+        "p || || q",  # doubled binary operator
+        "p q",  # two operands with no operator between them
+    ]
+    # These pass the sanitizer AND the shape check, but Tweety rejects them ->
+    # ValueError (fail-loud).
     _PATTERNS_TWEETY_REJECTS = [
-        "p =>",  # missing rhs
+        "&& p",  # leading binary operator
+        "p ! q",  # unary operator used as a binary one
     ]
 
     @pytest.fixture(autouse=True)
@@ -174,9 +191,15 @@ class TestParsePlFormulaTweetyIntegration:
         # Sanitizer pre-validation drops these (returns None) — no exception.
         assert self.handler.parse_pl_formula(formula) is None
 
+    @pytest.mark.parametrize("formula", _PATTERNS_SHAPE_REJECTS)
+    def test_shape_check_rejects_return_none(self, formula):
+        # #4157: the grammar's shape is checked before the Java parser ->
+        # None, like the sanitizer's pre-validation.
+        assert self.handler.parse_pl_formula(formula) is None
+
     @pytest.mark.parametrize("formula", _PATTERNS_TWEETY_REJECTS)
     def test_tweety_rejects_raise(self, formula):
-        # Passes the sanitizer but Tweety rejects -> ValueError (fail-loud, no
-        # silent swallowing per #1132 R369).
+        # Passes the sanitizer and the shape check but Tweety rejects ->
+        # ValueError (fail-loud, no silent swallowing per #1132 R369).
         with pytest.raises(ValueError):
             self.handler.parse_pl_formula(formula)
