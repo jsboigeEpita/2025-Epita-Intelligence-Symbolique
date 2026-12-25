@@ -2256,6 +2256,9 @@ def _write_fact_extraction_to_state(
 
     if not output or not isinstance(output, dict):
         return
+    scene_cues = output.get("scene_cues")
+    if isinstance(scene_cues, dict) and hasattr(state, "scene_cues"):
+        state.scene_cues = scene_cues
     # Write claims to extracts (with source quotes when available)
     claims = output.get("claims", [])
     if isinstance(claims, list):

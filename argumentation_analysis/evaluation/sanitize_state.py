@@ -68,6 +68,8 @@ _STRIP_TOP_LEVEL = {
     "raw_text_snippet",
     # The check retains document quotations, names and model interpretations.
     "speaker_party_check",
+    # Located examples contain verbatim source text.
+    "scene_cues",
     "source_name",
     "document_name",
     "author",

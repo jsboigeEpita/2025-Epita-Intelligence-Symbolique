@@ -1466,6 +1466,8 @@ class RhetoricalAnalysisState:
             state.speaker_party_check = check if isinstance(check, dict) else {}
             armed = data.get("speaker_party_check_armed", "")
             state.speaker_party_check_armed = armed if isinstance(armed, str) else ""
+            cues = data.get("scene_cues", {})
+            state.scene_cues = cues if isinstance(cues, dict) else {}
         state._next_agent_designated = data.get("_next_agent_designated", None)
         state_logger.debug(
             f"Instance RhetoricalAnalysisState créée depuis dict (id: {id(state)})."
@@ -1674,6 +1676,8 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #3556 — optional speaker/party check, resolved at pipeline setup.
         self.speaker_party_check_armed: str = ""
         self.speaker_party_check: Dict[str, Any] = {}
+        # #4031 — located scene-cue examples are private source text.
+        self.scene_cues: Dict[str, Any] = {}
         # #4138 — the arm that runs that pass. Resolved once at pipeline setup
         # (``_resolve_read_first``); ``""`` is the control.
         self.read_first_armed: str = ""

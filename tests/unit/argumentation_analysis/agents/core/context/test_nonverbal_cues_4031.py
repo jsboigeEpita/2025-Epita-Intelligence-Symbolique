@@ -241,3 +241,25 @@ def test_reading_cannot_change_source_or_fixed_audience_author():
     assert "[Audience laughs]" in window_prompt("base", cues)
     payload["nonverbal_moves"].append(payload["nonverbal_moves"][0])
     assert interpreted_moves(payload, cues) == []
+
+
+def test_scene_fact_roundtrip_and_private_export():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.evaluation.sanitize_state import sanitize_state
+    from argumentation_analysis.orchestration.state_writers import (
+        _write_fact_extraction_to_state,
+    )
+
+    text = "Statement. [Laughter]"
+    fact = classify_document_cues(text)
+    scene_cues = {"gesture_count": fact["gesture_count"], "audience": fact["audience"]}
+    state = UnifiedAnalysisState(text)
+    _write_fact_extraction_to_state({"scene_cues": scene_cues}, state, {})
+    snapshot = state.get_state_snapshot(summarize=False)
+    restored = UnifiedAnalysisState.from_dict(snapshot)
+    assert restored.scene_cues == scene_cues
+    assert restored.scene_cues["audience"]["examples"][0]["quote"] == "[Laughter]"
+    assert "[Laughter]" not in repr(sanitize_state(snapshot))
