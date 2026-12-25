@@ -4,8 +4,11 @@ This first increment only selects recorded units. It makes no model calls and
 is not yet the plan/paid instrument requested by the dispatch.
 """
 
+import asyncio
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
+
+_T = TypeVar("_T")
 
 from scripts.panel import _common
 from scripts.panel.replay_quote_tail_3741 import RUN_READ, TAIL, _norm, longest_run
@@ -55,6 +58,29 @@ def compare_arms(arm_a: List[Dict[str, Any]], arm_b: List[Dict[str, Any]]) -> No
             raise SelectionError("arms build the same asks")
     except (KeyError, TypeError) as exc:
         raise SelectionError("malformed comparison record") from exc
+
+
+class CallBudget:
+    """Reserve every attempted request before calling the underlying transport.
+
+    Share one instance across concurrent tasks; failed requests still consume a
+    slot. This does not account for retries hidden inside the transport, which
+    therefore must be disabled separately before a paid run.
+    """
+
+    def __init__(self, limit: int) -> None:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise SelectionError("call limit must be a positive integer")
+        self.limit = limit
+        self.attempted = 0
+        self._lock = asyncio.Lock()
+
+    async def invoke(self, call: Callable[[], Awaitable[_T]]) -> _T:
+        async with self._lock:
+            if self.attempted >= self.limit:
+                raise SelectionError("request budget exhausted")
+            self.attempted += 1
+        return await call()
 
 
 def build_plan(

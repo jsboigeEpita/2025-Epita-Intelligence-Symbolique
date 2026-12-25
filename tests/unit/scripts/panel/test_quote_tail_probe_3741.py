@@ -1,5 +1,6 @@
 """Selection contract for the unfinished paired probe (#3741)."""
 
+import asyncio
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from scripts.panel import _common
 
 from scripts.panel.quote_tail_probe_3741 import (
+    CallBudget,
     SelectionError,
     build_plan,
     compare_arms,
@@ -33,6 +35,25 @@ def test_comparison_requires_paired_inputs_and_distinct_asks():
     ]:
         with pytest.raises(SelectionError, match=reason):
             compare_arms(left, right)
+
+
+async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
+    budget = CallBudget(2)
+    calls = []
+
+    async def transport():
+        calls.append(1)
+        await asyncio.sleep(0)
+        raise RuntimeError("failed attempt")
+
+    results = await asyncio.gather(
+        *(budget.invoke(transport) for _ in range(3)), return_exceptions=True
+    )
+    assert len(calls) == budget.attempted == 2
+    assert sum(isinstance(result, RuntimeError) for result in results) == 2
+    assert sum(isinstance(result, SelectionError) for result in results) == 1
+    with pytest.raises(SelectionError, match="positive integer"):
+        CallBudget(True)
 
 
 def test_plan_reports_bounded_calls_and_refuses_identical_arms():
