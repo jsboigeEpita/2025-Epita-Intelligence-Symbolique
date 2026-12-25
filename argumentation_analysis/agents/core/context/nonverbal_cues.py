@@ -150,13 +150,20 @@ def fit_cues_to_windows(
     spans: List[Tuple[int, int]],
     cues: List[Dict[str, Any]],
 ) -> Tuple[List[str], List[Tuple[int, int]]]:
-    """Extend a window ending inside a selected cue to contain it completely."""
+    """Cover every selected cue, adding a local window when necessary."""
     adjusted_readings: List[str] = []
     adjusted_spans: List[Tuple[int, int]] = []
     for reading, (lo, hi) in zip(readings, spans):
         end = max([hi] + [c["end"] for c in cues if lo <= c["offset"] < hi < c["end"]])
         adjusted_readings.append(reading + document[hi:end])
         adjusted_spans.append((lo, end))
+    for cue in cues:
+        if any(lo <= cue["offset"] and cue["end"] <= hi for lo, hi in adjusted_spans):
+            continue
+        lo = max(0, cue["offset"] - 100)
+        hi = min(len(document), cue["end"] + 100)
+        adjusted_readings.append(document[lo:hi])
+        adjusted_spans.append((lo, hi))
     return adjusted_readings, adjusted_spans
 
 

@@ -78,6 +78,19 @@ def test_no_cues_or_timestamps_only():
     assert window_prompt("the existing prompt", []) == "the existing prompt"
 
 
+def test_cue_outside_existing_windows_gets_a_located_window():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    text = "Opening. " + "x" * 400 + ". [Hand rises.]"
+    cues = classify_document_cues(text)["gestures"]
+    readings, spans = fit_cues_to_windows(text, [text[:20]], [(0, 20)], cues)
+    assert len(readings) == len(spans) == 2
+    assert readings[1] == text[spans[1][0] : spans[1][1]]
+    assert spans[1][0] <= cues[0]["offset"] < cues[0]["end"] <= spans[1][1]
+
+
 def test_crossing_cue_is_kept_with_distinguishing_context():
     text = "first [Applause] followed by other words and then [Applause] after"
     cues = select_cues(text)
