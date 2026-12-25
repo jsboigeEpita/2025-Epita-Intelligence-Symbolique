@@ -30,6 +30,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any, Callable, List
 
+import pytest
+
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration.state_writers import (
     _write_adf_to_state,
@@ -201,6 +203,25 @@ class TestDelpVerdictsChannel:
         state = self._state(criterion="")
         assert _delp_verdicts_finding(state) is not None
         assert "delp_reasoning" in _capabilities(state)
+
+    @pytest.mark.parametrize(
+        "undecided, remainder",
+        [(2, "1 autre"), (3, "2 autres")],
+    )
+    def test_undecided_remainder_is_counted_once(
+        self, undecided: int, remainder: str
+    ) -> None:
+        """#4185: the count of the other undecided queries is written once."""
+        results = [{"query": "claim_alpha", "answer": "YES"}] + [
+            {"query": f"claim_open_{i}", "answer": "UNDECIDED"}
+            for i in range(undecided)
+        ]
+        finding = _delp_verdicts_finding(self._state(query_results=results))
+        assert finding is not None
+        assert (
+            f"« claim_open_0 » et {remainder} resteraient indécises"
+            in finding.statement
+        )
 
     def test_nothing_decided_yields_no_finding(self) -> None:
         state = self._state(

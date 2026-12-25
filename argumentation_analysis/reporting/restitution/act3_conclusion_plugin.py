@@ -2900,7 +2900,7 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
             undecided = f" ; « {first} » resterait indécise — aucun camp ne l'emporte"
         else:
             undecided = (
-                f" ; « {first} » et {rest} "
+                f" ; « {first} » et "
                 + accord(rest, "autre resteraient", "autres resteraient")
                 + " indécises — aucun camp ne l'emporte"
             )
