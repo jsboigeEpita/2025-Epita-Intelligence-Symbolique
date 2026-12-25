@@ -128,6 +128,20 @@ def test_isolated_scripted_arm_runs_checkout_without_exposing_text(tmp_path):
         isolated_scripted_arm(_common.REPO_ROOT, [{"object": object()}])
 
 
+def test_isolated_plan_rejects_identical_real_walks():
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    with pytest.raises(SelectionError, match="same asks"):
+        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, population, 3, 4, 24)
+
+
 def test_isolated_plan_rejects_identical_checkout(monkeypatch):
     calls = []
 
