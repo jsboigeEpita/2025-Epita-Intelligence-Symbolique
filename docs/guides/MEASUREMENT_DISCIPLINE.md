@@ -250,8 +250,8 @@ answered by the local reflogs, with a positive control on each surface.
 
 - **Measured (#2354).** A branch written here in a linked worktree returned 0 on the main reflog:
   a false "not mine", the direction that licenses a merge.
-- **Instrument.** Commands and decision table: `.claude/commands/coordinate.md`, section
-  « Contrôle d'autorat ».
+- **Instrument.** Commands: `.claude/commands/coordinate.md` §3. Decision table and blind spots:
+  `docs/guides/COORDINATE_REFERENCE.md`, « Contrôle d'autorat ».
 
 ### 4.3 Also measured
 

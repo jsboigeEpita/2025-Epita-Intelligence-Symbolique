@@ -1,0 +1,36 @@
+{
+  "key": "e11588df83517a7b3cab6d4e09a81867137e91cff318021faf52c4c4664f0ab1",
+  "value": {
+    "id": "msg_011CiLFWUnPDFWBYKrM86LDC",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées (immunité collective). 2. Cette protection renforce l'argument en faveur de la vaccination généralisée. 3. L'idée que les produits pharmaceutiques cachent leurs effets secondaires est une théorie du complot sans fondement.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101623,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 401,
+      "prompt_tokens": 450,
+      "total_tokens": 851,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

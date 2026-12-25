@@ -1,0 +1,36 @@
+{
+  "key": "9c06d4d6ceb2d0d01695760e28a9630ec80039e18bc86f12b72e34c42bb01e79",
+  "value": {
+    "id": "msg_011CiLFVVzHPRvwPiWmL9kv5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_opposing_claim\": true, \"opposing_claim\": \"Les vaccins sont dangereux (position attribuée à ceux qui affirment que les vaccins sont dangereux et qui, selon l'auteur, ignorent les décennies de recherche clinique)\", \"main_thesis\": \"Les vaccins sont indispensables pour la santé publique, justifié par les preuves scientifiques de leur efficacité (éradication de la variole, forte réduction de la polio)\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101608,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 298,
+      "prompt_tokens": 521,
+      "total_tokens": 819,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

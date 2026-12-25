@@ -29,7 +29,7 @@ from argumentation_analysis.orchestration.structured_arg_translator import (
     _validate_aspic_rules,
     _validate_contraries,
     _validate_setaf_attacks,
-    _validate_supports,
+    _validate_supports_legacy,
     _validate_weighted_attacks,
     translate_to_aba_contraries,
     translate_to_aspic_rules,
@@ -60,12 +60,13 @@ class TestBuildInventory:
     def test_empty_input_returns_empty(self):
         assert _build_inventory([])[0] == {}
 
-    def test_caps_at_twenty(self):
+    def test_caps_at_inventory_cap(self):
+        # #4059: the cap follows the frame (40), not the prototype's 20.
         args = [f"a{i}" for i in range(50)]
         arg_by_id, _ = _build_inventory(args)
-        assert len(arg_by_id) == 20
+        assert len(arg_by_id) == 40
         assert arg_by_id["arg1"] == "a0"
-        assert arg_by_id["arg20"] == "a19"
+        assert arg_by_id["arg40"] == "a39"
 
 
 # -- validation: the anti-théâtre guard --------------------------------------
@@ -80,7 +81,7 @@ class TestValidateSupports:
                 {"source": "arg3", "target": "arg1", "rationale": "r"},
             ]
         }
-        out = _validate_supports(data, arg_by_id)
+        out = _validate_supports_legacy(data, arg_by_id)
         assert out == [["Alpha", "Beta"], ["Gamma", "Alpha"]]
 
     def test_drops_pairs_referencing_unknown_ids(self):
@@ -92,12 +93,12 @@ class TestValidateSupports:
                 {"source": "arg1", "target": "arg2"},  # valid → kept
             ]
         }
-        out = _validate_supports(data, arg_by_id)
+        out = _validate_supports_legacy(data, arg_by_id)
         assert out == [["Alpha", "Beta"]]
 
     def test_drops_self_support(self):
         arg_by_id = {"arg1": "Alpha"}
-        out = _validate_supports(
+        out = _validate_supports_legacy(
             {"supports": [{"source": "arg1", "target": "arg1"}]}, arg_by_id
         )
         assert out == []
@@ -110,16 +111,16 @@ class TestValidateSupports:
                 {"source": "arg1", "target": "arg2"},
             ]
         }
-        out = _validate_supports(data, arg_by_id)
+        out = _validate_supports_legacy(data, arg_by_id)
         assert out == [["Alpha", "Beta"]]
 
     def test_empty_or_malformed_returns_empty(self):
         arg_by_id = {"arg1": "Alpha", "arg2": "Beta"}
-        assert _validate_supports({}, arg_by_id) == []
-        assert _validate_supports({"supports": []}, arg_by_id) == []
-        assert _validate_supports({"supports": "not-a-list"}, arg_by_id) == []
+        assert _validate_supports_legacy({}, arg_by_id) == []
+        assert _validate_supports_legacy({"supports": []}, arg_by_id) == []
+        assert _validate_supports_legacy({"supports": "not-a-list"}, arg_by_id) == []
         assert (
-            _validate_supports(
+            _validate_supports_legacy(
                 {"supports": [{"source": 1}]}, arg_by_id  # type: ignore[list-item]
             )
             == []
@@ -175,10 +176,20 @@ def _patch_llm(monkeypatch, payload: Dict[str, Any]) -> None:
     async def _fake(input_text: str, arguments: List[str], relation_kind: str):
         return payload
 
+    async def _fake_check(document, units, pairs, keep_label):
+        # #4059: the relation check keeps every pair at the translator's own
+        # expected label (supports -> reason, attacks -> against).
+        return [keep_label] * len(pairs)
+
     monkeypatch.setattr(
         "argumentation_analysis.orchestration.structured_arg_translator."
         "_llm_extract_relations",
         _fake,
+    )
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.structured_arg_translator."
+        "_check_relation_pairs",
+        _fake_check,
     )
 
 

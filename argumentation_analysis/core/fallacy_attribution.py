@@ -45,6 +45,12 @@ MOVE_AUTHOR_AUDIENCE = "audience"
 #: (« judge it as a note, and name it as one »): silence read as ``speaker``,
 #: and the note became the speaker's own move — measured on the panel.
 MOVE_AUTHOR_EDITORIAL = "editorial"
+#: #4037 — the reader's short name of the ``editorial`` author, beside the
+#: vocabulary it names. ONE spelling for every surface that prints a line
+#: owned by the document's apparatus: the first reading's note
+#: (``first_reading.first_reading_note``) and the persona header
+#: (``reading_window._anchors_header_lines``), so the two cannot drift.
+EDITORIAL_AUTHOR_LABEL_FR = "note de l'édition"
 #: The closed vocabulary, exported — the writers that gate a stored
 #: ``move_author`` (``add_argument``, ``add_fallacy``, the plugins) read THIS
 #: tuple, never a literal copy: #3390 extends it (``character``, ``audience``)
@@ -262,9 +268,16 @@ MOVE_AUTHOR_REFUSED_PROVENANCE_KEPT = "editorial_refused_provenance_kept"
 MOVE_AUTHOR_REFUSED_AUTHOR_ABSENT = "editorial_refused_author_absent"
 #: Nothing stated an author either: the field stays absent and this says why
 #: (it never falls back to the legacy ``speaker`` default, #1019).
+#: #3747 — ``reported`` means words a THIRD PARTY holds. On a unit the
+#: extraction states as the speaker's, an answer that names no third party,
+#: or names the speaker, contradicts itself: the unit's author is kept.
+MOVE_AUTHOR_REFUSED_NO_THIRD_PARTY = "reported_refused_no_third_party"
+MOVE_AUTHOR_REFUSED_LABEL_IS_SPEAKER = "reported_refused_label_is_speaker"
 MOVE_AUTHOR_REFUSALS = (
     MOVE_AUTHOR_REFUSED_PROVENANCE_KEPT,
     MOVE_AUTHOR_REFUSED_AUTHOR_ABSENT,
+    MOVE_AUTHOR_REFUSED_NO_THIRD_PARTY,
+    MOVE_AUTHOR_REFUSED_LABEL_IS_SPEAKER,
 )
 
 
@@ -278,7 +291,7 @@ def normalize_move_author_refusal(value: Any) -> str:
 
 
 def move_author_refusal_of(entry: Any) -> str:
-    """The reason the door refused a stated ``editorial``, or ``""``."""
+    """The reason the door refused the stated author, or ``""``."""
     return normalize_move_author_refusal(_field(entry, "move_author_refusal"))
 
 
@@ -432,37 +445,128 @@ def unit_editorial_note(state: Any, unit_id: Any) -> Optional[bool]:
     return span is not None
 
 
+def _unit_stated_author(state: Any, unit_id: Any) -> str:
+    """The author the extraction stated on a unit, ``""`` when it stated none."""
+    provenance = getattr(state, "argument_provenance", None)
+    entry = (
+        provenance.get(unit_id)
+        if isinstance(provenance, dict) and isinstance(unit_id, str) and unit_id
+        else None
+    )
+    stated = entry.get("move_author") if isinstance(entry, dict) else ""
+    return stated if isinstance(stated, str) else ""
+
+
+def reported_without_a_third_party(
+    state: Any, author: Any, label: Any, unit_author: Any
+) -> str:
+    """#3747 — why a ``reported`` answer cannot stand on this unit, or ``""``.
+
+    Two readings of one passage differ: the extraction states the speaker,
+    the walk answers ``reported``. The walk keeps the right to disagree, and
+    its ask says what a disagreement owes: the label names the other party.
+    An answer that names nobody, or names the speaker himself, brings no
+    third party, so nothing in it contradicts the extraction. Measured on the
+    recorded cycles c25 to c28e (53 such pairs, each read by hand): 41 fall
+    here, 40 of them wrong and one open; the genuine third parties all carry
+    a name, and keep it.
+
+    Only that pair is read: a unit the extraction states otherwise, or states
+    nothing about, is not this rule's (#1019 — no default is invented).
+    """
+    if normalize_move_author(author) != MOVE_AUTHOR_REPORTED:
+        return ""
+    if normalize_move_author(unit_author) != MOVE_AUTHOR_SPEAKER:
+        return ""
+    name = label.strip() if isinstance(label, str) else ""
+    if not name:
+        return MOVE_AUTHOR_REFUSED_NO_THIRD_PARTY
+    from argumentation_analysis.reporting.restitution.speaker_record import (
+        designates_the_speaker,
+    )
+
+    if designates_the_speaker(name, state):
+        return MOVE_AUTHOR_REFUSED_LABEL_IS_SPEAKER
+    return ""
+
+
+def move_author_on_document(
+    state: Any, unit_id: Any, author: Any, label: Any
+) -> Tuple[str, str, str]:
+    """The author pair ``unit_id`` carries, and why the stated one was refused.
+
+    The ONE read of the state's door (``add_fallacy``) and of the readers
+    (:func:`author_pair_on_document`): the document's frame first (#3741,
+    #3919, :func:`move_author_on_frame`), then, off a note, #3747's rule
+    (:func:`reported_without_a_third_party`). Inside a note the extraction's
+    ``speaker`` is itself the wrong value, so that rule has nothing to keep.
+    """
+    unit_author = _unit_stated_author(state, unit_id)
+    on_note = unit_editorial_note(state, unit_id)
+    author_out, label_out, refusal = move_author_on_frame(
+        author, label, unit_author, on_note
+    )
+    if not on_note:
+        no_third_party = reported_without_a_third_party(
+            state, author_out, label_out, unit_author
+        )
+        if no_third_party:
+            return MOVE_AUTHOR_SPEAKER, "", no_third_party
+    return author_out, label_out, refusal
+
+
 def author_pair_on_document(
     state: Any, entry: Any, unit_id: Any = ""
 ) -> Tuple[str, str]:
     """#3919 — the author pair a READER prints for one record, on the document.
 
-    The record's stored author (which may predate this rule, e.g. the c25
-    states), the unit's own provenance author, and the document's own fact
-    (:func:`unit_editorial_note`) through :func:`move_author_on_frame`. A
-    stored ``editorial`` the document refutes therefore reads as the unit's
-    provenance author — or as nothing at all — and the NOTE clause disappears
-    with it, because the clause is printed from the pair this returns.
+    The record's stored author (which may predate these rules, e.g. the c25
+    states) through :func:`move_author_on_document`. A stored ``editorial``
+    the document refutes therefore reads as the unit's provenance author — or
+    as nothing at all — and the NOTE clause disappears with it, because the
+    clause is printed from the pair this returns.
     """
     target = (
         unit_id
         if isinstance(unit_id, str) and unit_id
         else _field(entry, "target_argument_id")
     )
-    provenance = getattr(state, "argument_provenance", None)
-    prov_entry = (
-        provenance.get(target)
-        if isinstance(provenance, dict) and isinstance(target, str) and target
-        else None
-    )
-    prov_author = prov_entry.get("move_author") if isinstance(prov_entry, dict) else ""
-    author_out, label_out, _ = move_author_on_frame(
+    author_out, label_out, _ = move_author_on_document(
+        state,
+        target,
         _field(entry, "move_author"),
         _field(entry, "move_author_label"),
-        prov_author if isinstance(prov_author, str) else "",
-        unit_editorial_note(state, target),
     )
     return author_out, label_out
+
+
+def settle_reported_moves(state: Any) -> int:
+    """#3747 — re-read the stored ``reported`` records once the speaker is named.
+
+    The door needs the speaker's name to see that a label is his. On a
+    document whose metadata records none, the name comes from the stakes
+    extractor, a phase nothing orders against the fallacy walk: measured, the
+    two panel documents where the walk names the speaker as his own third
+    party are both in that case. The stakes writer calls this, so the records
+    read the same whichever phase ended first. Returns how many it moved.
+    """
+    records = getattr(state, "identified_fallacies", None)
+    moved = 0
+    for record in records.values() if isinstance(records, dict) else ():
+        if not isinstance(record, dict) or not is_reported_move(record):
+            continue
+        author, _label, refusal = move_author_on_document(
+            state,
+            record.get("target_argument_id"),
+            record.get("move_author"),
+            record.get("move_author_label"),
+        )
+        if author == MOVE_AUTHOR_SPEAKER and refusal:
+            record["move_author"] = author
+            record["move_author_refusal"] = refusal
+            record.pop("move_author_label", None)
+            moved += 1
+    return moved
 
 
 def move_author_label_of(entry: Any) -> str:

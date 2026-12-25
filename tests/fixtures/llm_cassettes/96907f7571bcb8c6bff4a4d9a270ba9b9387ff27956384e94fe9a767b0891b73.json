@@ -1,0 +1,36 @@
+{
+  "key": "96907f7571bcb8c6bff4a4d9a270ba9b9387ff27956384e94fe9a767b0891b73",
+  "value": {
+    "id": "msg_011CiLENMxXSkaXwZmyhCJL6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"Les syndicats accusent le gouvernement d'un sophisme naturaliste (travailler plus longtemps serait « dans l'ordre des choses »), et l'opposition dénonce un homme de paille (personne n'aurait proposé de supprimer les retraites). Ces deux propositions portent sur le débat des retraites, et non sur l'hypothèse de croissance de 1.8 % qui fonde la thèse.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100726,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 564,
+      "prompt_tokens": 783,
+      "total_tokens": 1347,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

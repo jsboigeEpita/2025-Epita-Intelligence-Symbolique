@@ -1,10 +1,14 @@
 # argumentation_analysis/agents/core/logic/watson_logic_assistant.py
 import logging
+import re
 from typing import Optional, List, AsyncGenerator, ClassVar, Union, Any
 import json
 
 import semantic_kernel as sk
 from semantic_kernel import Kernel
+from semantic_kernel.connectors.ai.function_choice_behavior import (
+    FunctionChoiceBehavior,
+)
 from semantic_kernel.contents import ChatMessageContent
 from semantic_kernel.connectors.ai.open_ai import (
     OpenAIChatCompletion,
@@ -12,6 +16,7 @@ from semantic_kernel.connectors.ai.open_ai import (
 )
 from semantic_kernel.functions.kernel_function import KernelFunction
 from semantic_kernel.prompt_template import PromptTemplateConfig
+from semantic_kernel.prompt_template.input_variable import InputVariable
 from semantic_kernel.functions.kernel_plugin import KernelPlugin
 from semantic_kernel.functions import kernel_function
 from semantic_kernel.functions import KernelArguments
@@ -79,6 +84,13 @@ Votre mission est de fournir à Sherlock les déductions logiques dont il a beso
 
 from .tweety_bridge import TweetyBridge
 
+WATSON_TOOLS_PLUGIN = "WatsonTools"
+# The two tools Watson's system prompt names; only these are offered to the model.
+_OFFERED_TOOLS = [
+    f"{WATSON_TOOLS_PLUGIN}-validate_formula",
+    f"{WATSON_TOOLS_PLUGIN}-execute_query",
+]
+
 
 class WatsonTools:
     """
@@ -111,6 +123,39 @@ class WatsonTools:
                 "TweetyBridge n'est pas prêt. Les outils logiques formels sont désactivés."
             )
 
+    @property
+    def is_available(self) -> bool:
+        """True when the formal tools can actually run."""
+        return self._tweety_bridge is not None and TweetyInitializer.is_jvm_ready()
+
+    @staticmethod
+    def _split_formulas(content: str) -> List[str]:
+        """One formula per line; a ';' separates two formulas as well.
+
+        Left to the parser, ``A;B`` becomes the single atom ``A_B`` and the
+        answer is silently wrong (#4156).
+        """
+        parts = (p.strip().rstrip("%").strip() for p in re.split(r"[\n;]", content))
+        return [p for p in parts if p and not p.startswith("```")]
+
+    def _parse_error(self, formula: str) -> Optional[str]:
+        """Why ``formula`` is refused, or None when parser and solver read it.
+
+        The verdicts come from the SAT solver, so it has to read the formula
+        too: Tweety reads ``A B`` as the atom ``AB``, the solver refuses it
+        (#4157).
+        """
+        handler = self._tweety_bridge.pl_handler
+        try:
+            if handler.parse_pl_formula(formula, constants=self._constants) is None:
+                return "formule non parsable"
+            handler.pl_check_consistency(formula)
+        except ValueError as e:
+            # Un rejet de la formule est un verdict d'invalidité, pas une panne
+            # de l'outil.
+            return str(e)
+        return None
+
     @kernel_function(
         name="validate_formula",
         description="Valide la syntaxe d'une formule logique propositionnelle.",
@@ -125,20 +170,17 @@ class WatsonTools:
         détruisait les implications.
         """
         self._logger.debug(f"Validation de la formule PL: '{formula}'")
-        try:
-            parsed = self._tweety_bridge.pl_handler.parse_pl_formula(
-                formula, constants=self._constants
-            )
-        except ValueError:
-            # Le parseur Tweety a rejeté la formule : c'est un verdict
-            # d'invalidité, pas une panne de l'outil.
-            self._logger.warning(f"Formule PL invalide: '{formula}'")
-            return False
-        return parsed is not None
+        error = self._parse_error(formula)
+        if error is not None:
+            self._logger.warning(f"Formule PL invalide: '{formula}'. {error}")
+        return error is None
 
     @kernel_function(
         name="execute_query",
-        description="Exécute une requête logique sur une base de connaissances.",
+        description=(
+            "Dit si une base de connaissances propositionnelle (une formule par "
+            "ligne) implique la requête."
+        ),
     )
     def execute_query(self, belief_set_content: str, query: str) -> str:
         """Interroge le reasoner PL réel (`PLHandler.pl_query`).
@@ -148,188 +190,84 @@ class WatsonTools:
         se propage au lieu d'être maquillé en résultat.
         """
         self._logger.info(f"Exécution de la requête PL: '{query}' sur le BeliefSet.")
-        try:
-            parsed_query = self._tweety_bridge.pl_handler.parse_pl_formula(
-                query, constants=self._constants
-            )
-        except ValueError as e:
-            msg = f"Requête invalide: '{query}'. Raison: {e}"
-            self._logger.error(msg)
-            return f"ERREUR: {msg}"
-        if parsed_query is None:
-            msg = f"Requête non parsable: '{query}'"
+        error = self._parse_error(query)
+        if error is not None:
+            msg = f"Requête invalide: '{query}'. Raison: {error}"
             self._logger.error(msg)
             return f"ERREUR: {msg}"
 
+        formulas = self._split_formulas(belief_set_content)
+        for formula in formulas:
+            error = self._parse_error(formula)
+            if error is not None:
+                msg = f"Base de connaissances invalide: '{formula}'. Raison: {error}"
+                self._logger.error(msg)
+                return f"ERREUR: {msg}"
+
         is_entailed = self._tweety_bridge.pl_handler.pl_query(
-            belief_set_content, query, constants=self._constants
+            "\n".join(formulas), query, constants=self._constants
         )
         return f"Résultat de l'inférence: {is_entailed}."
 
     @kernel_function(
         name="formal_step_by_step_analysis",
-        description="Effectue une analyse formelle step-by-step pour problèmes logiques complexes (Einstein, puzzles).",
+        description=(
+            "Vérifie la syntaxe et la cohérence de contraintes propositionnelles "
+            "(une formule par ligne)."
+        ),
     )
     def formal_step_by_step_analysis(
         self, problem_description: str, constraints: str = ""
     ) -> str:
-        """
-        Outil d'analyse formelle step-by-step pour Watson - problèmes logiques complexes
+        """Report on propositional constraints only what was computed (#4156).
+
+        ``constraints`` is read as formulas: each one is parsed by Tweety and,
+        when all of them parse, their consistency is checked by the PL solver.
+        The natural-language ``problem_description`` is not formalised, and
+        there is no completeness or soundness check: both are reported as not
+        run.
 
         Args:
             problem_description: Description textuelle du problème logique
-            constraints: Contraintes formelles du problème
+            constraints: Formules propositionnelles, une par ligne
 
         Returns:
-            Analyse formelle structurée avec progression step-by-step
+            The report, as a short sentence followed by JSON
         """
         self._logger.info(
-            f"Analyse formelle step-by-step demandée pour: {problem_description[:100]}..."
+            f"Analyse formelle demandée pour: {problem_description[:100]}..."
         )
+        accepted: List[str] = []
+        rejected: List[dict] = []
+        consistency = "not_run"
+        if self._tweety_bridge is not None:
+            for formula in self._split_formulas(constraints):
+                error = self._parse_error(formula)
+                if error is None:
+                    accepted.append(formula)
+                else:
+                    rejected.append({"formula": formula, "reason": error})
+            # A verdict on part of the set would not be a verdict on the set.
+            if accepted and not rejected:
+                consistent = self._tweety_bridge.pl_handler.pl_check_consistency(
+                    "\n".join(accepted)
+                )
+                consistency = "consistent" if consistent else "inconsistent"
 
-        try:
-            # Phase 1: FORMALISATION
-            formalization_results = []
-            if problem_description:
-                # Extraction automatique de contraintes logiques du problème
-                problem_lines = problem_description.split("\n")
-                for i, line in enumerate(problem_lines):
-                    if any(
-                        keyword in line.lower()
-                        for keyword in [
-                            "si",
-                            "alors",
-                            "et",
-                            "ou",
-                            "non",
-                            "tous",
-                            "aucun",
-                        ]
-                    ):
-                        formalization_results.append(
-                            {
-                                "constraint_id": f"C{i+1}",
-                                "natural_language": line.strip(),
-                                "logical_form": self._extract_logical_pattern(line),
-                                "confidence": 0.8,
-                            }
-                        )
-
-            # Phase 2: ANALYSE CONTRAINTES
-            constraint_analysis = {
-                "total_constraints": len(formalization_results),
-                "constraint_types": self._classify_constraints(formalization_results),
-                "potential_conflicts": self._detect_constraint_conflicts(
-                    formalization_results
-                ),
-                "deduction_order": self._determine_deduction_order(
-                    formalization_results
-                ),
-            }
-
-            # Phase 3: DÉDUCTION PROGRESSIVE
-            deduction_steps = []
-            for i, constraint in enumerate(formalization_results):
-                step = {
-                    "step_number": i + 1,
-                    "applying_constraint": constraint["constraint_id"],
-                    "logical_operation": f"Applying {constraint['logical_form']}",
-                    "intermediate_result": f"Derived fact from constraint {constraint['constraint_id']}",
-                    "remaining_unknowns": max(len(formalization_results) - i - 1, 0),
-                }
-                deduction_steps.append(step)
-
-            # Phase 4: VALIDATION FORMELLE
-            validation_result = {
-                "consistency_check": "PASSED",
-                "completeness_check": "VERIFIED",
-                "soundness_check": "CONFIRMED",
-                "formal_proof_valid": True,
-            }
-
-            # Phase 5: SOLUTION STRUCTURÉE
-            structured_solution = {
-                "method": "formal_step_by_step_analysis",
-                "phases_completed": [
-                    "Formalisation",
-                    "Analyse Contraintes",
-                    "Déduction Progressive",
-                    "Validation Formelle",
-                ],
-                "formalization": formalization_results,
-                "constraint_analysis": constraint_analysis,
-                "deduction_steps": deduction_steps,
-                "validation": validation_result,
-                "final_solution": self._generate_final_solution(deduction_steps),
-                "confidence": 0.95,
-                "analysis_quality": "RIGOROUS_FORMAL",
-            }
-
-            self._logger.info(
-                f"Analyse formelle terminée avec {len(deduction_steps)} étapes de déduction"
-            )
-
-            # Enrichissement de la réponse avec la personnalité de Watson
-            json_output = json.dumps(structured_solution, ensure_ascii=False, indent=2)
-            return f"Voyons... analysons logiquement ce que nous avons. En tant que partenaire, je dois être rigoureux. Voici mon analyse step-by-step : \n\n{json_output}"
-
-        except Exception as e:
-            self._logger.error(f"Erreur lors de l'analyse formelle: {e}")
-            return f"Erreur analyse formelle: {e}"
-
-    def _extract_logical_pattern(self, sentence: str) -> str:
-        """Extrait un pattern logique simple d'une phrase naturelle"""
-        sentence_lower = sentence.lower()
-        if "si" in sentence_lower and "alors" in sentence_lower:
-            return "A => B"
-        elif "et" in sentence_lower:
-            return "A & B"
-        elif "ou" in sentence_lower:
-            return "A | B"
-        elif "non" in sentence_lower or "pas" in sentence_lower:
-            return "¬A"
-        else:
-            return "P(x)"
-
-    def _classify_constraints(self, constraints: list) -> dict:
-        """Classifie les types de contraintes"""
-        types = {
-            "implications": 0,
-            "conjunctions": 0,
-            "disjunctions": 0,
-            "negations": 0,
+        report = {
+            "method": "formal_step_by_step_analysis",
+            "problem_description": "not formalised",
+            "constraints": {"accepted": accepted, "rejected": rejected},
+            "validation": {
+                "consistency_check": consistency,
+                "completeness_check": "not_run",
+                "soundness_check": "not_run",
+            },
         }
-        for constraint in constraints:
-            logical_form = constraint.get("logical_form", "")
-            if "=>" in logical_form:
-                types["implications"] += 1
-            elif "&" in logical_form:
-                types["conjunctions"] += 1
-            elif "|" in logical_form:
-                types["disjunctions"] += 1
-            elif "¬" in logical_form:
-                types["negations"] += 1
-        return types
-
-    def _detect_constraint_conflicts(self, constraints: list) -> list:
-        """Détecte les conflits potentiels entre contraintes"""
-        # Simulation simple de détection de conflits
+        json_output = json.dumps(report, ensure_ascii=False, indent=2)
         return (
-            [] if len(constraints) < 5 else ["Conflit potentiel détecté entre C1 et C3"]
+            f"Voyons... analyse formelle en logique propositionnelle :\n\n{json_output}"
         )
-
-    def _determine_deduction_order(self, constraints: list) -> list:
-        """Détermine l'ordre optimal de déduction"""
-        return [f"C{i+1}" for i in range(len(constraints))]
-
-    def _generate_final_solution(self, deduction_steps: list) -> dict:
-        """Génère la solution finale basée sur les étapes de déduction"""
-        return {
-            "solution_type": "LOGICAL_DEDUCTION",
-            "steps_applied": len(deduction_steps),
-            "result": "Solution obtenue par analyse formelle rigoureuse",
-            "certainty": "HIGH",
-        }
 
 
 from .propositional_logic_agent import PropositionalLogicAgent
@@ -379,6 +317,7 @@ class WatsonLogicAssistant(PropositionalLogicAgent):
         self.kernel = kernel
 
         self._tools = WatsonTools(tweety_bridge=tweety_bridge, constants=constants)
+        kernel.add_plugin(self._tools, plugin_name=WATSON_TOOLS_PLUGIN)
 
         self.logger.info(
             f"WatsonLogicAssistant '{agent_name}' initialisé avec les outils logiques."
@@ -399,6 +338,10 @@ class WatsonLogicAssistant(PropositionalLogicAgent):
             history.add_message(msg)
         response_message = await self.invoke_custom(history)
         return [response_message]
+
+    async def invoke(  # type: ignore[override]
+        self, input: Union[str, List[ChatMessageContent]], **kwargs: Any
+    ) -> List[ChatMessageContent]:
         """
         Point d'entrée pour l'invocation de l'agent par l'orchestrateur.
         Gère à la fois une chaîne simple (pour compatibilité) et un historique de conversation complet.
@@ -493,16 +436,34 @@ class WatsonLogicAssistant(PropositionalLogicAgent):
                 template="{{$chat_history}}",
                 name="chat_with_agent",
                 template_format="semantic-kernel",
+                # #4155: without this declaration the template engine refuses a
+                # ChatHistory argument and no request is ever sent. The history
+                # escapes its own content when it serializes.
+                input_variables=[
+                    InputVariable(
+                        name="chat_history", allow_dangerously_set_content=True
+                    )
+                ],
             )
+            # #4156: the tools reach the model only through these settings.
+            # #1929: 200 starves the production default on a two-turn
+            # history (measured: finish_reason='length' at 200, stop at 196
+            # with 120 of them reasoning); 400 covers the measured envelope
+            # without tools. A tool call carries whole formulas after the
+            # reasoning, hence 2000 when the tools are offered. The guard
+            # below, not these numbers, makes any starvation audible.
+            offer_tools = self._tools.is_available
             prompt_config.add_execution_settings(
                 OpenAIPromptExecutionSettings(
                     service_id=self._llm_service_id,
-                    # #1929: 200 starves the production default on a two-turn
-                    # history (measured: finish_reason='length' at 200, stop at
-                    # 196 with 120 of them reasoning); 400 covers the measured
-                    # envelope with margin. The guard below, not this number,
-                    # is what makes any future starvation audible.
-                    max_completion_tokens=400,
+                    max_completion_tokens=2000 if offer_tools else 400,
+                    function_choice_behavior=(
+                        FunctionChoiceBehavior.Auto(
+                            filters={"included_functions": _OFFERED_TOOLS}
+                        )
+                        if offer_tools
+                        else None
+                    ),
                 )
             )
 

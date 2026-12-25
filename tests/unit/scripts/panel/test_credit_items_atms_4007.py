@@ -34,6 +34,7 @@ def _belief(name: str, valid: bool) -> Dict[str, Any]:
 
 def _state(beliefs: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
+        "identified_arguments": {"unit_1": {}},
         "jtms_beliefs": {f"jtms_{n}": b for n, b in enumerate(beliefs, 1)},
         "jtms_counterfactual_withdrawals": [],
         "act1_framing": "Le cadrage du texte.",
@@ -97,6 +98,6 @@ def test_a_killed_jtms_unit_still_discriminates(tmp_path: Path):
     assert counts["latent_discriminating"] == 1
 
 
-def test_an_entry_without_a_name_is_read_as_before():
-    # A hand-written or older entry carries no name: it stays a JTMS belief.
-    assert ci._jtms({"jtms_beliefs": {"b": {"valid": False}}}) == ci.DISCRIMINATES
+def test_an_entry_without_a_name_cannot_be_attributed_to_a_unit():
+    # An older nameless belief is present, but does not identify a passage.
+    assert ci._jtms({"jtms_beliefs": {"b": {"valid": False}}}) == ci.UNDECIDED

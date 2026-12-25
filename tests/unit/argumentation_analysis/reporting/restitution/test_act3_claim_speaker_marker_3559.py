@@ -35,6 +35,10 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
+from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
+    NO_WEAKNESS_4125,
+    restore_former_wording,
+)
 
 # Born-red at the ASSERTIONS, not at collection: on main the reader symbol
 # does not exist yet — its import fails here and every assertion below
@@ -207,6 +211,7 @@ class TestTheAct3PromptCarriesTheMarker:
         ev = build_act3_evidence(st)
         assert ev.claim_speakers == {}
         prompt = build_act3_prompt(ev)
+        prompt = restore_former_wording(prompt, "act3", NO_WEAKNESS_4125)
         # #4036 deliberately adds this general instruction for every document;
         # remove exactly that addition when comparing the historical baseline.
         refusal_instruction = (

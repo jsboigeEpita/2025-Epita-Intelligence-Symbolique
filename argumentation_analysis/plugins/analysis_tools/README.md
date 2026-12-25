@@ -97,7 +97,7 @@ La façade est donc vivante par **deux** chaînes, pas quatre ; `advanced_rhetor
 | `analyze_text` | **vivant, consommé** | `plugin.py` ; `unified_text_analysis.py:249` ; `rhetorical_tools_adapter.py:72` |
 | 6 moteurs `logic/` | **vivants** (les 6 sont importables ; 4 sont réellement exercés via la façade, 2 seulement par import direct) | `logic/__init__.py:11-15` |
 | `evaluate_argument_list`, `generate_visual_report` | **déclarés, corps vide** | `plugin.py`, `:120-127` |
-| `self.visualizer` | **champ mort** | `plugin.py:53` — instancié, jamais lu hors des deux `pass` |
+| `self.visualizer` | **champ mort** | `plugin.py` — instancié, jamais lu hors des deux `pass` |
 | `analysis_tools/__init__.py` | **vide** | 0 octet |
 | `tests/` in-package | **cassé (20/33 en ERROR au setup)** | `§ Tests` |
 | Chaînes `advanced_rhetoric` / `advanced_analyzer` | **mortes** | `§ Amont / aval` |
@@ -160,7 +160,7 @@ Les items **2, 3, 4, 7, 9** restent locaux.
 1. **Trois chemins de construction sans argument sont cassés** — mesuré à l'exécution, pas déduit : `EnhancedContextualFallacyAnalyzer()` → `TypeError: missing 1 required positional argument: 'fallacy_detector'`. Sites : `logic/contextual_fallacy_analyzer.py` (`__main__`), `logic/complex_fallacy_analyzer.py` (`__main__`), et **`logic/rhetorical_result_analyzer.py`** où le repli `complex_fallacy_analyzer or EnhancedComplexFallacyAnalyzer()` reproduit l'erreur — `EnhancedRhetoricalResultAnalyzer()` sans argument lève également. Le seul moteur constructible sans dépendance est `EnhancedFallacySeverityEvaluator` (`:36`). **Relevé, non corrigé.**
 2. ~~**`manifest.json` est rejeté par le seul lecteur de son format.**~~ → **CORRIGÉ par retrait (#2145)** : le descripteur **et** son seul lecteur possible (`agents/core/plugin_loader.py`, 0 appelant de production) ont été retirés ensemble. La voie était inerte par les deux bouts — inutile de réparer un format que personne ne lit.
 3. **Deux capacités déclarées sans corps** : `evaluate_argument_list` (`plugin.py`) et `generate_visual_report` (`:120-127`) — autrefois annoncées dans le `manifest.json` retiré, désormais visibles seulement à la lecture de la classe.
-4. **`self.visualizer` mort** (`plugin.py:53`) : le producteur de **tous** les artefacts du paquet n'est jamais appelé par la façade, qui ne sait donc produire aucune visualisation.
+4. **`self.visualizer` mort** (`plugin.py`) : le producteur de **tous** les artefacts du paquet n'est jamais appelé par la façade, qui ne sait donc produire aucune visualisation.
 5. **Chargement NLP désactivé** (`plugin.py:39`, ligne commentée) et `load_models_sync` (`nlp_model_manager.py`) sans **aucun appelant** dans le dépôt : `nlp_model_manager.get_model:134` retourne structurellement `None` + *warning* (`:144-149`). Le singleton est importé (`plugin.py:21`) mais jamais utilisé.
 6. **Un call-site de production lève et l'erreur est avalée.** `educational_showcase_system.py:356` construit `EnhancedContextualFallacyAnalyzer()` sans détecteur dans un `try` (`:345`) dont l'`except Exception` (`:413-415`) journalise et `return False` : l'agent rhétorique n'est **jamais** créé et l'échec est silencieux pour l'appelant.
 7. **Deux entrées « production » mortes** formant une boucle fermée avec leurs tests : `run_advanced_rhetoric_pipeline` (`pipelines/advanced_rhetoric.py`) et `analyze_extract_advanced` (`orchestration/advanced_analyzer.py`).

@@ -16,7 +16,7 @@ regardless, so a careless caller cannot leak the corpus through the appendix.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from argumentation_analysis.plugins.identification_models import (
     confidence_note_reason,
@@ -835,6 +835,10 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3367 — same family: the letter retry repairs the prose, the reader
         # receives the retained draft and needs no note about it.
         "act2_designation_letter_retry",
+        # #4082 — same family: a letter left in the prose was replaced by the
+        # first words of its passage (counts only, never a quote).
+        "act2_designation_letter_named",
+        "act3_designation_letter_named",
         # #3560 — the render-contract count line is appended by the producer;
         # the count reaches the reader IN the act (the count is the contract),
         # and the motif that says the pipeline added it is archived here.
@@ -842,6 +846,11 @@ _FABRICATION_NOTE_KEYS = frozenset(
         # #3560 ask 3 — same family, Act III: the count line rides the act,
         # the motif that says the pipeline added it is archived here.
         "act3_render_contract",
+        # #4115 — same family: a sentence without a result behind it is
+        # withdrawn from the act, and the act says nothing of it. An act that
+        # lost everything keeps ``act3_claim_blocked_all`` in front of the
+        # reader.
+        "act3_claim_blocked",
         # #3884 — same family: the convergence sentence is the reader's (the
         # code grafted it in the act); its motif, counts only, is archived.
         "act2_lens_convergence",
@@ -934,12 +943,32 @@ def _reader_contract_section(findings: List[Any]) -> List[str]:
     return lines
 
 
+def _reading_ledger_section(ledger: Sequence[str]) -> List[str]:
+    """Every recorded reading, word for word (#4115).
+
+    Act III used to print these lines — windows, offsets, formula inventories,
+    440 words a report. It now says what they come down to in two or three
+    sentences; the record itself is provenance, and lives here. Counts only
+    (#2850 lot 6: the lines never quote the source).
+    """
+    lines = [str(line).strip() for line in ledger if str(line).strip()]
+    if not lines:
+        return []
+    return [
+        "### Lectures du document, étape par étape",
+        "",
+        *(f"- {line}" for line in lines),
+        "",
+    ]
+
+
 def render_appendix(
     state: Optional[Mapping[str, Any]],
     *,
     include_full_state_json: bool = False,
     gate_block: Optional[str] = None,
     contract_findings: Optional[List[Any]] = None,
+    reading_ledger: Optional[Sequence[str]] = None,
 ) -> str:
     """Render the dimensional appendix as a folded Markdown ``<details>`` block.
 
@@ -956,6 +985,7 @@ def render_appendix(
         contract_findings: optional #1914 criteria-2/3/4 act diagnostics
             (dispatch R1059) — observations on the rendered acts, folded in
             the same way. Never a verdict, never a render failure.
+        reading_ledger: every recorded reading, one line each (#4115).
 
     Returns:
         A Markdown string beginning with ``<details>``. Empty string when
@@ -1016,6 +1046,8 @@ def render_appendix(
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.
     lines.extend(_confidence_provenance_section(state))
+    # #4115: what each step read — the record Act III sums up.
+    lines.extend(_reading_ledger_section(reading_ledger or []))
     # #3789: the reply fields that were not text — same block, same rule.
     lines.extend(_unreadable_reply_fields_section(state))
 

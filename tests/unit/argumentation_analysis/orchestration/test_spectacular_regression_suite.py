@@ -301,6 +301,9 @@ class TestSpectacularWorkflowGolden:
         # first reading is a root phase here too — without it the producer
         # never runs and every state prints the no_llm absence note.
         "first_reading",
+        # #4138: the passages a reader must be warned about first; off by
+        # default, the phase then calls nothing.
+        "read_first",
         # #3492: the whole-document coverage pass, after the deep phases and
         # before Act II, which renders what it named.
         "coverage_review",
@@ -391,8 +394,10 @@ class TestSpectacularWorkflowGolden:
         # #2928 adds dung_arbitration: the Dung-arbitration stage wired as a
         # STATEMENT on contested detections (every detection stays; Act II
         # renders which units rival families contest). 46 → 47.
+        # #4138 adds read_first (the passages a reader must be warned about
+        # first; off by default). 47 → 48.
         wf = build_spectacular_workflow()
-        assert len(wf.phases) == 47
+        assert len(wf.phases) == 48
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -466,7 +471,9 @@ class TestSpectacularWorkflowGolden:
         # it does NOT read stays below.
         # #3432 (ask 6b): `cross_passage_consistency` joins them — it reads
         # only the first reading's slots (L0), never the merged population.
+        # #4138: `read_first` joins them — it reads the raw document.
         assert set(levels[1]) == {
+            "read_first",
             "neural_detect",
             "text_to_kb",
             "dl_reasoning",
@@ -870,7 +877,9 @@ class TestWorkflowCatalogGolden:
         # #3492: +1 coverage_review (the whole-document pass). 45 → 46.
         # #2928: +1 dung_arbitration (the statement on contested detections).
         # 46 → 47.
-        assert len(catalog["spectacular"].phases) == 47
+        # #4138 adds read_first (the passages a reader must be warned about
+        # first; off by default). 47 → 48.
+        assert len(catalog["spectacular"].phases) == 48
 
     def test_catalog_includes_sherlock_modern(self):
         catalog = get_workflow_catalog()

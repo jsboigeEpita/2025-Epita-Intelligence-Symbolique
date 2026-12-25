@@ -1,7 +1,7 @@
 """Offline, aggregate-only census of student contributions (#3549).
 
 The Act III prompt column is measured for every project that has a projector
-in the pipeline's own Act III evidence (seven). A project without one says so
+in the pipeline's own Act III evidence (six). A project without one says so
 rather than printing a zero the instrument could never turn non-zero.
 """
 
@@ -24,20 +24,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_evidence,
     build_act3_prompt,
 )
-
-
-def _finding_rendered(capability: str) -> Callable[[Any, str], bool]:
-    """A structured finding of this capability whose statement the prompt carries."""
-
-    def _holds(evidence: Any, prompt: str) -> bool:
-        return any(
-            finding.capability == capability
-            and bool(finding.statement)
-            and finding.statement in prompt
-            for finding in evidence.structured_findings
-        )
-
-    return _holds
 
 
 def _weak_point_rendered(source: str) -> Callable[[Any, str], bool]:
@@ -87,7 +73,8 @@ def _quality_rendered(evidence: Any, prompt: str) -> bool:
 # the Act III evidence is rendered in the Act III prompt. Each predicate is
 # checked against the pipeline's real render, never a typed prompt.
 PROJECTORS: dict[str, Callable[[Any, str], bool]] = {
-    "1.4.1-JTMS": _finding_rendered("belief_maintenance"),
+    # #4060 — the JTMS counterfactual builder no longer emits a reader
+    # sentence: 1.4.1-JTMS has no Act III projector and its row says so.
     "1_2_7_argumentation_dialogique": _debate_rendered,
     "2.1.6_multiagent_governance_prototype": _governance_rendered,
     "2.3.2-detection-sophismes": _weak_point_rendered("fallacy"),

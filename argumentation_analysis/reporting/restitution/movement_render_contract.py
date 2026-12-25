@@ -17,16 +17,28 @@ review-item kind, central in both families).
 Every movement and every review item handed to the Act II writer is EITHER
 treated in the prose OR counted in a stated drop count — the counted form
 the first-reading note already uses (« 3 gestes nommés, 1 montré ici —
-échantillonné, pas exhaustif »). The writer is taught the form
-(:data:`MOVEMENT_COUNT_RULE`, one consigne of the Act II prompt); the
-pipeline guarantees it on each channel it can WITNESS: when the measured
-untreated set is non-empty and the writer's own count is missing or wrong,
-the producer appends the honest count line to the act
+échantillonné, pas exhaustif »). The pipeline guarantees it on each channel
+it can WITNESS: when the measured untreated set is non-empty and the prose
+states no count, the producer appends the honest count line to the act
 (:func:`render_count_line`, same counted form) and the motif lands in the
 act's ``degraded`` map under ``act2_render_contract``, archived with the
 #2046 fabrication notes — the count line tells the reader, the motif tells
-the auditor. A writer whose own count is exact keeps its prose
-byte-identical: the pipeline line never fires on a counted drop.
+the auditor. The writer is asked for one count only, the review items'
+(:data:`MOVEMENT_COUNT_RULE`, one consigne of the Act II prompt): their
+treatment has no proven measure, so no one else can state it.
+
+## A wrong count is rewritten
+
+A count the writer states is compared with the measure, and a wrong one is
+rewritten where it stands (:func:`correct_stated_counts`). A line appended
+beside it left the reader with two numbers: on the recorded c28 cycles, all
+7 movement counts written by the writer were wrong (« 8 mouvements non
+traités sur 8 » with six handed over and six treated), and 4 item counts
+named a total that was never handed over. A movement count becomes the
+measured one. An item count over a wrong total becomes the number handed
+over, the only part the record witnesses. A right count keeps the prose
+byte-identical, and a count quoted from the document (inside « … ») is
+neither read nor rewritten.
 
 ## The line's other number
 
@@ -111,19 +123,16 @@ from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 if TYPE_CHECKING:  # pragma: no cover — typing only, never a runtime cycle
     from .act2_narrative_plugin import Act2Evidence
 
-#: The consigne that teaches the counted form. One line of the Act II
-#: CONSIGNE — the writer may treat everything (then no count is needed) or
-#: state the exact count of what it drops, in the fixed parseable form the
-#: check below reads back. The fixed form is the contract's hinge: a count
-#: the pipeline cannot parse is a count the reader cannot trust.
+#: One line of the Act II CONSIGNE: every movement has a beat, every listed
+#: review item is named, and the items left out are counted in the fixed
+#: parseable form the check below reads back. The movements' count is not
+#: asked: the pipeline counts it (:func:`render_count_line`).
 MOVEMENT_COUNT_RULE = (
     "- CHAQUE mouvement remis ci-dessus a droit à un battement, et chaque "
     "constat de la revue de couverture que le bloc liste a droit à être "
-    "nommé dans la clôture du récit. Ce que tu ne traites pas se compte à "
-    "la fin, sous la forme exacte « N mouvements non traités sur M » — et, "
-    "pour les constats que la clôture ne reprend pas, « N constats de "
-    "couverture non repris sur M ». Un absent sans son compte est une "
-    "perte silencieuse, jamais un choix mesuré.\n"
+    "nommé dans la clôture du récit. Les constats que la clôture ne reprend "
+    "pas se comptent à la fin, sous la forme exacte « N constats de "
+    "couverture non repris sur M ».\n"
 )
 
 #: #3560, coordinator finding 14/11 — is the REVIEW-ITEM channel's treatment
@@ -164,6 +173,10 @@ _STATED_ITEM_DROPS_RE = re.compile(
 #: binding lines carry their fallacy names. Short spans only: a name, not a
 #: quoted passage.
 _QUOTED_NAME_RE = re.compile(r"«([^»]{2,120})»")
+
+#: Any « … » span of the act — a count quoted there is the document's, not
+#: the writer's.
+_QUOTE_SPAN_RE = re.compile(r"«[^»]*»")
 
 #: Words for the 4-word-run measure — the tracer's own n, letters and digits,
 #: accents included, apostrophes split (« l'appel » → « l », « appel »).
@@ -398,10 +411,9 @@ class RenderContractReading:
     ``stated_*_drops`` is the count the WRITER's prose states (``None`` when
     it states none); ``stated_*_total`` the total that same line states
     (``None`` when the line carries no « sur M »); ``*_untreated`` is the
-    measured count. A channel is clean when everything is treated, or when
-    the writer's count is exact — the drop is then counted, which is the
-    contract — and, when the line states a total, when that total is the one
-    handed over.
+    measured count. With no stated count a channel is clean when everything
+    is treated. A stated movement count must be the measured one, whether or
+    not anything was dropped, and a stated total the one handed over.
     """
 
     movements_total: int = 0
@@ -465,9 +477,10 @@ class RenderContractReading:
 
     @property
     def movements_count_missing_or_wrong(self) -> bool:
-        return self.movements_untreated > 0 and (
-            self.stated_movement_drops != self.movements_untreated
-        )
+        # « 1 mouvement non traité » is false on an act that treats them all.
+        if self.stated_movement_drops is None:
+            return self.movements_untreated > 0
+        return self.stated_movement_drops != self.movements_untreated
 
     @property
     def items_count_missing_or_wrong(self) -> bool:
@@ -497,6 +510,11 @@ class RenderContractReading:
         )
 
 
+def _mask_quotes(prose: str) -> str:
+    """``prose`` with every « … » span blanked, offsets unchanged."""
+    return _QUOTE_SPAN_RE.sub(lambda m: " " * len(m.group(0)), prose)
+
+
 def _stated_pair(
     pattern: "re.Pattern[str]", prose: str
 ) -> Tuple[Optional[int], Optional[int]]:
@@ -506,7 +524,7 @@ def _stated_pair(
     count read on one stated line with the total of another would be a
     datum nothing wrote.
     """
-    match = pattern.search(prose)
+    match = pattern.search(_mask_quotes(prose))
     if match is None:
         return None, None
     count: Optional[int] = None
@@ -643,10 +661,16 @@ def check_render_contract(reading: RenderContractReading) -> GateVerdict:
         # #3560 follow-up — ``accord`` already carries the count; a leading
         # number doubled it (« 1 1 mouvement absent », measured on the c11
         # and c12 panel archives).
+        absent = (
+            accord(
+                reading.movements_untreated, "mouvement absent", "mouvements absents"
+            )
+            if reading.movements_untreated
+            else "aucun mouvement absent"
+        )
         reasons.append(
-            f"{accord(reading.movements_untreated, 'mouvement absent', 'mouvements absents')} "
-            f"du récit sur {reading.movements_total} remis, compte du rédacteur : "
-            f"{stated} (#3560)"
+            f"{absent} du récit sur {reading.movements_total} remis, "
+            f"compte du rédacteur : {stated} (#3560)"
         )
     if reading.movements_total_stated_wrong:
         # #3560 (01/12) — the line's other number. Both totals are named:
@@ -704,7 +728,67 @@ def render_count_line(reading: RenderContractReading) -> str:
     return f"(Compte du récit : {' ; '.join(clauses)}.)"
 
 
-def render_contract_motif(reading: RenderContractReading) -> str:
+def _agreed(n: int, singulier: str, pluriel: str) -> str:
+    """Agreement of a rewritten count in the reader's text: zero is singular."""
+    return accord(n, singulier, pluriel) if n else f"0 {singulier}"
+
+
+def _replace_stated(pattern: "re.Pattern[str]", prose: str, phrase: str) -> str:
+    """Every match of ``pattern`` outside « … » spans, replaced by ``phrase``."""
+    for match in reversed(list(pattern.finditer(_mask_quotes(prose)))):
+        prose = prose[: match.start()] + phrase + prose[match.end() :]
+    return prose
+
+
+def correct_stated_counts(
+    narrative: str, reading: RenderContractReading
+) -> Tuple[str, Tuple[str, ...]]:
+    """Rewrite a count the writer states that the act does not bear out.
+
+    Returns the narrative and the motif clauses naming what was rewritten. A
+    movement count becomes the measured one. An item count becomes the
+    measured one once the channel's measure is proven; until then only a
+    wrong total is caught, and the count becomes the number handed over.
+    """
+    rewritten: List[str] = []
+    if reading.stated_movement_drops is not None and (
+        reading.movements_count_missing_or_wrong or reading.movements_total_stated_wrong
+    ):
+        untreated = _agreed(
+            reading.movements_untreated,
+            "mouvement non traité",
+            "mouvements non traités",
+        )
+        narrative = _replace_stated(
+            _STATED_MOVEMENT_DROPS_RE,
+            narrative,
+            f"{untreated} sur {reading.movements_total}",
+        )
+        rewritten.append("compte de mouvements du rédacteur réécrit")
+    if reading.stated_item_drops is not None and (
+        reading.items_count_missing_or_wrong or reading.items_total_stated_wrong
+    ):
+        if reading.items_measured:
+            left = _agreed(
+                reading.items_untreated,
+                "constat de couverture non repris",
+                "constats de couverture non repris",
+            )
+            phrase = f"{left} sur {reading.items_total}"
+        else:
+            phrase = _agreed(
+                reading.items_total,
+                "constat de couverture remis au rédacteur",
+                "constats de couverture remis au rédacteur",
+            )
+        narrative = _replace_stated(_STATED_ITEM_DROPS_RE, narrative, phrase)
+        rewritten.append("compte de constats du rédacteur réécrit")
+    return narrative, tuple(rewritten)
+
+
+def render_contract_motif(
+    reading: RenderContractReading, rewritten: Sequence[str] = ()
+) -> str:
     """The motive recorded in the act's ``degraded`` map — empty when clean.
 
     Act, counts and what the pipeline did — never a quote of the prose
@@ -722,10 +806,16 @@ def render_contract_motif(reading: RenderContractReading) -> str:
             if reading.stated_movement_drops is not None
             else ""
         )
+        absent = (
+            accord(
+                reading.movements_untreated, "mouvement absent", "mouvements absents"
+            )
+            if reading.movements_untreated
+            else "aucun mouvement absent"
+        )
         parts.append(
-            f"{accord(reading.movements_untreated, 'mouvement absent', 'mouvements absents')} "
-            f"du récit sur {reading.movements_total} remis sans compte exact du "
-            f"rédacteur{stated}"
+            f"{absent} du récit sur {reading.movements_total} remis sans compte "
+            f"exact du rédacteur{stated}"
         )
     if reading.movements_total_stated_wrong:
         parts.append(
@@ -767,6 +857,7 @@ def render_contract_motif(reading: RenderContractReading) -> str:
             f"{without_anchor}, "
             "mesure non éprouvée sur ce canal — aucun compte énoncé"
         )
+    parts.extend(rewritten)
     if not parts:
         return ""
     return "Acte II : " + " ; ".join(parts) + " (#3560)"
@@ -777,13 +868,17 @@ def apply_render_contract(narrative: str, evidence: Any, state: Any) -> Tuple[st
 
     The one entry point the act's builder calls, on the FINAL prose (after
     every deterministic pass and the bounded retry — the contract binds the
-    text the reader receives). Returns the narrative with the producer's
-    count line appended when a channel was left uncounted, and the motif
-    for the ``degraded`` map (empty when the contract already held).
+    text the reader receives). Returns the narrative — a wrong stated count
+    rewritten, the producer's count line appended when a channel was left
+    uncounted — and the motif for the ``degraded`` map (empty when the
+    contract already held).
     """
     reading = read_render_contract(narrative, evidence, state)
+    narrative, rewritten = correct_stated_counts(narrative, reading)
+    motif = render_contract_motif(reading, rewritten)
+    if rewritten:
+        reading = read_render_contract(narrative, evidence, state)
     line = render_count_line(reading)
-    motif = render_contract_motif(reading)
     if not line:
         return narrative, motif
     if narrative and not narrative.endswith("\n"):

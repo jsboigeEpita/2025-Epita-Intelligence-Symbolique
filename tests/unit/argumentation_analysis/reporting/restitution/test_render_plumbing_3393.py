@@ -34,11 +34,6 @@ from argumentation_analysis.orchestration.selection import (
     SelectableUnit,
     select_for_budget,
 )
-from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-    COVERAGE_HEADING,
-    build_act1_framing,
-    refresh_coverage_passage,
-)
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_narrative,
 )
@@ -47,7 +42,9 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.reading_record import (
     build_reading_record,
+    READER_BOUNDS_HEADING,
     format_reader_bounds_passage,
+    format_reading_ledger,
 )
 
 
@@ -104,143 +101,14 @@ class TestBoundsPrintedOnce:
             build_act3_conclusion(state, llm_callable=_stub_llm(_WOVEN_3))
         )
         combined = act2.narrative + "\n\n" + act3.narrative
-        assert combined.count("**Bornes de lecture du run**") == 1, (
-            "the reading bounds are printed "
-            f"{combined.count('**Bornes de lecture du run**')} times across "
-            "the acts — a reserve is said once"
+        heading = f"**{READER_BOUNDS_HEADING}**"
+        assert combined.count(heading) == 1, (
+            f"the reading bounds are printed {combined.count(heading)} times "
+            "across the acts — a reserve is said once"
         )
         # The one print closes the report, where #3134's §4 gate reads it.
-        assert "**Bornes de lecture du run**" not in act2.narrative
-        assert "**Bornes de lecture du run**" in act3.narrative
-
-
-# ============================================================================
-# Item 2 — the coverage section is said once, at its first position
-# ============================================================================
-
-
-def _act1_state(**fields) -> SimpleNamespace:
-    base = dict(
-        act1_framing="",
-        act2_narrative="",
-        act3_conclusion="",
-        source_metadata={"genre": "discours politique"},
-        stakes_and_stakeholders={
-            "stakes": [{"stake_type": "décision", "description": f"point {i}"}]
-            for i in range(6)
-        },
-        stakeholders=[],
-        identified_arguments={"arg_a": "thèse"},
-        identified_fallacies={},
-        analysis_coverage={"nl_to_logic": {"k": 3, "N": 90}},
-        reading_window_status=None,
-        raw_text="x" * 1000,
-    )
-    base.update(fields)
-    return SimpleNamespace(**base)
-
-
-_DOUBLED_NARRATIVE = (
-    "### Le texte\n\n"
-    "Le propos vient d'un locuteur en autorité devant une assemblée.\n\n"
-    f"**{COVERAGE_HEADING}**\n"
-    "Couverture : phrase de couverture périmée, recopiée par le rédacteur.\n\n"
-    "### Les enjeux\n\n"
-    "Ce qui se joue est l'adhésion d'une audience hésitante.\n\n"
-    f"**{COVERAGE_HEADING}**\n"
-    "Couverture : de 6 à 10 unités selon les mod\n\n"
-    "### Comment se faire son avis\n\n"
-    "Prudence sur les conclusions.\n\n"
-    "QUESTION INTERPRÉTATIVE : Ce propos gagne-t-il l'adhésion par l'autorité ?"
-)
-
-_SINGLE_NARRATIVE = (
-    "### Le texte\n\n"
-    "Le propos vient d'un locuteur en autorité devant une assemblée.\n\n"
-    f"**{COVERAGE_HEADING}**\n"
-    "Couverture : phrase de couverture périmée, recopiée par le rédacteur.\n\n"
-    "### Comment se faire son avis\n\n"
-    "Prudence sur les conclusions.\n\n"
-    "QUESTION INTERPRÉTATIVE : Ce propos gagne-t-il l'adhésion par l'autorité ?"
-)
-
-
-class TestCoverageSectionSaidOnce:
-    def test_a_doubled_section_is_kept_once_at_its_first_position(self):
-        """On main the refresh replaced only the FIRST occurrence: the
-        writer's truncated copy of the section survived below it."""
-        refreshed = refresh_coverage_passage(_DOUBLED_NARRATIVE, _act1_state())
-        assert refreshed.count(f"**{COVERAGE_HEADING}**") == 1, (
-            "the coverage section appears "
-            f"{refreshed.count(f'**{COVERAGE_HEADING}**')} times — one "
-            "section, said once"
-        )
-        # The surviving occurrence is at its FIRST position (the writer's
-        # truncated copy below « Les enjeux » is the one that goes).
-        assert refreshed.index(COVERAGE_HEADING) < refreshed.index("### Les enjeux")
-        # The stale sentence and its truncated twin are both gone — the
-        # producer's fresh sentence is the only coverage prose left.
-        assert "phrase de couverture périmée" not in refreshed
-        assert "selon les mod" not in refreshed
-        assert "Couverture :" in refreshed
-        assert refreshed.index("Couverture :") < refreshed.index("### Les enjeux")
-        # The closing question stays the report's last line.
-        last = [ln for ln in refreshed.splitlines() if ln.strip()][-1]
-        assert last.startswith("QUESTION INTERPRÉTATIVE")
-
-    def test_a_single_section_render_is_unchanged_by_the_dedup(self):
-        """The control: one occurrence in, one occurrence out — the
-        first-position replacement semantics a single-section render has
-        always had."""
-        state = _act1_state()
-        refreshed = refresh_coverage_passage(_SINGLE_NARRATIVE, state)
-        assert refreshed.count(f"**{COVERAGE_HEADING}**") == 1
-        assert "phrase de couverture périmée" not in refreshed
-        # Idempotent on its own output.
-        assert refresh_coverage_passage(refreshed, state) == refreshed
-
-
-# ============================================================================
-# Item 3 — the coverage parenthesis names modules by reader label
-# ============================================================================
-
-
-_WOVEN_ACT1 = (
-    "### Le texte\n\n"
-    "Le propos vient d'un locuteur en autorité devant une assemblée.\n\n"
-    "### Les enjeux\n\n"
-    "Ce qui se joue est l'adhésion d'une audience hésitante.\n\n"
-    "QUESTION INTERPRÉTATIVE : Ce propos gagne-t-il l'adhésion par l'autorité ?"
-)
-
-
-class TestCoverageNamesReaderLabels:
-    def test_the_prompt_carries_reader_labels_not_state_keys(self):
-        """On main the parenthesis printed the state keys (« nl_to_logic :
-        6/90 unités », « atms : 4/90 unités ») — internal vocabulary on the
-        reader surface, measured on 9 of 9 renders."""
-        prompts: list = []
-
-        async def _capture(prompt: str) -> str:
-            prompts.append(prompt)
-            return _WOVEN_ACT1
-
-        state = _act1_state(
-            analysis_coverage={
-                "nl_to_logic": {"k": 6, "N": 90},
-                "atms": {"k": 4, "N": 90},
-            }
-        )
-        result = asyncio.run(build_act1_framing(state, llm_callable=_capture))
-        assert result.status == "woven"
-        assert prompts, "the writer was never called"
-        prompt = prompts[0]
-        assert "traduction en formules logiques : 6/90 unités" in prompt
-        assert "maintenance des hypothèses (ATMS) : 4/90 unités" in prompt
-        assert "nl_to_logic" not in prompt, "a state key reached the writer"
-        # The label table writes « (ATMS) »; a lowercase bare key is the
-        # defect's own shape and must be absent.
-        assert " atms" not in prompt
+        assert heading not in act2.narrative
+        assert heading in act3.narrative
 
 
 # ============================================================================
@@ -257,12 +125,16 @@ class TestOversizedWindowReadsTheDocument:
         state.reading_window_status = {
             "fact_extraction": {"status": "selected", "offset": 0, "window": 8000}
         }
-        passage = format_reader_bounds_passage(build_reading_record(state))
-        assert "document lu en entier (921 caractères)" in passage
-        assert "8000" not in passage, (
-            "the window is the requested size, not a read size — it does "
-            "not belong in the reader's bounds"
-        )
+        record = build_reading_record(state)
+        ledger = "\n".join(format_reading_ledger(record))
+        assert "document lu en entier (921 caractères)" in ledger
+        passage = format_reader_bounds_passage(record)
+        assert "Le document a été lu en entier." in passage
+        for surface in (ledger, passage):
+            assert "8000" not in surface, (
+                "the window is the requested size, not a read size — it does "
+                "not belong in the reader's bounds"
+            )
 
 
 # ============================================================================
@@ -291,8 +163,7 @@ class TestSpansShareOneConvention:
         """On main the basis line took the max START offset for its end
         (0.00–0.75 next to site lines saying 0.00–1.00)."""
         state = UnifiedAnalysisState("x" * 10_000)
-        # The passage renders when it has at least one reading line; the
-        # basis line rides under it.
+        # The ledger has at least one reading line; the basis line closes it.
         state.reading_window_status = {
             "fact_extraction": {"status": "selected", "offset": 0, "window": 3000}
         }
@@ -306,8 +177,8 @@ class TestSpansShareOneConvention:
             producer="llm_extract",
             offset=7500,
         )
-        passage = format_reader_bounds_passage(build_reading_record(state))
-        assert "0.00–1.00" in passage, (
+        ledger = "\n".join(format_reading_ledger(build_reading_record(state)))
+        assert "0.00–1.00" in ledger, (
             "the basis line must end where the last unit ENDS — the same "
             "convention the site lines use"
         )
@@ -354,9 +225,9 @@ class TestAnchorsBecomeNotes:
         assert once == "Prose avec ancre [1] dedans."
         assert twice == "Autre acte, même ancre [1] ici."
         section = notes_section(notes)
-        assert "### Notes du pipeline (ancres du run)" in section
+        assert "### Notes du pipeline (ancres de l'analyse)" in section
         assert (
-            "- [1] fait ancré dans l'état du run : `fallacy_per_argument.arg_7`"
+            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`"
             in section
         )
 
@@ -406,11 +277,12 @@ class TestAnchorsBecomeNotes:
             "raw anchors in the fiche body: the reader meets debug "
             "vocabulary on the reading surface"
         )
-        assert "### Notes du pipeline (ancres du run)" in out
+        assert "### Notes du pipeline (ancres de l'analyse)" in out
         assert (
-            "- [1] fait ancré dans l'état du run : `fallacy_per_argument.arg_7`" in out
+            "- [1] fait ancré dans l'état de l'analyse : `fallacy_per_argument.arg_7`"
+            in out
         )
-        assert "- [2] fait ancré dans l'état du run : `stakes.count`" in out
+        assert "- [2] fait ancré dans l'état de l'analyse : `stakes.count`" in out
         assert "ancre [1] dans le texte" in out
         assert "même ancre [1] encore" in out
         assert "autre ancre [2] ?" in out
@@ -466,7 +338,7 @@ class TestAnchorsBecomeNotes:
             },
         )
         assert "[artifact:" not in judged
-        assert "fait ancré dans l'état du run : `stakes.count`" in judged
+        assert "fait ancré dans l'état de l'analyse : `stakes.count`" in judged
 
         fiche = render_fiche(facts, state, None, "abc1234", "gpt-x", "run")
         section = fiche.split("## Le pipeline, en texte intégral\n\n", 1)[1]

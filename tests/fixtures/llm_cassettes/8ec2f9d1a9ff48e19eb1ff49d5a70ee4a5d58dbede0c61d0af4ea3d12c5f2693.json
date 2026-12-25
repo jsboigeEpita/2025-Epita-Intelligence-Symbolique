@@ -4,22 +4,24 @@
     {
       "role": "assistant",
       "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
       "function_calls": [
         {
-          "id": "toolu_01UGjxqLKTBhnhuaL4mYYNrx",
+          "id": "toolu_019DH8YPJJQ794HorciRiTtt",
           "name": "Exploration-confirm_fallacy",
-          "arguments": "{\"node_pk\": \"1360\", \"matches\": true, \"justification\": \"The unit imputes a moral defect (contempt for the common good) to everyone who favours a night closure, instead of answering their argument about rest at night. The claim is categorical (\\\"Les partisans ... m\\u00e9prisent\\\"), not modal or conditional, so the attribution of motive is the fallacy. The frame does not settle the matter: the preceding sentences set out the gardien's argument (night belongs to everyone's rest), and the unit ignores it. Its attack is on the opponents' character rather than on the argument. Move author: the unit is introduced by \\\"Il ajoute que\\\", a narrated speech of a participant in the debate, not the document's narrator, so the move is reported.\", \"move_author\": \"reported\", \"move_author_label\": \"l'un des partisans de la fontaine ouverte la nuit\", \"confidence\": \"medium\"}"
+          "arguments": "{\"node_pk\": \"1398\", \"matches\": true, \"justification\": \"The unit labels the opponents of night closure as people who \\\"m\\u00e9prisent le bien commun\\\" (who despise the common good). This is a categorical characterisation of the people's character and motives, not a rebuttal of their argument that the night belongs to everyone's rest. It attacks the proponents rather than engaging the claim, which is the core of an personal attack. The claim is categorical, not modal or conditional, so no modality needs to be stated. Stated author: the frame says \\\"Il ajoute\\\", after the guardian's reply, so the move appears to be the document's own speaker (likely the guardian) rather than a reported position; the extraction's 'reported' reading is not supported by the frame.\", \"move_author\": \"speaker\", \"register_test\": \"disproportionate\"}"
         }
       ],
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3okx7VHVerFAWjuGhTR",
-        "created": 1797351195,
+        "id": "msg_011CiLEt1N7iNNiPfRsPJdkE",
+        "created": 1798101132,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 5934,
           "prompt_tokens_details": null,
-          "completion_tokens": 1306,
+          "completion_tokens": 1352,
           "completion_tokens_details": null
         }
       }

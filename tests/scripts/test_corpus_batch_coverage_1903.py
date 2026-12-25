@@ -61,12 +61,14 @@ SYNTHETIC_DEFINITIONS = [
 ]
 
 
-def _load_runner():
+def _load_runner(kb_root: Path):
     spec = importlib.util.spec_from_file_location(
         "run_corpus_batch_under_test_1903", SCRIPT
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # #4111 — ``main()`` locks its knowledge base: never the checkout's own.
+    module.DEFAULT_KB = kb_root
     return module
 
 
@@ -75,7 +77,7 @@ def batch(monkeypatch, tmp_path, capsys, caplog):
     """Drive the full ``main()`` argv on synthetic definitions."""
     from argumentation_analysis.evaluation.opaque_id import opaque_id
 
-    runner = _load_runner()
+    runner = _load_runner(tmp_path / "kb")
 
     # Deterministic oids regardless of the machine env: pin an explicit
     # synthetic salt. The sources here are fabricated ("Synthetic ..."), so
@@ -169,7 +171,7 @@ class TestMaxDocsCoverage1919:
     def _run(monkeypatch, tmp_path, capsys, max_docs):
         from argumentation_analysis.evaluation.opaque_id import opaque_id
 
-        runner = _load_runner()
+        runner = _load_runner(tmp_path / "kb")
         definitions = [
             {
                 "source_name": "Synthetic Kept Source",
@@ -244,7 +246,7 @@ class TestBatchOutcomeAggregation1913:
         self, monkeypatch, tmp_path, caplog
     ):
         """The campaign continues, but its aggregate process status fails honestly."""
-        runner = _load_runner()
+        runner = _load_runner(tmp_path / "kb")
         definitions = [
             {
                 "source_name": "Synthetic Failed Source",

@@ -139,15 +139,15 @@ def test_a_line_without_total_or_with_the_right_one_keeps_todays_reading(tail):
 # --- what the reader and the auditor receive ------------------------------------
 
 
-def test_the_producer_states_the_true_total_beside_the_wrong_one():
+def test_the_wrong_total_is_rewritten_where_it_stands():
     narrative, motif = contract.apply_render_contract(
         "alpha. 2 mouvements non traités sur 9", _evidence(), {}
     )
-    assert narrative == (
-        "alpha. 2 mouvements non traités sur 9\n"
-        "(Compte du récit : 3 mouvements remis au rédacteur, 1 traité ici.)"
+    assert narrative == "alpha. 2 mouvements non traités sur 3"
+    assert motif == (
+        "Acte II : total du rédacteur : 9 pour 3 mouvements remis ; compte de "
+        "mouvements du rédacteur réécrit (#3560)"
     )
-    assert motif == "Acte II : total du rédacteur : 9 pour 3 mouvements remis (#3560)"
 
 
 def test_a_line_with_the_right_total_and_count_stays_byte_identical():
@@ -161,8 +161,8 @@ def test_a_line_with_the_right_total_and_count_stays_byte_identical():
 def test_the_readers_act_carries_the_line_through_the_real_builder():
     """End to end, on the issue's synthetic document: the writer treats one
     movement of three and states the State's line. The act the reader
-    receives carries the producer's true count, the auditor's motif carries
-    the stated total against the handed one — counts only."""
+    receives carries the true total in the writer's own sentence, the
+    auditor's motif the stated total against the handed one — counts only."""
     draft = (
         _TREAT_ONE
         + "\n\n(2 mouvements non traités sur 9 ; 1 constat de couverture non repris sur 1.)"
@@ -171,7 +171,8 @@ def test_the_readers_act_carries_the_line_through_the_real_builder():
     result = _run(build_act2_narrative(_state(), llm_callable=_llm(draft)))
 
     assert result.status == "woven"
-    assert "3 mouvements remis au rédacteur, 1 traité ici" in result.narrative
+    assert "2 mouvements non traités sur 3" in result.narrative
+    assert "sur 9" not in result.narrative
     motif = result.degraded["act2_render_contract"]
     assert "total du rédacteur : 9 pour 3 mouvements remis" in motif
     assert "mouvement absent" not in motif, "N is exact: no drop is missing"

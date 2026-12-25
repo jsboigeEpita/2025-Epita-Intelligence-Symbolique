@@ -1,0 +1,36 @@
+{
+  "key": "6fa78ade3af940c50c04fec936ac1c1b1bf6e48b8967c7367083858fe941e4e9",
+  "value": {
+    "id": "msg_011CiLFWChW5TRYkcJnZJDK8",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective. » → conclusion « Cela renforce l'argument en faveur de la vaccination généralisée. ». Verdict de structure : progression_logique. Une prémisse précise un mécanisme (immunité collective) et la conclusion en découle comme un argument supplémentaire en faveur de la vaccination.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101620,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 586,
+      "prompt_tokens": 441,
+      "total_tokens": 1027,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

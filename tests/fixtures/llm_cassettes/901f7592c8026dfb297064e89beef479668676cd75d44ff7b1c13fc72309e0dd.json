@@ -1,0 +1,36 @@
+{
+  "key": "901f7592c8026dfb297064e89beef479668676cd75d44ff7b1c13fc72309e0dd",
+  "value": {
+    "id": "msg_011CiLFfmQkwyX2PYUjfX9pY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : les minimisateurs de la crise climatique ont tort, car ils s'appuient sur des données sélectives pour défendre leur position. Digression localisée (une seule phrase) : « La transition énergétique est non seulement nécessaire mais aussi économiquement avantageuse à long terme. », qui s'écarte de la critique des minimisateurs. Le reste de l'argument reste centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101748,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 390,
+      "prompt_tokens": 465,
+      "total_tokens": 855,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

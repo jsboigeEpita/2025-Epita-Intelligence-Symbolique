@@ -1,0 +1,36 @@
+{
+  "key": "1428549c6e7fee30701a8c5f7d4112588fa7267e539ee20a1b872d3ce6aced30",
+  "value": {
+    "id": "msg_011CiLFa35AhX5UvwXKHQTRp",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_thesis\": true, \"thesis\": \"La peine capitale est justifiée.\", \"digressions\": \"Phrase « Cependant, il faut reconnaître que la peine de mort est irréversible, ce qui rend toute erreur fatale. » : concession qui affaiblit la thèse sans la soutenir, donc hors de sa logique d'appui. Également non argumentatif : la balise « [quote: ...] » et la répétition de la prémisse « certains criminels sont irrécupérables... » (redondance, pas une digression au sens strict).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101672,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 664,
+      "prompt_tokens": 463,
+      "total_tokens": 1127,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

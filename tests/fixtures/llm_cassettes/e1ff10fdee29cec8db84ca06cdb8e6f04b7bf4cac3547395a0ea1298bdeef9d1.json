@@ -1,0 +1,36 @@
+{
+  "key": "e1ff10fdee29cec8db84ca06cdb8e6f04b7bf4cac3547395a0ea1298bdeef9d1",
+  "value": {
+    "id": "msg_011CiLFCjRwXD2pxqZXC4VJy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Points distincts identifiés : (1) organiser un tournoi inter-villes avec buffet et prix pour 2000 euros, visant la visibilité du club et le recrutement de membres ; (2) investir les 2000 euros en matériel pédagogique (échiquiers, horloges), dont le texte est tronqué. Aucune reprise en substance n'est visible entre les deux points, qui portent sur des usages différents du même budget. Limite : le point 2 étant incomplet et le verdict 'redondance_sémantique' non étayé dans l'extrait, ce score ne couvre que le contenu observable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101383,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 642,
+      "prompt_tokens": 444,
+      "total_tokens": 1086,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

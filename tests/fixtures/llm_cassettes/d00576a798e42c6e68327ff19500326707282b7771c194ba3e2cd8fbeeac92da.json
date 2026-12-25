@@ -1,0 +1,36 @@
+{
+  "key": "d00576a798e42c6e68327ff19500326707282b7771c194ba3e2cd8fbeeac92da",
+  "value": {
+    "id": "msg_011CiLENvkjqQjeDReBP4xvd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation cible directement les deux éléments de la position adverse (l'argument « dans l'ordre des choses » qualifié de sophisme naturaliste, et l'affirmation d'effondrement en cinq ans qualifiée d'appel à la peur), sans les déformer, même si la critique du sophisme naturaliste et l'étiquette d'appel à la peur ne réfutent pas la vérité de la prémisse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100735,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 651,
+      "prompt_tokens": 726,
+      "total_tokens": 1377,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

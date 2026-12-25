@@ -8,8 +8,8 @@ same syntagme, two numbers, no bridge. corpus_A carries the same form
 Code-side measurement (population, phase, state key per number):
 
 * Acte I inventory — ``len(state.identified_arguments)``, rendered in the
-  act1 conducted prompt (« Inventaire argumentatif : N argument(s)
-  extrait(s) »), populated by the fact_extraction writer
+  act1 conducted prompt until #4121 (« Inventaire argumentatif : N
+  argument(s) extrait(s) »), populated by the fact_extraction writer
   (``_write_fact_extraction_to_state`` → ``state.add_argument``).
 * Acte II Dung volume — ``len(dung_frameworks[fw]["arguments"])`` on the
   primary native ``verification_*`` entry, fed by

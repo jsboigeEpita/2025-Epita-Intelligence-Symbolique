@@ -340,6 +340,26 @@ class TestTheDungRefCitesAPrintedAnnex:
         assert "demote_uncitable_dung_refs" in src
         assert "citable_appendix_refs(appendix_state)" in src
 
+    @staticmethod
+    def _sourced_state(semantics):
+        from types import SimpleNamespace
+
+        return SimpleNamespace(
+            raw_text="An attacking passage. A challenged passage.",
+            argument_provenance={
+                "arg_1": {"source_quote": "An attacking passage."},
+                "arg_2": {"source_quote": "A challenged passage."},
+            },
+            dung_frameworks={
+                "fw": {
+                    "name": f"verification_{semantics}",
+                    "arguments": ["arg_1", "arg_2"],
+                    "attacks": [["arg_1", "arg_2"]],
+                    "extensions": {"all_members": ["arg_1"]},
+                }
+            },
+        )
+
     def test_act3_names_the_semantics_divergence_with_act2(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             _collect_weak_points,
@@ -354,9 +374,11 @@ class TestTheDungRefCitesAPrintedAnnex:
             None,
             citable_refs={"Annexe Dung[multi]"},
             primary_semantics="preferred",
+            state=self._sourced_state("multi"),
         )
         assert len(points) == 1
-        assert points[0].detail.startswith("Annexe Dung[multi] — ")
+        assert "Annexe Dung[multi]" in points[0].detail
+        assert "An attacking passage." in points[0].detail
         assert (
             "le verdict principal (Acte II) est énoncé sous la sémantique "
             "preferred" in points[0].detail
@@ -365,9 +387,6 @@ class TestTheDungRefCitesAPrintedAnnex:
     def test_act3_adds_no_note_when_the_semantics_agree(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
             _collect_weak_points,
-        )
-        from argumentation_analysis.reporting.restitution.dung_reader import (
-            REJECTED_MEANS,
         )
 
         points = _collect_weak_points(
@@ -379,10 +398,11 @@ class TestTheDungRefCitesAPrintedAnnex:
             None,
             citable_refs={"Annexe Dung[preferred]"},
             primary_semantics="preferred",
+            state=self._sourced_state("preferred"),
         )
-        # Same semantics, citable ref: the line is exactly the pre-cycle-2
-        # one — the note is earned by a divergence, never unconditional.
-        assert points[0].detail == f"Annexe Dung[preferred] — {REJECTED_MEANS}"
+        assert "Annexe Dung[preferred]" in points[0].detail
+        assert "An attacking passage." in points[0].detail
+        assert "verdict principal" not in points[0].detail
 
     def test_act3_states_the_result_in_place_when_the_ref_is_uncitable(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
@@ -390,70 +410,14 @@ class TestTheDungRefCitesAPrintedAnnex:
         )
 
         points = _collect_weak_points(
-            {}, {"arg_2": "multi"}, 0, 0, None, None, citable_refs=set()
+            {},
+            {"arg_2": "multi"},
+            0,
+            0,
+            None,
+            None,
+            citable_refs=set(),
+            state=self._sourced_state("multi"),
         )
-        assert "conséquence énoncée en place" in points[0].detail
+        assert "An attacking passage." in points[0].detail
         assert "Annexe Dung[" not in points[0].detail
-
-
-# ---------------------------------------------------------------------------
-# Item (d) — the coverage section prints once
-# ---------------------------------------------------------------------------
-
-_H = "**Couverture de l'analyse (chiffres du pipeline)**"
-
-
-class TestTheCoverageBlockPrintsOnce:
-    def test_copies_in_later_acts_are_stripped(self):
-        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-            dedupe_coverage_passage_across_acts,
-        )
-
-        a1 = f"prose un.\n\n{_H}\nde 6 à 10 arguments."
-        a2 = f"prose deux.\n\n{_H}\ncopie tronquée"
-        a3 = f"prose trois.\n\n{_H}\nautre copie"
-        out1, out2, out3 = dedupe_coverage_passage_across_acts(a1, a2, a3)
-        assert _H in out1 and "de 6 à 10 arguments." in out1
-        assert _H not in out2 and "prose deux." in out2
-        assert _H not in out3 and "prose trois." in out3
-
-    def test_without_act1_the_first_block_across_ii_iii_stays(self):
-        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-            dedupe_coverage_passage_across_acts,
-        )
-
-        a2 = f"prose deux.\n\n{_H}\npremière.\n\n{_H}\nseconde."
-        a3 = f"prose trois.\n\n{_H}\ncopie"
-        out1, out2, out3 = dedupe_coverage_passage_across_acts("", a2, a3)
-        assert out1 == ""
-        assert out2.count(_H) == 1 and "première." in out2
-        assert _H not in out3
-
-    def test_the_assembly_prints_the_section_once_in_the_full_text(self):
-        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-            COVERAGE_HEADING,
-        )
-        from argumentation_analysis.reporting.restitution.pipeline_adapter import (
-            build_restitution_acts,
-        )
-
-        state = SimpleNamespace(
-            act1_framing=f"récit.\n\n{_H}\nde 6 à 15 arguments.",
-            act2_narrative=f"récit.\n\n{_H}\ncopie de l'acte deux",
-            act3_conclusion=f"récit.\n\n{_H}\ncopie de l'acte trois",
-        )
-        acts = build_restitution_acts(state)
-        joined = "\n".join(
-            [acts.act1_framing, acts.act2_narrative, acts.act3_conclusion]
-        )
-        assert joined.count(COVERAGE_HEADING) == 1
-        assert COVERAGE_HEADING in acts.act1_framing
-
-    def test_a_text_without_the_section_is_untouched(self):
-        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
-            dedupe_coverage_passage_across_acts,
-        )
-
-        a2 = "prose deux, sans section."
-        out1, out2, out3 = dedupe_coverage_passage_across_acts("", a2, "")
-        assert (out1, out2, out3) == ("", a2, "")

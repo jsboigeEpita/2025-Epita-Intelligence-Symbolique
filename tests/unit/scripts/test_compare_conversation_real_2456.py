@@ -220,6 +220,130 @@ async def test_a_failed_informal_analysis_is_no_step_and_no_count(
     )
 
 
+@pytest.mark.parametrize(
+    "failure, category",
+    [(RuntimeError, "agent_exception"), (asyncio.TimeoutError, "timeout")],
+)
+async def test_invocation_failure_is_classified_without_exception_body(
+    fake_kernel, monkeypatch, failure, category
+):
+    from argumentation_analysis.orchestration.conversation_orchestrator import (
+        ConversationOrchestrator,
+    )
+
+    import socket
+
+    attempts = []
+
+    def no_network(*args, **kwargs):
+        attempts.append(True)
+        raise AssertionError("network forbidden")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket.socket, "connect_ex", no_network)
+    original = ConversationOrchestrator._invoke_real_agent
+
+    async def invoke(self, agent_key, agent, text):
+        if agent_key == "informal":
+            raise failure("private exception content")
+        return await original(self, agent_key, agent, text)
+
+    monkeypatch.setattr(ConversationOrchestrator, "_invoke_real_agent", invoke)
+    result = await harness.run_conversation_real_mode(
+        TEXT, "corpus_A", kernel_factory=fake_kernel()
+    )
+    assert result.success is False
+    assert result.terminates is True
+    assert (result.phases_completed, result.phases_total) == (1, 2)
+    assert result.extra_metrics["steps_completed"] == ["fol_logic"]
+    if category == "timeout":
+        assert result.error == "informal: timeout"
+    else:
+        assert result.error.startswith("informal: agent_exception: RuntimeError at ")
+        assert "test_compare_conversation_real_2456.py:" in result.error
+    assert "private exception content" not in json.dumps(result.to_dict())
+    assert not attempts
+
+
+@pytest.mark.parametrize("stage", ["adapt", "state_update"])
+async def test_processing_failure_is_safe_and_not_counted(
+    fake_kernel, monkeypatch, capsys, caplog, stage
+):
+    from argumentation_analysis.orchestration.conversation_orchestrator import (
+        ConversationOrchestrator,
+    )
+
+    marker = "synthetic-private-exception-marker"
+    reports = []
+    original_report = ConversationOrchestrator.generate_report
+
+    def capture_report(self):
+        report = original_report(self)
+        reports.append(report)
+        return report
+
+    monkeypatch.setattr(ConversationOrchestrator, "generate_report", capture_report)
+    if stage == "adapt":
+        original = ConversationOrchestrator._adapt_real_result
+
+        def fail_adapt(self, key, result):
+            if key == "informal":
+                raise ValueError(marker)
+            return original(self, key, result)
+
+        monkeypatch.setattr(ConversationOrchestrator, "_adapt_real_result", fail_adapt)
+    else:
+        original_update = AnalysisState.update_from_informal
+
+        def fail_after_update(self, result):
+            original_update(self, result)
+            raise ValueError(marker)
+
+        monkeypatch.setattr(AnalysisState, "update_from_informal", fail_after_update)
+    result = await harness.run_conversation_real_mode(
+        TEXT, "corpus_A", kernel_factory=fake_kernel()
+    )
+    assert result.error.startswith("informal: result_processing_error: ValueError at ")
+    assert "test_compare_conversation_real_2456.py:" in result.error
+    assert result.success is False
+    assert result.extra_metrics["steps_completed"] == ["fol_logic"]
+    assert result.phases_completed == 1
+    assert result.fallacy_count is None
+    assert reports and marker not in reports[0]
+    assert marker not in json.dumps(result.to_dict())
+    assert marker not in capsys.readouterr().out
+    assert marker not in caplog.text
+
+
+@pytest.mark.parametrize("stage", ["invocation", "processing"])
+async def test_exception_message_mutation_is_detected(fake_kernel, monkeypatch, stage):
+    import argumentation_analysis.orchestration.conversation_orchestrator as home
+
+    marker = "synthetic-private-exception-marker"
+
+    async def fail_invoke(self, key, agent, text):
+        raise ValueError(marker)
+
+    def fail_adapt(self, key, result):
+        raise ValueError(marker)
+
+    if stage == "invocation":
+        monkeypatch.setattr(
+            home.ConversationOrchestrator, "_invoke_real_agent", fail_invoke
+        )
+    else:
+        monkeypatch.setattr(
+            home.ConversationOrchestrator, "_adapt_real_result", fail_adapt
+        )
+    # Mutation control: the privacy assertion must reject the exception message.
+    monkeypatch.setattr(home, "_exception_diagnostic", lambda category, exc: str(exc))
+    result = await harness.run_conversation_real_mode(
+        TEXT, "corpus_A", kernel_factory=fake_kernel()
+    )
+    with pytest.raises(AssertionError):
+        assert marker not in json.dumps(result.to_dict())
+
+
 async def test_a_budget_breach_keeps_the_steps_that_finished(fake_kernel):
     result = await harness.run_conversation_real_mode(
         TEXT,

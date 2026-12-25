@@ -1,0 +1,36 @@
+{
+  "key": "b1fc97932b3b6c1b5222a612be0394661a9a27b94a4cd260873ea220c045a8af",
+  "value": {
+    "id": "msg_011CiLEQpP4csYe3buoVgqif",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"La position adverse identifiée est l'attribution par le gouvernement à l'opposition de la volonté de supprimer les retraites, que l'auteur qualifie lui-même d'homme de paille. Le verdict d'engagement_réel ne suffit pas : la réfutation porte sur une position déformée et non sur la thèse réellement défendue par l'adversaire, ce qui correspond au critère d'homme de paille (score 0.0).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100760,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 752,
+      "prompt_tokens": 417,
+      "total_tokens": 1169,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

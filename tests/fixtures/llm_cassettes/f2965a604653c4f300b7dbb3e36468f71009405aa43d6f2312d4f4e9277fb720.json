@@ -1,0 +1,36 @@
+{
+  "key": "f2965a604653c4f300b7dbb3e36468f71009405aa43d6f2312d4f4e9277fb720",
+  "value": {
+    "id": "msg_011CiLFfyGe3a2JJdCqKav2U",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"Le climat a toujours changé (objection des sceptiques selon laquelle le réchauffement actuel ne se distingue pas des variations climatiques passées)\", \"main_thesis\": \"Le réchauffement actuel est d'une vitesse sans précédent et résulte des activités humaines, comme le confirment les mesures de température et les modèles prédictifs.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101751,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 282,
+      "prompt_tokens": 530,
+      "total_tokens": 812,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

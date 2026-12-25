@@ -1,0 +1,36 @@
+{
+  "key": "cb8282b7ec8b815990607866a94e97a1582a87b8821deeb92290ccb852fb5803",
+  "value": {
+    "id": "msg_011CiLFgxq8PQqEY5x5gysET",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Position adverse attribuée (non défendue par l'auteur) : ceux qui minimisent la crise climatique soutiennent qu'elle est exagérée ou moins grave qu'on ne le dit.\\n2. Les modèles prédictifs sont unanimes sur l'impact des activités humaines.\\n3. Ceux qui minimisent la crise climatique utilisent souvent des données sélectives pour soutenir leur position.\\n4. La transition énergétique est nécessaire.\\n5. La transition énergétique est économiquement avantageuse à long terme.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101766,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 711,
+      "prompt_tokens": 407,
+      "total_tokens": 1118,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

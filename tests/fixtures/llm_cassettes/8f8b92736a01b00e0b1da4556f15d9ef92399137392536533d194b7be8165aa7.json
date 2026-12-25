@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "```json\n{\n  \"start_marker\": \"La déclaration cruciale sur l'économie verte\",\n  \"end_marker\": \"enfouie ici.\",\n  \"template_start\": null,\n  \"explanation\": \"Analyse du texte source : le document est presque entièrement constitué d'un bloc Lorem ipsum répété une centaine de fois, sans structure ni titres. Le seul passage informatif est la phrase « La déclaration cruciale sur l'économie verte est enfouie ici. », placée au milieu de ce bloc, juste avant une nouvelle occurrence du Lorem ipsum. Les marqueurs « Lorem ipsum » et les fragments de phrases répétés (« Sed non risus », « dignissim sit amet », etc.) apparaissent des centaines de fois et ne peuvent donc pas servir de bornes, car ils ne sont pas uniques.\\n\\nChoix des bornes : `start_marker` = « La déclaration cruciale sur l'économie verte » est une chaîne unique dans le texte et correspond au sujet recherché. `end_marker` = « enfouie ici. » est également unique et marque la fin naturelle de la phrase. L'extrait obtenu est donc « La déclaration cruciale sur l'économie verte est enfouie ici. ».\\n\\nPoints d'attention : (1) la dénomination demandée, « Le point sur l'économie verte », n'apparaît pas telle quelle dans la source ; le passage retenu est le plus proche sémantiquement, il faut donc valider ce choix. (2) Dans la source, « ici. » est directement suivi de « Lorem ipsum » sans espace ; si la borne de fin devait inclure cette limite, il faudrait en tenir compte. (3) Comme l'extrait ne contient qu'une phrase, il est très court ; si un contexte plus large est nécessaire, le début pourrait être élargi à « dolor. La déclaration cruciale sur l'économie verte » pour inclure la fin de la phrase précédente, bien que cela n'apporte pas d'information utile.\"\n}\n```",
+      "content": "```json\n{\n  \"start_marker\": \"La déclaration cruciale sur l'économie verte\",\n  \"end_marker\": \"est enfouie ici.\",\n  \"template_start\": null,\n  \"explanation\": \"Analyse du texte source : le document est presque entièrement composé de texte de substitution (« Lorem ipsum ») répété à l'identique, sans titres, sections ni repères structurels. Le seul contenu pertinent pour la dénomination « Le point sur l'économie verte » est la phrase « La déclaration cruciale sur l'économie verte est enfouie ici. », placée au milieu de la répétition. Elle est unique dans le texte, ce qui en fait le seul point d'ancrage fiable. Choix des bornes : `start_marker` commence à « La déclaration cruciale sur l'économie verte », seule formulation qui identifie le sujet ; `end_marker` est « est enfouie ici. », qui termine la phrase pertinente. Ces deux chaînes existent exactement une fois dans le texte source. Je n'ai pas retenu « ici. » ou « dolor. » comme fin : ces fragments sont trop courts ou ne sont pas uniques. Limite : l'extrait délimité ne contient qu'une seule phrase, sans contexte autour, car le reste du texte ne fournit aucune information sur l'économie verte. Si l'extrait doit être plus étendu, il faudrait un texte source réel. `template_start` est laissé à null car aucun en-tête ou préfixe structurel n'est nécessaire.\"\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pDh9pwRXC53SavTsmF",
-        "created": 1797351559,
+        "id": "msg_011CiLFM39XGoLSvQdTanHRW",
+        "created": 1798101499,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 15537,
           "prompt_tokens_details": null,
-          "completion_tokens": 1421,
+          "completion_tokens": 1286,
           "completion_tokens_details": null
         }
       }

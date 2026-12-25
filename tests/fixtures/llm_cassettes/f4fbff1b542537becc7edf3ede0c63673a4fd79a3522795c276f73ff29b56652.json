@@ -1,0 +1,36 @@
+{
+  "key": "f4fbff1b542537becc7edf3ede0c63673a4fd79a3522795c276f73ff29b56652",
+  "value": {
+    "id": "msg_011CiLFgGXDYmdeDXrGTwM1T",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : « Le climat a toujours changé, donc le changement climatique actuel ne relèverait pas d'une cause nouvelle ou exceptionnelle. » Verdict d'engagement : engagement_réel, la réfutation s'attaque à cette thèse adverse et non à une version simplifiée ou fictive de celle-ci.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101755,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 354,
+      "prompt_tokens": 420,
+      "total_tokens": 774,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

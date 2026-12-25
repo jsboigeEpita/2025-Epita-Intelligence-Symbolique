@@ -1,14 +1,14 @@
 {
   "key": "a809a79301376026e65db3c81688ace5f8f80e89b023b5c1ce38ad303d0256df",
   "value": {
-    "id": "msg_011Ci3oeGgzjwYEAKroYnqtw",
+    "id": "msg_011CiLEZmHXnatnqk7aUgfxE",
     "choices": [
       {
         "finish_reason": "stop",
         "index": 0,
         "logprobs": null,
         "message": {
-          "content": "{\"formulas\": [\"AssertsIncontestableSuccess(thePresident, economicPolicy)\"], \"predicates\": {\"AssertsIncontestableSuccess\": [\"Person\", \"Policy\"]}, \"sorts\": {\"Person\": [\"thePresident\"], \"Policy\": [\"economicPolicy\"]}, \"constants\": {\"thePresident\": \"le president (the president, unnamed in the sentence)\", \"economicPolicy\": \"la politique economique (the economic policy)\"}, \"confidence\": 0.8}",
+          "content": "{\"formulas\": [\"Asserts(president, economicPolicy, incontestableSuccess)\"], \"predicates\": {\"Asserts\": [\"Person\", \"Policy\", \"Property\"]}, \"sorts\": {\"Person\": [\"president\"], \"Policy\": [\"economicPolicy\"], \"Property\": [\"incontestableSuccess\"]}, \"constants\": {\"president\": \"le president (the president, unnamed in the sentence)\", \"economicPolicy\": \"la politique economique (the economic policy)\", \"incontestableSuccess\": \"le fait d'etre un succes incontestable (the property of being an indisputable success)\"}, \"confidence\": 0.6}",
           "refusal": null,
           "role": "assistant",
           "annotations": null,
@@ -18,7 +18,7 @@
         }
       }
     ],
-    "created": 1797351102,
+    "created": 1798100883,
     "model": "claude-haiku-5-5",
     "object": "chat.completion",
     "metadata": null,
@@ -26,9 +26,9 @@
     "service_tier": null,
     "system_fingerprint": null,
     "usage": {
-      "completion_tokens": 740,
+      "completion_tokens": 896,
       "prompt_tokens": 470,
-      "total_tokens": 1210,
+      "total_tokens": 1366,
       "completion_tokens_details": null,
       "prompt_tokens_details": null
     }

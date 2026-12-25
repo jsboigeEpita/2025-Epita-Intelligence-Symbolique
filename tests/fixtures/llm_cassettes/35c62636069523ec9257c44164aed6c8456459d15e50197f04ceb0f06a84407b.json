@@ -1,0 +1,23 @@
+{
+  "key": "35c62636069523ec9257c44164aed6c8456459d15e50197f04ceb0f06a84407b",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "Hmm, voyons voir... un manoir, un meurtre, et aucun indice encore. Parfait, c'est le moment idéal pour poser les bases.\n\nPour formaliser l'affaire, j'ai besoin de quatre listes :\n\n1. **Suspects** : qui était présent au manoir ?\n2. **Armes** : quelles armes possibles ?\n3. **Lieux** : quelles pièces du manoir entrent en jeu ?\n4. **Témoignages et faits** : qui a dit quoi, qui a vu quoi, et ce qui est établi (cadavre, horaires, objets trouvés).\n\nJe convertirai ensuite chaque élément en propositions du type `ColonelMoutardeEtaitAuSalon` ou `RevolverEstLArme`, puis je vérifierai la cohérence avec les outils avant de déduire quoi que ce soit.\n\nHolmes, quels sont les premiers éléments du dossier ?",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiLFKZdXjEqgozUao94pP",
+        "created": 1798101475,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 1833,
+          "prompt_tokens_details": null,
+          "completion_tokens": 448,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

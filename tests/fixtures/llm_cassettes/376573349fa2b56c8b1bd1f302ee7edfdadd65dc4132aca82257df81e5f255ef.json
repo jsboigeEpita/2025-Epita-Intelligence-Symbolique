@@ -1,0 +1,36 @@
+{
+  "key": "376573349fa2b56c8b1bd1f302ee7edfdadd65dc4132aca82257df81e5f255ef",
+  "value": {
+    "id": "msg_011CiLFVTM2tm2RPxeciUKyY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"L'éradication de la variole et la réduction de la polio démontrent l'efficacité majeure de la vaccination pour la santé publique, ce qui soutient raisonnablement la conclusion, même si le passage de « efficace » à « indispensable » reste un renforcement modal non couvert explicitement par les prémisses.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101609,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 406,
+      "prompt_tokens": 599,
+      "total_tokens": 1005,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

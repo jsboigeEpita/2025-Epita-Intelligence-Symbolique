@@ -2,9 +2,8 @@
 
 Before this, the gate saw the Dung axis only through a rejection: a native
 framework that ran and rejected nothing counted as an absent axis, so a TRUE
-sentence about the frameworks that DID run was retracted as unestablished
-(« Affirmation retirée »), and the note claimed a dimension the state
-contradicts.
+sentence about the frameworks that DID run was retracted as unestablished,
+and the note said so of a dimension the state contradicts.
 
 The witness is synthetic (invented neutral text, opaque ids) — no corpus, no
 network, no LLM: the writer is an injectable async stub and the state is a
@@ -17,8 +16,11 @@ Three cases, one per answer of the gate:
 - the same framework, and a sentence ATTRIBUTING A REJECTION to Dung: the
   sentence is removed (red on ``main``, green on the branch — the presence of
   the axis does not license a rejection the decoder does not report);
-- no framework at all: the sentence is removed, with the note (green on both —
-  the gate keeps its teeth).
+- no framework at all: the sentence is removed (green on both — the gate keeps
+  its teeth).
+
+#4115 — the act says nothing of a withdrawn sentence any more: the removal and
+its reason are read in ``degraded["act3_claim_blocked"]``.
 """
 
 from __future__ import annotations
@@ -124,8 +126,7 @@ _NARRATIVE = (
 )
 
 # The same shape, with the rejection claim instead of the conducted-framework
-# claim. The rest of the conclusion survives, so the removal is a partial one
-# and the note is the « Affirmation retirée » one.
+# claim. The rest of the conclusion survives, so the removal is a partial one.
 _NARRATIVE_REJECTION = (
     "### Ce que le discours dit\n\n"
     "Le locuteur A avance sa thèse avec des exemples concrets. "
@@ -142,27 +143,32 @@ class TestDungAxisPresence:
         """RED on main: the sentence was retracted as unestablished."""
         result = _run(_state(_FRAMEWORK_NO_REJECTION), _NARRATIVE)
         assert _DUNG_SENTENCE in result.narrative
-        assert "Affirmation retirée" not in result.narrative
         assert "act3_claim_blocked" not in result.degraded
 
     def test_rejection_claim_is_removed_although_the_framework_ran(self) -> None:
         """The axis' presence does not license a rejection nobody reports."""
         result = _run(_state(_FRAMEWORK_NO_REJECTION), _NARRATIVE_REJECTION)
         assert _DUNG_REJECTION_SENTENCE not in result.narrative
-        assert "Affirmation retirée" in result.narrative
+        assert "act3_claim_blocked" in result.degraded
 
-    def test_the_note_never_says_the_axis_produced_nothing(self) -> None:
-        """#3587 ask 4: the axis IS in the state — the note must not deny it."""
+    def test_the_record_never_says_the_axis_produced_nothing(self) -> None:
+        """#3587 ask 4: the axis IS in the state — the record must not deny it."""
         result = _run(_state(_FRAMEWORK_NO_REJECTION), _NARRATIVE_REJECTION)
-        assert "Affirmation retirée" in result.narrative
+        motif = result.degraded["act3_claim_blocked"]
+        assert "cadre conduit, rejet non établi par l'état" in motif
+
+    def test_an_emptied_conclusion_does_not_deny_the_axis_either(self) -> None:
+        """Nothing left: the act says so, and names what is missing."""
+        result = _run(_state(_FRAMEWORK_NO_REJECTION), _DUNG_REJECTION_SENTENCE)
+        assert "Il ne reste aucune conclusion" in result.narrative
+        assert "un rejet que l'état ne contient pas" in result.narrative
         assert "n'a pas pu établir" not in result.narrative
-        assert "sans résultat dans l'état" not in result.narrative
 
     def test_honest_absence_statement_is_not_blocked(self) -> None:
         """Naming the axis to say it rejected nothing is what #1609 asks for."""
         result = _run(_state(_FRAMEWORK_NO_REJECTION), _DUNG_ABSENCE_SENTENCE)
         assert _DUNG_ABSENCE_SENTENCE in result.narrative
-        assert "Affirmation retirée" not in result.narrative
+        assert "act3_claim_blocked" not in result.degraded
 
 
 class TestDungAxisAbsence:
@@ -171,19 +177,20 @@ class TestDungAxisAbsence:
     def test_without_any_framework_the_dung_sentence_is_removed(self) -> None:
         result = _run(_state({}), _NARRATIVE)
         assert _DUNG_SENTENCE not in result.narrative
-        assert "Affirmation retirée" in result.narrative
-        assert "l'argumentation abstraite (Dung)" in result.narrative
+        motif = result.degraded["act3_claim_blocked"]
+        assert "l'argumentation abstraite (Dung)" in motif
+        assert "cadre conduit" not in motif
 
     def test_a_framework_without_computed_extension_is_not_a_result(self) -> None:
         """The issue's « Not »: a declared framework is not a computed one."""
         result = _run(_state(_FRAMEWORK_NO_EXTENSION), _NARRATIVE)
         assert _DUNG_SENTENCE not in result.narrative
-        assert "Affirmation retirée" in result.narrative
+        assert "act3_claim_blocked" in result.degraded
 
     def test_rejection_claim_is_removed_without_any_framework(self) -> None:
         result = _run(_state({}), _NARRATIVE_REJECTION)
         assert _DUNG_REJECTION_SENTENCE not in result.narrative
-        assert "Affirmation retirée" in result.narrative
+        assert "act3_claim_blocked" in result.degraded
 
 
 class TestOtherAxesUntouched:
@@ -199,7 +206,7 @@ class TestOtherAxesUntouched:
         )
         result = _run(_state(_FRAMEWORK_NO_REJECTION), conclusion)
         assert "La logique propositionnelle confirme" not in result.narrative
-        assert "Affirmation retirée" in result.narrative
+        assert "act3_claim_blocked" in result.degraded
 
     def test_the_rest_of_the_conclusion_survives(self) -> None:
         result = _run(_state(_FRAMEWORK_NO_REJECTION), _NARRATIVE)

@@ -1,0 +1,36 @@
+{
+  "key": "b8ffe7cc1f31afecb604150dd24d844f1c7fcbadc66ee1c32e2806a78fd0701f",
+  "value": {
+    "id": "msg_011CiLENfuH9N8Vwh29TcjML",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Thèse : le gouvernement ne justifie pas valablement l'allongement de la durée de travail, son argument reposant sur un sophisme naturaliste (« travailler plus lo[ngtemps] »). Digression localisée : une phrase sur le ministre des finances (déficit de 2,3 % du PIB d'ici 2030 fondé sur une croissance optimiste de 1,8 % par an) introduit le sujet distinct de la fiabilité des projections budgétaires. Cette digression reste ponctuelle et n'empêche pas l'ensemble de l'argumentation de rester centré sur la thèse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100730,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 515,
+      "prompt_tokens": 488,
+      "total_tokens": 1003,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

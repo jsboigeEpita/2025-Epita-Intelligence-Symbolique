@@ -292,6 +292,40 @@ def build_speaker_record(state: Any) -> SpeakerRecord:
     )
 
 
+#: #3747 — the words a label uses for the text's own voice without naming
+#: anybody (« l'auteur », "the speaker"), and the small words around them.
+_OWN_VOICE_WORDS = frozenset(
+    {"auteur", "locuteur", "orateur", "narrateur", "texte", "discours"}
+    | {"author", "speaker", "orator", "narrator", "text", "speech", "document"}
+)
+_OWN_VOICE_LINKS = frozenset({"l", "le", "la", "ce", "d", "du", "de", "the", "of"})
+
+
+def designates_the_speaker(label: str, state: Any) -> bool:
+    """#3747 — does ``label`` designate the analysed text's own speaker?
+
+    Two ways to do it: the text's own voice said without a name (« l'auteur
+    du texte »), or a name whose words are all in the speaker's
+    (:func:`build_speaker_record`, and the extractor's fuller designation of
+    that same person). One direction only, unlike :func:`_same_speaker`: « les
+    partisans de X » holds the speaker's name and designates somebody else.
+    A character is not the speaker of a play whose author is recorded: only
+    the record's own voice is read, never ``other_voices``.
+    """
+    words = _name_tokens(label)
+    if words & _OWN_VOICE_WORDS and words <= _OWN_VOICE_WORDS | _OWN_VOICE_LINKS:
+        return True
+    speaker = build_speaker_record(state).value
+    if not words or not speaker:
+        return False
+    names = [speaker] + [
+        voice.value
+        for voice in _speaker_readings(getattr(state, "stakes_and_stakeholders", None))
+        if _same_speaker(voice.value, speaker)
+    ]
+    return any(words <= _name_tokens(name) for name in names)
+
+
 def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
     """The producers' other names, said with their provenance class (#3311:
     the writer reads the class, never the dotted path), one clause per
@@ -318,7 +352,7 @@ def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
     return " ; ".join(clauses)
 
 
-def format_speaker_line(record: SpeakerRecord) -> str:
+def format_speaker_line(record: SpeakerRecord, document_quote: str = "") -> str:
     """The ONE line every act renders — same value, same tag, by construction.
 
     #3572 — when the producers disagree, the line says so and carries each
@@ -330,7 +364,9 @@ def format_speaker_line(record: SpeakerRecord) -> str:
             "Locuteur : (non documenté — ni en métadonnée, ni inféré du "
             "texte par l'extracteur d'enjeux)"
         )
-    if record.provenance == PROVENANCE_METADATA:
+    if document_quote:
+        head = f"Locuteur : {record.value} (nommé par le document lui-même : « {document_quote} »)"
+    elif record.provenance == PROVENANCE_METADATA:
         # #3311 — the writer reads the provenance CLASS (enregistrée vs
         # inférée), never the internal dotted path that carried it;
         # ``source_key`` stays on the record for tests and debugging.
@@ -351,7 +387,7 @@ def format_speaker_line(record: SpeakerRecord) -> str:
     return f"{head} ; {_TWO_NAMES} — {others}"
 
 
-def speaker_naming_rule(record: SpeakerRecord) -> str:
+def speaker_naming_rule(record: SpeakerRecord, document_quote: str = "") -> str:
     """The naming contract, for the record an act quotes (#3572).
 
     Three records, three contracts — each a subtraction before an addition:
@@ -367,5 +403,12 @@ def speaker_naming_rule(record: SpeakerRecord) -> str:
     if not record.value:
         return SPEAKER_NAMING_RULE
     if record.other_voices:
-        return _RULE_CONFLICT
-    return _RULE_NAMED
+        rule = _RULE_CONFLICT
+    else:
+        rule = _RULE_NAMED
+    if document_quote:
+        rule += (
+            "\n  « nommé par le document lui-même » → nomme-le comme un fait "
+            "du document, sans réserve."
+        )
+    return rule

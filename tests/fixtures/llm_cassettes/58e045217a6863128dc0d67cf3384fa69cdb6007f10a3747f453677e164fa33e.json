@@ -1,0 +1,36 @@
+{
+  "key": "58e045217a6863128dc0d67cf3384fa69cdb6007f10a3747f453677e164fa33e",
+  "value": {
+    "id": "msg_011CiLFcHpzVAZmgd9AeUTa7",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Structure : les points distincts identifiés à l'étape 1 sont chacun porteurs d'une idée nouvelle. Point 1 : le risque d'erreur judiciaire, objection des opposants, est réduit par les progrès de l'ADN ; la reprise dans la citation et dans la phrase correspondante est comptée une seule fois, donc aucune redondance n'est retenue. Point 2 : la peine sert de dissuasion (texte tronqué, idée distincte du point 1). Verdict de l'étape 2 : points_distincts. Aucune reprise en substance relevée sur les points fournis. L'évaluation reste partielle, car seuls deux points sont visibles et le second est tronqué.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101702,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 525,
+      "prompt_tokens": 436,
+      "total_tokens": 961,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

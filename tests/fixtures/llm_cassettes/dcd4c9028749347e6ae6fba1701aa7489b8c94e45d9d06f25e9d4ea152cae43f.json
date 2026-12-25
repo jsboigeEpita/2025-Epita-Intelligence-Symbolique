@@ -1,0 +1,36 @@
+{
+  "key": "dcd4c9028749347e6ae6fba1701aa7489b8c94e45d9d06f25e9d4ea152cae43f",
+  "value": {
+    "id": "msg_011CiLEPwBp1CeLCh7KUoUGy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"distinct_points\": \"1. Le gouvernement use d'un argument d'autorité qui ne tient pas compte des différences structurelles entre les systèmes (de retraite).\\n2. L'affirmation que le système s'effondrera dans cinq ans sans action immédiate est un appel à la peur.\\n3. Selon les syndicats, le gouvernement commet un sophisme naturaliste en présentant le travail plus long comme « dans l'ordre des choses ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100749,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 768,
+      "prompt_tokens": 459,
+      "total_tokens": 1227,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

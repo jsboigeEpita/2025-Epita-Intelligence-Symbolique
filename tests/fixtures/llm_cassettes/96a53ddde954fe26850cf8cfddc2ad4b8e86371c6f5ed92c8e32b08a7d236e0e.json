@@ -1,0 +1,36 @@
+{
+  "key": "96a53ddde954fe26850cf8cfddc2ad4b8e86371c6f5ed92c8e32b08a7d236e0e",
+  "value": {
+    "id": "msg_011CiLFaMPFLUyHri13REwip",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"has_digression\": true, \"relevance_verdict\": \"digression_localisée\", \"located_digression\": \"certains criminels sont irrecuperables et representent un danger permanent pour la societe\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101677,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 664,
+      "prompt_tokens": 653,
+      "total_tokens": 1317,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "key": "e0abee389f8e3919a348259e163f3ac4b6a1cdae021fbee8d5614072f7e886a7",
+  "value": {
+    "id": "msg_011CiLErAbSUDEWZ72tzTt8Z",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"L'argument 2 affirme directement que l'avis des non-experts ne compte pas, ce qui contredit frontalement la position adverse selon laquelle ces avis peuvent légitimement contribuer à évaluer la vérité, sans déformer cette position.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101103,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 446,
+      "prompt_tokens": 453,
+      "total_tokens": 899,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -251,6 +251,11 @@ class TestArgsLimit:
     defect #2850 repaired). What this guard protects — the stratified
     selector over the merged population, never a window on the head — is
     unchanged.
+
+    #4081: both sites now call ``budgeted_selection``, which is
+    ``select_for_budget`` unless the budget-priority arm is set. The pin
+    names that call, and the last test pins what it does unarmed: the same
+    draw, at the same budget.
     """
 
     def test_pl_pass2_args_limit(self):
@@ -266,8 +271,9 @@ class TestArgsLimit:
         # pushed it over, one line at PL depth, one-arg-per-line at FOL
         # depth) — the pin must survive any re-wrapping, not the layout.
         compact = re.sub(r"\s+", "", source)
-        assert "select_for_budget(_pl_units,logic_unit_budget(" in compact
+        assert "budgeted_selection(state_obj,_pl_units,logic_unit_budget(" in compact
         assert "select_for_budget(_pl_units,10," not in compact
+        assert "budgeted_selection(state_obj,_pl_units,10," not in compact
         assert "merged_population_units" in source
         assert "args[:10]" not in source
         assert "args[:6]" not in source
@@ -281,8 +287,32 @@ class TestArgsLimit:
 
         source = inspect.getsource(mod._invoke_fol_reasoning)
         compact = re.sub(r"\s+", "", source)
-        assert "select_for_budget(_fol_units,logic_unit_budget(" in compact
+        assert "budgeted_selection(state_obj,_fol_units,logic_unit_budget(" in compact
         assert "select_for_budget(_fol_units,10," not in compact
+        assert "budgeted_selection(state_obj,_fol_units,10," not in compact
         assert "merged_population_units" in source
         assert "args[:10]" not in source
         assert "args[:6]" not in source
+
+    def test_the_unarmed_call_is_the_stratified_pick(self):
+        """Unarmed, ``budgeted_selection`` is ``select_for_budget``: a tail
+        unit is selected, and the budget is the one it was given (#4081)."""
+        from types import SimpleNamespace
+
+        from argumentation_analysis.orchestration.selection import (
+            SelectableUnit,
+            budgeted_selection,
+            select_for_budget,
+        )
+
+        units = [
+            SelectableUnit(unit_id=f"arg_{i}", text=f"unit {i}", offset=i * 100)
+            for i in range(40)
+        ]
+        state = SimpleNamespace(raw_text="x" * 4000, budget_priority_armed="")
+        drawn = [u.unit_id for u in budgeted_selection(state, units, 10).selected]
+        assert drawn == [
+            u.unit_id for u in select_for_budget(units, 10, text_length=4000).selected
+        ]
+        assert len(drawn) == 10
+        assert any(int(uid.split("_")[1]) >= 30 for uid in drawn)

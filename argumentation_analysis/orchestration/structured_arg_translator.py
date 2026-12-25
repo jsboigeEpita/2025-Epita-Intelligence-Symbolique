@@ -33,13 +33,14 @@ input + a discriminated cause.
 
 Privacy HARD
 ------------
-LLM user content is the source text (truncated) + argument labels — never
-committed. Outputs (supports/contraries referencing opaque arg labels) live in
-gitignored state artifacts.
+LLM user content is the source text (whole up to a declared budget, #4059)
+plus argument labels — never committed. Outputs (supports/contraries
+referencing opaque arg labels) live in gitignored state artifacts.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -49,6 +50,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from argumentation_analysis.core.endpoint_compat import resolved_json_response_format
 from argumentation_analysis.core.reading_window import (
     LLM_EXTRACTION_WINDOW,
+    RELATION_TRANSLATOR_DOCUMENT_BUDGET,
     selected_text,
 )
 
@@ -91,13 +93,20 @@ class TranslationResult:
     relations: Any  # list | dict — the validated relations (empty when none)
     cause: str  # one of the CAUSE_* constants above
     error: str = ""  # exception type name, only when cause == translator_failed
+    # #4054 (asks 1-2) + #4059: the DENOMINATOR of the reply, not only its
+    # survivors. Strictly additive; `None` only on an outcome that predates
+    # the field (or an axis given no prompt counts). Populated by every
+    # translator since #4059 (the prompt budget / frame counters), and by the
+    # four relation-checking axes with pairs proposed / same_passage /
+    # checked / kept / refused-by-label / unchecked. Counts only, never
+    # document text.
+    counts: Optional[Dict[str, Any]] = None
 
 
-# Cap the argument inventory handed to the LLM so prompt + response stay bounded
-# (mirrors the [:40] cap in _extract_arguments_from_context, #708). Bipolar/ABA
-# relations over a larger inventory would blow the JSON token ceiling without
-# adding analytical value for a PoC.
-_MAX_INVENTORY = 20
+# #4059 — the frame's 40-passage cap, one shared constant with the AF family
+# frame (`invoke_callables._AF_FRAME_NODE_BUDGET` imports this name). The
+# prototype capped at 20 and cut each text at 140; both limits are gone.
+_MAX_INVENTORY = 40
 
 
 def _raw_count(data: object, key: str) -> int:
@@ -115,7 +124,12 @@ def _raw_count(data: object, key: str) -> int:
 
 
 def _log_translation_yield(
-    axis: str, data: object, raw_keys: Tuple[str, ...], kept: int
+    axis: str,
+    data: object,
+    raw_keys: Tuple[str, ...],
+    kept: int,
+    raw: Optional[int] = None,
+    detail: str = "",
 ) -> None:
     """Record raw / kept / dropped for one translator call — UNCONDITIONALLY.
 
@@ -134,18 +148,24 @@ def _log_translation_yield(
     something to report cannot distinguish "nothing happened" from "the
     instrument was not reached".
 
+    ``raw`` (#4054) overrides the key-count when the reply's shape is not one
+    list per key — the per-passage supports reply nests its edges one level
+    down. ``detail`` is appended verbatim (counts only, never text).
+
     Diagnostic only: never changes what the translator returns.
     """
-    raw = sum(_raw_count(data, k) for k in raw_keys)
+    if raw is None:
+        raw = sum(_raw_count(data, k) for k in raw_keys)
     logger.info(
         "%s translator yield (#1706): raw=%d kept=%d dropped=%d [keys: %s]. "
         "raw=0 ⇒ the model proposed none; raw>0 & kept=0 ⇒ every proposal was "
-        "dropped at validation. Both report no_genuine_relations.",
+        "dropped at validation. Both report no_genuine_relations.%s",
         axis,
         raw,
         kept,
         raw - kept,
         "/".join(raw_keys),
+        detail,
     )
 
 
@@ -165,6 +185,298 @@ def _build_inventory(
     return arg_by_id, listed
 
 
+# #4059 — reserved client-side key carrying the prompt's frame/document counts.
+_PROMPT_STATS_KEY = "_prompt_stats"
+_RELATION_LABELS: Tuple[str, ...] = (
+    "reason",
+    "reversed",
+    "same",
+    "topic",
+    "against",
+    "none",
+)
+_QUOTE_TAIL_RE = re.compile(r'\[quote: "(.*)"\]\s*$', re.DOTALL)
+_MIN_SPAN_CHARS = 8  # the citation rule's own floor (#3375): one word is not a span
+_SPAN_PREFIX_CHARS = 60
+
+
+def _document_for_relation_prompt(input_text: str) -> Tuple[str, bool]:
+    """#4059 ask 1 — the document the relation prompt reads, and whether cut.
+
+    Whole up to ``RELATION_TRANSLATOR_DOCUMENT_BUDGET``; above it the old
+    ``selected_text`` 3,000-char window selects as before and the caller
+    records ``document_cut=True``.  The same string feeds the relation check.
+    """
+    document = input_text or ""
+    if len(document) <= RELATION_TRANSLATOR_DOCUMENT_BUDGET:
+        return document, False
+    return (
+        selected_text(document, LLM_EXTRACTION_WINDOW, "structured_arg_relations"),
+        True,
+    )
+
+
+def _prompt_stats(
+    input_text: str,
+    arguments: List[str],
+    arg_by_id: Dict[str, str],
+    document_sent: str,
+    document_cut: bool,
+) -> Dict[str, Any]:
+    """Counts-only record of what the relation prompt was given (#4059 ask 1)."""
+    return {
+        "document_chars": len(input_text or ""),
+        "chars_sent": len(document_sent or ""),
+        "document_cut": bool(document_cut),
+        "frame_units": sum(1 for a in arguments if isinstance(a, str) and a.strip()),
+        "units_offered": len(arg_by_id),
+    }
+
+
+def _base_translation_counts(
+    input_text: str,
+    arguments: List[str],
+    arg_by_id: Dict[str, str],
+    document_sent: str,
+    document_cut: bool,
+    data: Any,
+) -> Dict[str, Any]:
+    counts = _prompt_stats(
+        input_text, arguments, arg_by_id, document_sent, document_cut
+    )
+    finish_reason = str(data.get(_FINISH_REASON_KEY)) if isinstance(data, dict) else ""
+    counts["finish_reason"] = finish_reason or None
+    counts["truncated"] = finish_reason == "length"
+    return counts
+
+
+def _record_relation_counts(
+    counts: Dict[str, Any],
+    pairs_proposed: int,
+    same_passage: int,
+    kept: int,
+    checked: int,
+    refused: Dict[str, int],
+    unchecked: int,
+) -> None:
+    counts["pairs_proposed"] = pairs_proposed
+    counts["same_passage"] = same_passage
+    counts["pairs_checked"] = checked
+    counts["pairs_kept"] = kept
+    counts["refused_by_label"] = refused
+    counts["pairs_unchecked"] = unchecked
+
+
+def _label_span(
+    label: Any,
+    folded_document: str,
+    offsets: List[int],
+) -> Optional[Tuple[int, int]]:
+    """The document span a unit's own text or ``[quote: "..."]`` tail names.
+
+    Reuses the citation rule's fold (``quote_fidelity.folded_with_offsets`` /
+    ``citation_fragments`` / ``normalise_for_citation``) — one fold, offsets
+    carried to the document.  Unplaceable answers ``None``: an unplaceable
+    unit is never treated as the same passage as another.
+    """
+    if not folded_document or not offsets:
+        return None
+    from argumentation_analysis.reporting.restitution.quote_fidelity import (
+        citation_fragments,
+        normalise_for_citation,
+    )
+
+    raw_label = str(label or "")
+    candidates: List[str] = []
+    match = _QUOTE_TAIL_RE.search(raw_label)
+    if match:
+        candidates.append(match.group(1))
+    statement = _QUOTE_TAIL_RE.sub("", raw_label, count=1).strip()
+    if statement:
+        candidates.append(statement)
+    if raw_label.strip() and raw_label.strip() not in candidates:
+        candidates.append(raw_label.strip())
+
+    last_offset = len(offsets) - 1
+    for candidate in candidates:
+        fragments = citation_fragments(candidate)
+        if fragments and sum(len(f) for f in fragments) >= _MIN_SPAN_CHARS:
+            cursor = 0
+            first = -1
+            last = -1
+            complete = True
+            for fragment in fragments:
+                pos = folded_document.find(fragment, cursor)
+                if pos < 0:
+                    complete = False
+                    break
+                if first < 0:
+                    first = pos
+                last = pos + len(fragment)
+                cursor = last
+            if complete and first >= 0 and last > first:
+                return offsets[first], offsets[min(last - 1, last_offset)] + 1
+        flat = normalise_for_citation(candidate)
+        if len(flat) < _MIN_SPAN_CHARS:
+            continue
+        needles = [flat]
+        if len(flat) > _SPAN_PREFIX_CHARS:
+            needles.append(flat[:_SPAN_PREFIX_CHARS])
+        for needle in needles:
+            pos = folded_document.find(needle)
+            if pos >= 0:
+                end = min(pos + len(needle) - 1, last_offset)
+                return offsets[pos], offsets[end] + 1
+    return None
+
+
+def _unit_spans(
+    document: str, units: Dict[str, str]
+) -> Dict[str, Optional[Tuple[int, int]]]:
+    from argumentation_analysis.reporting.restitution.quote_fidelity import (
+        folded_with_offsets,
+    )
+
+    folded_document, offsets = folded_with_offsets(document or "")
+    return {
+        unit_id: _label_span(label, folded_document, offsets)
+        for unit_id, label in units.items()
+    }
+
+
+def _spans_overlap(
+    first: Optional[Tuple[int, int]], second: Optional[Tuple[int, int]]
+) -> bool:
+    """True when two placed spans overlap over at least half the shorter."""
+    if first is None or second is None:
+        return False
+    start_a, end_a = first
+    start_b, end_b = second
+    shorter = min(end_a - start_a, end_b - start_b)
+    if shorter <= 0:
+        return False
+    overlap = min(end_a, end_b) - max(start_a, start_b)
+    return overlap * 2 >= shorter
+
+
+def _same_passage_indices(
+    document: str,
+    units: Dict[str, str],
+    pairs: List[Tuple[str, str]],
+) -> List[int]:
+    """Indices of pairs whose two units lie on overlapping spans (#4059 ask 2)."""
+    if not pairs:
+        return []
+    spans = _unit_spans(document, units)
+    same: List[int] = []
+    for index, (source, target) in enumerate(pairs):
+        if _spans_overlap(spans.get(source), spans.get(target)):
+            same.append(index)
+    return same
+
+
+async def _check_relation_pairs(
+    document: str,
+    units: Dict[str, str],
+    pairs: List[Tuple[str, str]],
+    keep_label: str,
+) -> List[Optional[str]]:
+    """Test seam: the shared relation check (#4059 ask 3)."""
+    from argumentation_analysis.orchestration.relation_check import (
+        check_relation_pairs,
+    )
+
+    return await check_relation_pairs(document, units, pairs)
+
+
+async def _run_relation_check(
+    document: str,
+    units: Dict[str, str],
+    pairs: List[Tuple[str, str]],
+    keep_label: str,
+) -> Tuple[List[int], int, Dict[str, int], int]:
+    """Check ``pairs``, returning kept indices + checked/refused/unchecked."""
+    refused: Dict[str, int] = {label: 0 for label in _RELATION_LABELS}
+    if not pairs:
+        return [], 0, refused, 0
+    try:
+        labels = await _check_relation_pairs(document, units, pairs, keep_label)
+    except Exception as exc:
+        logger.warning(
+            "Relation check failed (%s) — %d pair(s) left unchecked.",
+            type(exc).__name__,
+            len(pairs),
+        )
+        labels = []
+    if not isinstance(labels, list):
+        labels = []
+    kept: List[int] = []
+    checked = 0
+    unchecked = 0
+    for index in range(len(pairs)):
+        label = labels[index] if index < len(labels) else None
+        if isinstance(label, str):
+            label = label.strip().lower()
+        else:
+            label = ""
+        if label in _RELATION_LABELS:
+            checked += 1
+            if label == keep_label:
+                kept.append(index)
+            else:
+                refused[label] += 1
+        else:
+            unchecked += 1
+    return kept, checked, refused, unchecked
+
+
+def _reply_truncated(data: Any) -> bool:
+    return isinstance(data, dict) and str(data.get(_FINISH_REASON_KEY)) == "length"
+
+
+def _empty_translation_outcome(
+    data: Any,
+    relations: Any,
+    counts: Optional[Dict[str, Any]] = None,
+    axis: str = "",
+) -> TranslationResult:
+    """Shared tail for an empty relation result (#4059 + coordinator items 2-3).
+
+    A reply cut at the token cap (finish reason ``length``) is a translation
+    failure, never an analytical absence.  One helper for every translator so
+    the rule cannot drift between siblings.
+    """
+    if _reply_truncated(data):
+        if axis:
+            logger.warning(
+                "%s reply TRUNCATED at the token cap (finish_reason=length) "
+                "with no parseable relation — a translation failure, not an "
+                "analytical absence (#4059).",
+                axis,
+            )
+        return TranslationResult(
+            relations=relations,
+            cause=CAUSE_TRANSLATOR_FAILED,
+            error="reply_truncated",
+            counts=counts,
+        )
+    return TranslationResult(
+        relations=relations, cause=CAUSE_NO_GENUINE_RELATIONS, counts=counts
+    )
+
+
+def _relation_check_failed(
+    relations: Any, counts: Optional[Dict[str, Any]] = None
+) -> TranslationResult:
+    """#4059 ask 4 — no proposed pair could be checked: never a refusal."""
+    return TranslationResult(
+        relations=relations,
+        cause=CAUSE_TRANSLATOR_FAILED,
+        error="relation_check_failed",
+        counts=counts,
+    )
+
+
 # #3096 — the wire form of each relation kind's reply contract. The prose
 # ``shape`` strings in ``_llm_extract_relations`` remain the prompt's source of
 # truth; these schemas are the SAME contract in strict ``json_schema`` form
@@ -176,26 +488,42 @@ def _rationale() -> Dict[str, Any]:
 
 
 _STRICT_REPLY_SCHEMAS: Dict[str, Tuple[str, Dict[str, Any]]] = {
+    # #4054 ask 1 — one entry per inventory passage. The entry is keyed by the
+    # TARGET (the passage asked about) and lists the SOURCES it rests on, so
+    # an examined passage with no support is an entry with an empty
+    # ``rests_on`` — distinguishable from a passage the reply never mentions.
+    # Each edge carries the words of the text that show it (``quote``), which
+    # the validator checks against the document (ask 2).
     "supports": (
         "structured_arg_supports",
         {
             "type": "object",
             "properties": {
-                "supports": {
+                "passages": {
                     "type": "array",
                     "items": {
                         "type": "object",
                         "properties": {
-                            "source": {"type": "string"},
                             "target": {"type": "string"},
-                            "rationale": _rationale(),
+                            "rests_on": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "source": {"type": "string"},
+                                        "quote": {"type": "string"},
+                                    },
+                                    "required": ["source", "quote"],
+                                    "additionalProperties": False,
+                                },
+                            },
                         },
-                        "required": ["source", "target", "rationale"],
+                        "required": ["target", "rests_on"],
                         "additionalProperties": False,
                     },
                 }
             },
-            "required": ["supports"],
+            "required": ["passages"],
             "additionalProperties": False,
         },
     ),
@@ -455,6 +783,7 @@ async def _llm_extract_relations(
             relation_kind,
         )
         return {}
+    frame_units = sum(1 for a in arguments if isinstance(a, str) and a.strip())
 
     client, model_id = _get_openai_client()
     if client is None:
@@ -464,20 +793,31 @@ async def _llm_extract_relations(
         )
         raise TranslatorUnconfigured("no LLM API key configured")
 
-    inventory_json = ", ".join(
-        f'{{"id":"{a["id"]}","text":"{a["text"][:140]}"}}' for a in listed
-    )
+    inventory_json = json.dumps(listed, ensure_ascii=False)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
 
     if relation_kind == "supports":
+        # #4054 ask 1 — the question is asked PER PASSAGE, not once per frame.
+        # The old open question (« Identify SUPPORT relations between these
+        # arguments ») let the model answer about five edges whatever the frame
+        # size, and a passage it never looked at read exactly like a passage
+        # with no support. One entry per inventory id gives the denominator.
+        # Register of the neighbours below: short, no example taken from any
+        # corpus, the « do NOT invent relations » guard stays in the closing
+        # sentence shared by every kind.
         task = (
-            "Identify SUPPORT relations between these arguments: a support is a "
-            "pair (source, target) where the source argument *reinforces or "
-            "entails* the target argument's conclusion. Only relate arguments "
-            "present in the inventory (cite by id)."
+            "For EACH argument of the inventory, report the other inventory "
+            "arguments it RESTS ON: a support is a pair (source, target) where "
+            "the source argument *reinforces or entails* the target argument's "
+            "conclusion. Give ONE entry per argument id, keyed by that "
+            "argument as the target, even when it rests on nothing (empty "
+            "rests_on). Each edge carries in `quote` the words of the source "
+            "text that show it, copied exactly. Cite only ids present in the "
+            "inventory; an argument never rests on itself."
         )
         shape = (
-            '{"supports": [{"source": "argN", "target": "argM", '
-            '"rationale": "one short sentence"}]}'
+            '{"passages": [{"target": "argN", "rests_on": [{"source": "argM", '
+            '"quote": "words of the text that show it"}]}]}'
         )
     elif relation_kind == "contraries":
         task = (
@@ -607,11 +947,15 @@ async def _llm_extract_relations(
         "list — do NOT invent relations. "
         "Respond with ONLY a JSON object of this shape:\n" + shape
     )
+    header = "Source text (excerpt):\n" if document_cut else "Source text (full):\n"
     user_content = (
-        f"Source text (excerpt):\n"
-        f"{selected_text(input_text, LLM_EXTRACTION_WINDOW, 'structured_arg_relations')}\n\n"
-        f"Arguments (id → text):\n[{inventory_json}]\n\n"
-        f"Return the {relation_kind} JSON."
+        header
+        + document_for_prompt
+        + "\n\nArguments (id → text):\n"
+        + inventory_json
+        + "\n\nReturn the "
+        + relation_kind
+        + " JSON."
     )
 
     det_params = _get_determinism_params()
@@ -649,10 +993,48 @@ async def _llm_extract_relations(
     )
     raw = response.choices[0].message.content or ""
     data = _parse_json_from_llm(raw)
+    # #4054 ask D — a reply the cap cut short (finish reason ``length``) does
+    # not parse as JSON, so before this line it read as « the model proposed
+    # nothing » and the axis filed ``no_genuine_relations``: a statement about
+    # the text made from a statement about the token budget. The reason rides
+    # the parsed dict under a reserved key (client-side: the reply itself is
+    # untouched, so strict-schema providers never see it); every validator
+    # reads its own keys and ignores this one.
+    finish = _reply_finish_reason(response)
+    if finish and isinstance(data, dict):
+        data[_FINISH_REASON_KEY] = finish
+    if isinstance(data, dict):
+        data[_PROMPT_STATS_KEY] = {
+            "document_chars": len(input_text or ""),
+            "chars_sent": len(document_for_prompt or ""),
+            "document_cut": bool(document_cut),
+            "frame_units": frame_units,
+            "units_offered": len(arg_by_id),
+        }
     return data
 
 
-def _validate_supports(
+#: Reserved key under which :func:`_llm_extract_relations` parks the reply's
+#: finish reason on the parsed dict (never a key the model is asked for).
+_FINISH_REASON_KEY = "_finish_reason"
+
+
+def _reply_finish_reason(response: Any) -> Optional[str]:
+    """``"stop"`` / ``"length"`` / … as the endpoint reports it, else ``None``.
+
+    Reads the first choice's ``finish_reason`` the way #3658 does on the SK
+    side (a str-enum comparing equal to its value). Tolerant of any response
+    shape: an envelope that carries none answers ``None`` — unknown, never a
+    guessed ``stop``.
+    """
+    try:
+        reason = response.choices[0].finish_reason
+    except (AttributeError, IndexError, KeyError, TypeError):
+        return None
+    return str(reason) if reason is not None else None
+
+
+def _validate_supports_legacy(
     data: Dict[str, Any], arg_by_id: Dict[str, str]
 ) -> List[List[str]]:
     """Validate LLM support pairs against the real inventory.
@@ -660,6 +1042,10 @@ def _validate_supports(
     Drops any pair whose source/target id is unknown or equal (self-support is
     meaningless). Re-maps ids → canonical argument text so the bipolar framework
     connects real nodes. Dedup preserves first-seen order.
+
+    This is the pre-#4054 contract, kept for the legacy flat-list shape only:
+    it carries no per-passage denominator, so an unexamined passage and a
+    passage with no support stay indistinguishable in it (#4054 counts).
     """
     raw = data.get("supports", []) if isinstance(data, dict) else []
     if not isinstance(raw, list):
@@ -682,6 +1068,156 @@ def _validate_supports(
         seen.add(key)
         out.append([src, tgt])
     return out
+
+
+def _support_quote_found(quote: Any, input_text: str) -> bool:
+    """Does the edge's quote occur in the document text? (the #4054 ask-2 rule)
+
+    ONE existing check, not a sibling: the same normalisation the DeLP/restitution
+    quotes are measured against — case, whitespace runs, typographic apostrophes
+    and quotation marks folded, ``[…]`` read as an elision gap — through
+    :func:`quote_fidelity.occurs_in_document`, and the same floor as the judge's
+    own ``normalised_quote_in`` (a word or two is a keyword, not a citation).
+
+    The text is the WHOLE ``input_text`` the phase received, NOT the excerpt the
+    prompt showed the model: a passage beyond ``LLM_EXTRACTION_WINDOW`` still has
+    its words in the document, and dropping a true edge because it quotes outside
+    the window would re-cut the long documents this change exists to read.
+
+    Imported lazily (the pattern this module already uses for the LLM client):
+    the restitution package's ``__init__`` pulls the acts and the renderer, and
+    the orchestration layer must not pay that import to validate a graph.
+    """
+    if not input_text:
+        return False
+    from argumentation_analysis.reporting.restitution.quote_fidelity import (
+        normalised_quote_in,
+    )
+
+    return normalised_quote_in(input_text, quote)
+
+
+def _collect_supports_per_passage(
+    data: Dict[str, Any], arg_by_id: Dict[str, str], input_text: str = ""
+) -> Tuple[
+    List[Tuple[str, str, str]],
+    Dict[str, Any],
+    set[str],
+    set[str],
+]:
+    """The #4054 per-passage reply down to validated candidate edges.
+
+    Returns ``(candidates, counts, answered, supported)`` where each
+    candidate is ``(source_id, target_id, quote)`` in first-seen order.
+    ``same_passage`` and the relation check are applied by the caller
+    (#4059), which owns the async check and the final survivor counts.
+    """
+    counts: Dict[str, Any] = {
+        "reply_shape": "per_passage",
+        "passages_asked": len(arg_by_id),
+        "entries_in_reply": 0,
+        "passages_examined": 0,
+        "passages_not_examined": 0,
+        "passages_with_support": 0,
+        "passages_without_support": 0,
+        "proposed_edges": 0,
+        "kept_edges": 0,
+        "dropped": {
+            "unknown_id": 0,
+            "self_support": 0,
+            "quote_missing": 0,
+            "quote_not_found": 0,
+            "duplicate": 0,
+            "same_passage": 0,
+        },
+    }
+    raw = data.get("passages") if isinstance(data, dict) else None
+    candidates: List[Tuple[str, str, str]] = []
+    if not isinstance(raw, list):
+        # No usable entry list: nothing was examined. Do NOT silently convert
+        # this into "every passage has no support".
+        counts["passages_not_examined"] = len(arg_by_id)
+        return candidates, counts, set(), set()
+
+    dropped = counts["dropped"]
+    seen: set[Tuple[str, str]] = set()
+    answered: set[str] = set()
+    supported: set[str] = set()
+    for entry in raw:
+        if not isinstance(entry, dict):
+            # A malformed entry in the middle of the list is skipped; the
+            # entries after it are still read (coordinator witness, #4059).
+            continue
+        tgt_id = str(entry.get("target", "")).strip()
+        if tgt_id not in arg_by_id:
+            # An entry about a passage outside the inventory: not an answer
+            # about anything we asked. Counted as a dropped edge below only if
+            # it carries proposals; the entry itself is ignored (anti-théâtre).
+            for _ in _rests_on_list(entry):
+                counts["proposed_edges"] += 1
+                dropped["unknown_id"] += 1
+            continue
+        answered.add(tgt_id)
+        for proposal in _rests_on_list(entry):
+            counts["proposed_edges"] += 1
+            src_id = str(proposal.get("source", "")).strip()
+            if src_id not in arg_by_id:
+                dropped["unknown_id"] += 1
+                continue
+            if src_id == tgt_id:
+                dropped["self_support"] += 1
+                continue
+            quote = proposal.get("quote")
+            if not isinstance(quote, str) or not quote.strip():
+                # No quote at all: the edge rests on the model's word alone.
+                dropped["quote_missing"] += 1
+                continue
+            if not _support_quote_found(quote, input_text):
+                dropped["quote_not_found"] += 1
+                continue
+            src, tgt = arg_by_id[src_id], arg_by_id[tgt_id]
+            key = (src, tgt)
+            if key in seen:
+                dropped["duplicate"] += 1
+                continue
+            seen.add(key)
+            candidates.append((src_id, tgt_id, quote))
+            supported.add(tgt_id)
+
+    counts["entries_in_reply"] = len(answered)
+    counts["passages_examined"] = len(answered)
+    counts["passages_not_examined"] = max(0, len(arg_by_id) - len(answered))
+    counts["passages_with_support"] = len(supported)
+    counts["passages_without_support"] = len(answered) - len(supported)
+    counts["kept_edges"] = len(candidates)
+    return candidates, counts, answered, supported
+
+
+def _validate_supports_per_passage(
+    data: Dict[str, Any], arg_by_id: Dict[str, str], input_text: str = ""
+) -> Tuple[List[List[str]], Dict[str, Any]]:
+    """#4054 per-passage validation without the #4059 relation check.
+
+    Kept as the pre-check validator shape ``(relations, counts)``: the
+    translator calls :func:`_collect_supports_per_passage` directly when it
+    must apply same-passage and the shared check.
+    """
+    candidates, counts, _answered, _supported = _collect_supports_per_passage(
+        data, arg_by_id, input_text
+    )
+    relations = [
+        [arg_by_id[src_id], arg_by_id[tgt_id]] for src_id, tgt_id, _quote in candidates
+    ]
+    counts["kept_edges"] = len(relations)
+    return relations, counts
+
+
+def _rests_on_list(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The entry's proposals, only the well-formed dicts (tolerant, no raise)."""
+    raw = entry.get("rests_on")
+    if not isinstance(raw, list):
+        return []
+    return [p for p in raw if isinstance(p, dict)]
 
 
 def _validate_contraries(
@@ -1066,6 +1602,25 @@ async def translate_to_bipolar_supports(
     ``translator_failed`` (the call raised — ``error`` carries the type).
     Anti-théâtre #1019 / #1608: the caller labels the axis from ``cause``,
     never fabricating supports.
+
+    #4054 (asks 1, 2, D, E) — three additions over the pre-#4054 contract,
+    every one additive for a reader that only knows ``relations``/``cause``:
+
+    - The reply is asked PER PASSAGE and ``counts`` carries the denominator
+      (asked / examined / with support / not examined, plus the dropped edges
+      per reason). A passage with no entry is never counted as « no support ».
+    - Each edge must quote the words of the text that show it; an edge whose
+      quote is absent from the document is dropped and counted (ask 2).
+    - A reply cut at the token cap (finish reason ``length``) is never an
+      analytical absence. When nothing parseable came back it yields
+      ``translator_failed`` with ``error="reply_truncated"``; when some
+      entries did parse, their quote-verified edges are kept and ``counts``
+      carries ``truncated=True`` plus the passages the cut left unexamined
+      (ask D).
+    - A legacy ``{"supports": [...]}`` reply (an old cassette, another model)
+      is ACCEPTED as an unquoted legacy reply, with the examined count
+      UNKNOWN (ask E) — the old shape cannot say which passages were looked
+      at, and inventing a denominator for it would be the #1019 defect.
     """
     arg_by_id, _ = _build_inventory(arguments)
     if not arg_by_id:
@@ -1082,15 +1637,197 @@ async def translate_to_bipolar_supports(
         return TranslationResult(
             relations=[], cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
-    supports = _validate_supports(data, arg_by_id)
+
+    finish_reason = str(data.get(_FINISH_REASON_KEY)) if isinstance(data, dict) else ""
+    truncated = finish_reason == "length"
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+
+    if isinstance(data, dict) and isinstance(data.get("passages"), list):
+        # New shape: the denominator exists.
+        candidates, counts, _answered, _supported = _collect_supports_per_passage(
+            data, arg_by_id, input_text
+        )
+        counts.update(
+            _base_translation_counts(
+                input_text,
+                arguments,
+                arg_by_id,
+                document_for_prompt,
+                document_cut,
+                data,
+            )
+        )
+        candidate_pairs = [(src_id, tgt_id) for src_id, tgt_id, _ in candidates]
+        same_indices = set(
+            _same_passage_indices(input_text, arg_by_id, candidate_pairs)
+        )
+        survivors = [
+            candidate
+            for index, candidate in enumerate(candidates)
+            if index not in same_indices
+        ]
+        same_count = len(candidates) - len(survivors)
+        counts["dropped"]["same_passage"] = same_count
+        pairs_to_check = [(src_id, tgt_id) for src_id, tgt_id, _ in survivors]
+        kept_indices, checked, refused, unchecked = await _run_relation_check(
+            document_for_prompt, arg_by_id, pairs_to_check, "reason"
+        )
+        supports = [
+            [arg_by_id[survivors[index][0]], arg_by_id[survivors[index][1]]]
+            for index in kept_indices
+        ]
+        supported_targets = {survivors[index][1] for index in kept_indices}
+        counts["kept_edges"] = len(supports)
+        counts["passages_with_support"] = len(supported_targets)
+        counts["passages_without_support"] = max(
+            0, counts["passages_examined"] - len(supported_targets)
+        )
+        _record_relation_counts(
+            counts,
+            len(candidates),
+            same_count,
+            len(supports),
+            checked,
+            refused,
+            unchecked,
+        )
+        dropped_detail = ", ".join(
+            f"{k}={v}" for k, v in counts["dropped"].items() if v
+        )
+        _log_translation_yield(
+            "Bipolar",
+            data,
+            ("passages",),
+            len(supports),
+            raw=counts["proposed_edges"],
+            detail=(
+                f" #4054 examined={counts['passages_examined']}/"
+                f"{counts['passages_asked']} with_support="
+                f"{counts['passages_with_support']} not_examined="
+                f"{counts['passages_not_examined']} dropped_by_reason="
+                f"{{{dropped_detail}}} relation_check="
+                f"proposed={len(candidates)} same_passage={same_count} "
+                f"checked={checked} kept={len(supports)} "
+                f"refused={refused} unchecked={unchecked}"
+            ),
+        )
+        if truncated:
+            # Ask D. The entries that parsed carry quote-verified edges, so
+            # they are kept — but the frame was NOT answered as a whole, and
+            # the recorded counts say so (``truncated``, ``finish_reason``,
+            # the passages the cut left unexamined). Never a clean « no
+            # support »: that label is read downstream as a fact about the text.
+            logger.warning(
+                "Bipolar supports reply TRUNCATED at the token cap "
+                "(finish_reason=length): %d of %d passages answered, %d edge(s) "
+                "kept. The frame was not answered whole (#4054 D).",
+                counts["passages_examined"],
+                counts["passages_asked"],
+                len(supports),
+            )
+        if supports:
+            logger.info(
+                "Bipolar translator: derived %d genuine support relation(s) "
+                "from text (%d of %d passages examined).",
+                len(supports),
+                counts["passages_examined"],
+                counts["passages_asked"],
+            )
+            return TranslationResult(
+                relations=supports, cause=CAUSE_EVALUATED, counts=counts
+            )
+        if truncated and counts["passages_not_examined"] > 0:
+            # Coordinator item 2: a cut reply with zero kept edges and
+            # passages never examined is a translation failure, not « no
+            # support ». The shared helper emits translator_failed /
+            # reply_truncated when the finish reason is length.
+            return _empty_translation_outcome(data, [], counts, axis="Bipolar supports")
+        if unchecked > 0:
+            return _relation_check_failed([], counts)
+        return _empty_translation_outcome(data, [], counts, axis="Bipolar supports")
+
+    # Legacy shape (ask E): read it as before, examined count UNKNOWN.
+    supports_before = _validate_supports_legacy(data, arg_by_id)
+    id_by_text = {text: uid for uid, text in arg_by_id.items()}
+    legacy_pairs = [
+        (id_by_text.get(src, src), id_by_text.get(tgt, tgt))
+        for src, tgt in supports_before
+    ]
+    same_indices = set(_same_passage_indices(input_text, arg_by_id, legacy_pairs))
+    survivor_indices = [
+        index for index in range(len(legacy_pairs)) if index not in same_indices
+    ]
+    survivor_pairs = [legacy_pairs[index] for index in survivor_indices]
+    kept_indices, checked, refused, unchecked = await _run_relation_check(
+        document_for_prompt, arg_by_id, survivor_pairs, "reason"
+    )
+    supports = [
+        [
+            arg_by_id[legacy_pairs[survivor_indices[index]][0]],
+            arg_by_id[legacy_pairs[survivor_indices[index]][1]],
+        ]
+        for index in kept_indices
+    ]
+    same_count = len(legacy_pairs) - len(survivor_pairs)
     _log_translation_yield("Bipolar", data, ("supports",), len(supports))
+    has_flat_key = isinstance(data, dict) and "supports" in data
+    counts = {
+        # ``legacy_flat`` = the old shape was actually answered (its examined
+        # count is unknowable — the shape carries no per-passage entries).
+        # ``none_parsed`` = nothing usable came back (an unparseable body, a
+        # reply under another key): NOTHING was examined, which is a measured
+        # 0, not an unknown — conflating the two is exactly what ask 1 ends.
+        "reply_shape": "legacy_flat" if has_flat_key else "none_parsed",
+        "passages_asked": len(arg_by_id),
+        "entries_in_reply": None,
+        "passages_examined": None if has_flat_key else 0,
+        "passages_not_examined": None if has_flat_key else len(arg_by_id),
+        "passages_with_support": None,
+        "passages_without_support": None,
+        "proposed_edges": _raw_count(data, "supports"),
+        "kept_edges": len(supports),
+        "dropped": None,
+        "finish_reason": finish_reason or None,
+        "truncated": truncated,
+    }
+    counts.update(
+        _base_translation_counts(
+            input_text,
+            arguments,
+            arg_by_id,
+            document_for_prompt,
+            document_cut,
+            data,
+        )
+    )
+    _record_relation_counts(
+        counts,
+        len(supports_before),
+        same_count,
+        len(supports),
+        checked,
+        refused,
+        unchecked,
+    )
+    if truncated and not supports:
+        # Ask D: a reply cut before any parseable entry reached us. Before
+        # #4054 this read « the model proposed none » and the axis filed
+        # ``no_genuine_relations`` — a statement about the text made from a
+        # statement about the token budget.
+        return _empty_translation_outcome(data, [], counts, axis="Bipolar supports")
     if supports:
         logger.info(
-            "Bipolar translator: derived %d genuine support relation(s) from text.",
+            "Bipolar translator: derived %d genuine support relation(s) from "
+            "text (%s).",
             len(supports),
+            "legacy unquoted reply, examined count unknown",
         )
-        return TranslationResult(relations=supports, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=supports, cause=CAUSE_EVALUATED, counts=counts
+        )
+    if unchecked > 0:
+        return _relation_check_failed([], counts)
+    return _empty_translation_outcome(data, [], counts, axis="Bipolar supports")
 
 
 async def translate_to_aba_contraries(
@@ -1119,14 +1856,28 @@ async def translate_to_aba_contraries(
             relations={}, cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
     contraries = _validate_contraries(data, arg_by_id)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    _record_relation_counts(
+        counts, 0, 0, 0, 0, {label: 0 for label in _RELATION_LABELS}, 0
+    )
     _log_translation_yield("ABA", data, ("contraries",), len(contraries))
     if contraries:
         logger.info(
             "ABA translator: derived %d genuine contrary pair(s) from text.",
             len(contraries),
         )
-        return TranslationResult(relations=contraries, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations={}, cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=contraries, cause=CAUSE_EVALUATED, counts=counts
+        )
+    return _empty_translation_outcome(data, {}, counts, axis="ABA contraries")
 
 
 async def translate_to_aspic_rules(
@@ -1185,7 +1936,53 @@ async def translate_to_aspic_rules(
     # target rules that survived validation (ids/names validated identically),
     # so they run AFTER rules. All three share the used-names namespace.
     used_names = {r["name"] for r in rules}
-    contradictions = _validate_aspic_contradictions(data, arg_by_id, _atoms, used_names)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    # #4059 ask 3: ASPIC+ contradictions are pairwise attacks and go through
+    # the shared relation check; rules and undercuts are not checked here.
+    raw_contradictions = (
+        data.get("contradictions", []) if isinstance(data, dict) else []
+    )
+    valid_contradictions: List[Tuple[Dict[str, Any], str, str]] = []
+    contradiction_pairs: List[Tuple[str, str]] = []
+    if isinstance(raw_contradictions, list):
+        for item in raw_contradictions:
+            if not isinstance(item, dict):
+                continue
+            atk_id = str(item.get("attacker", "")).strip()
+            tgt_id = str(item.get("target", "")).strip()
+            if atk_id not in arg_by_id or tgt_id not in arg_by_id:
+                continue
+            if atk_id == tgt_id:
+                continue
+            valid_contradictions.append((item, atk_id, tgt_id))
+            contradiction_pairs.append((atk_id, tgt_id))
+    kept_contradictions, checked_c, refused_c, unchecked_c = await _run_relation_check(
+        document_for_prompt, arg_by_id, contradiction_pairs, "against"
+    )
+    filtered_contradiction_data = dict(data) if isinstance(data, dict) else {}
+    filtered_contradiction_data["contradictions"] = [
+        valid_contradictions[index][0] for index in kept_contradictions
+    ]
+    contradictions = _validate_aspic_contradictions(
+        filtered_contradiction_data, arg_by_id, _atoms, used_names
+    )
+    _record_relation_counts(
+        counts,
+        len(contradiction_pairs),
+        0,
+        len(contradictions),
+        checked_c,
+        refused_c,
+        unchecked_c,
+    )
     undercuts = _validate_aspic_undercuts(
         data, arg_by_id, _atoms, set(used_names), used_names
     )
@@ -1238,8 +2035,12 @@ async def translate_to_aspic_rules(
             len(contradictions),
             len(undercuts),
         )
-        return TranslationResult(relations=relations, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=relations, cause=CAUSE_EVALUATED, counts=counts
+        )
+    if unchecked_c > 0:
+        return _relation_check_failed([], counts)
+    return _empty_translation_outcome(data, [], counts, axis="ASPIC+ rules")
 
 
 async def translate_to_setaf_attacks(
@@ -1270,6 +2071,18 @@ async def translate_to_setaf_attacks(
             relations=[], cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
     attacks = _validate_setaf_attacks(data, arg_by_id)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    _record_relation_counts(
+        counts, 0, 0, 0, 0, {label: 0 for label in _RELATION_LABELS}, 0
+    )
     _log_translation_yield("SetAF", data, ("attacks",), len(attacks))
     if attacks:
         # #1647: this line used to say "derived %d genuine joint attack(s)" for
@@ -1288,8 +2101,10 @@ async def translate_to_setaf_attacks(
             len(attacks) - collective,
             collective,
         )
-        return TranslationResult(relations=attacks, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=attacks, cause=CAUSE_EVALUATED, counts=counts
+        )
+    return _empty_translation_outcome(data, [], counts, axis="SetAF attacks")
 
 
 async def translate_to_weighted_attacks(
@@ -1320,14 +2135,45 @@ async def translate_to_weighted_attacks(
             relations=[], cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
     attacks = _validate_weighted_attacks(data, arg_by_id)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    id_by_text = {text: uid for uid, text in arg_by_id.items()}
+    attack_pairs = [
+        (id_by_text.get(src, ""), id_by_text.get(tgt, ""))
+        for src, tgt, _weight in attacks
+    ]
+    kept_indices, checked, refused, unchecked = await _run_relation_check(
+        document_for_prompt, arg_by_id, attack_pairs, "against"
+    )
+    attacks = [attacks[index] for index in kept_indices]
+    _record_relation_counts(
+        counts,
+        len(attack_pairs),
+        0,
+        len(attacks),
+        checked,
+        refused,
+        unchecked,
+    )
     _log_translation_yield("Weighted", data, ("attacks",), len(attacks))
     if attacks:
         logger.info(
             "Weighted translator: derived %d genuine weighted attack(s) from text.",
             len(attacks),
         )
-        return TranslationResult(relations=attacks, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=attacks, cause=CAUSE_EVALUATED, counts=counts
+        )
+    if unchecked > 0:
+        return _relation_check_failed([], counts)
+    return _empty_translation_outcome(data, [], counts, axis="Weighted attacks")
 
 
 async def translate_to_dung_attacks(
@@ -1366,6 +2212,32 @@ async def translate_to_dung_attacks(
             relations=[], cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
     attacks = _validate_dung_attacks(data, arg_by_id)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    id_by_text = {text: uid for uid, text in arg_by_id.items()}
+    attack_pairs = [
+        (id_by_text.get(src, ""), id_by_text.get(tgt, "")) for src, tgt in attacks
+    ]
+    kept_indices, checked, refused, unchecked = await _run_relation_check(
+        document_for_prompt, arg_by_id, attack_pairs, "against"
+    )
+    attacks = [attacks[index] for index in kept_indices]
+    _record_relation_counts(
+        counts,
+        len(attack_pairs),
+        0,
+        len(attacks),
+        checked,
+        refused,
+        unchecked,
+    )
     _log_translation_yield("Dung", data, ("attacks",), len(attacks))
     if attacks:
         logger.info(
@@ -1373,8 +2245,12 @@ async def translate_to_dung_attacks(
             "endpoints are inventory members by construction (#1698).",
             len(attacks),
         )
-        return TranslationResult(relations=attacks, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations=[], cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=attacks, cause=CAUSE_EVALUATED, counts=counts
+        )
+    if unchecked > 0:
+        return _relation_check_failed([], counts)
+    return _empty_translation_outcome(data, [], counts, axis="Dung attacks")
 
 
 # --- #3546: the DeLP program producer (asks 2-6) ---
@@ -1543,6 +2419,18 @@ async def translate_to_delp_program(
             relations={}, cause=CAUSE_TRANSLATOR_FAILED, error=type(e).__name__
         )
     program = _validate_delp_program(data, arg_by_id)
+    document_for_prompt, document_cut = _document_for_relation_prompt(input_text)
+    counts = _base_translation_counts(
+        input_text,
+        arguments,
+        arg_by_id,
+        document_for_prompt,
+        document_cut,
+        data,
+    )
+    _record_relation_counts(
+        counts, 0, 0, 0, 0, {label: 0 for label in _RELATION_LABELS}, 0
+    )
     _log_translation_yield(
         "DeLP",
         data,
@@ -1556,8 +2444,10 @@ async def translate_to_delp_program(
             len(program["program_text"].splitlines()),
             len(program["queries"]),
         )
-        return TranslationResult(relations=program, cause=CAUSE_EVALUATED)
-    return TranslationResult(relations={}, cause=CAUSE_NO_GENUINE_RELATIONS)
+        return TranslationResult(
+            relations=program, cause=CAUSE_EVALUATED, counts=counts
+        )
+    return _empty_translation_outcome(data, {}, counts, axis="DeLP program")
 
 
 __all__ = [
@@ -1575,7 +2465,7 @@ __all__ = [
     "CAUSE_NO_GENUINE_RELATIONS",
     "CAUSE_TRANSLATOR_UNCONFIGURED",
     "_build_inventory",
-    "_validate_supports",
+    "_validate_supports_legacy",
     "_validate_contraries",
     "_validate_aspic_rules",
     "_validate_aspic_contradictions",

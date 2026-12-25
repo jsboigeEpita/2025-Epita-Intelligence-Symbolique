@@ -1,0 +1,36 @@
+{
+  "key": "27f9a141a3e0c7287931d7f469e8aa1b051b7451a3f662c73cb7c4ad9aca61af",
+  "value": {
+    "id": "msg_011CiLErpNJ4f2RaqTxck79K",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Les experts sont unanimes » → conclusion « C'est vrai (ce sur quoi les experts sont unanimes est vrai) ». Verdict de structure : saut_logique. L'unanimité des experts ne garantit pas la vérité de ce sur quoi ils s'accordent, donc la conclusion ne découle pas de la prémisse : saut logique net.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101111,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 279,
+      "prompt_tokens": 403,
+      "total_tokens": 682,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

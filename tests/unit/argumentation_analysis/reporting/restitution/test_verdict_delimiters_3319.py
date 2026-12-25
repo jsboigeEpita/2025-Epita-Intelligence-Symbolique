@@ -112,7 +112,7 @@ class TestTheVerdictPrintsBare:
 
 class TestTheVerdictSubstanceIsUntouched:
     """Anti-pendulum: the quoting change softens nothing — the verdict
-    keeps its measured base, its display names and its exclusivity clause.
+    keeps its measured base and its display names.
     The instruction is the one thing #3335 removes (#3319's own reasoning:
     an instruction the writer can ignore is not a guarantee)."""
 
@@ -120,24 +120,27 @@ class TestTheVerdictSubstanceIsUntouched:
         """Rewritten for #3335 — this pin used to demand « reprends-le tel
         quel ». The copy instruction is what failed (R1130a/R1131a/R1132a all
         dropped the base), so what is pinned now is the reader surface: the
-        sentence, byte for byte, with its base, its display name and its
-        exclusivity clause — and no instruction riding it."""
+        sentence, byte for byte, with its base and its display name — and no
+        instruction riding it. The exclusivity clause was one: since #4115 the
+        prompt carries it and the reader's sentence does not."""
         sentence = discourse_virtue_sentence(
             [_strength("redondance_faible", at_top=6, evaluated=7, units=35)]
         )
         assert sentence == (
             "Le discours tient sur faible redondance "
-            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités). "
-            "Aucune autre vertu ne se dit du discours."
+            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)."
         )
 
-    def test_the_lead_the_figures_and_the_exclusivity_stay(self) -> None:
+    def test_the_lead_and_the_figures_stay_without_the_writers_rule(self) -> None:
         sentence = discourse_virtue_sentence(
             [_strength("redondance_faible", at_top=6, evaluated=7, units=35)]
         )
         assert "Le discours tient sur" in sentence
-        assert "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)" in sentence
-        assert "Aucune autre vertu ne se dit du discours." in sentence
+        assert (
+            "(6/7 arguments évalués — barre : 3/4 des arguments évalués, 35 unités)"
+            in sentence
+        )
+        assert "Aucune autre vertu" not in sentence
 
     def test_the_display_name_not_the_identifier(self) -> None:
         sentence = discourse_virtue_sentence(

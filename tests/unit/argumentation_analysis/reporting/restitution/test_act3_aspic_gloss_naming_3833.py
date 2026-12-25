@@ -46,7 +46,9 @@ def test_the_undercut_statement_stays_a_full_sentence() -> None:
     )
     assert statement.startswith("le cadre ASPIC+")
     assert "1 « undercut »" in statement
-    assert "l'apport singulier d'ASPIC+, sans équivalent dans la stack" in statement
+    # #4115 — and nothing about our own stack: the reader has no stack.
+    assert "l'inférence elle-même est contestée à la racine" in statement
+    assert "stack" not in statement
     assert statement.endswith(".")
 
 

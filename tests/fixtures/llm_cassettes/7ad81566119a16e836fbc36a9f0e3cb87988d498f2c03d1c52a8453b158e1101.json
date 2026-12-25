@@ -1,0 +1,36 @@
+{
+  "key": "7ad81566119a16e836fbc36a9f0e3cb87988d498f2c03d1c52a8453b158e1101",
+  "value": {
+    "id": "msg_011CiLFAycRT5J86uScDugq2",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": true, \"clarity_verdict\": \"opaque_réel\", \"reasoning\": \"La phrase annonce trois options alors que seules A et B sont présentées, et aucun élément du contexte ne permet d'identifier une troisième option, de sorte que la référence reste réellement non résolvable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101359,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 553,
+      "prompt_tokens": 657,
+      "total_tokens": 1210,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

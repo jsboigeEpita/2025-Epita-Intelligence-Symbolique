@@ -1,0 +1,36 @@
+{
+  "key": "892d709e24dac4fb456fcd458a2d3cb3febb87283976e0ac4ade9c288cfbde19",
+  "value": {
+    "id": "msg_011CiLFW13mXefiBwBqoTuwB",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": true, \"structure_verdict\": \"progression_logique\", \"reasoning\": \"La prémisse donne une raison directe (la protection collective des non-vaccinables) qui soutient la conclusion favorable à la vaccination généralisée, même si le passage des taux élevés à une vaccination généralisée suppose implicitement des considérations supplémentaires (coûts, risques, obligations).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101617,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 489,
+      "prompt_tokens": 715,
+      "total_tokens": 1204,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

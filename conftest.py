@@ -9,6 +9,12 @@ import os
 import pytest
 
 
+def pytest_addoption(parser):
+    # Keep the defensive setting valid even when optional pytest-dotenv is absent.
+    # If installed, its early hook has already read the same explicit ini value.
+    parser.addini("env_files", type="linelist", default=[".env"], help="dotenv files")
+
+
 def pytest_configure(config):
     """
     Enregistre les markers personnalisés pour pytest.

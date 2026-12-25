@@ -152,8 +152,8 @@ async def test_wait_for_backend_health_check_ok(mock_get, manager):
 
 
 @pytest.mark.asyncio
-@patch("scripts.apps.webapp.backend_manager.time.time")
-async def test_wait_for_backend_global_timeout(mock_time, manager):
+@patch("scripts.apps.webapp.backend_manager.time")
+async def test_wait_for_backend_global_timeout(mock_clock, manager):
     """Tests that _wait_for_backend returns False when the global timeout is reached."""
     manager.process = MagicMock()
     manager.process.poll.return_value = None  # Processus en cours
@@ -161,7 +161,7 @@ async def test_wait_for_backend_global_timeout(mock_time, manager):
     # Simuler l'écoulement du temps pour dépasser le timeout global.
     time_sequence = [1000.0, 1001.0, 1000.0 + manager.timeout_seconds + 1.0]
     time_iterator = iter(time_sequence)
-    mock_time.side_effect = lambda: next(time_iterator, time_sequence[-1])
+    mock_clock.time.side_effect = lambda: next(time_iterator, time_sequence[-1])
 
     # Faire échouer les health checks
     with patch(

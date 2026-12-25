@@ -7,10 +7,12 @@ Split from unified_pipeline.py (#310).
 """
 
 import asyncio
+import threading
 import contextvars
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -35,6 +37,7 @@ from typing import (
 
 from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
 from argumentation_analysis.core.reading_window import (
+    K_CALL_CONCURRENCY,
     LLM_EXTRACTION_WINDOW,
     LOGIC_ARGUMENT_WINDOW,
     LOGIC_READING_WINDOW,
@@ -52,6 +55,10 @@ from argumentation_analysis.core.reading_window import (
     selected_text_and_selection,
     stratified_window_offsets,
 )
+from argumentation_analysis.orchestration.structured_arg_translator import (
+    _MAX_INVENTORY as _AF_FRAME_NODE_BUDGET,
+)
+from argumentation_analysis.plugins.widenet_occurrences import merge_identity
 from argumentation_analysis.plugins.identification_models import confidence_outranks
 from argumentation_analysis.core.fallacy_attribution import (  # #3754
     move_author_value_definitions_fr,
@@ -80,6 +87,9 @@ from argumentation_analysis.core.endpoint_compat import (
     sampling_kwargs,
 )
 from argumentation_analysis.services.llm_cache import LLMCacheMiss
+from argumentation_analysis.services.local_llm_service import (
+    DEFAULT_LOCAL_LLM_TIMEOUT_S,
+)
 from argumentation_analysis.orchestration.fol_cause import (
     classify_inconsistency,
     classify_pl_inconsistency,
@@ -90,14 +100,23 @@ from argumentation_analysis.orchestration.selection import (
     SelectableUnit,
     anchored_unit_record,
     anchored_units_for_named_moves,
+    budget_priority_armed,
+    budget_priority_pick_label,
+    budget_priority_record,
+    budgeted_selection,
+    central_claim_priority_ids,
     coverage_figure,
     FORMAL_PRIORITY_ARMS,
     FORMAL_PRIORITY_EVERY_TARGET,
     FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_OFF,
+    FORMAL_PRIORITY_PILLARS,
     formal_lens_selection,
+    formal_pillar_record,
     merged_population_units,
     named_move_residue,
+    pillar_record_for_selection,
+    pillar_seat_selection,
     rests_on_unit_ids,
     select_for_budget,
     state_text_length,
@@ -263,6 +282,7 @@ __all__ = [
     "_invoke_fol_reasoning",
     "_invoke_cross_passage_consistency",
     "_invoke_coverage_review",
+    "_invoke_read_first",
     "_coverage_route_to_lens",
     "_coverage_run_logic_lens",
     "_invoke_nl_to_logic",
@@ -975,9 +995,10 @@ async def _invoke_quality_evaluator(
     )
     state_obj = context.get("_state_object")
     _population = merged_population_units(state_obj, fallback_args=extract_args)
-    _selection = select_for_budget(
-        _population, 8, text_length=state_text_length(state_obj)
-    )
+    # #4081 — the budget (8) stays; the resolved arm decides the picks. Armed,
+    # the passage that states each central claim takes a seat the stratified
+    # pass left out.
+    _selection = budgeted_selection(state_obj, _population, 8)
     raw_args = [
         {"text": u.text, "source_quote": u.source_quote, "unit_id": u.unit_id}
         for u in _selection.selected
@@ -992,6 +1013,8 @@ async def _invoke_quality_evaluator(
             span=_selection.span,
             largest_uncovered_stretch=_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _selection.selected],
+            # #4081 — off: None, the record's exact former shape.
+            extra_fields=budget_priority_record(state_obj, _selection.priority_taken),
         )
 
     # (#289) Read fallacy output to penalize arguments affected by fallacies
@@ -1761,6 +1784,8 @@ def _stamp_counter_targets(
         if not isinstance(ca, dict):
             stamped.append(ca)
             continue
+        # Provenance is assigned by the producer, never by the model reply.
+        ca.pop("source_fallacy_id", None)
         echo = str(ca.get("target_argument", "")).strip()
         key = (
             echo[1:-1].strip() if echo.startswith("[") and echo.endswith("]") else echo
@@ -2208,10 +2233,11 @@ async def _invoke_counter_argument(
             # both phases see the same units); the positional arg_{i+1} key
             # the old sweep minted is replaced by the unit's own id.
             _ca_state = context.get("_state_object")
-            _ca_selection = select_for_budget(
+            # #4081 — same seam, same budget of 10.
+            _ca_selection = budgeted_selection(
+                _ca_state,
                 merged_population_units(_ca_state, fallback_args=arguments),
                 10,
-                text_length=state_text_length(_ca_state),
             )
             if _ca_state is not None and hasattr(_ca_state, "record_analysis_coverage"):
                 _ca_state.record_analysis_coverage(
@@ -2223,6 +2249,9 @@ async def _invoke_counter_argument(
                     span=_ca_selection.span,
                     largest_uncovered_stretch=_ca_selection.largest_uncovered_stretch,
                     unit_ids=[u.unit_id for u in _ca_selection.selected],
+                    extra_fields=budget_priority_record(
+                        _ca_state, _ca_selection.priority_taken
+                    ),
                 )
 
             # (#289) Read quality scores to prioritize weakest arguments
@@ -2242,11 +2271,15 @@ async def _invoke_counter_argument(
             # Fallacy-first priority kept (#2896): fallacious targets lead.
             targets = []
             target_ids: List[Optional[str]] = []
-            for f in fallacies:
+            fallacy_target_indexes: Dict[str, List[int]] = {}
+            for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
                     targets.append(
                         f"[FALLACY: {f.get('type', f.get('fallacy_type', ''))}] "
                         f"{f.get('explanation', '')[:100]}"
+                    )
+                    fallacy_target_indexes.setdefault(targets[-1], []).append(
+                        phase_index
                     )
                     # #2968: the fallacy payload carries the arg_N it attacks
                     # (#1633: an identifier HERE, free text in the counter
@@ -2313,6 +2346,29 @@ async def _invoke_counter_argument(
                 target_ids=target_ids,
                 context_note=_ca_context_note,
             )
+            # The phase index is the persisted join to the fallacy producer.
+            # Duplicate offered texts or phase indices are ambiguous, never
+            # choose the first candidate.
+            stored_fallacies = getattr(_ca_state, "identified_fallacies", {})
+            if isinstance(stored_fallacies, dict):
+                for counter in llm_counters:
+                    if not isinstance(counter, dict):
+                        continue
+                    indexes = fallacy_target_indexes.get(
+                        str(counter.get("target_text") or ""), []
+                    )
+                    if len(indexes) != 1:
+                        continue
+                    matches = [
+                        str(key)
+                        for key, value in stored_fallacies.items()
+                        if isinstance(value, dict)
+                        and value.get("phase_index") == indexes[0]
+                        and value.get("target_argument_id")
+                        == counter.get("target_unit_id")
+                    ]
+                    if len(matches) == 1:
+                        counter["source_fallacy_id"] = matches[0]
     except LLMCacheMiss:
         raise
     except Exception as e:
@@ -2730,8 +2786,11 @@ async def _invoke_debate_analysis(
                 and _deb_units
                 and hasattr(_deb_state, "record_analysis_coverage")
             ):
-                _deb_selection = select_for_budget(
-                    _deb_units, 6, text_length=state_text_length(_deb_state)
+                # #4081 — same seam, same budget of 6.
+                _deb_selection = budgeted_selection(_deb_state, _deb_units, 6)
+                # #4081 — the header names the pick that was made.
+                _deb_pick_label = budget_priority_pick_label(
+                    _deb_state, "sélection stratifiée"
                 )
                 _deb_argument_lines = [
                     f"  A{i + 1}. {u.text}"
@@ -2746,6 +2805,9 @@ async def _invoke_debate_analysis(
                     span=_deb_selection.span,
                     largest_uncovered_stretch=_deb_selection.largest_uncovered_stretch,
                     unit_ids=[u.unit_id for u in _deb_selection.selected],
+                    extra_fields=budget_priority_record(
+                        _deb_state, _deb_selection.priority_taken
+                    ),
                 )
             else:
                 _deb_argument_lines = [
@@ -2759,7 +2821,7 @@ async def _invoke_debate_analysis(
                     "ARGUMENTS identified"
                     + (
                         f" ({_deb_selection.k} de {_deb_selection.n_total} "
-                        "unités de la population, sélection stratifiée)"
+                        f"unités de la population, {_deb_pick_label})"
                         if _deb_selection is not None
                         else ""
                     )
@@ -2942,7 +3004,7 @@ async def _invoke_debate_analysis(
         if _deb_cov:
             _deb_bits.append(
                 f"{_deb_cov.get('k')} de {_deb_cov.get('N')} unités débattues "
-                "(sélection stratifiée)"
+                f"({_deb_pick_label})"
             )
         if _deb_fallacies_ctx:
             _deb_bits.append(
@@ -3061,6 +3123,18 @@ def _record_governance_vote_population(
             voted, state_text_length(state)
         )
         record["N"] = len(units)
+        # #4081 — the vote has no selection of its own: its options ARE
+        # quality's scored units, so the central-claims arm reaches the vote
+        # THROUGH quality. The count is measured on the voted units (the
+        # priority seats among them), never a fabricated selection. Unarmed,
+        # the record keeps exactly its former keys.
+        _priority = budget_priority_record(state, 0)
+        if _priority is not None:
+            _priority_ids = central_claim_priority_ids(state, units)
+            _priority["budget_priority_seats_taken"] = sum(
+                1 for u in voted if str(u.unit_id) in _priority_ids
+            )
+            record.update(_priority)
         if state is not None and hasattr(state, "record_analysis_coverage"):
             state.record_analysis_coverage(
                 "governance_vote",
@@ -3071,6 +3145,7 @@ def _record_governance_vote_population(
                 span=span,
                 largest_uncovered_stretch=stretch,
                 unit_ids=record["unit_ids"],
+                extra_fields=_priority,
             )
         return record
     # No visible population: k and the ids are all that can be proven. No N —
@@ -3487,9 +3562,8 @@ async def _invoke_governance(
     _gov_state = context.get("_state_object")
     _gov_units = merged_population_units(_gov_state)
     if _gov_units:
-        _gov_selection = select_for_budget(
-            _gov_units, 6, text_length=state_text_length(_gov_state)
-        )
+        # #4081 — same seam, same budget of 6.
+        _gov_selection = budgeted_selection(_gov_state, _gov_units, 6)
         for i, _gov_unit in enumerate(_gov_selection.selected):
             positions[f"agent_{i+1}"] = _gov_unit.text
         if _gov_state is not None and hasattr(_gov_state, "record_analysis_coverage"):
@@ -3502,6 +3576,9 @@ async def _invoke_governance(
                 span=_gov_selection.span,
                 largest_uncovered_stretch=_gov_selection.largest_uncovered_stretch,
                 unit_ids=[u.unit_id for u in _gov_selection.selected],
+                extra_fields=budget_priority_record(
+                    _gov_state, _gov_selection.priority_taken
+                ),
             )
     elif arguments:
         for i, arg in enumerate(arguments[:6]):
@@ -3726,7 +3803,7 @@ async def _invoke_governance(
                 )
                 context_parts.append(
                     (
-                        "Quality assessment: unmeasured on this run, "
+                        "Quality assessment: unmeasured in this analysis, "
                         if avg_frac is None
                         else f"Quality assessment: {avg_frac:.0%} of the "
                         "applicable dimensions held on average, "
@@ -4192,12 +4269,21 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # default) it makes the call this site always made; armed, the units
         # the speaker's own sophismes target take seats first, at the same
         # budget of 10.
-        _jtms_selection = formal_lens_selection(
-            _jtms_state,
-            _jtms_units,
-            10,
-            getattr(_jtms_state, "formal_priority_armed", "") or "",
-        )
+        # #4064 — ``pillars`` seats claims in the 40-unit AF frame only (the
+        # paid trial moved no other population): under it this 10-seat
+        # population keeps the unarmed selection.
+        _jtms_arm = getattr(_jtms_state, "formal_priority_armed", "") or ""
+        if _jtms_arm == FORMAL_PRIORITY_PILLARS:
+            _jtms_arm = FORMAL_PRIORITY_OFF
+        if budget_priority_armed(_jtms_state):
+            # #4081 — the budgeted arm, measured by the same replay rule as
+            # every other site. The pipeline refuses a run that arms both
+            # switches, so this cannot shadow an armed formal arm.
+            _jtms_selection = budgeted_selection(_jtms_state, _jtms_units, 10)
+        else:
+            _jtms_selection = formal_lens_selection(
+                _jtms_state, _jtms_units, 10, _jtms_arm
+            )
         _raw_arg_texts = [_text({"text": u.text}) for u in _jtms_selection.selected]
         # #2895 — the belief name carries the unit's OWN id, never the
         # selection index: a stratified pick reorders units, so arg_{i+1}
@@ -4214,6 +4300,9 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 span=_jtms_selection.span,
                 largest_uncovered_stretch=_jtms_selection.largest_uncovered_stretch,
                 unit_ids=[u.unit_id for u in _jtms_selection.selected],
+                extra_fields=budget_priority_record(
+                    _jtms_state, _jtms_selection.priority_taken
+                ),
             )
     else:
         _fallback_args = raw_args[:10]
@@ -4259,9 +4348,7 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             # the quality writer emits); the positional key only ever
             # matched by accident of the pre-#2887 prefix selection.
             confidence: float = float(
-                per_arg_scores.get(
-                    _raw_arg_ids[i], per_arg_scores.get(f"argument_{i + 1}", {})
-                ).get("note_finale", 0.5)
+                per_arg_scores.get(_raw_arg_ids[i], {}).get("note_finale", 0.5)
             )
         else:
             confidence = 0.5
@@ -4312,6 +4399,14 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                     for p in _bipolar_entry.get("supports", []) or []
                     if isinstance(p, (list, tuple)) and len(p) == 2
                 )
+    # Count distinct non-self recorded relations with at least one endpoint
+    # outside the selected beliefs. This does not change the ten-seat policy.
+    _supports_without_seat = sum(
+        1
+        for source, target in set(_support_pairs)
+        if source != target
+        and (source not in _belief_by_uid or target not in _belief_by_uid)
+    )
     for source_uid, target_uid in _support_pairs:
         source_belief = _belief_by_uid.get(source_uid)
         target_belief = _belief_by_uid.get(target_uid)
@@ -4366,6 +4461,31 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # fallacy — a non-dict entry or an unmeasured confidence (the two
     # ``continue``s below) never reached the network, so it names no edge.
     _jtms_applied_indexes: List[int] = []
+    _unresolved_fallacy_targets = 0
+    _fallacy_targets_without_seat = 0
+    if _jtms_units:
+        _population_texts = [(u.unit_id, u.text) for u in _jtms_units]
+    else:
+        _population_texts = [
+            (
+                (
+                    str(arg.get("unit_id") or f"arg_{index + 1}")
+                    if isinstance(arg, dict)
+                    else f"arg_{index + 1}"
+                ),
+                str(arg.get("text", str(arg))) if isinstance(arg, dict) else str(arg),
+            )
+            for index, arg in enumerate(raw_args)
+        ]
+        if not _population_texts and _jtms_sentences_total is not None:
+            _population_texts = [
+                (f"arg_{index + 1}", sentence)
+                for index, sentence in enumerate(sentences)
+            ]
+    _population_ids = {uid for uid, _ in _population_texts} | set(_raw_arg_ids)
+    _population_by_text: Dict[str, List[str]] = {}
+    for _uid, _full_text in _population_texts:
+        _population_by_text.setdefault(_full_text, []).append(_uid)
     # #3434 — fallacies the descent declares UNMEASURED (#3029/#3034: the
     # key is present and None, the reason travels in ``confidence_note``).
     # They are excluded from the belief set and named in the phase output:
@@ -4404,62 +4524,32 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
         # #3917 — the phase rank of a fallacy that DID enter the network.
         _jtms_applied_indexes.append(i)
 
-        # Find which argument the fallacy undermines
+        # Resolve against the whole population before asking whether it has a
+        # seat. Belief labels are truncated and cannot identify full text.
         target_idx = -1
-        target_arg_text = f.get("target_argument", "")
-        if target_arg_text and arg_beliefs:
-            # #2968: ``target_argument`` carries the unit's own ``arg_N``
-            # identifier here (#1633) and belief names are ``{unit_id}:{…}``
-            # (#2895) — the exact id prefix names the belief. Producers that
-            # stamp no id send the unit's TEXT (#1167 wide-net): an exact
-            # text equality against the belief's text part identifies the
-            # same way, and a substring counts only when long (≥ 20) and
-            # unique. The old first-hit substring scan landed ``arg_1`` on
-            # ``arg_10:…`` — the same mislink family the counters measured
-            # (#2968 rework, #2895 witness).
-            target = str(target_arg_text)
-
-            def _belief_text(ab: str) -> str:
-                return ab.split(":", 1)[-1] if ":" in ab else ab
-
-            exact_id = [
-                idx for idx, ab in enumerate(arg_beliefs) if ab.startswith(f"{target}:")
+        target_id = f.get("target_argument_id")
+        target = f.get("target_argument", "")
+        resolved_id = None
+        if isinstance(target_id, str) and target_id in _population_ids:
+            resolved_id = target_id
+        elif isinstance(target, str) and target in _population_ids:
+            resolved_id = target
+        elif isinstance(target, str) and target:
+            text_matches = _population_by_text.get(target, [])
+            if len(text_matches) == 1:
+                resolved_id = text_matches[0]
+        if resolved_id is None:
+            _unresolved_fallacy_targets += 1
+        else:
+            matches = [
+                idx for idx, uid in enumerate(_raw_arg_ids) if uid == resolved_id
             ]
-            exact_text = [
-                idx for idx, ab in enumerate(arg_beliefs) if _belief_text(ab) == target
-            ]
-            candidates = exact_id or exact_text
-            if len(candidates) == 1:
-                target_idx = candidates[0]
-            elif len(target) >= 20:
-                sub = [
-                    idx
-                    for idx, ab in enumerate(arg_beliefs)
-                    if target in ab or _belief_text(ab)[:60] in target
-                ]
-                if len(sub) == 1:
-                    target_idx = sub[0]
-        # Fallback: try problematic_quote (exact text from source)
-        if target_idx < 0 and arg_beliefs:
-            quote_text = f.get("problematic_quote", "")
-            if quote_text:
-                quote_lower = quote_text.lower()[:80]
-                for idx, ab in enumerate(arg_beliefs):
-                    if quote_lower in ab.lower() or ab.lower() in quote_lower:
-                        target_idx = idx
-                        break
-        # Fallback: try explanation text
-        if target_idx < 0 and arg_beliefs:
-            expl_text = f.get("explanation", "")
-            if expl_text:
-                expl_lower = expl_text.lower()[:80]
-                for idx, ab in enumerate(arg_beliefs):
-                    if expl_lower in ab.lower() or ab.lower() in expl_lower:
-                        target_idx = idx
-                        break
-        # #2968: no positional fallback. An index is not an identity —
-        # guessing ``arg_{i}`` undermined a wrong unit whenever the
-        # resolvers above missed (#1019: honest absence, no invented edge).
+            if len(matches) == 1:
+                target_idx = matches[0]
+            elif not matches:
+                _fallacy_targets_without_seat += 1
+            else:
+                _unresolved_fallacy_targets += 1
 
         if target_idx >= 0:
             target_arg = arg_beliefs[target_idx]
@@ -4485,6 +4575,13 @@ async def _invoke_jtms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
                 f"{target_arg.split(':', 1)[0] if ':' in target_arg else target_arg}"
             )
             _recorded_edges += 1  # the defeat justification above is a real edge
+
+    # Coverage belongs to the selected population, not the phase output alone.
+    _coverage = getattr(_jtms_state, "analysis_coverage", {}).get("jtms")
+    if isinstance(_coverage, dict):
+        _coverage["unresolved_fallacy_targets"] = _unresolved_fallacy_targets
+        _coverage["fallacy_targets_without_seat"] = _fallacy_targets_without_seat
+        _coverage["supports_without_seat"] = _supports_without_seat
 
     # ── Step 5: Counter-arguments → competing beliefs ────────────────
     _jtms_counter_head = counter_args[:4]
@@ -4797,10 +4894,11 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
     # the unit's own id (the extract-era positional arg_{i+1} key named
     # another unit under a stratified pick — the #2895 family).
     _atms_state = context.get("_state_object")
-    _atms_selection = select_for_budget(
+    # #4081 — same seam, same budget of 8.
+    _atms_selection = budgeted_selection(
+        _atms_state,
         merged_population_units(_atms_state, fallback_args=raw_args[:8]),
         8,
-        text_length=state_text_length(_atms_state),
     )
     if _atms_state is not None and hasattr(_atms_state, "record_analysis_coverage"):
         _atms_state.record_analysis_coverage(
@@ -4812,6 +4910,9 @@ async def _invoke_atms(input_text: str, context: Dict[str, Any]) -> Dict[str, An
             span=_atms_selection.span,
             largest_uncovered_stretch=_atms_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _atms_selection.selected],
+            extra_fields=budget_priority_record(
+                _atms_state, _atms_selection.priority_taken
+            ),
         )
     arg_names: list[str] = []
     arg_ids: list[str] = []
@@ -5159,7 +5260,7 @@ def _summarize_neural_finish_reasons(
     for event in events:
         phase = event["phase"]
         bucket = phases.setdefault(
-            phase, {"attempts": 0, "statuses": {}, "reasons": {}}
+            phase, {"attempts": 0, "statuses": {}, "reasons": {}, "models": {}}
         )
         bucket["attempts"] += 1
         status = event["status"]
@@ -5167,7 +5268,31 @@ def _summarize_neural_finish_reasons(
         for reason in event.get("finish_reasons", []):
             key = reason if reason is not None else "unknown"
             bucket["reasons"][key] = bucket["reasons"].get(key, 0) + 1
+        for key in {
+            model if model is not None else "unknown"
+            for model in event.get("served_models", [])
+        }:
+            bucket["models"][key] = bucket["models"].get(key, 0) + 1
     return phases
+
+
+#: #1087 — the funnel's call count is not known in advance, so its limit is fixed.
+_NEURAL_FUNNEL_LIMIT_S = 300.0
+#: #4040 — a one-shot makes one call per chunk of the text, at most
+#: ``K_CALL_CONCURRENCY`` at a time, so its limit follows the number of rounds.
+#: Measured on the self-hosted engine with the taxonomy in the prompt: 58 to 69 s
+#: per round on three documents, and a 30-chunk one had 29 replies after 600 s
+#: (8 rounds) — under a fixed 300 s it was never read.
+_NEURAL_ONE_SHOT_ROUND_S = 100.0
+
+
+def _neural_reading_limit_s(text_length: int, regime: str) -> float:
+    """How long the self-hosted tier may read one document."""
+    if regime == "funnel":
+        return _NEURAL_FUNNEL_LIMIT_S
+    chunks = len(chunked_reading_offsets(text_length, WHOLE_TEXT_CALL_CAPACITY))
+    rounds = math.ceil(chunks / K_CALL_CONCURRENCY)
+    return max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S)
 
 
 async def _invoke_camembert_fallacy(
@@ -5196,6 +5321,7 @@ async def _invoke_camembert_fallacy(
             "degraded": True,
             "degradation_reason": ("Self-hosted LLM endpoint/model not configured"),
             "explanation": "Self-hosted LLM endpoint not configured",
+            "configured_model": model_id or None,
             "total_fallacies": 0,
         }
 
@@ -5224,15 +5350,17 @@ async def _invoke_camembert_fallacy(
         master_kernel = Kernel()
         master_kernel.add_service(llm_service)
 
-        # #2141 temps 2: the funnel is selected, not assumed. Default
-        # "one_shot" preserves the behaviour this callable had before the
-        # parameter existed — no taxonomy source, so the wide-net resolves
-        # nothing and the run degenerates to a one-shot prompt. "funnel" hands
-        # the funnel its taxonomy, which is a deliberate opt-in: it turns one
-        # call into a wide-net plus up to MAX_BRANCHES descents.
+        # #2141 temps 2: the funnel is selected, not assumed. "funnel" is a
+        # deliberate opt-in: it turns one call into a wide-net plus up to
+        # MAX_BRANCHES descents.
+        # #4040 — the regime now chooses the PATH and both paths receive the
+        # taxonomy. Default "one_shot" used to be obtained by withholding it:
+        # the wide-net then ran on an empty navigator for nothing, and the
+        # one-shot asked for "the exact name as it appears in the taxonomy
+        # below" above an empty list.
         from argumentation_analysis.utils.taxonomy_loader import (
+            get_taxonomy_path,
             get_taxonomy_regime,
-            get_taxonomy_source_for_regime,
         )
 
         _regime = get_taxonomy_regime()
@@ -5240,7 +5368,7 @@ async def _invoke_camembert_fallacy(
         plugin = FallacyWorkflowPlugin(
             master_kernel=master_kernel,
             llm_service=llm_service,
-            taxonomy_file_path=get_taxonomy_source_for_regime(_regime),
+            taxonomy_file_path=str(get_taxonomy_path()),
             # #2850 lot 7 — document-path construction: the plugin's windows
             # (wide-net head, descent prompts, one-shot) record into the
             # #1737 table so the acts can say them.
@@ -5253,19 +5381,24 @@ async def _invoke_camembert_fallacy(
             f"{_strat_text_cam}\n\n{input_text}" if _strat_text_cam else input_text
         )
 
-        # Bounded wide-net descent (#1087) — same backstop as the main path above:
-        # the camembert wide-net is unbounded and explodes on dense corpora. The
-        # per-arg enrichment below (already bounded) is a real fallback method.
+        # Bounded reading (#1087): the descent is unbounded and explodes on dense
+        # corpora; a one-shot's limit follows its known number of calls (#4040).
+        _limit_s = _neural_reading_limit_s(len(_effective_text_cam), _regime)
         try:
             result_json = await asyncio.wait_for(
-                plugin.run_guided_analysis(argument_text=_effective_text_cam),
-                timeout=300.0,
+                plugin.run_guided_analysis(
+                    argument_text=_effective_text_cam,
+                    use_one_shot=_regime != "funnel",
+                ),
+                timeout=_limit_s,
             )
             result = json.loads(result_json)
         except asyncio.TimeoutError:
             logger.warning(
-                "Camembert wide-net fallacy descent timed out (>300s) on %d chars "
-                "— continuing with per-argument enrichment only (#1087)",
+                "Self-hosted fallacy reading (%s) timed out (>%.0fs) on %d chars "
+                "— no neural reading of this document (#1087)",
+                _regime,
+                _limit_s,
                 len(_effective_text_cam),
             )
             result = {
@@ -5303,18 +5436,16 @@ async def _invoke_camembert_fallacy(
             "detected_fallacies": detected,
             "arguments": {},
             "tiers_used": ["self_hosted_llm"],
+            "configured_model": model_id,
             "explanation": f"Self-hosted LLM ({model_id}): {len(detected)} fallacy(ies) detected",
             "total_fallacies": len(detected),
             "extraction_method": result.get("exploration_method", "self_hosted"),
         }
         # #2141: carry the regime the run was actually produced under, so a
         # consumer can tell a one-shot from a funnel run without re-deriving
-        # the call path. In the default "one_shot" regime the plugin also
-        # reports a bypass marker: this callable hands it no taxonomy source,
-        # so the wide-net runs on an empty navigator and silently degrades to
-        # one-shot. Carrying that marker here turns a swallowed degradation
-        # into a value a downstream consumer can branch on, instead of a
-        # one-shot result indistinguishable from a deliberate one.
+        # the call path. The plugin's bypass marker says a funnel was asked
+        # for and its navigator held nothing (a taxonomy file that did not
+        # load); a one-shot that was selected carries none (#4040).
         _ret["analysis_regime"] = result.get("analysis_regime", _regime)
         if result.get("fallback_reason"):
             _ret["degraded"] = True
@@ -5334,8 +5465,19 @@ async def _invoke_camembert_fallacy(
             _ret["error"] = plugin_error
         events = getattr(plugin, "finish_reason_events", [])
         if isinstance(events, list):
+            events = [{**event, "configured_model": model_id} for event in events]
             _ret["finish_reason_events"] = events
             _ret["finish_reason_counts"] = _summarize_neural_finish_reasons(events)
+            served = sorted(
+                {
+                    model
+                    for event in events
+                    for model in event.get("served_models", [])
+                    if model
+                }
+            )
+            if any(model != model_id for model in served):
+                _ret["explanation"] += f"; served by {', '.join(served)}"
         if _strat_ids_cam:
             _ret["strategic_objective_ids"] = _strat_ids_cam
         return _ret
@@ -5348,7 +5490,11 @@ async def _invoke_camembert_fallacy(
             e,
         )
         recorded = getattr(plugin, "finish_reason_events", None)
-        recorded = recorded if isinstance(recorded, list) else []
+        recorded = (
+            [{**event, "configured_model": model_id} for event in recorded]
+            if isinstance(recorded, list)
+            else []
+        )
         return {
             "detected_fallacies": {},
             "arguments": {},
@@ -5366,6 +5512,7 @@ async def _invoke_camembert_fallacy(
                 f"endpoint={endpoint!r}): {e}"
             ),
             "explanation": f"Self-hosted LLM unavailable: {e}",
+            "configured_model": model_id,
             "total_fallacies": 0,
             "error": str(e),
             "finish_reason_events": recorded,
@@ -5375,19 +5522,18 @@ async def _invoke_camembert_fallacy(
 
 _LOCAL_LLM_UNIT_BUDGET = 12
 _LOCAL_LLM_WINDOW_CHARS = 12000
-_DEFAULT_LOCAL_LLM_TIMEOUT_S = 60.0
 
 
 def _local_llm_timeout_s() -> float:
     """``SELF_HOSTED_LLM_TIMEOUT`` decides the per-request budget (#3124).
 
-    Default 60.0 keeps the pre-#3124 behavior where nothing is declared. A
+    ``DEFAULT_LOCAL_LLM_TIMEOUT_S`` applies where nothing is declared. A
     declared value that is not a positive number is a configuration error:
     logged, and the default applies — the phase never crashes on its config.
     """
     raw = os.environ.get("SELF_HOSTED_LLM_TIMEOUT", "")
     if not raw:
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     try:
         value = float(raw)
     except ValueError:
@@ -5396,9 +5542,9 @@ def _local_llm_timeout_s() -> float:
         logger.warning(
             "SELF_HOSTED_LLM_TIMEOUT=%r is not a positive number — using %.1f s",
             raw,
-            _DEFAULT_LOCAL_LLM_TIMEOUT_S,
+            DEFAULT_LOCAL_LLM_TIMEOUT_S,
         )
-        return _DEFAULT_LOCAL_LLM_TIMEOUT_S
+        return DEFAULT_LOCAL_LLM_TIMEOUT_S
     return value
 
 
@@ -5613,15 +5759,16 @@ def _semantic_query_from_state(state: Any) -> Tuple[str, str]:
     extracted: searching back what the pipeline just produced is the
     self-referential loop R1300 measured. A reading that recorded no thesis
     leaves no question, and the phase says so instead of embedding the empty
-    string.
+    string. #4037 — an editorial move (a bracketed note of the document) is
+    never the thesis: the question reads the SPEAKER's moves.
 
     Returns ``(query, reason)``; ``reason`` is ``""`` when a query exists.
     """
-    from argumentation_analysis.agents.core.reading import defining_moves
+    from argumentation_analysis.agents.core.reading import speaker_moves
 
     if state is None:
         return "", "no state object in context — the first reading is unreachable"
-    moves = defining_moves(state)
+    moves = speaker_moves(state)
     if not moves:
         return "", "the first reading recorded no defining move — no question to ask"
     wanted = ("thesis", "mechanism")
@@ -5692,6 +5839,9 @@ _CORPUS_KB_HOLDER: Dict[Tuple[str, str, str, str], List[Any]] = {}
 #: status names it (``skipped: corpus_failed (cached)``). The value is the
 #: exception's ``Type: message`` so the cached skip stays self-describing.
 _CORPUS_KB_FAILED: Dict[Tuple[str, str, str, str], str] = {}
+# Hold this only in worker threads: concurrent first readers must not each
+# embed the corpus, and waiting for another build must not block asyncio.
+_CORPUS_KB_BUILD_LOCK = threading.Lock()
 
 
 def _load_corpus_definitions(
@@ -5887,48 +6037,56 @@ async def _corpus_second_reader(
     config_file = app_settings.config_file_enc
     definitions_path = str(config_file)
     key = (route.base_url, route.model, route.source, definitions_path)
-    kb = _CORPUS_KB_HOLDER.get(key)
-    if kb is None and key in _CORPUS_KB_FAILED:
-        # Remembered build failure (#3548 item 35, R1206): the cycle does not
-        # re-pay the embedding POSTs for every document — name it and stop.
-        return {
-            "status": "skipped: corpus_failed (cached)",
-            "reason": _CORPUS_KB_FAILED[key],
-        }
-    if kb is None:
-        # The decrypt stays OUTSIDE the guard: a corpus that cannot be read
-        # fails the reader as it always did — only the EMBEDDING transport
-        # failure is caught, cached and named (#3548 item 35).
-        entries = _load_corpus_definitions(config_file, passphrase)
-        try:
-            built, reason = sr.build_corpus_kb(entries, route)
-        except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
-            # #3548 item 35 (R1206): the build rides the reader's failure
-            # contract. A transport failure here is remembered for the process
-            # and named; the document's OWN spans are still returned next to
-            # corpus_status (the reader runs first so the corpus never costs
-            # the spans their say — and a corpus failure must not either).
-            logger.warning("corpus reader: KB build failed: %s", exc)
-            _CORPUS_KB_FAILED[key] = f"{type(exc).__name__}: {exc}"
-            return {
-                "status": "skipped: corpus_failed",
-                "reason": f"{type(exc).__name__}: {exc}",
-            }
-        if not built:
-            return {
-                "status": "skipped: no_corpus",
-                "reason": reason or "no corpus document yielded a chunk",
-            }
-        _CORPUS_KB_HOLDER[key] = built
-        kb = built
+
+    def load_or_build() -> Tuple[Optional[List[Any]], Optional[Dict[str, Any]]]:
+        # Serialize cache misses in worker threads, not on the event loop.
+        with _CORPUS_KB_BUILD_LOCK:
+            cached = _CORPUS_KB_HOLDER.get(key)
+            if cached is not None:
+                return cached, None
+            if key in _CORPUS_KB_FAILED:
+                return None, {
+                    "status": "skipped: corpus_failed (cached)",
+                    "reason": _CORPUS_KB_FAILED[key],
+                }
+            # Keep loading outside the build exception handler as before.
+            entries = _load_corpus_definitions(config_file, passphrase)
+            try:
+                built, reason = sr.build_corpus_kb(entries, route)
+            except Exception as exc:  # noqa: BLE001 — named build failure
+                logger.warning("corpus reader: KB build failed: %s", exc)
+                _CORPUS_KB_FAILED[key] = f"{type(exc).__name__}: {exc}"
+                return None, {
+                    "status": "skipped: corpus_failed",
+                    "reason": f"{type(exc).__name__}: {exc}",
+                    "corpus_build": getattr(exc, "stats", None),
+                }
+            if not built:
+                return None, {
+                    "status": "skipped: no_corpus",
+                    "reason": reason or "no corpus document yielded a chunk",
+                }
+            _CORPUS_KB_HOLDER[key] = built
+            return built, None
+
+    kb, skip = await asyncio.to_thread(load_or_build)
+    if skip is not None:
+        return skip
+    assert kb is not None
     # Exclusion by id at QUERY TIME, for this document alone (the extract
     # suffix reduces to the base opaque id): the analysed document never
     # answers its own query, and the cached KB serves every document of the
     # cycle with the same vectors.
+    build_stats = getattr(kb, "stats", None)
     kb = [e for e in kb if e.doc_id not in exclude]
     try:
         answer = await asyncio.to_thread(
-            sr.query_corpus_for_claim, claim, kb, route, top_k=10
+            sr.query_corpus_for_claim,
+            claim,
+            kb,
+            route,
+            top_k=10,
+            expected_model=(build_stats or {}).get("answered_model", ""),
         )
     except Exception as exc:  # noqa: BLE001 — named skip, never a silent success
         logger.warning("corpus reader: embedding failed: %s", exc)
@@ -5948,6 +6106,7 @@ async def _corpus_second_reader(
         "corpus_matches": matches,
         "corpus_threshold": answer["threshold"],
         "corpus_chunks": answer["chunks"],
+        "corpus_build": build_stats,
     }
 
 
@@ -6016,6 +6175,11 @@ async def _invoke_semantic_index(
     corpus_fields = {
         "corpus_status": corpus.get("status", "ran"),
         **({"corpus_reason": corpus["reason"]} if corpus.get("reason") else {}),
+        **(
+            {"corpus_build": corpus["corpus_build"]}
+            if corpus.get("corpus_build")
+            else {}
+        ),
         **(
             {
                 "corpus_matches": corpus["corpus_matches"],
@@ -6900,8 +7064,8 @@ _DUNG_ATTACKS_DERIVED_KEY = "_dung_attacks_derived"
 
 async def _translate_dung_attacks_once(
     input_text: str, arguments: List[str]
-) -> Tuple[List[List[str]], str, str]:
-    """Run the #1698 Dung attack translator, returning ``(pairs, cause, error)``."""
+) -> Tuple[List[List[str]], str, str, Optional[Dict[str, Any]]]:
+    """Run the #1698 Dung attack translator, returning pairs/cause/error/counts."""
     try:
         from argumentation_analysis.orchestration.structured_arg_translator import (
             translate_to_dung_attacks,
@@ -6914,9 +7078,15 @@ async def _translate_dung_attacks_once(
             "translator_failed (#1698).",
             type(e).__name__,
         )
-        return [], "translator_failed", type(e).__name__
+        return [], "translator_failed", type(e).__name__, None
     relations = outcome.relations if isinstance(outcome.relations, list) else []
-    return relations, outcome.cause, outcome.error
+    counts = getattr(outcome, "counts", None)
+    return (
+        relations,
+        outcome.cause,
+        outcome.error,
+        counts if isinstance(counts, dict) else None,
+    )
 
 
 async def _derive_dung_attacks(
@@ -6954,13 +7124,25 @@ async def _derive_dung_attacks(
     """
     key = tuple(str(a) for a in arguments)
     cached = context.get(_DUNG_ATTACKS_DERIVED_KEY)
-    if not (isinstance(cached, tuple) and len(cached) == 4 and cached[0] == key):
-        relations, cause, error = await _translate_dung_attacks_once(
-            input_text, arguments
-        )
-        cached = (key, relations, cause, error)
+    if not (isinstance(cached, tuple) and len(cached) == 5 and cached[0] == key):
+        translated = await _translate_dung_attacks_once(input_text, arguments)
+        # Test doubles predating #4059 return the 3-tuple; the real translator
+        # returns counts as a fourth element.
+        if isinstance(translated, tuple) and len(translated) >= 4:
+            relations, cause, error, counts = (
+                translated[0],
+                translated[1],
+                translated[2],
+                translated[3],
+            )
+        else:
+            relations, cause, error = translated
+            counts = None
+        if not isinstance(counts, dict):
+            counts = None
+        cached = (key, relations, cause, error, counts)
         context[_DUNG_ATTACKS_DERIVED_KEY] = cached
-    _, relations, cause, error = cached
+    _, relations, cause, error, _dung_counts = cached
     _propagate_structured_arg_cause(context, capability, cause, error)
     # Unconditional (#1706 instrument): a line that only prints when there is
     # something to report cannot distinguish "no attack in the text" from "the
@@ -7011,6 +7193,13 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # ``context`` lets _record_structured_arg_status label the axis "evaluated".
     # #3014: the translator reads TEXTS (LLM-facing inventory); the returned
     # pairs translate back to node ids below, exactly.
+    # #4054 ask 2 / denominator: the translator's per-passage counts ride the
+    # phase output (additive key) whether or not an edge survived — a frame
+    # where 30 of 40 passages went unexamined is a fact about the RUN, and a
+    # reader that only sees ``supports == []`` cannot tell it from a text with
+    # no support. Declared before the translator block so both return sites
+    # (handler + honest-degraded) carry it below.
+    supports_counts: Optional[Dict[str, Any]] = None
     if not supports:
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -7022,6 +7211,12 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
                 node_by_label, outcome.relations
             )
             dropped += translator_dropped
+            # getattr + dict guard: a translator outcome that predates the
+            # field (or a test double) carries none — honest absence, never a
+            # raise that would relabel a real translation as failed.
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                supports_counts = outcome_counts
             if supports:
                 context["supports"] = supports
             _propagate_structured_arg_cause(
@@ -7035,6 +7230,10 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
     # #3014 follow-up: endpoints that resolved to nothing are counted, never
     # dropped silently before the #1698 retention accounting.
     identity_payload["dropped_unresolved"] = dropped
+    if supports_counts is not None:
+        # Additive only: an old reader never looks the key up, an old state
+        # simply lacks it. Counts + short cause strings, never document text.
+        identity_payload["supports_counts"] = supports_counts
 
     # #1645 section A: the bipolar axis's singular contribution is the SUPPORT
     # relation. Its most distinctive structural property — a support cycle
@@ -7448,6 +7647,7 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
     # has_genuine_input path. Caller-supplied rules are never overridden, and the
     # honest-absent gate is not modified. #3014: the inventory stays the LABELS
     # (the seam is LLM-facing) and the atomizer maps members to unit ids.
+    aspic_counts: Optional[Dict[str, Any]] = None
     if not context.get("defeasible_rules"):
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -7458,6 +7658,9 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
             derived_rules = outcome.relations
             if derived_rules:
                 context["defeasible_rules"] = derived_rules
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                aspic_counts = outcome_counts
             _propagate_structured_arg_cause(
                 context, "aspic_plus_reasoning", outcome.cause, outcome.error
             )
@@ -7466,6 +7669,9 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
             _propagate_structured_arg_cause(
                 context, "aspic_plus_reasoning", "translator_failed", type(e).__name__
             )
+    if aspic_counts is not None:
+        # #4059: additive counts on the phase output and the ASPIC+ state entry.
+        identity_payload["aspic_counts"] = aspic_counts
 
     # Build meaningful rules from upstream data
     fallacy_output = context.get("phase_hierarchical_fallacy_output", {})
@@ -7521,12 +7727,18 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
         # #3903 — the selection goes through the formal lenses' one seam:
         # armed, the speaker's targets among the FRAME's units take the
         # seats first. Still drawn from the frame, so still join-safe.
+        # #4064 — ``pillars`` seats claims in the 40-unit frame only (the
+        # paid trial moved no other population): under it these four seats
+        # keep the unarmed selection, drawn from the frame the arm built.
         _aspic_state = context.get("_state_object")
         _aspic_frame_units = [
             u
             for u in merged_population_units(_aspic_state)
             if str(u.unit_id) in set(arguments)
         ]
+        _aspic_arm = getattr(_aspic_state, "formal_priority_armed", "") or ""
+        if _aspic_arm == FORMAL_PRIORITY_PILLARS:
+            _aspic_arm = FORMAL_PRIORITY_OFF
         _aspic_selection = None
         if (
             _aspic_state is not None
@@ -7537,7 +7749,7 @@ async def _invoke_aspic(input_text: str, context: Dict[str, Any]) -> Dict[str, A
                 _aspic_state,
                 _aspic_frame_units,
                 4,
-                getattr(_aspic_state, "formal_priority_armed", "") or "",
+                _aspic_arm,
             )
             _aspic_targets = [str(u.unit_id) for u in _aspic_selection.selected]
             _aspic_state.record_analysis_coverage(
@@ -8574,6 +8786,7 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
     # #3014: the translator reads TEXTS (its inventory is LLM-facing) — the
     # returned triples reference labels and translate back to node ids below,
     # exactly (same in-memory pairs, never a prefix join).
+    weighted_counts: Optional[Dict[str, Any]] = None
     if not context.get("weighted_attacks"):
         try:
             from argumentation_analysis.orchestration.structured_arg_translator import (
@@ -8584,6 +8797,9 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
             derived_attacks = outcome.relations
             if derived_attacks:
                 context["weighted_attacks"] = derived_attacks
+            outcome_counts = getattr(outcome, "counts", None)
+            if isinstance(outcome_counts, dict):
+                weighted_counts = outcome_counts
             _propagate_structured_arg_cause(
                 context, "weighted_argumentation", outcome.cause, outcome.error
             )
@@ -8639,6 +8855,8 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
     # #3014 follow-up: endpoints that resolved to nothing are counted, never
     # dropped silently before the #1698 retention accounting.
     identity_payload["dropped_unresolved"] = dropped
+    if weighted_counts is not None:
+        identity_payload["weighted_counts"] = weighted_counts
     semantics = context.get("semantics", "grounded")
 
     try:
@@ -9621,6 +9839,7 @@ async def _invoke_hierarchical_fallacy(
             # (wide-net head, descent prompts, one-shot fallback) record
             # into the #1737 table so the acts can say them.
             reading_state=reading_state_from_context(context),
+            widenet_occurrences=str(context.get("widenet_occurrences") or "off"),
         )
 
         # RA-4 #1049 item 3: inject strategic directives into LLM prompt
@@ -9859,12 +10078,16 @@ def _merge_fallacy_results(
     document_site: str = "fallacy_descent",
     second_site: Optional[str] = "fallacy_per_argument",
 ) -> List[Dict[str, Any]]:
-    """Merge wide-net and per-argument fallacy results, deduplicating by taxonomy_pk.
+    """Merge wide-net and per-argument results by leaf, or by leaf occurrence.
 
-    Keeps the highest-confidence entry for each unique taxonomy_pk.
-    Wide-net results are kept as the floor; per-argument extras are added
-    only if their taxonomy_pk is not already present. #3029: an unmeasured
-    confidence (None) loses to a measured one but never crashes the merge.
+    #4066: the key is (taxonomy_pk, occurrence), so the arm's two passages of
+    one leaf are two entries. With no occurrence key on either side this is
+    the old by-PK merge: highest confidence wins, and an unmeasured one (#3029)
+    loses but never crashes. An unlocated per-unit answer joins the leaf's
+    first passage — it adds its detection path, and never evicts a located
+    document entry: the state's occurrence key follows the retained record,
+    so that eviction would strip the branch's identity after it survived the
+    funnel's own dedup.
 
     #3105 — each retained fallacy carries ``detection_paths``, the path(s)
     that produced it: ``document_site`` (the descent, or the one-shot when
@@ -9899,38 +10122,53 @@ def _merge_fallacy_results(
             if path not in current:
                 current.append(path)
 
-    seen: Dict[str, Dict[str, Any]] = {}
+    seen: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for f in wide_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, document_site)
-        if pk not in seen:
-            seen[pk] = f
+        if key not in seen:
+            seen[key] = f
         elif confidence_outranks(
-            f.get("confidence"), seen.get(pk, {}).get("confidence")
+            f.get("confidence"), seen.get(key, {}).get("confidence")
         ):
             # The winner replaces the entry; the loser's tags move with it.
-            _absorb(f, seen[pk].get("detection_paths"))
-            seen[pk] = f
+            _absorb(f, seen[key].get("detection_paths"))
+            seen[key] = f
 
     for f in per_arg_fallacies:
         if not isinstance(f, dict):
             continue
-        pk = str(f.get("taxonomy_pk") or f.get("fallacy_type") or "")
+        pk, occurrence = merge_identity(f)
         if not pk:
             continue
+        key = (pk, occurrence)
         _settle(f, second_site)
-        if pk not in seen:
-            seen[pk] = f
+        # #4066 — a second-list entry that names no passage (the per-argument
+        # walk is never armed) is placed by LEAF, as before the arm: it meets
+        # the leaf's first entry, whichever passage that entry names. An entry
+        # that names a passage is keyed by that passage alone: aliased to the
+        # leaf's first entry, one passage would be filed under another's key.
+        if not occurrence and key not in seen:
+            key = next((known for known in seen if known[0] == pk), key)
+        if key not in seen:
+            seen[key] = f
             continue
-        prev = seen[pk]
-        if confidence_outranks(f.get("confidence"), prev.get("confidence")):
+        prev = seen[key]
+        if occurrence or not key[1]:
+            outranks = confidence_outranks(f.get("confidence"), prev.get("confidence"))
+        else:
+            # A passage-keyed entry is a document occurrence: one that names
+            # no passage never replaces it — it adds its path and nothing more.
+            outranks = False
+        if outranks:
             # The winner replaces the entry; the loser's tags move with it.
             _absorb(f, prev.get("detection_paths"))
-            seen[pk] = f
+            seen[key] = f
         else:
             _absorb(prev, f.get("detection_paths"))
 
@@ -10191,7 +10429,18 @@ def _record_per_argument_reading(
     if state is None:
         return
     prov = getattr(state, "argument_provenance", None)
-    unit_total = len(prov) if isinstance(prov, dict) and prov else len(arguments)
+    # #4115 — out of how many: the population the selection drew from, which
+    # the coverage recorded just before. It holds the units anchored on named
+    # moves, the provenance table does not: a report said « 15 units out of
+    # 11 ». The table answers when no coverage exists, never below what was read.
+    coverage = getattr(state, "analysis_coverage", None)
+    selection = (
+        coverage.get("fallacy_per_argument") if isinstance(coverage, dict) else None
+    )
+    population = selection.get("N") if isinstance(selection, dict) else None
+    if not isinstance(population, int) or isinstance(population, bool):
+        population = len(prov) if isinstance(prov, dict) else 0
+    unit_total = max(population, len(arguments))
     source_total = len(getattr(state, "raw_text", "") or "")
     spans: List[Tuple[int, int]] = []
     for arg_id, arg_text in arguments:
@@ -10623,6 +10872,12 @@ async def _walk_single_fallacy_unit(
             # document-scoped (every line renders "k of N chars"
             # against the document) — a unit-relative read recorded
             # there would render as a false document bound.
+            # #4066 — this walk reads ONE unit, and the arm's occurrence
+            # keys are document-absolute: a unit's occurrence must not
+            # pretend to be one. Pinned here for every caller (the
+            # per-argument pass and the vote winners' reading alike), never
+            # read from the environment.
+            widenet_occurrences="off",
         )
 
         result_json = await asyncio.wait_for(
@@ -11008,6 +11263,9 @@ async def _invoke_hierarchical_fallacy_per_argument(
                 ),
                 document_frame=_document_frame_for_unit(state_obj, arg_id, arg_text),
                 stated_author=_stated_author_for_unit(state_obj, arg_id),
+                # #4066 — the walk reads a unit and pins the control arm
+                # itself (``_walk_single_fallacy_unit``): the arm's
+                # occurrence keys are document-absolute.
             )
 
         # Parallel execution via asyncio.gather
@@ -11298,6 +11556,7 @@ _FORMAL_PRIORITY_ARMS_BY_VALUE = {
     "half": FORMAL_PRIORITY_HALF_SEATS,
     FORMAL_PRIORITY_EVERY_TARGET: FORMAL_PRIORITY_EVERY_TARGET,
     "every": FORMAL_PRIORITY_EVERY_TARGET,
+    FORMAL_PRIORITY_PILLARS: FORMAL_PRIORITY_PILLARS,
 }
 
 
@@ -11341,9 +11600,7 @@ def formal_priority_from_env(env_var: str = FORMAL_PRIORITY_ENV_VAR) -> str:
     resolved arm from the state (``formal_priority_armed``), never the
     environment mid-phase.
     """
-    return parse_formal_priority_value(
-        os.environ.get(env_var, ""), env_var=env_var
-    )
+    return parse_formal_priority_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
 def _extract_arguments_for_parallel(
@@ -12282,11 +12539,13 @@ async def _invoke_propositional_logic(
     # document's tail was rationed away by it. Floored at 10, so a document
     # at or under five capacity-chunks draws the same units as before, byte
     # for byte. The stratified pick still decides WHICH units; nothing here
-    # steers by the first reading (#3511's seam is untouched).
-    _pl_selection = select_for_budget(
+    # steers by the first reading (#3511's seam is untouched), except under
+    # the budget-priority arm (#4081): ``budgeted_selection`` then seats the
+    # central claims first, at the same budget.
+    _pl_selection = budgeted_selection(
+        state_obj,
         _pl_units,
         logic_unit_budget(state_text_length(state_obj) or len(input_text)),
-        text_length=state_text_length(state_obj),
     )
     _pl_targets = [u.text for u in _pl_selection.selected]
 
@@ -12557,6 +12816,9 @@ async def _invoke_propositional_logic(
                                     _pl_selection.largest_uncovered_stretch
                                 ),
                                 unit_ids=[u.unit_id for u in _pl_selection.selected],
+                                extra_fields=budget_priority_record(
+                                    state_obj, _pl_selection.priority_taken
+                                ),
                             )
                             # #3136 — the formulas below come from these
                             # units, not from the head: record the units
@@ -13392,9 +13654,36 @@ async def _fol_entailment_inferences(
                     signature_err,
                 )
                 continue
+            # Compare the original predicate names before the common signature
+            # legalises them. Independent translations can invent disjoint names;
+            # a solver answer in that case would describe the translation only.
+            try:
+                premise_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata(premise_formulas)[
+                        "predicate_map"
+                    ]
+                )
+                query_predicates = set(
+                    FOLLogicAgent.extract_fol_metadata([conclusion_formulas[0]])[
+                        "predicate_map"
+                    ]
+                )
+            except Exception:
+                # The joint signature may succeed while a separate extraction
+                # fails. Without both sets there is no justified comparison.
+                reason = "query_predicates_unidentified"
+            else:
+                if not query_predicates:
+                    # Even a logical constant may be decidable by a solver; this
+                    # predicate-overlap gate cannot justify a verdict for it.
+                    reason = "query_predicates_unidentified"
+                elif not query_predicates.intersection(premise_predicates):
+                    reason = "query_predicate_absent_from_premises"
+                else:
+                    reason = ""
             verdict: Optional[bool] = None
-            message = "no handler; no query verdict"
-            if fol_handler is not None:
+            message = reason or "no handler; no query verdict"
+            if fol_handler is not None and not reason:
                 try:
                     verdict, message = await asyncio.to_thread(
                         fol_handler.execute_fol_query, kb_text, query
@@ -13409,6 +13698,7 @@ async def _fol_entailment_inferences(
                     "minted_under": minted_under,
                     "query": query,
                     "verdict": _FOL_VERDICT_NAMES.get(verdict, "no_verdict"),
+                    **({"reason": reason} if reason else {}),
                     "message": str(message or "")[:200],
                 }
             )
@@ -13499,10 +13789,12 @@ async def _invoke_fol_reasoning(
     # #3537 (R1224, item 21a) — same k(L) budget as the PL selection above,
     # on the document's own length (``input_text`` may carry the retrieval's
     # stratified head here; ``_doc_text_fol`` is the document).
-    _fol_selection = select_for_budget(
+    # #4081 — through ``budgeted_selection``: the stratified pick, unless the
+    # budget-priority arm seats the central claims first (same budget).
+    _fol_selection = budgeted_selection(
+        state_obj,
         _fol_units,
         logic_unit_budget(state_text_length(state_obj) or len(_doc_text_fol)),
-        text_length=state_text_length(state_obj),
     )
     _fol_targets = [u.text for u in _fol_selection.selected]
 
@@ -13809,6 +14101,9 @@ async def _invoke_fol_reasoning(
                                     unit_ids=[
                                         u.unit_id for u in _fol_selection.selected
                                     ],
+                                    extra_fields=budget_priority_record(
+                                        state_obj, _fol_selection.priority_taken
+                                    ),
                                 )
                                 # #3136 — every FOL formula below comes from
                                 # these units; pass 1 only fixed the
@@ -14540,9 +14835,9 @@ async def _invoke_nl_to_logic(
     _ntl_units = _ntl_merged or [
         SelectableUnit(unit_id=f"arg_{i+1}", text=str(a)) for i, a in enumerate(args)
     ]
-    _ntl_selection = select_for_budget(
-        _ntl_units, 6, text_length=state_text_length(_ntl_state)
-    )
+    # #4081 — same entry point: with the budget-priority arm the central
+    # claims are seated first, at the same budget of 6.
+    _ntl_selection = budgeted_selection(_ntl_state, _ntl_units, 6)
     if _ntl_state is not None and hasattr(_ntl_state, "record_analysis_coverage"):
         _ntl_state.record_analysis_coverage(
             "nl_to_logic",
@@ -14553,6 +14848,9 @@ async def _invoke_nl_to_logic(
             span=_ntl_selection.span,
             largest_uncovered_stretch=_ntl_selection.largest_uncovered_stretch,
             unit_ids=[u.unit_id for u in _ntl_selection.selected],
+            extra_fields=budget_priority_record(
+                _ntl_state, _ntl_selection.priority_taken
+            ),
         )
     translator = NLToLogicTranslator(max_retries=3, logic_type=logic_type)
     # #3377 — the KB is built by a reader that knows the situation. The note is
@@ -14900,7 +15198,9 @@ async def _invoke_modal_logic(
             object.__setattr__(_modal_settings, "modal_solver", _prev_modal_solver)
 
 
-_AF_FRAME_NODE_BUDGET = 40
+# #4059: the frame's node budget is the translator's inventory cap
+# (``_MAX_INVENTORY``), imported above — one constant, so the frame can never
+# offer more units than the translators read (or vice versa).
 _AF_FRAME_COVERAGE_SITE = "af_family_frame"
 
 
@@ -14934,18 +15234,21 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
     the frame holds every unit, so every target is in it whatever the arm
     — the insertion-order branch does not change.
     """
+    record: Optional[Dict[str, Any]] = None
     if len(units) <= _AF_FRAME_NODE_BUDGET:
+        # #4064 — at or under the budget the frame is insertion order whatever
+        # the arm; only the record differs: it names the claims' units, which
+        # here are all in the frame by construction.
+        if getattr(state, "formal_priority_armed", "") == FORMAL_PRIORITY_PILLARS:
+            record = pillar_record_for_selection(
+                formal_pillar_record(state, units), units
+            )
         kept = list(units)
         bands_covered, bands_total, span, stretch = coverage_figure(
             kept, state_text_length(state)
         )
     else:
-        result = formal_lens_selection(
-            state,
-            units,
-            _AF_FRAME_NODE_BUDGET,
-            getattr(state, "formal_priority_armed", "") or "",
-        )
+        result, record = pillar_seat_selection(state, units, _AF_FRAME_NODE_BUDGET)
         kept = list(result.selected)
         bands_covered = result.bands_covered
         bands_total = result.bands_total
@@ -14961,6 +15264,7 @@ def _af_frame_pairs(units: List[SelectableUnit], state: Any) -> List[Tuple[str, 
             span=span,
             largest_uncovered_stretch=stretch,
             unit_ids=[str(u.unit_id) for u in kept],
+            extra_fields=record,
         )
     return [(str(u.unit_id), str(u.text)) for u in kept]
 
@@ -15066,7 +15370,9 @@ def _af_family_frame(
         if isinstance(caller_args, list) and caller_args:
             units = merged_population_units(None, fallback_args=caller_args)
             if units:
-                pairs = [(str(u.unit_id), str(u.text)) for u in units[:40]]
+                pairs = [
+                    (str(u.unit_id), str(u.text)) for u in units[:_AF_FRAME_NODE_BUDGET]
+                ]
                 no_id_reason = None
                 population_total = len(units)
     node_by_label: Dict[str, str] = {}
@@ -15250,6 +15556,15 @@ async def _invoke_dung_extensions(
     # counted, never dropped silently (this site reads no caller attacks, so
     # the count can only come from the translator's own output).
     identity_payload["dropped_unresolved"] = dropped
+    # #4059: carry the translator's prompt/relation counts on every Dung
+    # return site (counts only, never document text).
+    _dung_cached = context.get(_DUNG_ATTACKS_DERIVED_KEY)
+    if (
+        isinstance(_dung_cached, tuple)
+        and len(_dung_cached) >= 5
+        and isinstance(_dung_cached[4], dict)
+    ):
+        identity_payload["dung_counts"] = _dung_cached[4]
 
     # I5 #1430: compare mode — run every available backend on the same AF and
     # surface agreement / disagreement (never auto-reconciled). Short-circuits
@@ -16702,6 +17017,18 @@ async def _invoke_narrative_synthesis(
     }
 
 
+def _opening_asker() -> Optional[Callable[[str], Awaitable[str]]]:
+    """The caller of the question on an act's openings (#4090)."""
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        CHECK_MAX_TOKENS,
+    )
+
+    ask, _reason = _build_persona_callable(
+        "opening_check", max_completion_tokens=CHECK_MAX_TOKENS
+    )
+    return ask
+
+
 async def _invoke_act2_narrative(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -16717,6 +17044,9 @@ async def _invoke_act2_narrative(
     generator returns ``status="unavailable"`` fail-loud — the renderer reports
     the gap honestly (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
         Act2Result,
         build_act2_narrative,
@@ -16844,7 +17174,9 @@ async def _invoke_act2_narrative(
         )
 
     return {
-        "act2_narrative": result.narrative,
+        "act2_narrative": await checked_act(
+            state, "act2_narrative", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -16864,11 +17196,15 @@ async def _invoke_act2_narrative(
 # is the one ``_invoke_stakes_extractor`` already uses; it is repeated here as a
 # named helper rather than a third inline copy so the two personas cannot drift
 # on sampling or on the guard.
-_PersonaCallable = Callable[[str], Awaitable[str]]
+#
+# It takes one prompt, or a whole conversation (#4138).
+_PersonaCallable = Callable[[Any], Awaitable[str]]
 
 
 def _build_persona_callable(
-    site: str, max_completion_tokens: Optional[int] = None
+    site: str,
+    max_completion_tokens: Optional[int] = None,
+    json_answer: bool = True,
 ) -> Tuple[Optional[_PersonaCallable], str]:
     """Resolve the route once; return ``(prompt -> str callable, reason)``.
 
@@ -16893,8 +17229,9 @@ def _build_persona_callable(
     messages), so the mode is what the prompt already asks for; on the
     anthropic endpoint the decision answers ``None`` — the key is then
     ABSENT, since ``response_format=None`` is a different request than no
-    key. No per-site flag: the decision is read once, where the route is
-    resolved.
+    key. The decision is read once, where the route is resolved.
+    ``json_answer=False`` (#4138) is for a call whose answer is prose: the
+    JSON mode would refuse it, or bend it.
     """
     try:
         llm_client, model_id = _get_openai_client()
@@ -16918,14 +17255,19 @@ def _build_persona_callable(
     # #3600 — the ONE decision (#3096), read from the endpoint the client was
     # built from. ``None`` means prompt-only JSON: the key is not sent.
     response_format, _base_url = resolved_json_response_format()
-    if response_format is not None:
+    if json_answer and response_format is not None:
         sampling = {**sampling, "response_format": response_format}
 
-    async def _call(prompt: str) -> str:
+    async def _call(prompt: Any) -> str:
         response = await _guarded_chat_completion(
             llm_client,
             model=model_id,
-            messages=[{"role": "user", "content": prompt}],
+            # #4138: a conversation goes through as it is, turn by turn.
+            messages=(
+                prompt
+                if isinstance(prompt, list)
+                else [{"role": "user", "content": prompt}]
+            ),
             **sampling,
         )
         # #3658 item 36d — expose the call's OWN finish reason (and the cap it
@@ -17605,6 +17947,49 @@ async def _invoke_coverage_review(
     )
 
 
+async def _invoke_read_first(
+    input_text: str, context: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Produce ``state.read_first``: what a reader must be warned about (#4138).
+
+    Off unless the run was set to it (``read_first_armed``, resolved once at
+    pipeline setup). Two turns of one conversation over the whole document: a
+    free analysis with its own output cap, then at most six passages. Printed
+    before Act I by the renderers; no act and no lens reads it.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        FREE_READING_MAX_TOKENS,
+        READ_FIRST_ON,
+        ReadFirst,
+        build_read_first,
+    )
+
+    state = context.get("_state_object") or context.get("unified_state")
+    if state is None or getattr(state, "read_first_armed", "") != READ_FIRST_ON:
+        return ReadFirst(status="off").to_state()
+
+    free_reading, reason = _build_persona_callable(
+        "read_first", max_completion_tokens=FREE_READING_MAX_TOKENS, json_answer=False
+    )
+    listing, _ = _build_persona_callable("read_first")
+    if free_reading is None:
+        logger.info("ReadFirst: %s, no section.", reason)
+
+    result = await build_read_first(
+        str(getattr(state, "raw_text", "") or ""), free_reading, listing
+    )
+    payload = result.to_state()
+    if result.status in ("llm_error", "parse_error"):
+        detail = f"read_first {result.status}: {result.reason or 'unspecified error'}"
+        payload["degraded"] = True
+        payload["degraded_reason"] = detail
+        log_error = getattr(state, "log_error", None)
+        if callable(log_error):
+            log_error("ReadFirst", detail)
+        logger.warning("Read-first pass failed loudly: %s", detail)
+    return payload
+
+
 async def _invoke_strategic_read(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -17656,6 +18041,9 @@ async def _invoke_act1_framing(
     callable from a kernel + default service. Absent service → fail-loud
     unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         Act1Result,
         build_act1_framing,
@@ -17750,9 +18138,40 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    result: Act1Result = await build_act1_framing(
-        state, llm_callable=_llm if llm_service_id else None
-    )
+    speaker_party_status = ""
+    if getattr(state, "speaker_party_check_armed", "") == "on":
+        from argumentation_analysis.agents.core.context.speaker_party_check import (
+            CHECK_MAX_TOKENS,
+            check_document,
+        )
+
+        checked = getattr(state, "speaker_party_check", {})
+        if not checked:
+            # Record the attempt before awaiting so concurrent invocations do
+            # not issue another request for the same document state.
+            state.speaker_party_check = {"status": "in_progress"}
+            check_llm, _reason = _build_persona_callable(
+                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+            )
+            try:
+                checked = await asyncio.wait_for(
+                    check_document(state, check_llm), timeout=180.0
+                )
+            except asyncio.TimeoutError:
+                checked = {"status": "timeout"}
+            state.speaker_party_check = checked
+        # The check and its source passages are retained for cycle audit.
+        speaker_party_status = str(checked.get("status") or "unknown")
+        logger.info("Speaker/party check status=%s", speaker_party_status)
+        result: Act1Result = await build_act1_framing(
+            state,
+            llm_callable=_llm if llm_service_id else None,
+            speaker_party_check=checked,
+        )
+    else:
+        result = await build_act1_framing(
+            state, llm_callable=_llm if llm_service_id else None
+        )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
@@ -17763,7 +18182,9 @@ async def _invoke_act1_framing(
         )
 
     return {
-        "act1_framing": result.narrative,
+        "act1_framing": await checked_act(
+            state, "act1_framing", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
@@ -17774,6 +18195,11 @@ async def _invoke_act1_framing(
         # #3432 (ask 3) — the points the framing announced as needing to be
         # settled; the same writer persists them so Acte III can close each one.
         "announced_checks": list(result.announced_checks),
+        **(
+            {"speaker_party_check_status": speaker_party_status}
+            if speaker_party_status
+            else {}
+        ),
     }
 
 
@@ -17793,6 +18219,9 @@ async def _invoke_act3_conclusion(
     resolved into an async callable from a kernel + default service (FB-32
     idiom). Absent service → fail-loud unavailable (anti-pendule #1019/#369).
     """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        checked_act,
+    )
     from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
         Act3Result,
         build_act3_conclusion,
@@ -17887,6 +18316,25 @@ async def _invoke_act3_conclusion(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
+    # #3748 — the personas' blind spots are read against the whole document
+    # before the act prints them. Here, not in the persona phases: their 180 s
+    # belong to the read itself, and a re-draw of the acts on a recorded state
+    # then runs the check too. The check is bounded and never raises; whatever
+    # it could not read stays as the persona wrote it.
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        CHECK_MAX_TOKENS,
+        blind_spot_check_armed,
+        run_blind_spot_check,
+    )
+
+    if blind_spot_check_armed(state):
+        check_llm, _reason = _build_persona_callable(
+            "blind_spot_check", max_completion_tokens=CHECK_MAX_TOKENS
+        )
+        checked = {"blind_spot_checks": await run_blind_spot_check(state, check_llm)}
+    else:
+        checked = {}
+
     result: Act3Result = await build_act3_conclusion(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -17900,11 +18348,14 @@ async def _invoke_act3_conclusion(
         )
 
     return {
-        "act3_conclusion": result.narrative,
+        "act3_conclusion": await checked_act(
+            state, "act3_conclusion", result.narrative, _opening_asker
+        ),
         "status": result.status,
         "gate_band": gate_band,
         "degraded": bool(result.degraded),
         "degraded_reasons": dict(result.degraded),
+        **checked,
     }
 
 
@@ -17958,7 +18409,9 @@ async def _invoke_text_to_kb(
     try:
         from argumentation_analysis.plugins.text_to_kb_plugin import TextToKBPlugin
 
-        plugin = TextToKBPlugin()
+        # #4093 — the arm that places the units' borders, resolved at setup.
+        # A direct call carries no such key: the plugin reads the environment.
+        plugin = TextToKBPlugin(unit_cut=(context or {}).get("unit_cut"))
         result_json = await plugin.extract_kb(input_text, target_logic="fol")
         result = (
             json.loads(result_json) if isinstance(result_json, str) else result_json
@@ -18337,15 +18790,24 @@ async def _invoke_external_fol_solver(
     next to the handler's own "FOL consistency check (EProver)"). The solver
     was also read as ``str(settings.solver)``, ``'SolverChoice.EPROVER'``,
     which matched no branch.
+
+    #4152: with no formulas the phase calls no reasoner, like the modal lane.
     """
     _preflight_solver_check()
 
     fol_output = context.get("phase_fol_output", {})
     if not isinstance(fol_output, dict):
         fol_output = {}
-    formulas = fol_output.get("formulas", [input_text])
-    if not isinstance(formulas, list):
+    # #4152/#2993: when the FOL translation produced no formulas there is
+    # nothing to decide. The raw input text is not a KB, and a belief set
+    # holding the sort line alone is one Tweety refuses.
+    formulas = fol_output.get("formulas")
+    if isinstance(formulas, list):
+        formulas = [f for f in formulas if str(f).strip()]
+    elif formulas:
         formulas = [str(formulas)]
+    else:
+        formulas = []
 
     from argumentation_analysis.core.config import SolverChoice, settings
 
@@ -18362,6 +18824,21 @@ async def _invoke_external_fol_solver(
             "solver": "none",
             "degraded": True,
             "error": f"unknown fol_solver {requested!r}",
+            "logic_type": "first_order",
+        }
+
+    if not formulas:
+        return {
+            "formulas": [],
+            "consistent": None,
+            "solver": "none",
+            "degraded": True,
+            "message": (
+                "unavailable:no-translation — the FOL phase produced no "
+                "formulas to decide; the external FOL lane sends nothing "
+                "(#4152)."
+            ),
+            "fol_status": "unavailable:no-translation",
             "logic_type": "first_order",
         }
 
@@ -18782,11 +19259,12 @@ async def _invoke_stakes_extractor(
     # wiring as jtms/quality/PL/FOL/NL→logic. The extractor's own ``[:30]``
     # stays as a stateless no-op guard: with a population the selection
     # happens here, once, and records its coverage under "stakes".
+    # #4081 — with the budget-priority arm, the central claims are seated
+    # first, at the same budget of 30. The record deliberately carries no
+    # ``largest_uncovered_stretch`` (as before).
     _stakes_units = merged_population_units(state)
     if _stakes_units:
-        _stakes_selection = select_for_budget(
-            _stakes_units, 30, text_length=state_text_length(state)
-        )
+        _stakes_selection = budgeted_selection(state, _stakes_units, 30)
         arguments = [{"text": u.text} for u in _stakes_selection.selected]
         if hasattr(state, "record_analysis_coverage"):
             state.record_analysis_coverage(
@@ -18797,6 +19275,9 @@ async def _invoke_stakes_extractor(
                 _stakes_selection.bands_total,
                 span=_stakes_selection.span,
                 unit_ids=[u.unit_id for u in _stakes_selection.selected],
+                extra_fields=budget_priority_record(
+                    state, _stakes_selection.priority_taken
+                ),
             )
     elif isinstance(raw_args, dict):
         arguments = [

@@ -811,14 +811,15 @@ REGISTRY = {
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
         "units",
-        "40",
+        "_AF_FRAME_NODE_BUDGET",
         1,
     ): (
         "population_cap",
         "first 40 in insertion order on the caller-args path; rest unanalysed",
         "the state-population path spans the text's bands and records k of N "
         "(#3536); this fallback path mints positional ids over caller texts "
-        "with NO offsets, so insertion order is the only order (#2850)",
+        "with NO offsets, so insertion order is the only order (#2850); the "
+        "cap is the translators' shared _MAX_INVENTORY (40, #4059)",
     ),
     (
         "argumentation_analysis/core/shared_state.py",

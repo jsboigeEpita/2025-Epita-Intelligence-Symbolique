@@ -91,6 +91,12 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     resolve_convergences,
     split_coverage_findings,
 )
+from .carrying_fallacies import (  # #4079 — the state's flagged claims
+    CarryingFallacyReading,
+    carrying_fallacies_block,
+    carrying_fallacies_for_act,
+    claim_suffix,
+)
 from .native_dung import (  # #1912: single shared decoder — see native_dung.py
     decode_accepted_members,
     decode_native_dung,
@@ -98,6 +104,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     native_semantics_label,
     rejected_from_framework,
     select_primary_native,
+    sourced_rejection_attacks,
 )
 from .fr_accord import accord
 from .formal_derivation import (
@@ -132,6 +139,7 @@ from .movement_render_contract import (  # #3560
     MOVEMENT_COUNT_RULE,
     apply_render_contract,
 )
+from .printed_letters import name_printed_letters  # #4082 — shared with act3
 from .quote_fidelity import sanitize_act_quotes
 from .specialist_roles import (
     ROLE_LABELS,
@@ -389,6 +397,9 @@ class ArgEvidence:
     fallacies: List[FallacyEvidence] = field(default_factory=list)
     counter_args: List[CounterEvidence] = field(default_factory=list)
     dung_rejected: Optional[str] = None  # semantics label, if rejected
+    dung_attacker_quote: str = ""
+    dung_target_quote: str = ""
+    dung_attacker_ref: str = ""
     # #2966 — l'unité était-elle dans l'échantillon soumis ? ``None`` = le run
     # n'a pas enregistré l'ensemble examiné (état d'avant le champ) : l'absence
     # de sophisme localisé n'est alors PAS un verdict, et rien ne peut être dit
@@ -665,6 +676,7 @@ class Act2Evidence:
 
     movements: List[MovementEvidence] = field(default_factory=list)
     formal_findings: List[FormalFinding] = field(default_factory=list)
+    dung_rejection_in_trace: bool = False
     quality_axis_available: bool = True
     # #3159 — the measured quality ranking and its base, computed by the
     # producer. R1107c's render promoted `arg_14` to « le mieux tenu de tout
@@ -723,7 +735,7 @@ class Act2Evidence:
     other_voice_fallacies: List[FallacyEvidence] = field(default_factory=list)
     # DERIVED virtuous flag (spec §5.1) — when the state characterises the text
     # as virtuous, the narrative leads with WHY THE ARGUMENTATION HOLDS (the
-    # soutiens movement becomes the centrepiece; formal tenue is the proof).
+    # soutiens movement becomes the centrepiece, told by its measured virtues).
     virtuous_mode: Optional[VirtuousModeAssessment] = None
     # Epic #1258 / Track 1 #1259 — when True, build_act2_prompt DROPS the
     # opaque-ID directive so the readable restitution names the real argument.
@@ -807,6 +819,9 @@ class Act2Evidence:
     # discriminates nothing examined. Its « consistent » output is not
     # presented as a finding — it stays a coverage, and says so.
     lens_coverage: List[FormalFinding] = field(default_factory=list)
+    # #4079 — the flagged passages that state a central claim. ``None`` under
+    # the default arm, so every line and block stays byte-identical to main.
+    carrying_fallacies: Optional[CarryingFallacyReading] = None
 
 
 @dataclass
@@ -1646,6 +1661,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         )
 
     dung_rejected = decode_native_dung(state).rejected_by_arg
+    dung_attacks = sourced_rejection_attacks(state)
+    dung_citable = citable_appendix_refs(state)
 
     # Assign each argument a movement key = primary fallacy family (sorted for
     # determinism) or, when no fallacy targets it, one of the two NON-VERDICT
@@ -1764,6 +1781,20 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 fallacies=fallacy_by_arg.get(arg_id, []),
                 counter_args=counter_by_arg.get(arg_id, []),
                 dung_rejected=dung_rejected.get(str(arg_id)),
+                dung_attacker_quote=truncate_at_boundary(
+                    dung_attacks.get(str(arg_id), ("", "", "", ""))[1],
+                    CITED_UNIT_TEXT_CAP,
+                ),
+                dung_target_quote=truncate_at_boundary(
+                    dung_attacks.get(str(arg_id), ("", "", "", ""))[3],
+                    CITED_UNIT_TEXT_CAP,
+                ),
+                dung_attacker_ref=(
+                    (appendix_ref(dung_attacks[str(arg_id)][2]) or "")
+                    if str(arg_id) in dung_attacks
+                    and appendix_ref(dung_attacks[str(arg_id)][2]) in dung_citable
+                    else ""
+                ),
                 fallacy_examined=(
                     None if fallacy_sample is None else str(arg_id) in fallacy_sample
                 ),
@@ -1833,6 +1864,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     return Act2Evidence(
         movements=ordered,
         formal_findings=formal_findings,
+        dung_rejection_in_trace=bool(_collect_dung_trace(state).rejected_args),
         lens_convergences=lens_convergences,
         lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
@@ -1881,6 +1913,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         # #3590 rework (R1170) — same single-producer rule: the declaring
         # sentences themselves, bounded, never re-worded.
         document_declarations=document_declarations_note(state),
+        carrying_fallacies=carrying_fallacies_for_act(state),
     )
 
 
@@ -2459,8 +2492,7 @@ _WEAVING_RULE = (
     "- INTERDIT : numéroter en « Sophisme 1: » / « Argument 2: ». Donne aux\n"
     "  mouvements des titres THÉMATIQUES (ex. « Le mouvement ad hominem »,\n"
     "  « Les soutiens qui tiennent »).\n"
-    "- Le verdict formel appuie un battement narratif ; ce n'est jamais une\n"
-    "  sous-section isolée."
+    "- Un résultat formel ne fait jamais une sous-section isolée."
 )
 
 
@@ -2474,21 +2506,21 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
     n'a réellement produit aucun score utilisable.
     """
     if not evidence.quality_axis_available:
-        return "non concluable ici (argument_quality_scores indisponible sur ce run)."
+        return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
     if a.quality_examined is False:
         scored = accord(
             evidence.quality_sample_size, "unité évaluée", "unités évaluées"
         )
-        return f"non scorée ici (unité hors des {scored} sur ce run)."
+        return f"non scorée ici (unité hors des {scored} dans cette analyse)."
     if a.quality_examined is None:
         return (
             "non concluable ici (l'ensemble des unités évaluées n'a pas été "
-            "enregistré sur ce run)."
+            "enregistré dans cette analyse)."
         )
     return "non scorée ici (unité soumise à l'évaluation, aucun score rendu)."
 
 
-def build_act2_prompt(evidence: Act2Evidence) -> str:
+def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     """Build the §4-compliant LLM-conducted prompt for the Acte II narrative.
 
     The prompt varies with the evidence (hence with the corpus) — it is not a
@@ -2497,15 +2529,15 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     """
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
+    carrying = evidence.carrying_fallacies
     is_virtuous = vm is not None and vm.is_virtuous
     if is_virtuous:
         virtuous_section = (
             "MODE VIRTUEUX (spec §5) — LE RÉCIT MÈNE AVEC POURQUOI ÇA TIENT :\n"
             "Ce texte est caractérisé comme vertueux (zéro sophisme localisé +\n"
             "vertus mesurées). Le mouvement des soutiens est le CENTRE du récit,\n"
-            "pas un résidu. Tisse d'abord ce qui tient : le caractère (vertus),\n"
-            "la cohérence, et — si le solveur a validé des inférences — la tenue\n"
-            "formelle comme PREUVE que l'argumentation ne dérape pas. Peu (aucun)\n"
+            "pas un résidu. Tisse d'abord ce qui tient : le caractère (vertus).\n"
+            "Peu (aucun)\n"
             "contre-argument ne mord : c'est le résultat honnête, ne le présente\n"
             "pas comme un manque. Ne fabrique JAMAIS de dérapage pour équilibrer.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
@@ -2537,7 +2569,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             unexamined_total += len(mvt.arguments)
             header = (
                 f"MOUVEMENT « {mvt.theme} » — l'ensemble des unités examinées "
-                "n'a pas été enregistré sur ce run : aucune de ces unités ne "
+                "n'a pas été enregistré dans cette analyse : aucune de ces unités ne "
                 "peut être dite « qui tient »"
             )
         else:
@@ -2564,7 +2596,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 if total_n > verdict_n:
                     count_line += (
                         f", {total_n - verdict_n} sans verdict enregistré "
-                        "sur ce run."
+                        "dans cette analyse."
                     )
                 else:
                     count_line += "."
@@ -2622,6 +2654,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                     lines.append(observation)
             else:
                 lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
+            claim_note = (
+                claim_suffix(carrying.claims_by_unit.get(a.arg_id, ()))
+                if carrying is not None
+                else ""
+            )
             for fl in a.fallacies:
                 # #2031: the dotted taxonomy address never enters the evidence
                 # — the reader gets the NAMES (type, root, branch since #3224);
@@ -2631,11 +2668,16 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # under the same attack word. The justification carries the
                 # device's discursive function; the consigne asks the
                 # conductor to name that function BEFORE judging fault.
+                justification_line = f"Justification : {fl.justification}"
                 lines.append(
                     f"      Procédé : "
                     f"{fallacy_taxonomy_label(fl.type, fl.family, fl.taxonomy_path, quoted=True)} "
                     f"— {detector_confidence_note(fl.confidence)}. "
-                    f"Justification : {fl.justification}"
+                    # #4079 — a claim note follows a dash; an empty justification
+                    # otherwise leaves a doubled space before it. Under off the
+                    # line is untouched, trailing space included.
+                    f"{justification_line.rstrip() if claim_note else justification_line}"
+                    f"{claim_note}"
                 )
             for cov_proc in a.coverage_procedes:
                 # #3505 part 2 — a fallacy the coverage walk retained travels
@@ -2643,7 +2685,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 # channel the writer names: same label producer, same standing
                 # rule, its explanation, the attribution inside the line. No
                 # consigne sentence rides on it — the channel is the binding.
-                lines.append(f"      {cov_proc}")
+                lines.append(f"      {cov_proc}{claim_note}")
             for ca in a.counter_args:
                 # #1668/#3328 leg 2: strategy is free text; only a KNOWN enum
                 # value prints (its French name), anything else renders as an
@@ -2666,14 +2708,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
                 lines.append(
                     f"      Contre-argument{_slot}{_provenance} : {ca.snippet}"
                 )
-            if a.dung_rejected:
-                # Track D #1280 — frame honestly: the Dung graph is built from
-                # the extracted arguments, so the verdict is a reorganisation of
-                # upstream extraction, not an external corroboration.
+            if a.dung_rejected and a.dung_attacker_quote and a.dung_target_quote:
                 lines.append(
-                    f"      Tenue formelle : le graphe de Dung bâti sur les "
-                    f"arguments extraits ne retient pas {a.arg_id} dans "
-                    f"l'extension acceptée (sémantique {a.dung_rejected})."
+                    "      Graphe de Dung : l'analyse met ces deux passages en opposition : "
+                    f"« {a.dung_target_quote} » et « {a.dung_attacker_quote} »."
+                    + (f" {a.dung_attacker_ref}" if a.dung_attacker_ref else "")
                 )
             for cov_line in a.coverage_lines:
                 # #3505 — the review's finding on the argument it was named
@@ -2803,6 +2842,10 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             + "\n\n"
         )
 
+    # --- #4079: the ordered fact about the flagged central claims ---
+    # Empty under off, without a first reading and without a speaker's fallacy.
+    carrying_block = carrying_fallacies_block(carrying)
+
     # --- #2928: the Dung-arbitration statement (éclairage, jamais un filtre) ---
     # Right after the fallacy-statement family of blocks: it speaks ABOUT the
     # detections above, it adds none and removes none. Empty on a state whose
@@ -2818,11 +2861,19 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # the derivation material (or its honest absence); the consigne below
     # binds the conductor to weave testé → établi → conséquence.
     formal_block = "AUCUN verdict formel vérifié dans le state."
-    if evidence.formal_findings:
-        formal_block = "\n".join(
-            _formal_finding_line(f) for f in evidence.formal_findings
-        )
-    elif evidence.lens_coverage:
+    writer_findings = [
+        f
+        for f in evidence.formal_findings
+        if not (evidence.dung_rejection_in_trace and f.kind == "dung")
+    ]
+    writer_coverage = [
+        f
+        for f in evidence.lens_coverage
+        if not (evidence.dung_rejection_in_trace and f.kind == "dung")
+    ]
+    if writer_findings:
+        formal_block = "\n".join(_formal_finding_line(f) for f in writer_findings)
+    elif writer_coverage:
         # #3884 — every finding this state carried is a coverage: the act has
         # no finding to weave, and the honest sentence says so — without
         # denying the coverage below.
@@ -2840,7 +2891,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # a bracketed placeholder would pollute the ref namespace a conductor
     # stub — or a reader — scans).
     annex_ref_rule = ""
-    _formal_refs = appendix_refs_in(formal_block)
+    _formal_refs = appendix_refs_in(formal_block + "\n" + "\n".join(blocks))
     if _formal_refs:
         annex_ref_rule = (
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ancre TENUE "
@@ -2936,7 +2987,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     quality_note = (
         "L'axe qualité est disponible : tisse les vertus comme CARACTÈRE."
         if evidence.quality_axis_available
-        else "L'axe qualité est INDISPONIBLE sur ce run : note-le honnêtement, "
+        else "L'axe qualité est INDISPONIBLE dans cette analyse : note-le honnêtement, "
         "ne fabrique jamais de profil de vertus."
     )
     if evidence.quality_ranking:
@@ -2990,7 +3041,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # So the JARGON rule below keeps no exception: the prompt carries no
     # method name for the writer to print.
     lens_coverage_consigne = ""
-    if evidence.lens_coverage:
+    if writer_coverage:
         lens_coverage_consigne = (
             "- Le bloc COUVERTURE DES AXES dit ce qu'une lecture a examiné "
             "sans rien distinguer : relate-le comme une couverture, jamais "
@@ -3098,7 +3149,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
             )
             coverage_note = (
                 f"COUVERTURE — {accord(unexamined_total, 'unité', 'unités')} "
-                f"n'ont PAS été soumises à la détection de sophismes sur ce run "
+                f"n'ont PAS été soumises à la détection de sophismes dans cette analyse "
                 f"({seen} sur {accord(evidence.args_total, 'extraite', 'extraites')}) : "
                 "leur absence de sophisme est une absence d'examen, jamais une "
                 "tenue démontrée. Nomme ce fait, ne le présente pas comme un "
@@ -3107,7 +3158,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         else:
             coverage_note = (
                 "COUVERTURE — l'ensemble des unités soumises à la détection de "
-                "sophismes n'a pas été enregistré sur ce run : aucune unité ne "
+                "sophismes n'a pas été enregistré dans cette analyse : aucune unité ne "
                 "peut être présentée comme tenant, faute de savoir lesquelles "
                 "ont été examinées.\n\n"
             )
@@ -3117,12 +3168,12 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # as what it is — a coverage. Empty when every finding discriminates: the
     # prompt is then byte-identical to the pre-#3884 one on that document.
     lens_coverage_block = ""
-    if evidence.lens_coverage:
+    if writer_coverage:
         lens_coverage_block = (
             "COUVERTURE DES AXES (ce qu'ont examiné les lectures qui ne "
             "distinguent rien — à dire comme une couverture, jamais comme un "
             "constat) :\n"
-            + "\n".join(_formal_finding_line(f) for f in evidence.lens_coverage)
+            + "\n".join(_formal_finding_line(f) for f in writer_coverage)
             + "\n\n"
         )
 
@@ -3234,6 +3285,7 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
         f"{unattributed_block}"
         f"{reported_block}"
         f"{other_voice_block}"
+        f"{carrying_block}"
         f"{arbitration_block}"
         f"TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
         f"{formal_block}\n\n"
@@ -3373,7 +3425,13 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     # bullets, Dung anchors, quality ranking, role/global cites, the thread)
     # leaves the writer's view here, relabelled by the per-act table with its
     # legend. The consignes carry no id (PR #3303), so nothing else changes.
-    return label_writer_prompt(prompt, evidence.unit_texts)
+    return prompt
+
+
+def build_act2_prompt(evidence: Act2Evidence) -> str:
+    """The Acte II prompt as the writer receives it: assembled, then relabelled
+    at the #3296 seam — one letter per unit, one legend for every block."""
+    return label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts)
 
 
 # --- LLM-conducted weaving (fail-loud) ---------------------------------------
@@ -3422,8 +3480,8 @@ def build_act2_retry_prompt(
         blocks.append(
             f"\n\nCORRECTION DEMANDÉE — ta rédaction ci-dessus contient "
             f"{len(flagged)} phrase(s) qui portent un superlatif sur TOUT le "
-            "discours (« le plus… du dispositif », « … du discours », « … du "
-            "run ») sans classement mesuré pour l'adosser. Le classement fourni "
+            "discours (« le plus… du dispositif », « … du discours », « … de "
+            "l'analyse ») sans classement mesuré pour l'adosser. Le classement fourni "
             "plus haut est le SEUL mesuré : un superlatif ne peut pas le "
             f"dépasser. Phrases repérées :\n{quoted}\n\n"
             "Réécris le récit EN ENTIER — même structure, mêmes mouvements, "
@@ -3533,8 +3591,8 @@ def _dress_act2_prose(
     # #3367 — the writer's own handles must stay in the prompt: a printed
     # letter is a designation the reader cannot resolve (#3317). The sentences
     # feed the bounded retry's correction; the gate (unchanged, after) still
-    # carries the verdict. No deterministic strip — the fix is the writer's
-    # rewrite, not a behind-the-reader edit (#3317's own calibration).
+    # carries the verdict. Nothing is stripped: the writer rewrites first, and
+    # a letter it leaves is named after the retry (#4082).
     from .readability_gate import greek_label_sentences
 
     _letters = greek_label_sentences(text)
@@ -3690,6 +3748,15 @@ async def build_act2_narrative(
     # altered quote or a translation printed as the document's words loses its
     # guillemets and reads as the paraphrase it is.
     narrative, _quote_motif = sanitize_act_quotes(narrative, state, "Acte II")
+    # #4082 — a letter the retry left in the act is replaced here by the first
+    # words of its passage. The retry prompt relabels the same assembled text,
+    # so one table resolves either draft. After the quote check, which reads
+    # the writer's spans: the words put here are the document's by
+    # construction. Before the render contract and the convergence sentences,
+    # which look for the passages the act treats.
+    narrative, _letter_named_motif = name_printed_letters(
+        narrative, _assemble_act2_prompt(evidence), state, "Acte II"
+    )
     # #3349 — the Dung annex ref must ride the sentence it proves (#1914
     # citation contract). The prompt carries the rule; this is the guarantee:
     # a ref on a sentence that names another formal axis and no graph
@@ -3707,12 +3774,12 @@ async def build_act2_narrative(
     )
     # #3560 — the render contract, on the FINAL prose: every movement and
     # every review item the prompt carried is treated in the prose or
-    # counted in a stated drop count. The check measures what is missing;
-    # when the writer's own count is missing or wrong, the producer appends
-    # the honest count line (the counted form the first-reading note uses)
-    # and the motif is filed below. No retry opens here: the count line
-    # repairs the contract deterministically — a counted drop is a measured
-    # choice, only the silent one is the defect.
+    # counted in a stated drop count. The check measures what is missing: a
+    # wrong count of the writer is rewritten where it stands, a missing one
+    # gets the producer's count line (the counted form the first-reading note
+    # uses), and the motif is filed below. No retry opens here: the contract
+    # is repaired deterministically — a counted drop is a measured choice,
+    # only the silent one is the defect.
     narrative, _render_contract_motif = apply_render_contract(
         narrative, evidence, state
     )
@@ -3809,6 +3876,9 @@ async def build_act2_narrative(
     # is archived with the #2046 fabrication notes, never rendered.
     if _letter_retry_motif:
         degraded["act2_designation_letter_retry"] = _letter_retry_motif
+    # #4082 — same family: letters replaced by the passage's first words.
+    if _letter_named_motif:
+        degraded["act2_designation_letter_named"] = _letter_named_motif
     # #3349 — a Dung ref was moved (or dropped) here: act and counts, never a
     # sentence (#3249). Filed under the #2046 fabrication-note keys, so it is
     # archived in the appendix and never reaches the reader as a repair note.

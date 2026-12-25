@@ -19,7 +19,22 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
+
 import argumentation_analysis.orchestration.structured_arg_translator as tr
+
+
+@pytest.fixture(autouse=True)
+def _relation_check_keeps_against():
+    """#4059: contradictions go through the shared relation check; these
+    tests pin the #1678 channel validation, so the check accepts each valid
+    contradiction (label ``against``)."""
+
+    async def _keep(document, units, pairs, keep_label):
+        return [keep_label] * len(pairs)
+
+    with patch.object(tr, "_check_relation_pairs", _keep):
+        yield
 
 
 def _run(coro):

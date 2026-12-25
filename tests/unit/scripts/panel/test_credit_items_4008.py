@@ -189,7 +189,9 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
         "le cadre ASPIC+ qualifie des attaques",
     ),
     PrintedFinding(
-        "bipolar_argumentation", "_articulation_phrase", "point d'articulation"
+        "bipolar_argumentation",
+        "_multi_dependent_phrase",
+        "s'appuient sur ce passage",
     ),
     # — the lens's statement stems read the finding (#4010) —
     PrintedFinding(
@@ -197,11 +199,8 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
         "_cycle_phrase",
         "sans ancrage externe (autorité circulaire)",
     ),
-    PrintedFinding(
-        "belief_maintenance",
-        "_jtms_counterfactual_finding",
-        "perd sa seule justification",
-    ),
+    # #4060 — belief_maintenance has no printed finding any more: the JTMS
+    # counterfactual finding is gone; its old stem stays for old cycles.
     PrintedFinding(
         "aspic_plus_reasoning",
         "_aspic_finding",
@@ -463,14 +462,21 @@ def test_the_reporting_package_builds_no_finding_outside_the_plugin():
 
 # --- #4010: the decision on each gap -----------------------------------------
 
-# The four statement stems the decision adds, one per lens. Each names the
-# sentence its producer prints; ``test_each_added_stem_is_printed_by_one...``
-# reads that back from the plugin's source.
+# The three statement stems the decision adds whose producer still prints
+# its sentence. Each names the sentence its producer prints;
+# ``test_each_added_stem_is_printed_by_one...`` reads that back from the
+# plugin's source.
 STATEMENT_STEMS = {
     "bipolar": "autorité circulaire",
-    "jtms": "seule justification",
     "aspic": "excluent mutuellement",
     "belief_revision": "rétractation minimale",
+}
+
+# #4060 — the JTMS counterfactual sentence left the render: the stem stays so
+# the credit tracer still reads the recorded cycles' acts, and no current
+# producer prints it.
+LEGACY_STATEMENT_STEMS = {
+    "jtms": "seule justification",
 }
 
 # Each witness is the statement as its producer builds it; the atoms are
@@ -579,6 +585,16 @@ def test_a_credit_on_the_statement_is_credited_to_its_lens(tmp_path: Path, lens:
     assert block["lenses"][lens]["credited_passes"] == 3
 
 
+def test_the_new_bipolar_support_stems_are_printed_and_read():
+    """#4060 — the reader's support-count sentence is named by the ledger's
+    bipolar stems, singular and plural; the old stems stay for old cycles."""
+    lens = next(l for l in ci.LENSES if l.name == "bipolar")
+    assert "s'appuient sur ce passage" in lens.stems
+    assert "s'appuie sur ce passage" in lens.stems
+    assert "bipolar" in ci.lenses_named("2 arguments s'appuient sur ce passage")
+    assert "bipolar" in ci.lenses_named("1 argument s'appuie sur ce passage")
+
+
 def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
     tree = _plugin()
     printed = _printed(tree)
@@ -599,6 +615,22 @@ def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
             f"« {stem} » is printed by {carriers}, not by one producer of {lens} "
             f"({sorted(holders)})"
         )
+
+
+def test_the_legacy_statement_stems_stay_for_old_cycles_only():
+    """#4060 — the tracer keeps reading the recorded cycles' old sentences,
+    while no current producer prints them."""
+    tree = _plugin()
+    printed = _printed(tree)
+    for lens, stem in LEGACY_STATEMENT_STEMS.items():
+        assert stem in next(l.stems for l in ci.LENSES if l.name == lens), lens
+        pattern = ci._stem_pattern(stem)
+        carriers = sorted(
+            name
+            for name, texts in printed.items()
+            if any(pattern.search(ci.c.normalized(text)[0]) for text in texts)
+        )
+        assert carriers == [], f"« {stem} » is printed again by {carriers}"
 
 
 DROPPED_ABSENCE = ("règles strictes", "appui mutuel", "point de rupture minimal")

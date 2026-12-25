@@ -1,0 +1,36 @@
+{
+  "key": "361dc37e5abd7c71beebddd28f05a82e18565cb1e776ac5ca65b33762bfbae24",
+  "value": {
+    "id": "msg_011CiLF2k1PRzRH1uDsic2HU",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.0, \"exhibit\": \"Chaîne reconstruite : prémisse = la répartition moitié-moitié de la somme entre fonds livre et espace numérique permet de servir les deux publics sans en favoriser un ; conclusion = l'option C (répartition moitié-moitié entre fonds livre et espace numérique) est défendue comme choix à retenir. Verdict de structure : énumération_sans_lien, soit des points juxtaposés sans relation d'inférence démontrée entre la prémisse et la conclusion. Score 0.0 selon l'échelle stricte.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101247,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 570,
+      "prompt_tokens": 457,
+      "total_tokens": 1027,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

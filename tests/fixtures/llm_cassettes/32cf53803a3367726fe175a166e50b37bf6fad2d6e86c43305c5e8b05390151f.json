@@ -1,0 +1,36 @@
+{
+  "key": "32cf53803a3367726fe175a166e50b37bf6fad2d6e86c43305c5e8b05390151f",
+  "value": {
+    "id": "msg_011CiLEPenq7pZvYJpPZbG1w",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Chaîne reconstruite : prémisse « Si nous n'agissons pas maintenant, le système de retraite s'effondrera dans cinq ans. » → conclusion « Il faut agir immédiatement sur le système de retraite. » Le verdict de structure est « progression_logique » : la conclusion découle de la prémisse conditionnelle par une inférence réelle (éviter l'effondrement implique d'agir maintenant), sans saut logique.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100744,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 593,
+      "prompt_tokens": 421,
+      "total_tokens": 1014,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

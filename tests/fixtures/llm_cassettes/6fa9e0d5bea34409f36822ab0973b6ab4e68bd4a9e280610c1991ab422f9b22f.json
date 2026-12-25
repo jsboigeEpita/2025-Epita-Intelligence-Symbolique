@@ -1,0 +1,36 @@
+{
+  "key": "6fa9e0d5bea34409f36822ab0973b6ab4e68bd4a9e280610c1991ab422f9b22f",
+  "value": {
+    "id": "msg_011CiLFhgCmvyDFZN3hHRQGw",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Deux points distincts sont identifiés : (1) la position adverse, attribuée aux sceptiques, selon laquelle le climat a toujours changé, donc le changement actuel ne relèverait pas d'une cause nouvelle ou exceptionnelle ; (2) les mesures de température globale montrant une hausse de 1,1 (énoncé tronqué, donc non vérifiable au-delà). Le verdict de redondance 'reformulation_utile' indique des reprises localisées qui clarifient l'argument sans le répéter substantiellement, d'où le score intermédiaire de 0.5. L'évaluation reste limitée par la troncature du point 2.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101775,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 510,
+      "prompt_tokens": 441,
+      "total_tokens": 951,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

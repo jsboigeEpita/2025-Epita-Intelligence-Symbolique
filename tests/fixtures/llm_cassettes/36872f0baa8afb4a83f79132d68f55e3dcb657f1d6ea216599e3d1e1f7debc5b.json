@@ -1,0 +1,36 @@
+{
+  "key": "36872f0baa8afb4a83f79132d68f55e3dcb657f1d6ea216599e3d1e1f7debc5b",
+  "value": {
+    "id": "msg_011CiLEP5FxiebUiPoQCRHrf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.0, \"exhibit\": \"Position adverse identifiée : « Sans action immédiate, le système de retraite s'effondrera dans cinq ans (la réforme est urgente). » Verdict d'engagement : homme_de_paille. La réfutation ne s'attaque pas à la thèse adverse telle qu'énoncée, mais à une version déformée ou simplifiée de celle-ci, ce qui correspond au critère de score 0.0 (aucune réfutation constructive).\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100735,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 248,
+      "prompt_tokens": 409,
+      "total_tokens": 657,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

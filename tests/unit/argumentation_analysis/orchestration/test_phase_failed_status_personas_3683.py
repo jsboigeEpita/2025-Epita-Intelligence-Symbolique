@@ -501,6 +501,7 @@ class TestTheSenseIsTypedNotGuessed:
             "historical_context": "error",
             "strategic_read": "error",
             "coverage_review": "reason",
+            "read_first": "reason",
         }
 
     @pytest.mark.parametrize("capability", FOUR)
@@ -547,12 +548,12 @@ class TestTheSenseIsTypedNotGuessed:
 def test_the_four_default_renders_are_byte_identical():
     state = _FakeState()
     assert _format_historical_block(state.historical_context) == (
-        "  (aucune situation historique — l'historien n'a rien rendu sur ce "
-        "run ; ne comble pas ce vide par une histoire)"
+        "  (aucune situation historique — l'historien n'a rien rendu dans cette "
+        "analyse ; ne comble pas ce vide par une histoire)"
     )
     assert _format_strategic_block(state.strategic_read) == (
-        "  (aucune lecture stratégique — le stratège n'a rien rendu sur ce "
-        "run ; ne produis pas la tienne)"
+        "  (aucune lecture stratégique — le stratège n'a rien rendu dans cette "
+        "analyse ; ne produis pas la tienne)"
     )
     assert cross_passage_note(state) == (
         "[COHÉRENCE ENTRE PASSAGES ÉLOIGNÉS — contrôle par le raisonneur "

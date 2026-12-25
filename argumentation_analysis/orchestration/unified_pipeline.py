@@ -37,6 +37,8 @@ from argumentation_analysis.orchestration.workflow_dsl import (
 
 # Invoke callables (40+ functions)
 from argumentation_analysis.orchestration.invoke_callables import *  # noqa: F401,F403
+from argumentation_analysis.plugins.unit_cut import unit_cut_state_value
+from argumentation_analysis.plugins.widenet_occurrences import state_arm_value
 
 # State writers
 from argumentation_analysis.orchestration.state_writers import *  # noqa: F401,F403
@@ -110,6 +112,42 @@ def _resolve_rests_on(context: Optional[Dict[str, Any]]) -> bool:
     return rests_on_enabled()
 
 
+def _resolve_widenet_occurrences(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the occurrence arm before the DAG, with an explicit override.
+
+    #4066 — read ONCE here, never mid-branch: an unknown value refuses the run
+    before any phase spends, instead of killing one funnel call mid-DAG. The
+    resolved name rides the state (``widenet_occurrences_armed``) and is echoed
+    in the run's summary; the plugin constructors receive the context value.
+    """
+    from argumentation_analysis.plugins.widenet_occurrences import (
+        parse_widenet_occurrences_value,
+        widenet_occurrences_from_env,
+    )
+
+    if context and context.get("widenet_occurrences") is not None:
+        return parse_widenet_occurrences_value(str(context["widenet_occurrences"]))
+    return widenet_occurrences_from_env()
+
+
+def _resolve_unit_cut(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the arm that cuts the whole-text units, with an explicit override.
+
+    #4093 — read ONCE here, like the arms above: the writer of the units wraps
+    its call in a broad ``except``, so an unknown value read there would leave
+    the run with no whole-text unit and one warning line. The name rides the
+    state (``unit_cut_armed``) when the arm is not the control.
+    """
+    from argumentation_analysis.plugins.unit_cut import (
+        parse_unit_cut_value,
+        unit_cut_from_env,
+    )
+
+    if context and context.get("unit_cut") is not None:
+        return parse_unit_cut_value(str(context["unit_cut"]))
+    return unit_cut_from_env()
+
+
 def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
     """The formal-priority arm this run runs (#3903).
 
@@ -130,6 +168,116 @@ def _resolve_formal_priority(context: Optional[Dict[str, Any]]) -> str:
         if raw is not None:
             return parse_formal_priority_value(str(raw))
     return formal_priority_from_env()
+
+
+def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
+    """The central-claim fallacy arm this run runs (#4079).
+
+    Same convention as ``_resolve_formal_priority``: an explicit context value
+    wins, otherwise the environment is read; an unknown value raises here, at
+    setup. The resolved arm rides the state as ``carrying_fallacies_armed``.
+    """
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_from_env,
+        parse_carrying_fallacies_value,
+    )
+
+    if context:
+        raw = context.get("carrying_fallacies")
+        if raw is not None:
+            return parse_carrying_fallacies_value(str(raw))
+    return carrying_fallacies_from_env()
+
+
+def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
+    """The budgeted sites' central-claims priority this run runs (#4081).
+
+    Resolved ONCE, HERE, at setup, beside ``_resolve_carrying_fallacies``: an
+    explicit ``context["budget_priority"]`` wins, otherwise the environment is
+    read. An unknown value raises before any phase spends. The resolved arm
+    rides the state (``budget_priority_armed``) and the run's summary; the
+    selection seam reads it there, never from the environment mid-phase.
+    """
+    from argumentation_analysis.orchestration.selection import (
+        budget_priority_from_env,
+        parse_budget_priority_value,
+    )
+
+    if context:
+        raw = context.get("budget_priority")
+        if raw is not None:
+            return parse_budget_priority_value(str(raw))
+    return budget_priority_from_env()
+
+
+def _resolve_opening_check(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run checks what its acts place at the opening (#4090).
+
+    Same convention: ``context["opening_check"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        opening_check_from_env,
+        parse_opening_check_value,
+    )
+
+    if context:
+        raw = context.get("opening_check")
+        if raw is not None:
+            return parse_opening_check_value(str(raw))
+    return opening_check_from_env()
+
+
+def _resolve_speaker_party_check(context: Optional[Dict[str, Any]]) -> str:
+    """Resolve the experimental speaker/party check once before the DAG."""
+    from argumentation_analysis.agents.core.context.speaker_party_check import (
+        check_from_env,
+        parse_check_value,
+    )
+
+    if context:
+        raw = context.get("speaker_party_check")
+        if raw is not None:
+            return parse_check_value(str(raw))
+    return check_from_env()
+
+
+def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run opens its report on the passages to be wary of (#4138).
+
+    Same convention: ``context["read_first"]`` wins, otherwise the environment
+    is read, and an unknown value raises at setup.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import (
+        parse_read_first_value,
+        read_first_from_env,
+    )
+
+    if context:
+        raw = context.get("read_first")
+        if raw is not None:
+            return parse_read_first_value(str(raw))
+    return read_first_from_env()
+
+
+def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
+    """The personas' blind-spot check this run runs (#3748).
+
+    Same convention as ``_resolve_carrying_fallacies``: an explicit
+    ``context["blind_spot_check"]`` wins, otherwise the environment is read,
+    and an unknown value raises here, at setup. The arm rides the state as
+    ``blind_spot_check_armed``, where Act III's invoker reads it.
+    """
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        blind_spot_check_from_env,
+        parse_blind_spot_check_value,
+    )
+
+    if context:
+        raw = context.get("blind_spot_check")
+        if raw is not None:
+            return parse_blind_spot_check_value(str(raw))
+    return blind_spot_check_from_env()
 
 
 def _shield_verdict(state: Any) -> Optional[Dict[str, Any]]:
@@ -466,7 +614,27 @@ async def run_unified_analysis(
     # state — or the judges' tracer — can tell the arms of the paired
     # draw apart (review, point 2).
     rests_on = _resolve_rests_on(context)
+    # #4066 — the arm is resolved HERE so an unknown value fails before the DAG.
+    # The state and the result name it only when it ran ("" is the control):
+    # under ``off`` both keep every byte they had before the arm existed.
+    widenet_occurrences = _resolve_widenet_occurrences(context)
+    widenet_armed = state_arm_value(widenet_occurrences)
+    if context is not None:
+        context["widenet_occurrences"] = widenet_occurrences
+    # #4093 — same rule for the arm that cuts the whole-text units.
+    unit_cut = _resolve_unit_cut(context)
+    unit_cut_armed = unit_cut_state_value(unit_cut)
+    if context is not None:
+        context["unit_cut"] = unit_cut
     if state is not None:
+        try:
+            state.widenet_occurrences_armed = widenet_armed
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the occurrence arm on the state: %s", e)
+        try:
+            state.unit_cut_armed = unit_cut_armed
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning("Could not record the unit-cut arm on the state: %s", e)
         try:
             state.rests_on_armed = rests_on
         except Exception as e:  # noqa: BLE001 — the record is best-effort
@@ -485,6 +653,93 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the formal-priority arm on the state: %s", e
             )
+
+    # #4079 — the central-claim fallacy arm, resolved once, before the DAG.
+    from argumentation_analysis.reporting.restitution.carrying_fallacies import (
+        carrying_fallacies_state_value,
+    )
+
+    carrying_fallacies = _resolve_carrying_fallacies(context)
+    if state is not None:
+        try:
+            state.carrying_fallacies_armed = carrying_fallacies_state_value(
+                carrying_fallacies
+            )
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the carrying-fallacies arm on the state: %s", e
+            )
+
+    # #4081 — the budgeted sites' central-claims arm, resolved once here.
+    # A run may not arm this AND the formal lenses' priority: the two write
+    # different priority sets into the same budgeted selection, and a silent
+    # precedence would make the paid comparison measure whichever arm the
+    # wiring happened to keep. The refusal names BOTH settings.
+    budget_priority = _resolve_budget_priority(context)
+    if budget_priority != "off" and formal_priority not in ("", "off"):
+        from argumentation_analysis.orchestration.selection import (
+            BUDGET_PRIORITY_ENV_VAR,
+        )
+
+        raise ValueError(
+            f"#4081 — {BUDGET_PRIORITY_ENV_VAR}={budget_priority!r} and "
+            f"ARGUMENTATION_FORMAL_PRIORITY={formal_priority!r} cannot both "
+            "be armed: one priority set per budgeted selection. Drop one of "
+            "the two settings (context keys ``budget_priority`` and "
+            "``formal_priority``) and re-run."
+        )
+    if state is not None:
+        try:
+            from argumentation_analysis.orchestration.selection import (
+                budget_priority_state_value,
+            )
+
+            # "" is the control, as for the #4079 occurrence arm: a control
+            # run's summary keeps every byte it had before the arm existed.
+            state.budget_priority_armed = budget_priority_state_value(budget_priority)
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the budget-priority arm on the state: %s", e
+            )
+
+    # #3748 — the blind-spot check's arm, resolved once here, before the DAG.
+    from argumentation_analysis.agents.core.context.blind_spot_check import (
+        blind_spot_check_state_value,
+    )
+
+    blind_spot_check = _resolve_blind_spot_check(context)
+    if state is not None:
+        try:
+            state.blind_spot_check_armed = blind_spot_check_state_value(
+                blind_spot_check
+            )
+        except Exception as e:  # noqa: BLE001 — the record is best-effort
+            logger.warning(
+                "Could not record the blind-spot-check arm on the state: %s", e
+            )
+
+    # #3556 — experimental, off unless explicitly armed at setup.
+    speaker_party_check = _resolve_speaker_party_check(context)
+    if state is not None:
+        state.speaker_party_check_armed = speaker_party_check
+
+    # #4090 — the check on the acts' openings, resolved once here, before the DAG.
+    from argumentation_analysis.reporting.restitution.opening_check import (
+        opening_check_state_value,
+    )
+
+    opening_check = opening_check_state_value(_resolve_opening_check(context))
+    if state is not None:
+        state.opening_check_armed = opening_check
+
+    # #4138 — the pass on what to read first, same convention.
+    from argumentation_analysis.agents.core.reading.read_first import (
+        read_first_state_value,
+    )
+
+    read_first = read_first_state_value(_resolve_read_first(context))
+    if state is not None:
+        state.read_first_armed = read_first
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
@@ -615,6 +870,17 @@ async def run_unified_analysis(
         # being written and forgotten.
         "shield_verdict": _shield_verdict(state) if state is not None else None,
     }
+    # #4066 — the occurrence arm this run ran, named only when it ran: a
+    # control run's result keeps every key it had before the arm existed.
+    if widenet_armed:
+        result["widenet_occurrences_armed"] = widenet_armed
+    # #4081 — the budgeted sites' priority arm, same rule: named only when
+    # the run was set to it.
+    if budget_priority != "off":
+        result["budget_priority_armed"] = budget_priority
+    # #4093 — likewise for the arm that cut the whole-text units.
+    if unit_cut_armed:
+        result["unit_cut_armed"] = unit_cut_armed
     # #2344: "auto" fell back to the standard workflow. The key is present only
     # then, and carries the cause the warning log would otherwise keep alone.
     if auto_routing_error is not None:

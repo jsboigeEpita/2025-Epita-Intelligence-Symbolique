@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -198,3 +199,57 @@ def test_runner_resumes_only_existing_synchronous_serial_pass(tmp_path):
     (world.cfg.pass_dir(serial, 1) / "partial.json").write_text("{}")
     assert "--resume" in run_cycle.pass_step(world.cfg, serial, 1).argv
     assert "--resume" not in run_cycle.pass_step(world.cfg, batch, 1).argv
+
+
+@pytest.fixture
+def _short_waits(monkeypatch):
+    """The module's own ``time``, never ``time.sleep`` itself: ``jp.time`` is the
+    process-wide module, and a daemon thread left by another test would fill the
+    list without a pause."""
+    waited = []
+    monkeypatch.setattr(jp, "time", SimpleNamespace(sleep=waited.append))
+    return waited
+
+
+def _held(monkeypatch, refusals):
+    """``os.replace`` refuses ``refusals`` times, as Windows does while another
+    process holds the destination open."""
+    real, calls = jp.os.replace, []
+
+    def replace(source, target):
+        calls.append(target)
+        if len(calls) <= refusals:
+            raise PermissionError(5, "Access is denied")
+        real(source, target)
+
+    monkeypatch.setattr(jp.os, "replace", replace)
+    return calls
+
+
+def test_a_file_held_for_a_moment_does_not_end_the_pass(
+    tmp_path, monkeypatch, _short_waits
+):
+    target = tmp_path / "TABLE.md"
+    target.write_text("before", encoding="utf-8")
+    calls = _held(monkeypatch, refusals=2)
+
+    jp._atomic_text(target, "after")
+
+    assert len(calls) == 3 and len(_short_waits) == 2
+    assert target.read_text(encoding="utf-8") == "after"
+    assert [p.name for p in tmp_path.iterdir()] == ["TABLE.md"]
+
+
+def test_a_file_held_for_good_is_an_error_and_leaves_nothing(
+    tmp_path, monkeypatch, _short_waits
+):
+    target = tmp_path / "TABLE.md"
+    target.write_text("before", encoding="utf-8")
+    _held(monkeypatch, refusals=99)
+
+    with pytest.raises(PermissionError):
+        jp._atomic_text(target, "after")
+
+    assert _short_waits == list(jp._REPLACE_WAITS_S)
+    assert target.read_text(encoding="utf-8") == "before"
+    assert [p.name for p in tmp_path.iterdir()] == ["TABLE.md"]

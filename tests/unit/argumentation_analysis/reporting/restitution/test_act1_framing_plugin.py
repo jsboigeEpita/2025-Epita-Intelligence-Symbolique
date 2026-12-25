@@ -167,6 +167,62 @@ class TestSpectrumDerivation:
         assert weights == sorted(weights, reverse=True)
 
 
+class TestKnownGenreGeneralSpectrum:
+    @pytest.mark.parametrize("value", ["other", " Other "])
+    def test_catch_all_discourse_type_is_omitted_from_act1(self, value):
+        state = _state(
+            source_metadata={"discourse_type": value},
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"},
+        )
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "parliamentary debate" in prompt
+        assert "type de discours" not in prompt
+        assert "other" not in prompt.lower()
+
+    @pytest.mark.parametrize("value", ["unknown", "None", "n/a"])
+    def test_placeholder_type_is_left_out_once_the_genre_is_known(self, value):
+        """The type line said « non renseigné » above a genre the state names:
+        three panel documents of ten, and both first acts of the one re-read
+        wrote that the genre is not recorded."""
+        state = _state(
+            source_metadata={"discourse_type": value, "era": value},
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"},
+        )
+        view = build_act1_evidence(state).metadata
+        assert "type de discours" not in view
+        assert view["époque"] == "non renseigné"
+
+    def test_placeholder_type_stays_when_no_genre_is_known(self):
+        view = build_act1_evidence(
+            _state(source_metadata={"discourse_type": "unknown"})
+        ).metadata
+        assert view["type de discours"] == "non renseigné"
+
+    def test_specific_discourse_type_remains_visible(self):
+        state = _state(source_metadata={"discourse_type": "scientific"})
+        prompt = build_act1_prompt(build_act1_evidence(state))
+        assert "type de discours" in prompt
+        assert "scientific" in prompt
+
+    def test_known_unmatched_genre_is_not_called_unknown(self):
+        state = _state(
+            stakes_and_stakeholders={"discursive_arena": "parliamentary debate"}
+        )
+        evidence = build_act1_evidence(state)
+        assert evidence.genre == "parliamentary debate"
+        assert evidence.spectrum_general and evidence.spectrum_available
+        prompt = build_act1_prompt(evidence)
+        assert "genre renseigné" in prompt
+        assert "parliamentary debate" in prompt
+        assert "aucun contexte de la taxonomie ne lui correspond" in prompt
+        assert "genre non renseigné" not in prompt
+        assert "on ne sait pas quel genre" not in prompt
+
+    def test_missing_genre_still_reports_absence(self):
+        prompt = build_act1_prompt(build_act1_evidence(_state()))
+        assert "genre non renseigné" in prompt
+
+
 class TestGenreDerivation:
     def test_arena_takes_precedence(self):
         # The arena (concrete domain) wins over the register (Aristotelian mode)
@@ -224,7 +280,6 @@ class TestBuildEvidence:
         ev = build_act1_evidence(_political_state())
         assert ev.has_stakes is True
         assert ev.stakeholders[0].role == "locuteur"
-        assert ev.arg_count == 2
 
     def test_long_stake_truncated(self):
         long_stake = "y" * 500
@@ -272,48 +327,6 @@ class TestPrivacy:
         ev = build_act1_evidence(state)
         prompt = build_act1_prompt(ev)
         assert "x" * 500 not in prompt
-
-    def test_coverage_sentence_renders_text_thirds_and_span_2887(self):
-        """Review #2887 — the coverage figure must be able to SAY head-bound.
-
-        The bands are fixed text thirds (1/3 « tiers du texte »), and the
-        span — the exact fraction of the source the selected units occupy —
-        rides the same sentence: « couvrant 0,00 à 0,05 du texte ». Without
-        the span key (no selected unit carried an offset) the sentence lends
-        no extent it cannot ground.
-        """
-        state = _state(
-            analysis_coverage={
-                "quality": {
-                    "k": 8,
-                    "N": 94,
-                    "bands_covered": 1,
-                    "bands_total": 3,
-                    "span_start": 0.0,
-                    "span_end": 0.05,
-                }
-            }
-        )
-        ev = build_act1_evidence(state)
-        prompt = build_act1_prompt(ev)
-        assert "1/3 tiers du texte" in prompt
-        assert "couvrant 0,00 à 0,05 du texte" in prompt
-
-    def test_coverage_sentence_without_span_lends_no_extent(self):
-        state = _state(
-            analysis_coverage={
-                "quality": {
-                    "k": 4,
-                    "N": 94,
-                    "bands_covered": 0,
-                    "bands_total": 3,
-                }
-            }
-        )
-        ev = build_act1_evidence(state)
-        prompt = build_act1_prompt(ev)
-        assert "couvrant" not in prompt
-        assert "0/3 tiers du texte" in prompt
 
 
 # ============================================================================

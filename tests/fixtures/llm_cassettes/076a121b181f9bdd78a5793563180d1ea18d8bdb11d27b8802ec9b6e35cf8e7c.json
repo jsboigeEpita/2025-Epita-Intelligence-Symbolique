@@ -1,0 +1,36 @@
+{
+  "key": "076a121b181f9bdd78a5793563180d1ea18d8bdb11d27b8802ec9b6e35cf8e7c",
+  "value": {
+    "id": "msg_011CiLF1yJ55TpqbQKaF5HqT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.2, \"exhibit\": \"Obstacle localisé : la référence « Trois usages sont en concurrence » annonce trois options, mais seules l'Option A et l'Option B sont présentées. Le troisième usage n'a aucun antécédent dans le texte, donc l'obstacle ne se résout pas par le contexte. Verdict d'opacité : opaque_réel. Le sens reste partiellement reconstructible à partir des deux options présentées, mais la structure annoncée est incomplète, d'où une clarté faible (0.2) plutôt que nulle.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101236,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 526,
+      "prompt_tokens": 421,
+      "total_tokens": 947,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

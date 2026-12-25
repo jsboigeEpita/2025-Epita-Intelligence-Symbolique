@@ -1,0 +1,36 @@
+{
+  "key": "c68b5c3507aabf030d4b097468d886dd966b1164adf989a9630b089874507b47",
+  "value": {
+    "id": "msg_011CiLF2aHFQWj1QV6L3CHCf",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"chain_holds\": false, \"structure_verdict\": \"énumération_sans_lien\", \"reasoning\": \"La prémisse ne fait que reformuler la description de l'option C (répartition moitié-moitié servant les deux publics), sans argument comparatif ni justification distincte, et la conclusion est tronquée et n'ajoute aucune inférence à l'énumération des options B et C.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101244,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 400,
+      "prompt_tokens": 698,
+      "total_tokens": 1098,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

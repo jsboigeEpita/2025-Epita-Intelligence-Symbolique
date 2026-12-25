@@ -66,6 +66,8 @@ _STRIP_TOP_LEVEL = {
     "full_text",
     "full_text_segment",
     "raw_text_snippet",
+    # The check retains document quotations, names and model interpretations.
+    "speaker_party_check",
     "source_name",
     "document_name",
     "author",
@@ -679,6 +681,14 @@ _STRUCT_LIST_SCRUB = {
     # ``dropped`` (ints) and the closed-vocabulary ``status``/``reason`` ride
     # through untouched.
     "coverage_review": ("items",),
+    # #4138 — each item is a passage of the document and what is said of it.
+    "read_first": ("items",),
+    # #3748 — the blind-spot check's things carry a persona's wording AND the
+    # document's own words for a thing found. Same verdict: the count crosses,
+    # no wording does; ``status`` is a closed vocabulary per persona.
+    "blind_spot_checks": ("things",),
+    # #4090 — each entry is a sentence of an act that speaks of the document.
+    "opening_checks": ("sentences",),
 }
 
 

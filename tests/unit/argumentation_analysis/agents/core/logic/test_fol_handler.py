@@ -345,6 +345,21 @@ class TestTweetyBridgeModalDispatch:
         )
         assert hasattr(ModalHandler, "is_modal_kb_consistent")
 
+    def test_modal_witnesses_leave_singleton_untouched(self, monkeypatch):
+        """The mock-only bridge must never publish an uninitialized singleton."""
+        from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
+
+        for prior in (None, object.__new__(TweetyBridge)):
+            monkeypatch.setattr(TweetyBridge, "_instance", prior)
+            self.test_bridge_execute_modal_query_returns_tuple()
+            assert TweetyBridge._instance is prior
+            self.test_bridge_check_consistency_routes_modal_to_is_consistent()
+            assert TweetyBridge._instance is prior
+            self._modal_verdict("ACCEPTED (True)")
+            assert TweetyBridge._instance is prior
+            self.test_unroutable_logic_type_decides_nothing()
+            assert TweetyBridge._instance is prior
+
     def test_bridge_execute_modal_query_returns_tuple(self):
         """Bridge wrapper returns (bool, str), calling the 2-arg handler."""
         from argumentation_analysis.agents.core.logic.tweety_bridge import (
@@ -360,7 +375,7 @@ class TestTweetyBridgeModalDispatch:
             "modal_handler",
             new_callable=lambda: property(lambda self: mock_modal),
         ):
-            bridge = TweetyBridge.__new__(TweetyBridge)  # bypass JVM __init__
+            bridge = object.__new__(TweetyBridge)  # bypass JVM __init__
             accepted, msg = bridge.execute_modal_query("kb", "p", logic_type="K")
         mock_modal.execute_modal_query.assert_called_once_with("kb", "p")
         assert accepted is True
@@ -379,7 +394,7 @@ class TestTweetyBridgeModalDispatch:
             "modal_handler",
             new_callable=lambda: property(lambda self: mock_modal),
         ):
-            bridge = TweetyBridge.__new__(TweetyBridge)
+            bridge = object.__new__(TweetyBridge)
             result = bridge.check_consistency("kb", "S5")
         mock_modal.is_modal_kb_consistent.assert_called_once_with("kb")
         assert result == (True, "ok")
@@ -397,7 +412,7 @@ class TestTweetyBridgeModalDispatch:
             "modal_handler",
             new_callable=lambda: property(lambda self: mock_modal),
         ):
-            bridge = TweetyBridge.__new__(TweetyBridge)
+            bridge = object.__new__(TweetyBridge)
             verdict, _msg = bridge.execute_modal_query("kb", "p", logic_type="K")
         return verdict
 
@@ -452,7 +467,7 @@ class TestTweetyBridgeModalDispatch:
             TweetyBridge,
         )
 
-        bridge = TweetyBridge.__new__(TweetyBridge)
+        bridge = object.__new__(TweetyBridge)
         verdict, msg = bridge.check_consistency("kb", "hyperintensional")
         assert verdict is None
         assert "Unknown logic type" in msg

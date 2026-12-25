@@ -259,6 +259,10 @@ class IdentifiedFallacy(BaseModel):
         default="",
         description="The exact quote from the text that exhibits the fallacy",
     )
+    widenet_occurrence_key: str = Field(
+        default="",
+        description="Located branch identity under the opt-in per-quote arm (#4066)",
+    )
     confidence: Optional[float] = Field(
         default=None,
         ge=0.0,
@@ -370,6 +374,8 @@ class IdentifiedFallacy(BaseModel):
         data = handler(self)
         if isinstance(data, dict) and not data.get("unreadable_fields"):
             data.pop("unreadable_fields", None)
+        if isinstance(data, dict) and not data.get("widenet_occurrence_key"):
+            data.pop("widenet_occurrence_key", None)
         return data
 
 

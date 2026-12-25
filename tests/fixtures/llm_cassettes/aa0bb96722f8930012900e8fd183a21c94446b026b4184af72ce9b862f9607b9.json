@@ -1,0 +1,36 @@
+{
+  "key": "aa0bb96722f8930012900e8fd183a21c94446b026b4184af72ce9b862f9607b9",
+  "value": {
+    "id": "msg_011CiLFWrFDVLtKZuQYqJRSz",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts : (1) des taux de vaccination élevés protègent aussi les personnes non vaccinables (immunité collective) ; (2) cette protection renforce l'argument en faveur de la vaccination généralisée ; (3) l'idée que les produits pharmaceutiques cachent... (texte tronqué, contenu non évaluable). Redondance localisée : les points 1 et 2 sont liés, le point 2 étant une conséquence directe du point 1 reformulée comme conclusion, sans idée nouvelle en substance. Le verdict de redondance sémantique est retenu, mais les reprises restent limitées et font avancer le raisonnement (prémisse puis conclusion), d'où un score intermédiaire. Le point 3 étant incomplet, il ne peut pas être comparé aux autres points.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101629,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 736,
+      "prompt_tokens": 440,
+      "total_tokens": 1176,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

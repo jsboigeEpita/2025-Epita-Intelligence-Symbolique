@@ -1028,7 +1028,12 @@ class World:
     def write_kb(self, doc: str, age_seconds: float = 0.0) -> None:
         for path in self.kb_files(doc):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text("{}", encoding="utf-8")
+            payload = (
+                '{"outcome": {"status": "ok"}}'
+                if path.name.startswith("signature_")
+                else "{}"
+            )
+            path.write_text(payload, encoding="utf-8")
             if age_seconds:
                 old = time.time() - age_seconds
                 os.utime(path, (old, old))
@@ -1160,17 +1165,142 @@ class TestPlan:
         printed = capsys.readouterr().out
         assert rc == 0
         assert "[pipeline] PAID" in printed and "[g.cons2]" in printed
+        assert "--run-output-root" in printed and "run-<unique>" in printed
         assert printed.rstrip().endswith("plan only: nothing was run")
         assert not (c.RESULTS_ROOT / "panel_cycles" / tag).exists()
 
 
 class TestCycle:
+    def test_complete_memory_stop_can_be_judged(self, tmp_path, monkeypatch, capsys):
+        world = World(tmp_path, stage="all", judges=(SYNC,), passes=1)
+
+        def monitor(argv, callback, memory_csv, **kwargs):
+            root = Path(argv[argv.index("--run-output-root") + 1])
+            for doc in PANEL:
+                for folder, name, data in (
+                    ("state_dumps", f"state_full_{doc}.json", {}),
+                    (
+                        "signatures",
+                        f"signature_{doc}.json",
+                        {"outcome": {"status": "ok"}},
+                    ),
+                ):
+                    target = root / folder / name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_text(json.dumps(data), encoding="utf-8")
+            callback()
+            return run_cycle.pipeline_monitor.Result(-15, "max_commit_gb")
+
+        monkeypatch.setattr(run_cycle.pipeline_monitor, "run_monitored", monitor)
+        runner = world.runner
+        monkeypatch.setattr(run_cycle, "subprocess_runner", runner)
+        summary = run_cycle.run_cycle(
+            world.cfg, runner=runner, credit=world.credit, head=world.head
+        )
+        assert summary["pipeline"]["memory_stop"] == "max_commit_gb"
+        assert summary["pipeline"]["harvest"]["copied"] == len(PANEL)
+        assert "g.p1" in world.calls
+        assert "complete panel remains judgeable" in capsys.readouterr().out
+        assert (
+            run_cycle.pipeline_problem(run_cycle.recorded_pipeline(world.cfg)) is None
+        )
+
+    def test_monitored_pipeline_records_stop_and_step_arguments(
+        self, tmp_path, monkeypatch
+    ):
+        world = World(tmp_path, stage="pipeline", judges=(), min_available_gb=2)
+        captured = {}
+
+        def monitor(argv, callback, memory_csv, **kwargs):
+            captured.update(argv=argv, memory_csv=memory_csv, **kwargs)
+            callback()
+            kwargs["command_log"].parent.mkdir(parents=True, exist_ok=True)
+            kwargs["command_log"].write_text("fake pipeline output", encoding="utf-8")
+            return run_cycle.pipeline_monitor.Result(0, "min_available_gb")
+
+        monkeypatch.setattr(run_cycle.pipeline_monitor, "run_monitored", monitor)
+        summary = run_cycle.run_cycle(world.cfg, credit=world.credit, head=world.head)
+        assert summary["exit_code"] == run_cycle.EXIT_MEMORY_STOP
+        assert summary["pipeline"]["memory_stop"] == "min_available_gb"
+        assert summary["paid_steps"] == ["pipeline"]
+        assert "pipeline_memory_stop" in world.events()
+        planned = run_cycle.plan(world.cfg)[0].argv
+        actual = captured["argv"]
+        assert planned[:-1] == actual[:-1]
+        assert Path(planned[-1]).parent == Path(actual[-1]).parent
+        assert Path(planned[-1]).name == "run-<unique>"
+        assert Path(actual[-1]).name.startswith("run-")
+        assert captured["cwd"] == world.cfg.repo_root
+        assert captured["env"] == run_cycle.step_environment(
+            run_cycle.pipeline_step(world.cfg), world.cfg.repo_root
+        )
+        assert captured["min_available_gb"] == 2
+        assert (
+            captured["memory_csv"]
+            == world.cfg.cycle_dir / "logs" / "pipeline_memory.csv"
+        )
+        assert captured["command_log"] == run_cycle.pipeline_step(world.cfg).log
+        assert run_cycle.pipeline_problem(run_cycle.recorded_pipeline(world.cfg))
+
+    def test_monitored_normal_failure_is_not_memory_stop(self, tmp_path, monkeypatch):
+        world = World(tmp_path, stage="pipeline", judges=(), max_commit_gb=1)
+        monkeypatch.setattr(
+            run_cycle.pipeline_monitor,
+            "run_monitored",
+            lambda *args, **kwargs: run_cycle.pipeline_monitor.Result(7),
+        )
+        summary = run_cycle.run_cycle(world.cfg, credit=world.credit, head=world.head)
+        assert summary["exit_code"] == run_cycle.EXIT_STOPPED
+        assert summary["pipeline"]["rc"] == 7
+        assert "memory_stop" not in summary["pipeline"]
+        assert "pipeline_memory_stop" not in world.events()
+
+    def test_cli_passes_thresholds_and_prints_stop(self, tmp_path, monkeypatch, capsys):
+        captured = []
+
+        def fake_run(cfg):
+            captured.append(cfg)
+            return {"stopped": "pipeline memory stop: max_commit_gb", "exit_code": 3}
+
+        monkeypatch.setattr(run_cycle, "run_cycle", fake_run)
+        rc = run_cycle.main(
+            [
+                "--tag",
+                "t",
+                "--panel-file",
+                str(tmp_path / "panel"),
+                "--zeroshot-dir",
+                str(tmp_path),
+                "--stage",
+                "pipeline",
+                "--min-available-gb",
+                "1.5",
+                "--max-commit-gb",
+                "3",
+            ]
+        )
+        assert rc == run_cycle.EXIT_MEMORY_STOP
+        assert (captured[0].min_available_gb, captured[0].max_commit_gb) == (1.5, 3)
+        assert "STOPPED: pipeline memory stop: max_commit_gb" in capsys.readouterr().out
+
+    def test_memory_limit_refuses_injected_runner(self, tmp_path):
+        world = World(tmp_path, stage="pipeline", judges=(), max_commit_gb=1)
+        with pytest.raises(ValueError, match="built-in subprocess runner"):
+            world.run()
+        assert not world.calls
+
+    @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf")])
+    def test_invalid_memory_limit_is_refused(self, tmp_path, value):
+        with pytest.raises(ValueError, match="finite and positive"):
+            World(tmp_path, min_available_gb=value)
+
     def test_a_whole_cycle_runs_in_order_and_records_what_it_spent(self, tmp_path):
         world = World(tmp_path, partial_consensus=[2], compare_with_tag="t0")
         summary = world.run()
         assert summary["exit_code"] == 0 and summary["stopped"] is None
         calls = world.calls
-        assert calls[0] == "pipeline" and calls[-1] == "condition2"
+        assert calls[0] == "pipeline" and calls[-2:] == ["condition2", "severe_rate"]
+        assert summary["severe_rate"] == {"rc": 0}
         for family in ("g", "s"):
             order = [
                 calls.index(f"{family}.{name}")
@@ -1313,7 +1443,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         record = {
             **HEAD,
             "head_after": HEAD["head"],
@@ -1333,7 +1463,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         summary = world.run()
         assert summary["exit_code"] == 0
         assert summary["pipeline"] is None
@@ -1394,7 +1524,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         summary = world.run()
@@ -1409,7 +1539,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC,), stage="judges")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2, 3):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         world.run()
@@ -1419,7 +1549,7 @@ class TestCycle:
         world = World(tmp_path, judges=(SYNC, BATCH), stage="consensus")
         for doc in PANEL:
             world.write_kb(doc)
-        run_cycle.harvest(world.cfg, PANEL, time.time())
+        run_cycle.harvest(world.cfg, PANEL, time.time() - 1)
         for number in (1, 2, 3):
             write_pass(world.cfg.pass_dir(SYNC, number), map(judged_row, PANEL))
         write_pass(world.cfg.pass_dir(BATCH, 1), map(judged_row, PANEL))

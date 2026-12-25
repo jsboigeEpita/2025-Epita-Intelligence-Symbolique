@@ -1,0 +1,36 @@
+{
+  "key": "503b1287cda8dec9a6693c0c072ef1265545f243b09dd994dcecfb39ce7cc9c7",
+  "value": {
+    "id": "msg_011CiLFVQhHwE4sFxovxsiDP",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Thèse : les vaccins sont indispensables pour la santé publique, en raison de leur efficacité démontrée par les études scientifiques. Aucune digression identifiée ; toutes les propositions de l'argumentation servent la thèse (lien direct entre efficacité démontrée par les études scientifiques et indispensabilité pour la santé publique).\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101607,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 200,
+      "prompt_tokens": 391,
+      "total_tokens": 591,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

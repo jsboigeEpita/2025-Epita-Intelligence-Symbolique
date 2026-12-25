@@ -1,0 +1,36 @@
+{
+  "key": "c7763efeea4935bf5d4eb5ced12c0d07b95c21b40c55bb2d203f933c3eda613f",
+  "value": {
+    "id": "msg_011CiLFbMv2TSBkDadF22Xdd",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_chain\": true, \"premises\": \"Certains criminels sont irrécupérables et représentent un danger permanent pour la société. Les avancées en ADN réduisent considérablement le risque d'erreur judiciaire, objection des opposants.\", \"conclusion\": \"La peine capitale est justifiée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101689,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 402,
+      "prompt_tokens": 504,
+      "total_tokens": 906,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

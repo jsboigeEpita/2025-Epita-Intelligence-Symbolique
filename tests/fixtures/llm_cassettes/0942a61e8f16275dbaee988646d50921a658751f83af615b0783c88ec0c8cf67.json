@@ -1,0 +1,36 @@
+{
+  "key": "0942a61e8f16275dbaee988646d50921a658751f83af615b0783c88ec0c8cf67",
+  "value": {
+    "id": "msg_011CiLFgkZgYLERyiFiuzfN5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 0.5, \"exhibit\": \"Points distincts identifiés : (1) le changement climatique est une réalité scientifique incontestable, formulé deux fois ; (2) les mesures de température globale montrent une hausse de 1,1 °C depuis l'ère préindustrielle. Redondance localisée : le point 1 est reformulé à l'identique en substance, sans apport nouveau. Le point 2 apporte une donnée distincte. L'énoncé est tronqué, donc le reste de l'argument n'est pas évaluable ; le verdict « redondance_sémantique » est retenu, mais la reprise observée est isolée, ce qui correspond à « quelques reprises ».\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101763,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 629,
+      "prompt_tokens": 431,
+      "total_tokens": 1060,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

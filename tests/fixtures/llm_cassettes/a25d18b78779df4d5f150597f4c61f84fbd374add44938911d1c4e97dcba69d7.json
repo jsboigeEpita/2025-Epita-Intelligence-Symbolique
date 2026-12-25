@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "[\n  {\"fallacy_name\": \"Argument d'autorité (appel à l'autorité)\", \"root_category\": \"Influence\", \"confidence\": 0.3, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Affirmation sans preuve (insuffisance de preuves)\", \"root_category\": \"Insuffisance\", \"confidence\": 0.25, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé / exagération (« incontestable »)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.2, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]",
+      "content": "[\n  {\"fallacy_name\": \"Argument d'autorité\", \"root_category\": \"Influence\", \"confidence\": 0.3, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"},\n  {\"fallacy_name\": \"Langage chargé (wording émotif présentant une opinion comme un fait)\", \"root_category\": \"Abus de langage\", \"confidence\": 0.25, \"quote\": \"Le president affirme que la politique economique est un succes incontestable.\"}\n]",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3odRyKhbufevotqTVkW",
-        "created": 1797351092,
+        "id": "msg_011CiLEZ5z9PDbiqBZtYr4sS",
+        "created": 1798100873,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 413,
           "prompt_tokens_details": null,
-          "completion_tokens": 1055,
+          "completion_tokens": 838,
           "completion_tokens_details": null
         }
       }

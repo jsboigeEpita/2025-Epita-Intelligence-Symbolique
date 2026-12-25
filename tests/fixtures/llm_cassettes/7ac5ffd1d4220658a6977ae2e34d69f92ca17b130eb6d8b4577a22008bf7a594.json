@@ -1,0 +1,36 @@
+{
+  "key": "7ac5ffd1d4220658a6977ae2e34d69f92ca17b130eb6d8b4577a22008bf7a594",
+  "value": {
+    "id": "msg_011CiLEMppmkiVcwu1Eh7uQa",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"obstacle_genuinely_opaque\": false, \"clarity_verdict\": \"résolvable_contexte\", \"reasoning\": \"Le texte explique lui-même le sens de « sophisme naturaliste » : il s'agit de présenter ce qui est « dans l'ordre des choses » comme légitime, ce qui permet au lecteur d'inférer la notion sans connaissance préalable.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100718,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 310,
+      "prompt_tokens": 673,
+      "total_tokens": 983,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

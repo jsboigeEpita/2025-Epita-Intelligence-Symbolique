@@ -1,0 +1,36 @@
+{
+  "key": "cc3f3608267f48d3991035485368616238fc89cd7b33dc028db26b8264148a3b",
+  "value": {
+    "id": "msg_011CiLFC1ejTydqDuLbAFRU9",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"L'option C (format hybride, 1000 euros pour un tournoi réduit et 1000 euros pour le matériel pédagogique, équilibre entre visibilité et pédagogie) est formulée deux fois à l'identique dans l'argument, dans la citation puis dans le texte complet. L'option B (investir les 2000 euros en matériel pédagogique : échiquiers, horloges, supports de cours) est aussi reprise dans le texte complet après avoir été énoncée dans la liste des points.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101374,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 831,
+      "prompt_tokens": 741,
+      "total_tokens": 1572,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

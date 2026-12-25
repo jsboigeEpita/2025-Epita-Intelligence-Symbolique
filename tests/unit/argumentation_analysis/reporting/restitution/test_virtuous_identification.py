@@ -272,12 +272,14 @@ class TestDetectVirtuousMode:
         assert a.fallacy_count == 0
         assert a.quality_virtues_present is True
 
-    def test_virtuous_with_formal_bonus(self):
-        s = _virtuous_state()
-        s.propositional_analysis_results = [{"satisfiable": True}]  # PL holds
-        a = detect_virtuous_mode(s)
-        assert a.is_virtuous is True
-        assert a.formal_holds is True  # strengthening signal surfaced
+    def test_a_consistent_theory_adds_nothing_to_the_flag(self):
+        # #4125 - a test that found nothing is not a quality of the speech
+        with_theory = _virtuous_state()
+        with_theory.propositional_analysis_results = [{"satisfiable": True}]
+        with_theory.fol_analysis_results = [{"consistent": True}]
+        assert detect_virtuous_mode(with_theory) == detect_virtuous_mode(
+            _virtuous_state()
+        )
 
     def test_one_fallacy_disqualifies_virtue_titling(self):
         # a located fallacy hides behind no virtue title (anti-pendule: honest)
@@ -304,10 +306,9 @@ class TestDetectVirtuousMode:
         )
         a = detect_virtuous_mode(s)
         assert a.is_virtuous is False
-        assert a.formal_holds is True
         assert a.quality_virtues_present is False
-        # reasoning honestly notes the formal robustness without claiming virtue
-        assert "formelle" in a.reasoning
+        assert "aucune vertu mesurée" in a.reasoning
+        assert "formelle" not in a.reasoning  # #4125
 
     def test_quality_canonical_scores_key(self):
         # writer stores virtues under canonical 'scores' (Finding A, #1150)
@@ -331,29 +332,6 @@ class TestDetectVirtuousMode:
             },
         )
         assert detect_virtuous_mode(s).is_virtuous is True
-
-    def test_pl_canonical_satisfiable_key_for_formal_holds(self):
-        # writer stores PL verdict under canonical 'satisfiable' (Finding C)
-        s = _state(
-            identified_arguments={"arg_1": "x"},
-            propositional_analysis_results=[{"satisfiable": True}],
-            fol_analysis_results=[],
-        )
-        assert detect_virtuous_mode(s).formal_holds is True
-
-    def test_pl_legacy_consistent_fallback(self):
-        s = _state(
-            identified_arguments={"arg_1": "x"},
-            propositional_analysis_results=[{"consistent": True}],
-        )
-        assert detect_virtuous_mode(s).formal_holds is True
-
-    def test_fol_consistent_counts_as_formal_holds(self):
-        s = _state(
-            identified_arguments={"arg_1": "x"},
-            fol_analysis_results=[{"consistent": True}],
-        )
-        assert detect_virtuous_mode(s).formal_holds is True
 
     def test_zero_virtue_score_not_counted(self):
         # a virtue scored 0 is not "measured virtue" material

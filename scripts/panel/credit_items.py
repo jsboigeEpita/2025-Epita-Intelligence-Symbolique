@@ -54,6 +54,14 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.panel import _common as c  # noqa: E402
+from argumentation_analysis.agents.core.logic.bipolar_insight import (  # noqa: E402
+    detect_multi_dependent_supports,
+)
+from argumentation_analysis.reporting.restitution.lens_convergence import (  # noqa: E402
+    _aspic_signals,
+    _identified_units,
+    _jtms_signals,
+)
 
 DISCRIMINATES = "discriminates"
 CONSISTENT_ONLY = "consistent_only"
@@ -176,8 +184,10 @@ def _aspic(state: Dict[str, Any]) -> str:
     rows = [r for r in state.get("aspic_results") or [] if isinstance(r, dict)]
     if not rows:
         return ABSENT
-    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+    if _aspic_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if any(r.get("attacks") or r.get("aspic_undercut_emitted") for r in rows):
+        return UNDECIDED
     return CONSISTENT_ONLY if any(r.get("extensions") for r in rows) else UNDECIDED
 
 
@@ -185,9 +195,14 @@ def _bipolar(state: Dict[str, Any]) -> str:
     rows = [r for r in state.get("bipolar_results") or [] if isinstance(r, dict)]
     if not rows:
         return ABSENT
-    if any(r.get("support_cycles") or r.get("articulation_points") for r in rows):
-        return DISCRIMINATES
-    return CONSISTENT_ONLY if any(r.get("supports") for r in rows) else UNDECIDED
+    for row in rows:
+        supports = row.get("supports")
+        multi = isinstance(supports, (list, tuple)) and bool(
+            detect_multi_dependent_supports(supports)
+        )
+        if row.get("support_cycles") or multi:
+            return DISCRIMINATES
+    return CONSISTENT_ONLY if any(row.get("supports") for row in rows) else UNDECIDED
 
 
 def _jtms(state: Dict[str, Any]) -> str:
@@ -202,8 +217,10 @@ def _jtms(state: Dict[str, Any]) -> str:
     withdrawals = state.get("jtms_counterfactual_withdrawals") or []
     if not beliefs and not withdrawals:
         return ABSENT
-    if withdrawals:
+    if _jtms_signals(state, _identified_units(state)):
         return DISCRIMINATES
+    if withdrawals or any(b.get("valid") is False for b in beliefs):
+        return UNDECIDED
     return _verdict_of(b.get("valid") for b in beliefs)
 
 
@@ -229,7 +246,8 @@ class Lens:
 # The stems follow the names the render itself gives each axis
 # (``act3_conclusion_plugin``: ``_AXIS_LABELS_FR``, ``_AXIS_CLAIM_MARKERS``,
 # ``_ABSENT_DIMENSION_LABELS``, and the finding phrases of the structured
-# readers, e.g. « point d'articulation » for the bipolar one). A stem the
+# readers, e.g. « s'appuient sur ce passage » for the bipolar one; the old
+# « point d'articulation » stem stays for old cycles). A stem the
 # render never prints makes a lens look unrendered: the census on c23b's
 # judged texts is the positive control (``tests/unit/scripts/panel``). The
 # reverse holds too (#4008): a finding the render prints without a stem makes
@@ -303,6 +321,8 @@ LENSES: Tuple[Lens, ...] = (
             "relations de soutien",
             "point d'articulation",
             "perdre tout soutien",
+            "s'appuient sur ce passage",
+            "s'appuie sur ce passage",
             # The support cycle's named figure (#4010).
             "autorité circulaire",
         ),

@@ -1,0 +1,36 @@
+{
+  "key": "a54f81e572c3b954825a0fc6c4f8944cd87fa837e13bd43ce0657cd8ca70fb99",
+  "value": {
+    "id": "msg_011CiLEN25SRj9BWCLq8GekS",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"score\": 0.5, \"exhibit\": \"Obstacles localisés : jargon technique non défini (« sophisme naturaliste » et « homme de paille », termes spécialisés de l'analyse argumentative, sans explication accessible) ; référence ambiguë dans la formulation « un homme d… » (texte tronqué dans l'énoncé fourni). Verdict d'opacité : résolvable_contexte. Les obstacles peuvent être levés par le contexte, le sens général reste accessible : clarté partielle, score 0.5.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100721,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 326,
+      "prompt_tokens": 415,
+      "total_tokens": 741,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

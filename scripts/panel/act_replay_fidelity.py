@@ -110,7 +110,7 @@ TEXT_INPUTS: Tuple[str, ...] = RENDER_INPUTS + (QUESTION,)
 #: so a heading change reddens instead of silently emptying the extraction.
 FICHE_SECTION_START = "## Le pipeline, en texte intégral"
 FICHE_SECTION_END = "## La réponse zero-shot, intégrale"
-NOTES_HEADING = "Notes du pipeline (ancres du run)"
+NOTES_HEADING = "Notes du pipeline (ancres de l'analyse)"
 
 #: The perturbation is a value the corpus cannot produce — it never quotes a
 #: document, and it is never printed.

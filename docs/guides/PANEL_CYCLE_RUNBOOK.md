@@ -21,6 +21,7 @@ Privacy Discipline"). All of it sits under
 | `panel_v1/panel.txt` | the panel: one document id per line | the coordinator, once (#3375); kept on the coordinator seat |
 | `panel_v1/zeroshot/` | the zero-shot arm: one answer per panel document | `scripts/dataset/run_zeroshot_arm.py --panel-file <panel>`, then a frozen copy |
 | `panel_cycles/<tag>/` | one cycle: `states/`, `signatures/`, `logs/`, `status.jsonl`, `pipeline.json`, `cycle.json`, `cycle_free.json`, `trace.jsonl`, `condition2.json` | `scripts/panel/run_cycle.py` |
+| `panel_cycles/<tag>/judged_text/` | the cycle's judged text, frozen once: the rendered text of each document, and their fingerprints | the first judged pass of the tag (`judge_panel.py`, #4169) |
 | `judge_panel_3375_<tag>_<judge>_p<i>/` | one judge pass: a row per document, `META.json`, `TABLE.md` | `scripts/dataset/judge_panel.py` |
 | `judge_panel_3375_<tag>_<judge>_cons<k>/` | the consensus of `k` passes, `STABILITY.md` against the previous cycle | `judge_panel.py --consensus` |
 
@@ -32,6 +33,16 @@ The zero-shot arm is frozen on purpose: the same answers are judged against
 every cycle, so what moves between two cycles is the pipeline. Produce it
 again only when the pipeline's model changes, and say so in the cycle's
 report.
+
+The **judged text** is frozen on purpose too, and by the cycle itself
+(#4169): the judge reads the text the code of the day renders, so a merge
+between two passes of one cycle would give the two passes two texts. The
+first judged pass of a tag writes the rendered texts and their fingerprints
+in `panel_cycles/<tag>/judged_text/`; every later pass, of any family,
+reads that copy, and prints one line naming the documents the code of the
+day renders differently. To judge today's rendering on purpose — and only
+that — pass `--rerender-text`; it refuses to write in the directory of a
+pass that read the frozen copy.
 
 On a seat that has neither file, the panel comes from the coordinator (private
 RooSync channel, never an issue or a PR) and the zero-shot arm is produced
@@ -234,6 +245,7 @@ What the runner does, and where it stops (each stop was paid for once):
 | Step | Stops the cycle when |
 |---|---|
 | reads the panel, the zero-shot arm and the credit | a panel document has no zero-shot answer; the credit left is not above `--min-credit` |
+| writer lock of `analysis_kb/` | another pipeline of this clone holds it: nothing is started, the lock file is named |
 | pipeline on the panel | its exit code is not 0 — no paid judge on a failed batch |
 | reads `HEAD` again | it moved during the pipeline |
 | harvest into `panel_cycles/<tag>/` | a panel document has no state or signature written during this run (an older file belongs to an earlier cycle) |
@@ -245,7 +257,20 @@ What the runner does, and where it stops (each stop was paid for once):
 
 Exit code 0: the cycle ran whole. 1: it stopped, before any judge or after
 them on a held trace or condition-2 reading. 2: a judge family did not
-complete.
+complete. 3: the pipeline was stopped by a configured memory limit; the reason
+is recorded in `status.jsonl` and `pipeline.json`.
+
+The optional `--min-available-gb N` stops the pipeline tree after two readings
+below N GB at least 60 seconds apart; `--max-commit-gb M` stops it when the
+observed tree commit exceeds M GB (Windows only). Both are off by default;
+measurements are recorded in `logs/pipeline_memory.csv`. Termination of the
+observed tree is best effort.
+
+A panel pipeline writes states, signatures and checkpoints under its unique
+`panel_cycles/<tag>/pipeline_runs/run-<unique>/` directory, not under
+`analysis_kb`. Finished state/signature pairs are copied into the cycle as
+they become available. `--plan` shows `run-<unique>` as a placeholder: the
+actual directory is allocated at launch and recorded in `pipeline.json`.
 
 **Resuming.** `--stage judges` re-runs the judges on a harvested cycle and
 skips every pass whose stored rows already cover the panel: nothing is paid
@@ -255,15 +280,76 @@ retrieved is resumed by hand with `judge_panel.py --batch-id` (its results
 live 29 days), then `--stage consensus`. `--stage pipeline` runs the pipeline
 and the harvest alone.
 
-A resume never rewrites what the pipeline did. The pipeline stage writes
-`pipeline.json` once — the commit, the tree and the dirty flag its states were
-produced at, its exit code, `HEAD` after the run, the harvest — and a resumed
-invocation only reads it. `--stage judges` refuses a pipeline recorded as
-failed, for the three reasons the full run stops on (exit code, `HEAD` moved,
-incomplete harvest): resuming is not a way round them. A cycle harvested
-without the runner has no record; the runner says so (`pipeline_unrecorded` in
-`status.jsonl`) and the commit of its states is then whatever the operator
-wrote down, not something the cycle can prove.
+**Resuming a stopped pipeline.** A pipeline that died, failed or was stopped is
+continued with the same command plus `--resume`, under the same tag:
+
+```bash
+python scripts/panel/run_cycle.py <the cycle's arguments> --stage pipeline --resume
+```
+
+It runs only the panel documents the cycle does not hold, in the same draw. A
+document is held when its state is in the cycle and its signature says `ok` or
+`non_argumentative`; any other one is run again, and the run prints how many it
+takes. A plain second launch of an existing tag is still refused.
+
+`--resume` is refused, and nothing is run, when:
+
+- another pipeline of this clone is alive. Every pipeline holds the lock of
+  `analysis_kb/.pipeline.lock` from before its first write until its process
+  ends, however it ends. The refusal names the file. Let that pipeline finish,
+  or stop it yourself: the runner neither waits nor kills;
+- the commit, the panel file, an arm switch or the chat route differs from what
+  was recorded at the first launch (the refusal names which), or tracked files
+  differ from the commit;
+- the cycle already holds every panel document, or the tag has no pipeline
+  record.
+
+A document cut in the middle by the stop, or run again, was paid and is not in
+`computed_spend`; the record says so in `not_in_sum`. When a run was cut before
+its end was recorded, the record cannot show that `HEAD` did not move during
+it: only its starting commit is known.
+
+A resume never rewrites what an earlier run did. `pipeline.json` is one record
+per draw: the identity fixed at the first launch, a `runs` list with one entry
+per launch (commit, exit code, why it stopped, the documents it brought), and
+the totals. A run whose writer died is closed as `writer gone`. `--stage judges`
+refuses a pipeline recorded as failed, for the reasons the full run stops on
+(exit code, `HEAD` moved, incomplete harvest); resuming is not a way round
+them. A memory stop or a dead writer passes only when the harvest is complete.
+A cycle harvested without the runner has no record; the runner says so
+(`pipeline_unrecorded` in `status.jsonl`) and the commit of its states is then
+whatever the operator wrote down, not something the cycle can prove.
+
+### The arms of a paired run
+
+A paired run changes one thing between its two arms. The switches below do it by the
+value of an environment variable, with the same code on both sides:
+
+| Variable | Values | What the arm changes |
+|---|---|---|
+| `ARGUMENTATION_SKIP_PHASES` | phase names, separated by commas | the named phases are left out of the workflow (#3377) |
+| `ARGUMENTATION_RESTS_ON` | `on` / `off` | the per-argument selection follows the recorded « rests on » links (#3511) |
+| `ARGUMENTATION_FORMAL_PRIORITY` | `off`, `half_seats`, `every_target`, `pillars` | which units take the formal lenses' seats (#3903, #4064) |
+| `ARGUMENTATION_WIDENET_OCCURRENCES` | `off`, `per_quote` | the fallacy descent opens one branch per passage instead of one per taxonomy node (#4066) |
+| `ARGUMENTATION_UNIT_CUT` | `markers`, `blocks` | where the whole-text units start and end: at a connective's match, or at a paragraph, a turn, or a sentence that stands on its own (#4093) |
+| `ARGUMENTATION_CARRYING_FALLACIES` | `off`, `on` | Acts II and III receive which passages carrying a fallacy of the speaker state a central claim, with the claim named (#4079) |
+| `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
+| `ARGUMENTATION_BLIND_SPOT_CHECK` | `withdraw` (unset), `off` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748) |
+| `ARGUMENTATION_OPENING_CHECK` | `withdraw` (unset), `off` | a sentence of an act that places something at the opening is confronted with the first tenth of the document; when it sits elsewhere, « opens on » becomes « presents » (#4090) |
+| `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
+
+Unset means today's behaviour. An unknown value or phase name stops the run
+at setup, before any call. Each switch is read once per run, and the state names
+the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
+`widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
+`budget_priority_armed`, `blind_spot_check_armed`, `acts_read_armed`,
+`opening_check_armed`, `read_first_armed`): read it before comparing two
+draws. The unit cut changes every unit, so its two arms share no record: compare
+the panel's figures, never one unit with another.
+
+Set an arm in the launcher of that run, on that run's command, never in the
+seat's `.env`: the loader would arm every later cycle of the seat, and the
+series would change without a line saying so.
 
 ## 4. Read the cycle
 
@@ -294,6 +380,16 @@ wrote down, not something the cycle can prove.
     `judge_spend.stored_records_cost_usd` sums surviving judge rows only when
     all are priced. Overwritten attempts are absent, so actual judge spend
     remains `unmeasured`, not zero, even when all surviving rows are priced.
+    `judge_attempts` and `judge_spend.attempts_by_family` report calls, kept
+    rows, refusals by kind, and served calls before the limit refusal that
+    closes each invocation's window, when every pass has a complete, finalized
+    synchronous attempt journal. A usage limit always closes the window; a
+    rate-limit 429 closes it only after a served call, since before one it
+    says the window has not opened, and only when the judge did not wait and
+    call again. `limit_reached` says which windows were
+    closed by a refusal: for the others the count is a lower bound. Missing, interrupted, pre-journal and batch histories
+    remain `unmeasured`. These call counts are not a provider bill. One writer
+    at a time is required for each pass directory.
   - The provider credit reading `openrouter_spent` is the fall of the provider's
     `limit_remaining` over the cycle, and `openrouter_spent_field` says which
     field it reads. The change of each provider field is recorded under its
@@ -344,6 +440,24 @@ wrote down, not something the cycle can prove.
   stop is the expected signal that the pair cannot be read officially, not
   a defect; the reading itself stays diagnostic in `condition2.json` and
   the log's `hold:` lines.
+- `logs/severe_rate.log` compares the recorded passes after condition 2 (#4072).
+  It averages losses and surplus per valid record within each paired document,
+  then across documents; unreadable records are counted separately, not as zero.
+  The exact two-sided paired sign-flip test is diagnostic and does not change
+  condition 2 or its counter. A family with fewer than two pass directories on
+  either side is refused. Reproduce with `python scripts/panel/severe_rate.py
+  --results-root <results> --before <tag> --after <tag> --judge <family>`;
+  repeat `--judge` for each family. Surplus counts all S1–S5 items, not just
+  the S1–S3 that determine the state. The output names unpaired documents,
+  per-document pass coverage and recorded degraded or truncated arms; these
+  rows remain included to reproduce the historical tables. A partial pairing
+  or degraded arm limits the interpretation. The reader does not itself verify
+  provenance or independence: consult condition 2 and the recorded pass metadata.
+  More than 20 paired documents is refused rather than enumerating an unbounded
+  exact test.
+  For c27b versus c28, say “fewer severe losses” only if both l6 and the
+  second family decrease and at least one paired test has p ≤ 0.05; otherwise
+  say “no measured change”. This rule was written before c28.
 - An Anthropic judge's cost is in its pass tables (`judge_cost` per row); it
   is not on the OpenRouter key.
 
@@ -397,6 +511,13 @@ python scripts/panel/credit_items.py --states-dir $R/panel_cycles/<tag>/states \
 
 `--pass-dir` takes the passes of both families in one run, or one family per
 run: the ledger keeps the tag's other family either way.
+
+That command files a new cycle. After a change of the reader itself, refile
+every block with `scripts/panel/regenerate_credit_ledger.py` instead: the
+passes of c23b, c24 and c25 were re-verified under #3968, and a plain run on
+the original directories loses up to a fifth of their items. A new cycle takes
+one line in its `RUNS`; a block without a line turns
+`test_regenerate_credit_ledger_3883.py` red.
 
 A lens that is present, discriminates, is printed in the judged text and is
 credited by no pass is **latent**: its finding reaches the reader in a form the

@@ -3,16 +3,18 @@
   "value": [
     {
       "role": "assistant",
-      "content": "{\n  \"query_ideas\": [\n    \"rue_mouillee\",\n    \"pluie\"\n  ]\n}",
+      "content": "```json\n{\n  \"query_ideas\": [\n    \"rue_mouillee\",\n    \"pluie\"\n  ]\n}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
       "metadata": {
         "logprobs": null,
-        "id": "msg_011Ci3pKnxFRLfaYBM1cXNme",
-        "created": 1797351636,
+        "id": "msg_011CiLFTFcHsdF8dSN9KXTrh",
+        "created": 1798101577,
         "system_fingerprint": null,
         "usage": {
           "prompt_tokens": 778,
           "prompt_tokens_details": null,
-          "completion_tokens": 153,
+          "completion_tokens": 42,
           "completion_tokens_details": null
         }
       }

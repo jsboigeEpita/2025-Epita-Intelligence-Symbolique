@@ -1,0 +1,36 @@
+{
+  "key": "44eead50aa195af7d23ae687ce45dcb4cf51ee89dae74e0e5fa4dd2ba3bcc504",
+  "value": {
+    "id": "msg_011CiLERG87xMLazdeFRJStD",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"score\": 1.0, \"exhibit\": \"Position adverse identifiée : l'opposition soutient que la réforme des retraites menace l'avenir des générations futures (appel « pensez à vos enfants »), et le locuteur attribue ce positionnement à un débat mené par l'émotion plutôt que par la raison. Verdict d'engagement : engagement_réel, le locuteur s'attaque à la thèse adverse elle-même et non à une caricature, ce qui satisfait le critère de réfutation constructive pleinement démontrée.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100765,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 470,
+      "prompt_tokens": 441,
+      "total_tokens": 911,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

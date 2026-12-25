@@ -1,11 +1,13 @@
 """#3525 — a confirmation narrates the node it CONFIRMS, not the one explored.
 
-``_descend_branch``'s « Confirmed X at depth d » line is the only text a
-finding carries when the model omitted its justification (measured on the
+``_descend_branch``'s « Confirmed X at depth d » line was the only text a
+finding carried when the model omitted its justification (measured on the
 recorded panel states: c5 three such findings, c6 five, and in all eight the
 printed name was the explored parent's while the depth and the taxonomy PK
 belonged to the confirmed child). A writer reads that line; this witness pins
-it to the confirmed node.
+it to the confirmed node. Since #4099 a confirmation without a justification
+files no finding, so the call scripted here states one; the line still follows
+it in the finding's explanation.
 
 Synthetic taxonomy and one fake model reply — no LLM, no network, no corpus.
 """
@@ -21,9 +23,8 @@ PARENT_PK = "697"
 CHILD_PK = "698"
 PARENT_NAME = "Causalité douteuse"
 CHILD_NAME = "Pétition de principe"
-#: The measured case: the model confirms without stating why, so the
-#: narration is the ONLY text the finding carries.
-JUSTIFICATION = ""
+#: A stated reason (#4099: a confirmation without one is not a verdict).
+JUSTIFICATION = "la prémisse reprend la conclusion"
 
 
 class _FakeNavigator:
@@ -123,5 +124,5 @@ async def test_a_child_confirmation_narrates_the_child_not_the_explored_parent()
     assert line.startswith(f"Confirmed {CHILD_NAME} at depth 3"), line
     assert PARENT_NAME not in line, (
         "the narration named the explored parent beside the confirmed child's "
-        "depth — the only text an omitted-justification finding carries"
+        "depth — a writer reads this line in the finding's explanation"
     )

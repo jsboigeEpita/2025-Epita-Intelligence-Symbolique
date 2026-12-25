@@ -1,0 +1,36 @@
+{
+  "key": "5006ec7cbb15fa1e04902823bd68965b414fbc32be8ee5d41495136f5dcd1406",
+  "value": {
+    "id": "msg_011CiLFWdaDcwLDu3i4Dobiu",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_semantic_redundancy\": true, \"redundancy_verdict\": \"redondance_sémantique\", \"located_redundancy\": \"La phrase « Les taux de vaccination élevés protègent aussi ceux qui ne peuvent pas être vaccinés grâce à l'immunité collective » figure dans le point 1 et est reprise à l'identique en substance dans le second paragraphe de l'argument complet. Le point 2 (renforcement de l'argument pour la vaccination généralisée) constitue une inférence nouvelle et ne se répète pas.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101625,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 584,
+      "prompt_tokens": 721,
+      "total_tokens": 1305,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

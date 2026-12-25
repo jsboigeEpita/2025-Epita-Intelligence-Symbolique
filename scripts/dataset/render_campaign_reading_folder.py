@@ -117,7 +117,7 @@ DESIGNATED_ORDER: List[Tuple[str, str]] = [
     ),
     (
         "e9f74d6d_ext3",
-        "thinnest complete run (5 arguments, 4 fallacies, the cheapest doc) — under-extraction at the poor end",
+        "thinnest complete analysis (5 arguments, 4 fallacies, the cheapest doc) — under-extraction at the poor end",
     ),
     (
         "3ef9c0c6_ext3",
@@ -129,7 +129,7 @@ DESIGNATED_ORDER: List[Tuple[str, str]] = [
     ),
     (
         "d6a33d9c",
-        "anchor: the richest normal run (134 arguments, 16 fallacies, 10 extracts) — calibrates what the tier changes on a well-served document",
+        "anchor: the richest normal analysis (134 arguments, 16 fallacies, 10 extracts) — calibrates what the tier changes on a well-served document",
     ),
     (
         "eeaef25b",
@@ -322,6 +322,9 @@ def doc_facts(
         ),
         "reading_window_status": st.get("reading_window_status"),
         "restitution_acts_degraded": st.get("restitution_acts_degraded"),
+        "neural_phase_status": st.get("neural_phase_status"),
+        "neural_configured_model": st.get("neural_configured_model"),
+        "neural_finish_reason_events": st.get("neural_finish_reason_events"),
         # The terminal classification lives at the signature's root and is
         # written ONLY for the non-argumentative case (#1909 slice 2) — its
         # absence is data, not a hole, and keys the honest render below.
@@ -387,9 +390,9 @@ def notes_section(notes: Dict[str, str]) -> str:
     if not notes:
         return ""
     ordered = sorted(notes.items(), key=lambda kv: int(kv[1][1:-1]))
-    lines = ["### Notes du pipeline (ancres du run)", ""]
+    lines = ["### Notes du pipeline (ancres de l'analyse)", ""]
     lines += [
-        f"- {mark} fait ancré dans l'état du run : `{anchor}`"
+        f"- {mark} fait ancré dans l'état de l'analyse : `{anchor}`"
         for anchor, mark in ordered
     ]
     return "\n".join(lines)
@@ -738,6 +741,11 @@ def pipeline_full_text(
     line (which stays in the log). ``chars`` is the length the caller already
     measured; omitted, it is read from the state — the same measure.
     """
+    from argumentation_analysis.reporting.restitution.read_first_section import (
+        READ_FIRST_HEADING,
+        read_first_section,
+    )
+
     notes: Dict[str, str] = {}
     body: List[str] = []
     if classification == "non_argumentative":
@@ -765,6 +773,11 @@ def pipeline_full_text(
             ("Acte III — conclusion", st.get("act3_conclusion")),
             ("Synthèse narrative", st.get("narrative_synthesis")),
         ]
+        # #4138 — what a reader must be warned about comes before the acts; a
+        # run without the pass prints nothing here.
+        warned = read_first_section(st)
+        if warned:
+            body += [f"### {READ_FIRST_HEADING}", "", warned, ""]
         for heading, text in acts:
             body.append(f"### {heading}")
             body.append("")
@@ -832,7 +845,7 @@ def conversation_real_full_text(
         "**Le moteur conversationnel (agents réels) a lu ce document en deux "
         "temps :** l'agent informel relève les sophismes du texte, puis "
         "l'agent de logique du premier ordre traduit le texte en formules et "
-        "le solveur tranche leur cohérence. Ce qui suit est ce que le run a "
+        "le solveur tranche leur cohérence. Ce qui suit est ce que l'analyse a "
         "enregistré — une pièce par élément, rien d'inventé."
     ]
 
@@ -854,7 +867,7 @@ def conversation_real_full_text(
             # the count is the record, it is rendered as the count.
             body.append(
                 f"**Sophismes relevés par l'agent informel :** "
-                f"{recorded_count} enregistré(s) par le run."
+                f"{recorded_count} enregistré(s) par l'analyse."
             )
         else:
             body.append(
@@ -988,7 +1001,7 @@ def hierarchical_delegation_full_text(
         "ce document :** le niveau stratégique fixe ses objectifs, le niveau "
         "tactique les décompose en tâches, chaque tâche exécute une capacité "
         f"du registre ({len(tasks)} tâche(s) enregistrée(s) sur "
-        f"{planned_txt} prévue(s)). Ce qui suit est ce que le run a "
+        f"{planned_txt} prévue(s)). Ce qui suit est ce que l'analyse a "
         "enregistré — une pièce par tâche, rien d'inventé."
     )
 
@@ -1039,7 +1052,7 @@ def hierarchical_delegation_full_text(
     if isinstance(conclusion, str) and conclusion.strip():
         if st.get("degraded"):
             body.append(
-                "**Conclusion du run :** « "
+                "**Conclusion de l'analyse :** « "
                 + conclusion.strip()
                 + " » — aucune tâche n'a produit d'analyse ; c'est un "
                 "signalement de dégradation, pas un verdict sur le document."
@@ -1056,7 +1069,7 @@ def hierarchical_delegation_full_text(
             body.append("**Conclusion stratégique :** " + conclusion.strip())
     elif st.get("partial"):
         body.append(
-            "**Conclusion stratégique :** non produite — le run a été coupé "
+            "**Conclusion stratégique :** non produite — l'analyse a été coupée "
             "au mur de temps avant la fin de la boucle des tâches (la "
             "conclusion est émise après). Les tâches terminées avant la "
             "coupe sont listées ci-dessus ; aucune conclusion n'est inventée."
@@ -1145,6 +1158,57 @@ def arm_text_from_state(
     )
 
 
+def neural_provenance_fact(facts: Dict[str, Any]) -> Optional[str]:
+    """Render model provenance in the fiche facts, never in the judged text."""
+    status = facts.get("neural_phase_status")
+    if not isinstance(status, str) or not status:
+        return None
+
+    def safe_model(value: Any) -> str:
+        if not isinstance(value, str) or not value:
+            return "non renseigné"
+        if len(value) > 200 or not re.fullmatch(r"[A-Za-z0-9._:/@+-]+", value):
+            return "identifiant non affichable"
+        return value
+
+    status = (
+        status if status in {"ran", "degraded", "unavailable", "timeout"} else "inconnu"
+    )
+    events = facts.get("neural_finish_reason_events")
+    responses = (
+        [
+            event
+            for event in events
+            if isinstance(event, dict) and event.get("status") == "response"
+        ]
+        if isinstance(events, list)
+        else []
+    )
+    served_lists = [event.get("served_models") for event in responses]
+    models = sorted(
+        {
+            model
+            for values in served_lists
+            if isinstance(values, list)
+            for model in values
+            if isinstance(model, str) and model
+        }
+    )
+    unknown = not responses or any(
+        not isinstance(values, list)
+        or not values
+        or any(not isinstance(model, str) or not model for model in values)
+        for values in served_lists
+    )
+    served = ", ".join(
+        [safe_model(model) for model in models] + (["non observé"] if unknown else [])
+    )
+    return (
+        f"- Détecteur neuronal : état {status} ; modèle configuré : {safe_model(facts.get('neural_configured_model'))} ; modèle servi déclaré : {served}. "
+        "L'identifiant servi désigne une entrée et ne garantit pas les poids sous-jacents."
+    )
+
+
 def render_fiche(
     facts: Dict[str, Any],
     state: Dict[str, Any],
@@ -1203,6 +1267,9 @@ def render_fiche(
         lines.append(
             f"- Fenêtre de lecture : `{json.dumps(facts['reading_window_status'], ensure_ascii=False) if facts['reading_window_status'] is not None else 'null'}` ; actes dégradés : `{json.dumps(facts['restitution_acts_degraded'], ensure_ascii=False) if facts['restitution_acts_degraded'] is not None else 'null'}`"
         )
+        neural_fact = neural_provenance_fact(facts)
+        if neural_fact:
+            lines.append(neural_fact)
     else:
         # The pipeline's facts read an engine's record as zeros: its record
         # carries none of the pipeline's collections (#3470, #3472). The
@@ -1513,7 +1580,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         "",
         f"Le corpus chiffré du dépôt ({len(docs)} segments de discours politiques historiques et contemporains) a été traité le 2026-10-21 par le pipeline complet (« workflow spectacular » : extraction d'arguments, détection de sophismes, analyse formelle FOL/propositionnelle/modale, puis restitution narrative en trois actes), modèle **{model}**, sans limite de longueur d'entrée. Chaque document a été traité aussi en **zero-shot** : le même modèle, le texte entier, un seul appel sans outils — pour comparer ce que la machinerie apporte au-dessus du modèle brut.",
         "",
-        f"Coût du pipeline recalculé depuis les jetons mesurés : **{total_cost:.4f} $**. Coût zero-shot : {zs_standard_txt} ou **{total_zeroshot:.4f} $** en appliquant le palier long-prompt de la table de prix à ses {zs_long_calls} appels de plus de 100 k jetons d'entrée — palier jamais confronté à une facture réelle, l'écart entre les deux chiffres est la mesure de cette incertitude. Code du run : `{run_head}`.",
+        f"Coût du pipeline recalculé depuis les jetons mesurés : **{total_cost:.4f} $**. Coût zero-shot : {zs_standard_txt} ou **{total_zeroshot:.4f} $** en appliquant le palier long-prompt de la table de prix à ses {zs_long_calls} appels de plus de 100 k jetons d'entrée — palier jamais confronté à une facture réelle, l'écart entre les deux chiffres est la mesure de cette incertitude. Code de l'analyse : `{run_head}`.",
         "",
         "## Ce que la campagne établit — et n'établit pas",
         "",

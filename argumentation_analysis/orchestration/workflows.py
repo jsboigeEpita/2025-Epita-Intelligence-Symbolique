@@ -335,7 +335,9 @@ def build_standard_workflow() -> WorkflowDefinition:
         .add_phase(
             "nl_to_logic",
             capability="nl_to_logic_translation",
-            depends_on=["extract", "text_to_kb"],
+            # #4081 — the central-claims arm seats this selection from the
+            # reading: declare the read (levels unchanged, measured).
+            depends_on=["extract", "text_to_kb", "first_reading"],
             optional=True,
         )
         .add_phase(
@@ -397,10 +399,12 @@ def build_standard_workflow() -> WorkflowDefinition:
         # #2890 — see the hierarchical_fallacy comment above: quality reads
         # the merged population, so it runs after text_to_kb's writer, not
         # beside the producer.
+        # #4081 — and it declares the reading it seats its eight units from
+        # under the central-claims arm (the #2969 class; level unchanged).
         .add_phase(
             "quality",
             capability="argument_quality",
-            depends_on=["extract", "text_to_kb"],
+            depends_on=["extract", "text_to_kb", "first_reading"],
         )
         .add_phase(
             "counter",
@@ -499,7 +503,14 @@ def build_full_workflow() -> WorkflowDefinition:
             optional=True,
         )
         .add_phase("extract", capability="fact_extraction")
-        .add_phase("quality", capability="argument_quality", depends_on=["extract"])
+        .add_phase(
+            "quality",
+            capability="argument_quality",
+            # #4081 — the eight scored units are seated by the reading under
+            # the central-claims arm: declare the read (level unchanged —
+            # measured: reading L0, this L1).
+            depends_on=["extract", "first_reading"],
+        )
         .add_phase(
             "neural_fallacy",
             capability="neural_fallacy_detection",
@@ -552,7 +563,10 @@ def build_full_workflow() -> WorkflowDefinition:
         .add_phase(
             "nl_to_logic",
             capability="nl_to_logic_translation",
-            depends_on=["extract"],
+            # #4081 — same declared read as its standard/spectacular twins:
+            # the central-claims arm seats this selection from the reading.
+            # Levels unchanged (reading L0, this L1 — measured).
+            depends_on=["extract", "first_reading"],
             optional=True,
         )
         .add_phase(
@@ -1012,7 +1026,11 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             # text belongs to — not by one that reads it as if it were written
             # nowhere. Declared, or the note is read before it is written (the
             # #2969 silent-empty-read class).
-            depends_on=["extract", "text_to_kb", "historian"],
+            # #4081 — the reading, too: with the central-claims arm the six
+            # translated units are seated by ``state.defining_moves``. The edge
+            # changes no level (reading L0, this L2 — measured), it declares
+            # the read. Optional on both sides: no reading, no arm to seat.
+            depends_on=["extract", "text_to_kb", "historian", "first_reading"],
             optional=True,
         )
         .add_phase(
@@ -1451,6 +1469,17 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             depends_on=["first_reading", "deep_synthesis"],
             optional=True,
             timeout_seconds=300,
+        )
+        # #4138 — what a reader must be warned about first: a free analysis of
+        # the whole document, then at most six passages. The renderers print it
+        # before Act I; no act reads it. Off by default: without the arm the
+        # phase answers ``off`` and calls nothing.
+        .add_phase(
+            "read_first",
+            capability="read_first",
+            depends_on=["extract"],
+            optional=True,
+            timeout_seconds=600,
         )
         # L11a — Acte I framing (Epic #1134 / R2 #1136). Mise en situation:
         # genre, enjeux, derived expected fallacy spectrum, game-theoretic read.

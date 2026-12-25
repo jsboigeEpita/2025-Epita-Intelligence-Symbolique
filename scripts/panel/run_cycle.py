@@ -9,6 +9,8 @@
 
     ... --plan            print every command of the cycle and run nothing
     ... --stage pipeline  the pipeline and the harvest only
+    ... --stage pipeline --resume
+                          the documents this tag's pipeline has not finished
     ... --stage judges    the judges, on a cycle already harvested
     ... --stage consensus the consensus and the trace only: pays nothing
 
@@ -30,6 +32,9 @@ that sequence with the stops a paid run has already cost us:
 - **one commit per cycle** — ``HEAD`` is read before and after the pipeline;
   a checkout during the run means the documents did not all run the same
   code, and the cycle stops;
+- **a stopped draw is resumed, not restarted** (#4111) — ``--resume`` runs
+  only the documents the cycle does not hold, after taking the writer lock of
+  the knowledge base, and refuses a changed commit, panel, switch or route;
 - **this cycle's states, not the last one's** — the harvest takes each panel
   document's state and signature only if the pipeline wrote them during this
   run; a missing or older file stops the cycle;
@@ -79,26 +84,30 @@ file names no document.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from scripts.dataset import writer_lock  # noqa: E402
 from scripts.panel import _common as c  # noqa: E402
 from scripts.panel import act_pins  # noqa: E402
 from scripts.panel import openrouter_credit  # noqa: E402
+from scripts.panel import pipeline_monitor  # noqa: E402
+from scripts.panel import pipeline_resume  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
 from scripts.dataset.zeroshot_prompt import refuse_comparator_mix  # noqa: E402
 
@@ -109,13 +118,9 @@ FREE_RECORD = "cycle_free.json"
 STAGES = ("all", "pipeline", "judges", "consensus")
 DEFAULT_PASSES = 6
 DEFAULT_PIPELINE_TIMEOUT = 7200
-# A file the pipeline wrote during the run can carry a timestamp a little
-# before the clock reading taken at launch (filesystem and clock granularity).
-# A state left by an earlier cycle is hours old: two seconds cannot admit it.
-FRESHNESS_TOLERANCE_SECONDS = 2.0
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
-EXIT_OK, EXIT_STOPPED, EXIT_JUDGES = 0, 1, 2
+EXIT_OK, EXIT_STOPPED, EXIT_JUDGES, EXIT_MEMORY_STOP = 0, 1, 2, 3
 
 
 @dataclass(frozen=True)
@@ -239,6 +244,10 @@ class Config:
     #: so. A declared change reaches the condition-2 counter as a new
     #: series (the counter cannot chain a counter across a change).
     declared_pin_changes: Sequence[str] = ()
+    min_available_gb: Optional[float] = None
+    max_commit_gb: Optional[float] = None
+    #: #4111 — run only what this tag's recorded pipeline has not finished.
+    resume: bool = False
 
     def __post_init__(self) -> None:
         if not _NAME.match(self.tag):
@@ -247,6 +256,12 @@ class Config:
             raise ValueError(f"stage {self.stage!r}: one of {STAGES}")
         if self.passes < 1:
             raise ValueError("passes must be at least 1")
+        if self.resume and self.stage != "pipeline":
+            raise ValueError("--resume goes with --stage pipeline")
+        for name in ("min_available_gb", "max_commit_gb"):
+            value = getattr(self, name)
+            if value is not None and (not math.isfinite(value) or value <= 0):
+                raise ValueError(f"{name} must be finite and positive")
         names = [judge.name for judge in self.judges]
         if len(set(names)) != len(names):
             raise ValueError(f"two judges share a name: {names}")
@@ -299,6 +314,17 @@ class Config:
     @property
     def signatures_dir(self) -> Path:
         return self.cycle_dir / "signatures"
+
+    @property
+    def judged_text_dir(self) -> Path:
+        """The cycle's frozen judged text (#4169) — beside the states.
+
+        The first judged pass of the tag writes the rendered texts and
+        their fingerprints there; every later pass, of any family, reads
+        that copy, so a merge between two passes cannot change what the
+        judge reads.
+        """
+        return self.cycle_dir / "judged_text"
 
     @property
     def logs_dir(self) -> Path:
@@ -369,6 +395,24 @@ def pipeline_step(cfg: Config) -> Step:
     )
 
 
+def pipeline_output_step(step: Step, output_root: Path) -> Step:
+    """Attach the isolated output root to a pipeline command."""
+    return Step(
+        name=step.name,
+        argv=[*step.argv, "--run-output-root", str(output_root)],
+        log=step.log,
+        env=step.env,
+        paid=step.paid,
+    )
+
+
+def pipeline_panel_step(step: Step, panel_file: Path) -> Step:
+    """The same command over a narrower panel: a resume runs what is missing."""
+    argv = list(step.argv)
+    argv[argv.index("--panel-file") + 1] = str(panel_file)
+    return replace(step, argv=argv)
+
+
 def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
     argv = [
         cfg.python,
@@ -387,6 +431,10 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         str(cfg.zeroshot_dir),
         "--out-dir",
         str(cfg.pass_dir(judge, number)),
+        # #4169 — the cycle's frozen judged text: the first judged pass of
+        # the tag writes it, every later pass reads it.
+        "--judged-text-dir",
+        str(cfg.judged_text_dir),
     ]
     if judge.batch:
         argv.append("--anthropic-batch")
@@ -398,6 +446,8 @@ def _judge_argv(cfg: Config, judge: Judge, number: int) -> List[str]:
         argv.append("--strict-judge")
     if judge.stream:
         argv.append("--judge-stream")
+    if judge.serial and not judge.batch:
+        argv.append("--judge-serial")
     return argv
 
 
@@ -604,12 +654,35 @@ def condition2_step(
     return Step(name="condition2", argv=argv, log=cfg.logs_dir / "condition2.log")
 
 
+def severe_rate_step(
+    cfg: Config, judges: Sequence[Judge], earlier: Sequence[str] = ()
+) -> Step:
+    argv = [
+        cfg.python,
+        "scripts/panel/severe_rate.py",
+        "--results-root",
+        str(cfg.results_root),
+        "--before",
+        str(cfg.compare_with_tag),
+        "--after",
+        cfg.tag,
+    ]
+    for name in [judge.name for judge in judges] + list(earlier):
+        argv += ["--judge", name]
+    return Step(name="severe_rate", argv=argv, log=cfg.logs_dir / "severe_rate.log")
+
+
 def plan(cfg: Config) -> List[Step]:
     """Every command the cycle can run, in order. ``--plan`` prints it; the
     run itself goes through the same builders."""
     steps: List[Step] = []
     if cfg.stage in ("all", "pipeline"):
-        steps.append(pipeline_step(cfg))
+        # The unique directory is allocated only at launch, not during --plan.
+        output_root = cfg.cycle_dir.resolve() / "pipeline_runs" / "run-<unique>"
+        step = pipeline_output_step(pipeline_step(cfg), output_root)
+        if cfg.resume:
+            step = pipeline_panel_step(step, Path("<documents not yet finished>"))
+        steps.append(step)
     if cfg.stage != "pipeline":
         for judge in cfg.judges:
             if cfg.stage != "consensus":
@@ -630,12 +703,13 @@ def plan(cfg: Config) -> List[Step]:
             )
             steps.append(trace_step(cfg, cfg.judges, earlier))
             steps.append(condition2_step(cfg, cfg.judges, earlier))
+            if cfg.compare_with_tag:
+                steps.append(severe_rate_step(cfg, cfg.judges, earlier))
     return steps
 
 
-def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
-    """Run a step from the checkout root, its output in its log."""
-    step.log.parent.mkdir(parents=True, exist_ok=True)
+def step_environment(step: Step, repo_root: Path) -> Dict[str, str]:
+    """Build the same inherited environment for monitored and ordinary steps."""
     env = dict(os.environ)
     inherited = env.get("PYTHONPATH")
     env["PYTHONPATH"] = str(repo_root) + (os.pathsep + inherited if inherited else "")
@@ -644,6 +718,13 @@ def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
     env.setdefault("PYTHONNOUSERSITE", "1")
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.update(step.env)
+    return env
+
+
+def subprocess_runner(step: Step, repo_root: Path = c.REPO_ROOT) -> int:
+    """Run a step from the checkout root, its output in its log."""
+    step.log.parent.mkdir(parents=True, exist_ok=True)
+    env = step_environment(step, repo_root)
     with step.log.open("w", encoding="utf-8") as log:
         return subprocess.run(
             step.argv, cwd=repo_root, env=env, stdout=log, stderr=subprocess.STDOUT
@@ -806,32 +887,139 @@ def compared_comparator_prompt(cycle_dir: Optional[Path]) -> str:
     return jp.UNSTAMPED_PROMPT
 
 
-def harvest(cfg: Config, panel: Sequence[str], started: float) -> Dict[str, List[str]]:
-    """Copy each panel document's state and signature into the cycle, if the
-    pipeline wrote them during this run.
+def _finished_signature_data(signature: Any) -> bool:
+    if not isinstance(signature, dict):
+        return False
+    outcome = signature.get("outcome")
+    return isinstance(outcome, dict) and outcome.get("status") in (
+        "ok",
+        "non_argumentative",
+    )
 
-    ``missing``: the pipeline wrote no file. ``stale``: the file is older than
-    the run — it belongs to an earlier cycle, and judging it would grade code
-    this cycle did not run. Either stops the cycle.
-    """
-    report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
+
+def finished_signature(path: Path) -> bool:
+    """Only a readable signature with a successful outcome is complete."""
+    try:
+        return _finished_signature_data(json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return False
+
+
+def _atomic_write(path: Path, data: bytes) -> None:
+    """Publish a complete file in the same directory, never a partial marker."""
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as output:
+            temporary = Path(output.name)
+            output.write(data)
+            output.flush()
+            os.fsync(output.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def harvest_finished(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> List[str]:
+    """Keep newly finished pairs without replacing already-kept documents."""
+    source_root = source_root if source_root is not None else cfg.kb_root
     cfg.states_dir.mkdir(parents=True, exist_ok=True)
     cfg.signatures_dir.mkdir(parents=True, exist_ok=True)
-    floor = started - FRESHNESS_TOLERANCE_SECONDS
+    copied = []
     for doc in panel:
-        pairs = (
-            (cfg.kb_root / "state_dumps" / f"state_full_{doc}.json", cfg.states_dir),
-            (cfg.kb_root / "signatures" / f"signature_{doc}.json", cfg.signatures_dir),
-        )
-        if not all(source.is_file() for source, _ in pairs):
-            report["missing"].append(doc)
-        elif not all(source.stat().st_mtime >= floor for source, _ in pairs):
-            report["stale"].append(doc)
-        else:
-            for source, target in pairs:
-                shutil.copy2(source, target / source.name)
+        state = source_root / "state_dumps" / f"state_full_{doc}.json"
+        signature = source_root / "signatures" / f"signature_{doc}.json"
+        target_state = cfg.states_dir / state.name
+        target_signature = cfg.signatures_dir / signature.name
+        if target_state.is_file() and finished_signature(target_signature):
+            continue
+        try:
+            if state.stat().st_mtime < started or signature.stat().st_mtime < started:
+                continue
+            signature_bytes = signature.read_bytes()
+            state_bytes = state.read_bytes()
+            if not _finished_signature_data(json.loads(signature_bytes)):
+                continue
+            # Do not publish a partial state or bytes changed while reading.
+            json.loads(state_bytes)
+            if (
+                signature.read_bytes() != signature_bytes
+                or state.read_bytes() != state_bytes
+            ):
+                continue
+            _atomic_write(target_state, state_bytes)
+            # A complete signature is the completion marker; publish it last.
+            _atomic_write(target_signature, signature_bytes)
+        except (OSError, ValueError):
+            continue
+        copied.append(doc)
+    return copied
+
+
+def harvest(
+    cfg: Config,
+    panel: Sequence[str],
+    started: float,
+    source_root: Optional[Path] = None,
+) -> Dict[str, List[str]]:
+    """Keep any remaining finished pairs and count without replacing copies.
+
+    ``missing`` includes absent, unreadable and unsuccessful pairs; ``stale``
+    identifies source pairs older than the start. Either stops the cycle.
+    """
+    source_root = source_root if source_root is not None else cfg.kb_root
+    harvest_finished(cfg, panel, started, source_root)
+    report: Dict[str, List[str]] = {"copied": [], "missing": [], "stale": []}
+    for doc in panel:
+        state = cfg.states_dir / f"state_full_{doc}.json"
+        signature = cfg.signatures_dir / f"signature_{doc}.json"
+        if state.is_file() and finished_signature(signature):
             report["copied"].append(doc)
+            continue
+        sources = (
+            source_root / "state_dumps" / state.name,
+            source_root / "signatures" / signature.name,
+        )
+        try:
+            stale = all(p.is_file() for p in sources) and any(
+                p.stat().st_mtime < started for p in sources
+            )
+        except OSError:
+            stale = False
+        report["stale" if stale else "missing"].append(doc)
     return report
+
+
+def kept_documents(cfg: Config, panel: Sequence[str]) -> List[str]:
+    """Panel documents the cycle holds finished: a state, and a signature whose
+    outcome is ``ok`` or ``non_argumentative``."""
+    return [
+        doc
+        for doc in panel
+        if (cfg.states_dir / f"state_full_{doc}.json").is_file()
+        and finished_signature(cfg.signatures_dir / f"signature_{doc}.json")
+    ]
+
+
+def close_cut_run(
+    cfg: Config, panel: Sequence[str], runs: List[Dict[str, Any]]
+) -> bool:
+    """Close a run whose writer died before its record, keeping what it had
+    finished and not yet copied. The caller holds proof the writer is gone."""
+    run = pipeline_resume.cut_run(runs)
+    if run is None:
+        return False
+    harvest_finished(cfg, panel, run["started_ts"], Path(run["output_root"]))
+    run["stopped"] = pipeline_resume.WRITER_GONE
+    run["documents"] = pipeline_resume.not_yet_attributed(
+        kept_documents(cfg, panel), runs[:-1]
+    )
+    return True
 
 
 def length_stop_phases(states_dir: Path, docs: Sequence[str]) -> List[str]:
@@ -918,11 +1106,68 @@ def recorded_pipeline(cfg: Config) -> Optional[Dict[str, Any]]:
     return record if isinstance(record, dict) else None
 
 
+def judged_text_record(cfg: Config) -> Optional[Dict[str, Any]]:
+    """The cycle's frozen judged text, as the cycle record carries it.
+
+    #4169 — the freeze is written by the first judged pass of the tag, and
+    the record says WHICH text every pass of this cycle read: the
+    fingerprints are the ones the passes' own records carry, so a reading
+    built later on the cycle's states can be tied to the text it judged.
+    ``None`` for a cycle that judged nothing yet.
+    """
+    from scripts.dataset.judge_panel import JUDGED_TEXT_MANIFEST
+
+    manifest_path = cfg.judged_text_dir / JUDGED_TEXT_MANIFEST
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(manifest, dict):
+        return None
+    return {
+        "dir": str(cfg.judged_text_dir),
+        "frozen_at": manifest.get("frozen_at"),
+        "documents": manifest.get("documents"),
+    }
+
+
 def pipeline_problem(record: Mapping[str, Any]) -> Optional[str]:
     """Why a pipeline run cannot be judged, or ``None``. One rule for the run
     that just ended and for the record a resumed cycle reads back."""
+    runs = record.get("runs")
+    writer_gone = False
+    if runs is not None:
+        if not isinstance(runs, list) or not runs:
+            return "pipeline runs missing or malformed"
+        expected = record.get("head")
+        mixed = "HEAD changed between or during pipeline runs"
+        if not expected or any(
+            not isinstance(run, dict) or run.get("head") != expected for run in runs
+        ):
+            return mixed
+        moved = [
+            run.get("head_after") != expected
+            # A writer that died left no end to read: only its start is known.
+            and not (
+                run.get("head_after") is None
+                and run.get("stopped") == pipeline_resume.WRITER_GONE
+            )
+            for run in runs
+        ]
+        # A move during the last run that the record itself shows is named
+        # below, with both commits.
+        if any(moved[:-1]) or (moved[-1] and record.get("head_after") == expected):
+            return mixed
+        writer_gone = runs[-1].get("stopped") == pipeline_resume.WRITER_GONE
     rc, harvested = record.get("rc"), record.get("harvest") or {}
-    if rc != 0:
+    complete = (
+        isinstance(harvested, dict)
+        and all(harvested.get(key) == 0 for key in ("missing", "stale"))
+        and bool(harvested.get("copied"))
+    )
+    if record.get("memory_stop") and not complete:
+        return f"pipeline memory stop: {record['memory_stop']}; harvest incomplete"
+    if rc != 0 and not record.get("memory_stop") and not (writer_gone and complete):
         return f"pipeline exit {rc}: no paid judge on a failed batch (R1149)"
     before, after = str(record.get("head")), str(record.get("head_after"))
     if before != after:
@@ -946,6 +1191,96 @@ def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
         if not (cfg.states_dir / f"state_full_{doc}.json").is_file()
         or not (cfg.signatures_dir / f"signature_{doc}.json").is_file()
     ]
+
+
+# Only known non-secret switches are recorded. Unknown prefixed settings are
+# refused rather than silently omitted or copied into a public run record.
+_PIPELINE_ARM_SWITCHES = frozenset(
+    {
+        "ARGUMENTATION_BLIND_SPOT_CHECK",
+        "ARGUMENTATION_BUDGET_PRIORITY",
+        "ARGUMENTATION_CARRYING_FALLACIES",
+        "ARGUMENTATION_FORMAL_PRIORITY",
+        "ARGUMENTATION_OPENING_CHECK",
+        "ARGUMENTATION_READ_FIRST",
+        "ARGUMENTATION_RESTS_ON",
+        "ARGUMENTATION_SKIP_PHASES",
+        "ARGUMENTATION_SPEAKER_PARTY_CHECK",
+        "ARGUMENTATION_UNIT_CUT",
+        "ARGUMENTATION_WIDENET_OCCURRENCES",
+        "TAXONOMY_REGIME",
+    }
+)
+
+
+def pipeline_identity(
+    panel_file: Path, head: str, environment: Mapping[str, str]
+) -> Dict[str, Any]:
+    """Record only non-secret settings that define a pipeline draw."""
+    unknown = sorted(
+        name
+        for name in environment
+        if name.startswith("ARGUMENTATION_") and name not in _PIPELINE_ARM_SWITCHES
+    )
+    if unknown:
+        raise ValueError(f"unclassified pipeline settings: {', '.join(unknown)}")
+    names = (
+        _PIPELINE_ARM_SWITCHES
+        | set(act_pins.ACTING_PINS)
+        | {
+            "OPENAI_CHAT_MODEL_ID",
+            "OPENROUTER_CHAT_MODEL_ID",
+            "ANTHROPIC_CHAT_MODEL_ID",
+            "LLM_FORCE_SAMPLING_PARAMS",
+        }
+    )
+    return {
+        "head": head,
+        "panel_sha256": hashlib.sha256(panel_file.read_bytes()).hexdigest(),
+        "settings": {name: environment.get(name) for name in sorted(names)},
+        "openrouter_enabled": bool(
+            environment.get("OPENROUTER_BASE_URL")
+            and environment.get("OPENROUTER_API_KEY")
+        ),
+        "anthropic_key_present": bool(
+            (environment.get("ANTHROPIC_API_KEY") or "").strip()
+        ),
+    }
+
+
+def pipeline_environment(repo_root: Path) -> Dict[str, str]:
+    """Resolve the child's dotenv and exported environment with shell precedence."""
+    from dotenv.main import DotEnv
+
+    dotenv_path = repo_root / ".env"
+    # Match load_dotenv's override=False, including interpolation precedence.
+    values = DotEnv(dotenv_path, override=False).dict() if dotenv_path.is_file() else {}
+    result = {key: value for key, value in values.items() if value is not None}
+    result.update(os.environ)
+    return result
+
+
+def identity_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> List[str]:
+    """Name changed fields without ever returning their values."""
+    differences = [
+        name
+        for name in (
+            "head",
+            "panel_sha256",
+            "openrouter_enabled",
+            "anthropic_key_present",
+        )
+        if name not in before or name not in after or before[name] != after[name]
+    ]
+    left, right = before.get("settings"), after.get("settings")
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return differences + ["settings missing"]
+    differences.extend(
+        name
+        for name in sorted(left.keys() | right.keys())
+        if name not in left or name not in right or left[name] != right[name]
+    )
+    return differences
 
 
 def seat_environment() -> Dict[str, str]:
@@ -1330,6 +1665,133 @@ def computed_pipeline_spend(
     }
 
 
+def _attempt_matches_document(
+    attempts: Sequence[Dict[str, Any]], attempt_id: Any, document_id: str
+) -> bool:
+    if not attempt_id:
+        return False
+    for attempt in reversed(attempts):
+        if attempt.get("document_id") == document_id:
+            return attempt.get("attempt_id") == attempt_id
+    return False
+
+
+def judge_attempts(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
+    """Count recorded attempts, refusing incomplete or malformed histories."""
+    from scripts.dataset import judge_panel as jp
+
+    families: Dict[str, Any] = {}
+    for judge in cfg.judges:
+        entries: List[Dict[str, Any]] = []
+        kept = 0
+        # A pass must have finalized metadata and a complete synchronous ledger.
+        measured = cfg.passes > 0
+        for number in range(1, cfg.passes + 1):
+            directory = cfg.pass_dir(judge, number)
+            try:
+                state = json.loads(
+                    (directory / "attempts-state.json").read_text(encoding="utf-8")
+                )
+                meta = json.loads((directory / "META.json").read_text(encoding="utf-8"))
+                lines = (
+                    (directory / "attempts.jsonl")
+                    .read_text(encoding="utf-8")
+                    .splitlines()
+                )
+                rows = [json.loads(line) for line in lines]
+                ids = [row["attempt_id"] for row in rows]
+                if (
+                    not state.get("complete")
+                    or meta.get("finalized") is not True
+                    or not isinstance(meta.get("record_runs"), dict)
+                    or state.get("pending")
+                    or state.get("journal")
+                    != jp._attempt_journal_fingerprint(directory / "attempts.jsonl")
+                    or not ids
+                    or len(ids) != len(set(ids))
+                ):
+                    raise ValueError("incomplete ledger")
+                if any(
+                    row["resume_identity"] != meta["resume_identity"]
+                    or row["document_id"] not in panel
+                    or not row["invocation_id"]
+                    for row in rows
+                ):
+                    raise ValueError("invalid attempt provenance")
+                for doc in panel:
+                    row_path = directory / f"{doc}.json"
+                    if not row_path.is_file() and any(
+                        attempt["document_id"] == doc for attempt in rows
+                    ):
+                        raise ValueError("attempt has no finalized document row")
+                    if row_path.is_file():
+                        final = json.loads(row_path.read_text(encoding="utf-8"))
+                        record_run = final.get("record_run")
+                        if (
+                            final.get("opaque_id") != doc
+                            or not isinstance(record_run, dict)
+                            or record_run.get("identity") != meta["resume_identity"]
+                            or meta["record_runs"].get(doc) != record_run
+                        ):
+                            raise ValueError("final row provenance is inconsistent")
+                        if not _attempt_matches_document(
+                            rows, final.get("attempt_id"), doc
+                        ):
+                            raise ValueError(
+                                "final row is not linked to its document's attempt"
+                            )
+                        if not any(jp.unjudged_documents([final])):
+                            kept += 1
+                entries.extend(rows)
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                measured = False
+
+        def _retried(entry: Dict[str, Any]) -> bool:
+            wait = entry.get("wait_seconds")
+            return wait is not None and wait <= jp.MAX_RATE_LIMIT_WAIT_SECONDS
+
+        refused: Dict[str, int] = {}
+        before_limit: Dict[str, int] = {}
+        stopped: Set[str] = set()
+        for entry in entries:
+            kind = entry.get("error_kind")
+            if kind:
+                refused[kind] = refused.get(kind, 0) + 1
+            invocation = entry["invocation_id"]
+            if invocation not in stopped:
+                before_limit.setdefault(invocation, 0)
+                if entry.get("status_code") == 200:
+                    # A returned response consumes capacity even if the judge
+                    # later refuses it or the answer is empty.
+                    before_limit[invocation] += 1
+                elif kind == "usage_limit_429" or (
+                    # Read on the status, so a journal written before the
+                    # rate-limit kind existed is counted too. A rate limit met
+                    # before any served call says the window has not opened
+                    # yet; after one, it closes the window unless the judge
+                    # waited and called again (#4055).
+                    entry.get("status_code") == 429
+                    and before_limit[invocation]
+                    and not _retried(entry)
+                ):
+                    stopped.add(invocation)
+        families[judge.name] = {
+            "status": "measured" if measured else "unmeasured",
+            "calls": len(entries) if measured else None,
+            "kept": kept if measured else None,
+            "refused_by_kind": refused if measured else None,
+            "served_before_limit": before_limit if measured else None,
+            # Whether a refusal closed the window: without one, the count above
+            # is a lower bound of the window's capacity.
+            "limit_reached": (
+                {invocation: invocation in stopped for invocation in before_limit}
+                if measured
+                else None
+            ),
+        }
+    return families
+
+
 def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     """Price the stored pass records, not an inferred provider bill."""
     priced: List[float] = []
@@ -1368,6 +1830,33 @@ def judge_stage_spend(cfg: Config, panel: Sequence[str]) -> Dict[str, Any]:
     }
 
 
+def refuse_existing_pipeline(cfg: Config) -> None:
+    """Refuse a second launch, including an incomplete prior start event.
+
+    Two writers at once are the writer lock's business, not this check's.
+    """
+    if (cfg.cycle_dir / PIPELINE_RECORD).exists():
+        raise ValueError(
+            "pipeline already started for this cycle; no automatic relaunch "
+            "(--resume runs what it has not finished)"
+        )
+    for directory in (cfg.states_dir, cfg.signatures_dir):
+        if directory.is_dir() and any(directory.iterdir()):
+            raise ValueError("cycle already contains artifacts; no automatic relaunch")
+    path = cfg.cycle_dir / "status.jsonl"
+    if path.exists():
+        try:
+            with path.open(encoding="utf-8") as source:
+                for line in source:
+                    event = json.loads(line)
+                    if not isinstance(event, dict):
+                        raise ValueError("invalid status event")
+                    if event.get("event") in ("pipeline_start", "pipeline"):
+                        raise ValueError("pipeline already started for this cycle")
+        except (OSError, ValueError) as exc:
+            raise ValueError(f"cannot safely launch pipeline: {exc}") from exc
+
+
 def run_cycle(
     cfg: Config,
     runner: Runner = subprocess_runner,
@@ -1376,7 +1865,26 @@ def run_cycle(
     now: Callable[[], float] = time.time,
 ) -> Dict[str, Any]:
     """Run the cycle; the returned summary is what ``cycle.json`` holds."""
+    memory_limits = cfg.min_available_gb is not None or cfg.max_commit_gb is not None
+    if (
+        memory_limits
+        and cfg.stage in ("all", "pipeline")
+        and runner is not subprocess_runner
+    ):
+        raise ValueError("memory limits require the built-in subprocess runner")
+    if cfg.stage in ("all", "pipeline") and runner is subprocess_runner:
+        pipeline_monitor.validate_monitor_options(
+            cfg.min_available_gb, cfg.max_commit_gb
+        )
     c.ensure_gitignored(cfg.cycle_dir, cfg.repo_root)
+    previous: Optional[Dict[str, Any]] = None
+    if cfg.stage in ("all", "pipeline"):
+        if cfg.resume:
+            previous = recorded_pipeline(cfg)
+            if previous is None:
+                raise ValueError("--resume: no readable pipeline record for this tag")
+        else:
+            refuse_existing_pipeline(cfg)
     # The campaign's one parser: it raises on a missing or empty panel file.
     panel = c.read_panel(cfg.panel_file) or []
     status = Status(cfg.cycle_dir / "status.jsonl", now)
@@ -1563,42 +2071,166 @@ def run_cycle(
             status.event("act_pins", **comparison)
             if comparison["refused"]:
                 return finish(str(comparison["refused"]), EXIT_STOPPED)
-        started = now()
-        step = pipeline_step(cfg)
-        rc = dispatch(step)
-        seconds = round(now() - started)
-        report = harvest(cfg, panel, started)
+        # #4111 — one pipeline per clone. The child takes this lock before its
+        # first write; asking first refuses before a run is journalled.
+        if not writer_lock.is_free(cfg.kb_root):
+            lock = writer_lock.lock_path(cfg.kb_root)
+            status.event("writer_lock_held", lock=str(lock))
+            return finish(
+                f"another pipeline holds {lock}: nothing was started", EXIT_STOPPED
+            )
+        environment = pipeline_environment(cfg.repo_root)
+        environment.update(pipeline_step(cfg).env)
+        identity = pipeline_identity(cfg.panel_file, at_start["head"], environment)
+        runs: List[Dict[str, Any]] = []
+        pending = list(panel)
+        if previous is not None:
+            no_resume = pipeline_resume.resume_refusal(
+                previous,
+                identity_changes(previous.get("identity") or {}, identity),
+                bool(at_start.get("dirty")),
+            )
+            cut = False
+            if no_resume is None:
+                runs = previous["runs"]
+                cut = close_cut_run(cfg, panel, runs)
+                kept = kept_documents(cfg, panel)
+                pending = [doc for doc in panel if doc not in kept]
+                if not pending and not cut:
+                    no_resume = "the cycle holds every panel document"
+            if no_resume:
+                status.event("resume_refused", reason=no_resume)
+                return finish(f"cannot resume: {no_resume}", EXIT_STOPPED)
+            status.event("pipeline_resume", writer_gone=cut, documents=pending)
+            print(f"resume: {len(pending)} document(s) to run")
+            if comparison is None:
+                comparison = previous.get("act_pins")
+        memory_stop = None
+        rc: Optional[int] = None
+        seconds = 0
+        if pending:
+            started = now()
+            step = pipeline_step(cfg)
+            source_root = cfg.kb_root
+            if runner is subprocess_runner:
+                output_parent = cfg.cycle_dir.resolve() / "pipeline_runs"
+                output_parent.mkdir(parents=True, exist_ok=True)
+                source_root = Path(tempfile.mkdtemp(prefix="run-", dir=output_parent))
+                step = pipeline_output_step(step, source_root)
+            if previous is not None:
+                number = len(runs) + 1
+                subset = cfg.cycle_dir.resolve() / "pipeline_runs"
+                subset.mkdir(parents=True, exist_ok=True)
+                subset = subset / f"panel-run{number}.txt"
+                _atomic_write(
+                    subset, "".join(f"{doc}\n" for doc in pending).encode("utf-8")
+                )
+                step = replace(
+                    pipeline_panel_step(step, subset),
+                    log=cfg.logs_dir / f"pipeline_run{number}.log",
+                )
+            status.event(
+                "pipeline_start", identity=identity, output_root=str(source_root)
+            )
+            with status.path.open("ab") as event_file:
+                os.fsync(event_file.fileno())
+            runs.append(
+                pipeline_resume.new_run(
+                    at_start,
+                    summary["started"],
+                    started,
+                    source_root,
+                    step.log,
+                    pending,
+                )
+            )
+            initial = {
+                **at_start,
+                "head_after": None,
+                "rc": None,
+                "identity": identity,
+                "output_root": str(source_root),
+                "act_pins": comparison,
+                "runs": runs,
+            }
+            _atomic_write(
+                cfg.cycle_dir / PIPELINE_RECORD,
+                json.dumps(initial, ensure_ascii=False, indent=1).encode("utf-8"),
+            )
+            if runner is subprocess_runner:
+                paid_steps.append(step.name)
+                result = pipeline_monitor.run_monitored(
+                    step.argv,
+                    lambda: harvest_finished(cfg, panel, started, source_root),
+                    cfg.cycle_dir / "logs" / "pipeline_memory.csv",
+                    cwd=cfg.repo_root,
+                    env=step_environment(step, cfg.repo_root),
+                    command_log=step.log,
+                    min_available_gb=cfg.min_available_gb,
+                    max_commit_gb=cfg.max_commit_gb,
+                )
+                rc, memory_stop = result.returncode, result.stop_reason
+            else:
+                rc = dispatch(step)
+            seconds = round(now() - started)
+            report = harvest(cfg, panel, started, source_root)
+            head_after = head()["head"]
+            runs[-1].update(
+                head_after=head_after,
+                rc=rc,
+                stopped=f"memory stop: {memory_stop}" if memory_stop else None,
+                documents=pipeline_resume.not_yet_attributed(
+                    kept_documents(cfg, panel), runs[:-1]
+                ),
+            )
+        else:
+            # The cut run had finished every document: record it, run nothing.
+            report = harvest(
+                cfg, panel, runs[-1]["started_ts"], Path(runs[-1]["output_root"])
+            )
+            head_after = at_start["head"]
+        log = Path(runs[-1]["log"])
         # #3540 ask 3 — the native-failure watch rides the pipeline record
         # beside the verdict: each family's count read from the log, or the
         # absence named. Ask 4: a count that meets a trigger is printed with
         # its issue; the cycle's exit status never changes (a report).
-        native = native_watch_log(step.log)
+        native = native_watch_log(log)
         # #3667 ask 2 — the cycle names the lenses that were absent: phases
         # whose own output says ``skipped:`` on at least one document (the
         # phase table says ``completed`` over them). A report, not a gate.
         skipped = skipped_phases(cfg.states_dir, report["copied"])
+        computed_spend = computed_pipeline_spend(
+            cfg.states_dir, panel, report["copied"]
+        )
+        if any(run.get("stopped") or run.get("rc") != 0 for run in runs):
+            computed_spend["not_in_sum"] = pipeline_resume.NOT_IN_SUM
         record = {
             **at_start,
-            "head_after": head()["head"],
-            "started": summary["started"],
+            "head_after": head_after,
+            "started": runs[0]["started"],
             "rc": rc,
-            "verdict": pipeline_verdict(step.log),
+            "identity": identity,
+            "output_root": runs[-1]["output_root"],
+            "verdict": pipeline_verdict(log),
             "native_watch": native,
             "skipped_phases": skipped,
-            "computed_spend": computed_pipeline_spend(
-                cfg.states_dir, panel, report["copied"]
-            ),
+            "computed_spend": computed_spend,
             "seconds": seconds,
             "harvest": {key: len(value) for key, value in report.items()},
             # #3851 — the comparison that was made before the run, and the
             # declaration that let it through: a resumed cycle reads them
             # back here.
             "act_pins": comparison,
+            "runs": runs,
         }
+        if memory_stop:
+            record["memory_stop"] = memory_stop
+            status.event("pipeline_memory_stop", reason=memory_stop)
         report_native_watch(native)
         report_skipped_phases(skipped)
-        (cfg.cycle_dir / PIPELINE_RECORD).write_text(
-            json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8"
+        _atomic_write(
+            cfg.cycle_dir / PIPELINE_RECORD,
+            json.dumps(record, ensure_ascii=False, indent=1).encode("utf-8"),
         )
         summary["pipeline"] = record
         status.event(
@@ -1615,6 +2247,14 @@ def run_cycle(
             "credit_after_pipeline", **(summary["credit_after_pipeline"] or {})
         )
         problem = pipeline_problem(record)
+        if memory_stop:
+            if problem:
+                return finish(
+                    f"pipeline memory stop: {memory_stop}; {problem}", EXIT_MEMORY_STOP
+                )
+            print(
+                f"Pipeline memory stop: {memory_stop}; complete panel remains judgeable"
+            )
         if problem:
             return finish(problem, EXIT_STOPPED)
     else:
@@ -1661,7 +2301,11 @@ def run_cycle(
     summary["judges"] = {
         judge.name: result for judge, result in zip(cfg.judges, results)
     }
+    # #4169 — the cycle's judged text, frozen once and read by every pass.
+    summary["judged_text"] = judged_text_record(cfg)
+    summary["judge_attempts"] = judge_attempts(cfg, panel)
     summary["judge_spend"] = judge_stage_spend(cfg, panel)
+    summary["judge_spend"]["attempts_by_family"] = summary["judge_attempts"]
     status.event("judge_spend", **summary["judge_spend"])
     judged = [judge for judge, result in zip(cfg.judges, results) if result["ok"]]
     if judged and cfg.passes >= 2:
@@ -1705,6 +2349,12 @@ def run_cycle(
                 f"{cfg.logs_dir / 'condition2.log'}",
                 EXIT_STOPPED,
             )
+        if cfg.compare_with_tag:
+            rate_rc = dispatch(severe_rate_step(cfg, judged, earlier))
+            summary["severe_rate"] = {"rc": rate_rc}
+            status.event("severe_rate", rc=rate_rc)
+            if rate_rc != 0:
+                return finish(f"severe rate reader failed (rc {rate_rc})", EXIT_STOPPED)
     failed = [
         judge.name for judge, result in zip(cfg.judges, results) if not result["ok"]
     ]
@@ -1775,7 +2425,25 @@ def main(argv: Optional[List[str]] = None) -> int:
         help="USD the OpenRouter key must have left, strictly above, for the "
         "pipeline to start: pass the cycle's expected cost",
     )
+    parser.add_argument(
+        "--min-available-gb",
+        type=float,
+        default=None,
+        help="stop after two low available-memory readings at least 60 seconds apart",
+    )
+    parser.add_argument(
+        "--max-commit-gb",
+        type=float,
+        default=None,
+        help="stop when observed pipeline-tree commit exceeds this many GB (Windows)",
+    )
     parser.add_argument("--stage", choices=STAGES, default="all")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="with --stage pipeline: run only the documents this tag's pipeline "
+        "has not finished, in the same draw",
+    )
     parser.add_argument("--plan", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -1791,7 +2459,10 @@ def main(argv: Optional[List[str]] = None) -> int:
             seed=args.seed,
             pipeline_timeout=args.pipeline_timeout,
             min_credit=args.min_credit,
+            min_available_gb=args.min_available_gb,
+            max_commit_gb=args.max_commit_gb,
             stage=args.stage,
+            resume=args.resume,
         )
     except ValueError as exc:
         parser.error(str(exc))

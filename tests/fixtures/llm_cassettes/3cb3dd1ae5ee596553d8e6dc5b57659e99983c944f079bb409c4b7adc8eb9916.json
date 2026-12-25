@@ -1,0 +1,36 @@
+{
+  "key": "3cb3dd1ae5ee596553d8e6dc5b57659e99983c944f079bb409c4b7adc8eb9916",
+  "value": {
+    "id": "msg_011CiLFWPXsPBeeKe2GbCV5W",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"distinct_points\": \"1. L'affirmation selon laquelle les produits pharmaceutiques cachent les effets secondaires est une théorie du complot sans fondement (point rejetant la position opposée).\\n2. Ceux qui affirment que les vaccins sont dangereux ignorent les décennies de recherche clinique.\\n3. Des taux de vaccination élevés protègent aussi les personnes qui ne peuvent pas être vaccinées, grâce à l'immunité collective.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101621,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 511,
+      "prompt_tokens": 463,
+      "total_tokens": 974,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

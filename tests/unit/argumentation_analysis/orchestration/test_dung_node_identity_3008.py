@@ -310,6 +310,11 @@ async def _produce_and_write(
     """Drive the REAL producer and writer over the measured defect context."""
     state = _RecordingState(
         identified_arguments={"arg_1": _UNIT_1, "arg_2": _UNIT_2},
+        raw_text=_UNIT_1 + " " + _UNIT_2,
+        argument_provenance={
+            "arg_1": {"source_quote": _UNIT_1},
+            "arg_2": {"source_quote": _UNIT_2},
+        },
         analysis_coverage={"fallacy_per_argument": {"unit_ids": ["arg_1", "arg_2"]}},
         argument_quality_scores={
             "arg_1": {"overall": 2.0, "scores": {"clarte": 1.0, "pertinence": 1.0}},
@@ -364,8 +369,8 @@ class TestTheFullChainNamesTheUnit:
         ]
         assert decisif, "the Dung rejection must earn the decisive role"
         statement = decisif[0].statement
-        assert "arg_1" in statement
-        assert _TRUNC_1 not in statement and _UNIT_1 not in statement
+        assert "arg_1" not in statement
+        assert "l'analyse met ces deux passages en opposition" in statement
         assert decisif[0].cites[0] == "arg_1"
 
     async def test_act_ii_names_the_unit_like_the_other_axes(
@@ -390,14 +395,10 @@ class TestTheFullChainNamesTheUnit:
             for r in evidence.role_assignments
             if r.role == ROLE_DECISIF and "Dung" in r.statement
         ]
-        assert decisif and "ne retient pas arg_1" in decisif[0].statement
-        import re
-
-        m = re.search(r"ne retient pas (\S+)", prompt)
-        assert m and re.fullmatch(
-            r"[α-ω]+", m.group(1)
-        ), "the rejection line names no letter"
-        assert f"ne retient pas {_TRUNC_1}" not in prompt
+        assert decisif and "arg_1" not in decisif[0].statement
+        assert "Seconde thèse synthétique" in decisif[0].statement
+        assert "l'analyse met ces deux passages en opposition" in prompt
+        assert "Seconde thèse synthétique" in prompt
 
     async def test_a_dung_rejected_unit_is_not_an_unchallenged_strength(
         self, monkeypatch: pytest.MonkeyPatch
@@ -426,7 +427,7 @@ class TestTheFullChainNamesTheUnit:
 
         state = await _produce_and_write(monkeypatch)
         points = _collect_weak_points(
-            {}, decode_native_dung(state).rejected_by_arg, 0, 0
+            {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
         )
         dung_points = [p for p in points if p.source == "dung"]
         assert dung_points and dung_points[0].target_arg_id == "arg_1"

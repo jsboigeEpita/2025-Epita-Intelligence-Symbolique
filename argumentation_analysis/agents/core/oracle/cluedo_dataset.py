@@ -629,5 +629,7 @@ class CluedoDataset:
         solution_cards = 3  # suspect + arme + lieu
         non_solution_cards = total_cards - solution_cards
 
-        # Si plus de 70% des cartes non-solution révélées, jeu résolvable
-        return len(self.revelations_history) >= (non_solution_cards * 0.7)
+        # Si plus de 70% des cartes non-solution révélées, jeu résolvable.
+        # #4155 : une carte montrée deux fois n'élimine rien de plus.
+        revealed = {record.card_revealed for record in self.revelations_history}
+        return len(revealed) >= (non_solution_cards * 0.7)

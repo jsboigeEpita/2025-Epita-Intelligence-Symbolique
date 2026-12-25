@@ -56,7 +56,9 @@ class TestSpectacularWorkflowDAG:
         # #2928 adds dung_arbitration: the Dung-arbitration stage wired as a
         # STATEMENT on contested detections (every detection stays; Act II
         # renders which units rival families contest). 46 → 47.
-        assert len(wf.phases) == 47
+        # #4138 adds read_first (the passages a reader must be warned about
+        # first; off by default). 47 → 48.
+        assert len(wf.phases) == 48
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -113,6 +115,8 @@ class TestSpectacularWorkflowDAG:
             # whole-document pass names what no lens examined, and act2
             # renders it.
             "coverage_review",
+            # #4138: what a reader must be warned about first.
+            "read_first",
             # Restitution acts (Epic #1134): R2 framing + R3 narrative + R4 conclusion.
             "act1_framing",
             "act2_narrative",

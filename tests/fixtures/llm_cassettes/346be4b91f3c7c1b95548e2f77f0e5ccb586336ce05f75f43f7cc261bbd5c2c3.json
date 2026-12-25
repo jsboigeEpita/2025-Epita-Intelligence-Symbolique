@@ -1,0 +1,36 @@
+{
+  "key": "346be4b91f3c7c1b95548e2f77f0e5ccb586336ce05f75f43f7cc261bbd5c2c3",
+  "value": {
+    "id": "msg_011CiLEQy8v4FYHxgZJwaaPR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "```json\n{\"engages_real_claim\": true, \"engagement_verdict\": \"engagement_réel\", \"reasoning\": \"La réfutation vise l'argument « pensez à vos enfants » tel que l'opposition le formule réellement, sans déformer sa position, même si elle critique la forme émotionnelle de l'argument plutôt que la validité de la menace sur les générations futures.\"}\n```",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100763,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 838,
+      "prompt_tokens": 624,
+      "total_tokens": 1462,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

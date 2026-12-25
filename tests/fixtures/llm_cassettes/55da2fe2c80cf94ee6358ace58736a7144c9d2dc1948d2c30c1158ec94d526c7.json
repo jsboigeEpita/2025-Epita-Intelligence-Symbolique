@@ -1,0 +1,36 @@
+{
+  "key": "55da2fe2c80cf94ee6358ace58736a7144c9d2dc1948d2c30c1158ec94d526c7",
+  "value": {
+    "id": "msg_011CiLFBfneEMWSd6RcqcZa5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"chain_holds\": false, \"structure_verdict\": \"saut_logique\", \"reasoning\": \"La prémisse ne justifie que le remplacement des échiquiers usés, alors que la conclusion engage la totalité des 2000 euros pour des horloges et supports de cours qui ne découlent pas de cette usure, sans argument sur le choix face aux options A et C.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798101369,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 709,
+      "prompt_tokens": 766,
+      "total_tokens": 1475,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

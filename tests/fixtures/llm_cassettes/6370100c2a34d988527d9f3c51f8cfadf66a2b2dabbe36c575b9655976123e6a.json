@@ -1,0 +1,36 @@
+{
+  "key": "6370100c2a34d988527d9f3c51f8cfadf66a2b2dabbe36c575b9655976123e6a",
+  "value": {
+    "id": "msg_011CiLENRqSGnPdp9ZBtgU99",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"has_opposing_claim\": true, \"opposing_claim\": \"La réforme des retraites est nécessaire, car tous les pays européens l'ont déjà faite (position du Premier ministre).\", \"main_thesis\": \"Les arguments avancés pour justifier la réforme des retraites (argument d'autorité fondé sur les réformes étrangères et appel à la peur de l'effondrement du système) sont invalides et ne prouvent pas sa nécessité.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798100727,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 372,
+      "prompt_tokens": 542,
+      "total_tokens": 914,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
