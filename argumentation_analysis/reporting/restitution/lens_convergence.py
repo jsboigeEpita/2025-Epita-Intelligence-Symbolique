@@ -507,7 +507,10 @@ def _undercut_record(
             and not counter_id.startswith("#")
             else ()
         )
-    from argumentation_analysis.orchestration.invoke_callables import _pl_atom
+    from argumentation_analysis.orchestration.invoke_callables import (
+        FALLACY_TARGET_OPENINGS,
+        _pl_atom,
+    )
 
     counters = _read(state, "counter_arguments") or []
     matches = [
@@ -526,7 +529,13 @@ def _undercut_record(
     if not isinstance(fallacies, Mapping):
         fallacies = {}
     source_id = counter.get("source_fallacy_id")
-    if source_id or (isinstance(original, str) and original.startswith("[FALLACY:")):
+    # A reply to a fallacy opens with "[FALLACY:" on a recorded state, with the
+    # passage-and-reading form since #4176. Without an id, only the old form can
+    # still be joined by its text; either way it is never an independent attack.
+    if source_id or (
+        isinstance(original, str)
+        and original.startswith(("[FALLACY:",) + FALLACY_TARGET_OPENINGS)
+    ):
         if source_id and not isinstance(source_id, str):
             return ()
         if source_id:

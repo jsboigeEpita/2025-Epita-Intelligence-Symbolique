@@ -143,7 +143,8 @@ class TestInvokeCounterArgumentNoCaps:
         targets = captured.call_args.args[2]
         # 6 fallacies (not capped to 3) + 10 args (not capped to 5) = 16.
         assert len(targets) == 16
-        assert sum(1 for t in targets if t.startswith("[FALLACY:")) == 6
+        assert sum(1 for t in targets if t.startswith("our reading of it [")) == 6
+        assert captured.call_args.kwargs["passage_count"] == 6
 
 
 class TestGenerateCounterArgumentsFromState:
