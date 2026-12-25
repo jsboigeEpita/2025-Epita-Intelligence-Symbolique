@@ -852,6 +852,17 @@ def _write_counter_argument_to_state(
                 and component.strip().lower() in ("premise", "inference", "conclusion")
             ):
                 component = None
+            # #4176 — the reply verdict, only on the counters that were asked.
+            reply = {
+                key: llm_ca[key]
+                for key in (
+                    "document_reply",
+                    "document_reply_quote",
+                    "document_reply_span",
+                    "document_reply_reason",
+                )
+                if key in llm_ca
+            }
             state.add_counter_argument(
                 target,
                 counter_text,
@@ -867,6 +878,7 @@ def _write_counter_argument_to_state(
                     and llm_ca["source_fallacy_id"]
                     else {}
                 ),
+                **({"document_reply": reply} if reply else {}),
             )
         return
 

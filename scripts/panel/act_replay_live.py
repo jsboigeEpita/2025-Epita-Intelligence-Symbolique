@@ -190,6 +190,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "opening_check_armed",
     # #4138 — the pass on what to read first, resolved at pipeline setup too.
     "read_first_armed",
+    # #4176 — the reply to the best objections, resolved at pipeline setup too.
+    "document_reply_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.

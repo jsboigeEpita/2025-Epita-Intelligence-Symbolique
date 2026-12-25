@@ -2208,6 +2208,33 @@ async def _run_quality_sweep_from_state(state: Any) -> Dict[str, int]:
     return result
 
 
+async def _annotate_document_replies(
+    context: Dict[str, Any], counters: List[Any], unit_texts: Dict[str, str]
+) -> Dict[str, int]:
+    """#4176 — ask whether the document replies to the best objections.
+
+    Off unless the run was set to it (``document_reply_armed``, resolved once
+    at pipeline setup). The verdicts are stamped on the counters themselves.
+    """
+    from argumentation_analysis.agents.core.counter_argument.document_reply import (
+        DOCUMENT_REPLY_ON,
+        annotate_document_replies,
+    )
+
+    state = context.get("_state_object")
+    if not counters or getattr(state, "document_reply_armed", "") != DOCUMENT_REPLY_ON:
+        return {}
+    call, reason = _build_persona_callable("document_reply")
+    if call is None:
+        logger.info("DocumentReply: %s, no verdict.", reason)
+        return {}
+    counts = await annotate_document_replies(
+        counters, unit_texts, str(getattr(state, "raw_text", "") or ""), call
+    )
+    logger.info("DocumentReply: %s", counts)
+    return counts
+
+
 async def _invoke_counter_argument(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -2257,6 +2284,8 @@ async def _invoke_counter_argument(
     # targets` would raise NameError on every other path). 0 = never ran.
     _ca_fallback_k = 0
     _ca_fallback_n = 0
+    # #4176 — the passage behind each unit id, read by the document-reply step.
+    unit_texts: Dict[str, str] = {}
     try:
         client, model_id = _get_openai_client()
         if client:
@@ -2448,11 +2477,16 @@ async def _invoke_counter_argument(
     if llm_counters:
         llm_counters = _evaluate_counter_arguments(llm_counters, input_text)
 
+    # #4176 step 2 — after the scores: the best objections are asked about.
+    reply_counts = await _annotate_document_replies(context, llm_counters, unit_texts)
+
     result = {
         "parsed_argument": parsed,
         "suggested_strategy": strategy,
         "quality_context": context.get("phase_quality_output"),
     }
+    if reply_counts:
+        result["document_replies"] = reply_counts
     if llm_counters:
         # Keep first as llm_counter_argument for backward compat
         result["llm_counter_argument"] = llm_counters[0] if llm_counters else None
