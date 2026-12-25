@@ -12301,13 +12301,14 @@ async def _invoke_fact_extraction(
         # completed in. A stalled window no longer freezes the axis (#3435
         # measured one stalled call costing a whole phase).
         from argumentation_analysis.agents.core.context.nonverbal_cues import (
+            classify_document_cues,
             fit_cues_to_windows,
             interpreted_moves,
-            select_cues,
             window_prompt,
         )
 
-        _cues = select_cues(input_text)
+        _scene_cues = classify_document_cues(input_text)
+        _cues = _scene_cues["gestures"]
         _readings, _planned_spans = fit_cues_to_windows(
             input_text, _readings, _planned_spans, _cues
         )
@@ -12405,6 +12406,10 @@ async def _invoke_fact_extraction(
                 "arguments": arguments,
                 "claims": claims,
                 "fallacies": fallacies,
+                "scene_cues": {
+                    "gesture_count": _scene_cues["gesture_count"],
+                    "audience": _scene_cues["audience"],
+                },
                 "summary": _summary,
                 "claim_count": len(claims),
                 "argument_count": len(arguments),

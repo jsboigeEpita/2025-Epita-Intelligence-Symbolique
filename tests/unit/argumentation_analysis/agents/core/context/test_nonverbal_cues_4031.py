@@ -127,9 +127,10 @@ async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
     result = await invoker._invoke_fact_extraction(
         text, {"_state_object": UnifiedAnalysisState(text)}
     )
-    assert "[Audience laughs]" in prompts.pop()
-    assert result["arguments"][0]["move_author"] == "audience"
-    assert result["arguments"][0]["source_quote"] == "[Audience laughs]"
+    assert prompts.pop() == "baseline prompt"
+    assert result["arguments"] == []
+    assert result["scene_cues"]["audience"]["count"] == 1
+    assert result["scene_cues"]["audience"]["examples"][0]["quote"] == "[Audience laughs]"
 
 
 async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
@@ -140,7 +141,7 @@ async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
     from argumentation_analysis.orchestration import invoke_callables as invoker
 
-    text = "a" * 25 + "[Applause]" + "b" * 10 + "[Applause]" + "c" * 15
+    text = "a" * 24 + "." + "[Hand up.]" + "b" * 9 + "." + "[Hand up.]" + "c" * 15
     calls = []
 
     async def window(**kwargs):
@@ -177,7 +178,7 @@ async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
         text, {"_state_object": UnifiedAnalysisState(text)}
     )
     assert len(calls) == 2
-    assert calls[0]["reading"].endswith("[Applause]")
+    assert calls[0]["reading"].endswith("[Hand up.]")
     assert [entry["source_offset"] for entry in result["arguments"]] == [25, 45]
 
 
