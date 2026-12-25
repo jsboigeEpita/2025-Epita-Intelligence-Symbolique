@@ -14,6 +14,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     build_plan,
     compare_arms,
     fingerprint_unit,
+    isolated_scripted_arm,
     measure_justification,
     require_recorded_units,
     resolve_selected_inputs,
@@ -101,6 +102,24 @@ async def test_budgeted_transport_guards_both_methods_and_shared_total():
     with pytest.raises(SelectionError, match="exhausted"):
         await limited.get_chat_message_contents("five")
     assert calls == ["one", "two", "four"]
+
+
+def test_isolated_scripted_arm_runs_checkout_without_exposing_text(tmp_path):
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic private claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    result = isolated_scripted_arm(_common.REPO_ROOT, population)
+    assert len(result) == 1
+    assert result[0]["key"] == "unit1"
+    assert "synthetic private" not in repr(result)
+    with pytest.raises(SelectionError, match="no package"):
+        isolated_scripted_arm(tmp_path, population)
 
 
 async def test_scripted_plan_checks_actual_walk_and_refuses_identical_arms():

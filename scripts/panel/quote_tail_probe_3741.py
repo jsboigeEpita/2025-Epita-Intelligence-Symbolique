@@ -8,6 +8,9 @@ import asyncio
 import hashlib
 import json
 import re
+import subprocess
+import sys
+from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
 _T = TypeVar("_T")
@@ -205,6 +208,68 @@ async def scripted_arm(
         except (KeyError, TypeError) as exc:
             raise SelectionError("malformed scripted population") from exc
     return records
+
+
+_CHILD_SCRIPT = r"""
+import asyncio, json, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+repo = pathlib.Path(sys.argv[2]).resolve()
+sys.path[:0] = [str(root), str(repo)]
+try:
+    from scripts.panel.quote_tail_probe_3741 import scripted_arm
+    from argumentation_analysis.plugins.fallacy_workflow_plugin import FallacyWorkflowPlugin
+    result = asyncio.run(scripted_arm(FallacyWorkflowPlugin, json.load(sys.stdin)))
+    for name, module in list(sys.modules.items()):
+        if name == "argumentation_analysis" or name.startswith("argumentation_analysis."):
+            source = getattr(module, "__file__", None)
+            paths = [source] if source else list(getattr(module, "__path__", ()))
+            if not paths or any(not pathlib.Path(p).resolve().is_relative_to(root) for p in paths):
+                raise ValueError("revision isolation failed")
+    print(json.dumps(result, ensure_ascii=True))
+except Exception:
+    sys.exit(3)
+"""
+
+
+def isolated_scripted_arm(
+    tree: Path, population: List[Dict[str, Any]], timeout: int = 120
+) -> List[Dict[str, Any]]:
+    """Run one scripted arm in a separate interpreter without exposing its logs.
+
+    ``tree`` is an existing trusted revision tree. This function never creates
+    an archive. Input text travels over stdin; child diagnostics stay private.
+    """
+    root = tree.resolve()
+    if not (root / "argumentation_analysis" / "__init__.py").is_file():
+        raise SelectionError("revision tree has no package")
+    try:
+        payload = json.dumps(population, ensure_ascii=True)
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                _CHILD_SCRIPT,
+                str(root),
+                str(_common.REPO_ROOT),
+            ],
+            input=payload,
+            capture_output=True,
+            text=True,
+            cwd=_common.REPO_ROOT,
+            timeout=timeout,
+            check=False,
+        )
+        if result.returncode:
+            raise SelectionError("isolated scripted arm failed")
+        records = json.loads(result.stdout)
+        if not isinstance(records, list):
+            raise SelectionError("isolated scripted arm returned invalid records")
+        return records
+    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        if isinstance(exc, SelectionError):
+            raise
+        raise SelectionError("isolated scripted arm failed") from exc
 
 
 async def scripted_plan(
