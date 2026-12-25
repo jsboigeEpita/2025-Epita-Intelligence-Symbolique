@@ -165,7 +165,7 @@ def test_an_aba_contrary_keyed_by_unit_carries_the_qualifier():
     state.dung_frameworks = {
         "dung_1": {
             "name": "aba_preferred",
-            "formalism_specific": {"contraries": {"arg_1": "la phrase contraire"}},
+            "formalism_specific": {"derived_contraries": {"arg_1": "la phrase contraire"}},
         }
     }
     evidence = build_act3_evidence(state)

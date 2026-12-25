@@ -228,7 +228,7 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     PrintedFinding(
         "aba_reasoning",
         "_aba_finding",
-        "le cadre ABA pose des relations de contrariété",
+        "le cadre ABA dérive des contraires écrits par l'analyse",
         NO_LENS,
     ),
     PrintedFinding(
