@@ -143,7 +143,7 @@ def _msg_with_items(*items):
     return [SimpleNamespace(items=list(items))]
 
 
-def _confirm_call(node_pk, matches=True, justification="", **extra):
+def _confirm_call(node_pk, matches=True, justification="motif scripté", **extra):
     args = {
         "node_pk": node_pk,
         "justification": justification,
