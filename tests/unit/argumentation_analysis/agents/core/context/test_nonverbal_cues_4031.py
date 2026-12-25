@@ -8,6 +8,39 @@ from argumentation_analysis.agents.core.context.nonverbal_cues import (
 )
 
 
+def test_document_classifier_excludes_links_timestamps_and_inline_asides():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    text = r"Start [00:02\] (https://example.test) words (an aside). [A hand rises.]"
+    result = classify_document_cues(text)
+    assert result["gesture_count"] == 1
+    assert result["gestures"][0]["quote"] == "[A hand rises.]"
+    assert result["audience"]["count"] == 0
+
+
+def test_document_classifier_keeps_all_gestures_or_none_and_counts_reactions():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    twelve = " ".join(f"Sentence. [Action {i}]" for i in range(12))
+    assert len(classify_document_cues(twelve)["gestures"]) == 12
+    result = classify_document_cues(twelve + " Sentence. [Action 12]")
+    assert result["gesture_count"] == 13
+    assert result["gestures"] == []
+    text = "Statement. [Great applause.] Words. [Laughter] Words. [Cries of support]"
+    audience = classify_document_cues(text)["audience"]
+    assert audience["count"] == 3
+    assert audience["kinds"] == {"approval": 1, "laughter": 1, "calls": 1}
+    assert all(
+        text[item["offset"] : item["end"]] == item["quote"]
+        for item in audience["examples"]
+    )
+    assert audience["author"] == "audience"
+
+
 def test_exact_offsets_timestamps_and_explicit_audience():
     text = "[01:23] Start [The speaker gestures.] (Audience laughs) [Crowd applauds] (a direction)"
     cues = select_cues(text)

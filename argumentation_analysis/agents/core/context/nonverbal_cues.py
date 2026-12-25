@@ -82,6 +82,68 @@ def select_cues(document: str) -> List[Dict[str, Any]]:
     ]
 
 
+def classify_document_cues(document: str) -> Dict[str, Any]:
+    """Classify located cues without sampling or making a model request.
+
+    This is the document-level selector; wiring and panel calibration are
+    separate from its synthetic witnesses. Counts reflect printed annotations,
+    including repeated annotations, rather than collapsed consecutive runs.
+    """
+    reaction_words = {
+        "laughter": re.compile(r"\b(?:laugh(?:ter|s|ing)?|rires?|rire)\b", re.I),
+        "approval": re.compile(
+            r"\b(?:applause|applauds?|applaudissements?|cheers?|ovations?)\b", re.I
+        ),
+        "calls": re.compile(r"\b(?:cries|shouts?|calls?|cris|crie(?:nt)?)\b", re.I),
+    }
+    gestures: List[Dict[str, Any]] = []
+    reactions: List[Dict[str, Any]] = []
+    counts = {kind: 0 for kind in reaction_words}
+    for match in _CUE.finditer(document):
+        quote = match.group()
+        inside = quote[1:-1].strip()
+        if _TIMESTAMP.fullmatch(inside.rstrip("\\").rstrip()):
+            continue
+        if re.search(r"(?:https?://|www\.)", inside, re.I):
+            continue
+        kinds = [
+            kind for kind, pattern in reaction_words.items() if pattern.search(inside)
+        ]
+        speaker_action = re.match(
+            r"(?:the\s+speaker|l['’]orateur|le\s+locuteur)\b", inside, re.I
+        )
+        audience = bool(kinds and not speaker_action)
+        before = document[: match.start()].rstrip()
+        if not audience and before and before[-1] not in ".!?…":
+            continue
+        item = {
+            "offset": match.start(),
+            "end": match.end(),
+            "quote": quote,
+            "author": "audience" if audience else cue_author(inside),
+        }
+        if audience:
+            for kind in kinds:
+                counts[kind] += 1
+            reactions.append(item)
+        else:
+            gestures.append(item)
+    examples = []
+    if reactions:
+        for index in dict.fromkeys((0, len(reactions) // 2, len(reactions) - 1)):
+            examples.append(reactions[index])
+    return {
+        "gesture_count": len(gestures),
+        "gestures": gestures if len(gestures) <= MAX_CUES else [],
+        "audience": {
+            "author": "audience",
+            "count": len(reactions),
+            "kinds": counts,
+            "examples": examples,
+        },
+    }
+
+
 def fit_cues_to_windows(
     document: str,
     readings: List[str],
