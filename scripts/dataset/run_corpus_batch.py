@@ -343,6 +343,29 @@ def strip_reader_header(text: str) -> Tuple[str, int]:
     return text[marker.end() :], marker.end()
 
 
+_LINK_URL = r"https?://(?:[^\s()]|\([^\s()]*\))*"
+_TIMESTAMP_LINK = rf"\\?\[\d{{1,2}}(?::\d{{2}}){{1,2}}\\?\]\({_LINK_URL}\)"
+# A transcript's timestamp link, with the parentheses that wrap it, if any.
+_ANY_TIMESTAMP_LINK = rf"(?:\({_TIMESTAMP_LINK}\)|{_TIMESTAMP_LINK})"
+_TIMESTAMP_LINK_RE = re.compile(
+    rf"(?:(?<=\s)|\A){_ANY_TIMESTAMP_LINK}[ \t]+|{_ANY_TIMESTAMP_LINK}"
+)
+_TEXT_LINK_RE = re.compile(rf"(?<![\\!])\[(?P<label>[^\[\]\n]*)\]\({_LINK_URL}\)")
+
+
+def strip_link_markup(text: str) -> Tuple[str, int]:
+    """Remove link markup from a source text (#4186).
+
+    A transcript export puts a timestamp link before its passages, and the
+    analysis read each one as words of the speaker. A timestamp link goes
+    whole, with one of the two spaces around it. A link whose label is text
+    keeps the label. A text without a link comes back unchanged. Returns the
+    text and the number of characters removed.
+    """
+    stripped = _TEXT_LINK_RE.sub(r"\g<label>", _TIMESTAMP_LINK_RE.sub("", text))
+    return stripped, len(text) - len(stripped)
+
+
 def expand_corpus(
     definitions: List[Dict[str, Any]],
     max_chars: int = 0,
@@ -407,6 +430,7 @@ def expand_corpus(
                 or source_def.get("full_text", "")
             )
             full_text, reader_header_stripped = strip_reader_header(full_text)
+            full_text, link_markup_stripped = strip_link_markup(full_text)
             if not full_text:
                 logger.info(
                     "[%s] skip (extract %d/%d has no text after fallback chain)",
@@ -437,6 +461,7 @@ def expand_corpus(
                     "opaque_id": oid,
                     "full_text": full_text,
                     "reader_header_stripped": reader_header_stripped,
+                    "link_markup_stripped": link_markup_stripped,
                     "metadata": doc_meta,
                 }
             )
