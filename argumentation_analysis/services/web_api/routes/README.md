@@ -6,7 +6,7 @@ N'est **plus** une couche HTTP. Les 4 fichiers sont des marqueurs d'archive de
 3 lignes : chacun porte
 `# Archived: 2026-03-24 — Flask routes superseded by FastAPI (api/main.py) (#217)`
 et pointe vers l'archive complète
-`docs/archives/services_web_api_flask/routes/` (ex. `main_routes.py:1-3`).
+`docs/archives/services_web_api_flask/routes/` (ex. `main_routes.py`).
 Le répertoire n'a **plus de `__init__.py`** : Python 3 le traite donc comme un
 **namespace package** — `import argumentation_analysis.services.web_api.routes`
 réussit silencieusement, et chaque sous-module (p.ex. `routes.main_routes`)
@@ -17,7 +17,7 @@ n'y vit : la couche HTTP vivante est `api/main.py` (FastAPI).
 ## Composants publics
 
 Aucun. Historiquement (depuis l'archive), 4 blueprints Flask montés par l'app
-archivée (`docs/archives/services_web_api_flask/app.py:34-37`) :
+archivée (`docs/archives/services_web_api_flask/app.py`) :
 
 | Blueprint (archive) | Routes d'origine |
 |---|---|
@@ -29,9 +29,9 @@ archivée (`docs/archives/services_web_api_flask/app.py:34-37`) :
 ## Points d'entrée valides
 
 Aucun. Seul importeur des chemins `web_api.routes.*` : l'app archivée
-elle-même (`docs/archives/services_web_api_flask/app.py:34-37`). Le script de
+elle-même (`docs/archives/services_web_api_flask/app.py`). Le script de
 lancement historique cible désormais `api.main:app`
-(`scripts/apps/webapp/launch_webapp_background.py:50-53`, #1853).
+(`scripts/apps/webapp/launch_webapp_background.py` `launch_backend_detached`, #1853).
 
 ## Amont / aval
 
@@ -42,7 +42,7 @@ front React.
 
 | Famille | Statut | Preuve |
 |---|---|---|
-| Les 4 tombstones | **déprécié** | remplacés par FastAPI `api/main.py` (7 routeurs montés `api/main.py:97-106`) ; archive vivante consultable |
+| Les 4 tombstones | **déprécié** | remplacés par FastAPI `api/main.py` (7 routeurs montés) ; archive vivante consultable |
 
 ## Artefacts et lecteurs
 

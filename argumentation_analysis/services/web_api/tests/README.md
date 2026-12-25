@@ -5,7 +5,7 @@
 Suite de tests **du package** `web_api` : la seule qui vit à l'intérieur de
 `argumentation_analysis/`. `pytest.ini:2` (`testpaths = tests`) fait qu'elle
 n'est **jamais collectée** par la suite repo-wide — statut documenté dans le
-header de `test_services.py:7-8` (« emplacement jamais collecté »).
+header de `test_services.py` (« emplacement jamais collecté »).
 
 ## Composants publics
 

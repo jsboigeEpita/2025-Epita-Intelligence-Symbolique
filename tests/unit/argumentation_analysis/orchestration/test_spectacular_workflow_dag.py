@@ -58,7 +58,9 @@ class TestSpectacularWorkflowDAG:
         # renders which units rival families contest). 46 → 47.
         # #4138 adds read_first (the passages a reader must be warned about
         # first; off by default). 47 → 48.
-        assert len(wf.phases) == 48
+        # #4040 removes neural_detect: its output reached the state but no
+        # line of the three acts. 48 → 47.
+        assert len(wf.phases) == 47
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -76,7 +78,6 @@ class TestSpectacularWorkflowDAG:
             "semantic_indexing",
             "quality",
             "nl_to_logic",
-            "neural_detect",
             "hierarchical_fallacy",
             "pl",
             "fol",

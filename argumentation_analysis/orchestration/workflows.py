@@ -952,7 +952,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
 
     DAG levels (approximate):
         L0  first_reading | extract
-        L1  quality | nl_to_logic | neural_detect | hierarchical_fallacy
+        L1  quality | nl_to_logic | hierarchical_fallacy
         L2  pl | fol | modal                     (from nl_to_logic)
         L3  dung_extensions                       (from fallacy + pl)
         L3b ranking                               (from dung)
@@ -1033,12 +1033,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             depends_on=["extract", "text_to_kb", "historian", "first_reading"],
             optional=True,
         )
-        .add_phase(
-            "neural_detect",
-            capability="neural_fallacy_detection",
-            depends_on=["extract"],
-            optional=True,
-        )
+        # #4040 — no neural fallacy phase here: its 8-label output reached the
+        # spectacular state but no line of the three acts. The component stays
+        # registered and the other workflows that request it keep it.
         .add_phase(
             "hierarchical_fallacy",
             capability="hierarchical_fallacy_detection",
