@@ -10,7 +10,7 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Optional, Sequence
 
-from scripts.panel.missing_premise_checks import Checks, Proposal, evaluate
+from scripts.panel.missing_premise_checks import Checks, Proposal
 
 
 @dataclass(frozen=True)
@@ -23,8 +23,9 @@ class GeneratedProposal:
 
 @dataclass(frozen=True)
 class Finding:
-    proposal: GeneratedProposal
-    checks: Checks
+    proposal: Optional[GeneratedProposal]
+    checks: Optional[Checks]
+    reason: str
 
 
 Generator = Callable[[str], Awaitable[Optional[GeneratedProposal]]]
@@ -52,11 +53,14 @@ class Experiment:
         if any(unit not in document for unit in units):
             raise ValueError("each selected unit must occur in the whole document")
 
-        async def one(unit: str) -> Optional[Finding]:
-            async with self._model_slots:
-                item = await self.generator(unit)
+        async def one(unit: str) -> Finding:
+            try:
+                async with self._model_slots:
+                    item = await self.generator(unit)
+            except Exception:
+                return Finding(None, None, "generator_error")
             if item is None:
-                return None
+                return Finding(None, None, "no_proposal")
             proposal = item.formulas
             if (
                 len(item.premise_quotes) != len(proposal.premises)
@@ -68,21 +72,54 @@ class Experiment:
                 )
                 or item.conclusion_quote not in unit
             ):
-                raise ValueError(
-                    "proposal quotations must be nonempty and occur in the unit"
+                return Finding(item, None, "quote_not_anchored")
+            try:
+                solver = solver_factory()
+                solver.prepare(proposal)
+            except ValueError:
+                return Finding(item, None, "invalid_formula")
+            except Exception:
+                return Finding(item, None, "solver_error")
+            try:
+                if not solver.has_conclusion_predicate(proposal):
+                    return Finding(item, None, "conclusion_predicate_absent")
+                augmented = (*proposal.premises, proposal.missing_rule)
+                answers = (
+                    (
+                        "premises_entail",
+                        solver.entails(proposal.premises, proposal.conclusion),
+                        False,
+                    ),
+                    (
+                        "augmented_entail",
+                        solver.entails(augmented, proposal.conclusion),
+                        True,
+                    ),
+                    ("augmented_consistent", solver.consistent(augmented), True),
+                    (
+                        "rule_entails",
+                        solver.entails((proposal.missing_rule,), proposal.conclusion),
+                        False,
+                    ),
                 )
-            solver = solver_factory()
-            solver.prepare(proposal)
-            async with self._model_slots:
-                stated = await self.document_check(document, item.rule_sentence)
-            if stated is not None and type(stated) is not bool:
-                raise ValueError("document check must return true, false, or unknown")
-            return Finding(
-                item, evaluate(proposal, solver.entails, solver.consistent, stated)
-            )
+            except Exception:
+                return Finding(item, None, "solver_error")
+            for reason, answer, expected in answers:
+                if answer is None:
+                    return Finding(item, None, "solver_unknown_" + reason)
+                if answer is not expected:
+                    return Finding(item, None, reason)
+            try:
+                async with self._model_slots:
+                    stated = await self.document_check(document, item.rule_sentence)
+            except Exception:
+                return Finding(item, None, "document_check_error")
+            if type(stated) is not bool:
+                return Finding(item, None, "document_check_unknown")
+            checks = Checks(False, True, True, False, stated)
+            return Finding(item, checks, "rule_stated" if stated else "kept")
 
-        results = await asyncio.gather(*(one(unit) for unit in units))
-        return [result for result in results if result is not None]
+        return list(await asyncio.gather(*(one(unit) for unit in units)))
 
 
 class FolSolver:
@@ -132,12 +169,14 @@ class FolSolver:
         )
         return self.handler.create_belief_set_from_string(text)
 
+    def has_conclusion_predicate(self, proposal: Proposal) -> bool:
+        premises = set(
+            self.metadata([*proposal.premises, proposal.missing_rule])["predicate_map"]
+        )
+        query = set(self.metadata([proposal.conclusion])["predicate_map"])
+        return bool(query and query.intersection(premises))
+
     def entails(self, axioms: Sequence[str], query: str) -> Optional[bool]:
-        # Same predicate gate as the production query route (#4151).
-        premises = set(self.metadata(list(axioms))["predicate_map"])
-        query_predicates = set(self.metadata([query])["predicate_map"])
-        if not query_predicates or not premises.intersection(query_predicates):
-            return None
         result, _ = self.handler.execute_fol_query(
             self._base(axioms), self._normalized_formula(query)
         )

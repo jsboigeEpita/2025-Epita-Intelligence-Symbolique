@@ -1,0 +1,102 @@
+"""Local doubles for the #3545 measurement adapter."""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel.missing_premise_measure import (
+    Document,
+    ModelAdapter,
+    ROOT,
+    measure,
+    safe_output_dir,
+)
+from scripts.panel.missing_premise_checks import Proposal
+from scripts.panel.missing_premise_experiment import GeneratedProposal
+
+
+@pytest.mark.asyncio
+async def test_joint_proposal_and_whole_document_questions():
+    seen = []
+    answers = [
+        {
+            "premises": [{"formula": "Flies(dana)", "quote": "flies"}],
+            "conclusion": {"formula": "Passed(dana)", "quote": "passed"},
+            "rule": {
+                "formula": "forall X: (Flies(X) => Passed(X))",
+                "sentence": "règle",
+            },
+        },
+        {"stated": False},
+    ]
+
+    async def create(**kwargs):
+        seen.append(kwargs)
+        content = json.dumps(answers.pop(0))
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=content))]
+        )
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    adapter = ModelAdapter(client, "test-model")
+    item = await adapter.generate("flies and passed")
+    assert item is not None
+    assert item.premise_quotes == ("flies",)
+    assert item.formulas.conclusion == "Passed(dana)"
+    assert (
+        await adapter.document_check("the entire document", item.rule_sentence) is False
+    )
+    assert len(seen) == 2
+    assert "forall X:" in seen[0]["messages"][0]["content"]
+    assert "the entire document" in seen[1]["messages"][1]["content"]
+
+
+@pytest.mark.asyncio
+async def test_measure_reports_counts_and_retains_private_finding():
+    class Adapter:
+        async def generate(self, unit):
+            return GeneratedProposal(
+                Proposal(("P(a)",), "P(b)", "P(c)"), (unit,), unit, "rule"
+            )
+
+        async def document_check(self, document, rule):
+            return False
+
+    class Solver:
+        def __init__(self):
+            self.index = 0
+
+        def prepare(self, proposal):
+            pass
+
+        def has_conclusion_predicate(self, proposal):
+            return True
+
+        def entails(self, axioms, query):
+            self.index += 1
+            return self.index == 2
+
+        def consistent(self, axioms):
+            return True
+
+    summary, findings = await measure(
+        [Document("whole passage", ("passage",))], Adapter(), Solver
+    )
+    assert summary["documents"] == summary["units"] == summary["proposals"] == 1
+    assert summary["kept"] == summary["documents_with_kept"] == 1
+    assert summary["reasons"]["premises_entail"] == 0
+    assert findings[0]["passage"] == "passage"
+    assert "passage" not in json.dumps(summary)
+
+
+def test_output_must_be_inside_ignored_results():
+    base = ROOT / "argumentation_analysis/evaluation/results"
+    assert safe_output_dir(base / "private-run") == (base / "private-run").resolve()
+    with pytest.raises(ValueError):
+        safe_output_dir(Path(ROOT / "not-ignored"))
+    with pytest.raises(ValueError):
+        safe_output_dir(base)
