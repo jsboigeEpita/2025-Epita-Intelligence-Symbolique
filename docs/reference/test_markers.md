@@ -95,7 +95,7 @@ def test_with_openai():
 ### JPype & JVM Behavior
 
 - Tests marked `@pytest.mark.jpype` or `@pytest.mark.jvm` require Java and Tweety JAR
-- With `--disable-jvm-session` flag (CI mode), these tests are mocked and ~25-40 are skipped
+- With `--disable-jvm-session`, `jpype` is a mock: unit tests marked `jpype` or `tweety` are skipped (#4187). The CI gate does not use this flag
 - Tests marked `@pytest.mark.real_jpype` run in subprocess workers for JVM isolation
 
 ### Real LLM vs. Mock
@@ -119,11 +119,11 @@ pytest tests/ -m "not slow"
 # Run E2E Playwright tests
 pytest tests/ -m "e2e and playwright"
 
-# Skip JVM tests (CI mode)
+# Skip JVM tests
 pytest tests/ --disable-jvm-session -m "not jpype and not jvm"
 ```
 
-### CI Environment
+### Without a JVM
 
 ```bash
 pytest tests/ --allow-dotenv --disable-jvm-session --ignore=tests/e2e --ignore=tests/performance -q
