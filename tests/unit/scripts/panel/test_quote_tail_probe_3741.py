@@ -14,6 +14,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     build_plan,
     compare_arms,
     fingerprint_unit,
+    hydrate_population,
     isolated_plan,
     isolated_scripted_arm,
     measure_justification,
@@ -194,6 +195,41 @@ def test_plan_reports_bounded_calls_and_refuses_identical_arms():
     for invalid in (0, -1, True, 1.5):
         with pytest.raises(SelectionError, match="positive integers"):
             build_plan(a, b, invalid, 4, 24)
+
+
+def test_hydrate_population_calls_document_wrappers(monkeypatch):
+    from argumentation_analysis.orchestration import invoke_callables as ic
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    monkeypatch.setattr(
+        probe,
+        "select_panel_inputs",
+        lambda states, watched: {"doc_A": {"u1": "private"}},
+    )
+    marker = object()
+    monkeypatch.setattr(probe.replay, "_hydrate", lambda state: marker)
+    calls = []
+
+    def statements(state, unit, text):
+        calls.append((state, unit, text))
+        return [{"text": "synthetic"}]
+
+    monkeypatch.setattr(ic, "_document_statements_for_unit", statements)
+    monkeypatch.setattr(
+        ic, "_document_frame_for_unit", lambda *args: {"frame": "synthetic"}
+    )
+    monkeypatch.setattr(ic, "_stated_author_for_unit", lambda *args: "speaker")
+    result = hydrate_population({"doc_A": {}}, {})
+    assert calls == [(marker, "u1", "private")]
+    assert result == [
+        {
+            "key": "doc_A/u1",
+            "text": "private",
+            "statements": [{"text": "synthetic"}],
+            "frame": {"frame": "synthetic"},
+            "author": "speaker",
+        }
+    ]
 
 
 def test_justification_measurement_matches_record_screen_without_text():

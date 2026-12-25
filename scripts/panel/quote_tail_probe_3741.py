@@ -366,6 +366,37 @@ def select_panel_inputs(
     return result
 
 
+def hydrate_population(
+    states: Dict[str, Dict[str, Any]], watched: Dict[str, str]
+) -> List[Dict[str, Any]]:
+    """Build paired private walk inputs using this checkout's production wrappers.
+
+    Returned text is private. Both arms receive these same inputs; this does
+    not prove that two revisions' own context wrappers produce equal inputs.
+    """
+    from argumentation_analysis.orchestration import invoke_callables as ic
+
+    selected = select_panel_inputs(states, watched)
+    population: List[Dict[str, Any]] = []
+    for label, units in selected.items():
+        if not units:
+            continue
+        state = replay._hydrate(states[label])
+        for unit_id, text in units.items():
+            population.append(
+                {
+                    "key": f"{label}/{unit_id}",
+                    "text": text,
+                    "statements": ic._document_statements_for_unit(
+                        state, unit_id, text
+                    ),
+                    "frame": ic._document_frame_for_unit(state, unit_id, text),
+                    "author": ic._stated_author_for_unit(state, unit_id),
+                }
+            )
+    return population
+
+
 def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
     """Measure a reply without returning either the quotation or the reply.
 
