@@ -2229,22 +2229,28 @@ class TestAbaPresenceChannel:
         )
 
     def test_contrary_relation_becomes_a_finding(self) -> None:
-        state = _formalism_specific_state({"contraries": {"claim_alpha": "claim_beta"}})
+        state = _formalism_specific_state(
+            {"derived_contraries": {"claim_alpha": "claim_beta"}}
+        )
         (finding,) = build_act3_evidence(state).structured_findings
         assert finding.capability == "aba_reasoning"
-        assert "contrariété" in finding.statement
+        assert "contraires écrits par l'analyse" in finding.statement
         assert "claim_alpha" in finding.statement
         assert "claim_beta" in finding.statement
 
     def test_finding_is_not_a_count(self) -> None:
         """Anti-pendule #1667: "1 résultat ABA" = the witness moved, no decider."""
-        state = _formalism_specific_state({"contraries": {"claim_alpha": "claim_beta"}})
+        state = _formalism_specific_state(
+            {"derived_contraries": {"claim_alpha": "claim_beta"}}
+        )
         (finding,) = build_act3_evidence(state).structured_findings
-        assert "contrariété" in finding.statement  # the relation, not a tally
+        assert (
+            "contraires écrits par l'analyse" in finding.statement
+        )  # the relation, not a tally
         assert finding.statement.strip() not in {"1", "disponible", "1 résultat"}
 
     def test_label_is_reader_facing(self) -> None:
-        state = _formalism_specific_state({"contraries": {"a": "b"}})
+        state = _formalism_specific_state({"derived_contraries": {"a": "b"}})
         (finding,) = build_act3_evidence(state).structured_findings
         assert "_" not in finding.label
         assert finding.label != finding.capability
@@ -2257,14 +2263,14 @@ class TestAbaPresenceChannel:
     def test_malformed_or_empty_produce_nothing(self, contraries) -> None:
         assert (
             build_act3_evidence(
-                _formalism_specific_state({"contraries": contraries})
+                _formalism_specific_state({"derived_contraries": contraries})
             ).structured_findings
             == []
         )
 
     def test_long_atoms_are_truncated(self) -> None:
         long_atom = "z" * (_FORMALISM_NODE_CAP + 200)
-        state = _formalism_specific_state({"contraries": {long_atom: "court"}})
+        state = _formalism_specific_state({"derived_contraries": {long_atom: "court"}})
         (finding,) = build_act3_evidence(state).structured_findings
         assert long_atom not in finding.statement
         assert "[…]" in finding.statement
@@ -2274,7 +2280,7 @@ class TestAbaPresenceChannel:
             f"claim_{i}": f"claim_{i}_c" for i in range(_ABA_CONTRARY_PAIR_CAP + 5)
         }
         (finding,) = build_act3_evidence(
-            _formalism_specific_state({"contraries": contraries})
+            _formalism_specific_state({"derived_contraries": contraries})
         ).structured_findings
         assert finding.statement.count(" a pour contraire ") == _ABA_CONTRARY_PAIR_CAP
         assert "extrait partiel" in finding.statement
@@ -2283,7 +2289,9 @@ class TestAbaPresenceChannel:
         """DoD: an axis present and non-trivial MUST reach the Acte III prompt."""
         prompt = build_act3_prompt(
             build_act3_evidence(
-                _formalism_specific_state({"contraries": {"claim_alpha": "claim_beta"}})
+                _formalism_specific_state(
+                    {"derived_contraries": {"claim_alpha": "claim_beta"}}
+                )
             )
         )
         assert "ABA" in prompt or "hypothèses et contraires" in prompt
@@ -2465,7 +2473,7 @@ class TestFormalismSidecarNonVacuityAndSubstitution:
 
         state = _formalism_specific_state(
             {
-                "contraries": {"claim_alpha": "claim_beta"},
+                "derived_contraries": {"claim_alpha": "claim_beta"},
                 "set_attacks": [
                     {"attackers": ["claim_a", "claim_b"], "target": "claim_c"}
                 ],

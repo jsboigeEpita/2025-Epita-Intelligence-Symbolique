@@ -2333,24 +2333,13 @@ def _iter_native_extension(state: Any, key: str) -> List[Any]:
 
 
 def _aba_finding(state: Any) -> Optional[StructuredArgFinding]:
-    """Project the ASSUMPTION↔CONTRARY relation — what ABA alone says (#1667).
+    """Project only contraries reached by the frame's rule closure (#4183).
 
-    ABA's distinctive data is the ``contraries`` mapping (assumption → its
-    contrary), which lives on ``formalism_specific.contraries`` (#1648 Wave-2
-    sidecar, writer ``_write_aba_to_state``). The relation an assumption holds
-    *and* its contrary names what each side would have to give up — no other
-    axis in the pipeline carries it (Dung is attack-only; ASPIC+ is rule-scope).
-
-    The statement NAMES the contrary relation (truncated atoms — the sidecar is
-    the surface #1702 scrubbed, so its atoms are corpus-derived via ``_pl_atom``
-    and stay truncated here, same privacy bar as ``_aspic_finding``'s contested
-    members). Not a count: ``3 résultats ABA`` would reproduce ``appendix.py``'s
-    ``"disponible"`` one hop further — the witness moved, no decider created
-    (anti-pendule #1667). Returns ``None`` when no contrary pair is populated
-    (fail-loud #1019: an empty mapping is an honest absence, never fabricated).
+    The older ``contraries`` sidecar is an inventory, not evidence that a
+    contrary was derived. Older states without the new field yield no finding.
     """
     pairs: List[str] = []
-    for contraries in _iter_formalism_specific(state, "contraries"):
+    for contraries in _iter_formalism_specific(state, "derived_contraries"):
         if not isinstance(contraries, dict):
             continue
         for assumption, contrary in contraries.items():
@@ -2374,7 +2363,7 @@ def _aba_finding(state: Any) -> Optional[StructuredArgFinding]:
         capability="aba_reasoning",
         label=_axis_label("aba_reasoning"),
         statement=(
-            "le cadre ABA pose des relations de contrariété entre hypothèses : "
+            "le cadre ABA dérive des contraires écrits par l'analyse, et non par le texte, pour ces hypothèses : "
             + " ; ".join(pairs)
             + tail
         ),
