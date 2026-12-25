@@ -5,11 +5,10 @@ failed: the native SAT solvers answered "satisfiable" for a contradiction, and
 the clingo test got an answer set from a JVM that did not exist.
 """
 
-import subprocess
 import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from tests.nested_pytest import run_bounded
+
 ARGUMENTATION = "tests/unit/argumentation_analysis"
 TARGETS = (
     f"{ARGUMENTATION}/agents/core/logic/test_native_sat_decides_1798.py"
@@ -19,15 +18,10 @@ TARGETS = (
 )
 
 
-def test_jvm_marked_unit_tests_skip_when_the_jvm_is_disabled():
-    run = subprocess.run(
+def test_jvm_marked_unit_tests_skip_when_the_jvm_is_disabled() -> None:
+    run = run_bounded(  # type: ignore[no-untyped-call]
         [sys.executable, "-X", "utf8", "-m", "pytest", *TARGETS]
-        + ["--disable-jvm-session", "-q", "-p", "no:cacheprovider"],
-        cwd=ROOT,
-        capture_output=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=600,
+        + ["--disable-jvm-session", "-q", "-p", "no:cacheprovider"]
     )
 
     summary = run.stdout.strip().splitlines()[-1]

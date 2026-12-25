@@ -4,7 +4,7 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _jvm_marked_tests_need_a_real_jvm(request):
+def _jvm_marked_tests_need_a_real_jvm(request: pytest.FixtureRequest) -> None:
     """Skip a ``jpype``/``tweety`` test when the JVM session is disabled (#4187).
 
     ``--disable-jvm-session`` replaces ``jpype`` with a ``MagicMock``. Every Java
