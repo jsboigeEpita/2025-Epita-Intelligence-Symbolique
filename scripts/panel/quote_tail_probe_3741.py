@@ -272,6 +272,24 @@ def isolated_scripted_arm(
         raise SelectionError("isolated scripted arm failed") from exc
 
 
+def isolated_plan(
+    tree_a: Path,
+    tree_b: Path,
+    population: List[Dict[str, Any]],
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Dict[str, int]:
+    """Compare scripted user prompts from two separately loaded package trees.
+
+    This is not a paid runner. The caller supplies both already-materialized
+    trees and the same hydrated population; full requests are not captured.
+    """
+    first = isolated_scripted_arm(tree_a, population)
+    second = isolated_scripted_arm(tree_b, population)
+    return build_plan(first, second, draws, max_calls_per_walk, max_calls)
+
+
 async def scripted_plan(
     arm_a: Any,
     arm_b: Any,

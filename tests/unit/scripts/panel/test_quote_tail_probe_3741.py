@@ -14,6 +14,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     build_plan,
     compare_arms,
     fingerprint_unit,
+    isolated_plan,
     isolated_scripted_arm,
     measure_justification,
     require_recorded_units,
@@ -120,6 +121,21 @@ def test_isolated_scripted_arm_runs_checkout_without_exposing_text(tmp_path):
     assert "synthetic private" not in repr(result)
     with pytest.raises(SelectionError, match="no package"):
         isolated_scripted_arm(tmp_path, population)
+
+
+def test_isolated_plan_rejects_identical_checkout(monkeypatch):
+    calls = []
+
+    def run(tree, population):
+        calls.append(tree)
+        return [{"key": "unit1", "inputs_sha": "same", "prompt_sha": "same"}]
+
+    monkeypatch.setattr(
+        "scripts.panel.quote_tail_probe_3741.isolated_scripted_arm", run
+    )
+    with pytest.raises(SelectionError, match="same asks"):
+        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [], 3, 4, 24)
+    assert len(calls) == 2
 
 
 async def test_scripted_plan_checks_actual_walk_and_refuses_identical_arms():
