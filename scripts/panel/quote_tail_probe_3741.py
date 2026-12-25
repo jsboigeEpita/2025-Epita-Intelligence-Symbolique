@@ -169,21 +169,15 @@ def build_plan(
     }
 
 
-async def scripted_plan(
-    arm_a: Any,
-    arm_b: Any,
-    population: List[Dict[str, Any]],
-    draws: int,
-    max_calls_per_walk: int,
-    max_calls: int,
-) -> Dict[str, int]:
-    """Compare real walk prompts under scripted replies, with no model calls.
+async def scripted_arm(
+    cls: Any, population: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """Fingerprint one arm's real walk with scripted replies, without model calls.
 
-    This is an in-process building block, not revision isolation or a complete
-    request capture: the replay records user-message text, not settings, tools,
-    or other roles. A caller must isolate revision imports before using it.
+    This captures user-message text only, not settings, tools or other roles.
+    A caller must isolate revision imports before invoking this for each arm.
     """
-    records: List[List[Dict[str, Any]]] = [[], []]
+    records: List[Dict[str, Any]] = []
     for unit in population:
         try:
             key = unit["key"]
@@ -193,27 +187,38 @@ async def scripted_plan(
             text = inputs["text"]
             if not isinstance(text, str) or not text:
                 raise SelectionError("invalid unit text")
-            for index, cls in enumerate((arm_a, arm_b)):
-                requests: List[Dict[str, Any]] = []
-                for path, options in replay.paths_for(text).items():
-                    with replay._quiet_plugin():
-                        prompts, error = await replay.walk(
-                            cls,
-                            text,
-                            inputs["statements"],
-                            inputs["frame"],
-                            inputs["author"],
-                            **options,
-                        )
-                    if error or not prompts:
-                        raise SelectionError(
-                            "scripted walk failed or captured no prompts"
-                        )
-                    requests.append({"path": path, "user_prompts": prompts})
-                records[index].append(fingerprint_unit(key, inputs, requests))
+            requests: List[Dict[str, Any]] = []
+            for path, options in replay.paths_for(text).items():
+                with replay._quiet_plugin():
+                    prompts, error = await replay.walk(
+                        cls,
+                        text,
+                        inputs["statements"],
+                        inputs["frame"],
+                        inputs["author"],
+                        **options,
+                    )
+                if error or not prompts:
+                    raise SelectionError("scripted walk failed or captured no prompts")
+                requests.append({"path": path, "user_prompts": prompts})
+            records.append(fingerprint_unit(key, inputs, requests))
         except (KeyError, TypeError) as exc:
             raise SelectionError("malformed scripted population") from exc
-    return build_plan(records[0], records[1], draws, max_calls_per_walk, max_calls)
+    return records
+
+
+async def scripted_plan(
+    arm_a: Any,
+    arm_b: Any,
+    population: List[Dict[str, Any]],
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Dict[str, int]:
+    """In-process comparison only; revision isolation is not provided here."""
+    first = await scripted_arm(arm_a, population)
+    second = await scripted_arm(arm_b, population)
+    return build_plan(first, second, draws, max_calls_per_walk, max_calls)
 
 
 def select_units(
