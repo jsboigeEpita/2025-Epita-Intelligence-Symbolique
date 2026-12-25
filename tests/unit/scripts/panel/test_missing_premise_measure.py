@@ -59,6 +59,37 @@ async def test_joint_proposal_and_whole_document_questions():
 
 
 @pytest.mark.asyncio
+async def test_a_proposal_wrapped_under_its_key_is_read():
+    # The prompt names the key ``proposal`` for the empty answer, so a model
+    # may answer with the object under that key.
+    wrapped = {
+        "proposal": {
+            "premises": [{"formula": "Flies(dana)", "quote": "flies"}],
+            "conclusion": {"formula": "Passed(dana)", "quote": "passed"},
+            "rule": {
+                "formula": "forall X: (Flies(X) => Passed(X))",
+                "sentence": "règle",
+            },
+        }
+    }
+
+    async def create(**kwargs):
+        return SimpleNamespace(
+            choices=[
+                SimpleNamespace(message=SimpleNamespace(content=json.dumps(wrapped)))
+            ]
+        )
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+    )
+    item = await ModelAdapter(client, "test-model").generate("flies and passed")
+    assert item is not None
+    assert item.formulas.conclusion == "Passed(dana)"
+    assert item.premise_quotes == ("flies",)
+
+
+@pytest.mark.asyncio
 async def test_measure_reports_counts_and_retains_private_finding():
     class Adapter:
         served = {"served-name"}

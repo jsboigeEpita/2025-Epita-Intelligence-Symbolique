@@ -127,8 +127,15 @@ class ModelAdapter:
             "One formula per field. The rule sentence must be in French. Do not invent stated premises.",
             unit,
         )
-        if "proposal" in data and data["proposal"] is None:
-            return None
+        # The prompt names the key ``proposal`` for the empty answer, and the
+        # model may also wrap a filled object under it.
+        if "proposal" in data:
+            wrapped = data["proposal"]
+            if wrapped is None:
+                return None
+            if not isinstance(wrapped, dict):
+                raise ValueError("proposal is not an object")
+            data = wrapped
         premises = data["premises"]
         conclusion = data["conclusion"]
         rule = data["rule"]
