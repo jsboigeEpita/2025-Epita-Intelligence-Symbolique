@@ -97,6 +97,10 @@ async def _fake_nl_translation(client: Any, **kwargs: Any) -> Any:
 def _wire_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
     import argumentation_analysis.services.nl_to_logic as nl2l
 
+    # The NL translator checks its own route before reaching the fake door.
+    # Without a key it uses its heuristic and replaces coverage with the
+    # four-unit fallback, rather than exercising the pass-2 budget.
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-dummy-not-a-key")
     monkeypatch.setattr(ic, "_get_openai_client", lambda: (object(), "loopback-model"))
     monkeypatch.setattr(ic, "_guarded_chat_completion", _fake_llm_call)
     monkeypatch.setattr(nl2l, "cached_raw_chat_completion", _fake_nl_translation)
@@ -128,7 +132,7 @@ _LENSES = [
 
 
 async def _draw(
-    lens: str, text: str, flat: bool = False
+    lens: str, text: str, flat: bool = False, no_key: bool = False
 ) -> Tuple[List[str], Dict[str, Any]]:
     """Run one lens on ``text``; return its Pass-2 prompts and coverage
     record. ``flat`` pins the budget back to today's ten (main's draw).
@@ -142,6 +146,9 @@ async def _draw(
     patches = pytest.MonkeyPatch()
     try:
         _wire_loopback(patches)
+        if no_key:
+            for key in ("OPENAI_API_KEY", "OPENROUTER_API_KEY", "ANTHROPIC_API_KEY"):
+                patches.delenv(key, raising=False)
         if flat:
             patches.setattr(ic, "logic_unit_budget", lambda length: _FLAT_TEN)
         state = _state(text)
@@ -183,6 +190,18 @@ class TestTheBudgetSaysHowMany:
     def test_the_ceiling_is_declared_and_never_exceeded(self) -> None:
         assert LOGIC_UNIT_CEILING == 45
         assert logic_unit_budget(10_000_000) == LOGIC_UNIT_CEILING
+
+
+class TestTheFallbackIsRecorded:
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    async def test_no_route_names_the_heuristic_and_its_four_units(
+        self, lens: str, _marker: str, _key: str
+    ) -> None:
+        _, record = await _draw(lens, _LONG_TEXT, no_key=True)
+
+        assert record["k"] == 4
+        assert record["N"] == _UNITS
+        assert record["fallback_nl_method"] == "heuristic"
 
 
 class TestALongDocumentDrawsKL:
