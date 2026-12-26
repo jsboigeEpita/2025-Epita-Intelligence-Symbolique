@@ -360,7 +360,17 @@ def _provenance_counts(state: Mapping[str, Any]) -> Dict[str, Any]:
     def _g(key: str, default: Any = None) -> Any:
         return state.get(key, default)
 
-    counts["arguments_extraits"] = _safe_len(_g("identified_arguments", {}))
+    from argumentation_analysis.core.passage_groups import passage_groups
+    from .lens_convergence import unit_passages
+
+    arguments = _g("identified_arguments", {})
+    units = [str(key) for key in arguments] if isinstance(arguments, Mapping) else []
+    distinct = _g("distinct_passages")
+    counts["arguments_extraits"] = (
+        distinct
+        if isinstance(distinct, int) and distinct >= 0
+        else len(passage_groups(units, unit_passages(state)))
+    )
     counts["sophismes_localises"] = _safe_len(_g("identified_fallacies", {}))
     counts["contre_arguments"] = _safe_len(_g("counter_arguments", []))
     counts["scores_qualite"] = _safe_len(_g("argument_quality_scores", {}))

@@ -75,6 +75,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
+from .quality_ranking_base import BASE_EXAMPLE, LEGACY_BASE_LABEL, PASSAGE_BASE_LABEL
 from .dung_reader import (  # #1908: one shared meaning for act2 and act3
     ACCEPTED_MEANS,
     CREDULOUS_MEANS,
@@ -94,7 +95,9 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     load_credit_ledger,
     resolve_convergences,
     split_coverage_findings,
+    unit_passages,
 )
+from argumentation_analysis.core.passage_groups import passage_groups
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
     carrying_fallacies_block,
@@ -622,6 +625,7 @@ class Act2Evidence:
     governance_divergent_texts: List[Tuple[str, str]] = field(default_factory=list)
     debate_exchanges: List[DebateExchange] = field(default_factory=list)
     args_total: int = 0
+    passage_groups: Optional[List[List[str]]] = None
     # #3296 — the per-act label table's referent source: every identified
     # unit's capped text, keyed by opaque id. The legend binds each Greek
     # letter to its referent (the #2896/#2965 precedent, generalised to the
@@ -637,7 +641,6 @@ class Act2Evidence:
     # le prompt le dit alors au lieu de laisser lire « tient ».
     fallacy_sample_recorded: bool = False
     fallacy_sample_size: int = 0
-    quality_sample_size: int = 0
     # Note (a) (#1153): fallacies whose target_argument_id could not be
     # resolved to an identified argument. These cannot join a movement beat,
     # but they ARE counted (here) rather than silently dropped (#1019) — the
@@ -975,7 +978,10 @@ def _tie_companions(ids: List[str]) -> str:
 
 
 def quality_ranking_line(
-    quality: Any, units_total: int, governance_winner: Optional[str] = None
+    quality: Any,
+    units_total: int,
+    governance_winner: Optional[str] = None,
+    groups: Optional[List[List[str]]] = None,
 ) -> str:
     """The measured quality ranking, computed here so the writer copies it (#3159).
 
@@ -1160,8 +1166,17 @@ def quality_ranking_line(
         ", ".join(_scaled(arg_id, score, n, p, b) for arg_id, score, n, p, b in shown)
         + overflow
     )
+    scored_ids = {entry[0] for entry in scored}
+    group_ids = {unit for group in (groups or []) for unit in group}
+    evaluated_count = (
+        sum(bool(set(group) & scored_ids) for group in groups)
+        + len(scored_ids - group_ids)
+        if groups is not None
+        else len(scored)
+    )
+    evaluated_label = PASSAGE_BASE_LABEL if groups is not None else LEGACY_BASE_LABEL
     line = (
-        f"Classement qualité (base : {len(scored)} unités évaluées sur "
+        f"Classement qualité (base : {evaluated_count} {evaluated_label} sur "
         f"{units_total} ; chaque score est une somme de vertus, donnée sur "
         "le nombre de vertus évaluées de son unité ; le rang se lit sur la "
         "part du plafond atteinte, plus haut = meilleur"
@@ -1598,6 +1613,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     # which units it saw, so no unit can be called holding.
     fallacy_sample = _sampled_unit_ids(state, "fallacy_per_argument")
     quality_sample = _sampled_unit_ids(state, "quality")
+    grouped_passages = passage_groups((str(key) for key in args), unit_passages(state))
     # #3558 — le verdict par unité de la passe par argument : ce qu'elle a
     # gardé sur chaque unité examinée (0 = examinée, aucun procédé retenu).
     per_argument_outcomes = _per_argument_outcomes(state)
@@ -1785,7 +1801,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         if governance_verdict is not None and governance_verdict.winner in args
         else None
     )
-    quality_ranking = quality_ranking_line(quality, len(args), vote_winner_for_ranking)
+    quality_ranking = quality_ranking_line(
+        quality, len(grouped_passages), vote_winner_for_ranking, grouped_passages
+    )
 
     return Act2Evidence(
         movements=ordered,
@@ -1795,15 +1813,19 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         lens_coverage=lens_coverage,
         quality_axis_available=quality_axis_available,
         quality_ranking=quality_ranking,
-        args_total=len(args),
+        args_total=len(grouped_passages),
+        passage_groups=grouped_passages,
         unit_texts={
             str(arg_id): truncate_at_boundary(str(text), LEGEND_REFERENT_CAP)
             for arg_id, text in args.items()
         },
         fallacies_total=fallacies_total,
         fallacy_sample_recorded=fallacy_sample is not None,
-        fallacy_sample_size=len(fallacy_sample) if fallacy_sample is not None else 0,
-        quality_sample_size=len(quality_sample) if quality_sample is not None else 0,
+        fallacy_sample_size=(
+            sum(bool(set(group) & fallacy_sample) for group in grouped_passages)
+            if fallacy_sample is not None
+            else 0
+        ),
         unattributed_fallacies=unattributed_fallacies,
         reported_fallacies=reported_fallacies,
         other_voice_fallacies=other_voice_fallacies,
@@ -2394,10 +2416,7 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
     if not evidence.quality_axis_available:
         return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
     if a.quality_examined is False:
-        scored = accord(
-            evidence.quality_sample_size, "unité évaluée", "unités évaluées"
-        )
-        return f"non scorée ici (unité hors des {scored} dans cette analyse)."
+        return "non scorée ici (unité hors de l'échantillon évalué)."
     if a.quality_examined is None:
         return (
             "non concluable ici (l'ensemble des unités évaluées n'a pas été "
@@ -2471,9 +2490,14 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             # choix ÉNONCÉ, pas un silence. La ligne n'existe que si au
             # moins un soutien porte le verdict enregistré — sur un état
             # d'avant #3558 le rendu reste byte-identique.
-            verdict_n = sum(1 for a in mvt.arguments if a.per_argument_retained == 0)
+            movement_ids = {a.arg_id for a in mvt.arguments}
+            verdict_ids = {
+                a.arg_id for a in mvt.arguments if a.per_argument_retained == 0
+            }
+            groups = evidence.passage_groups or [[unit] for unit in movement_ids]
+            verdict_n = sum(bool(set(group) & verdict_ids) for group in groups)
             if verdict_n:
-                total_n = len(mvt.arguments)
+                total_n = sum(bool(set(group) & movement_ids) for group in groups)
                 count_line = (
                     f"  {accord(total_n, 'argument', 'arguments')} : "
                     f"{verdict_n} au verdict enregistré "
@@ -3032,15 +3056,17 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # « non examinés » sans savoir s'il tient à un échantillon ou à un défaut
     # d'enregistrement, et le writer doit savoir laquelle des deux raconter.
     coverage_note = ""
+    if evidence.passage_groups is not None and evidence.fallacy_sample_recorded:
+        unexamined_total = evidence.args_total - evidence.fallacy_sample_size
     if unexamined_total:
         if evidence.fallacy_sample_recorded:
             seen = accord(
-                evidence.fallacy_sample_size, "unité examinée", "unités examinées"
+                evidence.fallacy_sample_size, "passage examiné", "passages examinés"
             )
             coverage_note = (
-                f"COUVERTURE — {accord(unexamined_total, 'unité', 'unités')} "
-                f"n'ont PAS été soumises à la détection de sophismes dans cette analyse "
-                f"({seen} sur {accord(evidence.args_total, 'extraite', 'extraites')}) : "
+                f"COUVERTURE — {accord(unexamined_total, 'passage', 'passages')} "
+                f"sans examen de détection de sophismes dans cette analyse "
+                f"({seen} sur {accord(evidence.args_total, 'passage extrait', 'passages extraits')}) : "
                 "leur absence de sophisme est une absence d'examen, jamais une "
                 "tenue démontrée. Nomme ce fait, ne le présente pas comme un "
                 "résultat d'analyse.\n\n"
@@ -3373,7 +3399,7 @@ def build_act2_retry_prompt(
             "mêmes données, même longueur. Pour chaque superlatif, choisis : "
             "soit il porte sur la population réellement évaluée et la nomme "
             "(« de l'ensemble évalué »), soit il cite la base du classement "
-            "(« N unités évaluées sur M »), soit il porte sur un argument du "
+            f"(« {BASE_EXAMPLE} »), soit il porte sur un argument du "
             "classement avec son rang. Sinon, ne l'écris pas : dis la même "
             "chose sans superlatif. Ne commente pas cette consigne et ne cite "
             "pas les phrases repérées : rends le récit complet, prêt à lire.\n"

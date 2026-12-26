@@ -161,7 +161,7 @@ class TestAct2QualityRanking:
             argument_quality_scores=_doc_a_quality(),
         )
         prompt = build_act2_prompt(build_act2_evidence(state))
-        assert "Classement qualité (base : 8 unités évaluées sur 90 ;" in prompt
+        assert "Classement qualité (base : 8 passages évalués sur 90 ;" in prompt
         # the leader's score rides the ranking line, keyed by a letter — on
         # its own ceiling since #3394, never bare
         rank_line = next(ln for ln in prompt.splitlines() if "Classement qualité" in ln)
