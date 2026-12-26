@@ -120,6 +120,8 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     sourced_rejection_attacks,
 )
 from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
+from argumentation_analysis.core.passage_groups import passage_groups
+
 from .lens_convergence import (  # #4115 — a passage in the document's own words
     in_guillemets,
     reads_clean,
@@ -1307,7 +1309,9 @@ def _collect_weak_points(
 
 
 def _collect_quality_strengths(
-    quality: Dict[str, Any], units_total: int
+    quality: Dict[str, Any],
+    units_total: int,
+    groups: Optional[List[List[str]]] = None,
 ) -> List[QualityStrength]:
     """Surface the virtues where the discourse genuinely holds (honest strengths).
 
@@ -1332,9 +1336,11 @@ def _collect_quality_strengths(
     """
     _STRENGTH_MIN_SCORE = 1.0
     best: Dict[str, float] = {}
-    at_top: Dict[str, int] = {}
-    evaluated: Dict[str, int] = {}
+    at_top: Dict[str, set] = {}
+    evaluated: Dict[str, set] = {}
+    group_for = {unit: i for i, group in enumerate(groups or []) for unit in group}
     for _arg, qs in quality.items():
+        group_id = group_for.get(str(_arg), str(_arg))
         if not isinstance(qs, dict):
             continue
         # Canonical writer key is ``scores`` (shared_state.add_quality_score,
@@ -1349,16 +1355,16 @@ def _collect_quality_strengths(
             vname_s = str(vname)
             if not isinstance(vval, (int, float)):
                 continue
-            evaluated[vname_s] = evaluated.get(vname_s, 0) + 1
+            evaluated.setdefault(vname_s, set()).add(group_id)
             if float(vval) >= _STRENGTH_MIN_SCORE:
                 best[vname_s] = max(best.get(vname_s, 0.0), float(vval))
-                at_top[vname_s] = at_top.get(vname_s, 0) + 1
+                at_top.setdefault(vname_s, set()).add(group_id)
     return [
         QualityStrength(
             virtue=k,
             score=v,
-            args_at_top=at_top[k],
-            args_evaluated=evaluated[k],
+            args_at_top=len(at_top[k]),
+            args_evaluated=len(evaluated[k]),
             units_total=units_total,
         )
         for k, v in sorted(best.items(), key=lambda kv: kv[1], reverse=True)
@@ -3722,7 +3728,10 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
             )
         )
 
-    quality_strengths = _collect_quality_strengths(quality, args_total)
+    quality_groups = passage_groups((str(key) for key in args), unit_passages(state))
+    quality_strengths = _collect_quality_strengths(
+        quality, len(quality_groups), quality_groups
+    )
 
     # #1620 — ``narrative_synthesis_available`` was read here and dropped. It is
     # gone by subtraction, not relocated: measured on three real artifacts, the

@@ -262,8 +262,8 @@ class TestPromptStatesTheCoverageFact:
         prompt = build_act2_prompt(
             build_act2_evidence(_state(coverage=_coverage(["arg_1", "arg_2"])))
         )
-        assert "4 unités n'ont PAS été soumises à la détection de sophismes" in prompt
-        assert "2 unités examinées" in prompt
+        assert "4 passages sans examen de détection de sophismes" in prompt
+        assert "2 passages examinés" in prompt
 
     def test_unexamined_movement_is_never_presented_as_holding(self) -> None:
         prompt = build_act2_prompt(

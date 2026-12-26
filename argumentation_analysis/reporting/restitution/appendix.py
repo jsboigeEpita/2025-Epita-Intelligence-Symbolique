@@ -379,7 +379,12 @@ def _provenance_counts(state: Mapping[str, Any]) -> Dict[str, Any]:
     def _g(key: str, default: Any = None) -> Any:
         return state.get(key, default)
 
-    counts["arguments_extraits"] = _safe_len(_g("identified_arguments", {}))
+    from argumentation_analysis.core.passage_groups import passage_groups
+    from .lens_convergence import unit_passages
+
+    arguments = _g("identified_arguments", {})
+    units = [str(key) for key in arguments] if isinstance(arguments, Mapping) else []
+    counts["arguments_extraits"] = len(passage_groups(units, unit_passages(state)))
     counts["sophismes_localises"] = _safe_len(_g("identified_fallacies", {}))
     counts["contre_arguments"] = _safe_len(_g("counter_arguments", []))
     counts["scores_qualite"] = _safe_len(_g("argument_quality_scores", {}))
@@ -624,13 +629,13 @@ def _dung_machinery_section(
         total = fw.get("population_total")
         if isinstance(total, int) and total > len(fw_args):
             lines.append(
-                f"- graphe : {len(fw_args)} arguments retenus sur {total} "
+                f"- graphe : {len(fw_args)} nœuds retenus sur {total} "
                 f"unités identifiées (plafond de budget), {len(fw_attacks)} "
                 "relations d'attaque"
             )
         else:
             lines.append(
-                f"- graphe : {len(fw_args)} arguments, {len(fw_attacks)} relations "
+                f"- graphe : {len(fw_args)} nœuds, {len(fw_attacks)} relations "
                 "d'attaque"
             )
         # #3014 follow-up: a caller name the label→id join could not resolve
