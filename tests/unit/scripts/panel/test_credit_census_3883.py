@@ -78,6 +78,7 @@ STATE_FIELDS: Dict[str, Followed] = {
     "identified_arguments": "the units every lens reads",
     "argument_provenance": "who speaks each unit",
     "analysis_coverage": "how many units each phase examined",
+    "scene_cues": "the reactions of the room the transcript records, no formal output",
     "raw_text": "the document",
     "source_metadata": "context of the document",
     "stakes_and_stakeholders": "context of the document",
