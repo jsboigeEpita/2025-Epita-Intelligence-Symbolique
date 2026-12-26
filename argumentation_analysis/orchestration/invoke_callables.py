@@ -82,6 +82,7 @@ from argumentation_analysis.core.llm_service import (
 # #3096 — the ONE per-provider wire-compat decision (JSON mode + sampling
 # params). Not in llm_service: the route naming belongs to #3095/#3096
 # item 6 (another lane's file).
+from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.core.endpoint_compat import (
     resolved_json_response_format,
     sampling_kwargs,
@@ -387,7 +388,9 @@ def _make_agentic_llm_callable() -> Tuple[Optional[Callable[[str], str]], str, s
             "degrading to lexical detectors (traced in the phase state)."
         )
         return None, "no_sdk", ""
-    client = OpenAI(api_key=api_key, base_url=base_url, timeout=120.0, max_retries=1)
+    client = OpenAI(
+        api_key=api_key, base_url=base_url, timeout=scaled(120.0), max_retries=1
+    )
 
     def _call(prompt: str) -> str:
         # #2324 : ce callable doit passer par le seam BO-3 (#1473) comme
@@ -929,7 +932,7 @@ async def _guarded_chat_completion(
     if _LLM_CALL_TIMEOUT_S > 0:
         return await asyncio.wait_for(
             cached_raw_chat_completion(client, cache_refresh=cache_refresh, **kwargs),
-            timeout=_LLM_CALL_TIMEOUT_S,
+            timeout=scaled(_LLM_CALL_TIMEOUT_S),
         )
     return await cached_raw_chat_completion(
         client, cache_refresh=cache_refresh, **kwargs
@@ -5392,10 +5395,10 @@ _NEURAL_ONE_SHOT_ROUND_S = 100.0
 def _neural_reading_limit_s(text_length: int, regime: str) -> float:
     """How long the self-hosted tier may read one document."""
     if regime == "funnel":
-        return _NEURAL_FUNNEL_LIMIT_S
+        return scaled(_NEURAL_FUNNEL_LIMIT_S)
     chunks = len(chunked_reading_offsets(text_length, WHOLE_TEXT_CALL_CAPACITY))
     rounds = math.ceil(chunks / K_CALL_CONCURRENCY)
-    return max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S)
+    return scaled(max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S))
 
 
 async def _invoke_camembert_fallacy(
@@ -9997,13 +10000,14 @@ async def _invoke_hierarchical_fallacy(
         try:
             result_json = await asyncio.wait_for(
                 plugin.run_guided_analysis(argument_text=_effective_text),
-                timeout=300.0,
+                timeout=scaled(300.0),
             )
             result = json.loads(result_json)
         except asyncio.TimeoutError:
             logger.warning(
-                "Wide-net fallacy descent timed out (>300s) on input of %d chars "
+                "Wide-net fallacy descent timed out (>%.0fs) on input of %d chars "
                 "— falling back to per-argument enrichment only (#1087)",
+                scaled(300.0),
                 len(_effective_text),
             )
             result = {
@@ -11029,7 +11033,7 @@ async def _walk_single_fallacy_unit(
                 # #3747 — the unit's stated author, as one reading.
                 stated_author=stated_author,
             ),
-            timeout=120.0,
+            timeout=scaled(120.0),
         )
         result: Dict[str, Any] = json.loads(result_json)
         result["source_arg_id"] = arg_id
@@ -11058,7 +11062,7 @@ async def _walk_single_fallacy_unit(
                         # #3747 — the same reading, on the fallback.
                         stated_author=stated_author,
                     ),
-                    timeout=45.0,
+                    timeout=scaled(45.0),
                 )
                 oneshot: Dict[str, Any] = json.loads(oneshot_json)
                 oneshot["source_arg_id"] = arg_id
@@ -18291,7 +18295,7 @@ async def _invoke_act1_framing(
             )
             try:
                 checked = await asyncio.wait_for(
-                    check_document(state, check_llm), timeout=180.0
+                    check_document(state, check_llm), timeout=scaled(180.0)
                 )
             except asyncio.TimeoutError:
                 checked = {"status": "timeout"}

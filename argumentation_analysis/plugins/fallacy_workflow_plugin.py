@@ -75,6 +75,7 @@ from argumentation_analysis.core.reading_window import (
     select_reading_head,
     selected_text,
 )
+from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.plugins.widenet_occurrences import (
     WIDENET_OCCURRENCES_OFF,
     WIDENET_OCCURRENCES_PER_QUOTE,
@@ -1812,7 +1813,7 @@ class FallacyWorkflowPlugin:
                     settings,
                     "wide-net phase 1",
                 ),
-                timeout=self.WIDENET_PHASE1_TIMEOUT,
+                timeout=scaled(self.WIDENET_PHASE1_TIMEOUT),
             )
             raw = str(response).strip()
         except asyncio.TimeoutError:
@@ -1820,7 +1821,7 @@ class FallacyWorkflowPlugin:
             # message, so a budget overrun silently degraded the funnel to
             # one-shot (#2157). Same shape as the named handler below.
             self.logger.warning(
-                f"Wide-net Phase 1 timed out after {self.WIDENET_PHASE1_TIMEOUT}s "
+                f"Wide-net Phase 1 timed out after {scaled(self.WIDENET_PHASE1_TIMEOUT)}s "
                 f"(FALLACY_WIDENET_PHASE1_TIMEOUT) on one chunk"
             )
             return None
@@ -1951,7 +1952,7 @@ class FallacyWorkflowPlugin:
                 slave_settings,
                 label,
             ),
-            timeout=30.0,
+            timeout=scaled(30.0),
         )
 
     @staticmethod

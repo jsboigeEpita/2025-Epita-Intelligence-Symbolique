@@ -33,6 +33,7 @@ from pybreaker import (
 )
 
 from argumentation_analysis.config.settings import settings
+from argumentation_analysis.core.wall_clock import scaled, wall_clock_scale
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +150,9 @@ def compose_attempt_deadline(
     ``#3435`` ci-dessus pour les mesures qui l'étalonnent.
     """
     dt = (
-        settings.network.default_timeout if default_timeout is None else default_timeout
+        scaled(settings.network.default_timeout)
+        if default_timeout is None
+        else default_timeout
     )
     wmax = (
         float(settings.network.retry_wait_max)
@@ -854,7 +857,7 @@ def get_resilient_async_client() -> httpx.AsyncClient:
     """
     return httpx.AsyncClient(
         transport=_resilient_transport_chain(),
-        timeout=settings.network.default_timeout,
+        timeout=scaled(settings.network.default_timeout),
     )
 
 
@@ -868,7 +871,7 @@ def get_sdk_facing_async_client() -> httpx.AsyncClient:
     """
     return httpx.AsyncClient(
         transport=SdkFacingTransport(_resilient_transport_chain()),
-        timeout=settings.network.default_timeout,
+        timeout=scaled(settings.network.default_timeout),
     )
 
 
@@ -936,6 +939,10 @@ def build_async_openai_client(**client_kwargs: Any) -> Any:
             **(client_kwargs.get("default_headers") or {}),
             **headers,
         }
+    if wall_clock_scale() != 1.0:
+        # The SDK's own limit (600 s, then two replays): a slow model behind a
+        # few slots would be asked again while it is still answering.
+        client_kwargs.setdefault("timeout", httpx.Timeout(scaled(600.0), connect=5.0))
     http_client = httpx.AsyncClient(
         transport=ReasoningEffortTransport(httpx.AsyncHTTPTransport())
     )

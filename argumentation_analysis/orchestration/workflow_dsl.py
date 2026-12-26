@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .state_writers import _record_phase_failed_status  # #3087: failure father
+from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.core.utils.network_utils import (  # #3435
     phase_attempt_budget,
     phase_transport_observer,
@@ -844,12 +845,12 @@ class WorkflowExecutor:
                 if phase.timeout_seconds:
                     observer = {"attempts": 0}
                     budget_token = phase_attempt_budget.set(
-                        float(phase.timeout_seconds)
+                        scaled(float(phase.timeout_seconds))
                     )
                     observer_token = phase_transport_observer.set(observer)
                     output = await asyncio.wait_for(
                         provider.invoke(phase_input, invoke_ctx),
-                        timeout=phase.timeout_seconds,
+                        timeout=scaled(phase.timeout_seconds),
                     )
                 else:
                     output = await provider.invoke(phase_input, invoke_ctx)
@@ -1137,7 +1138,9 @@ class WorkflowExecutor:
             # the exception type, the phase, and (for timeouts) the budget that
             # was exceeded, so the failure is attributable rather than silent.
             error_msg = self._build_phase_error_message(
-                e, phase_name, phase.timeout_seconds
+                e,
+                phase_name,
+                phase.timeout_seconds and scaled(phase.timeout_seconds),
             )
             return (
                 phase_name,
@@ -1353,12 +1356,12 @@ class WorkflowExecutor:
             try:
                 if phase.timeout_seconds:
                     budget_token = phase_attempt_budget.set(
-                        float(phase.timeout_seconds)
+                        scaled(float(phase.timeout_seconds))
                     )
                     observer_token = phase_transport_observer.set({"attempts": 0})
                     output = await asyncio.wait_for(
                         provider.invoke(phase_input, invoke_ctx),
-                        timeout=phase.timeout_seconds,
+                        timeout=scaled(phase.timeout_seconds),
                     )
                 else:
                     output = await provider.invoke(phase_input, invoke_ctx)

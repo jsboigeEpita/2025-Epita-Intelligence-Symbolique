@@ -29,6 +29,7 @@ import re
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from argumentation_analysis.agents.core.context._json_reply import request_json_reply
+from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.reporting.restitution.llm_weaving import LlmCallable
 
 logger = logging.getLogger(__name__)
@@ -217,7 +218,7 @@ async def _place_of(sentence: str, document: str, ask: LlmCallable) -> str:
     try:
         reply = await asyncio.wait_for(
             request_json_reply(_object, prompt, attempts=CHECK_ATTEMPTS),
-            timeout=CHECK_BUDGET_S,
+            timeout=scaled(CHECK_BUDGET_S),
         )
     except Exception as exc:  # noqa: BLE001 — named, and the act is still printed
         logger.warning("Opening check failed: %s", type(exc).__name__)
