@@ -332,7 +332,6 @@ class TestSpectacularWorkflowGolden:
         "aspic_analysis",
         # W1 #1169: dormant Dung-family / logic reasoners wired into spectacular.
         "setaf_reasoning",
-        "aba_reasoning",
         "delp_reasoning",
         "dl_reasoning",
         "dialogue_reasoning",
@@ -397,8 +396,9 @@ class TestSpectacularWorkflowGolden:
         # first; off by default). 47 → 48.
         # #4040 removes neural_detect: its output reached the state but no
         # line of the three acts. 48 → 47.
+        # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
         wf = build_spectacular_workflow()
-        assert len(wf.phases) == 47
+        assert len(wf.phases) == 46
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -881,8 +881,8 @@ class TestWorkflowCatalogGolden:
         # 46 → 47.
         # #4138 adds read_first (the passages a reader must be warned about
         # first; off by default). 47 → 48. #4040 removes neural_detect.
-        # 48 → 47.
-        assert len(catalog["spectacular"].phases) == 47
+        # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
+        assert len(catalog["spectacular"].phases) == 46
 
     def test_catalog_includes_sherlock_modern(self):
         catalog = get_workflow_catalog()
