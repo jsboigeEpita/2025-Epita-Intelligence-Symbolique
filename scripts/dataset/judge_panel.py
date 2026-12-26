@@ -3941,6 +3941,29 @@ def write_judged_text_freeze(
     return manifest
 
 
+def check_unmanifested_judged_text(
+    directory: Path, documents: Sequence[Mapping[str, Any]]
+) -> None:
+    """Refuse to replace an unknown or different text without a manifest."""
+    if not directory.is_dir():
+        return
+    expected = {str(doc["opaque_id"]): str(doc["pipeline_text"]) for doc in documents}
+    conflicts = []
+    for path in sorted(directory.glob("*.txt")):
+        if (
+            path.stem not in expected
+            or path.read_text(encoding="utf-8") != expected[path.stem]
+        ):
+            conflicts.append(path.stem)
+    if conflicts:
+        raise SystemExit(
+            f"Unmanifested judged texts differ or are unknown: {', '.join(conflicts)}. "
+            "To keep deliberately prepared texts, write their manifest with "
+            f"python scripts/dataset/freeze_judged_text.py {directory}; "
+            "for an interrupted freeze, empty the folder before retrying."
+        )
+
+
 def read_judged_text_freeze(
     directory: Path, documents: Sequence[Mapping[str, Any]]
 ) -> Tuple[Dict[str, str], List[str]]:
@@ -4089,6 +4112,7 @@ def apply_judged_text(
                     flush=True,
                 )
         else:
+            check_unmanifested_judged_text(directory, documents)
             pending = directory
     return judged_text_provenance(source, directory, documents, differing), pending
 
