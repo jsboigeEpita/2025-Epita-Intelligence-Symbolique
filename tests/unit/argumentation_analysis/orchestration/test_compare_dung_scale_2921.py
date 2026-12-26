@@ -175,6 +175,7 @@ class TestStudentBackendPaysOnlyWhatItConsumes:
 # was, not that it makes them agree.
 
 
+@pytest.mark.jpype
 class TestBiBackendAgreementUnderRepair:
     @pytest.mark.parametrize(
         "label,args,attacks,expected_agreement",

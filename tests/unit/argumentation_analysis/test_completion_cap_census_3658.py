@@ -66,7 +66,7 @@ CAP_PHASES: Dict[str, Tuple[str, ...]] = {
         # ``FREE_READING_MAX_TOKENS`` (#4138).
         "read_first",
         "bipolar",
-        "aba_reasoning",
+        "aba",  # formal_extended; spectacular has no ABA phase (#4183)
         "aspic_analysis",
         "setaf_reasoning",
         "weighted_reasoning",

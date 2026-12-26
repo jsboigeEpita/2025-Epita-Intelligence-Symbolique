@@ -24,7 +24,7 @@ The cycle was structurally present in the input and invisible in the prose
 
 from __future__ import annotations
 
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 # A support edge is a [source, target] pair of opaque argument identifiers.
 SupportEdge = Sequence[str]
@@ -227,8 +227,46 @@ def _merge_dependent(
     result.append({"node": node, "dependents": [dependent]})
 
 
+# A run of fewer words than this does not identify a sentence: two units
+# sharing it may still say two things.
+_MIN_REPEATED_WORDS = 5
+
+
+def _dependents_with_their_own_words(
+    node: str, dependents: Sequence[str], passages: Mapping[str, str]
+) -> List[str]:
+    """The dependents that bring words of their own (#3544).
+
+    Extraction records one sentence of the document as two units often enough
+    that « 2 arguments rest on this passage » was one argument, counted twice.
+    A dependent is dropped when its words and those already counted — the
+    node's own, or a shorter dependent's — are one inside the other. A
+    dependent longer than the node may quote it and go on: it stays. A unit
+    with no recorded words is kept, since nothing shows that it repeats.
+    """
+
+    def words(unit: str) -> str:
+        found = passages.get(unit, "")
+        return found if len(found.split()) >= _MIN_REPEATED_WORDS else ""
+
+    node_words = words(node)
+    counted: List[str] = []
+    kept: List[str] = []
+    for unit in sorted(dependents, key=lambda u: (len(words(u)), u)):
+        own = words(unit)
+        if own:
+            if node_words and own in node_words:
+                continue
+            if any(other in own or own in other for other in counted):
+                continue
+            counted.append(own)
+        kept.append(unit)
+    return sorted(kept)
+
+
 def detect_multi_dependent_supports(
     supports: Sequence[SupportEdge],
+    passages: Optional[Mapping[str, str]] = None,
 ) -> List[Dict[str, object]]:
     """Passages that at least two other passages rest on (#4060).
 
@@ -243,10 +281,16 @@ def detect_multi_dependent_supports(
     are ``{"node": str, "dependents": [str, ...]}`` with dependents sorted;
     the list is ordered most relied-on first (largest dependent count), then
     by node, so the result is deterministic.
+
+    passages maps a unit id to the words it takes from the document, in
+    comparison form. With it, a dependent that only repeats words already
+    counted is not counted again (#3544).
     """
     ranked: List[Tuple[int, str, List[str]]] = []
     for node, targets in _build_adjacency(supports).items():
         dependents = sorted({target for target in targets if target != node})
+        if passages:
+            dependents = _dependents_with_their_own_words(node, dependents, passages)
         if len(dependents) >= 2:
             ranked.append((len(dependents), node, dependents))
     ranked.sort(key=lambda item: (-item[0], item[1]))

@@ -54,6 +54,37 @@ def test_audience_speech_and_editorial_notes_do_not_become_gestures():
     assert result["audience"]["kinds"]["calls"] == 1
 
 
+def test_reaction_changes_other_sentence_final_cues_to_calls():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    text = "Statement. [No!] Words (aside). [Laughter]"
+    result = classify_document_cues(text)
+    assert result["gesture_count"] == 0
+    assert result["audience"]["count"] == 2
+    assert result["audience"]["kinds"]["calls"] == 1
+    assert [item["quote"] for item in result["audience"]["examples"]] == [
+        "[No!]",
+        "[Laughter]",
+    ]
+    assert classify_document_cues("Statement. [No!]")["gesture_count"] == 1
+
+
+def test_a_cue_that_names_its_actor_stays_a_gesture_beside_reactions():
+    from argumentation_analysis.agents.core.context.nonverbal_cues import (
+        classify_document_cues,
+    )
+
+    text = "Statement. [The speaker raises a hand.] Words. [Laughter] End. [No!]"
+    result = classify_document_cues(text)
+    assert [item["quote"] for item in result["gestures"]] == [
+        "[The speaker raises a hand.]"
+    ]
+    assert result["audience"]["count"] == 2
+    assert set(result["gestures"][0]) == {"offset", "end", "quote", "author"}
+
+
 def test_exact_offsets_timestamps_and_explicit_audience():
     text = "[01:23] Start [The speaker gestures.] (Audience laughs) [Crowd applauds] (a direction)"
     cues = select_cues(text)

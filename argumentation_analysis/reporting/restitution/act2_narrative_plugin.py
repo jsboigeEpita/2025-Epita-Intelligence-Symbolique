@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import (  # #3394 — a figure prints on its own scale
     _fr_number,
     penalised_sum_on_its_maximum,
@@ -360,6 +361,9 @@ class FallacyEvidence:
     # producer rates low, or calls tentative in its justification, is told as
     # a tentative reading, never as an established fault.
     confidence: Optional[float] = None
+    # #3748 — where the record lists what the quoted passage counts,
+    # appended to the Procédé line. Empty when nothing links.
+    detail_link: str = ""
 
 
 @dataclass
@@ -1624,6 +1628,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 else None
             ),
             confidence=confidence_of(fdata),
+            detail_link=counted_list_note(state, fdata),
         )
         if is_reported_move(_ev):
             reported_fallacies.append(_ev)
@@ -2676,15 +2681,17 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 # device's discursive function; the consigne asks the
                 # conductor to name that function BEFORE judging fault.
                 justification_line = f"Justification : {fl.justification}"
+                # #4079, #3748 — a note follows a dash; an empty justification
+                # otherwise leaves a doubled space before it. Without a note the
+                # line is untouched, trailing space included.
+                notes = f"{fl.detail_link}{claim_note}"
+                if notes:
+                    justification_line = justification_line.rstrip()
                 lines.append(
                     f"      Procédé : "
                     f"{fallacy_taxonomy_label(fl.type, fl.family, fl.taxonomy_path, quoted=True)} "
                     f"— {detector_confidence_note(fl.confidence)}. "
-                    # #4079 — a claim note follows a dash; an empty justification
-                    # otherwise leaves a doubled space before it. Under off the
-                    # line is untouched, trailing space included.
-                    f"{justification_line.rstrip() if claim_note else justification_line}"
-                    f"{claim_note}"
+                    f"{justification_line}{notes}"
                 )
             for cov_proc in a.coverage_procedes:
                 # #3505 part 2 — a fallacy the coverage walk retained travels

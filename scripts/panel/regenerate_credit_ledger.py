@@ -53,6 +53,7 @@ class Run(NamedTuple):
     families: Tuple[str, ...]
     renderer: str = "main"
     reverified: bool = False
+    first_pass: int = 1
 
 
 #: In the ledger's order: ``lens_convergence.credit_routes`` reads the last tag.
@@ -66,16 +67,22 @@ RUNS: Tuple[Run, ...] = (
     Run("c26", ("l6", "mf")),
     Run("c27a", ("l6", "g5", "mf")),
     Run("c27b", ("l6", "g5", "mf")),
+    # g5's first pass on c28 read another rendering than its five others
+    # (#4169): the consensus of record leaves it out, and so does the block.
+    Run("c28a", ("g5",), first_pass=2),
+    Run("c28a", ("l6", "mf")),
+    Run("c28b", ("g5",), first_pass=2),
+    Run("c28b", ("l6", "mf")),
 )
 
 
 def pass_dirs(run: Run, results: Path) -> List[Path]:
-    """The pass directories ``run`` reads, every family's six passes."""
+    """The pass directories ``run`` reads, from its first pass to the sixth."""
     base = results / REVERIFIED / run.renderer if run.reverified else results
     return [
         base / f"judge_panel_3375_{run.tag}_{family}_p{number}"
         for family in run.families
-        for number in range(1, PASSES + 1)
+        for number in range(run.first_pass, PASSES + 1)
     ]
 
 

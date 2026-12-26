@@ -34,6 +34,7 @@ Tout ce qu'une persona écrit porte l'étiquette `basis="model_knowledge"`, et e
 - `check_blind_spots` découpe le champ en sujets, cherche chacun dans le document **entier**, et retire un sujet dès que le document contient le passage cité. Se tromper coûte une remarque juste, jamais une phrase fausse ;
 - `blind_spots_for_act` : ce que l'Acte III lit — les sujets restants, et rien sur les sujets retirés : lui donner leur passage a produit 3 à 5 phrases fausses sur 16. Sans contrôle, le prompt garde chacun de ses octets ;
 - Allumé par défaut depuis la lecture à l'aveugle de deux tirages (6 absences fausses sans lui, 0 avec) : `ARGUMENTATION_BLIND_SPOT_CHECK=off` l'éteint ([table des bras](../../../../docs/guides/PANEL_CYCLE_RUNBOOK.md)). L'appel est dans `_invoke_act3_conclusion`, pour qu'un rejeu des actes sur un état enregistré le fasse aussi ;
+- `ARGUMENTATION_BLIND_SPOT_CHECK=named` ajoute un appel : pour chaque sujet resté sur la liste, l'acteur qu'il concerne et si le document nomme cet acteur (`actor`, `actor_named`, `actor_words`). Aucun acte ne lit ces champs ;
 - `cap_blind_spot` : le plafond du champ, coupé à une fin de phrase ou de mot, pour les deux personas.
 
 **`arena_place.py`** (#3989) — le lieu de l'arène confronté au lieu que le document énonce ; **`stated_dates.py`** (#3479) — les dates que le document porte, lues sans modèle, qui bornent la datation de l'historien ; **`_json_reply.py`** (#3576) — la lecture d'une réponse JSON, avec une seule reprise du même prompt en cas de réponse mal formée.

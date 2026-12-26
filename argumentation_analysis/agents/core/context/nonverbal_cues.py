@@ -133,6 +133,7 @@ def classify_document_cues(document: str) -> Dict[str, Any]:
             "end": match.end(),
             "quote": quote,
             "author": "audience" if audience else cue_author(inside),
+            "acted": bool(speaker_action),
         }
         if audience:
             for kind in kinds:
@@ -140,6 +141,18 @@ def classify_document_cues(document: str) -> Dict[str, Any]:
             reactions.append(item)
         else:
             gestures.append(item)
+    # A document that prints one reaction of the hall also prints its bare calls
+    # ("[No!]"), without a word that says so. There, a cue that names no actor is
+    # a call. A cue that names the speaker or a character stays a gesture.
+    if reactions:
+        calls = [item for item in gestures if not (item["author"] or item["acted"])]
+        gestures = [item for item in gestures if item["author"] or item["acted"]]
+        for item in calls:
+            item["author"] = "audience"
+        counts["calls"] += len(calls)
+        reactions = sorted(reactions + calls, key=lambda item: item["offset"])
+    for item in gestures + reactions:
+        del item["acted"]
     examples = []
     if reactions:
         for index in dict.fromkeys((0, len(reactions) // 2, len(reactions) - 1)):
