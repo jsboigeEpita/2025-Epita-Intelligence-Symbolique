@@ -83,9 +83,11 @@ def _q(overall: float, n: int = 10) -> dict:
 
 
 def _violation_state() -> SimpleNamespace:
-    """Same corpus, discriminating signals: FOL refutes a theory, Dung
-    excludes arg_9, a fallacy sits on arg_7 with strong quality (tension)
-    and on arg_1 with weak quality (corroboration). PL settled all-true."""
+    """Same corpus, discriminating signals: the modal axis refutes a theory
+    (#4207: a contradictory PL/FOL set is no longer a decisive formal
+    violation), Dung excludes arg_9, a fallacy sits on arg_7 with strong
+    quality (tension) and on arg_1 with weak quality (corroboration). PL
+    settled all-true."""
     d = _base()
     d["raw_text"] = "these A these C"
     d["argument_provenance"] = {
@@ -100,10 +102,10 @@ def _violation_state() -> SimpleNamespace:
         "arg_7": _q(8.0),
         "arg_1": _q(3.0),
     }
-    d["fol_analysis_results"] = [
+    d["modal_analysis_results"] = [
         {
-            "consistent": False,
-            "message": "incoherent",
+            "valid": False,
+            "message": "invalid",
             "formulas": ["mortal(socrates)", "!mortal(socrates)"],
         },
     ]
@@ -173,10 +175,13 @@ class TestSchema:
 
 
 class TestRanking:
-    def test_formal_refutation_ranks_p1(self):
+    def test_sourced_dung_opposition_ranks_p1(self):
         sal = cs.assess_conclusion_salience(_violation_state())
         p1 = [i for i in sal.ranked if i.weight == 1]
-        assert any("FOL" in i.cites for i in p1)
+        assert any(
+            "arg_9" in i.cites and "these A" in i.statement and "these C" in i.statement
+            for i in p1
+        )
 
     def test_dung_exclusion_ranks_p1(self):
         sal = cs.assess_conclusion_salience(_violation_state())
@@ -283,8 +288,11 @@ class TestStrengthsCoverage2975:
 class TestSurplus:
     def test_decisive_findings_are_surplus(self):
         sal = cs.assess_conclusion_salience(_violation_state())
-        assert sal.surplus.established, "a formal refutation is zero-shot surplus"
-        assert any("FOL" in s.cites for s in sal.surplus.established)
+        assert sal.surplus.established, "a sourced Dung rejection is zero-shot surplus"
+        assert any(
+            "arg_9" in s.cites and "these A" in s.statement and "these C" in s.statement
+            for s in sal.surplus.established
+        )
 
     def test_structured_findings_are_surplus(self):
         finding = StructuredArgFinding(
@@ -403,12 +411,19 @@ class TestSurplusProjection:
             statement="arg_1 : méthodes convergent",
             cites=("arg_1", "rejet Dung"),
         )
-        sal = cs.assess_conclusion_salience(
-            _violation_state(), global_findings=[finding]
-        )
+        state = _violation_state()
+        state.raw_text += " these B"
+        state.argument_provenance["arg_7"] = {"source_quote": "these B"}
+        state.dung_frameworks["d2"] = {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_7"],
+            "attacks": [["arg_1", "arg_7"]],
+            "extensions": {"all_members": ["arg_1"]},
+        }
+        sal = cs.assess_conclusion_salience(state, global_findings=[finding])
         proj = cs.surplus_projection(sal.surplus)
         by = proj["established_by_nature"]
-        # the fixture's two decisive roles: FOL refutation + Dung exclusion
+        # Two sourced Dung exclusions supply the two decisive roles.
         assert by.get(cs.NATURE_DECISIF_FORMEL) == 2
         assert by.get(cs.NATURE_CONVERGENCE_NON_LLM) == 1
         assert sum(by.values()) == len(proj["established_items"])

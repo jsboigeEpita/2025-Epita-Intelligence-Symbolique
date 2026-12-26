@@ -874,23 +874,10 @@ class DeepSynthesisAgent(BaseAgent):
 
     @staticmethod
     def _build_formal_findings(state: Any) -> List[FormalFinding]:
-        # #3123 — Section 9 used to drop the cause: the writer stored it beside
-        # the verdict, the briefing carried it, and this builder rebuilt
-        # ``results=[verdict]`` — so the one section that writes prose lost the
-        # fact that says whose inconsistency it is. Lazy import, same reason as
-        # ``build_artifact_briefing`` (#2352).
-        from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
-        def _with_cause(result_entry: Any, verdict: str) -> str:
-            cause = (
-                result_entry.get("consistency_cause")
-                if isinstance(result_entry, dict)
-                else None
-            )
-            if not isinstance(cause, dict) or not cause.get("cause"):
-                return verdict
-            phrase = cause_phrase(cause)
-            return f"{verdict} — {phrase}" if verdict else phrase
+        def _translation_verdict(verdict: str) -> str:
+            if verdict in ("UNSAT", "inconsistent"):
+                return "Nos phrases traduites ne tiennent pas ensemble."
+            return verdict
 
         findings = []
         # PL results — #1636: only the keys that the real PL writer actually
@@ -903,7 +890,7 @@ class DeepSynthesisAgent(BaseAgent):
         # content of "axioms" here. ``satisfiable`` is the tri-state verdict.
         for r in getattr(state, "propositional_analysis_results", []):
             verdict = DeepSynthesisAgent._verdict_label_pl(r)
-            _result = _with_cause(r, verdict)
+            _result = _translation_verdict(verdict)
             findings.append(
                 FormalFinding(
                     logic_type="PL",
@@ -920,7 +907,7 @@ class DeepSynthesisAgent(BaseAgent):
         # tri-state verdict label preserving None vs True vs False.
         for r in getattr(state, "fol_analysis_results", []):
             verdict = DeepSynthesisAgent._verdict_label_fol(r)
-            _result = _with_cause(r, verdict)
+            _result = _translation_verdict(verdict)
             findings.append(
                 FormalFinding(
                     logic_type="FOL",
@@ -2076,13 +2063,6 @@ class DeepSynthesisAgent(BaseAgent):
                 "l'auteur."
             )
 
-        # #3107/#2352 — lazy on purpose: importing ``orchestration.fol_cause``
-        # at module level drags the orchestration package ``__init__``, whose
-        # chain constructs ``EnvironmentManager`` at import and rewrites
-        # ``os.environ`` from the root .env — clobbering values the caller
-        # imposed after the imports (the #2352 seat measures exactly that).
-        from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
         def _add(
             field_name: str,
             key: Any,
@@ -2402,18 +2382,12 @@ class DeepSynthesisAgent(BaseAgent):
             # that from a decided verdict.
             verdict = DeepSynthesisAgent._verdict_label_pl(r)
             formulas = r.get("formulas") or []
-            # #3122 — the cause travels with the verdict, the PL twin of the
-            # FOL block below. The phrase is the writer's, never re-derived.
-            _cause = r.get("consistency_cause")
-            _cause_text = (
-                f" cause={cause_phrase(_cause)}"
-                if isinstance(_cause, dict) and _cause.get("cause")
-                else ""
-            )
+            if verdict == "UNSAT":
+                verdict = "Nos phrases traduites ne tiennent pas ensemble."
             _add(
                 "propositional_analysis_results",
                 i,
-                f"formulas={len(formulas)} verdict={verdict or 'absent'}{_cause_text}",
+                f"formulas={len(formulas)} verdict={verdict or 'absent'}",
             )
 
         for i, r in enumerate(
@@ -2421,20 +2395,12 @@ class DeepSynthesisAgent(BaseAgent):
         ):
             verdict = DeepSynthesisAgent._verdict_label_fol(r)
             formulas = r.get("formulas") or []
-            # #3107 — the cause travels with the verdict. Without it the
-            # synthesis was handed "inconsistent" and supplied its own cause:
-            # on a two-speaker document it pinned a ground contradiction on
-            # quantifier scope. The phrase is the writer's, never re-derived.
-            _cause = r.get("consistency_cause")
-            _cause_text = (
-                f" cause={cause_phrase(_cause)}"
-                if isinstance(_cause, dict) and _cause.get("cause")
-                else ""
-            )
+            if verdict == "inconsistent":
+                verdict = "Nos phrases traduites ne tiennent pas ensemble."
             _add(
                 "fol_analysis_results",
                 i,
-                f"formulas={len(formulas)} verdict={verdict or 'absent'}{_cause_text}",
+                f"formulas={len(formulas)} verdict={verdict or 'absent'}",
             )
 
         for i, r in enumerate(

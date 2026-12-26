@@ -796,13 +796,25 @@ def test_a_discriminating_finding_stays_a_finding(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
     state = _state(
-        propositional_analysis_results=[
-            {"satisfiable": False, "consistency_cause": {"cause": "une cause"}}
-        ],
+        raw_text="une affirmation une autre",
+        argument_provenance={
+            "arg_1": {"source_quote": "une affirmation"},
+            "arg_2": {"source_quote": "une autre"},
+        },
+        dung_frameworks={
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        },
     )
     evidence = build_act2_evidence(state)
     kinds = [finding.kind for finding in evidence.formal_findings]
-    assert "pl" in kinds
+    assert "dung" in kinds
+    assert "une affirmation" in build_act2_prompt(evidence)
+    assert "une autre" in build_act2_prompt(evidence)
     assert evidence.lens_coverage == []
 
 

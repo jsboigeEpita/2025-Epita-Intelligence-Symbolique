@@ -33,7 +33,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import (  # #3394 — a figure prints on its own scale
@@ -113,10 +113,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     sourced_rejection_attacks,
 )
 from .fr_accord import accord
-from .formal_derivation import (
-    ABSENT_CONFLICT_NOT_LOCALISED,
-    read_tested_content,
-)
+from .formal_derivation import read_tested_content
 from .speaker_record import (
     SpeakerRecord,
     build_speaker_record,
@@ -154,10 +151,6 @@ from .specialist_roles import (
     classify_specialist_roles,
 )
 from .readability_gate import GateVerdict, ReadabilityGate
-from argumentation_analysis.orchestration.fol_cause import (  # #3237: the cause rule too
-    FORMAL_CAUSE_NAMING_RULE,
-    cause_phrase,
-)
 from argumentation_analysis.orchestration.selection import (
     SelectableUnit,
     select_for_budget,
@@ -195,36 +188,6 @@ _KIND_READABLE = {
     "convergence": "convergence inter-axes",
     "gate": "gate de synthèse",
 }
-
-
-def _first_stated_cause_kind(
-    records: Any, verdict_reader: Callable[[Dict[str, Any]], Optional[bool]]
-) -> str:
-    """#3199 rework — the class of the first REFUTED record that stated one.
-
-    One reader for the binding clause, in record order: the finding's units
-    come from the recorded core, and the clause that names them must speak
-    of the same conflict. Empty string when the run stated no cause — the
-    clause then asserts nothing about the batch.
-
-    KNOWN BOUND (#3199 review, named rather than silently carried): the units
-    come from EVERY refuted record while this reads ONE class, so two refuted
-    records of different classes would qualify the union with the first
-    record's class. Not repaired here because the alternative — qualify only
-    when all stated classes agree — would drop the qualifier exactly when the
-    conflict is most mixed, and the unqualified clause charges the speaker
-    again (the defect this issue repairs). Name the class, keep the honesty:
-    the acts' own cause phrase (the #3107/#3122 readers) still names each
-    record's class one by one.
-    """
-    if isinstance(records, list):
-        for r in records:
-            if not isinstance(r, dict) or verdict_reader(r) is not False:
-                continue
-            cause = r.get("consistency_cause")
-            if isinstance(cause, dict) and cause.get("cause"):
-                return str(cause["cause"])
-    return ""
 
 
 # Truncation caps for corpus-derived fields entering the prompt (privacy +
@@ -470,25 +433,6 @@ class FormalFinding:
     # counters) ; the weaving line then says so honestly instead of letting a
     # bare count read as a proof.
     tested: Optional[str] = None
-    # #3146 : the source units a recorded core names. When the conflict site
-    # is an unsplittable translation batch, the verdict binds to the batch's
-    # units (and through them to their movements) — never to one unit the
-    # state did not single out. Empty when no cause named units.
-    units: List[str] = field(default_factory=list)
-    # #3179 : WHICH absence ``tested is None`` stands for — an outage of the
-    # record (placeholders / empty) or real formulas whose conflict does not
-    # localise. The two were one ``None`` and one sentence that claimed the
-    # content was absent while the state held it.
-    tested_absence: Optional[str] = None
-    # #3179 : how many real formulas the decided records carry — the count the
-    # not-localised wording states instead of calling the content absent.
-    tested_n_formulas: int = 0
-    # #3199 rework — the stated class of the conflict, when the record named
-    # one. The binding clause used to assert « le lot de traduction de ces
-    # unités, pas une seule » whatever the cause: on an ``unattributed_side``
-    # record only ONE flank carries units, so that sentence claimed a batch
-    # that does not exist. The clause now reads this field.
-    cause_kind: str = ""
 
 
 def _formal_finding_line(finding: FormalFinding) -> str:
@@ -508,44 +452,14 @@ def _formal_finding_line(finding: FormalFinding) -> str:
         # derivation (graph shape + consequence) — no marker there.
         if finding.tested:
             derivation = f"testé : {finding.tested}"
-        elif finding.tested_absence == ABSENT_CONFLICT_NOT_LOCALISED:
-            # #3179 — the content IS in the state; what is missing is a
-            # localised conflict. Calling it "non disponible" told the
-            # reader the opposite of what the state holds. #2960 is
-            # untouched: no inference is singled out, so the decisive
-            # role still cannot fire against one.
-            derivation = (
-                "contenu testé présent "
-                f"({accord(finding.tested_n_formulas, 'formule testée', 'formules testées')}) "
-                "mais conflit non localisé : aucune paire de formules ne "
-                "porte la contradiction — le verdict porte sur la théorie "
-                "entière, jamais sur une inférence désignée"
-            )
         else:
             derivation = "contenu testé non disponible dans l'état (compteur seul)"
-        # #3146 : the recorded core's source units — the verdict binds
-        # to the batch's units (their movements), never « attached to
-        # no move » for a conflict the state localises exactly.
-        # #3199 rework: the qualifier follows the STATED cause. The
-        # batch sentence is true only of ``batch_attribution``; on an
-        # ``unattributed_side`` record only one flank carries units,
-        # and any other class (or no stated cause) has no business
-        # asserting a translation batch at all.
-        binding_note = {
-            "batch_attribution": " (le lot de traduction de ces unités, pas une seule)",
-            "unattributed_side": (
-                " (côté connu seulement — l'autre côté du conflit ne "
-                "porte aucune unité source)"
-            ),
-        }.get(finding.cause_kind, "")
-        binding = (
-            f" — rattachement : unités {', '.join(finding.units)}{binding_note}"
-            if finding.units
-            else ""
-        )
+        # #4207 — no binding clause: the refuted PL/FOL records that used to
+        # carry source units left the findings (method note), and the modal
+        # leg has no cause writer. A verdict binds to no unit.
         return (
             f"  - {label} : {finding.verdict} — "
-            f"{derivation}{binding} — ancrage : {finding.detail}"
+            f"{derivation} — ancrage : {finding.detail}"
         )
     return f"  - {label} : {finding.verdict} — ancrage : {finding.detail}"
 
@@ -2139,8 +2053,16 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
     """Collect verified-in-state formal verdicts as weaving anchors (spec §1.2.3).
 
     The LLM is told to bind each cited verdict to the movement it speaks about.
-    We surface PL/FOL consistency + Dung rejection counts — never fabricate a
-    verdict that is not in the state (DoD (c): cited formal verdicts are real).
+    We surface the consistent PL/FOL sets, the modal verdicts and the Dung
+    rejection counts — never fabricate a verdict that is not in the state
+    (DoD (c): cited formal verdicts are real).
+
+    #4207 — a PL or FOL set our translator wrote that cannot hold together is
+    NOT a finding of this act: it says the translated statements contradict
+    each other, not that the text does, and no question was asked. It is told
+    once in the method note (``reading_record``). When the axis also holds
+    consistent sets, only those are told here, without any cause or tested
+    conflict.
     """
     findings: List[FormalFinding] = []
 
@@ -2151,56 +2073,34 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         # ``consistent``. Read the canonical PL key first, then the legacy
         # ``consistent`` key (some external/older writers use it). Preserve the
         # strict ``is True``/``is False`` check — NEVER ``bool(sat)``: that
-        # would conflate the unverified sentinel (None) with ``inconsistent``
-        # (False), an #1019 silent-degradation.
+        # would conflate the unverified sentinel (None) with a verdict, an
+        # #1019 silent-degradation.
+        #
+        # #4207 — only the consistent sets are told. A contradictory set is
+        # neither a finding nor a cause; a PL axis that holds nothing but
+        # contradictory sets says nothing here.
         consistent = sum(
             1 for r in pl if isinstance(r, dict) and _pl_verdict(r) is True
         )
-        inconsistent = sum(
-            1 for r in pl if isinstance(r, dict) and _pl_verdict(r) is False
-        )
-        if consistent or inconsistent:
-            # #3122 — the cause each UNSAT theory stated, in its own words,
-            # the PL twin of the FOL block below. Empty when the run stated
-            # none — never invented.
-            pl_causes = [
-                cause_phrase(r["consistency_cause"])
-                for r in pl
-                if isinstance(r, dict)
-                and _pl_verdict(r) is False
-                and isinstance(r.get("consistency_cause"), dict)
-                and r["consistency_cause"].get("cause")
-            ]
-            # #3146 : one reader for content and units — the recorded core
-            # decides both (the offline fallback names no units).
-            # #3179 : the same reader says WHICH absence it hit, and how many
-            # real formulas the records carry.
-            pl_tested = read_tested_content(pl, _pl_verdict, refuted=bool(inconsistent))
-            # #3199 rework — the binding clause speaks of the conflict the
-            # record named, not of a translation batch by default.
-            pl_cause_kind = _first_stated_cause_kind(pl, _pl_verdict)
+        if consistent:
+            # #4207: the reader selects consistent records only; a
+            # contradictory translation is never quoted as a finding.
+            pl_tested = read_tested_content(pl, _pl_verdict)
             findings.append(
                 FormalFinding(
                     kind="pl",
-                    verdict=(
-                        f"{accord(inconsistent, 'inférence PL inconsistante', 'inférences PL inconsistantes')} "
-                        f"sur {accord(consistent + inconsistent, 'vérifiée', 'vérifiées')}"
-                        if inconsistent
-                        else f"{accord(consistent, 'inférence PL consistante', 'inférences PL consistantes')}"
+                    # #4207 — « jeu(x) de phrases », never « inférence » : no
+                    # question was asked of the solver, so nothing was
+                    # inferred; the axis checked a set of translated sentences.
+                    verdict=accord(
+                        consistent,
+                        "jeu de phrases PL consistant",
+                        "jeux de phrases PL consistants",
                     ),
-                    detail=(
-                        "solveur Tweety (logique propositionnelle)"
-                        + (" — " + " ; ".join(pl_causes) if pl_causes else "")
-                    ),
-                    # #1914 : the refuted records' formulas are the derivation
-                    # (what failed) ; on an all-verified axis, a sample of what
-                    # passed. Placeholder-only records → None → honest absence.
-                    # #3146 : a recorded core also names its source units.
-                    tested=pl_tested.text,
-                    units=pl_tested.units,
-                    tested_absence=pl_tested.absence,
-                    tested_n_formulas=pl_tested.n_formulas,
-                    cause_kind=pl_cause_kind,
+                    detail="solveur Tweety (logique propositionnelle)",
+                    # #1914 : a sample of what passed. Placeholder-only
+                    # records → None → honest absence.
+                    tested=pl_tested,
                 )
             )
 
@@ -2209,22 +2109,15 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         consistent = sum(
             1 for r in fol if isinstance(r, dict) and r.get("consistent") is True
         )
-        inconsistent = sum(
-            1 for r in fol if isinstance(r, dict) and r.get("consistent") is False
+        contradictory = any(
+            isinstance(r, dict) and r.get("consistent") is False for r in fol
         )
-        if consistent or inconsistent:
-            # #3107 — the cause each inconsistent theory stated, in its own
-            # words. Empty when the run stated none (an older artefact, or a
-            # theory whose cause could not be established) — never invented.
-            fol_causes = [
-                cause_phrase(r["consistency_cause"])
-                for r in fol
-                if isinstance(r, dict)
-                and r.get("consistent") is False
-                and isinstance(r.get("consistency_cause"), dict)
-                and r["consistency_cause"].get("cause")
-            ]
-
+        # #4207 — same rule as the PL leg: a theory our translation found
+        # inconsistent is not told here, and it silences the « FOL
+        # indisponible » branch below (a theory WAS formalised and decided, so
+        # « aucune théorie n'a pu être formalisée puis validée » would be
+        # false). Only the consistent theories are told.
+        if consistent:
             # #3146 : the FOL cause twin (#3107) carries the same core —
             # same single reader for content and units.
             # #3179 : and the same reader names the absence it hit.
@@ -2237,29 +2130,20 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
             fol_tested = read_tested_content(
                 fol,
                 _fol_verdict,
-                refuted=bool(inconsistent),
             )
             findings.append(
                 FormalFinding(
                     kind="fol",
-                    verdict=(
-                        f"{accord(inconsistent, 'théorie FOL inconsistante', 'théories FOL inconsistantes')} "
-                        f"sur {accord(consistent + inconsistent, 'vérifiée', 'vérifiées')}"
-                        if inconsistent
-                        else f"{accord(consistent, 'théorie FOL consistante', 'théories FOL consistantes')}"
+                    verdict=accord(
+                        consistent,
+                        "théorie FOL consistante",
+                        "théories FOL consistantes",
                     ),
-                    detail=(
-                        "solveur Tweety (logique du premier ordre)"
-                        + (" — " + " ; ".join(fol_causes) if fol_causes else "")
-                    ),
-                    tested=fol_tested.text,
-                    units=fol_tested.units,
-                    tested_absence=fol_tested.absence,
-                    tested_n_formulas=fol_tested.n_formulas,
-                    cause_kind=_first_stated_cause_kind(fol, _fol_verdict),
+                    detail="solveur Tweety (logique du premier ordre)",
+                    tested=fol_tested,
                 )
             )
-        else:
+        elif not contradictory:
             # Track B #1278: no decided FOL verdict — surface the honest
             # unavailability instead of silence. An entry with consistent=None
             # means the pipeline tried but could not decide. Two degraded
@@ -2310,35 +2194,25 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         decided = [
             r for r in modal if isinstance(r, dict) and r.get("valid") in (True, False)
         ]
-        if decided:
-            sat = sum(1 for r in decided if r.get("valid") is True)
-            unsat = sum(1 for r in decided if r.get("valid") is False)
-            # #3146 : the modal leg has no cause writer — the shared reader
-            # finds no core there and names no units, by construction.
+        consistent = [r for r in decided if r.get("valid") is True]
+        if consistent:
             modal_tested = read_tested_content(
-                modal,
-                lambda r: (
-                    r.get("valid") if isinstance(r.get("valid"), bool) else None
-                ),
-                refuted=bool(unsat),
+                consistent,
+                lambda r: r.get("valid") if isinstance(r.get("valid"), bool) else None,
             )
             findings.append(
                 FormalFinding(
                     kind="modal",
-                    verdict=(
-                        f"{accord(unsat, 'théorie modale inconsistante', 'théories modales inconsistantes')} "
-                        f"sur {accord(len(decided), 'vérifiée', 'vérifiées')}"
-                        if unsat
-                        else f"{accord(sat, 'théorie modale consistante', 'théories modales consistantes')}"
+                    verdict=accord(
+                        len(consistent),
+                        "théorie modale consistante",
+                        "théories modales consistantes",
                     ),
                     detail="solveur modal (SPASS/Tweety)",
-                    tested=modal_tested.text,
-                    units=modal_tested.units,
-                    tested_absence=modal_tested.absence,
-                    tested_n_formulas=modal_tested.n_formulas,
+                    tested=modal_tested,
                 )
             )
-        else:
+        elif not decided:
             unavailable_modal = [
                 r
                 for r in modal
@@ -3373,11 +3247,6 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         f"{READING_BASIS_RULE}\n"
         # #3748 — an analysis gap is not proof of absence from the text.
         f"{ABSENCE_SCOPE_RULE}"
-        # #3237 — the cause rule Act III already carried, from the same
-        # father (fol_cause): Act II receives the recorded causes on its
-        # evidence lines; without the rule that binds the prose to them, it
-        # misstates the cause (R1110c). Same constant, no second copy.
-        f"- {FORMAL_CAUSE_NAMING_RULE}\n"
         # #3231 — le standing du verdict pèse ce que le détecteur a pesé : sa
         # confiance est imprimée sur chaque ligne Procédé et sa justification
         # va jusqu'à sa dernière phrase (c'est là qu'un détecteur écrit sa

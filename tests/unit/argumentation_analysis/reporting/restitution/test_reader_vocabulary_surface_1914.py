@@ -47,9 +47,8 @@ _ACT1 = (
 
 _ACT2 = (
     "Le premier mouvement appuie la thèse centrale sur une autorité "
-    "invérifiable ; le solveur Tweety confirme l'inconsistance de "
-    "l'inférence sous-jacente, et le cadre de Dung isole l'attaque "
-    "défaillante. Chaque mouvement gagne en efficacité ce qu'il perd en "
+    "invérifiable ; le cadre de Dung oppose les passages « these A » "
+    "et « these B ». Chaque mouvement gagne en efficacité ce qu'il perd en "
     "rigueur, et la trame argumentative se fragilise."
 )
 
@@ -78,19 +77,28 @@ def _acts(act3: str) -> RestitutionActs:
     )
 
 
-def _fol_inconsistent_state() -> SimpleNamespace:
-    """A state whose appendix MUST carry the FOL axis aggregate — the
-    specialist inventory criterion 6 requires to survive folded."""
+def _inconsistent_formal_state() -> SimpleNamespace:
+    """A sourced Dung rejection gives the folded appendix a real result."""
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A", "arg_2": "these B"},
+        raw_text="these A these B",
+        argument_provenance={
+            "arg_1": {"source_quote": "these A"},
+            "arg_2": {"source_quote": "these B"},
+        },
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],
-        dung_frameworks={},
+        dung_frameworks={
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        },
         propositional_analysis_results=[],
-        fol_analysis_results=[
-            {"consistent": False, "message": "incoherent", "formulas": ["p(a)"]},
-        ],
+        fol_analysis_results=[],
         modal_analysis_results=[],
     )
 
@@ -161,7 +169,7 @@ class TestTheAppendixHalf:
     def _render(self, act3: str):
         report = RestitutionReportRenderer().render(
             _acts(act3),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         fold = report.markdown.find("<details>")
         assert fold != -1
@@ -173,14 +181,14 @@ class TestTheAppendixHalf:
         assert any("Badge de spécialiste" in r for r in report.verdict.reasons)
         # the appendix half: the FOL aggregate survives folded — the
         # check must never bite the fold (criterion 6).
-        assert "inconsist" in annex.lower()
+        assert "dung" in annex.lower()
 
     def test_clean_surface_with_rich_appendix_passes(self):
         report, surface, annex = self._render(_CLEAN_ACT3)
         assert report.verdict.band == "PASS"
         # the specialist inventory is still there, folded — punishing the
         # reader surface did not punish the audit surface.
-        assert "inconsist" in annex.lower()
+        assert "dung" in annex.lower()
 
 
 class TestRendererWiring:
@@ -190,13 +198,13 @@ class TestRendererWiring:
     def test_render_flags_the_leaked_vocabulary(self):
         report = RestitutionReportRenderer().render(
             _acts(_CLEAN_ACT3 + "\n" + _BADGE_LINES),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         assert report.verdict.band == "FAIL"
 
     def test_render_clean_report_stays_pass(self):
         report = RestitutionReportRenderer().render(
             _acts(_CLEAN_ACT3),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         assert report.verdict.band == "PASS"

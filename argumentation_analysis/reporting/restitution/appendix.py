@@ -207,6 +207,11 @@ def _fol_axis_status(fol: Any) -> Any:
     canonical list entries). A dict reaching this reader is a producer bug, and
     "indisponible" is the honest answer rather than a plausible-looking verdict
     for a shape nothing writes.
+
+    #4207 — a theory our translation found inconsistent is counted under
+    ``incompatibles``, not ``inconsistantes``, and states no cause: it says our
+    translated statements cannot all hold together, not that the text
+    contradicts itself. The method note tells it once.
     """
     if isinstance(fol, list) and fol:
         decided = [
@@ -219,37 +224,25 @@ def _fol_axis_status(fol: Any) -> Any:
         ]
         if decided:
             consistent = sum(1 for r in decided if r.get("consistent") is True)
-            inconsistent = sum(1 for r in decided if r.get("consistent") is False)
+            incompatible = sum(1 for r in decided if r.get("consistent") is False)
             status: Dict[str, Any] = {
                 "verdict": "décidé",
                 "consistantes": consistent,
-                "inconsistantes": inconsistent,
+                # #4207 — a theory our translation could not all satisfy
+                # together is counted as ``incompatibles``, never as
+                # ``inconsistantes``, and carries no ``causes``: the appendix
+                # must not print a verdict about the text that the record does
+                # not hold. The incompatibility is told once, in the method
+                # note.
+                "incompatibles": incompatible,
                 "verifiees": len(decided),
             }
-            # #3107 — an inconsistent theory's CAUSE travels with the count.
-            # The verdict alone (``consistent: False``) forced every reader to
-            # supply its own explanation; the writer now states one, and the
-            # annexe prints it instead of leaving the inference to the prose.
-            # Lazy on purpose (#2352): the orchestration package ``__init__``
-            # imports a module that rewrites ``os.environ`` from the root .env
-            # at import time — this renderer must not drag it in module order.
-            from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
-            causes = [
-                cause_phrase(r["consistency_cause"])
-                for r in decided
-                if r.get("consistent") is False
-                and isinstance(r.get("consistency_cause"), dict)
-                and r["consistency_cause"].get("cause")
-            ]
-            if causes:
-                status["causes"] = causes
             # #1276 (po-2023 R487): when a corpus mixes decided + degraded
             # theories (e.g. corpus_B/C: 1 consistent + 1 parse-fail), the
             # degraded entry must be SURFACED, not silently dropped — otherwise
             # ``verifiees: 1`` reads as full coverage while a second theory in
             # fact degraded. The degraded entries stay OUT of the
-            # consistent/inconsistent counts (they are not decided — never
+            # consistent/incompatible counts (they are not decided — never
             # collapse None→False, #1019/#1278) but are counted explicitly so
             # the annex matches the prose's tri-state honesty (#1292).
             if degraded:
@@ -295,7 +288,7 @@ def _modal_axis_status(modal: Any) -> Any:
             status: Dict[str, Any] = {
                 "verdict": "décidé",
                 "consistantes": sum(1 for r in decided if r.get("valid") is True),
-                "inconsistantes": sum(1 for r in decided if r.get("valid") is False),
+                "incompatibles": sum(1 for r in decided if r.get("valid") is False),
                 "verifiees": len(decided),
             }
             if degraded:
@@ -326,6 +319,11 @@ def _pl_axis_status(pl: Any) -> Any:
     axis (PySAT) was flattened to "disponible". Surface the satisfiability
     verdict tri-state instead. ``satisfiable``/``consistent`` is tri-state;
     ``None`` (unverified) is never collapsed to ``False`` (#1019).
+
+    #4207 — an unsatisfiable translation set is counted under ``incompatibles``,
+    not ``insatisfiables``, and states no cause: it says our translated
+    statements cannot all hold together, not that the text contradicts itself.
+    The method note tells it once.
     """
     if isinstance(pl, Mapping):
         v = _pl_verdict_of(pl)
@@ -339,26 +337,9 @@ def _pl_axis_status(pl: Any) -> Any:
             status: Dict[str, Any] = {
                 "verdict": "décidé",
                 "satisfiables": sum(1 for r in decided if _pl_verdict_of(r) is True),
-                "insatisfiables": sum(1 for r in decided if _pl_verdict_of(r) is False),
+                "incompatibles": sum(1 for r in decided if _pl_verdict_of(r) is False),
                 "verifiees": len(decided),
             }
-            # #3122 — an UNSAT theory's CAUSE travels with the count, the PL
-            # twin of the #3107 attach. The verdict alone (``satisfiable:
-            # False``) forced every reader to supply its own explanation.
-            # Lazy on purpose (#2352): the orchestration package ``__init__``
-            # imports a module that rewrites ``os.environ`` from the root .env
-            # at import time — this renderer must not drag it in module order.
-            from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
-            causes = [
-                cause_phrase(r["consistency_cause"])
-                for r in decided
-                if _pl_verdict_of(r) is False
-                and isinstance(r.get("consistency_cause"), dict)
-                and r["consistency_cause"].get("cause")
-            ]
-            if causes:
-                status["causes"] = causes
             if degraded:
                 status["degradees"] = len(degraded)
             return status

@@ -8,8 +8,8 @@ DEPRECATION NOTICE (#215):
 
 The three re-exports below are LAZY (#2855 doctrine: package ``__init__``s stay
 light on the import path of their consumers). Importing a submodule for one
-lightweight constant — ``from argumentation_analysis.orchestration.fol_cause
-import FORMAL_CAUSE_NAMING_RULE`` — used to run this package body, which pulled
+lightweight name — ``from argumentation_analysis.orchestration.fol_cause
+import cause_phrase`` — used to run this package body, which pulled
 ``cluedo_extended_orchestrator`` -> ``group_chat`` -> ``core.environment`` and
 its import-time ``.env`` auto-load (#2130). That loader prints on stdout when a
 checkout has no ``.env``, which is the CI shape: an offline, key-free auditor

@@ -261,6 +261,8 @@ PROSE_BASELINE = frozenset(
         # echo block from it; the read is COUNTS AND OFFSETS only — the
         # record holds no text by construction.
         "semantic_index_refs",
+        # #4031 — Act I reads the document-level audience count and kinds.
+        "scene_cues",
         # #4060 — ``jtms_counterfactual_withdrawals`` left the prose surface:
         # no reader states the counterfactual any more. The recorded field
         # stays in the state for old cycles (and the credit tracer).
@@ -358,6 +360,8 @@ PROSE_ONLY = frozenset(
         # construction (ask 7), so the annexe's provenance table gains
         # nothing by attesting it.
         "semantic_index_refs",
+        # #4031 — Act I's document-context line is not an analytical lens.
+        "scene_cues",
         # #4060 — ``jtms_counterfactual_withdrawals`` left the prose surface
         # (no reader states the counterfactual any more); the recorded field
         # stays in the state for old cycles, read by no act and attested by

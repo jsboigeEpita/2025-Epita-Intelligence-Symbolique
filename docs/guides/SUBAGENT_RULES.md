@@ -50,3 +50,6 @@ and `AGENTS.md` first if you have not.
     says so. Commit and push early too, before long test runs, so an abrupt stop loses only the edits since the last
     push. Your final message gives the branch, the pushed sha, and the output of `git -C <worktree> status --porcelain`
     (empty). A final message without them reports a stop, not an end.
+    One exception: an agent whose own definition keeps commits and pushes for the caller (`terra`, `sol`, `luna`,
+    `muse` on the seats that have them). Its brief must not ask for either, or it stops without working. It finishes
+    the change, leaves it in the working tree and lists the files; the caller commits and pushes as soon as it returns.

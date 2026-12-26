@@ -72,9 +72,11 @@ def _q(overall: float, n: int = 10) -> dict:
 
 def _violation_state() -> SimpleNamespace:
     """Same corpus as _settled_state, with discriminating specialist signals:
-    FOL refutes a theory, Dung excludes arg_9, a fallacy sits on arg_7 whose
-    measured quality is strong (contradiction) and on arg_1 whose quality is
-    weak (corroboration). PL settled all-true (non-discriminating)."""
+    the modal axis refutes a theory (#4207: a contradictory PL/FOL set is no
+    longer a decisive formal violation), Dung excludes arg_9, a fallacy sits
+    on arg_7 whose measured quality is strong (contradiction) and on arg_1
+    whose quality is weak (corroboration). PL settled all-true
+    (non-discriminating)."""
     d = _base()
     d["raw_text"] = "these A these C"
     d["argument_provenance"] = {
@@ -89,10 +91,10 @@ def _violation_state() -> SimpleNamespace:
         "arg_7": _q(8.0),
         "arg_1": _q(3.0),
     }
-    d["fol_analysis_results"] = [
+    d["modal_analysis_results"] = [
         {
-            "consistent": False,
-            "message": "incoherent",
+            "valid": False,
+            "message": "invalid",
             "formulas": ["mortal(socrates)", "!mortal(socrates)"],
         },
     ]
@@ -153,12 +155,13 @@ class TestSchema:
 
 
 class TestDecisive:
-    def test_formal_violation_is_decisive(self):
+    def test_sourced_dung_opposition_is_decisive(self):
         assignments = sr.classify_specialist_roles(_violation_state())
         decisive = [a for a in assignments if a.role == sr.ROLE_DECISIF]
-        fol = [a for a in decisive if "FOL" in a.cites]
-        assert fol, "a refuted FOL theory must be classified decisive"
-        assert "réfuté" in fol[0].statement or "refuté" in fol[0].statement
+        dung = [a for a in decisive if "arg_9" in a.cites]
+        assert dung, "a sourced Dung rejection must be classified decisive"
+        assert "« these A »" in dung[0].statement
+        assert "« these C »" in dung[0].statement
 
     def test_dung_exclusion_is_decisive_per_argument(self):
         assignments = sr.classify_specialist_roles(_violation_state())

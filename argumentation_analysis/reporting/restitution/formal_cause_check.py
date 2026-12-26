@@ -14,10 +14,10 @@ found an inconsistency.
 
 The repair is two-handed, as the family's previous fixes were:
 
-1. **The rule** — ``FORMAL_CAUSE_NAMING_RULE`` (``fol_cause.py``, the cause
-   vocabulary's one home) is imported by BOTH acts' prompts. A field without
-   its reader on one of its two surfaces is how the defect happened.
-2. **The guarantee** — a rule the writer can break is not a guarantee (the
+1. **The material** — since #4207 a refuted PL/FOL record reaches neither
+   act: a set of our own translated sentences that cannot hold together says
+   nothing about the text. The prompt rule on its cause left with it.
+2. **The guarantee** — what the writer is given is not a guarantee (the
    #3159 lesson). This module is the post-render detector: when every
    recorded formal cause in the state is something other than
    ``between_voices``, a sentence that ties a formal contradiction to voices

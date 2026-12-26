@@ -114,7 +114,16 @@ def _act2_state(
     ]
     st.modal_analysis_results = [
         {"id": f"m_{i}", "valid": True} for i in range(modal_valid)
-    ] + [{"id": f"mx_{i}", "valid": False} for i in range(modal_invalid)]
+    ] + [
+        {
+            "id": f"mx_{i}",
+            "valid": False,
+            # #4207: a modal refutation reaches the decisive role only with
+            # a localised tested content.
+            "formulas": ["mortal(socrates)", "!mortal(socrates)"],
+        }
+        for i in range(modal_invalid)
+    ]
     st.counter_arguments = []
     st.dung_frameworks = None
     st.deanonymized = True
@@ -145,12 +154,29 @@ class TestDefectABracketTags:
         assert "logique modale" in prompt
 
     def test_role_lines_carry_readable_leads_not_labels(self):
-        # decisif via the PL refutation, non-discriminant via the FOL pass
-        prompt = build_act2_prompt(build_act2_evidence(_act2_state()))
+        st = _act2_state()
+        st.raw_text = "première position seconde position"
+        st.argument_provenance = {
+            "arg_1": {"source_quote": "première position"},
+            "arg_2": {"source_quote": "seconde position"},
+        }
+        st.dung_frameworks = {
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        }
+        prompt = build_act2_prompt(build_act2_evidence(st))
         assert "Décisif" in prompt
         assert "Non discriminant" in prompt
         # the readable statement the label used to prefix survives untouched
-        assert "L'axe PL a réfuté" in prompt
+        assert "« première position »" in prompt
+        assert "« seconde position »" in prompt
+        # no reader surface calls the PL translation sets « inférences » any more
+        assert "L'axe PL a réfuté" not in prompt
+        assert "1 jeu de phrases PL consistant" in prompt
 
     def test_global_findings_carry_readable_leads(self):
         st = _act2_state()
@@ -183,24 +209,19 @@ def _modal_finding(ev: Any) -> Any:
 
 class TestDefectBAgreement:
     def test_pl_verdict_agrees_with_counts(self):
+        # #4207: the PL finding tells the CONSISTENT sets only, as « jeu(x) de
+        # phrases » (never « inférence »); a contradictory set is no finding.
         ev = build_act2_evidence(_act2_state(pl_sat=1, pl_unsat=1))
-        assert (
-            "1 inférence PL inconsistante sur 2 vérifiées"
-            in ev.formal_findings[0].verdict
-        )
-        # total == 1 → the trailing participle agrees too (not « sur 1 vérifiées »)
+        pl = next(f for f in ev.formal_findings if f.kind == "pl")
+        assert "1 jeu de phrases PL consistant" in pl.verdict
+        assert "inférence" not in pl.verdict
         ev1 = build_act2_evidence(_act2_state(pl_sat=0, pl_unsat=1))
-        assert (
-            "1 inférence PL inconsistante sur 1 vérifiée"
-            in ev1.formal_findings[0].verdict
-        )
+        assert [f for f in ev1.formal_findings if f.kind == "pl"] == []
         ev2 = build_act2_evidence(_act2_state(pl_sat=0, pl_unsat=2))
-        assert (
-            "2 inférences PL inconsistantes sur 2 vérifiées"
-            in ev2.formal_findings[0].verdict
-        )
+        assert [f for f in ev2.formal_findings if f.kind == "pl"] == []
         ev3 = build_act2_evidence(_act2_state(pl_sat=3, pl_unsat=0))
-        assert "3 inférences PL consistantes" in ev3.formal_findings[0].verdict
+        pl3 = next(f for f in ev3.formal_findings if f.kind == "pl")
+        assert "3 jeux de phrases PL consistants" in pl3.verdict
 
     def test_fol_verdict_agrees_with_counts(self):
         ev = build_act2_evidence(_act2_state(fol_sat=1))

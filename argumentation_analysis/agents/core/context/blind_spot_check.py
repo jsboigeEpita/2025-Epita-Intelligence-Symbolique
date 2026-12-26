@@ -42,6 +42,8 @@ import logging
 import os
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional, Tuple
 
+from argumentation_analysis.core.wall_clock import scaled
+
 from ._json_reply import request_json_reply
 
 logger = logging.getLogger(__name__)
@@ -417,7 +419,7 @@ async def check_blind_spots(
     async def _one(persona: str, text: str) -> Tuple[str, List[Dict[str, Any]]]:
         try:
             return await asyncio.wait_for(
-                _check_field(text, source, _ask), timeout=budget_s
+                _check_field(text, source, _ask), timeout=scaled(budget_s)
             )
         except asyncio.TimeoutError:
             return "timeout", []
@@ -444,7 +446,7 @@ async def check_blind_spots(
     if name_actors and kept:
         try:
             record["naming"] = await asyncio.wait_for(
-                _name_actors(kept, source, _ask), timeout=budget_s
+                _name_actors(kept, source, _ask), timeout=scaled(budget_s)
             )
         except asyncio.TimeoutError:
             record["naming"] = "timeout"

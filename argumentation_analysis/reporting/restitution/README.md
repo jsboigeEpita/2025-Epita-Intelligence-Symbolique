@@ -11,7 +11,7 @@ Parent : [`reporting/README.md`](../README.md).
 - Qualité : `readability_gate.py` (`GateVerdict` :193, `ReadabilityGate` :369, `ReaderCheckResult` :567), `conclusion_salience.py` (`assess_conclusion_salience` :263) ;
 - Identification : `virtuous_identification.py` (`ExtractProfile` :118, `VirtuousCandidate` :152, `VirtuousInventory` :170, `identify` :225, `render_inventory_report` :300, `detect_virtuous_mode` :505) ;
 - Actes : `act1_framing` (667 l.), `act2_narrative` (1 558 l.), `act3_conclusion` (2 646 l.) ;
-- Prose partagée : `fr_accord.py` (`accord` :17), `formal_derivation.py` (`extract_tested_content` :87), `specialist_roles.py` (`classify_specialist_roles` :145), `dung_reader.py` (`appendix_ref` :95, `appendix_refs_in` :105, `backend_provenance` :114), `global_projection.py` (`GlobalFinding` :45, `project_global_findings` :61), `factual_consistency_check.py` (`check_factual_consistency` :150), `native_dung.py` (210 l.) ;
+- Prose partagée : `fr_accord.py` (`accord` :17), `formal_derivation.py` (`read_tested_content`), `specialist_roles.py` (`classify_specialist_roles` :145), `dung_reader.py` (`appendix_ref` :95, `appendix_refs_in` :105, `backend_provenance` :114), `global_projection.py` (`GlobalFinding` :45, `project_global_findings` :61), `factual_consistency_check.py` (`check_factual_consistency` :150), `native_dung.py` (210 l.) ;
 - Adaptateurs : `pipeline_adapter.py` (279 l.), `conversational_adapter.py` (248 l.), `state_adapter.py` (`state_to_appendix_mapping` :97).
 
 `__init__.py` (49 l.) exporte 15 noms — tous vérifiés réels, zéro fantôme.

@@ -82,6 +82,7 @@ from argumentation_analysis.core.llm_service import (
 # #3096 — the ONE per-provider wire-compat decision (JSON mode + sampling
 # params). Not in llm_service: the route naming belongs to #3095/#3096
 # item 6 (another lane's file).
+from argumentation_analysis.core.wall_clock import scaled
 from argumentation_analysis.core.endpoint_compat import (
     resolved_json_response_format,
     sampling_kwargs,
@@ -387,7 +388,9 @@ def _make_agentic_llm_callable() -> Tuple[Optional[Callable[[str], str]], str, s
             "degrading to lexical detectors (traced in the phase state)."
         )
         return None, "no_sdk", ""
-    client = OpenAI(api_key=api_key, base_url=base_url, timeout=120.0, max_retries=1)
+    client = OpenAI(
+        api_key=api_key, base_url=base_url, timeout=scaled(120.0), max_retries=1
+    )
 
     def _call(prompt: str) -> str:
         # #2324 : ce callable doit passer par le seam BO-3 (#1473) comme
@@ -929,7 +932,7 @@ async def _guarded_chat_completion(
     if _LLM_CALL_TIMEOUT_S > 0:
         return await asyncio.wait_for(
             cached_raw_chat_completion(client, cache_refresh=cache_refresh, **kwargs),
-            timeout=_LLM_CALL_TIMEOUT_S,
+            timeout=scaled(_LLM_CALL_TIMEOUT_S),
         )
     return await cached_raw_chat_completion(
         client, cache_refresh=cache_refresh, **kwargs
@@ -5392,10 +5395,10 @@ _NEURAL_ONE_SHOT_ROUND_S = 100.0
 def _neural_reading_limit_s(text_length: int, regime: str) -> float:
     """How long the self-hosted tier may read one document."""
     if regime == "funnel":
-        return _NEURAL_FUNNEL_LIMIT_S
+        return scaled(_NEURAL_FUNNEL_LIMIT_S)
     chunks = len(chunked_reading_offsets(text_length, WHOLE_TEXT_CALL_CAPACITY))
     rounds = math.ceil(chunks / K_CALL_CONCURRENCY)
-    return max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S)
+    return scaled(max(_NEURAL_FUNNEL_LIMIT_S, rounds * _NEURAL_ONE_SHOT_ROUND_S))
 
 
 async def _invoke_camembert_fallacy(
@@ -9997,13 +10000,14 @@ async def _invoke_hierarchical_fallacy(
         try:
             result_json = await asyncio.wait_for(
                 plugin.run_guided_analysis(argument_text=_effective_text),
-                timeout=300.0,
+                timeout=scaled(300.0),
             )
             result = json.loads(result_json)
         except asyncio.TimeoutError:
             logger.warning(
-                "Wide-net fallacy descent timed out (>300s) on input of %d chars "
+                "Wide-net fallacy descent timed out (>%.0fs) on input of %d chars "
                 "— falling back to per-argument enrichment only (#1087)",
+                scaled(300.0),
                 len(_effective_text),
             )
             result = {
@@ -11029,7 +11033,7 @@ async def _walk_single_fallacy_unit(
                 # #3747 — the unit's stated author, as one reading.
                 stated_author=stated_author,
             ),
-            timeout=120.0,
+            timeout=scaled(120.0),
         )
         result: Dict[str, Any] = json.loads(result_json)
         result["source_arg_id"] = arg_id
@@ -11058,7 +11062,7 @@ async def _walk_single_fallacy_unit(
                         # #3747 — the same reading, on the fallback.
                         stated_author=stated_author,
                     ),
-                    timeout=45.0,
+                    timeout=scaled(45.0),
                 )
                 oneshot: Dict[str, Any] = json.loads(oneshot_json)
                 oneshot["source_arg_id"] = arg_id
@@ -11917,6 +11921,10 @@ def _normalize_items_with_quotes(items: list[Any]) -> list[Dict[str, Any]]:
             author = item.get("move_author")
             if isinstance(author, str) and author.strip():
                 entry["move_author"] = author.strip()
+            for key in ("move_type", "staged_claim"):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    entry[key] = value.strip()
             result.append(entry)
     return result
 
@@ -12432,18 +12440,40 @@ async def _invoke_fact_extraction(
         # same sequence the sequential loop read, whatever order the calls
         # completed in. A stalled window no longer freezes the axis (#3435
         # measured one stalled call costing a whole phase).
+        from argumentation_analysis.agents.core.context.nonverbal_cues import (
+            classify_document_cues,
+            fit_cues_to_windows,
+            interpreted_moves,
+            window_prompt,
+        )
+
+        _scene_cues = classify_document_cues(input_text)
+        _cues = _scene_cues["gestures"]
+        _readings, _planned_spans = fit_cues_to_windows(
+            input_text, _readings, _planned_spans, _cues
+        )
+        _seen_cue_offsets: Set[int] = set()
+        _window_cues = [
+            [cue for cue in _cues if lo <= cue["offset"] and cue["end"] <= hi]
+            for lo, hi in _planned_spans
+        ]
         _window_answers = await gather_k_calls(
             [
                 _extraction_call_one_window(
                     client=client,
                     model_id=model_id,
                     det_params=det_params,
-                    system_content=system_content,
+                    system_content=window_prompt(
+                        system_content,
+                        _window_cues[_index],
+                        _window_reading,
+                        _planned_spans[_index][0],
+                    ),
                     extraction_fmt=_extraction_fmt,
                     reading=_window_reading,
                     flags=_extraction_flags,
                 )
-                for _window_reading in _readings
+                for _index, _window_reading in enumerate(_readings)
             ]
         )
         for _window_index, _data in enumerate(_window_answers):
@@ -12454,13 +12484,21 @@ async def _invoke_fact_extraction(
             # reading, whatever plan produced it: integral, k chunks at the
             # capacity, or lot 8's stratified windows.
             _read_spans.append(_planned_spans[_window_index])
+            # A staged move must refer to a code-selected cue, not an
+            # unsolicited entry in the ordinary arguments array.
+            _window_arguments = [
+                item
+                for item in _normalize_items_with_quotes(_data.get("arguments", []))
+                if item.get("move_type") != "non_verbal"
+            ]
             arguments.extend(
-                _cross_window_unique(
-                    _normalize_items_with_quotes(_data.get("arguments", [])),
-                    _seen_arguments,
-                    "text",
-                )
+                _cross_window_unique(_window_arguments, _seen_arguments, "text")
             )
+            for move in interpreted_moves(_data, _window_cues[_window_index]):
+                cue_offset = move["source_offset"]
+                if cue_offset not in _seen_cue_offsets:
+                    arguments.append(move)
+                    _seen_cue_offsets.add(cue_offset)
             claims.extend(
                 _cross_window_unique(
                     _normalize_items_with_quotes(_data.get("claims", [])),
@@ -12511,6 +12549,10 @@ async def _invoke_fact_extraction(
                 "arguments": arguments,
                 "claims": claims,
                 "fallacies": fallacies,
+                "scene_cues": {
+                    "gesture_count": _scene_cues["gesture_count"],
+                    "audience": _scene_cues["audience"],
+                },
                 "summary": _summary,
                 "claim_count": len(claims),
                 "argument_count": len(arguments),
@@ -13213,6 +13255,11 @@ async def _invoke_propositional_logic(
                             t.formula[:30]: t.original_text[:60] for t in valid
                         }
                         pl_metrics["fallback_nl"] = len(valid)
+                        # The batch can be heuristic without a route; retain
+                        # that provenance even when there is no state object.
+                        pl_metrics["fallback_nl_method"] = getattr(
+                            batch, "method", "unknown"
+                        )
                         # #3030 residual (coord review R1088): when THIS arm
                         # is the producer, the record written at the Pass 2
                         # gate over-claims (k=10 attempted by Pass 2's empty
@@ -13245,6 +13292,11 @@ async def _invoke_propositional_logic(
                                 unit_ids=[
                                     u.unit_id for u in _pl_attempted_sel.selected
                                 ],
+                                extra_fields={
+                                    "fallback_nl_method": pl_metrics[
+                                        "fallback_nl_method"
+                                    ]
+                                },
                             )
                         logger.info(
                             f"NL-to-logic translated {len(valid)}/{len(_pl_targets)} "
@@ -14414,6 +14466,10 @@ async def _invoke_fol_reasoning(
                     valid = [t for t in batch.translations if t.is_valid]
                     if valid:
                         formulas = []
+                        fol_metrics["fallback_nl"] = len(valid)
+                        fol_metrics["fallback_nl_method"] = getattr(
+                            batch, "method", "unknown"
+                        )
                         # #3107 — the NL translator answers one batch for its
                         # head of texts; the batch is the provenance boundary,
                         # and the cause names it as coarse rather than
@@ -14457,6 +14513,11 @@ async def _invoke_fol_reasoning(
                                 unit_ids=[
                                     u.unit_id for u in _fol_attempted_sel.selected
                                 ],
+                                extra_fields={
+                                    "fallback_nl_method": fol_metrics[
+                                        "fallback_nl_method"
+                                    ]
+                                },
                             )
                         logger.info(
                             f"NL-to-logic translated {len(valid)}/{len(_fol_targets)} "
@@ -18291,7 +18352,7 @@ async def _invoke_act1_framing(
             )
             try:
                 checked = await asyncio.wait_for(
-                    check_document(state, check_llm), timeout=180.0
+                    check_document(state, check_llm), timeout=scaled(180.0)
                 )
             except asyncio.TimeoutError:
                 checked = {"status": "timeout"}

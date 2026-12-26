@@ -368,10 +368,6 @@ class TestTheDungRefCitesAPrintedAnnex:
         points = _collect_weak_points(
             {},
             {"arg_2": "multi"},
-            0,
-            0,
-            None,
-            None,
             citable_refs={"Annexe Dung[multi]"},
             primary_semantics="preferred",
             state=self._sourced_state("multi"),
@@ -392,10 +388,6 @@ class TestTheDungRefCitesAPrintedAnnex:
         points = _collect_weak_points(
             {},
             {"arg_2": "preferred"},
-            0,
-            0,
-            None,
-            None,
             citable_refs={"Annexe Dung[preferred]"},
             primary_semantics="preferred",
             state=self._sourced_state("preferred"),
@@ -412,10 +404,6 @@ class TestTheDungRefCitesAPrintedAnnex:
         points = _collect_weak_points(
             {},
             {"arg_2": "multi"},
-            0,
-            0,
-            None,
-            None,
             citable_refs=set(),
             state=self._sourced_state("multi"),
         )

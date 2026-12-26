@@ -82,7 +82,10 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
 
 from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import score_with_scale  # #3394
-from .formal_derivation import fol_inference_sentence  # #3545 — act sentence
+from .formal_derivation import (  # #3545 — act sentence; #4207 — guest predicate
+    fol_inference_sentence,
+    is_guest_formal_entry,
+)
 from .arena_record import (  # #3073: shared arena record with act1
     ArenaRecord,
     build_arena_record,
@@ -164,9 +167,6 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     move_author_label_of,
     reported_position_qualifier,  # #3513 — one qualifier reader, every surface
     taxonomy_definition_note,  # #3394
-)
-from argumentation_analysis.orchestration.fol_cause import (  # #3237
-    FORMAL_CAUSE_NAMING_RULE,
 )
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
@@ -437,9 +437,10 @@ _ALL_AXES: Tuple[str, ...] = (
     _AXIS_DUNG,
 )
 
-# Formula prefixes written by a formalism into ANOTHER formalism's container
-# (#1605). See _is_guest_formal_entry for why the host axis must not credit them.
-_GUEST_FORMULA_MARKERS: Tuple[str, ...] = ("dl:", "cl(", "qbf:")
+# #1605 — a formalism writing into ANOTHER formalism's container: the predicate
+# lives in formal_derivation.is_guest_formal_entry (one definition, also read
+# by the reading record's method note #4207); _is_guest_formal_entry below
+# delegates.
 
 # --- #1605: the blocking half of the conclusion gate -------------------------
 #
@@ -1005,57 +1006,23 @@ def _fol_verdict(result: Dict[str, Any]) -> Optional[bool]:
 def _is_guest_formal_entry(result: Dict[str, Any]) -> bool:
     """True when a record in a formal container was written by ANOTHER formalism.
 
-    #1605: the formal containers are shared. ``fol_analysis_results`` also
-    receives Description Logic verdicts (``state_writers._write_dl_to_state``
-    renders them as ``formulas=["DL: <message>"]``), and
-    ``propositional_analysis_results`` receives Conditional-Logic (``CL(...)``)
-    and QBF ones. Sharing a container is a storage decision and is fine; letting
-    a GUEST verdict credit the HOST axis is not — measured on 2 of 3 real
-    corpora, the ``formal_fol`` axis was carried solely by a DL prose entry on
-    runs where the real FOL theory failed to parse, so the conclusion was
-    granted first-order support that no first-order solver ever produced.
-
-    Conservative on purpose: only an entry whose formulas are *all* guest
-    markers is treated as a guest, so a real theory that happens to mention a
-    marker keeps its credit.
+    #1605: the formal containers are shared. Delegates to
+    :func:`formal_derivation.is_guest_formal_entry`, the one definition the
+    reading record's method note also reads (#4207); the name stays here for
+    the act's readers and tests.
     """
-    formulas = result.get("formulas")
-    if not isinstance(formulas, list) or not formulas:
-        return False
-    return all(
-        isinstance(f, str) and f.strip().lower().startswith(_GUEST_FORMULA_MARKERS)
-        for f in formulas
-    )
-
-
-def _pl_inconsistent(state: Any) -> int:
-    """Count PL inferences the Tweety solver found inconsistent (real-in-state).
-
-    Uses ``_pl_verdict`` (canonical ``satisfiable`` key) so the PL axis is read
-    the same way as the FOL axis and the virtuous-mode detector — #1151 C.
-    """
-    pl = getattr(state, "propositional_analysis_results", None)
-    if not isinstance(pl, list):
-        return 0
-    return sum(
-        1
-        for r in pl
-        if isinstance(r, dict)
-        and not _is_guest_formal_entry(r)
-        and _pl_verdict(r) is False
-    )
+    return is_guest_formal_entry(result)
 
 
 def _pl_verified(state: Any) -> int:
-    """Count PL theories the Tweety solver verified (any verdict, real-in-state).
+    """Count the CONSISTENT PL translation sets (``satisfiable is True``).
 
-    D1c (#1167): a CONSISTENT PL theory (``satisfiable is True``) is a real
-    formal result, not a non-event — the solver ran and confirmed the
-    discourse's propositional structure holds. The formal axis must credit it
-    as non-trivial so a coherent text (no inconsistency) still surfaces a
-    formal finding (satisfiable IS a result). Counts True AND False verdicts;
-    unverified (None) theories are excluded — #1019 (never ``bool()`` a formal
-    verdict: None ≠ False).
+    D1c (#1167): a consistent PL set is a real formal result — the solver ran
+    and found the translated statements can hold together. #4207: a set our
+    translation found unsatisfiable is NOT credited to the axis — it says our
+    translated statements contradict each other, not that the text does — so
+    only ``True`` verdicts count; contradictory (False) and unverified (None)
+    records are excluded (#1019: never ``bool()`` a verdict).
     """
     pl = getattr(state, "propositional_analysis_results", None)
     if not isinstance(pl, list):
@@ -1065,91 +1032,18 @@ def _pl_verified(state: Any) -> int:
         for r in pl
         if isinstance(r, dict)
         and not _is_guest_formal_entry(r)
-        and _pl_verdict(r) is not None
+        and _pl_verdict(r) is True
     )
-
-
-def _fol_inconsistent(state: Any) -> int:
-    """Count FOL theories the Tweety solver found inconsistent (real-in-state)."""
-    fol = getattr(state, "fol_analysis_results", None)
-    if not isinstance(fol, list):
-        return 0
-    return sum(
-        1
-        for r in fol
-        if isinstance(r, dict)
-        and not _is_guest_formal_entry(r)
-        and r.get("consistent") is False
-    )
-
-
-def _fol_stated_causes(state: Any) -> List[str]:
-    """The causes each INCONSISTENT FOL theory stated (#3107), in entry order.
-
-    Read from ``consistency_cause`` — computed by the writer from the formulas
-    and their source units. Empty when no theory stated one: an artefact from
-    before the field existed, or a run whose cause could not be established.
-    Never inferred here — a cause this reader invented would be exactly the
-    defect the field repairs.
-    """
-    fol = getattr(state, "fol_analysis_results", None)
-    if not isinstance(fol, list):
-        return []
-    # Lazy on purpose (#2352): the orchestration package ``__init__`` imports
-    # a module that rewrites ``os.environ`` from the root .env at import time
-    # — this renderer must not drag it in module order.
-    from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
-    causes = []
-    for r in fol:
-        if not isinstance(r, dict) or r.get("consistent") is not False:
-            continue
-        if not isinstance(r.get("consistency_cause"), dict):
-            continue
-        if not r["consistency_cause"].get("cause"):
-            continue
-        causes.append(cause_phrase(r["consistency_cause"]))
-    return causes
-
-
-def _pl_stated_causes(state: Any) -> List[str]:
-    """The causes each UNSAT propositional theory stated (#3122), in entry order.
-
-    The PL twin of :func:`_fol_stated_causes`, reading the same
-    ``consistency_cause`` field the #3122 writer attaches (a minimal
-    unsatisfiable core classified by the shared fol_cause vocabulary).
-    Guest entries (CL/SAT/QBF sidecars) carry no cause and never did.
-    Never inferred here — a cause this reader invented would be exactly the
-    defect the field repairs.
-    """
-    pl = getattr(state, "propositional_analysis_results", None)
-    if not isinstance(pl, list):
-        return []
-    # Lazy on purpose (#2352): the orchestration package ``__init__`` imports
-    # a module that rewrites ``os.environ`` from the root .env at import time
-    # — this renderer must not drag it in module order.
-    from argumentation_analysis.orchestration.fol_cause import cause_phrase
-
-    causes = []
-    for r in pl:
-        if not isinstance(r, dict) or _is_guest_formal_entry(r):
-            continue
-        if _pl_verdict(r) is not False:
-            continue
-        if not isinstance(r.get("consistency_cause"), dict):
-            continue
-        if not r["consistency_cause"].get("cause"):
-            continue
-        causes.append(cause_phrase(r["consistency_cause"]))
-    return causes
 
 
 def _fol_verified(state: Any) -> int:
-    """Count FOL theories the Tweety solver verified (any verdict, real-in-state).
+    """Count the CONSISTENT FOL theories (``consistent is True``).
 
-    D1c (#1167): a CONSISTENT FOL theory (``consistent is True``) is a real
-    formal result — credit it so a coherent text surfaces a formal finding.
-    Counts True AND False verdicts; excludes unverified (None) — #1019.
+    D1c (#1167): a consistent FOL theory is a real formal result — credit it
+    so a coherent text surfaces a formal finding. #4207: a theory our
+    translation found inconsistent is not credited to the axis (the PL twin
+    above); only ``True`` verdicts count, unverified (None) and contradictory
+    (False) records are excluded.
     """
     fol = getattr(state, "fol_analysis_results", None)
     if not isinstance(fol, list):
@@ -1159,7 +1053,7 @@ def _fol_verified(state: Any) -> int:
         for r in fol
         if isinstance(r, dict)
         and not _is_guest_formal_entry(r)
-        and (r.get("consistent") is True or r.get("consistent") is False)
+        and r.get("consistent") is True
     )
 
 
@@ -1175,10 +1069,6 @@ def _fol_verified(state: Any) -> int:
 def _collect_weak_points(
     fallacies: Dict[str, Any],
     dung_rejected: Dict[str, str],
-    pl_inc: int,
-    fol_inc: int,
-    fol_causes: Optional[List[str]] = None,
-    pl_causes: Optional[List[str]] = None,
     citable_refs: Optional[Set[str]] = None,
     primary_semantics: Optional[str] = None,
     state: Any = None,
@@ -1187,8 +1077,11 @@ def _collect_weak_points(
 
     Each weak point is bound to (a) a located argument and (b) the concrete
     verdict that flagged it — the spec §4 weaving anchors. We surface the
-    fallacies that *target* an argument, plus the formal rejections. Never
+    fallacies that *target* an argument, plus the Dung rejections. Never
     fabricate a weak point (G4, anti-pendule #1019/#369).
+
+    #4207 — a PL or FOL set our translation found contradictory is no weak
+    point of the discourse: it leaves the acts and is told in the method note.
     """
     points: List[StructuringWeakPoint] = []
     for _fid, fdata in fallacies.items():
@@ -1267,42 +1160,6 @@ def _collect_weak_points(
                 ),
                 target_arg_id=str(arg_id),
                 detail=f"« {_target_quote} » et « {_attacker_quote} » (graphe de Dung){_ref_note}",
-            )
-        )
-    if pl_inc:
-        # #3122 — the cause the writer stated, when one was stated. Without
-        # it this label said only "inconsistent", and the conclusion read a
-        # bare UNSAT as the discourse's own incoherence — the PL twin of the
-        # misreading #3107 removed from the FOL leg.
-        pl_cause_text = " ; ".join(pl_causes or [])
-        points.append(
-            StructuringWeakPoint(
-                source="pl",
-                label=(
-                    f"{accord(pl_inc, 'inférence propositionnelle inconsistante', 'inférences propositionnelles inconsistantes')} "
-                    f"(solveur Tweety"
-                    + (f" — {pl_cause_text}" if pl_cause_text else "")
-                    + ")"
-                ),
-                target_arg_id="—",
-            )
-        )
-    if fol_inc:
-        # #3107 — the cause the writer stated, when one was stated. Without
-        # it this label said only "inconsistent", and the conclusion supplied
-        # the rest: on a two-speaker document it read as one speaker's
-        # reasoning invalidated, pinned on quantifier scope by the synthesis.
-        cause_text = " ; ".join(fol_causes or [])
-        points.append(
-            StructuringWeakPoint(
-                source="fol",
-                label=(
-                    f"{accord(fol_inc, 'théorie du premier ordre inconsistante', 'théories du premier ordre inconsistantes')} "
-                    f"(solveur Tweety"
-                    + (f" — {cause_text}" if cause_text else "")
-                    + ")"
-                ),
-                target_arg_id="—",
             )
         )
     return points
@@ -1788,13 +1645,17 @@ def _collect_local_llm_dimension(state: Any) -> List[AbsentDimension]:
 def _collect_undecided_formal_axes(state: Any) -> List[AbsentDimension]:
     """The formal axes whose every result came back undecided (#2344).
 
-    ``_pl_verified``/``_fol_verified`` count decided verdicts only, which is
-    right for the band. But they made an axis that ran and broke read exactly
-    like an axis that never ran: results in the state, none decided (the
-    translation produced nothing, the parser rejected everything, the solver
-    raised or is not installed). Measured: same prompt, same conclusion, same
-    ``degraded``. Such an axis was not evaluated, and the absence channel says
-    so, with the producer's own message as the reason.
+    ``_pl_verified``/``_fol_verified`` count consistent verdicts only, which is
+    right for the band — but an axis that ran and broke must not read like an
+    axis that never ran: results in the state, none decided (the translation
+    produced nothing, the parser rejected everything, the solver raised or is
+    not installed). Measured: same prompt, same conclusion, same ``degraded``.
+    Such an axis was not evaluated, and the absence channel says so, with the
+    producer's own message as the reason.
+
+    #4207 — a contradictory PL/FOL set IS a decided result: the axis ran and
+    answered. It gives the band no credit and the acts no finding, but it is
+    not « not evaluated », so this list never names it.
 
     An axis with at least one decided result is not lost: the conclusion stands
     on its decided results, and the appendix counts the undecided ones
@@ -3644,11 +3505,11 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         for c in counters
         if isinstance(c, dict) and (c.get("target_arg_id") or c.get("counter_content"))
     )
-    pl_inc = _pl_inconsistent(state)
-    fol_inc = _fol_inconsistent(state)
-    # D1c (#1167): a verified-consistent theory is a real formal result too —
-    # the formal axis credits ANY verified verdict (satisfiable/consistent True
-    # OR False), so a coherent text surfaces a non-trivial formal finding.
+    # D1c (#1167): a consistent PL/FOL set is a real formal result — credit
+    # it so a coherent text surfaces a non-trivial formal finding. #4207: a
+    # set our translation found contradictory gives the axis NO credit (not
+    # to the band, not to the claim gate): it is a limit of our translation,
+    # told once in the method note, never a result of the acts.
     pl_verified = _pl_verified(state)
     fol_verified = _fol_verified(state)
     dung_rejected = decode_native_dung(state).rejected_by_arg
@@ -3681,19 +3542,11 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     if dung_rejected:
         axes_nontrivial.append(_AXIS_DUNG)
 
-    # #3107 — the causes the FOL writer stated, read from the same entries
-    # ``_fol_inconsistent`` counts. Empty when none was stated.
-    fol_causes = _fol_stated_causes(state)
-    # #3122 — same for the PL leg, read from the entries ``_pl_inconsistent``
-    # counts (guest sidecars never carry a cause).
-    pl_causes = _pl_stated_causes(state)
+    # #3107/#3122 causes are no longer read: a contradictory PL/FOL set left
+    # the weak points (#4207).
     weak_points = _collect_weak_points(
         fallacies,
         dung_rejected,
-        pl_inc,
-        fol_inc,
-        fol_causes,
-        pl_causes,
         citable_refs=_citable_dung_refs,
         primary_semantics=_primary_dung_semantics,
         state=state,
@@ -4262,9 +4115,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             _weak_cap = max(_weak_cap, sum(1 for wp in _weak_points if _on_claim(wp)))
         for wp in _weak_points[:_weak_cap]:
             # #3231 — only a fallacy point carries a detector's confidence
-            # (a Dung/PL/FOL verdict is a computation, not a measurement —
-            # it has no confidence to print); among them, unmeasured is
-            # printed as unmeasured, never filled in (#3029).
+            # (a Dung verdict is a computation, not a measurement — it has no
+            # confidence to print); among them, unmeasured is printed as
+            # unmeasured, never filled in (#3029).
             line = (
                 f"  - [{wp.source}] {wp.label} sur {wp.target_arg_id}"
                 + (f" : {wp.detail}" if wp.detail else "")
@@ -4382,7 +4235,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "\n".join(
             f"  - {wp.label} sur {wp.target_arg_id} (ancre : {wp.source})"
             for wp in evidence.weak_points
-            if wp.source in ("fallacy", "pl", "fol", "dung")
+            if wp.source in ("fallacy", "dung")
         )
         or "  (aucun point faible structurel localisé)"
     )
@@ -4862,17 +4715,13 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"{READING_BASIS_RULE}\n"
         f"{setaf_side_rule}"
         f"{speaker_rule}"
-        # #3237 — the cause rule is now the shared constant from fol_cause
-        # (the vocabulary's one home): Act II misstated a recorded cause
-        # because only this act carried the rule. Same words, one father.
         # #4125 — a ready-made sentence said that a consistent theory « confirms »
         # the reasoning. The record classes that result as non-discriminating.
         # A second one described the ROLE of the formal verdict (« un APPUI »)
         # even when no result decides: 9 last acts of 27 recited it to the reader.
-        f"- {FORMAL_CAUSE_NAMING_RULE} « le cadre\n"
-        "  d'argumentation isole cette revendication comme rejetée » reste\n"
-        "  disponible — toujours au service du jugement du lecteur, jamais en\n"
-        "  sous-section isolée.\n"
+        "- « Le cadre d'argumentation isole cette revendication comme rejetée »\n"
+        "  reste disponible — toujours au service du jugement du lecteur, jamais\n"
+        "  en sous-section isolée.\n"
         "- Respecte STRICTEMENT le plafond de claim de la bande : ne formule rien\n"
         "  au-delà de ce qu'elle autorise.\n"
         # #3158 (second instance) — le canal débat rendait un VERDICT de

@@ -98,9 +98,10 @@ class TestOneTheoryPerFormulaSet:
         status = _fol_axis_status(state.fol_analysis_results)
         assert status["verifiees"] == 1
         assert status["consistantes"] == 0
-        assert status["inconsistantes"] == 1, (
-            "the theory reads as the external solver found it; the divergence "
-            "is not a second theory"
+        assert status["incompatibles"] == 1, (
+            "the theory reads as the external solver found it (#4207: counted "
+            "as incompatible, not as an inconsistency of the text); the "
+            "divergence is not a second theory"
         )
 
     def test_a_degraded_entry_takes_the_external_verdict_with_its_source(self):

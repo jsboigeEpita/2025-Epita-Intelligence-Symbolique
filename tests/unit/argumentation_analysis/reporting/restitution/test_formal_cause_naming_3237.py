@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""#3237 — one cause rule for both acts, and the check that guarantees it.
+"""#3237 — no act charges a formal contradiction to a voice, and its check.
 
 The R1110c render (coordinator's seat, doc_A, code ``4101cdc26``) showed Act
 II describing a formal contradiction whose recorded cause is
@@ -9,10 +9,9 @@ says it cannot establish. Act III's prompt carried the #3107 cause rule; Act
 II's did not.
 
 Witnesses here:
-- the rebuilt Act II prompt carries ``FORMAL_CAUSE_NAMING_RULE`` (born red on
-  main, where the rule reaches Act III only);
-- both acts carry the SAME constant — the imported text, not a copy that can
-  drift;
+- neither act's prompt speaks of a refuted PL/FOL record, nor offers a wording
+  for its cause (#4207: such a record is a limit of our own translation; the
+  former rule on its cause had no material left to bind);
 - the post-render check flags the R1110c shape (same-sentence and anaphoric
   tie), stays silent on a ``between_voices`` state (the run then documents
   the two voices), on a cause-less state, and on a rhetorical voice clash
@@ -25,6 +24,8 @@ Synthetic vocabularies only — no corpus text, opaque ids only.
 """
 
 from types import SimpleNamespace
+
+import pytest
 
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_evidence,
@@ -41,9 +42,16 @@ from argumentation_analysis.reporting.restitution.formal_cause_check import (
     strip_voice_clash_cause_sentences,
 )
 
-# A distinctive fragment of the rule — the sentence that was missing from
-# Act II's prompt on main (the misstated cause is charged to a speaker).
-_RULE_FRAGMENT = "n'attribue jamais cette inconsistance au raisonnement d'un locuteur"
+# The wordings the former cause rule and evidence lines put under the writer's
+# eyes. None may come back: a writer repeats what its prompt says.
+_CAUSE_WORDINGS = (
+    "contradiction entre voix",
+    "auto-contradiction",
+    "contradiction entre unités sources",
+    "cause non établie",
+    "insatisfiable",
+    "théorie du premier ordre est inconsistante",
+)
 
 # The R1110c shape, in the witness's own words: the generic part of the
 # rendered sentence only (« le point où les deux voix se heurtent »), tied to
@@ -95,41 +103,26 @@ def _refuted_fol_state(cause: str = "between_sources") -> SimpleNamespace:
     )
 
 
-class TestOneRuleOneFather:
-    """Both acts' prompts carry the cause rule, from the same constant."""
+class TestNoActPromptSpeaksOfARefutedRecord:
+    """#4207 — the acts receive neither the record, nor its cause, nor a rule."""
 
-    def test_act2_prompt_carries_the_cause_rule(self):
-        """DoD 1 — rebuilt Act II prompt carries the rule (absent on main)."""
-        prompt = build_act2_prompt(build_act2_evidence(_refuted_fol_state()))
-        assert _RULE_FRAGMENT in prompt, (
-            "Act II's prompt must carry FORMAL_CAUSE_NAMING_RULE: Act II "
-            "receives the recorded causes on its evidence lines, and without "
-            "the rule that binds the prose to them it misstates the cause "
-            "(R1110c — the defect this issue repairs)"
+    @pytest.mark.parametrize("cause", ["between_sources", "between_voices"])
+    @pytest.mark.parametrize("act", ["II", "III"])
+    def test_no_cause_wording_reaches_the_writer(self, act, cause):
+        state = _refuted_fol_state(cause)
+        state.propositional_analysis_results = [
+            {
+                "satisfiable": False,
+                "formulas": ["p", "!p"],
+                "consistency_cause": {"cause": cause},
+            }
+        ]
+        prompt = (
+            build_act2_prompt(build_act2_evidence(state))
+            if act == "II"
+            else build_act3_prompt(build_act3_evidence(state))
         )
-
-    def test_act3_prompt_still_carries_the_cause_rule(self):
-        """The inline #3107 block became the constant — Act III keeps it."""
-        prompt = build_act3_prompt(build_act3_evidence(_refuted_fol_state()))
-        assert _RULE_FRAGMENT in prompt, (
-            "Act III's prompt carried the rule since #3107; moving it to the "
-            "shared constant must not lose it"
-        )
-
-    def test_both_acts_carry_the_imported_constant_not_a_copy(self):
-        """One father — the imported text, so no second wording can drift."""
-        # Imported lazily so the behavior witnesses above stay runnable
-        # against a tree where the constant does not exist yet (born red).
-        from argumentation_analysis.orchestration.fol_cause import (
-            FORMAL_CAUSE_NAMING_RULE,
-        )
-
-        for build_prompt, build_evidence in (
-            (build_act2_prompt, build_act2_evidence),
-            (build_act3_prompt, build_act3_evidence),
-        ):
-            prompt = build_prompt(build_evidence(_refuted_fol_state()))
-            assert FORMAL_CAUSE_NAMING_RULE in prompt
+        assert [w for w in _CAUSE_WORDINGS if w in prompt] == []
 
 
 class TestStatedFormalCauses:

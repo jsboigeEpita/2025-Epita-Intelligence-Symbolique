@@ -47,7 +47,9 @@ COLLECTORS: Dict[Tuple[str, str], Followed] = {
     ("act2", "_collect_governance"): ("governance",),
     ("act2", "_collect_debate"): ("debate",),
     ("act2", "_collect_formal_findings"): ("propositional", "fol", "modal"),
-    ("act3", "_collect_weak_points"): ("fallacy", "dung", "propositional", "fol"),
+    # #4207: a contradictory PL/FOL translation set gives no weak point — the
+    # collector follows the fallacy and Dung lenses only.
+    ("act3", "_collect_weak_points"): ("fallacy", "dung"),
     ("act3", "_collect_quality_strengths"): ("quality",),
     ("act3", "_collect_governance"): ("governance",),
     ("act3", "_collect_debate"): ("debate",),
@@ -78,6 +80,7 @@ STATE_FIELDS: Dict[str, Followed] = {
     "identified_arguments": "the units every lens reads",
     "argument_provenance": "who speaks each unit",
     "analysis_coverage": "how many units each phase examined",
+    "scene_cues": "the reactions of the room the transcript records, no formal output",
     "raw_text": "the document",
     "source_metadata": "context of the document",
     "stakes_and_stakeholders": "context of the document",

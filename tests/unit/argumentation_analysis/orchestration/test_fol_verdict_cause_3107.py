@@ -41,7 +41,6 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     _collect_weak_points,
-    _fol_stated_causes,
     build_act3_prompt,
     Act3Evidence,
 )
@@ -170,13 +169,15 @@ class TestWriterAndRender:
         assert entry["consistency_cause"]["cause"] == "between_voices"
         assert entry["formula_sources"] == [[a], [b]]
 
+        # #4207: the appendix counts the contradictory theory as
+        # ``incompatibles`` and states no cause (the cause stays on the
+        # stored record, above).
         status = _fol_axis_status(state.fol_analysis_results)
-        assert status["inconsistantes"] == 1
-        assert any(
-            "contradiction entre voix" in c for c in status.get("causes", [])
-        ), status
+        assert status["incompatibles"] == 1
+        assert "inconsistantes" not in status
+        assert "causes" not in status
 
-    def test_act2_finding_carries_the_cause_and_never_invalidates_a_voice(self):
+    def test_act2_gives_no_finding_for_a_contradictory_fol_set(self):
         state, a, b = _two_voice_state()
         formulas = ["P(a)", "!P(a)"]
         cause = classify_inconsistency(
@@ -185,14 +186,9 @@ class TestWriterAndRender:
         _write_fol_to_state(_fol_output(formulas, cause, [[a], [b]]), state, {})
 
         findings = _collect_formal_findings(state)
-        fol = [f for f in findings if f.kind == "fol"]
-        assert len(fol) == 1
-        assert "contradiction entre voix" in fol[0].detail
-        assert "invalid" not in fol[0].detail.lower()
-        # The scope is named ONLY to rule it out — the ground pair is the cause.
-        assert "portée des quantificateurs n'y joue aucun rôle" in fol[0].detail
+        assert [f for f in findings if f.kind == "fol"] == []
 
-    def test_act3_weak_point_and_prompt_read_the_cause(self):
+    def test_act3_gives_no_weak_point_for_a_contradictory_fol_set(self):
         state, a, b = _two_voice_state()
         formulas = ["P(a)", "!P(a)"]
         cause = classify_inconsistency(
@@ -200,16 +196,14 @@ class TestWriterAndRender:
         )
         _write_fol_to_state(_fol_output(formulas, cause, [[a], [b]]), state, {})
 
-        assert any("contradiction entre voix" in c for c in _fol_stated_causes(state))
-        weak = _collect_weak_points({}, {}, 0, 1, _fol_stated_causes(state))
-        assert "contradiction entre voix" in weak[0].label
+        assert _collect_weak_points({}, {}, state=state) == []
 
         prompt = build_act3_prompt(Act3Evidence())
         assert (
             "invalide ce raisonnement" not in prompt
         ), "the template that produced the misattribution is removed"
-        assert "DIS LA CAUSE" in prompt
-        assert "portée des quantificateurs" in prompt
+        # #4207: nothing for the writer to explain, hence no rule either.
+        assert "DIS LA CAUSE" not in prompt
 
     def test_a_consistent_theory_states_no_cause(self):
         state = UnifiedAnalysisState("texte")

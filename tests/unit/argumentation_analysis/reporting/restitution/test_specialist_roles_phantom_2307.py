@@ -1,22 +1,4 @@
-"""#2307 — a contentless refutation is not a decisive finding.
-
-Measured on the #2298 negative control (no-JVM canary, 11 formal phases
-failed): the run still earned a ``decisif_formel`` surplus item anchored
-``("PL", "solveur Tweety")`` while the solver physically never ran — the
-Acte III prompt said it verbatim: « L'axe PL a réfuté 1 inférence :
-contenu testé non disponible dans l'état ». ``classify_specialist_roles``
-promotes any ``counts["false"] > 0`` to ROLE_DECISIF; when the records are
-placeholder-only, ``extract_tested_content`` returns None and the statement
-admits the absence — but the ROLE (and the surplus item, and the ranked P1)
-still claims a decisive formal refutation. An outage flatters the #1644
-gate (measured: the dead-JVM run carries one MORE established item than
-the healthy control).
-
-Tri-state (#1019): a refutation without tested content is not a refutation
-— the axis established nothing citable, so it earns no role. The honest
-absence lives in the role's absence, not in a decisive statement that
-apologizes for itself.
-"""
+"""#2307/#4207 — no phantom role, with a sourced Dung non-vacuity control."""
 
 from types import SimpleNamespace
 
@@ -27,7 +9,7 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (
 )
 
 
-def _state(pl_records):
+def _state(pl_records=(), modal_records=()):
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A"},
         identified_fallacies={},
@@ -35,9 +17,9 @@ def _state(pl_records):
         counter_arguments=[],
         jtms_beliefs={},
         dung_frameworks={},
-        propositional_analysis_results=pl_records,
+        propositional_analysis_results=list(pl_records),
         fol_analysis_results=[],
-        modal_analysis_results=[],
+        modal_analysis_results=list(modal_records),
         workflow_results={},
     )
 
@@ -74,36 +56,39 @@ class TestContentlessRefutationIsNotDecisive:
         assert [r for r in roles if r.role == ROLE_DECISIF] == []
 
 
-class TestRealRefutationStaysDecisive:
-    def test_formulas_backed_refutation_is_decisive(self):
-        # Non-vacuity: the classifier still knows a REAL refutation when it
-        # sees one — #2960 sharpens "real" to a LOCALIZED conflict (the
-        # complementary ground-atom pair), and that stays decisive.
-        state = _state(
-            [
-                {
-                    "satisfiable": False,
-                    "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-                }
-            ]
-        )
+def _sourced_dung_state():
+    state = _state()
+    state.identified_arguments = {"arg_1": "these A", "arg_2": "these B"}
+    state.raw_text = "these A these B"
+    state.argument_provenance = {
+        "arg_1": {"source_quote": "these A"},
+        "arg_2": {"source_quote": "these B"},
+    }
+    state.dung_frameworks = {
+        "fw": {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_2"],
+            "attacks": [["arg_2", "arg_1"]],
+            "extensions": {"all_members": ["arg_2"]},
+        }
+    }
+    return state
+
+
+class TestSourcedDungRejectionStaysDecisive:
+    def test_sourced_rejection_is_decisive(self):
+        state = _sourced_dung_state()
         roles = classify_specialist_roles(state)
         decisif = [r for r in roles if r.role == ROLE_DECISIF]
-        assert decisif, "a content-backed refutation must stay decisive"
-        assert "PL" in decisif[0].cites
-        assert "mortal" in decisif[0].statement.lower() or "«" in decisif[0].statement
+        assert decisif, "a sourced Dung rejection must stay decisive"
+        assert "arg_1" in decisif[0].cites
+        assert "« these A »" in decisif[0].statement
+        assert "« these B »" in decisif[0].statement
 
     def test_real_refutation_still_reaches_the_surplus(self):
-        state = _state(
-            [
-                {
-                    "satisfiable": False,
-                    "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-                }
-            ]
-        )
+        state = _sourced_dung_state()
         sal = cs.assess_conclusion_salience(state)
         decisif_formel = [
-            s for s in sal.surplus.established if s.cites and "PL" in s.cites
+            s for s in sal.surplus.established if s.cites and "arg_1" in s.cites
         ]
         assert decisif_formel, "the healthy decisive finding must still count"

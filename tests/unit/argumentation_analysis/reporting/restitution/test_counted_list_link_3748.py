@@ -141,13 +141,13 @@ class TestTheWriterLines:
 
     def test_the_conclusion_line_carries_the_note(self):
         state = _state()
-        points = _collect_weak_points(state.identified_fallacies, {}, 0, 0, state=state)
+        points = _collect_weak_points(state.identified_fallacies, {}, state=state)
         assert "arg_9" in points[0].detail_link
 
     def test_the_conclusion_point_is_unchanged_without_a_link(self):
         state = _state()
         del state.identified_arguments["arg_9"]
-        points = _collect_weak_points(state.identified_fallacies, {}, 0, 0, state=state)
+        points = _collect_weak_points(state.identified_fallacies, {}, state=state)
         assert points[0].detail_link == ""
 
     def test_the_second_act_procede_line_carries_the_note(self):

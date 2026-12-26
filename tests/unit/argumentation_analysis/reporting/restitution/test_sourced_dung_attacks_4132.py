@@ -44,7 +44,7 @@ def test_attacker_quote_reaches_both_writer_evidence_paths():
     assert "l'analyse met ces deux passages en opposition" in prompt
     assert "The gate should stay open." in prompt
     points = _collect_weak_points(
-        {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
+        {}, decode_native_dung(state).rejected_by_arg, state=state
     )
     assert len(points) == 1 and quote in points[0].detail
     assert points[0].label == "l'analyse met ces deux passages en opposition"
@@ -68,7 +68,7 @@ def test_unquoted_attacker_never_reaches_writers_as_a_rejection():
     assert "Tenue formelle : le graphe de Dung" not in prompt
     assert "Graphe de Dung : le texte oppose" not in prompt
     assert not _collect_weak_points(
-        {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
+        {}, decode_native_dung(state).rejected_by_arg, state=state
     )
 
 
@@ -81,5 +81,5 @@ def test_unquoted_target_never_reaches_writers_as_a_rejection():
         "Dung" in role.statement for role in classify_specialist_roles(state)
     )
     assert not _collect_weak_points(
-        {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
+        {}, decode_native_dung(state).rejected_by_arg, state=state
     )
