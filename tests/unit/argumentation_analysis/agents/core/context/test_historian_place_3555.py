@@ -382,17 +382,18 @@ class TestAct1ReadsTheField:
         assert "Lieu CONFRONTÉ" in confrontation
         assert _VENUE_NAME in confrontation
         assert str(_VENUE_OFFSET) in confrontation
-        assert _REFUTED_PLACE in confrontation
         assert "le document fait foi sur le lieu" in confrontation
 
-    def test_the_situation_is_marked_as_naming_a_refuted_place(self):
+    def test_the_refuted_place_is_not_given_to_the_writer(self):
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
             _format_historical_block,
         )
 
         block = _format_historical_block(self._state_payload())
 
-        assert "Situation (lieu refuté — voir ci-dessus)" in block
+        # #4202 — under a warning, the writer still copied it.
+        assert _REFUTED_PLACE not in block
+        assert "Situation" not in block
 
     def test_a_consistent_read_renders_byte_identical(self):
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
