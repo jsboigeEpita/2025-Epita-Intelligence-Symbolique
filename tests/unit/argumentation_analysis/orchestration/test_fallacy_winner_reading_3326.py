@@ -21,6 +21,13 @@ import pytest
 
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 
+
+@pytest.fixture(autouse=True)
+def _dummy_service_key(monkeypatch):
+    """The caller constructs a service before invoking the stubbed walk."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-dummy-not-a-key")
+
+
 SOURCE_TEXT = (
     "Une première unité assez longue pour être analysée par la passe. "
     "Une deuxième unité assez longue pour être analysée par la passe. "

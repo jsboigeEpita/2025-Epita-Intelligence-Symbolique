@@ -49,6 +49,13 @@ from argumentation_analysis.core import fallacy_attribution as fa
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration import walk_outcomes as wo
 
+
+@pytest.fixture(autouse=True)
+def _dummy_service_key(monkeypatch):
+    """The callers build a service before the walk or plugin is stubbed."""
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-dummy-not-a-key")
+
+
 SOURCE_TEXT = (
     "Le premier passage du témoin soutient une position vérifiable, avec "
     "assez de mots pour que la passe par argument le retienne. "

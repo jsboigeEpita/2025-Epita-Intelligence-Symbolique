@@ -13255,6 +13255,11 @@ async def _invoke_propositional_logic(
                             t.formula[:30]: t.original_text[:60] for t in valid
                         }
                         pl_metrics["fallback_nl"] = len(valid)
+                        # The batch can be heuristic without a route; retain
+                        # that provenance even when there is no state object.
+                        pl_metrics["fallback_nl_method"] = getattr(
+                            batch, "method", "unknown"
+                        )
                         # #3030 residual (coord review R1088): when THIS arm
                         # is the producer, the record written at the Pass 2
                         # gate over-claims (k=10 attempted by Pass 2's empty
@@ -13287,6 +13292,11 @@ async def _invoke_propositional_logic(
                                 unit_ids=[
                                     u.unit_id for u in _pl_attempted_sel.selected
                                 ],
+                                extra_fields={
+                                    "fallback_nl_method": pl_metrics[
+                                        "fallback_nl_method"
+                                    ]
+                                },
                             )
                         logger.info(
                             f"NL-to-logic translated {len(valid)}/{len(_pl_targets)} "
@@ -14456,6 +14466,10 @@ async def _invoke_fol_reasoning(
                     valid = [t for t in batch.translations if t.is_valid]
                     if valid:
                         formulas = []
+                        fol_metrics["fallback_nl"] = len(valid)
+                        fol_metrics["fallback_nl_method"] = getattr(
+                            batch, "method", "unknown"
+                        )
                         # #3107 — the NL translator answers one batch for its
                         # head of texts; the batch is the provenance boundary,
                         # and the cause names it as coarse rather than
@@ -14499,6 +14513,11 @@ async def _invoke_fol_reasoning(
                                 unit_ids=[
                                     u.unit_id for u in _fol_attempted_sel.selected
                                 ],
+                                extra_fields={
+                                    "fallback_nl_method": fol_metrics[
+                                        "fallback_nl_method"
+                                    ]
+                                },
                             )
                         logger.info(
                             f"NL-to-logic translated {len(valid)}/{len(_fol_targets)} "
