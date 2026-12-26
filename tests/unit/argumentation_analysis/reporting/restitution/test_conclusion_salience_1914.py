@@ -175,10 +175,13 @@ class TestSchema:
 
 
 class TestRanking:
-    def test_formal_refutation_ranks_p1(self):
+    def test_sourced_dung_opposition_ranks_p1(self):
         sal = cs.assess_conclusion_salience(_violation_state())
         p1 = [i for i in sal.ranked if i.weight == 1]
-        assert any("modal" in i.cites for i in p1)
+        assert any(
+            "arg_9" in i.cites and "these A" in i.statement and "these C" in i.statement
+            for i in p1
+        )
 
     def test_dung_exclusion_ranks_p1(self):
         sal = cs.assess_conclusion_salience(_violation_state())
@@ -285,8 +288,11 @@ class TestStrengthsCoverage2975:
 class TestSurplus:
     def test_decisive_findings_are_surplus(self):
         sal = cs.assess_conclusion_salience(_violation_state())
-        assert sal.surplus.established, "a formal refutation is zero-shot surplus"
-        assert any("modal" in s.cites for s in sal.surplus.established)
+        assert sal.surplus.established, "a sourced Dung rejection is zero-shot surplus"
+        assert any(
+            "arg_9" in s.cites and "these A" in s.statement and "these C" in s.statement
+            for s in sal.surplus.established
+        )
 
     def test_structured_findings_are_surplus(self):
         finding = StructuredArgFinding(
@@ -405,12 +411,19 @@ class TestSurplusProjection:
             statement="arg_1 : méthodes convergent",
             cites=("arg_1", "rejet Dung"),
         )
-        sal = cs.assess_conclusion_salience(
-            _violation_state(), global_findings=[finding]
-        )
+        state = _violation_state()
+        state.raw_text += " these B"
+        state.argument_provenance["arg_7"] = {"source_quote": "these B"}
+        state.dung_frameworks["d2"] = {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_7"],
+            "attacks": [["arg_1", "arg_7"]],
+            "extensions": {"all_members": ["arg_1"]},
+        }
+        sal = cs.assess_conclusion_salience(state, global_findings=[finding])
         proj = cs.surplus_projection(sal.surplus)
         by = proj["established_by_nature"]
-        # the fixture's two decisive roles: modal refutation + Dung exclusion
+        # Two sourced Dung exclusions supply the two decisive roles.
         assert by.get(cs.NATURE_DECISIF_FORMEL) == 2
         assert by.get(cs.NATURE_CONVERGENCE_NON_LLM) == 1
         assert sum(by.values()) == len(proj["established_items"])

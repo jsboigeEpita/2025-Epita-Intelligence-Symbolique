@@ -328,9 +328,14 @@ def _incompatible_translations(state: Any) -> Tuple[int, bool]:
     """
     count = 0
     sourceless = False
-    for attribute, verdict_key in _VERDICT_KEY.items():
+    for attribute, verdict_key in (
+        *_VERDICT_KEY.items(),
+        ("modal_analysis_results", "valid"),
+    ):
         for result in getattr(state, attribute, None) or []:
-            if not isinstance(result, dict) or is_guest_formal_entry(result):
+            if not isinstance(result, dict):
+                continue
+            if attribute != "modal_analysis_results" and is_guest_formal_entry(result):
                 continue
             verdict = result.get(verdict_key)
             if verdict is None and verdict_key == "satisfiable":

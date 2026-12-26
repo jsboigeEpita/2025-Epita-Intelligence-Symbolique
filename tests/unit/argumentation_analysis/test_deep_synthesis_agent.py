@@ -437,7 +437,7 @@ class TestFormalFindingsMapping1636:
         assert pl[0].axioms == ["p => q", "p"]
         assert pl[0].results == ["SAT"]
 
-    def test_pl_satisfiable_false_propagates_as_UNSAT_verdict(self):
+    def test_pl_satisfiable_false_states_the_translation_limit(self):
         state = UnifiedAnalysisState("test text")
         state.add_propositional_analysis_result(
             formulas=["p AND NOT p"],
@@ -445,7 +445,7 @@ class TestFormalFindingsMapping1636:
         )
         findings = DeepSynthesisAgent._build_formal_findings(state)
         pl = [f for f in findings if f.logic_type == "PL"]
-        assert pl[0].results == ["UNSAT"]
+        assert pl[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
 
     def test_pl_unverified_does_not_fabricate_verdict(self):
         """Anti-#1019: satisfiable=None must NOT collapse to a verdict. The

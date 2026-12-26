@@ -26,22 +26,26 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 def _state() -> SimpleNamespace:
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A", "arg_9": "these C"},
+        raw_text="these A these C",
+        argument_provenance={
+            "arg_1": {"source_quote": "these A"},
+            "arg_9": {"source_quote": "these C"},
+        },
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],
         jtms_beliefs={},
-        dung_frameworks={},
+        dung_frameworks={
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_9"],
+                "attacks": [["arg_1", "arg_9"]],
+                "extensions": {"all_members": ["arg_1"]},
+            }
+        },
         propositional_analysis_results=[],
-        # #4207: a contradictory PL/FOL set earns no decisive role — the
-        # refuted axis that still does is the modal one.
         fol_analysis_results=[],
-        modal_analysis_results=[
-            {
-                "valid": False,
-                "message": "invalid",
-                "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-            },
-        ],
+        modal_analysis_results=[],
         workflow_results={},
     )
 
@@ -53,7 +57,7 @@ def test_act3_evidence_carries_the_salience_channel():
     ), "the conclusion evidence must carry the salience ranking + surplus"
     assert (
         evidence.salience.surplus.established
-    ), "a refuted modal theory on this fixture is established zero-shot surplus"
+    ), "a sourced Dung rejection is established zero-shot surplus"
 
 
 def test_act3_prompt_renders_hierarchy_and_surplus_sections():

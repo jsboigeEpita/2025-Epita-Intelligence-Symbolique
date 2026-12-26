@@ -83,13 +83,21 @@ def _decisif_state() -> SimpleNamespace:
     """A modal refutation ranks P1; nothing else ranks (#4207: a
     contradictory PL/FOL set earns no decisive role)."""
     d = _base()
-    d["modal_analysis_results"] = [
-        {
-            "valid": False,
-            "message": "invalid",
-            "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-        },
-    ]
+    d["identified_arguments"]["arg_1"] = "these A"
+    d["identified_arguments"]["arg_7"] = "these B"
+    d["raw_text"] = "these A these B"
+    d["argument_provenance"] = {
+        "arg_1": {"source_quote": "these A"},
+        "arg_7": {"source_quote": "these B"},
+    }
+    d["dung_frameworks"] = {
+        "fw": {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_7"],
+            "attacks": [["arg_7", "arg_1"]],
+            "extensions": {"all_members": ["arg_7"]},
+        }
+    }
     d["propositional_analysis_results"] = [{"satisfiable": True}]
     return _ns(d)
 
@@ -122,13 +130,21 @@ def _full_cap_state() -> SimpleNamespace:
     d["argument_quality_scores"] = {
         f"arg_{i}": _q(6.0 if i == 0 else 2.0) for i in range(20)
     }
-    d["modal_analysis_results"] = [
-        {
-            "valid": False,
-            "message": "invalid",
-            "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-        },
-    ]
+    d["identified_arguments"]["arg_1"] = "these A"
+    d["identified_arguments"]["arg_7"] = "these B"
+    d["raw_text"] = "these A these B"
+    d["argument_provenance"] = {
+        "arg_1": {"source_quote": "these A"},
+        "arg_7": {"source_quote": "these B"},
+    }
+    d["dung_frameworks"] = {
+        "fw": {
+            "name": "verification_grounded",
+            "arguments": ["arg_1", "arg_7"],
+            "attacks": [["arg_7", "arg_1"]],
+            "extensions": {"all_members": ["arg_7"]},
+        }
+    }
     d["propositional_analysis_results"] = [{"satisfiable": True}]
     return _ns(d)
 

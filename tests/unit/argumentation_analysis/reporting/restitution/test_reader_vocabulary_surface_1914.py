@@ -47,9 +47,8 @@ _ACT1 = (
 
 _ACT2 = (
     "Le premier mouvement appuie la thèse centrale sur une autorité "
-    "invérifiable ; le solveur Tweety confirme l'inconsistance de "
-    "l'inférence sous-jacente, et le cadre de Dung isole l'attaque "
-    "défaillante. Chaque mouvement gagne en efficacité ce qu'il perd en "
+    "invérifiable ; le cadre de Dung oppose les passages « these A » "
+    "et « these B ». Chaque mouvement gagne en efficacité ce qu'il perd en "
     "rigueur, et la trame argumentative se fragilise."
 )
 
@@ -79,24 +78,28 @@ def _acts(act3: str) -> RestitutionActs:
 
 
 def _inconsistent_formal_state() -> SimpleNamespace:
-    """A state whose appendix MUST carry a decided formal inconsistency aggregate
-    — the specialist inventory criterion 6 requires to survive folded.
-
-    #4207: the decided inconsistency is the MODAL axis (``valid: False``), which
-    #4207 leaves untouched. A FOL/PL translation set our solver cannot satisfy no
-    longer supports the inconsistency claim woven into ``_ACT2``.
-    """
+    """A sourced Dung rejection gives the folded appendix a real result."""
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A", "arg_2": "these B"},
+        raw_text="these A these B",
+        argument_provenance={
+            "arg_1": {"source_quote": "these A"},
+            "arg_2": {"source_quote": "these B"},
+        },
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],
-        dung_frameworks={},
+        dung_frameworks={
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        },
         propositional_analysis_results=[],
         fol_analysis_results=[],
-        modal_analysis_results=[
-            {"valid": False, "message": "invalid", "formulas": ["p(a)"]},
-        ],
+        modal_analysis_results=[],
     )
 
 
@@ -178,14 +181,14 @@ class TestTheAppendixHalf:
         assert any("Badge de spécialiste" in r for r in report.verdict.reasons)
         # the appendix half: the FOL aggregate survives folded — the
         # check must never bite the fold (criterion 6).
-        assert "inconsist" in annex.lower()
+        assert "dung" in annex.lower()
 
     def test_clean_surface_with_rich_appendix_passes(self):
         report, surface, annex = self._render(_CLEAN_ACT3)
         assert report.verdict.band == "PASS"
         # the specialist inventory is still there, folded — punishing the
         # reader surface did not punish the audit surface.
-        assert "inconsist" in annex.lower()
+        assert "dung" in annex.lower()
 
 
 class TestRendererWiring:

@@ -16,9 +16,9 @@ it is verifiable).
 
 Role semantics (what the report may claim):
 
-* **decisif** — a modal violation was established or the Dung graph built
-  from the extracted arguments excludes an argument from its accepted
-  extension. A contradictory PL/FOL translation is not evidence that the
+* **decisif** — the Dung graph built from the extracted arguments excludes an
+  argument from its accepted extension. A contradictory PL/FOL/modal translation
+  is not evidence that the
   text contradicts itself (#4207).
 * **corroborant** — independent methods agree: a localized fallacy AND a
   weak measured quality on the same argument (the same agreement the
@@ -41,13 +41,11 @@ role at all; its honest absence stays in the existing channels
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .fr_accord import accord
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move  # #3180
-from .formal_derivation import extract_tested_content
 
 ROLE_DECISIF = "decisif"
 ROLE_CORROBORANT = "corroborant"
@@ -152,49 +150,6 @@ def _fallacy_targets(fallacies: Any) -> Dict[str, List[str]]:
     return by_arg
 
 
-_QUOTE_RE = re.compile(r"«\s*([^«»]*?)\s*»")
-_EXTRA_QUOTES_RE = re.compile(r"\(\+(\d+)\s+[^)]*\)\s*$")
-
-
-def _render_quotes(atoms: List[str], extra: int) -> str:
-    """The rendering ``formal_derivation`` produces, rebuilt here so the
-    budget is spent on whole atoms rather than on a character count."""
-    rendered = ", ".join(f"« {a} »" for a in atoms)
-    if extra > 0:
-        rendered += f" (+{accord(extra, 'autre formule', 'autres formules')})"
-    return rendered
-
-
-def _fit_quotes(rendered: str, budget: int) -> str:
-    """The whole quotes of ``rendered`` that fit ``budget``, or nothing.
-
-    #3199 review — the first version sliced the rendered string, and on the
-    real record that slice landed INSIDE a word after 27 characters and left
-    the quote open (« … », then « …. »). #1914's rule for this cap already
-    says why: a half-anchor invites the conductor to echo broken prose.
-    ``cited_units.truncate_at_boundary`` cuts at a word boundary; here the
-    unit of the boundary is the **quote**, because an atom is the anchor.
-
-    Quotes that do not fit are dropped, and their number joins the honest
-    ``(+N autres formules)`` count — the reader is told what is missing
-    rather than shown a fragment that pretends to be the whole.
-    """
-    quotes = _QUOTE_RE.findall(rendered)
-    if not quotes:
-        return ""
-    extra_match = _EXTRA_QUOTES_RE.search(rendered)
-    extra = int(extra_match.group(1)) if extra_match else 0
-    kept: List[str] = []
-    for quote in quotes:
-        trial = kept + [quote]
-        if len(_render_quotes(trial, extra + (len(quotes) - len(trial)))) > budget:
-            break
-        kept.append(quote)
-    if not kept:
-        return ""
-    return _render_quotes(kept, extra + (len(quotes) - len(kept)))
-
-
 def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     """Derive the bounded role classification from lower-level state.
 
@@ -216,60 +171,6 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
             RoleAssignment(role=role, statement=statement, cites=cites)
         )
 
-    # --- decisif: a formal violation was established -------------------------
-    # #1914 (constat 1) : the decisive statement carries WHAT was tested —
-    # the refuted records' formulas — so the citation is a derivation, not a
-    # badge. #2307 (tri-state #1019): a refutation whose tested content is
-    # unavailable (placeholder-only records — the dead-JVM shape) is not a
-    # refutation; the axis earns no role, the same honest absence as an axis
-    # that never ran. Before, the role stayed decisive while the statement
-    # apologized for its missing content — an outage flattered the #1644
-    # surplus gate.
-    def _decisif_statement(
-        axis: str,
-        noun_sg: str,
-        noun_pl: str,
-        n_false: int,
-        tested: str,
-    ) -> str:
-        # #4207 — only the modal refutation reaches this builder now: a
-        # contradictory PL or FOL set is a limit of our translation, not a
-        # refuted content, so it earns no decisive role and has no cause to
-        # name here (the #3199 cause-label branch went with it).
-        qualifier = (
-            " La mise à l'épreuve formelle établit que ce contenu testé "
-            "ne tient pas."
-        )
-        # #3199 rework — the qualifier is the MEASUREMENT, the tested content
-        # is the quotation: when _STATEMENT_CAP cannot hold both, the quote
-        # gives way. Measured on the doc_A state: 155 chars of tested content
-        # + a 130-char qualifier came to 285 > 240, and the cap's
-        # last-sentence-boundary cut dropped the qualifier whole. Shrinking
-        # the quote keeps every reader's claim bounded.
-        lead = (
-            f"L'axe {axis} a réfuté {accord(n_false, noun_sg, noun_pl)} — à "
-            f"l'épreuve : "
-        )
-        budget = _STATEMENT_CAP - len(lead) - 1 - len(qualifier)
-        if len(tested) > budget:
-            # Whole quotes or nothing — never a slice inside one (#3199
-            # review: the raw slice cut mid-word and left the quote open).
-            tested = _fit_quotes(tested, budget)
-        if tested:
-            return f"{lead}{tested}.{qualifier}"
-        return (
-            f"L'axe {axis} a réfuté " f"{accord(n_false, noun_sg, noun_pl)}.{qualifier}"
-        )
-
-    def _refuted_tested_content(
-        records: Any, verdict_reader: Callable[[Dict[str, Any]], Optional[bool]]
-    ) -> Optional[str]:
-        if not records:
-            return None
-        return extract_tested_content(
-            records, verdict_reader, refuted=True, max_atoms=2
-        )
-
     pl_records = getattr(state, "propositional_analysis_results", None)
     pl_counts = _settled_counts(pl_records, _pl_verdict)
 
@@ -284,19 +185,6 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
 
     modal_records = getattr(state, "modal_analysis_results", None)
     modal_counts = _settled_counts(modal_records, _modal_verdict)
-    modal_tested = _refuted_tested_content(modal_records, _modal_verdict)
-    if modal_counts["false"] and modal_tested:
-        _add(
-            ROLE_DECISIF,
-            _decisif_statement(
-                "modal",
-                "théorie",
-                "théories",
-                modal_counts["false"],
-                modal_tested,
-            ),
-            ("modal", "solveur modal"),
-        )
 
     # --- decisif: the Dung graph excludes an argument ------------------------
     # Lazy import (same pattern as global_projection): plugins import
