@@ -1,33 +1,33 @@
-"""#3199 — the decisive role reads the cause the refutation stated.
+"""#3199 → #4207 — a contradictory PL/FOL translation states no cause and no
+longer earns a decisive role.
 
-The #1914/#2307 decisive block promoted any PL record with
-``satisfiable is False`` and tested content to ROLE_DECISIF with « La mise
-à l'épreuve formelle établit que ce contenu testé ne tient pas » — without
-reading ``consistency_cause``. Every other reader in reporting/ (act2
-findings, act3 weak points, appendix causes, reading license) qualifies a
-formal verdict by its stated cause; the role classifier was the one surface
-that charged the speaker unconditionally.
+#3199 (the rule this file was born for): the decisive role read the cause the
+refutation stated. A refuted PL/FOL theory whose ``consistency_cause`` did not
+pin the conflict inside one voice kept its decisive role but named the cause
+class instead of charging the speaker's content.
 
-The chosen repair (see the module comment in specialist_roles): the
-REFUTATION stays decisive — the solver established it, and #1019 forbids
-suppressing a real verdict — but the speaker-charging sentence is replaced
-by one that names the stated cause class when that cause does not pin the
-conflict inside one voice. ``self_contradiction`` is the only class that
-does; a record that stated no cause is the pre-#3122/#3107 artifact shape
-and keeps the unqualified statement (the acts' own rule: append a cause
-only when one was stated).
+#4207 replaces the premise. A PL formula set our solver cannot satisfy, or a
+FOL theory our solver finds inconsistent, says only that OUR TRANSLATED
+STATEMENTS cannot all hold together — it is not proof about the text, and no
+question was asked. Such a record therefore earns NO ``decisif`` role at all:
+no speaker-charging sentence, no cause label, whatever ``consistency_cause``
+it carries (``self_contradiction`` included). The method note tells the
+incompatibility once.
 
-Witnessed here:
+What stays live from #3199 is the cap-fitting of the decisive statement for
+the one axis that still reaches it — the MODAL refutation: the qualifier is
+the measurement, the tested content is the quotation, and a quote is never
+sliced. Those witnesses now feed modal ``valid: False`` records.
 
-* an UNSAT whose stated cause is not speaker-attributable emits NO
-  « établit que ce contenu testé ne tient pas » statement, keeps its
-  decisive role, and names the cause class (anti-pendulum: the role is
-  never dropped);
-* ``self_contradiction`` keeps the speaker-charging decisive statement
-  (the control);
-* a record that stated no cause keeps the unqualified statement (scope:
-  qualify only what was stated);
-* the FOL twin block qualifies the same way.
+Witnessed here (invented texts, opaque ids):
+
+* a PL record our translation cannot satisfy emits no decisive role and no
+  « établit que ce contenu testé ne tient pas » sentence, whatever cause it
+  states;
+* the same for the FOL twin;
+* two such records name neither stated cause;
+* the modal refutation keeps its decisive role, its qualifier and its bounded
+  whole quotes.
 
 Opaque atoms, opaque ids — no corpus token. Zero LLM, zero JVM.
 """
@@ -46,13 +46,15 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (
     classify_specialist_roles,
 )
 
-#: The sentence that charges the speaker's content unconditionally — the
-#: exact string the issue quotes. No assignment may carry it when the
-#: stated cause refuses the speaker pin.
+#: The sentence that charges the speaker's content — no assignment may carry
+#: it for a contradictory PL/FOL translation set (#4207).
 _SPEAKER_CHARGING = "établit que ce contenu testé ne tient pas"
 
+#: The modal qualifier, still rendered for a modal refutation.
+_QUALIFIER = "La mise à l'épreuve formelle établit que ce contenu testé ne tient pas."
 
-def _state(pl_records=(), fol_records=()):
+
+def _state(pl_records=(), fol_records=(), modal_records=()):
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A"},
         identified_fallacies={},
@@ -62,7 +64,7 @@ def _state(pl_records=(), fol_records=()):
         dung_frameworks={},
         propositional_analysis_results=list(pl_records),
         fol_analysis_results=list(fol_records),
-        modal_analysis_results=[],
+        modal_analysis_results=list(modal_records),
         workflow_results={},
     )
 
@@ -93,38 +95,36 @@ class TestNonSpeakerCauseQualifiesTheDecisiveStatement:
     @pytest.mark.parametrize(
         "cause_kind",
         [
+            None,
             "unattributed_side",  # the #3199 class
             "batch_attribution",
             "undetermined",
             "between_sources",
             "between_voices",
+            "self_contradiction",
         ],
     )
-    def test_witness_no_speaker_charging_sentence(self, cause_kind):
-        # Born-red on main: the block read no cause at all and emitted the
-        # speaker-charging sentence for every content-backed UNSAT.
+    def test_no_decisive_role_and_no_speaker_charging_sentence(self, cause_kind):
+        # #4207: whatever the stated cause, a contradictory PL translation set
+        # earns no decisive role and charges nobody.
         assignments = classify_specialist_roles(_state([_pl_unsat(cause_kind)]))
         assert not any(
-            _SPEAKER_CHARGING in a.statement for a in assignments
-        ), f"cause {cause_kind} does not pin the conflict inside one voice"
+            a.role == ROLE_DECISIF for a in assignments
+        ), f"cause {cause_kind} must not buy a decisive role"
+        assert not any(_SPEAKER_CHARGING in a.statement for a in assignments)
 
-    def test_the_role_stays_decisive_and_names_the_cause(self):
-        # Anti-pendulum: the UNSAT the solver established is still a result
-        # — the role survives, the sentence says what it is decisive about.
+    def test_the_stated_cause_is_not_named(self):
+        # The #3199 cause label went with the decisive role: the statement must
+        # neither name the class nor leak the raw enum token.
         assignments = classify_specialist_roles(
             _state([_pl_unsat("unattributed_side")])
         )
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif, "an established refutation keeps a role"
-        # Rework (coordinator measurement): the class was rendered as the raw
-        # enum token « (unattributed_side) ». A reader cannot charge anyone
-        # from a token — the statement now carries the readable label.
-        assert "un côté est sans unité source" in decisif[0].statement
-        assert "unattributed_side" not in decisif[0].statement
-        assert "réfuté" in decisif[0].statement or "refuté" in decisif[0].statement
-        assert "locuteur" in decisif[0].statement
+        assert not any(
+            "un côté est sans unité source" in a.statement for a in assignments
+        )
+        assert not any("unattributed_side" in a.statement for a in assignments)
 
-    def test_two_stated_causes_are_both_named(self):
+    def test_two_stated_causes_are_both_left_unsaid(self):
         record_a = _pl_unsat("batch_attribution")
         record_b = {
             "satisfiable": False,
@@ -132,50 +132,52 @@ class TestNonSpeakerCauseQualifiesTheDecisiveStatement:
             "consistency_cause": {"cause": "undetermined"},
         }
         assignments = classify_specialist_roles(_state([record_a, record_b]))
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif
-        assert "contradiction interne à un lot de traduction" in decisif[0].statement
-        assert "inconsistance sans cause établie" in decisif[0].statement
+        assert not any(a.role == ROLE_DECISIF for a in assignments)
+        assert not any(
+            "contradiction interne à un lot de traduction" in a.statement
+            for a in assignments
+        )
+        assert not any(
+            "inconsistance sans cause établie" in a.statement for a in assignments
+        )
 
 
 class TestSelfContradictionKeepsTheDecisiveStatement:
-    def test_control_self_contradiction_keeps_the_sentence(self):
-        # The DoD control: the one cause that pins the conflict inside one
-        # voice licenses exactly the original decisive statement.
+    def test_self_contradiction_cause_changes_nothing(self):
+        # #4207: even the one cause #3199 treated as speaker-attributable
+        # (``self_contradiction``) does not turn a contradictory translation
+        # set into a decisive role — the limit is ours.
         assignments = classify_specialist_roles(
             _state([_pl_unsat("self_contradiction")])
         )
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif
-        assert any(_SPEAKER_CHARGING in a.statement for a in decisif)
+        assert not any(a.role == ROLE_DECISIF for a in assignments)
+        assert not any(_SPEAKER_CHARGING in a.statement for a in assignments)
 
-    def test_control_absent_cause_keeps_the_unqualified_statement(self):
-        # Pre-#3122 artifact shape: nothing was stated, so nothing can be
-        # qualified — the same rule the acts follow (append a cause only
-        # when one was stated). Pinned so the repair does not pendulum into
-        # inventing a cause the run never recorded.
+    def test_absent_cause_changes_nothing(self):
+        # Pre-#3122 artifact shape: nothing was stated, nothing to qualify —
+        # and still no decisive role (#4207).
         assignments = classify_specialist_roles(_state([_pl_unsat(None)]))
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif
-        assert any(_SPEAKER_CHARGING in a.statement for a in decisif)
+        assert not any(a.role == ROLE_DECISIF for a in assignments)
+        assert not any(_SPEAKER_CHARGING in a.statement for a in assignments)
 
 
 class TestFolTwinQualifiesTheSameWay:
-    def test_a_non_speaker_fol_cause_loses_the_speaker_charging_sentence(self):
+    @pytest.mark.parametrize(
+        "cause_kind",
+        [None, "batch_attribution", "self_contradiction"],
+    )
+    def test_a_contradictory_fol_theory_earns_no_decisive_role(self, cause_kind):
+        # #4207: the FOL twin behaves like PL — an inconsistent theory our
+        # translation produced is no refutation of the text.
         assignments = classify_specialist_roles(
-            _state(fol_records=[_fol_unsat("batch_attribution")])
+            _state(fol_records=[_fol_unsat(cause_kind)])
         )
+        assert not any(a.role == ROLE_DECISIF for a in assignments)
         assert not any(_SPEAKER_CHARGING in a.statement for a in assignments)
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif, "the FOL refutation keeps its role"
-        assert "contradiction interne à un lot de traduction" in decisif[0].statement
-
-    def test_a_self_contradicting_fol_theory_keeps_the_sentence(self):
-        assignments = classify_specialist_roles(
-            _state(fol_records=[_fol_unsat("self_contradiction")])
+        assert not any(
+            "contradiction interne à un lot de traduction" in a.statement
+            for a in assignments
         )
-        decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert any(_SPEAKER_CHARGING in a.statement for a in decisif)
 
 
 def _long_atom(fill: str, width: int) -> str:
@@ -188,30 +190,32 @@ class TestTheBoundedStatementKeepsTheQualifier:
     On the doc_A state the tested content is 155 characters and the cause
     qualifier 130: 285 > ``_STATEMENT_CAP`` (240). The cap cut at the last
     sentence boundary, which fell AFTER « ne tient pas » and BEFORE the
-    qualifier — so the Décisif line rendered with no qualifier at all and
-    charged the speaker again, the very defect this issue repairs. The quote
-    now gives way instead: the qualifier is the measurement.
+    qualifier — so the Décisif line rendered with no qualifier at all.
+
+    #4207: the one axis that still reaches the decisive statement is the
+    modal refutation, and its qualifier is the fixed sentence above. The quote
+    gives way so the qualifier stays whole; these witnesses feed the modal
+    axis now.
     """
 
     def _long_tested_record(self):
         atom = _long_atom("a", 70)
-        return {
-            "satisfiable": False,
-            "formulas": [atom, f"! {atom}"],
-            "consistency_cause": {"cause": "unattributed_side"},
-        }
+        return {"valid": False, "formulas": [atom, f"! {atom}"]}
 
     def test_the_qualifier_survives_the_cap(self):
-        assignments = classify_specialist_roles(_state([self._long_tested_record()]))
+        assignments = classify_specialist_roles(
+            _state(modal_records=[self._long_tested_record()])
+        )
         decisif = [a for a in assignments if a.role == ROLE_DECISIF]
         assert decisif
         statement = decisif[0].statement
-        assert "non imputable au locuteur" in statement
-        assert "un côté est sans unité source" in statement
+        assert _QUALIFIER in statement
         assert len(statement) <= _STATEMENT_CAP
 
     def test_the_quote_is_never_sliced(self):
-        assignments = classify_specialist_roles(_state([self._long_tested_record()]))
+        assignments = classify_specialist_roles(
+            _state(modal_records=[self._long_tested_record()])
+        )
         statement = [a for a in assignments if a.role == ROLE_DECISIF][0].statement
         # #3199 review: the first rework sliced the rendered string, which cut
         # inside the quote and left it open. Whole quotes or nothing now.
@@ -228,10 +232,12 @@ class TestTheBoundedStatementKeepsTheQualifier:
 
     def test_control_a_short_quote_is_kept_whole(self):
         # Control: within the budget, nothing is dropped — both atoms render.
-        assignments = classify_specialist_roles(_state([_pl_unsat("between_voices")]))
+        assignments = classify_specialist_roles(
+            _state(modal_records=[{"valid": False, "formulas": ["p", "! p"]}])
+        )
         statement = [a for a in assignments if a.role == ROLE_DECISIF][0].statement
         assert "« p »" in statement and "« ! p »" in statement
-        assert "non imputable au locuteur" in statement
+        assert _QUALIFIER in statement
 
 
 class TestTheRealShapeNeverSlicesAQuote:
@@ -241,7 +247,8 @@ class TestTheRealShapeNeverSlicesAQuote:
     characters: ``tested[: budget - 1]`` cut mid-word after 27 characters and
     the sentence ended in « …. », while the second quote — the negated side of
     the conflict — vanished without a trace. The real shape is TWO atoms of
-    about 52 characters with cause ``unattributed_side``.
+    about 52 characters. #4207 feeds it through the modal axis, the one that
+    still reaches the decisive statement.
     """
 
     # A unit literal, not a sentence: the conflict localiser only pins a
@@ -251,9 +258,8 @@ class TestTheRealShapeNeverSlicesAQuote:
 
     def _record(self):
         return {
-            "satisfiable": False,
+            "valid": False,
             "formulas": [self.ATOM_A, f"! {self.ATOM_A}"],
-            "consistency_cause": {"cause": "unattributed_side"},
         }
 
     @property
@@ -272,13 +278,12 @@ class TestTheRealShapeNeverSlicesAQuote:
         assert 45 <= len(self.ATOM_A) <= 56, len(self.ATOM_A)
 
     def _statement(self) -> str:
-        assignments = classify_specialist_roles(_state([self._record()]))
+        assignments = classify_specialist_roles(_state(modal_records=[self._record()]))
         return [a for a in assignments if a.role == ROLE_DECISIF][0].statement
 
     def test_the_qualifier_is_present(self):
         statement = self._statement()
-        assert "non imputable au locuteur" in statement
-        assert "un côté est sans unité source" in statement
+        assert _QUALIFIER in statement
 
     def test_the_quotes_stay_balanced(self):
         statement = self._statement()

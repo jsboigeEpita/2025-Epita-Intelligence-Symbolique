@@ -427,7 +427,7 @@ class TestTheFullChainNamesTheUnit:
 
         state = await _produce_and_write(monkeypatch)
         points = _collect_weak_points(
-            {}, decode_native_dung(state).rejected_by_arg, 0, 0, state=state
+            {}, decode_native_dung(state).rejected_by_arg, state=state
         )
         dung_points = [p for p in points if p.source == "dung"]
         assert dung_points and dung_points[0].target_arg_id == "arg_1"

@@ -32,14 +32,16 @@ def _state() -> SimpleNamespace:
         jtms_beliefs={},
         dung_frameworks={},
         propositional_analysis_results=[],
-        fol_analysis_results=[
+        # #4207: a contradictory PL/FOL set earns no decisive role — the
+        # refuted axis that still does is the modal one.
+        fol_analysis_results=[],
+        modal_analysis_results=[
             {
-                "consistent": False,
-                "message": "incoherent",
+                "valid": False,
+                "message": "invalid",
                 "formulas": ["mortal(socrates)", "!mortal(socrates)"],
             },
         ],
-        modal_analysis_results=[],
         workflow_results={},
     )
 
@@ -51,7 +53,7 @@ def test_act3_evidence_carries_the_salience_channel():
     ), "the conclusion evidence must carry the salience ranking + surplus"
     assert (
         evidence.salience.surplus.established
-    ), "a refuted FOL theory on this fixture is established zero-shot surplus"
+    ), "a refuted modal theory on this fixture is established zero-shot surplus"
 
 
 def test_act3_prompt_renders_hierarchy_and_surplus_sections():

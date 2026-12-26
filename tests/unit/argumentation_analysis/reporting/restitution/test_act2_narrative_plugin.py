@@ -233,13 +233,18 @@ class TestBuildEvidence:
         assert ev.args_total == 0
         assert ev.fallacies_total == 0
 
-    def test_formal_findings_collect_pl_inconsistency_and_dung(self):
+    def test_formal_findings_collect_pl_consistency_and_dung(self):
         ev = build_act2_evidence(_rich_state())
         kinds = {f.kind for f in ev.formal_findings}
         assert "pl" in kinds
         assert "dung" in kinds
         pl = next(f for f in ev.formal_findings if f.kind == "pl")
-        assert "inconsistante" in pl.verdict  # #2046: agreement computed (1 → singular)
+        # #4207: only the consistent set is told, as « jeu de phrases » (the
+        # agreement is computed: 1 → singular); the contradictory set gives
+        # no finding and nothing here says « inférence ».
+        assert "1 jeu de phrases PL consistant" in pl.verdict
+        assert "inconsistant" not in pl.verdict
+        assert "inférence" not in pl.verdict
 
 
 class TestFolHonestAbsent:
@@ -340,8 +345,8 @@ class TestReaderWriterContracts:
         pl = next((f for f in ev.formal_findings if f.kind == "pl"), None)
         assert pl is not None
         assert (
-            "inconsistante" in pl.verdict
-        )  # the False entry surfaces (#2046: 1 → singular)
+            "1 jeu de phrases PL consistant" in pl.verdict
+        )  # #4207: only the True entry surfaces (1 → singular)
 
     def test_finding_c_pl_none_verdict_not_treated_as_inconsistent(self):
         # #1019: a None (unverified) verdict must NOT collapse to False.
@@ -360,7 +365,8 @@ class TestReaderWriterContracts:
         )
         ev = build_act2_evidence(state)
         pl = next((f for f in ev.formal_findings if f.kind == "pl"), None)
-        assert pl is not None and "consistante" in pl.verdict  # #2046: 1 → singular
+        # #4207: the reader says « jeu de phrases PL consistant » (1 → singular)
+        assert pl is not None and "1 jeu de phrases PL consistant" in pl.verdict
 
     def test_finding_d_dung_semantics_parsed_from_name(self):
         # Writer folds semantics into name=verification_<sem>; no 'semantics' key.

@@ -31,15 +31,17 @@ def test_act2_evidence_carries_role_assignments() -> None:
         counter_arguments=[],
         jtms_beliefs={},
         dung_frameworks={},
-        fol_analysis_results=[
+        # #4207: a contradictory PL/FOL set earns no decisive role — the
+        # refuted axis that still does is the modal one.
+        fol_analysis_results=[],
+        propositional_analysis_results=[],
+        modal_analysis_results=[
             {
-                "consistent": False,
-                "message": "incoherent",
+                "valid": False,
+                "message": "invalid",
                 "formulas": ["mortal(socrates)", "!mortal(socrates)"],
             },
         ],
-        propositional_analysis_results=[],
-        modal_analysis_results=[],
         workflow_results={},
     )
     evidence = build_act2_evidence(state)

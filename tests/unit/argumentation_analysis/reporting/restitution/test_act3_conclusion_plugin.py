@@ -75,8 +75,9 @@ def _rich_state() -> SimpleNamespace:
     """A state with broad analytical coverage → verdict band EXCEEDED.
 
     5 non-trivial axes: fallacies + quality + counters + formal_pl + dung.
-    Has formal depth (PL inconsistency) AND quality → EXCEEDED (≥5 axes + formal
-    + quality, per the band threshold).
+    Has formal depth (one CONSISTENT PL set; #4207: the contradictory set next
+    to it credits nothing) AND quality → EXCEEDED (≥5 axes + formal +
+    quality, per the band threshold).
     """
     return _state(
         identified_arguments={
@@ -241,13 +242,15 @@ class TestBuildEvidence:
         ev = build_act3_evidence(_state())
         assert ev.claim_excerpts == []
 
-    def test_weak_points_collect_fallacy_and_formal_and_dung(self):
+    def test_weak_points_collect_fallacy_and_dung_not_a_contradictory_set(self):
+        # #4207 — the fixture's unsatisfiable PL set gives no weak point: a
+        # contradictory translation is not a weakness of the discourse.
         ev = build_act3_evidence(_rich_state())
         sources = {wp.source for wp in ev.weak_points}
-        # fallacy (ad hominem) + dung (arg_1 rejected) + pl (1 inconsistency).
         assert "fallacy" in sources
         assert "dung" in sources
-        assert "pl" in sources
+        assert "pl" not in sources
+        assert "fol" not in sources
 
     def test_counter_strategies_collected(self):
         ev = build_act3_evidence(_rich_state())
@@ -1323,8 +1326,14 @@ class TestGuestFormalEntriesDoNotCreditHostAxis:
         assert "formal_fol" not in axes
 
     def test_real_fol_verdict_keeps_the_fol_axis(self) -> None:
-        """The bite-proving negative: the filter removes guests, not the axis."""
-        state = _state(fol_analysis_results=[_dl_entry(), _real_fol_entry()])
+        """The bite-proving negative: the filter removes guests, not the axis.
+
+        #4207 — the real theory here is CONSISTENT (``consistent=True``): a
+        theory our translation found inconsistent no longer credits the axis.
+        """
+        state = _state(
+            fol_analysis_results=[_dl_entry(), _real_fol_entry(consistent=True)]
+        )
         assert _fol_verified(state) == 1
         axes = build_act3_evidence(state).verdict.nontrivial_axes
         assert "formal_fol" in axes

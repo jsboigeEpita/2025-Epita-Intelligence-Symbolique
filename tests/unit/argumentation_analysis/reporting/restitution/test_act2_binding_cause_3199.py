@@ -1,19 +1,27 @@
-"""#3199 rework — Act II's binding clause follows the STATED cause.
+"""#3199 → #4207 — a contradictory PL translation gives Act II no finding, no
+cause and no binding clause.
 
-#3146 gave a formal finding the source units of its recorded core, and the
-weaving line said « rattachement : unités … (le lot de traduction de ces
-unités, pas une seule) » — a sentence about a translation batch, printed
-whatever the cause.
+#3199 rework (the rule this file was born for): Act II's binding clause
+followed the STATED cause. A formal finding carried the source units of its
+recorded core, and the clause said « le lot de traduction de ces unités, pas
+une seule » for ``batch_attribution``, « l'autre côté du conflit ne porte
+aucune unité source » for ``unattributed_side``, and nothing categorical for
+any other class.
 
-On an ``unattributed_side`` record (the class #3199 adds) only ONE flank of
-the conflict carries source units: the other side has none at all. The
-sentence then claimed a shared batch that does not exist. On a record that
-stated no cause it asserted one of the same kind.
+#4207 replaces the premise. A PL formula set our solver cannot satisfy says
+only that OUR TRANSLATED STATEMENTS cannot all hold together — a limit of our
+translation, not proof about the text. The record therefore gives Act II no
+finding at all: no cause class, no core units, no binding sentence. When the
+same axis also holds consistent sets, only those are told — without cause,
+without units.
 
-Witnessed here: the clause says the batch sentence for
-``batch_attribution``, the known-flank sentence for ``unattributed_side``,
-and nothing categorical for any other class or for a record that stated
-none. The units and the line count are unchanged (control).
+Witnessed here (invented texts, opaque ids):
+
+* a contradictory PL record with any stated cause yields no PL finding, and
+  neither binding sentence reaches the prompt;
+* its recorded core units (``u1``) no longer reach the prompt;
+* a state mixing one consistent set and one contradictory record tells only
+  the consistent set, with no cause named.
 
 Opaque atoms, opaque ids — no corpus token. Zero LLM, zero JVM.
 """
@@ -54,8 +62,8 @@ def _pl_unsat(cause_kind, units=("u1",)):
     if cause_kind is not None:
         cause = {
             "cause": cause_kind,
-            # The recorded MUS core is what makes the content and its units
-            # readable (#3146): without it the finding names no unit at all.
+            # The recorded MUS core is what made the content and its units
+            # readable under #3146 — #4207: none of it is told to Act II.
             "mus": True,
             "core": {"indices": [0, 1], "size": 2},
         }
@@ -66,54 +74,52 @@ def _pl_unsat(cause_kind, units=("u1",)):
 
 
 class TestTheClauseFollowsTheCause:
-    def test_the_batch_sentence_is_kept_for_a_batch_attribution(self):
+    def test_no_pl_finding_and_no_batch_sentence_for_a_batch_attribution(self):
         findings = _collect_formal_findings(_state([_pl_unsat("batch_attribution")]))
-        pl = [f for f in findings if f.kind == "pl"]
-        assert pl and pl[0].cause_kind == "batch_attribution"
+        assert [f for f in findings if f.kind == "pl"] == []
         prompt = build_act2_prompt(
             build_act2_evidence(_state([_pl_unsat("batch_attribution")]))
         )
-        assert _BATCH_SENTENCE in prompt
+        assert _BATCH_SENTENCE not in prompt
 
-    def test_an_unattributed_side_does_not_claim_a_shared_batch(self):
-        # Born-red on the previous commit: the batch sentence printed for
-        # every cause, including this one, where a single flank has units.
+    def test_an_unattributed_side_asserts_no_batch_and_no_finding(self):
         findings = _collect_formal_findings(_state([_pl_unsat("unattributed_side")]))
-        pl = [f for f in findings if f.kind == "pl"]
-        assert pl and pl[0].cause_kind == "unattributed_side"
+        assert [f for f in findings if f.kind == "pl"] == []
         prompt = build_act2_prompt(
             build_act2_evidence(_state([_pl_unsat("unattributed_side")]))
         )
-        assert _KNOWN_FLANK_SENTENCE in prompt
+        assert _KNOWN_FLANK_SENTENCE not in prompt
         assert _BATCH_SENTENCE not in prompt
 
-    def test_a_between_voices_cause_asserts_no_batch(self):
+    def test_a_between_voices_cause_gives_no_finding(self):
         findings = _collect_formal_findings(_state([_pl_unsat("between_voices")]))
-        assert [f for f in findings if f.kind == "pl"][0].cause_kind == "between_voices"
+        assert [f for f in findings if f.kind == "pl"] == []
         prompt = build_act2_prompt(
             build_act2_evidence(_state([_pl_unsat("between_voices")]))
         )
         assert _BATCH_SENTENCE not in prompt and _KNOWN_FLANK_SENTENCE not in prompt
 
-    def test_control_units_and_line_shape_are_unchanged(self):
-        # Control: the finding still names the unit, and the clause keeps its
-        # « rattachement : unités … » lead whatever the cause.
+    def test_control_the_core_units_no_longer_reach_the_prompt(self):
+        # Control: the recorded core still names units in the state, and none
+        # of them reaches the act — no binding clause, no finding (#4207).
         findings = _collect_formal_findings(_state([_pl_unsat("batch_attribution")]))
-        pl = [f for f in findings if f.kind == "pl"][0]
-        assert pl.units == ["u1"]
+        assert [f for f in findings if f.kind == "pl"] == []
         prompt = build_act2_prompt(
             build_act2_evidence(_state([_pl_unsat("batch_attribution")]))
         )
-        assert "rattachement : unités u1" in prompt
+        assert "rattachement" not in prompt
+        assert "u1" not in prompt
 
 
 class TestTheStatedCauseIsReadFromTheRecord:
-    def test_a_record_that_stated_no_cause_names_no_class(self):
+    def test_a_record_that_stated_no_cause_gives_no_finding(self):
         findings = _collect_formal_findings(_state([_pl_unsat(None)]))
-        pl = [f for f in findings if f.kind == "pl"][0]
-        assert pl.cause_kind == ""
+        assert [f for f in findings if f.kind == "pl"] == []
+        prompt = build_act2_prompt(build_act2_evidence(_state([_pl_unsat(None)])))
+        assert "self_contradiction" not in prompt
+        assert "unattributed_side" not in prompt
 
-    def test_the_first_refuted_record_with_a_cause_wins(self):
+    def test_a_mixed_axis_tells_only_the_consistent_set(self):
         records = [
             {
                 "satisfiable": True,
@@ -123,5 +129,12 @@ class TestTheStatedCauseIsReadFromTheRecord:
             _pl_unsat("unattributed_side"),
         ]
         findings = _collect_formal_findings(_state(records))
-        pl = [f for f in findings if f.kind == "pl"][0]
-        assert pl.cause_kind == "unattributed_side"
+        pl = [f for f in findings if f.kind == "pl"]
+        assert len(pl) == 1
+        assert pl[0].verdict == "1 jeu de phrases PL consistant"
+        assert pl[0].tested is not None and "p" in pl[0].tested
+        prompt = build_act2_prompt(build_act2_evidence(_state(records)))
+        assert _BATCH_SENTENCE not in prompt
+        assert "self_contradiction" not in prompt
+        assert "jeu de phrases PL consistant" in prompt
+        assert "inférence PL" not in prompt

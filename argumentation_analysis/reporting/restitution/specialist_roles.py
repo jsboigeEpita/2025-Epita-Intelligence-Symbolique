@@ -16,13 +16,10 @@ it is verifiable).
 
 Role semantics (what the report may claim):
 
-* **decisif** — the result materially changes the judgment: a formal
-  violation was established (PL/FOL/modal settled false) or the Dung graph
-  built from the extracted arguments excludes an argument from its accepted
-  extension. #3199: a refuted PL/FOL theory whose stated ``consistency_cause``
-  does not sit inside one voice keeps the decisive role — the solver
-  established it — but its statement names the cause instead of charging the
-  speaker's content.
+* **decisif** — a modal violation was established or the Dung graph built
+  from the extracted arguments excludes an argument from its accepted
+  extension. A contradictory PL/FOL translation is not evidence that the
+  text contradicts itself (#4207).
 * **corroborant** — independent methods agree: a localized fallacy AND a
   weak measured quality on the same argument (the same agreement the
   synthesis convergence machinery counts; stated here at the evidence
@@ -47,8 +44,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple
-
-from argumentation_analysis.orchestration.fol_cause import cause_short_label
 
 from .fr_accord import accord
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move  # #3180
@@ -157,37 +152,6 @@ def _fallacy_targets(fallacies: Any) -> Dict[str, List[str]]:
     return by_arg
 
 
-def _refuted_non_speaker_causes(
-    records: Any,
-    verdict_reader: Callable[[Dict[str, Any]], Optional[bool]],
-) -> List[str]:
-    """#3199 — the cause classes stated by the REFUTED records that do not
-    pin the conflict inside one voice, in first-seen order.
-
-    ``self_contradiction`` is the one class of the fol_cause vocabulary that
-    attributes a conflict to a single known voice; every other stated class
-    (``between_voices`` — two voices disagree, neither one's own reasoning
-    is invalidated; ``between_sources``; ``batch_attribution``;
-    ``unattributed_side``; ``undetermined``) refuses that pin. A refuted
-    record that stated no cause is the pre-#3107/#3122 artifact shape: this
-    reader cannot qualify what was never stated, and the caller renders the
-    unqualified statement — the acts' own rule (they append a cause phrase
-    only when one was stated).
-    """
-    classes: List[str] = []
-    if isinstance(records, list):
-        for r in records:
-            if not isinstance(r, dict) or verdict_reader(r) is not False:
-                continue
-            cause = r.get("consistency_cause")
-            if not (isinstance(cause, dict) and cause.get("cause")):
-                continue
-            kind = str(cause["cause"])
-            if kind != "self_contradiction" and kind not in classes:
-                classes.append(kind)
-    return classes
-
-
 _QUOTE_RE = re.compile(r"«\s*([^«»]*?)\s*»")
 _EXTRA_QUOTES_RE = re.compile(r"\(\+(\d+)\s+[^)]*\)\s*$")
 
@@ -267,39 +231,21 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
         noun_pl: str,
         n_false: int,
         tested: str,
-        non_speaker_causes: Optional[List[str]] = None,
     ) -> str:
-        # #3199 — the refutation keeps the decisive role (the solver
-        # established it; #1019 forbids suppressing the verdict), but when
-        # its stated cause does not pin the conflict inside one voice, the
-        # speaker-charging sentence (« établit que ce contenu testé ne tient
-        # pas ») is replaced by one that names the cause class: the reader
-        # of the acts must not charge the speaker for a conflict the cause
-        # locates elsewhere. The readable cause phrase rides in the acts'
-        # findings lines (appended by the #3107/#3122 readers); this bounded
-        # statement names the class in prose (``cause_short_label``), never
-        # the raw enum token — a reader cannot charge anyone from
-        # « (unattributed_side) ».
-        if non_speaker_causes:
-            # #3199 review — the first wording ran to 161 characters and ate
-            # the budget the quotes need (240 − 46 lead − 161 − 1 = 32), so
-            # the render kept a 27-character slice of one atom. The sentence
-            # says the same thing in a third of the room.
-            causes = " ; ".join(cause_short_label(kind) for kind in non_speaker_causes)
-            qualifier = f" Cause : {causes} — non imputable au locuteur."
-        else:
-            qualifier = (
-                " La mise à l'épreuve formelle établit que ce contenu testé "
-                "ne tient pas."
-            )
+        # #4207 — only the modal refutation reaches this builder now: a
+        # contradictory PL or FOL set is a limit of our translation, not a
+        # refuted content, so it earns no decisive role and has no cause to
+        # name here (the #3199 cause-label branch went with it).
+        qualifier = (
+            " La mise à l'épreuve formelle établit que ce contenu testé "
+            "ne tient pas."
+        )
         # #3199 rework — the qualifier is the MEASUREMENT, the tested content
         # is the quotation: when _STATEMENT_CAP cannot hold both, the quote
         # gives way. Measured on the doc_A state: 155 chars of tested content
         # + a 130-char qualifier came to 285 > 240, and the cap's
-        # last-sentence-boundary cut dropped the qualifier whole — the
-        # Décisif line then charged the speaker again, the exact defect this
-        # issue repairs. Shrinking the quote keeps every reader's claim
-        # bounded and the attribution honest.
+        # last-sentence-boundary cut dropped the qualifier whole. Shrinking
+        # the quote keeps every reader's claim bounded.
         lead = (
             f"L'axe {axis} a réfuté {accord(n_false, noun_sg, noun_pl)} — à "
             f"l'épreuve : "
@@ -326,40 +272,12 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
 
     pl_records = getattr(state, "propositional_analysis_results", None)
     pl_counts = _settled_counts(pl_records, _pl_verdict)
-    pl_tested = _refuted_tested_content(pl_records, _pl_verdict)
-    if pl_counts["false"] and pl_tested:
-        _add(
-            ROLE_DECISIF,
-            _decisif_statement(
-                "PL",
-                "inférence",
-                "inférences",
-                pl_counts["false"],
-                pl_tested,
-                _refuted_non_speaker_causes(pl_records, _pl_verdict),
-            ),
-            ("PL", "solveur Tweety"),
-        )
 
     def _fol_verdict(r: Dict[str, Any]) -> Optional[bool]:
         return r.get("consistent") if isinstance(r.get("consistent"), bool) else None
 
     fol_records = getattr(state, "fol_analysis_results", None)
     fol_counts = _settled_counts(fol_records, _fol_verdict)
-    fol_tested = _refuted_tested_content(fol_records, _fol_verdict)
-    if fol_counts["false"] and fol_tested:
-        _add(
-            ROLE_DECISIF,
-            _decisif_statement(
-                "FOL",
-                "théorie",
-                "théories",
-                fol_counts["false"],
-                fol_tested,
-                _refuted_non_speaker_causes(fol_records, _fol_verdict),
-            ),
-            ("FOL", "solveur Tweety"),
-        )
 
     def _modal_verdict(r: Dict[str, Any]) -> Optional[bool]:
         return r.get("valid") if isinstance(r.get("valid"), bool) else None
@@ -451,22 +369,25 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     if pl_counts["false"] == 0 and pl_counts["true"]:
         _add(
             ROLE_NON_DISCRIMINANT,
-            f"L'axe PL a vérifié {accord(pl_counts['true'], 'inférence', 'inférences')}, toutes "
-            f"satisfaisables — le test ne distingue rien ici.",
+            "L'axe PL a vérifié "
+            f"{accord(pl_counts['true'], 'jeu de phrases, satisfaisable', 'jeux de phrases, tous satisfaisables')} "
+            "— le test ne distingue rien ici.",
             ("PL", "solveur Tweety"),
         )
     if fol_counts["false"] == 0 and fol_counts["true"]:
         _add(
             ROLE_NON_DISCRIMINANT,
-            f"L'axe FOL a vérifié {accord(fol_counts['true'], 'théorie', 'théories')}, toutes "
-            f"cohérentes — le test ne distingue rien ici.",
+            "L'axe FOL a vérifié "
+            f"{accord(fol_counts['true'], 'théorie, cohérente', 'théories, toutes cohérentes')} "
+            "— le test ne distingue rien ici.",
             ("FOL", "solveur Tweety"),
         )
     if modal_counts["false"] == 0 and modal_counts["true"]:
         _add(
             ROLE_NON_DISCRIMINANT,
-            f"L'axe modal a vérifié {accord(modal_counts['true'], 'théorie', 'théories')}, toutes "
-            f"cohérentes — le test ne distingue rien ici.",
+            "L'axe modal a vérifié "
+            f"{accord(modal_counts['true'], 'théorie, cohérente', 'théories, toutes cohérentes')} "
+            "— le test ne distingue rien ici.",
             ("modal", "solveur modal"),
         )
     # #1942: a quality axis whose ENTIRE measured population sits under the

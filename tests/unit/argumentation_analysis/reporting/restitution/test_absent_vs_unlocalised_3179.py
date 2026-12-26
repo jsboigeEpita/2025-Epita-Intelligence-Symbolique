@@ -12,9 +12,15 @@ Act II anchor rendered both with « contenu testé non disponible dans l'état
    specific inference there, and that part stays: what was wrong is telling
    the reader the content is absent when the state holds it.
 
-Both witnesses below read the Act II anchor line for the FOL axis, never the
+Both witnesses below read the Act II anchor line of the MODAL axis, never the
 whole prompt (the conductor's consigne quotes the honest-absence wording by
 design).
+
+#4207: the witnesses used to feed the FOL axis with an inconsistent theory.
+A FOL or PL set our translation cannot satisfy is now told in the method note
+only — it yields no Act II finding. The modal refutation is the axis that
+still reaches ``_formal_finding_line`` and both absences, so the #3179
+wording keeps its witnesses there.
 """
 
 from __future__ import annotations
@@ -55,7 +61,7 @@ _COMPOUND = [
 assert len(_COMPOUND) == 18
 
 
-def _state(fol_records):
+def _state(modal_records):
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A"},
         identified_fallacies={},
@@ -64,17 +70,17 @@ def _state(fol_records):
         jtms_beliefs={},
         dung_frameworks={},
         propositional_analysis_results=[],
-        fol_analysis_results=fol_records,
-        modal_analysis_results=[],
+        fol_analysis_results=[],
+        modal_analysis_results=modal_records,
         workflow_results={},
     )
 
 
-def _fol_anchor(prompt: str) -> str:
-    """The Act II anchor line of the FOL axis — the surface #1914 governs."""
-    prefix = "  - logique du premier ordre :"
+def _modal_anchor(prompt: str) -> str:
+    """The Act II anchor line of the modal axis — the surface #1914 governs."""
+    prefix = "  - logique modale :"
     lines = [ln for ln in prompt.splitlines() if ln.startswith(prefix)]
-    assert lines, "the FOL axis must render one anchor line"
+    assert lines, "the modal axis must render one anchor line"
     return lines[0]
 
 
@@ -84,16 +90,15 @@ class TestNotLocalised:
     def _prompt(self) -> str:
         records = [
             {
-                "consistent": False,
-                "message": "inconsistent",
-                "consistency_cause": {"cause": "undetermined"},
+                "valid": False,
+                "message": "invalid",
                 "formulas": list(_COMPOUND),
             }
         ]
         return build_act2_prompt(build_act2_evidence(_state(records)))
 
     def test_anchor_does_not_claim_the_content_is_absent(self):
-        anchor = _fol_anchor(self._prompt())
+        anchor = _modal_anchor(self._prompt())
         assert "non disponible" not in anchor, (
             "the state carries 18 formulas — claiming the content is absent "
             f"is false: {anchor!r}"
@@ -101,13 +106,13 @@ class TestNotLocalised:
         assert "compteur seul" not in anchor, anchor
 
     def test_anchor_states_the_number_of_formulas_tested(self):
-        anchor = _fol_anchor(self._prompt())
+        anchor = _modal_anchor(self._prompt())
         assert (
             "18" in anchor
         ), f"the anchor must state how many formulas were tested: {anchor!r}"
 
     def test_anchor_names_the_not_localised_conflict(self):
-        anchor = _fol_anchor(self._prompt()).lower()
+        anchor = _modal_anchor(self._prompt()).lower()
         assert (
             "localis" in anchor
         ), f"the anchor must say the conflict is not localised: {anchor!r}"
@@ -119,12 +124,12 @@ class TestAbsent:
     def test_placeholder_only_keeps_the_counter_wording(self):
         records = [
             {
-                "consistent": False,
-                "message": "inconsistent",
+                "valid": False,
+                "message": "invalid",
                 "formulas": ["CL(0 conditionals): no clause recorded"],
             }
         ]
-        anchor = _fol_anchor(build_act2_prompt(build_act2_evidence(_state(records))))
+        anchor = _modal_anchor(build_act2_prompt(build_act2_evidence(_state(records))))
         assert "non disponible" in anchor or "compteur seul" in anchor, anchor
         assert "18" not in anchor
 

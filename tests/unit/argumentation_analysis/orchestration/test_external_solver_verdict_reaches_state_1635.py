@@ -102,7 +102,10 @@ class TestExternalFolSolverVerdictReachesState:
         )
         status = _fol_axis_status(state.fol_analysis_results)
         assert status["verdict"] == "décidé"
-        assert status["inconsistantes"] == 1
+        # #4207: a theory our translation cannot satisfy is counted as
+        # ``incompatibles``, never as an inconsistency of the text.
+        assert status["incompatibles"] == 1
+        assert "inconsistantes" not in status
 
 
 class TestExternalModalSolverVerdictReachesState:

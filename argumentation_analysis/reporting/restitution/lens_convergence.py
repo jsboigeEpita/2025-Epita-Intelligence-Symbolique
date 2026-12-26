@@ -999,7 +999,12 @@ def split_coverage_findings(
         lens = FORMAL_KIND_TO_LENS.get(kind)
         route = routes.get(lens) if lens else None
         verdict = str(getattr(finding, "verdict", "") or "")
-        consistent_only = "consistante" in verdict and "inconsistante" not in verdict
+        # #4207 — the PL consistent finding now says « jeu(x) de phrases
+        # consistant(s) » (never « inférence »), the FOL twin keeps
+        # « théories FOL consistantes »: one stem covers both spellings, and
+        # « inconsistant… » still contains it — the negation keeps refuted
+        # findings out of the coverage branch.
+        consistent_only = "consistant" in verdict and "inconsistant" not in verdict
         if route is not None and route.route == ROUTE_COVERAGE and consistent_only:
             coverage.append(finding)
             continue

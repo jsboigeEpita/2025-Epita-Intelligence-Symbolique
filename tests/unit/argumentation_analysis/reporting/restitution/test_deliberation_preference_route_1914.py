@@ -80,12 +80,13 @@ def _q(overall: float, n: int = 10) -> dict:
 
 
 def _decisif_state() -> SimpleNamespace:
-    """A FOL refutation ranks P1; nothing else ranks."""
+    """A modal refutation ranks P1; nothing else ranks (#4207: a
+    contradictory PL/FOL set earns no decisive role)."""
     d = _base()
-    d["fol_analysis_results"] = [
+    d["modal_analysis_results"] = [
         {
-            "consistent": False,
-            "message": "incoherent",
+            "valid": False,
+            "message": "invalid",
             "formulas": ["mortal(socrates)", "!mortal(socrates)"],
         },
     ]
@@ -121,10 +122,10 @@ def _full_cap_state() -> SimpleNamespace:
     d["argument_quality_scores"] = {
         f"arg_{i}": _q(6.0 if i == 0 else 2.0) for i in range(20)
     }
-    d["fol_analysis_results"] = [
+    d["modal_analysis_results"] = [
         {
-            "consistent": False,
-            "message": "incoherent",
+            "valid": False,
+            "message": "invalid",
             "formulas": ["mortal(socrates)", "!mortal(socrates)"],
         },
     ]
