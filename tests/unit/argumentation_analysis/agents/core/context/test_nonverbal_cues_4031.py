@@ -1,18 +1,15 @@
 """Synthetic witnesses for the deterministic staged-cue selector."""
 
 from argumentation_analysis.agents.core.context.nonverbal_cues import (
+    classify_document_cues,
+    cue_author,
     fit_cues_to_windows,
     interpreted_moves,
-    select_cues,
     window_prompt,
 )
 
 
 def test_document_classifier_excludes_links_timestamps_and_inline_asides():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     text = r"Start [00:02\] (https://example.test) words (an aside). [A hand rises.]"
     result = classify_document_cues(text)
     assert result["gesture_count"] == 1
@@ -21,10 +18,6 @@ def test_document_classifier_excludes_links_timestamps_and_inline_asides():
 
 
 def test_document_classifier_keeps_all_gestures_or_none_and_counts_reactions():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     twelve = " ".join(f"Sentence. [Action {i}]" for i in range(12))
     assert len(classify_document_cues(twelve)["gestures"]) == 12
     result = classify_document_cues(twelve + " Sentence. [Action 12]")
@@ -42,10 +35,6 @@ def test_document_classifier_keeps_all_gestures_or_none_and_counts_reactions():
 
 
 def test_audience_speech_and_editorial_notes_do_not_become_gestures():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     text = "Statement. [Cheering] Words. (A voice: No!) End. [Editor's note: omitted]"
     result = classify_document_cues(text)
     assert result["gestures"] == []
@@ -55,10 +44,6 @@ def test_audience_speech_and_editorial_notes_do_not_become_gestures():
 
 
 def test_reaction_changes_other_sentence_final_cues_to_calls():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     text = "Statement. [No!] Words (aside). [Laughter]"
     result = classify_document_cues(text)
     assert result["gesture_count"] == 0
@@ -72,10 +57,6 @@ def test_reaction_changes_other_sentence_final_cues_to_calls():
 
 
 def test_a_cue_that_names_its_actor_stays_a_gesture_beside_reactions():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     text = "Statement. [The speaker raises a hand.] Words. [Laughter] End. [No!]"
     result = classify_document_cues(text)
     assert [item["quote"] for item in result["gestures"]] == [
@@ -85,48 +66,39 @@ def test_a_cue_that_names_its_actor_stays_a_gesture_beside_reactions():
     assert set(result["gestures"][0]) == {"offset", "end", "quote", "author"}
 
 
-def test_exact_offsets_timestamps_and_explicit_audience():
-    text = "[01:23] Start [The speaker gestures.] (Audience laughs) [Crowd applauds] (a direction)"
-    cues = select_cues(text)
-    assert len(cues) == 4
-    assert [cue["author"] for cue in cues] == ["", "audience", "audience", ""]
-    for cue in cues:
+def test_a_note_of_several_sentences_is_not_a_gesture():
+    text = "[The scene is a hall. Only this part survives.] Words. [He bows.]"
+    result = classify_document_cues(text)
+    assert [item["quote"] for item in result["gestures"]] == ["[He bows.]"]
+
+
+def test_gestures_keep_their_exact_place():
+    text = "[01:23] Start. [The speaker bows.] Words. (A hand rises) Words (aside)."
+    gestures = classify_document_cues(text)["gestures"]
+    assert [cue["quote"] for cue in gestures] == [
+        "[The speaker bows.]",
+        "(A hand rises)",
+    ]
+    for cue in gestures:
         assert text[cue["offset"] : cue["end"]] == cue["quote"]
 
 
-def test_singletons_win_the_cap_and_consecutive_repeats_collapse():
-    text = " ".join(["[Audience laughs] [Audience laughs]"] * 15 + ["[A hand rises]"])
-    # The repeated reaction forms one contiguous run; the single gesture remains.
-    cues = select_cues(text)
-    assert [cue["quote"] for cue in cues] == ["[Audience laughs]", "[A hand rises]"]
-    many = (
-        " ".join(f"[Audience laughs {i % 2}] words" for i in range(20))
-        + " [A hand rises]"
-    )
-    cues = select_cues(many)
-    assert len(cues) == 12
-    assert cues[-1]["quote"] == "[A hand rises]"
-    assert [cue["offset"] for cue in cues] == sorted(cue["offset"] for cue in cues)
-
-
 def test_author_requires_the_form_to_decide():
-    cues = select_cues(
-        "[Hamlet enters] [The speaker applauds] [The speaker addresses the audience] [Applause]"
-    )
-    assert [cue["author"] for cue in cues] == ["character", "", "", "audience"]
-    assert select_cues("[Hamlet raises his hand]")[0]["author"] == "character"
+    assert cue_author("Hamlet enters") == "character"
+    assert cue_author("Hamlet raises his hand") == "character"
+    assert cue_author("The crowd rises") == "audience"
+    assert cue_author("Applause") == "audience"
+    assert cue_author("The speaker applauds") == ""
+    assert cue_author("The speaker addresses the audience") == ""
 
 
 def test_no_cues_or_timestamps_only():
-    assert select_cues("Plain prose [12:34] (01:02:03.5)") == []
+    empty = classify_document_cues("Plain prose. [12:34] (01:02:03.5)")
+    assert empty["gestures"] == [] and empty["audience"]["count"] == 0
     assert window_prompt("the existing prompt", []) == "the existing prompt"
 
 
 def test_cue_outside_existing_windows_gets_a_located_window():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
-
     text = "Opening. " + "x" * 400 + ". [Hand rises.]"
     cues = classify_document_cues(text)["gestures"]
     readings, spans = fit_cues_to_windows(text, [text[:20]], [(0, 20)], cues)
@@ -136,18 +108,18 @@ def test_cue_outside_existing_windows_gets_a_located_window():
 
 
 def test_crossing_cue_is_kept_with_distinguishing_context():
-    text = "first [Applause] followed by other words and then [Applause] after"
-    cues = select_cues(text)
+    text = "First. [A hand rises.] Other words then. [A hand rises.] after"
+    cues = classify_document_cues(text)["gestures"]
     cut = cues[0]["offset"] + 4
     readings, spans = fit_cues_to_windows(
         text, [text[:cut], text[cut:]], [(0, cut), (cut, len(text))], cues
     )
-    assert readings[0].endswith("[Applause]")
+    assert readings[0].endswith("[A hand rises.]")
     assert spans[0][1] == cues[0]["end"]
     prompt = window_prompt("base", cues, text)
     assert f'"offset": {cues[0]["offset"]}' in prompt
     assert f'"offset": {cues[1]["offset"]}' in prompt
-    assert "first [Applause]" in prompt and "[Applause] after" in prompt
+    assert "First. [A hand rises.]" in prompt and "[A hand rises.] after" in prompt
 
 
 async def test_real_extraction_passes_cues_only_to_their_window(monkeypatch):
@@ -211,7 +183,7 @@ async def test_two_windows_preserve_distinct_equal_cues(monkeypatch):
                 {
                     "n": 1,
                     "staged_claim": "Unity",
-                    "function": "The applause shows unity",
+                    "function": "The gesture shows unity",
                     "move_author": "speaker",
                 }
             ],
@@ -247,14 +219,14 @@ def test_selected_occurrence_survives_the_state_writer():
         _write_fact_extraction_to_state,
     )
 
-    text = "[Applause] words [Applause]"
-    cues = select_cues(text)
+    text = "[A hand rises.] Words. [A hand rises.]"
+    cues = classify_document_cues(text)["gestures"]
     payload = {
         "nonverbal_moves": [
             {
                 "n": 2,
                 "staged_claim": "Unity",
-                "function": "The applause shows unity",
+                "function": "The gesture shows unity",
                 "move_author": "speaker",
             }
         ]
@@ -263,19 +235,20 @@ def test_selected_occurrence_survives_the_state_writer():
     state = UnifiedAnalysisState(text)
     _write_fact_extraction_to_state({"arguments": moves}, state, {})
     provenance = next(iter(state.argument_provenance.values()))
-    assert provenance["offset"] == text.rfind("[Applause]")
+    assert provenance["offset"] == text.rfind("[A hand rises.]")
     assert provenance["offset_basis"] == "producer-recorded"
 
     from argumentation_analysis.evaluation.sanitize_state import sanitize_state
 
     clean = repr(sanitize_state(state.get_state_snapshot(summarize=False)))
-    assert "[Applause]" not in clean
-    assert "The applause shows unity" not in clean
+    assert "[A hand rises.]" not in clean
+    assert "The gesture shows unity" not in clean
     assert "Unity" not in clean
 
 
 def test_reading_cannot_change_source_or_fixed_audience_author():
-    cues = select_cues("[Audience laughs] [A hand rises]")
+    text = "Words. [The crowd rises.] Words. [A hand rises.]"
+    cues = classify_document_cues(text)["gestures"]
     payload = {
         "nonverbal_moves": [
             {
@@ -294,18 +267,18 @@ def test_reading_cannot_change_source_or_fixed_audience_author():
         ]
     }
     moves = interpreted_moves(payload, cues)
-    assert len(moves) == 1
-    assert moves[0]["source_quote"] == "[Audience laughs]"
+    assert moves[0]["source_quote"] == "[The crowd rises.]"
     assert moves[0]["move_author"] == "audience"
-    assert "[Audience laughs]" in window_prompt("base", cues)
+    # A gesture that states nothing is kept for what it does.
+    assert (moves[1]["text"], moves[1]["staged_claim"]) == ("approval", "")
+    payload["nonverbal_moves"][1]["function"] = "none"
+    assert len(interpreted_moves(payload, cues)) == 1
+    assert "[The crowd rises.]" in window_prompt("base", cues)
     payload["nonverbal_moves"].append(payload["nonverbal_moves"][0])
     assert interpreted_moves(payload, cues) == []
 
 
 def test_scene_fact_roundtrip_and_private_export():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
     from argumentation_analysis.evaluation.sanitize_state import sanitize_state
     from argumentation_analysis.orchestration.state_writers import (
@@ -325,9 +298,6 @@ def test_scene_fact_roundtrip_and_private_export():
 
 
 def test_audience_fact_reaches_act1_as_one_neutral_line():
-    from argumentation_analysis.agents.core.context.nonverbal_cues import (
-        classify_document_cues,
-    )
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         build_act1_evidence,

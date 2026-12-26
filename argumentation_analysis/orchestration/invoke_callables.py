@@ -12427,7 +12427,9 @@ async def _invoke_fact_extraction(
                     model_id=model_id,
                     det_params=det_params,
                     system_content=window_prompt(
-                        system_content, _window_cues[_index], _window_reading,
+                        system_content,
+                        _window_cues[_index],
+                        _window_reading,
                         _planned_spans[_index][0],
                     ),
                     extraction_fmt=_extraction_fmt,
@@ -12448,7 +12450,8 @@ async def _invoke_fact_extraction(
             # A staged move must refer to a code-selected cue, not an
             # unsolicited entry in the ordinary arguments array.
             _window_arguments = [
-                item for item in _normalize_items_with_quotes(_data.get("arguments", []))
+                item
+                for item in _normalize_items_with_quotes(_data.get("arguments", []))
                 if item.get("move_type") != "non_verbal"
             ]
             arguments.extend(

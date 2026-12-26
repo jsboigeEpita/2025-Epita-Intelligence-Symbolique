@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections import Counter
 from typing import Any, Dict, List, Tuple
 
 MAX_CUES = 12
@@ -18,6 +17,7 @@ _REACTION = re.compile(
     r"(?:applause|applaudissements|laughter|rires|cheers|ovations)[.!…]*",
     re.IGNORECASE,
 )
+_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
 _CHARACTER = re.compile(
     r"^([A-Z][a-zà-öø-ÿ]+)\s+(?:enters|exits|raises|points|bows|"
     r"entre|sort|lève|montre|salue)\b"
@@ -40,54 +40,14 @@ def cue_author(inside: str) -> str:
     return ""
 
 
-def select_cues(document: str) -> List[Dict[str, Any]]:
-    """Select up to 12 exact spans: singletons first, then repeats, by offset.
-
-    Consecutive identical reactions separated only by whitespace or punctuation
-    count once. Explicit audience reactions and narrowly identified named
-    stage actions fix the author; other forms stay undetermined.
-    """
-    found: List[Dict[str, Any]] = []
-    previous_key = ""
-    previous_end = -1
-    occurrences: Counter[str] = Counter()
-    for match in _CUE.finditer(document):
-        quote = match.group()
-        inside = quote[1:-1].strip()
-        if _TIMESTAMP.fullmatch(inside):
-            continue
-        key = " ".join(inside.casefold().split())
-        occurrences[key] += 1
-        between = document[previous_end : match.start()] if previous_end >= 0 else ""
-        if key == previous_key and not any(ch.isalnum() for ch in between):
-            previous_end = match.end()
-            continue
-        found.append(
-            {
-                "offset": match.start(),
-                "end": match.end(),
-                "quote": quote,
-                "author": cue_author(inside),
-                "_key": key,
-            }
-        )
-        previous_key, previous_end = key, match.end()
-    selected = sorted(
-        found, key=lambda item: (occurrences[str(item["_key"])] != 1, item["offset"])
-    )[:MAX_CUES]
-    selected.sort(key=lambda item: item["offset"])
-    return [
-        {key: value for key, value in item.items() if key != "_key"}
-        for item in selected
-    ]
-
-
 def classify_document_cues(document: str) -> Dict[str, Any]:
-    """Classify located cues without sampling or making a model request.
+    """Separate what one actor does on the scene from what the hall does.
 
-    This is the document-level selector; wiring and panel calibration are
-    separate from its synthetic witnesses. Counts reflect printed annotations,
-    including repeated annotations, rather than collapsed consecutive runs.
+    A gesture goes to the model to be read. When a document prints more than
+    ``MAX_CUES`` of them it is a play: none is sent, and only their count is
+    recorded, since a sample would stand for the whole. The hall never goes to
+    the model: its printed reactions are counted, one by one, with three
+    located examples from the beginning, the middle and the end.
     """
     reaction_words = {
         "laughter": re.compile(r"\b(?:laugh(?:ter|s|ing)?|rires?|rire)\b", re.I),
@@ -110,6 +70,10 @@ def classify_document_cues(document: str) -> Dict[str, Any]:
         if re.match(
             r"(?:editor(?:'s)?\s+note|note\s+de\s+la\s+rédaction)\s*:", inside, re.I
         ):
+            continue
+        # A scene cue is one act. A bracket holding several sentences is a note
+        # of the edition about the text, not something done on the scene.
+        if len(_SENTENCE_END.findall(inside)) > 1:
             continue
         kinds = [
             kind for kind, pattern in reaction_words.items() if pattern.search(inside)
@@ -211,8 +175,8 @@ def window_prompt(
         '{"n": 1, "staged_claim": "... or none", '
         '"function": "...", "move_author": '
         '"speaker|reported|character|audience|editorial"}. '
-        "Use none when a cue has no persuasive function; applause that only "
-        "approves the preceding sentence is none. Do not turn spoken "
+        "In function, always say what the cue does at that point of the text. "
+        "staged_claim is none when it states nothing. Do not turn spoken "
         "interjections into non-verbal moves. Cues: "
         + json.dumps(numbered, ensure_ascii=False)
     )
@@ -239,12 +203,11 @@ def interpreted_moves(payload: Any, cues: List[Dict[str, Any]]) -> List[Dict[str
             continue
         entry, cue = group[0], cues[n - 1]
         claim, function = entry.get("staged_claim"), entry.get("function")
-        if (
-            not isinstance(claim, str)
-            or not claim.strip()
-            or claim.strip().casefold() == "none"
-        ):
-            continue
+        # A gesture that states nothing still does something: over 12 recorded
+        # readings of one gesture, all 12 give its function and 4 give no claim.
+        # The claim is optional; the function is not.
+        if not isinstance(claim, str) or claim.strip().casefold() == "none":
+            claim = ""
         if (
             not isinstance(function, str)
             or not function.strip()

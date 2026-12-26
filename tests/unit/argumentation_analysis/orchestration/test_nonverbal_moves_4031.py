@@ -67,6 +67,26 @@ def test_four_sourced_moves_reach_population_and_keep_authorship():
     )
 
 
+def test_a_gesture_without_a_claim_is_kept_for_its_function():
+    quote = "[He bows.]"
+    state = UnifiedAnalysisState(quote)
+    move = {
+        "text": "The bow closes the exchange",
+        "source_quote": quote,
+        "source_offset": 0,
+        "move_type": "non_verbal",
+        "staged_claim": "",
+        "move_author": "character",
+    }
+    _write_fact_extraction_to_state({"arguments": [move]}, state, {})
+    (text,) = state.identified_arguments.values()
+    assert text.startswith("Geste non verbal (character) : The bow closes")
+    assert "thèse mise en scène" not in text
+    (provenance,) = state.argument_provenance.values()
+    assert provenance["move_type"] == "non_verbal"
+    assert "staged_claim" not in provenance
+
+
 def test_rejects_unanchored_or_unattributed_and_caps_moves():
     quote = "[The speaker raises both hands.]"
     state = UnifiedAnalysisState(quote)

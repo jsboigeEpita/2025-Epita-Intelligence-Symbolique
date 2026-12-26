@@ -1336,11 +1336,18 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         count = reactions.get("count")
         kinds = reactions.get("kinds")
         if isinstance(count, int) and not isinstance(count, bool) and count > 0:
-            labels = {"laughter": "rires", "approval": "approbations", "calls": "interpellations"}
+            labels = {
+                "laughter": "rires",
+                "approval": "approbations",
+                "calls": "interpellations",
+            }
             present = [
-                label for key, label in labels.items()
-                if isinstance(kinds, dict) and isinstance(kinds.get(key), int)
-                and not isinstance(kinds.get(key), bool) and kinds[key] > 0
+                label
+                for key, label in labels.items()
+                if isinstance(kinds, dict)
+                and isinstance(kinds.get(key), int)
+                and not isinstance(kinds.get(key), bool)
+                and kinds[key] > 0
             ]
             detail = ", ".join(present) if present else "types non précisés"
             stakes_block += (

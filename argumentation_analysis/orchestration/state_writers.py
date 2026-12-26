@@ -2330,7 +2330,6 @@ def _write_fact_extraction_to_state(
                         nonverbal_kept >= 12
                         or not quote
                         or quote not in raw_text
-                        or not staged_claim
                         or arg.get("move_author") not in MOVE_AUTHORS
                         or (
                             source_offset is not None
@@ -2353,11 +2352,11 @@ def _write_fact_extraction_to_state(
                     if form:
                         refused[form] = refused.get(form, 0) + 1
                         continue
-                    arg_text = (
-                        f"Geste non verbal ({arg['move_author']}) : {text} — thèse mise en scène : {staged_claim}"
-                        if is_nonverbal
-                        else text
-                    )
+                    arg_text = text
+                    if is_nonverbal:
+                        arg_text = f"Geste non verbal ({arg['move_author']}) : {text}"
+                        if staged_claim:
+                            arg_text += f" — thèse mise en scène : {staged_claim}"
                     if quote:
                         # #3491 — a unit whose verbatim source IS a question
                         # keeps its force. The decision is taken FROM the quote
@@ -2402,7 +2401,8 @@ def _write_fact_extraction_to_state(
                         provenance = state.argument_provenance.get(arg_id)
                         if isinstance(provenance, dict):
                             provenance["move_type"] = "non_verbal"
-                            provenance["staged_claim"] = staged_claim
+                            if staged_claim:
+                                provenance["staged_claim"] = staged_claim
                         nonverbal_kept += 1
                     _record_assert_move(state, arg_id, quote, raw_text)
                     if declared_spans:
