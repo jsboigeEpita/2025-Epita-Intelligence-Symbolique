@@ -1,3 +1,6 @@
+import contextlib
+import io
+
 from config.unified_config import UnifiedConfig
 
 # -*- coding: utf-8 -*-
@@ -64,6 +67,23 @@ def reset_logging_state():
             handler_orig not in logging.root.handlers
         ):  # Évite d'ajouter si déjà restauré par ex.
             logging.root.addHandler(handler_orig)
+
+
+@pytest.mark.parametrize(
+    "redirect", [contextlib.redirect_stdout, contextlib.redirect_stderr]
+)
+def test_setup_logging_stream_without_reconfigure(redirect):
+    with redirect(io.StringIO()):
+        setup_logging()
+
+
+def test_setup_logging_propagates_reconfigure_errors():
+    stream = MagicMock(encoding="ascii")
+    stream.reconfigure.side_effect = ValueError("unexpected")
+    with patch.object(sys, "stdout", stream), pytest.raises(
+        ValueError, match="unexpected"
+    ):
+        setup_logging()
 
 
 @pytest.mark.parametrize("level_str", VALID_LOG_LEVELS)
