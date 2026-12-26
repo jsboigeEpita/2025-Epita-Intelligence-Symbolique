@@ -1233,6 +1233,7 @@ def pipeline_identity(
             "OPENROUTER_CHAT_MODEL_ID",
             "ANTHROPIC_CHAT_MODEL_ID",
             "LLM_FORCE_SAMPLING_PARAMS",
+            "LLM_WALL_CLOCK_SCALE",
         }
     )
     return {
