@@ -403,7 +403,7 @@ s'ouvrent sur une signature : un token noyé dans le texte lui est invisible.
 
 ### Technique
 - **Conda** : Toujours `conda run -n <env du siège> --no-capture-output` — l'env de chaque siège : `docs/guides/DEV_ENV_SEATS.md`
-- **gh auth** : Switcher vers `jsboigeEpita` avant les opérations d'écriture GitHub
+- **GitHub** : écrire avec `GH_TOKEN=$(gh auth token -u jsboigeEpita)` sur l'appel. Jamais `gh auth switch`.
 - **mypy strict** : seule étape bloquante du job `lint-and-format` (black/flake8 = bruit continue-on-error)
 
 ### Communication
