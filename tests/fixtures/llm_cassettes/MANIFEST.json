@@ -3,8 +3,8 @@
   "record_run_id": "51543119085",
   "record_sha": "2f2a4ef7cb488487b724d0a7f086f098d791d68f",
   "recorded_at": "",
-  "cassette_count": 553,
-  "keys_sha256": "d643bc72fbd2520f236ebb7107452065add95715f08ba90d931e941a1be2d7c8",
+  "cassette_count": 570,
+  "keys_sha256": "2d6604b1d50bf38003f3f10396995abf2960f26bf6dcdc57856bd84ed80980a4",
   "env_signature": {
     "spacy": "3.8.14",
     "thinc": "8.3.13",
@@ -16,5 +16,21 @@
   "record_dataset_passphrase": "withheld",
   "year_hint_cassettes": [
     "6b9b85268047e1a4"
+  ],
+  "sk_patches": [
+    {
+      "note": "descent prompt #4219: 17 SK-path answers recorded for the four walk tests of the band (R648, R651, R652, per-unit walk #4015), synthetic texts only",
+      "at": "2026-12-26T21:09:42Z",
+      "recorded_env": {
+        "spacy": "3.8.14",
+        "thinc": "8.3.13",
+        "srsly": "2.5.3",
+        "fr-core-news-sm": "3.8.0",
+        "openai": "3.3.0",
+        "numpy": "1.25.0"
+      },
+      "cassette_count": 570,
+      "keys_sha256": "2d6604b1d50bf38003f3f10396995abf2960f26bf6dcdc57856bd84ed80980a4"
+    }
   ]
 }

@@ -1,0 +1,30 @@
+{
+  "key": "588f4baa1326d0c7894b32f8484b2e91f10852df88034092b3db2672fea4db17",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_019rhKz9YMwGB5EFSQ5yXiY5",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"322\", \"matches\": true, \"justification\": \"The unit labels all opponents of a night closure as despisers of the common good. This does not examine their reasons (the guardian's point that night belongs to everyone's rest). It makes the opposing view repellent so it can be dismissed without rational examination, which is the repoussoir pattern under Appel \\u00e0 l'\\u00e9motion. The claim is categorical (\\\"m\\u00e9prisent\\\"), not modal or conditional. The frame gives the premise for the proponents' side (\\\"tout le hameau le demande\\\") but does not answer the rest argument, so the discrediting stands. Move author: the unit restates a position the document attributes to \\\"Il\\\" (\\\"Il ajoute que...\\\"), which is a relayed position, not a quote from the speaker's own voice. The frame's last speaker before \\\"Il\\\" is the gardien, but the attacked side is the gardien's own, so the attribution to a third party is ambiguous; I record it as reported.\", \"move_author\": \"reported\", \"register_test\": \"disproportionate\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiQzUaZcZ4NcxKfypkcNj",
+        "created": 1798317979,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5521,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1682,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}
