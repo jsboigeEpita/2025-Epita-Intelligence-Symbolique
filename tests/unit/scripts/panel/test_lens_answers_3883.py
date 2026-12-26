@@ -20,7 +20,7 @@ from scripts.panel import lens_answers as la  # noqa: E402
 
 
 def _aba(contraries: Dict[str, str]) -> Dict[str, Any]:
-    frame = {"name": "f", "formalism_specific": {"contraries": contraries}}
+    frame = {"name": "f", "formalism_specific": {"derived_contraries": contraries}}
     return {"dung_frameworks": {"f": frame}}
 
 

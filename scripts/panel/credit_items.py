@@ -402,7 +402,7 @@ LENSES: Tuple[Lens, ...] = (
     Lens(
         "aba",
         "S2",
-        ("aba", "hypothèses et contraires", "relations de contrariété"),
+        ("aba", "hypothèses et contraires", "dérive des contraires"),
         _in_frames("formalism_specific", "contraries"),
     ),
     Lens(

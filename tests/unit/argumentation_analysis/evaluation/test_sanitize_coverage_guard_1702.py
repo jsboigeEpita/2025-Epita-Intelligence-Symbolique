@@ -455,6 +455,7 @@ def _canaried_state() -> UnifiedAnalysisState:
         "attack_weights": [{"source": NL, "target": NL2, "weight": 0.5}],
         "epistemic_beliefs": {"agent_1": [NL]},
         "contraries": {NL: NL2},
+        "derived_contraries": {NL: NL2},
         "delp_arguments": [NL],
     }
 
@@ -1171,6 +1172,12 @@ class TestSubstitutionControl:
                 "contraries",
                 "dung_frameworks",
                 ".formalism_specific.contraries",
+            ),
+            (
+                "_OPAQUE_FORMALISM_SPECIFIC",
+                "derived_contraries",
+                "dung_frameworks",
+                ".formalism_specific.derived_contraries",
             ),
             (
                 "_OPAQUE_FORMALISM_SPECIFIC",
