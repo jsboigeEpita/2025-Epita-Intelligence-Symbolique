@@ -109,4 +109,14 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
             value = getattr(state, key, None)
         if value is not None:
             out[key] = value
+    # Carry only the derived count: the appendix's opt-in full-state dump must
+    # not receive raw_text or source quotes merely to compute a passage count.
+    from argumentation_analysis.core.passage_groups import passage_groups
+    from .lens_convergence import unit_passages
+
+    arguments = out.get("identified_arguments")
+    if isinstance(arguments, dict):
+        out["distinct_passages"] = len(
+            passage_groups((str(unit) for unit in arguments), unit_passages(state))
+        )
     return out

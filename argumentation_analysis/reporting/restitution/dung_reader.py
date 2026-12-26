@@ -84,9 +84,11 @@ def reader_consequence(
     The stand-off gets its own wording, and it never hides the conflict —
     dropping it is the pendulum the issue forbids.
     """
+    # These are graph nodes and their solver verdicts, not distinct passages:
+    # collapsing them here could invent a different graph or verdict (#4199).
     if n_identified is not None and 0 < n_arguments < n_identified:
         frame = (
-            f"le graphe d'attaque construit sur les {n_arguments} arguments "
+            f"le graphe d'attaque construit sur les {n_arguments} nœuds "
             f"retenus pour le graphe, sur {n_identified} unités "
             f"argumentatives identifiées ({n_attacks} relations d'attaque, "
             f"sémantique {semantics_label}) réorganise le matériau"
@@ -94,7 +96,7 @@ def reader_consequence(
         node_syntagme = "retenus"
     else:
         frame = (
-            f"le graphe d'attaque construit sur les {n_arguments} arguments "
+            f"le graphe d'attaque construit sur les {n_arguments} nœuds "
             f"extraits ({n_attacks} relations d'attaque, sémantique "
             f"{semantics_label}) réorganise le matériau"
         )
@@ -109,7 +111,7 @@ def reader_consequence(
         # the dispute either — the stand-off is the finding.
         consequence = (
             f"{frame} sans écarter aucun argument, mais sans départager "
-            f"{n_undecided} des {n_arguments} arguments {node_syntagme} : la "
+            f"{n_undecided} des {n_arguments} nœuds {node_syntagme} : la "
             f"sémantique {semantics_label} les laisse en suspens, le désaccord "
             "qui les concerne n'étant pas tranché par les attaques du graphe"
         )
@@ -120,13 +122,13 @@ def reader_consequence(
         # population keeps the SAME syntagme as the frame — « extraits » is
         # the inventory's word (#2037), never the graph's when bridged.
         consequence = (
-            f"{frame} en fragilisant {n_rejected} des {n_arguments} arguments "
+            f"{frame} en fragilisant {n_rejected} des {n_arguments} nœuds "
             f"{node_syntagme}, qui perdent l'assise que l'extension "
             f"{semantics_label} garantit aux autres"
         )
     else:
         consequence = (
-            f"{frame} en fragilisant {n_rejected} des {n_arguments} arguments "
+            f"{frame} en fragilisant {n_rejected} des {n_arguments} nœuds "
             f"{node_syntagme}, qui perdent l'assise que l'extension "
             f"{semantics_label} garantit aux autres, et en laissant "
             f"{n_undecided} en suspens : le désaccord qui les concerne n'est "

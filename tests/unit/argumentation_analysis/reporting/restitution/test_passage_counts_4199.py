@@ -9,6 +9,10 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.appendix import _provenance_counts
+from argumentation_analysis.reporting.restitution.dung_reader import reader_consequence
+from argumentation_analysis.reporting.restitution.state_adapter import (
+    state_to_appendix_mapping,
+)
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     _collect_quality_strengths,
 )
@@ -33,6 +37,14 @@ def state():
 def test_groups_preserve_units_without_recorded_passage():
     groups = passage_groups(["a", "b", "c", "d"], {"a": QUOTE, "b": CHUNK})
     assert sorted(map(len, groups)) == [1, 1, 2]
+    assert (
+        len(
+            passage_groups(
+                ["x", "y"], {"x": "un deux trois quatre", "y": "un deux trois quatre"}
+            )
+        )
+        == 2
+    )
 
 
 def test_coverage_counts_both_sides_and_keeps_state():
@@ -47,6 +59,9 @@ def test_coverage_counts_both_sides_and_keeps_state():
 
 def test_appendix_counts_passages_not_rows():
     assert _provenance_counts(vars(state()))["arguments_extraits"] == 2
+    adapted = state_to_appendix_mapping(state())
+    assert "raw_text" not in adapted and "argument_provenance" not in adapted
+    assert _provenance_counts(adapted)["arguments_extraits"] == 2
 
 
 def test_quality_strength_counts_evaluated_and_top_passages():
@@ -62,3 +77,9 @@ def test_quality_strength_counts_evaluated_and_top_passages():
         2,
         2,
     )
+
+
+def test_dung_reports_nodes_not_deduplicated_passages():
+    sentence = reader_consequence(3, 1, 1, "grounded")
+    assert "3 nœuds" in sentence
+    assert "1 des 3 nœuds extraits" in sentence
