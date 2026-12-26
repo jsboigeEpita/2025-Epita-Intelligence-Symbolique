@@ -564,14 +564,27 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
     population = set(getattr(state, "identified_arguments", None) or {})
     covered = examined is not None and bool(population) and population <= examined
 
+    # The mode still requires every recorded row; printed coverage counts
+    # passages, without changing that decision (#4199).
+    from argumentation_analysis.core.passage_groups import passage_groups
+    from .lens_convergence import unit_passages
+
+    groups = passage_groups((str(unit) for unit in population), unit_passages(state))
+    seen_passages = (
+        sum(bool(set(group) & examined) for group in groups)
+        if examined is not None
+        else 0
+    )
+
     low_fallacies = fallacy_count <= _VIRTUOUS_MAX_LOCALIZED_FALLACIES
     # Quality drives the titling flag (the title material).
     is_virtuous = low_fallacies and quality_present and covered
 
     if is_virtuous:
         reasoning = (
-            f"0 sophisme localisé sur une détection couvrante ({len(population)} "
-            f"unités examinées = toute la population) + vertus mesurées "
+            f"0 sophisme localisé sur une détection couvrante "
+            f"({accord(len(groups), 'passage examiné', 'passages examinés')} "
+            f"= toute la population ; toutes les lignes examinées) + vertus mesurées "
             f"({', '.join(sorted(virtues))}) → mode vertueux (titre sur les "
             "vertus, spec §5)."
         )
@@ -590,8 +603,10 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
             )
         elif not covered:
             reasons.append(
-                f"détection non couvrante ({len(examined)} unités examinées sur "
-                f"{len(population)}) → le silence n'est pas une vertu (#2975)"
+                f"détection non couvrante sur les lignes enregistrées "
+                f"({accord(seen_passages, 'passage examiné', 'passages examinés')} "
+                f"sur {len(groups)}) "
+                f"→ le silence n'est pas une vertu (#2975)"
             )
         reasoning = "Mode non-vertueux : " + " ; ".join(reasons) + "."
 

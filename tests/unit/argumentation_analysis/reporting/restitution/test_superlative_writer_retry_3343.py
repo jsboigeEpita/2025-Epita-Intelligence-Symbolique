@@ -155,7 +155,7 @@ class TestActTwoRetry:
         assert (
             _WHOLE_SCOPE in calls[1]
         ), "the retry prompt must carry the sentence the check flagged"
-        assert "2 unités évaluées sur 2" in calls[1], (
+        assert "2 passages évalués sur 2" in calls[1], (
             "the retry prompt must carry the measured base the sentence has "
             "to stand on"
         )

@@ -29,7 +29,6 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     quality_ranking_line,
 )
 
-
 #: #3394 — production shape: ``overall`` rides with its ``scores`` map
 #: (``add_quality_score`` writes the pair); six evaluated virtues here.
 _N6 = {f"v{i}": 1.0 for i in range(6)}
@@ -96,8 +95,10 @@ class TestTheRankingSaysTheVoteRank:
             argument_quality_scores=quality,
             governance_decisions=_vote("arg_69"),
         )
-        assert build_act2_evidence(state).quality_ranking == quality_ranking_line(
-            quality, 90
+        evidence = build_act2_evidence(state)
+        assert "8 passages évalués sur 90" in evidence.quality_ranking
+        assert evidence.quality_ranking == quality_ranking_line(
+            quality, 90, groups=evidence.passage_groups
         )
 
     def test_a_tie_at_the_top_is_the_same_fact_in_both_id_orders(self):
@@ -136,9 +137,7 @@ class TestTheRankingSaysTheVoteRank:
             "arg_28": {"overall": 4.5, "scores": dict(_N6)},
         }
         line = quality_ranking_line(quality, 3, "arg_14")
-        assert (
-            "partage la tête de ce classement (5,00 sur 6) avec arg_69" in line
-        ), line
+        assert "partage la tête de ce classement (5,00 sur 6) avec arg_69" in line, line
         assert "1ᵉ" not in line, line
         assert "en tête" not in line, line
         assert "le vote ne dit pas" not in line, line
@@ -154,8 +153,7 @@ class TestTheRankingSaysTheVoteRank:
         }
         line = quality_ranking_line(quality, 4, "arg_69")
         assert (
-            "partage la tête de ce classement (5,00 sur 6) avec arg_14 et arg_3"
-            in line
+            "partage la tête de ce classement (5,00 sur 6) avec arg_14 et arg_3" in line
         ), line
         assert "en tête" not in line, line
 
@@ -178,8 +176,10 @@ class TestTheRankingSaysTheVoteRank:
     def test_no_vote_keeps_the_line_unchanged(self):
         quality = _doc_a_quality()
         state = _state(argument_quality_scores=quality)
-        assert build_act2_evidence(state).quality_ranking == quality_ranking_line(
-            quality, 90
+        evidence = build_act2_evidence(state)
+        assert "8 passages évalués sur 90" in evidence.quality_ranking
+        assert evidence.quality_ranking == quality_ranking_line(
+            quality, 90, groups=evidence.passage_groups
         )
 
     def test_a_strategy_winner_is_never_ranked(self):
@@ -190,8 +190,10 @@ class TestTheRankingSaysTheVoteRank:
             argument_quality_scores=quality,
             governance_decisions=_vote("compromise"),
         )
-        assert build_act2_evidence(state).quality_ranking == quality_ranking_line(
-            quality, 90
+        evidence = build_act2_evidence(state)
+        assert "8 passages évalués sur 90" in evidence.quality_ranking
+        assert evidence.quality_ranking == quality_ranking_line(
+            quality, 90, groups=evidence.passage_groups
         )
 
     def test_a_unique_rank_carries_no_tie_clause(self):

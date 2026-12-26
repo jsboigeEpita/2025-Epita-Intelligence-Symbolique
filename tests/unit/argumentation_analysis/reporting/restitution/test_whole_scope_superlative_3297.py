@@ -48,7 +48,10 @@ import asyncio
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+    Act2Evidence,
     build_act2_narrative,
+    build_act2_retry_prompt,
+    quality_ranking_line,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_conclusion,
@@ -143,6 +146,18 @@ class TestTheLicences:
             "unités évaluées sur 2."
         )
         assert whole_scope_superlative_sentences(body, ranking_line=_RANKING_LINE) == []
+
+    def test_passage_base_from_producer_is_licensed_and_in_retry(self):
+        ranking = quality_ranking_line(
+            {"arg_1": {"overall": 1.0, "scores": {"clarte": 1.0}}},
+            2,
+            groups=[["arg_1"], ["arg_2"]],
+        )
+        assert "1 passages évalués sur 2" in ranking
+        body = "Cet appui demeure le plus fragile du dispositif parmi les 1 passages évalués sur 2."
+        assert whole_scope_superlative_sentences(body, ranking_line=ranking) == []
+        retry = build_act2_retry_prompt(Act2Evidence(), ["Un superlatif à corriger."])
+        assert "N passages évalués sur M" in retry
 
     def test_ranked_id_with_a_ranking_word_is_licensed(self):
         """Naming a ranked unit together with a ranking word rests the claim

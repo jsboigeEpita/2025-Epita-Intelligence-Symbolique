@@ -46,7 +46,7 @@ class TestStateAdapter:
 
     def test_reads_keys_off_dict(self):
         mapping = state_to_appendix_mapping({"identified_arguments": {"a": "b"}})
-        assert mapping == {"identified_arguments": {"a": "b"}}
+        assert mapping == {"identified_arguments": {"a": "b"}, "distinct_passages": 1}
 
     def test_missing_keys_omitted(self):
         mapping = state_to_appendix_mapping(SimpleNamespace())

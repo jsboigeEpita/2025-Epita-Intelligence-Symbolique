@@ -226,7 +226,8 @@ class TestQualityLineNamesItsScope:
         prompt = build_act2_prompt(
             build_act2_evidence(self._state_with_quality(["arg_1", "arg_2"]))
         )
-        assert "hors des 2 unités évaluées" in prompt
+        assert "unité hors de l'échantillon évalué" in prompt
+        assert "lignes évaluées" not in prompt
 
     def test_run_level_wording_is_reserved_for_an_empty_axis(self) -> None:
         """'indisponible dans cette analyse' must survive ONLY where the run really
@@ -262,8 +263,8 @@ class TestPromptStatesTheCoverageFact:
         prompt = build_act2_prompt(
             build_act2_evidence(_state(coverage=_coverage(["arg_1", "arg_2"])))
         )
-        assert "4 unités n'ont PAS été soumises à la détection de sophismes" in prompt
-        assert "2 unités examinées" in prompt
+        assert "4 passages sans examen de détection de sophismes" in prompt
+        assert "2 passages examinés" in prompt
 
     def test_unexamined_movement_is_never_presented_as_holding(self) -> None:
         prompt = build_act2_prompt(

@@ -249,19 +249,15 @@ def _dependents_with_their_own_words(
         found = passages.get(unit, "")
         return found if len(found.split()) >= _MIN_REPEATED_WORDS else ""
 
+    from argumentation_analysis.core.passage_groups import passage_groups
+
     node_words = words(node)
-    counted: List[str] = []
-    kept: List[str] = []
-    for unit in sorted(dependents, key=lambda u: (len(words(u)), u)):
-        own = words(unit)
-        if own:
-            if node_words and own in node_words:
-                continue
-            if any(other in own or own in other for other in counted):
-                continue
-            counted.append(own)
-        kept.append(unit)
-    return sorted(kept)
+    eligible = [
+        unit
+        for unit in dependents
+        if not (words(unit) and node_words and words(unit) in node_words)
+    ]
+    return sorted(group[0] for group in passage_groups(eligible, passages))
 
 
 def detect_multi_dependent_supports(
