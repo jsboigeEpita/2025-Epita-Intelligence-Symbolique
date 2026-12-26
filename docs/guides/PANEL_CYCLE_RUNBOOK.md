@@ -65,6 +65,16 @@ Before paying, in this order:
    documents would not all run the same code, and the runner stops the cycle
    when it sees `HEAD` move. Do not run a cycle from a `git worktree` either:
    the JVM side of the pipeline reads untracked files of the main clone.
+   A separate full clone keeps the main one free, but Git does not carry what
+   the formal phases need. Copy `libs/tweety/`, `portable_jdk/` and
+   `ext_tools/` from the main clone, then the panel files under
+   `evaluation/results/` and the vector cache. If the Java machine was tried
+   before the copy, `libs/tweety/.assembly-incomplete` was left behind and
+   still blocks the start: compare the folder with the main clone, then move
+   that file away. **Start the Java machine once in the clone before
+   launching** (`python -c "from argumentation_analysis.core.jvm_setup import
+   initialize_jvm; print(initialize_jvm())"` prints `True`). Without it every
+   formal phase fails and the batch goes on; #4214 will make the batch refuse.
 2. Run from the seat's environment (`docs/guides/DEV_ENV_SEATS.md`). The
    runner launches every command with the interpreter that launched it.
 3. `python scripts/panel/openrouter_credit.py` — the key must have more left
