@@ -80,6 +80,7 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     strict_program_heads,
 )
 
+from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import score_with_scale  # #3394
 from .formal_derivation import fol_inference_sentence  # #3545 — act sentence
 from .arena_record import (  # #3073: shared arena record with act1
@@ -572,6 +573,9 @@ class StructuringWeakPoint:
     # the writer kept the restatement's reading. Empty when the record carries
     # none: no span is invented, and no line changes (#1019).
     quote: str = ""
+    # #3748 — where the record lists what the passage counts, appended to
+    # the line. Empty when nothing links, and then no line changes.
+    detail_link: str = ""
 
 
 @dataclass
@@ -1222,6 +1226,7 @@ def _collect_weak_points(
                 quote=truncate_at_boundary(
                     fdata.get("problematic_quote", ""), CITED_UNIT_TEXT_CAP
                 ),
+                detail_link=counted_list_note(state, fdata),
             )
         )
     sourced_attacks = sourced_rejection_attacks(state) if state is not None else {}
@@ -4266,6 +4271,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 f"  - [{wp.source}] {wp.label} sur {wp.target_arg_id}"
                 + (f" : {wp.detail}" if wp.detail else "")
                 + (f" — passage cité : « {wp.quote} »" if wp.quote else "")
+                + wp.detail_link
                 + (
                     f" — {detector_confidence_note(wp.confidence)}"
                     if wp.source == "fallacy"
