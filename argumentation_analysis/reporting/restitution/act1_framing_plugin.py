@@ -438,6 +438,24 @@ _PIVOT_LINES = 3
 _COALITION_LINES = 2
 
 
+# #4202 — a sentence of the historian that places THE SPEECH ITSELF somewhere:
+# the text as its subject, then a verb or a phrase that locates it. « La
+# convention de X (1899) » names a town for another reason and does not match.
+_LOCATES_THE_SPEECH_RE = re.compile(
+    r"\b(?:texte|discours|document|débat|allocution|intervention|réplique|"
+    r"prise de parole)\b[^.;]{0,80}?"
+    r"\b(?:situe|situé|prononcé|tenu|donné|lieu|lors)\b",
+    re.IGNORECASE,
+)
+
+
+def _places_the_speech_in(text: str, places: List[str]) -> bool:
+    """True when ``text`` locates the speech and names one of ``places``."""
+    return bool(_LOCATES_THE_SPEECH_RE.search(text)) and any(
+        re.search(rf"(?<!\w){re.escape(place)}(?!\w)", text) for place in places
+    )
+
+
 def _format_historical_block(context: Dict[str, Any]) -> str:
     """Render the historian's situation — MODEL KNOWLEDGE, never the text's (#3377).
 
@@ -450,21 +468,25 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
     writer must not print the refuted year as the document's date. The
     situation stays — it is model knowledge — reframed as uncertain, not
     silenced.
-    #3555 — same shape for the venue: when the document states where it is
-    being given and the situation names other places, the document's own
-    statement is printed FIRST with its passage and position, and the
-    situation is marked as naming a refuted place. The situation still
-    renders: its dating and stakes stay useful (the issue's own limit), only
-    the place is not to be presented as the speech's.
+    #3555 — when the document states where it is being given and the
+    situation names other places, the document's own statement is printed
+    FIRST with its passage and position.
+    #4202 — and the situation is then left out. Printed under a warning, it
+    was copied into the act. Changing only the town would not repair it: the
+    rank and the date in that sentence belong to the event of the other town,
+    so the new sentence would be false too. The items stay (campaign,
+    opponents, stakes), except one that places the speech itself in a refuted
+    town. No refuted town is named to the writer, not even to forbid it.
     """
     context = context or {}
     lines: List[str] = []
     place_refuted = False
+    refuted_places: List[str] = []
     place = context.get("place")
     if isinstance(place, dict) and place.get("status") == "refuted":
         place_refuted = True
         stated = place.get("document") or {}
-        model_places = [
+        refuted_places = [
             str(name) for name in (place.get("model_places") or []) if str(name).strip()
         ]
         passages = stated.get("statements")
@@ -477,9 +499,11 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
             f"  Lieu CONFRONTÉ (contrôle déterministe) : le document situe "
             f"lui-même la prise de parole à {stated.get('name', '')}"
             f"{passages_note} — « {stated.get('quote', '')} » "
-            f"(position {stated.get('offset')}). La situation ci-dessous nomme "
-            f"{', '.join(model_places) or 'un autre lieu'} : ne présente pas ce "
-            "lieu comme celui du discours — le document fait foi sur le lieu."
+            f"(position {stated.get('offset')}) — le document fait foi sur le "
+            "lieu. La situation proposée par le modèle est écartée : elle "
+            "plaçait la prise de parole ailleurs, et sa date ou son rang vont "
+            "avec cet autre lieu. Sur le lieu, la date et l'occasion, ne "
+            "donne que ce que le document dit."
         )
     dating = context.get("dating")
     if isinstance(dating, dict) and dating.get("status") == "uncertain":
@@ -496,27 +520,23 @@ def _format_historical_block(context: Dict[str, Any]) -> str:
                 f"d'après elle."
             )
         else:
+            named = "La situation" if place_refuted else "La situation ci-dessous"
             lines.append(
                 f"  Datation DÉGRADÉE (contrôle déterministe) : le document cite "
                 f"« {refuted.get('quote', '')} » (position {refuted.get('offset')}) "
                 f"comme déjà passé — il date donc au plus tôt de {refuted.get('year')}. "
-                f"La situation ci-dessous situait le texte au plus tard en "
+                f"{named} situait le texte au plus tard en "
                 f"{dating.get('model_year')} : datation incertaine, ne date pas le "
                 "texte d'après elle."
             )
     situation = _truncate(context.get("situation", ""), _STRATEGIC_READ_CAP)
-    if situation:
-        prefix = (
-            "  Situation (lieu refuté — voir ci-dessus) : "
-            if place_refuted
-            else "  Situation : "
-        )
-        lines.append(f"{prefix}{situation}")
+    if situation and not place_refuted:
+        lines.append(f"  Situation : {situation}")
     for item in context.get("items") or []:
         if not isinstance(item, dict):
             continue
         claim = _truncate(item.get("claim", ""), _MODEL_READ_CAP)
-        if not claim:
+        if not claim or _places_the_speech_in(claim, refuted_places):
             continue
         try:
             confidence = float(item.get("confidence"))
@@ -635,7 +655,8 @@ def _naming_quote(player: Dict[str, Any]) -> str:
 
 
 def _format_strategic_block(
-    read: Dict[str, Any], place_check: Optional[ArenaPlaceCheck] = None,
+    read: Dict[str, Any],
+    place_check: Optional[ArenaPlaceCheck] = None,
     checked_parties: Optional[Dict[str, Dict[str, Any]]] = None,
 ) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
@@ -689,7 +710,8 @@ def _format_strategic_block(
         quote = _truncate(player.get("quote", ""), _MODEL_READ_CAP)
         raw_name = str(player.get("name") or "")
         matching = [
-            item for item in (read.get("players") or [])
+            item
+            for item in (read.get("players") or [])
             if isinstance(item, dict) and str(item.get("name") or "") == raw_name
         ]
         checked = (checked_parties or {}).get(raw_name) if len(matching) == 1 else None
@@ -1246,7 +1268,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     """
     check = evidence.speaker_party_check
     checked_parties: Dict[str, Dict[str, Dict[str, Any]]] = {
-        "players": {}, "stakeholders": {}
+        "players": {},
+        "stakeholders": {},
     }
     speaker_quote = ""
     if check.get("status") == "ok":
@@ -1269,7 +1292,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
                 speaker=replace(
                     evidence.speaker,
                     other_voices=tuple(
-                        voice for voice in evidence.speaker.other_voices
+                        voice
+                        for voice in evidence.speaker.other_voices
                         if voice.value not in characters
                     ),
                 ),
@@ -1386,8 +1410,12 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         stakeholder_lines = []
         for sh in evidence.stakeholders:
             line = _format_stakeholder_line(sh)
-            unique_name = sum(item.name == sh.name for item in evidence.stakeholders) == 1
-            found = checked_parties["stakeholders"].get(sh.name) if unique_name else None
+            unique_name = (
+                sum(item.name == sh.name for item in evidence.stakeholders) == 1
+            )
+            found = (
+                checked_parties["stakeholders"].get(sh.name) if unique_name else None
+            )
             if found:
                 line += (
                     f" — le texte nomme cette partie : « {found['quote']} » ; "
