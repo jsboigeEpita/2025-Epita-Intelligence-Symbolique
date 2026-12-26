@@ -7480,6 +7480,36 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
         ) from e
 
 
+def _aba_derived_contraries(
+    assumptions: List[str],
+    rules: List[Dict[str, Any]],
+    contrary_atoms: Dict[str, str],
+    contrary_sentences: Dict[str, str],
+) -> Dict[str, str]:
+    """Return contrary sentences whose atoms are reachable by forward closure."""
+    reachable = set(assumptions)
+    while True:
+        heads = {
+            rule["head"]
+            for rule in rules
+            if isinstance(rule.get("head"), str)
+            and isinstance(rule.get("body"), list)
+            and all(
+                isinstance(atom, str) and atom in reachable for atom in rule["body"]
+            )
+        }
+        if heads <= reachable:
+            break
+        reachable.update(heads)
+    return {
+        assumption: contrary_sentences[assumption]
+        for assumption, atom in contrary_atoms.items()
+        if assumption in assumptions
+        and assumption in contrary_sentences
+        and atom in reachable
+    }
+
+
 async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
     """Invoke ABA handler with JVM fallback.
 
@@ -7581,6 +7611,9 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
             semantics,
         )
         result.update(identity_payload)
+        result["derived_contraries"] = _aba_derived_contraries(
+            assumptions, rules, contraries, contraries_sentences
+        )
         # The echoed contraries carry the SENTENCES, keyed by unit id — the
         # sidecar reader keeps the prose while the theory kept atoms.
         if contraries_sentences:

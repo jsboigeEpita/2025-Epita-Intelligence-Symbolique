@@ -238,6 +238,7 @@ _OPAQUE_NESTED_LIST_SUBKEYS = {
 #   "atom_list"               A source-atom string OR list of them -> opacify.
 _OPAQUE_FORMALISM_SPECIFIC = {
     "contraries": "mapping",
+    "derived_contraries": "mapping",
     "epistemic_beliefs": "mapping",
     "set_attacks": ("dict_list", ("attackers", "target")),
     "attack_weights": ("dict_list", ("source", "target")),

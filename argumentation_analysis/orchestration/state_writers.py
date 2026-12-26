@@ -2073,10 +2073,14 @@ def _write_aba_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
     # not supplied" vs. "writer dropped the field"). #3014: the echo is
     # keyed by unit id and carries the contrary SENTENCES (labels).
     contraries = output.get("contraries")
+    derived = output.get("derived_contraries")
+    sidecar: Dict[str, Any] = {}
     if isinstance(contraries, dict) and contraries:
-        state.dung_frameworks[df_id]["formalism_specific"] = {
-            "contraries": dict(contraries),
-        }
+        sidecar["contraries"] = dict(contraries)
+    if isinstance(derived, dict):
+        sidecar["derived_contraries"] = dict(derived)
+    if sidecar:
+        state.dung_frameworks[df_id]["formalism_specific"] = sidecar
 
 
 def _write_adf_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
