@@ -1,0 +1,23 @@
+{
+  "key": "8699dc14b71cc7c4b8ac4a136e9292deae86465800f7f530409f3160d26969d3",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"fallacy_name\": \"Crédentialisme\", \"taxonomy_pk\": \"1391\", \"explanation\": \"Le texte tranche la vérité d'une thèse par l'unanimité supposée des experts (argument d'autorité), puis écarte l'avis de quiconque n'a pas le titre d'expert (« votre avis ne compte pas »). Rejeter un argument ou une opinion sur la seule base des diplômes ou de la qualité de celui qui parle, sans examiner son contenu, correspond au crédentialisme.\", \"confidence\": 0.7, \"move_author\": \"speaker\", \"move_author_label\": \"\", \"register_test\": \"proportionate\"}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiQzT7uToJSRshUuqrkKq",
+        "created": 1798317954,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29767,
+          "prompt_tokens_details": null,
+          "completion_tokens": 689,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}
