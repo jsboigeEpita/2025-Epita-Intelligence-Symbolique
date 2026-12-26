@@ -133,6 +133,7 @@ def not_clingo_dir(tmp_path):
     return tmp_path
 
 
+@pytest.mark.jpype
 def test_empty_models_from_a_failed_binary_are_not_a_verdict(
     not_clingo_dir, monkeypatch
 ):
@@ -174,6 +175,7 @@ def _real_clingo_registered():
     return bool(path) and jvm_setup.is_jvm_started()
 
 
+@pytest.mark.jpype
 def test_real_clingo_binary_keeps_an_unsatisfiable_verdict_on_the_jvm_path():
     """Control: the refusal does not reach a genuine empty list. With the real
     binary registered (5.4.0 and 5.8.0 measured), clingo prints UNSATISFIABLE
@@ -191,6 +193,7 @@ def test_real_clingo_binary_keeps_an_unsatisfiable_verdict_on_the_jvm_path():
     assert "jvm_refused" not in res, res
 
 
+@pytest.mark.jpype
 def test_real_clingo_binary_decides_a_satisfiable_program():
     """With the real binary registered, a satisfiable program gets its model.
     Tweety parses clingo 5.4.0's output, and the JVM path decides. It mis-parses

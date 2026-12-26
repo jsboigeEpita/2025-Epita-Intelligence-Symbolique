@@ -27,11 +27,11 @@ Witnesses:
 
 import importlib.util
 import inspect
-import os
-import subprocess
 import sys
 from pathlib import Path
 from unittest.mock import patch
+
+from tests.nested_pytest import run_bounded
 
 REPO_ROOT = Path(__file__).resolve().parents[6]
 POLLUTER = (
@@ -69,11 +69,6 @@ def pytest_runtest_setup(item):
 
 def _run_pair(extra_env=None, plugin=None):
     """Run the polluter and the victim in ONE pytest process."""
-    env = dict(os.environ)
-    env.pop("PYTEST_ADDOPTS", None)
-    env.pop("PYTEST_CURRENT_TEST", None)
-    if extra_env:
-        env.update(extra_env)
     args = [
         sys.executable,
         "-m",
@@ -88,13 +83,10 @@ def _run_pair(extra_env=None, plugin=None):
     ]
     if plugin:
         args += ["-p", plugin]
-    return subprocess.run(
-        args,
-        cwd=str(REPO_ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=900,
+    # ``run_bounded`` keeps the caller's xdist variables out of the child: with
+    # them it reads itself as a worker of this run (#4196).
+    return run_bounded(  # type: ignore[no-untyped-call]
+        args, bound=900, env={"PYTEST_ADDOPTS": "", **(extra_env or {})}
     )
 
 
