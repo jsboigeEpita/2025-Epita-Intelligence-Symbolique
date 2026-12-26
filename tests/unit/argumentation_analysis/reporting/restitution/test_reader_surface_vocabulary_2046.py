@@ -154,13 +154,26 @@ class TestDefectABracketTags:
         assert "logique modale" in prompt
 
     def test_role_lines_carry_readable_leads_not_labels(self):
-        # #4207: decisif via the MODAL refutation (a contradictory PL/FOL set
-        # earns no decisive role), non-discriminant via the FOL pass
-        prompt = build_act2_prompt(build_act2_evidence(_act2_state(modal_invalid=1)))
+        st = _act2_state()
+        st.raw_text = "première position seconde position"
+        st.argument_provenance = {
+            "arg_1": {"source_quote": "première position"},
+            "arg_2": {"source_quote": "seconde position"},
+        }
+        st.dung_frameworks = {
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        }
+        prompt = build_act2_prompt(build_act2_evidence(st))
         assert "Décisif" in prompt
         assert "Non discriminant" in prompt
         # the readable statement the label used to prefix survives untouched
-        assert "L'axe modal a réfuté" in prompt
+        assert "« première position »" in prompt
+        assert "« seconde position »" in prompt
         # no reader surface calls the PL translation sets « inférences » any more
         assert "L'axe PL a réfuté" not in prompt
         assert "1 jeu de phrases PL consistant" in prompt

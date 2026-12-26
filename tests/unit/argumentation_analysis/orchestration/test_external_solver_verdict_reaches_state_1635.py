@@ -157,4 +157,5 @@ class TestExternalModalSolverVerdictReachesState:
         )
         status = _modal_axis_status(state.modal_analysis_results)
         assert status["verdict"] == "décidé"
-        assert status["inconsistantes"] == 1
+        assert status["incompatibles"] == 1
+        assert "inconsistantes" not in status

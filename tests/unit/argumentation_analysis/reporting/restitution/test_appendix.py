@@ -178,7 +178,7 @@ class TestModalAxisStatus:
         status = _modal_axis_status(modal)
         assert status["verdict"] == "décidé"
         assert status["consistantes"] == 1
-        assert status["inconsistantes"] == 0
+        assert status["incompatibles"] == 0
         assert status["verifiees"] == 1
         assert "degradees" not in status
 

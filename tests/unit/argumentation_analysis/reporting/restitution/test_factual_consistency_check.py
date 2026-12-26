@@ -110,12 +110,12 @@ def test_fol_incompatible_translation_does_not_support_inconsistance_claim():
     assert verdict.band == "FAIL"
 
 
-def test_passes_when_inconsistance_claim_supported_by_modal():
+def test_modal_incompatible_translation_does_not_support_inconsistance_claim():
     verdict = check_factual_consistency(
         "Le solveur révèle l'inconsistance de la théorie modale.",
         _modal_inconsistent_state(),
     )
-    assert verdict.band == "PASS"
+    assert verdict.band == "FAIL"
 
 
 def test_pl_incompatible_translation_does_not_support_inconsistance_claim():

@@ -33,7 +33,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import (  # #3394 — a figure prints on its own scale
@@ -111,10 +111,7 @@ from .native_dung import (  # #1912: single shared decoder — see native_dung.p
     sourced_rejection_attacks,
 )
 from .fr_accord import accord
-from .formal_derivation import (
-    ABSENT_CONFLICT_NOT_LOCALISED,
-    read_tested_content,
-)
+from .formal_derivation import read_tested_content
 from .speaker_record import (
     SpeakerRecord,
     build_speaker_record,
@@ -434,14 +431,6 @@ class FormalFinding:
     # counters) ; the weaving line then says so honestly instead of letting a
     # bare count read as a proof.
     tested: Optional[str] = None
-    # #3179 : WHICH absence ``tested is None`` stands for — an outage of the
-    # record (placeholders / empty) or real formulas whose conflict does not
-    # localise. The two were one ``None`` and one sentence that claimed the
-    # content was absent while the state held it.
-    tested_absence: Optional[str] = None
-    # #3179 : how many real formulas the decided records carry — the count the
-    # not-localised wording states instead of calling the content absent.
-    tested_n_formulas: int = 0
 
 
 def _formal_finding_line(finding: FormalFinding) -> str:
@@ -461,19 +450,6 @@ def _formal_finding_line(finding: FormalFinding) -> str:
         # derivation (graph shape + consequence) — no marker there.
         if finding.tested:
             derivation = f"testé : {finding.tested}"
-        elif finding.tested_absence == ABSENT_CONFLICT_NOT_LOCALISED:
-            # #3179 — the content IS in the state; what is missing is a
-            # localised conflict. Calling it "non disponible" told the
-            # reader the opposite of what the state holds. #2960 is
-            # untouched: no inference is singled out, so the decisive
-            # role still cannot fire against one.
-            derivation = (
-                "contenu testé présent "
-                f"({accord(finding.tested_n_formulas, 'formule testée', 'formules testées')}) "
-                "mais conflit non localisé : aucune paire de formules ne "
-                "porte la contradiction — le verdict porte sur la théorie "
-                "entière, jamais sur une inférence désignée"
-            )
         else:
             derivation = "contenu testé non disponible dans l'état (compteur seul)"
         # #4207 — no binding clause: the refuted PL/FOL records that used to
@@ -2084,13 +2060,9 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
             1 for r in pl if isinstance(r, dict) and _pl_verdict(r) is True
         )
         if consistent:
-            # #3146 : one reader for content and units — the recorded core
-            # decides both (the offline fallback names no units).
-            # #3179 : the same reader says WHICH absence it hit, and how many
-            # real formulas the records carry.
-            # #4207 : the reader selects the consistent records only
-            # (``refuted=False``) — a contradictory set is never quoted here.
-            pl_tested = read_tested_content(pl, _pl_verdict, refuted=False)
+            # #4207: the reader selects consistent records only; a
+            # contradictory translation is never quoted as a finding.
+            pl_tested = read_tested_content(pl, _pl_verdict)
             findings.append(
                 FormalFinding(
                     kind="pl",
@@ -2105,9 +2077,7 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
                     detail="solveur Tweety (logique propositionnelle)",
                     # #1914 : a sample of what passed. Placeholder-only
                     # records → None → honest absence.
-                    tested=pl_tested.text,
-                    tested_absence=pl_tested.absence,
-                    tested_n_formulas=pl_tested.n_formulas,
+                    tested=pl_tested,
                 )
             )
 
@@ -2137,7 +2107,6 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
             fol_tested = read_tested_content(
                 fol,
                 _fol_verdict,
-                refuted=False,
             )
             findings.append(
                 FormalFinding(
@@ -2148,9 +2117,7 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
                         "théories FOL consistantes",
                     ),
                     detail="solveur Tweety (logique du premier ordre)",
-                    tested=fol_tested.text,
-                    tested_absence=fol_tested.absence,
-                    tested_n_formulas=fol_tested.n_formulas,
+                    tested=fol_tested,
                 )
             )
         elif not contradictory:
@@ -2204,34 +2171,25 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         decided = [
             r for r in modal if isinstance(r, dict) and r.get("valid") in (True, False)
         ]
-        if decided:
-            sat = sum(1 for r in decided if r.get("valid") is True)
-            unsat = sum(1 for r in decided if r.get("valid") is False)
-            # #3146 : the modal leg has no cause writer — the shared reader
-            # finds no core there and names no units, by construction.
+        consistent = [r for r in decided if r.get("valid") is True]
+        if consistent:
             modal_tested = read_tested_content(
-                modal,
-                lambda r: (
-                    r.get("valid") if isinstance(r.get("valid"), bool) else None
-                ),
-                refuted=bool(unsat),
+                consistent,
+                lambda r: r.get("valid") if isinstance(r.get("valid"), bool) else None,
             )
             findings.append(
                 FormalFinding(
                     kind="modal",
-                    verdict=(
-                        f"{accord(unsat, 'théorie modale inconsistante', 'théories modales inconsistantes')} "
-                        f"sur {accord(len(decided), 'vérifiée', 'vérifiées')}"
-                        if unsat
-                        else f"{accord(sat, 'théorie modale consistante', 'théories modales consistantes')}"
+                    verdict=accord(
+                        len(consistent),
+                        "théorie modale consistante",
+                        "théories modales consistantes",
                     ),
                     detail="solveur modal (SPASS/Tweety)",
-                    tested=modal_tested.text,
-                    tested_absence=modal_tested.absence,
-                    tested_n_formulas=modal_tested.n_formulas,
+                    tested=modal_tested,
                 )
             )
-        else:
+        elif not decided:
             unavailable_modal = [
                 r
                 for r in modal

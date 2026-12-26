@@ -288,7 +288,7 @@ def _modal_axis_status(modal: Any) -> Any:
             status: Dict[str, Any] = {
                 "verdict": "décidé",
                 "consistantes": sum(1 for r in decided if r.get("valid") is True),
-                "inconsistantes": sum(1 for r in decided if r.get("valid") is False),
+                "incompatibles": sum(1 for r in decided if r.get("valid") is False),
                 "verifiees": len(decided),
             }
             if degraded:

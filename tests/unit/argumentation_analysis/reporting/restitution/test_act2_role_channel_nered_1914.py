@@ -25,23 +25,27 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 def test_act2_evidence_carries_role_assignments() -> None:
     """The Acte II evidence bundle carries the role classification."""
     state = SimpleNamespace(
-        identified_arguments={"arg_1": "these"},
+        identified_arguments={"arg_1": "these A", "arg_2": "these B"},
+        raw_text="these A these B",
+        argument_provenance={
+            "arg_1": {"source_quote": "these A"},
+            "arg_2": {"source_quote": "these B"},
+        },
         identified_fallacies={},
         argument_quality_scores={},
         counter_arguments=[],
         jtms_beliefs={},
-        dung_frameworks={},
-        # #4207: a contradictory PL/FOL set earns no decisive role — the
-        # refuted axis that still does is the modal one.
+        dung_frameworks={
+            "fw": {
+                "name": "verification_grounded",
+                "arguments": ["arg_1", "arg_2"],
+                "attacks": [["arg_2", "arg_1"]],
+                "extensions": {"all_members": ["arg_2"]},
+            }
+        },
         fol_analysis_results=[],
         propositional_analysis_results=[],
-        modal_analysis_results=[
-            {
-                "valid": False,
-                "message": "invalid",
-                "formulas": ["mortal(socrates)", "!mortal(socrates)"],
-            },
-        ],
+        modal_analysis_results=[],
         workflow_results={},
     )
     evidence = build_act2_evidence(state)

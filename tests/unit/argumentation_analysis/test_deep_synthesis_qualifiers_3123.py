@@ -263,20 +263,22 @@ class TestBriefingCarriesTheNumbers:
         assert "attack_density" not in dung_lines[0]
 
 
-class TestSectionNineKeepsTheCause:
-    def test_a_fol_finding_carries_the_cause(self):
+class TestSectionNineStatesTheTranslationLimit:
+    def test_a_fol_finding_states_the_translation_limit(self):
         state = _state_with_cause("between_sources", logic="fol")
         findings = DeepSynthesisAgent._build_formal_findings(state)
         fol = [f for f in findings if f.logic_type == "FOL"]
         assert len(fol) == 1
-        assert any("unités sources" in r for r in fol[0].results), fol[0].results
+        assert fol[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
+        assert "unités sources" not in fol[0].results[0]
 
-    def test_a_pl_finding_carries_the_cause(self):
+    def test_a_pl_finding_states_the_translation_limit(self):
         state = _state_with_cause("between_sources", logic="pl")
         findings = DeepSynthesisAgent._build_formal_findings(state)
         pl = [f for f in findings if f.logic_type == "PL"]
         assert len(pl) == 1
-        assert any("unités sources" in r for r in pl[0].results), pl[0].results
+        assert pl[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
+        assert "unités sources" not in pl[0].results[0]
 
     def test_a_finding_without_a_cause_is_unchanged(self):
         state = UnifiedAnalysisState("texte")

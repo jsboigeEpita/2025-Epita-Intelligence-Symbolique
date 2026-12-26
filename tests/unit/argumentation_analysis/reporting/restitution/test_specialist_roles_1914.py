@@ -155,12 +155,13 @@ class TestSchema:
 
 
 class TestDecisive:
-    def test_formal_violation_is_decisive(self):
+    def test_sourced_dung_opposition_is_decisive(self):
         assignments = sr.classify_specialist_roles(_violation_state())
         decisive = [a for a in assignments if a.role == sr.ROLE_DECISIF]
-        modal = [a for a in decisive if "modal" in a.cites]
-        assert modal, "a refuted modal theory must be classified decisive"
-        assert "réfuté" in modal[0].statement or "refuté" in modal[0].statement
+        dung = [a for a in decisive if "arg_9" in a.cites]
+        assert dung, "a sourced Dung rejection must be classified decisive"
+        assert "« these A »" in dung[0].statement
+        assert "« these C »" in dung[0].statement
 
     def test_dung_exclusion_is_decisive_per_argument(self):
         assignments = sr.classify_specialist_roles(_violation_state())

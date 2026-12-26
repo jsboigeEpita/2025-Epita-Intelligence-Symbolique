@@ -35,10 +35,9 @@ After render, scan the Acte II narrative body: if a line cites a **formal
 authority** (Tweety, Dung, ASPIC, SPASS, EProver, PySAT, … or the generic
 « solveur »/« solver ») **and** asserts an inconsistency
 (``inconsist*`` / ``insatisfais*``), then the appendix's formal-axis aggregates
-must actually support an inconsistency (``inconsistantes > 0`` — the modal
-axis; #4207: a PL/FOL translation set found contradictory is counted as
-``incompatibles`` and is NOT an inconsistency of the text, so it supports no
-such claim). If none does, the claim is unsupported → the report is flagged
+must actually support an inconsistency. A PL, FOL or modal translation set
+found contradictory is counted as ``incompatibles`` and is NOT an inconsistency
+of the text (#4207), so no such axis supports the claim. The report is flagged
 **FAIL** with an auditable reason.
 
 The check is heuristic and cheap. It never needs LLM determinism and survives
@@ -57,7 +56,6 @@ from __future__ import annotations
 import re
 from typing import Any, List, Mapping, Optional
 
-from .appendix import _provenance_counts
 from .fr_accord import accord
 from .readability_gate import GateVerdict
 
@@ -88,55 +86,14 @@ _FORMAL_AUTHORITIES = (
 _INCONSISTENCE_RE = re.compile(r"inconsist|insatisfais", re.IGNORECASE)
 
 
-def _axis_supports_inconsistance(axis: Any) -> bool:
-    """Does a formal-axis status (from ``_provenance_counts``) record a decided
-    inconsistency?
+def _unsupported_authority_claims(body: str) -> List[str]:
+    """The lines of ``body`` that give a formal authority to an inconsistency.
 
-    Covers every axis shape :func:`appendix._fol_axis_status` /
-    :func:`_pl_axis_status` / :func:`_modal_axis_status` emit:
-
-    * modal: ``{"inconsistantes": n, …}``
-    * PL / FOL: ``{"incompatibles": n, …}`` — #4207: a translation set our
-      solver found contradictory is NOT a decided inconsistency of the text,
-      so it never supports an inconsistency claim (``incompatibles`` is
-      deliberately not matched here).
-
-    (#1635: the modal-mapping ``{"consistante": False}`` shape is gone with the
-    appendix Mapping branch — its only producer was a fixture test; the external
-    modal solver now lands as a canonical list entry that reports through
-    ``inconsistantes`` like every other axis.)
-
-    A *degraded* axis (``None`` verdict) never counts — it is unverified, not
-    inconsistent (#1019: ``None`` is never collapsed to a decided ``False``).
-    A string status ("indisponible", "disponible") means the axis did not decide
-    an inconsistency, so it does not support an inconsistency claim.
+    #4207 — no axis can support such a line: a PL, FOL or modal set found
+    contradictory is our own translation that does not hold together, whatever
+    the appendix counts. Each line is returned (stripped) for an auditable
+    reason.
     """
-    if isinstance(axis, Mapping):
-        if axis.get("inconsistantes"):
-            return True
-    return False
-
-
-def _axes_support_inconsistance(state: Mapping[str, Any]) -> bool:
-    """Does ANY formal axis in the appendix support a decided inconsistency?"""
-    counts = _provenance_counts(state)
-    return any(
-        _axis_supports_inconsistance(counts.get(k))
-        for k in ("axe_fol", "axe_pl", "axe_modale")
-    )
-
-
-def _unsupported_authority_claims(body: str, *, supported: bool) -> List[str]:
-    """Authority-backed inconsistency claims in ``body`` that the data refutes.
-
-    When ``supported`` is True (the appendix records a decided inconsistency
-    somewhere), authority-backed inconsistency claims are legitimate and an empty
-    list is returned — no theatre. When ``supported`` is False, every line that
-    cites a formal authority AND asserts an inconsistency is unsupported theatre
-    and is returned (stripped) for an auditable reason.
-    """
-    if supported:
-        return []
     claims: List[str] = []
     for line in body.splitlines():
         low = line.lower()
@@ -172,8 +129,7 @@ def check_factual_consistency(
     if state is None:
         return GateVerdict(band="PASS")
 
-    supported = _axes_support_inconsistance(state)
-    claims = _unsupported_authority_claims(body, supported=supported)
+    claims = _unsupported_authority_claims(body)
     if not claims:
         return GateVerdict(band="PASS")
 
@@ -184,8 +140,8 @@ def check_factual_consistency(
             f"Prose theatre (#1316) — "
             f"{accord(len(claims), 'affirmation du récit', 'affirmations du récit')} "
             f"cite(nt) un cadre formel (Tweety/Dung/ASPIC/…) comme autorité "
-            f"d'une inconsistance que l'annexe ne soutient pas (axes formels : "
-            f"inconsistance décidée = {supported}). La prose contredit les "
+            f"d'une inconsistance que l'annexe ne soutient pas (aucun axe formel "
+            f"n'établit d'inconsistance du texte). La prose contredit les "
             f"données de provenance. Ex : « {preview} »."
         ],
     )

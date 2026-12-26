@@ -281,7 +281,7 @@ class TestWriterAndRender:
         assert [f for f in _collect_formal_findings(state) if f.kind == "pl"] == []
         assert _collect_weak_points({}, {}, state=state) == []
 
-    def test_the_synthesis_briefing_carries_the_cause(self):
+    def test_the_synthesis_briefing_states_the_translation_limit(self):
         from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (
             DeepSynthesisAgent,
         )
@@ -295,5 +295,7 @@ class TestWriterAndRender:
         ]
         assert pl_lines, "the PL digest must reach the briefing"
         assert any(
-            "cause=contradiction entre unités sources" in l for l in pl_lines
+            "Nos phrases traduites ne tiennent pas ensemble." in line
+            for line in pl_lines
         ), pl_lines
+        assert all("cause=" not in line for line in pl_lines), pl_lines

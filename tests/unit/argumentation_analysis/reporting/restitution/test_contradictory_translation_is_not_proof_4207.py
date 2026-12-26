@@ -149,6 +149,34 @@ def _fol_consistent(n: int = 1):
     ]
 
 
+class TestModalTranslation:
+    def test_contradictory_modal_is_not_evidence(self):
+        state = _state(modal=[{"valid": False, "formulas": ["[]p", "![]p"]}])
+        assert not classify_specialist_roles(state)
+        evidence = build_act2_evidence(state)
+        assert not [f for f in evidence.formal_findings if f.kind == "modal"]
+        assert not [f for f in evidence.lens_coverage if f.kind == "modal"]
+        act3 = build_act3_evidence(state)
+        assert not act3.weak_points
+        assert _note(1) in format_reader_bounds_passage(build_reading_record(state))
+
+    def test_satisfiable_modal_render_is_unchanged(self):
+        state = _state(modal=[{"valid": True, "formulas": ["[]p"]}])
+        findings = [
+            f for f in build_act2_evidence(state).formal_findings if f.kind == "modal"
+        ]
+        assert [f.verdict for f in findings] == ["1 théorie modale consistante"]
+        roles = classify_specialist_roles(state)
+        assert [(a.role, a.statement, a.cites) for a in roles] == [
+            (
+                ROLE_NON_DISCRIMINANT,
+                "L'axe modal a vérifié 1 théorie, cohérente — le test ne distingue rien ici.",
+                ("modal", "solveur modal"),
+            )
+        ]
+        assert not format_reader_bounds_passage(build_reading_record(state))
+
+
 class TestContradictoryPlTranslation:
     """(a) a PL set our solver cannot satisfy is told once, in the method note."""
 
