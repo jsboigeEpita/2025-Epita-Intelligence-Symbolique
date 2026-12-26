@@ -1,0 +1,30 @@
+{
+  "key": "0c9db297b304448a07ee4e05828f6f4c2b90bfb4e3a744fbceb44ae35c7f75d8",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_011AkjGHR9pKXnwvRraqL6eN",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"1398\", \"matches\": true, \"justification\": \"The claim \\\"les partisans d'une fermeture nocturne m\\u00e9prisent le bien commun\\\" imputes a bad motive or character flaw to the opponents themselves (they despise the common good) instead of answering their argument about the night being for everyone's rest. It is categorical, not modal or conditional, so no frame softens it. None of the narrower children (tone, ridicule, slander, insult, etc.) fits better: it is not a mocking, defamatory or abusive remark, just a character attack standing in for a rebuttal, so the generic personal attack node is the most specific match. The move is the document's own reported position: the unit restates what \\\"Il ajoute\\\" (a third party in the debate, not the narrator), so the move is reported rather than the narrator's own.\", \"move_author\": \"reported\", \"register_test\": \"disproportionate\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiQzTX8x9kbUgkdydmDAi",
+        "created": 1798317962,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5798,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1255,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

@@ -3,8 +3,8 @@
   "record_run_id": "51543119085",
   "record_sha": "2f2a4ef7cb488487b724d0a7f086f098d791d68f",
   "recorded_at": "",
-  "cassette_count": 553,
-  "keys_sha256": "d643bc72fbd2520f236ebb7107452065add95715f08ba90d931e941a1be2d7c8",
+  "cassette_count": 568,
+  "keys_sha256": "19ec96c04b2822dc1a5e5b0ae8857c45a205455e6400b9227b66282be93d839a",
   "env_signature": {
     "spacy": "3.8.14",
     "thinc": "8.3.13",
@@ -16,5 +16,21 @@
   "record_dataset_passphrase": "withheld",
   "year_hint_cassettes": [
     "6b9b85268047e1a4"
+  ],
+  "sk_patches": [
+    {
+      "note": "descent prompt #4219: 15 SK-path answers recorded for the two walk tests of the band (test_delegation_mode_decides_end_to_end_with_real_agents, test_two_units_are_walked_with_their_own_frame), synthetic texts only",
+      "at": "2026-12-26T20:47:29Z",
+      "recorded_env": {
+        "spacy": "3.8.14",
+        "thinc": "8.3.13",
+        "srsly": "2.5.3",
+        "fr-core-news-sm": "3.8.0",
+        "openai": "3.3.0",
+        "numpy": "1.25.0"
+      },
+      "cassette_count": 568,
+      "keys_sha256": "19ec96c04b2822dc1a5e5b0ae8857c45a205455e6400b9227b66282be93d839a"
+    }
   ]
 }

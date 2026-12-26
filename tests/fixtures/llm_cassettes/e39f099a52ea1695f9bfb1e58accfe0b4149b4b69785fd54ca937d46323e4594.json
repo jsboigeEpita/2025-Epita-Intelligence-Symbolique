@@ -1,0 +1,30 @@
+{
+  "key": "e39f099a52ea1695f9bfb1e58accfe0b4149b4b69785fd54ca937d46323e4594",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_01DMFj8i3iejDSQT6Au6vVQs",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"696\", \"matches\": true, \"confidence\": \"medium\", \"justification\": \"Le texte conclut que \\u00ab c'est donc vrai \\u00bb \\u00e0 partir du seul consensus des experts, sans lien logique d\\u00e9montr\\u00e9, puis exclut les non-experts du d\\u00e9bat sans raison. Le raisonnement est incoh\\u00e9rent : aucun sous-type de cette branche (causalit\\u00e9, composition, d\\u00e9duction invalide) ne d\\u00e9crit pr\\u00e9cis\\u00e9ment l'argument d'autorit\\u00e9, donc on retient le niveau g\\u00e9n\\u00e9ral \\u00ab raisonnement incoh\\u00e9rent \\u00bb.\", \"move_author\": \"speaker\", \"register_test\": \"\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiQzS6hzpGCYRkDzXB2Xg",
+        "created": 1798317940,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 4710,
+          "prompt_tokens_details": null,
+          "completion_tokens": 722,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}
