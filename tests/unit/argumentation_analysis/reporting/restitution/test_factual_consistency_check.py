@@ -37,7 +37,8 @@ def _fol_all_consistent_state() -> Dict[str, Any]:
 
 
 def _fol_with_inconsistance_state() -> Dict[str, Any]:
-    """State where FOL actually records an inconsistency (1 inconsistante)."""
+    """State where our FOL translation found one theory it cannot satisfy
+    (#4207: counted as ``incompatibles``, not as an inconsistency of the text)."""
     return {
         "fol_analysis_results": [
             {"consistent": True, "message": None},
@@ -57,7 +58,8 @@ def _modal_inconsistent_state() -> Dict[str, Any]:
 
 
 def _pl_insatisfiable_state() -> Dict[str, Any]:
-    """State where the PL axis records an insatisfiable inference."""
+    """State where our PL translation found one formula set it cannot satisfy
+    (#4207: counted as ``incompatibles``, not as an inconsistency of the text)."""
     return {
         "fol_analysis_results": [],
         "modal_analysis_results": [],
@@ -97,14 +99,15 @@ def test_flags_theatre_when_prose_claims_unsupported_inconsistance():
     assert any("#1316" in r for r in verdict.reasons)
 
 
-def test_passes_when_inconsistance_claim_is_supported_by_fol():
-    """Same prose wording, but FOL genuinely records an inconsistency → not
-    theatre."""
+def test_fol_incompatible_translation_does_not_support_inconsistance_claim():
+    """#4207: a FOL theory our translation cannot satisfy says only that OUR
+    statements do not hold together — it is no proof of an inconsistency in the
+    text, so it must not support an inconsistency claim in the prose."""
     verdict = check_factual_consistency(
         "Le solveur Tweety confirme l'inconsistance de cette inférence.",
         _fol_with_inconsistance_state(),
     )
-    assert verdict.band == "PASS"
+    assert verdict.band == "FAIL"
 
 
 def test_passes_when_inconsistance_claim_supported_by_modal():
@@ -115,12 +118,14 @@ def test_passes_when_inconsistance_claim_supported_by_modal():
     assert verdict.band == "PASS"
 
 
-def test_passes_when_inconsistance_claim_supported_by_pl():
+def test_pl_incompatible_translation_does_not_support_inconsistance_claim():
+    """#4207: a PL formula set our translation cannot satisfy is no proof of an
+    inconsistency in the text either."""
     verdict = check_factual_consistency(
         "Le solveur détecte une inférence insatisfaisable.",
         _pl_insatisfiable_state(),
     )
-    assert verdict.band == "PASS"
+    assert verdict.band == "FAIL"
 
 
 def test_degraded_axis_does_not_support_inconsistance_claim():

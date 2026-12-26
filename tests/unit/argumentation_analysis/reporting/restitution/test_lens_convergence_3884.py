@@ -795,14 +795,20 @@ def test_the_coverage_line_says_what_the_axis_examined(
 def test_a_discriminating_finding_stays_a_finding(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
+    # #4207: a contradictory PL/FOL set gives no Act II finding — the
+    # discriminating (refuted) finding is the modal one.
     state = _state(
-        propositional_analysis_results=[
-            {"satisfiable": False, "consistency_cause": {"cause": "une cause"}}
+        modal_analysis_results=[
+            {
+                "valid": False,
+                "message": "invalid",
+                "formulas": ["mortal(socrates)", "!mortal(socrates)"],
+            }
         ],
     )
     evidence = build_act2_evidence(state)
     kinds = [finding.kind for finding in evidence.formal_findings]
-    assert "pl" in kinds
+    assert "modal" in kinds
     assert evidence.lens_coverage == []
 
 

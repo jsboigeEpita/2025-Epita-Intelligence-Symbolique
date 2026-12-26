@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Se
 
 from argumentation_analysis.core.shared_state import unit_extent
 
-from .formal_derivation import is_real_formula
+from .formal_derivation import is_guest_formal_entry, is_real_formula
 from .fr_accord import accord
 
 # The French label a reader understands, per recorded site. A site the table
@@ -172,6 +172,12 @@ class ReadingRecord:
     # run recorded neither a coverage nor a units line for it.
     fallacy_examined: Optional[Tuple[int, int]] = None
     logic_examined: Optional[Tuple[int, int]] = None
+    # #4207 — how many PL/FOL sets our own translation could not all satisfy
+    # together (guest entries from another formalism excluded), and whether
+    # at least one of their formulas was written without a source passage.
+    # Told once, in the method passage — never as a verdict about the text.
+    incompatible_sets: int = 0
+    incompatible_sourceless: bool = False
 
     @property
     def truncated_lines(self) -> List[ReadingLine]:
@@ -295,6 +301,47 @@ def _decided_verdicts(state: Any, attribute: str) -> int:
         for result in getattr(state, attribute, None) or []
         if isinstance(result, dict) and isinstance(result.get(verdict_key), bool)
     )
+
+
+def _source_names_a_passage(entry: Any) -> bool:
+    """True when one ``formula_sources`` entry names at least one passage.
+
+    The writer stores a list of opaque unit ids per formula; an absent source
+    is an empty list (or a blank entry) — the formula was written without a
+    passage of the text to lean on.
+    """
+    if isinstance(entry, (list, tuple, set)):
+        return any(str(item).strip() for item in entry if item is not None)
+    return entry is not None and bool(str(entry).strip())
+
+
+def _incompatible_translations(state: Any) -> Tuple[int, bool]:
+    """#4207 — the PL/FOL sets our translator wrote that cannot all hold together.
+
+    A recorded ``satisfiable: False`` (PL) or ``consistent: False`` (FOL) says
+    the translated statements contradict each other, not that the text does,
+    and no question was asked (``query_count`` is 0). Returns ``(count,
+    sourceless)``: how many such sets the run holds, and whether at least one
+    of their ``formula_sources`` entries is empty — a formula the translator
+    wrote without a source passage. Guest entries written by another formalism
+    into the same container are not our logic translations and are not counted.
+    """
+    count = 0
+    sourceless = False
+    for attribute, verdict_key in _VERDICT_KEY.items():
+        for result in getattr(state, attribute, None) or []:
+            if not isinstance(result, dict) or is_guest_formal_entry(result):
+                continue
+            verdict = result.get(verdict_key)
+            if verdict is None and verdict_key == "satisfiable":
+                verdict = result.get("consistent")
+            if verdict is not False:
+                continue
+            count += 1
+            sources = result.get("formula_sources") or []
+            if any(not _source_names_a_passage(entry) for entry in sources):
+                sourceless = True
+    return count, sourceless
 
 
 def _head_formula_extras(state: Any, site: str) -> int:
@@ -529,6 +576,10 @@ def build_reading_record(state: Any) -> ReadingRecord:
         record.lines,
         ("propositional_logic_units", "fol_reasoning_units"),
     )
+    (
+        record.incompatible_sets,
+        record.incompatible_sourceless,
+    ) = _incompatible_translations(state)
     return record
 
 
@@ -743,15 +794,48 @@ def _examined_sentences(record: ReadingRecord) -> List[str]:
     return sentences
 
 
+def _incompatible_translation_sentences(record: ReadingRecord) -> List[str]:
+    """#4207 — the method note's one plain sentence about a contradictory
+    translation, and the sourceless sentence when the record shows it.
+
+    A non-specialist must understand it: a set of translated statements that
+    cannot hold together is a limit of our translation, not a contradiction
+    established in the text. Absent when the run recorded no such set.
+    """
+    if record.incompatible_sets <= 0:
+        return []
+    n = record.incompatible_sets
+    # ``accord`` carries the count itself (« 1 jeu de phrases » / « 3 jeux de
+    # phrases ») — never prefix it again.
+    sentences = [
+        "Nos traductions en logique contiennent "
+        f"{accord(n, 'jeu de phrases', 'jeux de phrases')} incompatibles "
+        "entre elles.",
+        "C'est une limite de notre traduction, pas une contradiction établie "
+        "dans le texte.",
+    ]
+    if record.incompatible_sourceless:
+        sentences.append(
+            "Une partie de ces phrases a été ajoutée par notre analyse, sans "
+            "passage du texte à l'appui."
+        )
+    return sentences
+
+
 def format_reader_bounds_passage(record: ReadingRecord) -> str:
     """The passage the act grafts after its prose — from the record only.
 
-    Two to three plain sentences (#4115). Empty when nothing was recorded:
-    the rule's absent case (no line → no bound) extends to the passage itself.
+    Two to three plain sentences (#4115), plus the #4207 sentence about a
+    contradictory translation when the state holds one. Empty when nothing
+    was recorded and no such set exists: the rule's absent case (no line → no
+    bound) extends to the passage itself.
     """
-    if not record.lines:
-        return ""
-    sentences = [_document_read_sentence(record), *_examined_sentences(record)]
+    sentences: List[str] = []
+    if record.lines:
+        sentences.extend(
+            [_document_read_sentence(record), *_examined_sentences(record)]
+        )
+    sentences.extend(_incompatible_translation_sentences(record))
     passage = " ".join(sentence for sentence in sentences if sentence)
     return f"**{READER_BOUNDS_HEADING}**\n{passage}" if passage else ""
 

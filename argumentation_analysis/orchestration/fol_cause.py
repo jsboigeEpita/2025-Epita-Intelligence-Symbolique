@@ -434,39 +434,6 @@ def classify_pl_inconsistency(
     }
 
 
-# Short labels, one per class of the vocabulary. #3199 : the roles statement
-# names the cause inside a bounded statement (``_STATEMENT_CAP``), where the
-# full ``cause_phrase`` does not fit — and it must be readable prose, never
-# the enum token (a reader cannot charge anyone from « (unattributed_side) »).
-# Same module as ``cause_phrase`` so the vocabulary keeps ONE home; a class
-# this table does not know renders its token, which stays honest.
-_CAUSE_SHORT_LABELS = {
-    "between_voices": "contradiction entre voix",
-    "self_contradiction": "auto-contradiction d'une même voix",
-    "between_sources": "contradiction entre unités sources",
-    "batch_attribution": "contradiction interne à un lot de traduction",
-    "unattributed_side": "contradiction dont un côté est sans unité source",
-    "undetermined": "inconsistance sans cause établie",
-}
-
-
-def cause_short_label(cause: Any) -> str:
-    """Readable short label of a stated cause, for a bounded statement.
-
-    ``cause`` is the record's ``consistency_cause`` mapping (or the bare
-    class string). Empty string when no cause was stated — the caller renders
-    the unqualified form rather than a label for something never measured.
-    """
-    if isinstance(cause, dict):
-        kind = cause.get("cause")
-    else:
-        kind = cause
-    if not kind:
-        return ""
-    kind = str(kind)
-    return _CAUSE_SHORT_LABELS.get(kind, kind)
-
-
 def cause_phrase(cause: Dict[str, Any]) -> str:
     """The French sentence fragment renderers print, derived from the cause.
 
@@ -534,23 +501,3 @@ def cause_phrase(cause: Dict[str, Any]) -> str:
             " — en retirer une quelconque rend l'ensemble satisfiable"
         )
     return phrase
-
-
-# #3237 — the cause rule both acts' prompts carry, from this module (the
-# cause vocabulary's one home, the same shape as ``SPEAKER_NAMING_RULE``).
-# Act III stated it inline since #3107; Act II received the recorded causes on
-# its evidence lines but not the rule that binds the prose to them, and it is
-# the act that misstated the cause (R1110c: a formal contradiction whose
-# recorded cause is ``between_sources`` told the reader « le point où les
-# deux voix se heurtent »). One rule, one father — the acts import, they
-# never copy, so no second wording can drift.
-FORMAL_CAUSE_NAMING_RULE = (
-    "Quand une théorie du premier ordre est inconsistante, ou que "
-    "l'encodage propositionnel est insatisfiable, DIS LA CAUSE que le "
-    "constat porte (elle est écrite dans CE QUE LES CADRES STRUCTURÉS "
-    "ÉTABLISSENT : « contradiction entre voix », « auto-contradiction "
-    "de … », « contradiction entre unités sources », « cause non "
-    "établie ») ; n'attribue jamais cette inconsistance au raisonnement "
-    "d'un locuteur en particulier, et jamais à la portée des "
-    "quantificateurs quand la cause porte une paire de littéraux ground."
-)

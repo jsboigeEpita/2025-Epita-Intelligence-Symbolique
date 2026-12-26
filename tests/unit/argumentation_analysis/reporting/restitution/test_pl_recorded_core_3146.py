@@ -28,6 +28,11 @@ mutation observable: a fallback that ignores the recorded core localizes the
 DECOY, and the witness asserting the core's atom goes red — #2960's principle
 (the verdict belongs to the conflict the solver singled out, not to whatever
 comes first in list order) made falsifiable.
+
+#4207: the reader itself is untouched (the modal refutation still uses it),
+but the PL finding it used to feed left Act II — a PL set our translation
+cannot satisfy is told once in the method note, with no verdict, no cause and
+no source units. ``TestUnitsReachTheAct`` now pins that silence.
 """
 
 from types import SimpleNamespace
@@ -174,7 +179,8 @@ class TestHonestBoundaries:
 
 
 class TestUnitsReachTheAct:
-    """#3146 request 3 — the finding carries the units; the act can bind."""
+    """#3146 request 3 → #4207 — a contradictory PL set gives Act II no
+    finding, so its recorded core's units no longer reach the act."""
 
     @staticmethod
     def _state():
@@ -187,24 +193,22 @@ class TestUnitsReachTheAct:
             argument_quality_scores=None,
         )
 
-    def test_the_pl_finding_carries_the_cores_source_units(self):
+    def test_a_contradictory_pl_record_gives_no_pl_finding(self):
+        # #4207: the recorded core is real, but the contradictory set is not
+        # a finding of the act — no verdict, and no ``units`` field either.
         findings = _collect_formal_findings(self._state())
-        pl = next(f for f in findings if f.kind == "pl")
-        assert getattr(pl, "units", None) == ["arg_53", "arg_65", "arg_76"]
+        assert [f for f in findings if f.kind == "pl"] == []
+        assert not any(getattr(f, "units", None) for f in findings)
 
-    def test_the_units_reach_the_conductors_formal_anchor(self):
-        """The anchor line the conductor reads names the batch's units — the
-        verdict binds to a move instead of « attached to no move ». #3296:
-        the units are named by their per-act letters (the legend binds them);
-        the raw ids stay in the evidence layer."""
+    def test_the_cores_units_do_not_reach_the_conductors_formal_anchor(self):
+        """#3146 had the anchor line name the batch's units; #4207: a
+        contradictory PL set is told once in the method note, so neither the
+        batch sentence nor the raw ids reach the conductor's prompt."""
         import re
 
         evidence = build_act2_evidence(self._state())
         prompt = build_act2_prompt(evidence)
-        assert "lot de traduction" in prompt
-        # the two batch units are lettered somewhere in the prompt — one
-        # letter each, distinct
-        letters = set(re.findall(r"[α-ω]", prompt))
-        assert len(letters) >= 2, "the batch's two units read as no letters"
+        assert "lot de traduction" not in prompt
         assert not re.search(r"\barg_53\b", prompt), "a raw id reached the writer"
+        assert not re.search(r"\barg_65\b", prompt)
         assert not re.search(r"\barg_76\b", prompt)

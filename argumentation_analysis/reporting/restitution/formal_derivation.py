@@ -5,7 +5,7 @@
 The state records of the three logic axes DO carry the concrete tested
 content — ``formulas`` (the actual clauses), ``model``, ``axiom_count`` for
 PL, ``inferences`` for FOL — but the restitution collapsed them to counts
-(« N inférences PL inconsistantes sur M vérifiées »). This module extracts a
+(« N jeux de phrases PL consistants »). This module extracts a
 bounded, reader-orientable rendering of WHAT WAS TESTED so both Acte II
 surfaces (the ``TENUE FORMELLE`` anchors and the #1914 role statements) can
 hand the conductor the derivation material instead of a bare badge.
@@ -96,6 +96,43 @@ _AXIS_REF_FAMILIES: Tuple[str, ...] = ("FOL", "PL", "modale")
 def formal_axis_ref(family: str) -> str:
     """The stable opaque appendix ref of a formal axis (#1914 criterion 6)."""
     return f"Annexe {family}[dérivations]"
+
+
+# #1605 — the formal containers are shared: a CONDITIONAL-LOGIC (``CL(...)``),
+# QBF (``QBF:``) or DESCRIPTION-LOGIC (``DL:``) verdict lands in the PL or FOL
+# container. A guest entry is not one of our PL/FOL translations: it must not
+# credit the host axis, and it is not counted among our logic translations
+# (#4207 method note). Single definition — act3's ``_is_guest_formal_entry``
+# and the reading record both read this one.
+_GUEST_FORMULA_MARKERS: Tuple[str, ...] = ("dl:", "cl(", "qbf:")
+
+
+def is_guest_formal_entry(result: Any) -> bool:
+    """True when a record in a formal container was written by ANOTHER formalism.
+
+    #1605: ``fol_analysis_results`` also receives Description Logic verdicts
+    (``state_writers._write_dl_to_state`` renders them as
+    ``formulas=["DL: <message>"]``), and ``propositional_analysis_results``
+    receives Conditional-Logic (``CL(...)``) and QBF ones. Sharing a container
+    is a storage decision and is fine; letting a GUEST verdict credit the HOST
+    axis is not — measured on 2 of 3 real corpora, the ``formal_fol`` axis was
+    carried solely by a DL prose entry on runs where the real FOL theory failed
+    to parse, so the conclusion was granted first-order support that no
+    first-order solver ever produced.
+
+    Conservative on purpose: only an entry whose formulas are *all* guest
+    markers is treated as a guest, so a real theory that happens to mention a
+    marker keeps its credit.
+    """
+    if not isinstance(result, dict):
+        return False
+    formulas = result.get("formulas")
+    if not isinstance(formulas, list) or not formulas:
+        return False
+    return all(
+        isinstance(f, str) and f.strip().lower().startswith(_GUEST_FORMULA_MARKERS)
+        for f in formulas
+    )
 
 
 def is_real_formula(text: str) -> bool:

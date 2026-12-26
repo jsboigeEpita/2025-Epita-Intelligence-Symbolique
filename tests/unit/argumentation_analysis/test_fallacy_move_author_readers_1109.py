@@ -300,11 +300,11 @@ def _act3_state(fallacies):
 
 class TestAct3DoesNotFileAReportedMoveAsTheSpeakersWeakness:
     def test_a_reported_move_is_no_weak_point(self):
-        points = _collect_weak_points({"f1": _record(move_author="reported")}, {}, 0, 0)
+        points = _collect_weak_points({"f1": _record(move_author="reported")}, {})
         assert [p.source for p in points] == []
 
     def test_a_speaker_move_still_is_a_weak_point(self):
-        points = _collect_weak_points({"f1": _record()}, {}, 0, 0)
+        points = _collect_weak_points({"f1": _record()}, {})
         assert [p.source for p in points] == ["fallacy"]
 
     def test_the_evidence_keeps_the_reported_count_apart(self):

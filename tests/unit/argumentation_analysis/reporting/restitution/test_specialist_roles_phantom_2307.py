@@ -27,7 +27,7 @@ from argumentation_analysis.reporting.restitution.specialist_roles import (
 )
 
 
-def _state(pl_records):
+def _state(pl_records=(), modal_records=()):
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A"},
         identified_fallacies={},
@@ -35,9 +35,9 @@ def _state(pl_records):
         counter_arguments=[],
         jtms_beliefs={},
         dung_frameworks={},
-        propositional_analysis_results=pl_records,
+        propositional_analysis_results=list(pl_records),
         fol_analysis_results=[],
-        modal_analysis_results=[],
+        modal_analysis_results=list(modal_records),
         workflow_results={},
     )
 
@@ -75,14 +75,17 @@ class TestContentlessRefutationIsNotDecisive:
 
 
 class TestRealRefutationStaysDecisive:
+    # #4207: a PL/FOL set our translation cannot satisfy gives no decisive
+    # role at all — the non-vacuity witness (a content-backed refutation the
+    # classifier still promotes) lives on the MODAL axis.
     def test_formulas_backed_refutation_is_decisive(self):
         # Non-vacuity: the classifier still knows a REAL refutation when it
         # sees one — #2960 sharpens "real" to a LOCALIZED conflict (the
         # complementary ground-atom pair), and that stays decisive.
         state = _state(
-            [
+            modal_records=[
                 {
-                    "satisfiable": False,
+                    "valid": False,
                     "formulas": ["mortal(socrates)", "!mortal(socrates)"],
                 }
             ]
@@ -90,20 +93,20 @@ class TestRealRefutationStaysDecisive:
         roles = classify_specialist_roles(state)
         decisif = [r for r in roles if r.role == ROLE_DECISIF]
         assert decisif, "a content-backed refutation must stay decisive"
-        assert "PL" in decisif[0].cites
+        assert "modal" in decisif[0].cites
         assert "mortal" in decisif[0].statement.lower() or "«" in decisif[0].statement
 
     def test_real_refutation_still_reaches_the_surplus(self):
         state = _state(
-            [
+            modal_records=[
                 {
-                    "satisfiable": False,
+                    "valid": False,
                     "formulas": ["mortal(socrates)", "!mortal(socrates)"],
                 }
             ]
         )
         sal = cs.assess_conclusion_salience(state)
         decisif_formel = [
-            s for s in sal.surplus.established if s.cites and "PL" in s.cites
+            s for s in sal.surplus.established if s.cites and "modal" in s.cites
         ]
         assert decisif_formel, "the healthy decisive finding must still count"

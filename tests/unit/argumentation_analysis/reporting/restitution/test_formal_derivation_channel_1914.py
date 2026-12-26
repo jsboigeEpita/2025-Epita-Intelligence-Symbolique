@@ -161,32 +161,35 @@ class TestAct2AnchorChannel:
     """The TENUE FORMELLE anchor carries the derivation (or its absence)."""
 
     def test_refuted_axis_finding_carries_tested(self):
-        state = SimpleNamespace(
-            propositional_analysis_results=[
-                {
-                    "formulas": ["device_is_broken", "!device_is_broken"],
-                    "satisfiable": False,
-                }
-            ],
-            fol_analysis_results=None,
-            modal_analysis_results=None,
-        )
-        findings = _collect_formal_findings(state)
-        pl = next(f for f in findings if f.kind == "pl")
-        assert pl.tested is not None
-        assert "device is broken" in pl.tested
-
-    def test_placeholder_axis_finding_tested_is_none(self):
+        # #4207: a contradictory PL/FOL set gives no finding — the refuted
+        # axis that still renders a finding is the modal one.
         state = SimpleNamespace(
             propositional_analysis_results=None,
-            fol_analysis_results=[
-                {"formulas": ["DL: Knowledge base is consistent."], "consistent": False}
+            fol_analysis_results=None,
+            modal_analysis_results=[
+                {
+                    "formulas": ["device_is_broken", "!device_is_broken"],
+                    "valid": False,
+                }
             ],
-            modal_analysis_results=None,
         )
         findings = _collect_formal_findings(state)
-        fol = next(f for f in findings if f.kind == "fol")
-        assert fol.tested is None
+        modal = next(f for f in findings if f.kind == "modal")
+        assert modal.tested is not None
+        assert "device is broken" in modal.tested
+
+    def test_placeholder_axis_finding_tested_is_none(self):
+        # #4207: same refusal on the axis that still reaches the finding.
+        state = SimpleNamespace(
+            propositional_analysis_results=None,
+            fol_analysis_results=None,
+            modal_analysis_results=[
+                {"formulas": ["DL: Knowledge base is consistent."], "valid": False}
+            ],
+        )
+        findings = _collect_formal_findings(state)
+        modal = next(f for f in findings if f.kind == "modal")
+        assert modal.tested is None
 
     def test_all_verified_axis_carries_sample_of_what_passed(self):
         state = SimpleNamespace(
@@ -207,17 +210,20 @@ class TestPromptWeaving:
 
     @staticmethod
     def _state():
+        # #4207: the tested fragment comes from the modal refutation; the
+        # honest absence from a consistent FOL theory whose formulas were all
+        # placeholders (nothing real to show).
         return SimpleNamespace(
-            propositional_analysis_results=[
+            propositional_analysis_results=None,
+            fol_analysis_results=[
+                {"formulas": ["DL: Knowledge base is consistent."], "consistent": True}
+            ],
+            modal_analysis_results=[
                 {
                     "formulas": ["device_is_broken", "!device_is_broken"],
-                    "satisfiable": False,
+                    "valid": False,
                 }
             ],
-            fol_analysis_results=[
-                {"formulas": ["DL: Knowledge base is consistent."], "consistent": False}
-            ],
-            modal_analysis_results=None,
             identified_arguments={"arg_1": {"id": "arg_1", "description": "d"}},
             identified_fallacies=None,
             argument_quality_scores=None,
@@ -251,22 +257,23 @@ class TestDecisifRoleCarriesDerivation:
     """The #1914 role statement — the badge becomes a derivation."""
 
     def test_decisif_statement_carries_tested_content(self):
+        # #4207: the refutation that still earns a decisive role is the modal one.
         state = SimpleNamespace(
-            propositional_analysis_results=[
+            propositional_analysis_results=None,
+            fol_analysis_results=None,
+            modal_analysis_results=[
                 {
                     "formulas": ["device_is_broken", "!device_is_broken"],
-                    "satisfiable": False,
+                    "valid": False,
                 }
             ],
-            fol_analysis_results=None,
-            modal_analysis_results=None,
             identified_arguments={},
             identified_fallacies=None,
             argument_quality_scores=None,
         )
         assignments = classify_specialist_roles(state)
         decisif = [a for a in assignments if a.role == ROLE_DECISIF]
-        assert decisif, "a settled PL refutation must classify decisif"
+        assert decisif, "a settled modal refutation must classify decisif"
         assert "à l'épreuve : « device is broken »" in decisif[0].statement
 
     def test_placeholder_refutation_earns_no_decisive_role_2307(self):
@@ -277,16 +284,16 @@ class TestDecisifRoleCarriesDerivation:
         """
         state = SimpleNamespace(
             propositional_analysis_results=None,
-            fol_analysis_results=[
-                {"formulas": ["DL: Knowledge base is consistent."], "consistent": False}
+            fol_analysis_results=None,
+            modal_analysis_results=[
+                {"formulas": ["DL: Knowledge base is consistent."], "valid": False}
             ],
-            modal_analysis_results=None,
             identified_arguments={},
             identified_fallacies=None,
             argument_quality_scores=None,
         )
         assignments = classify_specialist_roles(state)
         decisif = [
-            a for a in assignments if a.role == ROLE_DECISIF and "FOL" in a.cites
+            a for a in assignments if a.role == ROLE_DECISIF and "modal" in a.cites
         ]
         assert decisif == []

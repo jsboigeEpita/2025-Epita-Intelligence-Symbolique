@@ -78,9 +78,14 @@ def _acts(act3: str) -> RestitutionActs:
     )
 
 
-def _fol_inconsistent_state() -> SimpleNamespace:
-    """A state whose appendix MUST carry the FOL axis aggregate — the
-    specialist inventory criterion 6 requires to survive folded."""
+def _inconsistent_formal_state() -> SimpleNamespace:
+    """A state whose appendix MUST carry a decided formal inconsistency aggregate
+    — the specialist inventory criterion 6 requires to survive folded.
+
+    #4207: the decided inconsistency is the MODAL axis (``valid: False``), which
+    #4207 leaves untouched. A FOL/PL translation set our solver cannot satisfy no
+    longer supports the inconsistency claim woven into ``_ACT2``.
+    """
     return SimpleNamespace(
         identified_arguments={"arg_1": "these A", "arg_2": "these B"},
         identified_fallacies={},
@@ -88,10 +93,10 @@ def _fol_inconsistent_state() -> SimpleNamespace:
         counter_arguments=[],
         dung_frameworks={},
         propositional_analysis_results=[],
-        fol_analysis_results=[
-            {"consistent": False, "message": "incoherent", "formulas": ["p(a)"]},
+        fol_analysis_results=[],
+        modal_analysis_results=[
+            {"valid": False, "message": "invalid", "formulas": ["p(a)"]},
         ],
-        modal_analysis_results=[],
     )
 
 
@@ -161,7 +166,7 @@ class TestTheAppendixHalf:
     def _render(self, act3: str):
         report = RestitutionReportRenderer().render(
             _acts(act3),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         fold = report.markdown.find("<details>")
         assert fold != -1
@@ -190,13 +195,13 @@ class TestRendererWiring:
     def test_render_flags_the_leaked_vocabulary(self):
         report = RestitutionReportRenderer().render(
             _acts(_CLEAN_ACT3 + "\n" + _BADGE_LINES),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         assert report.verdict.band == "FAIL"
 
     def test_render_clean_report_stays_pass(self):
         report = RestitutionReportRenderer().render(
             _acts(_CLEAN_ACT3),
-            state=state_to_appendix_mapping(_fol_inconsistent_state()),
+            state=state_to_appendix_mapping(_inconsistent_formal_state()),
         )
         assert report.verdict.band == "PASS"

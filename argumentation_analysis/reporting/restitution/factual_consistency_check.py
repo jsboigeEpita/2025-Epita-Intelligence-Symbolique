@@ -35,10 +35,11 @@ After render, scan the Acte II narrative body: if a line cites a **formal
 authority** (Tweety, Dung, ASPIC, SPASS, EProver, PySAT, … or the generic
 « solveur »/« solver ») **and** asserts an inconsistency
 (``inconsist*`` / ``insatisfais*``), then the appendix's formal-axis aggregates
-must actually support an inconsistency (``inconsistantes > 0`` or
-``insatisfiables > 0`` — every formal-axis status ``_provenance_counts`` emits
-records a decided inconsistency as a count). If none does, the
-claim is unsupported → the report is flagged **FAIL** with an auditable reason.
+must actually support an inconsistency (``inconsistantes > 0`` — the modal
+axis; #4207: a PL/FOL translation set found contradictory is counted as
+``incompatibles`` and is NOT an inconsistency of the text, so it supports no
+such claim). If none does, the claim is unsupported → the report is flagged
+**FAIL** with an auditable reason.
 
 The check is heuristic and cheap. It never needs LLM determinism and survives
 model swaps. It composes with the ``#1297`` prompt guardrail as defense in
@@ -94,8 +95,11 @@ def _axis_supports_inconsistance(axis: Any) -> bool:
     Covers every axis shape :func:`appendix._fol_axis_status` /
     :func:`_pl_axis_status` / :func:`_modal_axis_status` emit:
 
-    * FOL / modal: ``{"inconsistantes": n, …}``
-    * PL: ``{"insatisfiables": n, …}``
+    * modal: ``{"inconsistantes": n, …}``
+    * PL / FOL: ``{"incompatibles": n, …}`` — #4207: a translation set our
+      solver found contradictory is NOT a decided inconsistency of the text,
+      so it never supports an inconsistency claim (``incompatibles`` is
+      deliberately not matched here).
 
     (#1635: the modal-mapping ``{"consistante": False}`` shape is gone with the
     appendix Mapping branch — its only producer was a fixture test; the external
@@ -109,8 +113,6 @@ def _axis_supports_inconsistance(axis: Any) -> bool:
     """
     if isinstance(axis, Mapping):
         if axis.get("inconsistantes"):
-            return True
-        if axis.get("insatisfiables"):
             return True
     return False
 

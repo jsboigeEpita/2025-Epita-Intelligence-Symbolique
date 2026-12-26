@@ -54,7 +54,7 @@ class TestProvenanceCounts:
         assert counts["axe_fol"] == {
             "verdict": "décidé",
             "consistantes": 1,
-            "inconsistantes": 0,
+            "incompatibles": 0,
             "verifiees": 1,
         }
         assert counts["axe_pl"] == "disponible"
@@ -84,12 +84,13 @@ class TestFolAxisStatusListShape:
         assert status == {
             "verdict": "décidé",
             "consistantes": 2,
-            "inconsistantes": 0,
+            "incompatibles": 0,
             "verifiees": 2,
         }
 
     def test_list_mixed_verdict_is_decided(self):
-        # corpus_B real shape: one consistent, one inconsistent.
+        # corpus_B real shape: one consistent, one that our translation
+        # could not all satisfy together (#4207: counted as incompatible).
         fol = [
             {"consistent": True, "message": None},
             {
@@ -100,7 +101,7 @@ class TestFolAxisStatusListShape:
         status = _fol_axis_status(fol)
         assert status["verdict"] == "décidé"
         assert status["consistantes"] == 1
-        assert status["inconsistantes"] == 1
+        assert status["incompatibles"] == 1
 
     def test_list_all_degraded_is_not_decided(self):
         # After the fol_handler #1290 fix, a parse-fail yields consistent=None
@@ -133,7 +134,7 @@ class TestFolAxisStatusListShape:
         status = _fol_axis_status(fol)
         assert status["verdict"] == "décidé"
         assert status["consistantes"] == 1
-        assert status["inconsistantes"] == 0
+        assert status["incompatibles"] == 0
         assert status["verifiees"] == 1
         assert status["degradees"] == 1  # the degraded theory is now visible
 
@@ -227,7 +228,8 @@ class TestPlAxisStatus:
         status = _pl_axis_status(pl)
         assert status["verdict"] == "décidé"
         assert status["satisfiables"] == 1
-        assert status["insatisfiables"] == 1
+        assert status["incompatibles"] == 1
+        assert "causes" not in status
         assert status["verifiees"] == 2
         assert "degradees" not in status
 

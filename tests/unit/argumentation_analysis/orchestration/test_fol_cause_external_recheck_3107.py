@@ -14,8 +14,8 @@ predicates, zero spend):
 
 * a displacing re-check moves the cause into ``superseded_verdict`` and the
   entry stops stating it;
-* the renders (appendix ``causes``, Acte III weak points) follow the carrier:
-  no cause is printed for a verdict that no longer speaks;
+* the appendix follows the carrier (#4207): it counts ``incompatibles`` and
+  prints no cause for the verdict that no longer speaks;
 * an agreeing re-check leaves the cause untouched;
 * an undecided entry promoted by the prover states no invented cause;
 * ``formula_sources`` survives (it is a property of the theory, not of a
@@ -29,9 +29,6 @@ from argumentation_analysis.orchestration.fol_cause import classify_inconsistenc
 from argumentation_analysis.orchestration.state_writers import (
     _write_external_fol_solver_to_state,
     _write_fol_to_state,
-)
-from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
-    _fol_stated_causes,
 )
 from argumentation_analysis.reporting.restitution.appendix import _fol_axis_status
 
@@ -104,17 +101,20 @@ class TestCauseFollowsTheCarryingVerdict:
         # A theory property, not a verdict property: still true after promotion.
         assert entry["formula_sources"] == [["arg_1"], ["arg_2"]]
 
-    def test_the_renders_state_no_cause_for_the_verdict_that_no_longer_speaks(self):
+    def test_the_appendix_follows_the_carrier_and_states_no_cause(self):
         state, _entry = _inconsistent_entry()
-        # Before: the carrier is the agent's verdict, so the cause renders.
-        assert _fol_axis_status(state.fol_analysis_results).get("causes")
-        assert _fol_stated_causes(state)
+        # Before: the carrier is the agent's verdict, counted as incompatible
+        # — and, since #4207, with no cause printed on the appendix.
+        status = _fol_axis_status(state.fol_analysis_results)
+        assert status["incompatibles"] == 1
+        assert "causes" not in status
 
         _recheck(state, consistent=True)
 
         status = _fol_axis_status(state.fol_analysis_results)
-        assert status.get("causes", []) == []
-        assert _fol_stated_causes(state) == []
+        assert status["consistantes"] == 1
+        assert status["incompatibles"] == 0
+        assert "causes" not in status
 
     def test_an_agreeing_recheck_keeps_the_cause(self):
         state, before = _inconsistent_entry()
@@ -126,7 +126,9 @@ class TestCauseFollowsTheCarryingVerdict:
         assert entry["consistency_cause"] == cause
         assert "superseded_verdict" not in entry
         assert entry["external_checks"][-1]["agrees"] is True
-        assert _fol_stated_causes(state)
+        status = _fol_axis_status(state.fol_analysis_results)
+        assert status["incompatibles"] == 1
+        assert "causes" not in status
 
     def test_an_undecided_entry_promoted_by_the_prover_states_no_invented_cause(self):
         state = UnifiedAnalysisState("texte")
@@ -142,4 +144,6 @@ class TestCauseFollowsTheCarryingVerdict:
             "consistency_cause" not in entry
         ), "no producer classified this inconsistency; silence is honest"
         assert "superseded_verdict" not in entry  # nothing was displaced
-        assert _fol_stated_causes(state) == []
+        status = _fol_axis_status(state.fol_analysis_results)
+        assert status["incompatibles"] == 1
+        assert "causes" not in status

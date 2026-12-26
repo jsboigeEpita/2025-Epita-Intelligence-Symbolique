@@ -45,7 +45,6 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     _collect_weak_points,
-    _pl_stated_causes,
     build_act3_prompt,
     Act3Evidence,
 )
@@ -237,31 +236,25 @@ class TestWriterAndRender:
         assert entry["formula_sources"] == _CHAIN_SOURCES_SPLIT
         assert entry["consistency_cause"]["cause"] == "between_sources"
 
+        # #4207: the appendix counts the contradictory set as ``incompatibles``
+        # and states no cause (the cause stays on the stored record, above).
         status = _pl_axis_status(state.propositional_analysis_results)
-        assert status["insatisfiables"] == 1
-        assert any("unités sources" in c for c in status.get("causes", [])), status
+        assert status["incompatibles"] == 1
+        assert "insatisfiables" not in status
+        assert "causes" not in status
 
-    def test_act2_finding_carries_the_cause(self):
+    def test_act2_gives_no_finding_for_a_contradictory_pl_set(self):
         state, _ = self._state_with_unsat(_CHAIN_SOURCES_SPLIT)
         findings = _collect_formal_findings(state)
-        pl = [f for f in findings if f.kind == "pl"]
-        assert len(pl) == 1
-        assert "unités sources" in pl[0].detail
-        assert "invalid" not in pl[0].detail.lower()
+        assert [f for f in findings if f.kind == "pl"] == []
 
-    def test_act3_weak_point_and_prompt_read_the_cause(self):
+    def test_act3_gives_no_weak_point_for_a_contradictory_pl_set(self):
         state, _ = self._state_with_unsat(_CHAIN_SOURCES_SPLIT)
-        assert any(
-            "unités sources" in c for c in _pl_stated_causes(state)
-        ), _pl_stated_causes(state)
-        weak = _collect_weak_points(
-            {}, {}, 1, 0, None, pl_causes=_pl_stated_causes(state)
-        )
-        assert "unités sources" in weak[0].label
+        weak = _collect_weak_points({}, {}, state=state)
+        assert weak == []
 
-        prompt = build_act3_prompt(Act3Evidence())
-        assert "DIS LA CAUSE" in prompt
-        assert "insatisfiable" in prompt, "the rule covers the PL verdict too"
+        # #4207: nothing for the writer to explain, hence no rule either.
+        assert "insatisfiable" not in build_act3_prompt(Act3Evidence())
 
     def test_a_satisfiable_theory_states_no_cause(self):
         state = UnifiedAnalysisState("texte")
@@ -280,12 +273,13 @@ class TestWriterAndRender:
         entry = state.propositional_analysis_results[0]
         assert "formula_sources" not in entry
 
-    def test_guest_entries_never_state_a_cause(self):
+    def test_guest_entries_earn_no_pl_finding_or_weak_point(self):
         state = UnifiedAnalysisState("texte")
         state.add_propositional_analysis_result(
             ["CL(3 conditionals): analysed"], False, {}
         )
-        assert _pl_stated_causes(state) == []
+        assert [f for f in _collect_formal_findings(state) if f.kind == "pl"] == []
+        assert _collect_weak_points({}, {}, state=state) == []
 
     def test_the_synthesis_briefing_carries_the_cause(self):
         from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (

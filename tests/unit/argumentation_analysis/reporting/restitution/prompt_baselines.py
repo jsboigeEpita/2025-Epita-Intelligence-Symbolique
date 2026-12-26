@@ -86,7 +86,37 @@ _WITHOUT_RUN_4127: List[Reworded] = [
     )
 ]
 
+#: #4207: the rule on the cause of a refuted theory left both prompts with the
+#: record it bound (a contradictory translation reaches no act any more).
+_CAUSE_RULE_4207 = (
+    "- Quand une théorie du premier ordre est inconsistante, ou que "
+    "l'encodage propositionnel est insatisfiable, DIS LA CAUSE que le "
+    "constat porte (elle est écrite dans CE QUE LES CADRES STRUCTURÉS "
+    "ÉTABLISSENT : « contradiction entre voix », « auto-contradiction "
+    "de … », « contradiction entre unités sources », « cause non "
+    "établie ») ; n'attribue jamais cette inconsistance au raisonnement "
+    "d'un locuteur en particulier, et jamais à la portée des "
+    "quantificateurs quand la cause porte une paire de littéraux ground."
+)
+
 REWORDED: List[Reworded] = [
+    Reworded(
+        "#4207",
+        ("act2",),
+        "- Un procédé relevé n'est pas un défaut par nature.",
+        _CAUSE_RULE_4207 + "\n- Un procédé relevé n'est pas un défaut par nature.",
+    ),
+    Reworded(
+        "#4207",
+        ("act3",),
+        "- « Le cadre d'argumentation isole cette revendication comme rejetée »\n"
+        "  reste disponible — toujours au service du jugement du lecteur, jamais\n"
+        "  en sous-section isolée.\n",
+        _CAUSE_RULE_4207 + " « le cadre\n"
+        "  d'argumentation isole cette revendication comme rejetée » reste\n"
+        "  disponible — toujours au service du jugement du lecteur, jamais en\n"
+        "  sous-section isolée.\n",
+    ),
     # #3560: the writer is no longer asked for the movements' count — the
     # pipeline counts them.
     Reworded(
