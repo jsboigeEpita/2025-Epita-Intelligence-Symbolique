@@ -226,7 +226,8 @@ class TestQualityLineNamesItsScope:
         prompt = build_act2_prompt(
             build_act2_evidence(self._state_with_quality(["arg_1", "arg_2"]))
         )
-        assert "hors des 2 lignes évaluées" in prompt
+        assert "unité hors de l'échantillon évalué" in prompt
+        assert "lignes évaluées" not in prompt
 
     def test_run_level_wording_is_reserved_for_an_empty_axis(self) -> None:
         """'indisponible dans cette analyse' must survive ONLY where the run really

@@ -135,6 +135,7 @@ import re
 from typing import Iterable, List, Optional, Sequence, Tuple
 
 from .readability_gate import GateVerdict
+from .quality_ranking_base import BASE_PATTERN
 
 #: The superlative head: « le plus <adj> », « la moins <adj> », « les mieux <adj> ».
 #: Three tokens — a fourth swallows the tail (see the module docstring).
@@ -214,7 +215,7 @@ _QUANTIFIER_NOUNS = frozenset(
 )
 
 #: The measured ranking's own base — « 8 unités évaluées sur 90 ».
-_RANKING_BASE = re.compile(r"\d+\s+unités\s+évaluées\s+sur\s+\d+", re.IGNORECASE)
+_RANKING_BASE = BASE_PATTERN
 
 #: The ranked unit ids, as the ranking line names them.
 _RANKED_ID = re.compile(r"\barg_\d+\b")
@@ -411,11 +412,7 @@ def superlative_retry_motif(
         )
     if flagged_after is None:
         flagged_after = flagged_before
-    kept = (
-        "la réécriture"
-        if flagged_after < flagged_before
-        else "le premier brouillon"
-    )
+    kept = "la réécriture" if flagged_after < flagged_before else "le premier brouillon"
     return f"{head} — {flagged_after} après relance ; version conservée : {kept}."
 
 

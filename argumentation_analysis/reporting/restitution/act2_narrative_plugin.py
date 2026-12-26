@@ -75,6 +75,7 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
+from .quality_ranking_base import BASE_EXAMPLE, LEGACY_BASE_LABEL, PASSAGE_BASE_LABEL
 from .dung_reader import (  # #1908: one shared meaning for act2 and act3
     ACCEPTED_MEANS,
     CREDULOUS_MEANS,
@@ -640,7 +641,6 @@ class Act2Evidence:
     # le prompt le dit alors au lieu de laisser lire « tient ».
     fallacy_sample_recorded: bool = False
     fallacy_sample_size: int = 0
-    quality_sample_size: int = 0
     # Note (a) (#1153): fallacies whose target_argument_id could not be
     # resolved to an identified argument. These cannot join a movement beat,
     # but they ARE counted (here) rather than silently dropped (#1019) — the
@@ -1174,7 +1174,7 @@ def quality_ranking_line(
         if groups is not None
         else len(scored)
     )
-    evaluated_label = "passages évalués" if groups is not None else "unités évaluées"
+    evaluated_label = PASSAGE_BASE_LABEL if groups is not None else LEGACY_BASE_LABEL
     line = (
         f"Classement qualité (base : {evaluated_count} {evaluated_label} sur "
         f"{units_total} ; chaque score est une somme de vertus, donnée sur "
@@ -1826,7 +1826,6 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             if fallacy_sample is not None
             else 0
         ),
-        quality_sample_size=len(quality_sample) if quality_sample is not None else 0,
         unattributed_fallacies=unattributed_fallacies,
         reported_fallacies=reported_fallacies,
         other_voice_fallacies=other_voice_fallacies,
@@ -2417,10 +2416,7 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
     if not evidence.quality_axis_available:
         return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
     if a.quality_examined is False:
-        scored = accord(
-            evidence.quality_sample_size, "ligne évaluée", "lignes évaluées"
-        )
-        return f"non scorée ici (cette ligne est hors des {scored} dans cette analyse)."
+        return "non scorée ici (unité hors de l'échantillon évalué)."
     if a.quality_examined is None:
         return (
             "non concluable ici (l'ensemble des unités évaluées n'a pas été "
@@ -3403,7 +3399,7 @@ def build_act2_retry_prompt(
             "mêmes données, même longueur. Pour chaque superlatif, choisis : "
             "soit il porte sur la population réellement évaluée et la nomme "
             "(« de l'ensemble évalué »), soit il cite la base du classement "
-            "(« N unités évaluées sur M »), soit il porte sur un argument du "
+            f"(« {BASE_EXAMPLE} »), soit il porte sur un argument du "
             "classement avec son rang. Sinon, ne l'écris pas : dis la même "
             "chose sans superlatif. Ne commente pas cette consigne et ne cite "
             "pas les phrases repérées : rends le récit complet, prêt à lire.\n"

@@ -615,13 +615,13 @@ def _dung_machinery_section(
         total = fw.get("population_total")
         if isinstance(total, int) and total > len(fw_args):
             lines.append(
-                f"- graphe : {len(fw_args)} nœuds retenus sur {total} "
+                f"- graphe : {len(fw_args)} arguments retenus sur {total} "
                 f"unités identifiées (plafond de budget), {len(fw_attacks)} "
                 "relations d'attaque"
             )
         else:
             lines.append(
-                f"- graphe : {len(fw_args)} nœuds, {len(fw_attacks)} relations "
+                f"- graphe : {len(fw_args)} arguments, {len(fw_attacks)} relations "
                 "d'attaque"
             )
         # #3014 follow-up: a caller name the label→id join could not resolve

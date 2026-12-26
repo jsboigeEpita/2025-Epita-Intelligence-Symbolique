@@ -92,7 +92,7 @@ def test_virtuous_mode_remains_row_based_when_a_passage_was_examined():
     assert "lignes enregistrées" in assessment.reasoning
 
 
-def test_dung_reports_nodes_not_deduplicated_passages():
+def test_dung_keeps_main_wording_and_graph_counts():
     sentence = reader_consequence(3, 1, 1, "grounded")
-    assert "3 nœuds" in sentence
-    assert "1 des 3 nœuds extraits" in sentence
+    assert "3 arguments" in sentence
+    assert "1 des 3 arguments extraits" in sentence
