@@ -160,9 +160,9 @@ class TestWhatTheReaderIsToldOfTheReading:
         assert _passage(state) == (
             "**Ce qui a été lu et examiné**\n"
             "Le document a été lu en entier. La recherche de sophismes a examiné "
-            "un par un 2 des 7 passages retenus, la traduction en logique 3 des 7 "
-            "passages retenus. Un passage laissé de côté n'est pas un passage jugé "
-            "solide : il n'a pas été examiné de cette façon."
+            "une par une 2 des 7 lignes d'unités retenues, la traduction en logique 3 des 7 "
+            "lignes d'unités retenues. Une ligne laissée de côté n'est pas une unité jugée "
+            "solide : elle n'a pas été examinée de cette façon."
         )
 
     def test_nothing_left_aside_no_caveat(self) -> None:
@@ -171,7 +171,9 @@ class TestWhatTheReaderIsToldOfTheReading:
             {"fallacy_per_argument": {"k": 7, "N": 7}},
         )
         passage = _passage(state)
-        assert "a examiné un par un chacun des 7 passages retenus." in passage
+        assert (
+            "a examiné une par une chacune des 7 lignes d'unités retenues." in passage
+        )
         assert "laissé de côté" not in passage
 
     def test_a_partial_read_is_not_said_whole(self) -> None:

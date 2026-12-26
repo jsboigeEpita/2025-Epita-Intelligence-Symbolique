@@ -123,10 +123,10 @@ class TestActThree:
             "document, pas au-delà." in narrative
         )
         assert (
-            "La recherche de sophismes a examiné un par un 10 des 91 passages "
-            "retenus." in narrative
+            "La recherche de sophismes a examiné une par une 10 des 91 lignes "
+            "d'unités retenues." in narrative
         )
-        assert "Un passage laissé de côté n'est pas un passage jugé solide" in (
+        assert "Une ligne laissée de côté n'est pas une unité jugée solide" in (
             narrative
         )
         # No organ name, no window size: they are the appendix's.
@@ -140,7 +140,7 @@ class TestActThree:
         assert "lecture de 8000 des 12000 caractères" in ledger
         assert "détection de sophismes — examen approfondi par fenêtres" in ledger
         assert "lecture de 500 des 12000 caractères" in ledger
-        assert "10 unités sur 91 lues" in ledger
+        assert "10 lignes d'unités sur 91 lues" in ledger
         assert "lecture de 3000 des 12000 caractères" in ledger
 
     def test_the_passage_follows_the_woven_prose(self):

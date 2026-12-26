@@ -608,7 +608,8 @@ def format_reading_line(line: ReadingLine, source_chars: int) -> str:
         else:
             span = "étendue non dite"
         base = (
-            f"« {label} » : {line.units} unités sur {line.unit_total} lues " f"({span})"
+            f"« {label} » : {line.units} lignes d'unités sur {line.unit_total} lues "
+            f"({span})"
         )
     elif line.windows > 1 and line.chars_read:
         # #2850 lot 8 — a stratified read: the UNION of the k windows'
@@ -726,19 +727,23 @@ def _examined_sentences(record: ReadingRecord) -> List[str]:
         return []
     clauses: List[str] = []
     for rank, (name, (read, total)) in enumerate(searches):
-        verb = " a examiné un par un" if rank == 0 else ""
-        noun = accord(total, "passage retenu", "passages retenus")
+        verb = " a examiné une par une" if rank == 0 else ""
+        # The recorded k/N can include rows whose IDs were not retained.
+        # They cannot be deduplicated into passages after the fact (#4199).
+        noun = accord(total, "ligne d'unité retenue", "lignes d'unités retenues")
         if read < total:
             share = f"{read} des {noun}" if total > 1 else f"{read} sur {total}"
         else:
-            share = "chacun des " + noun if total > 1 else "le seul passage retenu"
+            share = (
+                "chacune des " + noun if total > 1 else "la seule ligne d'unité retenue"
+            )
         clauses.append(f"{name}{verb} {share}")
     text = ", ".join(clauses)
     sentences = [text[0].upper() + text[1:] + "."]
     if any(read < total for _name, (read, total) in searches):
         sentences.append(
-            "Un passage laissé de côté n'est pas un passage jugé solide : il n'a "
-            "pas été examiné de cette façon."
+            "Une ligne laissée de côté n'est pas une unité jugée solide : elle n'a "
+            "pas été examinée de cette façon."
         )
     return sentences
 

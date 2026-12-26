@@ -2544,9 +2544,9 @@ def _quality_scope_note(a: ArgEvidence, evidence: Act2Evidence) -> str:
         return "non concluable ici (argument_quality_scores indisponible dans cette analyse)."
     if a.quality_examined is False:
         scored = accord(
-            evidence.quality_sample_size, "unité évaluée", "unités évaluées"
+            evidence.quality_sample_size, "ligne évaluée", "lignes évaluées"
         )
-        return f"non scorée ici (unité hors des {scored} dans cette analyse)."
+        return f"non scorée ici (cette ligne est hors des {scored} dans cette analyse)."
     if a.quality_examined is None:
         return (
             "non concluable ici (l'ensemble des unités évaluées n'a pas été "

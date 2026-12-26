@@ -10,6 +10,9 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
 )
 from argumentation_analysis.reporting.restitution.appendix import _provenance_counts
 from argumentation_analysis.reporting.restitution.dung_reader import reader_consequence
+from argumentation_analysis.reporting.restitution.virtuous_identification import (
+    detect_virtuous_mode,
+)
 from argumentation_analysis.reporting.restitution.state_adapter import (
     state_to_appendix_mapping,
 )
@@ -77,6 +80,16 @@ def test_quality_strength_counts_evaluated_and_top_passages():
         2,
         2,
     )
+
+
+def test_virtuous_mode_remains_row_based_when_a_passage_was_examined():
+    s = state()
+    s.identified_arguments = {"a": QUOTE, "b": CHUNK}
+    s.argument_quality_scores = {"a": {"scores": {"clarte": 1.0}}}
+    assessment = detect_virtuous_mode(s)
+    assert not assessment.is_virtuous
+    assert "1 passage examiné sur 1" in assessment.reasoning
+    assert "lignes enregistrées" in assessment.reasoning
 
 
 def test_dung_reports_nodes_not_deduplicated_passages():
