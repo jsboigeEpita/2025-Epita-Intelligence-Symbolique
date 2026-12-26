@@ -37,11 +37,21 @@ def test_the_recipe_keeps_the_ledger_order():
     assert list(dict.fromkeys(run.tag for run in recipe.RUNS)) == tags
 
 
-def test_every_recorded_block_holds_six_passes():
+def test_every_recorded_block_holds_the_passes_its_run_reads():
     tags = json.loads(LEDGER.read_text(encoding="utf-8"))["tags"]
-    assert {tags[tag][family]["passes"] for tag, family in _tracked_blocks()} == {
-        recipe.PASSES
-    }
+    by_block = {(r.tag, family): r for r in recipe.RUNS for family in r.families}
+    for tag, family in _tracked_blocks():
+        run = by_block[tag, family]
+        assert tags[tag][family]["passes"] == recipe.PASSES - run.first_pass + 1
+
+
+def test_the_g5_pass_of_c28_that_read_another_text_is_left_out(tmp_path):
+    runs = [r for r in recipe.RUNS if r.tag.startswith("c28") and "g5" in r.families]
+    assert [r.tag for r in runs] == ["c28a", "c28b"]
+    for run in runs:
+        assert [p.name for p in recipe.pass_dirs(run, tmp_path)] == [
+            f"judge_panel_3375_{run.tag}_g5_p{number}" for number in range(2, 7)
+        ]
 
 
 def test_reverified_passes_are_read_apart_from_the_originals(tmp_path):

@@ -123,8 +123,8 @@ async def main() -> None:
             isinstance(out, dict) and any(v for v in out.values())
         )
 
-    # (d) W1 wired reasoners present + non-trivial
-    for name in ("setaf_reasoning", "aba_reasoning", "delp_reasoning",
+    # (d) W1 wired reasoners present + non-trivial (no ABA since #4183)
+    for name in ("setaf_reasoning", "delp_reasoning",
                  "dl_reasoning", "dialogue_reasoning"):
         pr = phases.get(name)
         out = getattr(pr, "output", None) or {} if pr else {}

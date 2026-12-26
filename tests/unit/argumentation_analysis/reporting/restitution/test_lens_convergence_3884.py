@@ -829,15 +829,22 @@ def test_the_tracked_ledger_is_readable_and_reads_its_five_lenses(lc: Any) -> No
     """The tracked ledger (Track A, #3885) is what the resolver reads."""
     ledger = lc.load_credit_ledger()
     routes = lc.credit_routes(ledger)
-    for lens in (
+    lenses = (
         lc.LENS_BIPOLAR,
         lc.LENS_JTMS,
         lc.LENS_ASPIC,
         lc.LENS_DUNG,
         lc.LENS_FALLACY,
-    ):
+    )
+    for lens in lenses:
         assert lens in routes, lens
-        assert routes[lens].route != lc.ROUTE_COVERAGE, lens
+        # A lens that told two arguments apart, or that a family credits, is
+        # never coverage. JTMS at c28 is neither: its « seule justification »
+        # sentence left the acts (#4061).
+        route = routes[lens]
+        if route.discriminates or route.credited_passes:
+            assert route.route != lc.ROUTE_COVERAGE, lens
+    assert any(routes[lens].route != lc.ROUTE_COVERAGE for lens in lenses)
 
 
 def test_on_the_tracked_ledger_no_credited_lens_is_coverage(lc: Any) -> None:

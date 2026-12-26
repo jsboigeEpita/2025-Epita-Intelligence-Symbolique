@@ -21,10 +21,9 @@ producer's own phrases and synthetic atoms.
 #4010 decides, per gap, how it closes: the four statement rows one producer
 prints are named by a stem and witnessed below (each statement, and a credit
 on it, red on ``main``); the support pairs stay deliberately unnamed (the
-phrase is an ordinary verb); the six no-lens capabilities are the accepted
-gaps ``LENSES``'s comment lists; the silent stems are either claim markers
-kept by design or stems dropped, and both classes are read back from the
-plugin's own tables.
+phrase is an ordinary verb); the six no-lens capabilities it accepted have a
+lens since #3883; the silent stems are either claim markers kept by design or
+stems dropped, and both classes are read back from the plugin's own tables.
 """
 
 from __future__ import annotations
@@ -52,23 +51,8 @@ PLUGIN = (
     / "restitution"
     / "act3_conclusion_plugin.py"
 )
-CREDIT_ITEMS = REPO_ROOT / "scripts" / "panel" / "credit_items.py"
 
 # The render's capability keys, and the ledger lens each one's credits go to.
-LENS_OF_CAPABILITY = {
-    "aspic_plus_reasoning": "aspic",
-    "belief_maintenance": "jtms",
-    "belief_revision": "belief_revision",
-    "bipolar_argumentation": "bipolar",
-    "delp_reasoning": "delp",
-    "dung": "dung",
-    "fallacies": "fallacy",
-    "fol_reasoning": "fol",
-    "formal_fol": "fol",
-    "formal_pl": "propositional",
-    "quality": "quality",
-}
-
 # --- the witness: the judge credits the verdict statement ---------------------
 
 
@@ -218,60 +202,46 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
         "» appuie «",
         UNNAMED_BY_DESIGN,
     ),
-    # — named gaps: an axis of the render with no lens in the ledger —
+    # #3883 — the lenses given to the six former gaps.
     PrintedFinding(
         "delp_fol_coverage",
         "_delp_fol_coverage_finding",
         "chaque ligne de règle et les unités qu'elle cite",
-        NO_LENS,
     ),
     PrintedFinding(
         "aba_reasoning",
         "_aba_finding",
         "le cadre ABA dérive des contraires écrits par l'analyse",
-        NO_LENS,
     ),
     PrintedFinding(
         "setaf_reasoning",
         "_setaf_finding",
         "le cadre SETAF qualifie des attaques collectives",
-        NO_LENS,
     ),
     PrintedFinding(
         "weighted_argumentation",
         "_weighted_finding",
         "le cadre pondéré gradue",
-        NO_LENS,
     ),
     PrintedFinding(
         "eaf_reasoning",
         "_eaf_finding",
         "les croyances épistémiques divergent entre agents",
-        NO_LENS,
     ),
     PrintedFinding(
         "adf_reasoning",
         "_adf_finding",
         "le cadre d'acceptation conditionnelle laisse des énoncés",
-        NO_LENS,
     ),
     PrintedFinding(
-        "adf_reasoning", "_adf_finding", "n'arbitre pas à un monde unique", NO_LENS
+        "adf_reasoning",
+        "_adf_finding",
+        "le cadre d'acceptation conditionnelle n'arbitre pas à un monde unique",
     ),
 )
 
 # The axes the render labels whose credits the ledger cannot attribute.
-AXES_WITHOUT_LENS = frozenset(
-    {
-        "aba_reasoning",
-        "adf_reasoning",
-        "counter_arguments",
-        "eaf_reasoning",
-        "local_llm",
-        "setaf_reasoning",
-        "weighted_argumentation",
-    }
-)
+AXES_WITHOUT_LENS = frozenset({"local_llm"})
 
 
 def _norm(text: str) -> str:
@@ -403,7 +373,7 @@ def _printed(tree: ast.Module) -> Dict[str, List[str]]:
 def test_each_printed_finding_is_named_by_its_lens_or_its_gap_is_named():
     tree = _plugin()
     constants = _module_constants(tree)
-    assert set(LENS_OF_CAPABILITY.values()) <= set(ci.LENS_NAMES)
+    assert set(ci.LENS_OF_CAPABILITY.values()) <= set(ci.LENS_NAMES)
     built = Counter(_finding_capabilities(tree, constants))
     listed = Counter(row.capability for row in PRINTED_FINDINGS)
     assert listed == built, "a finding without a row, or a row without a finding"
@@ -413,7 +383,7 @@ def test_each_printed_finding_is_named_by_its_lens_or_its_gap_is_named():
             _norm(row.head) in text for text in printed[row.holder]
         ), f"{row.holder} no longer prints « {row.head} »"
         named = ci.lenses_named(row.head)
-        lens = LENS_OF_CAPABILITY.get(row.capability)
+        lens = ci.LENS_OF_CAPABILITY.get(row.capability)
         if lens is None:
             assert (
                 named == [] and row.gap == NO_LENS
@@ -437,7 +407,7 @@ def test_each_axis_the_render_labels_is_named_by_its_lens_or_is_listed():
         labelled.update(_literal_table(tree, table, constants))
     assert labelled
     for capability, label in sorted(labelled.items()):
-        lens = LENS_OF_CAPABILITY.get(capability)
+        lens = ci.LENS_OF_CAPABILITY.get(capability)
         if lens is None:
             assert (
                 capability in AXES_WITHOUT_LENS
@@ -603,7 +573,7 @@ def test_each_added_stem_is_printed_by_one_producer_of_its_lens():
         holders = {
             row.holder
             for row in PRINTED_FINDINGS
-            if LENS_OF_CAPABILITY.get(row.capability) == lens
+            if ci.LENS_OF_CAPABILITY.get(row.capability) == lens
         }
         pattern = ci._stem_pattern(stem)
         carriers = sorted(
@@ -683,7 +653,7 @@ def test_the_kept_silent_stems_are_the_claim_marker_lexicon():
     for stem, axis in KEPT_CLAIM_MARKERS:
         axis_key = constants[axis]
         assert stem in markers[axis_key], (stem, axis_key)
-        lens = LENS_OF_CAPABILITY[axis_key]
+        lens = ci.LENS_OF_CAPABILITY[axis_key]
         assert stem in next(l.stems for l in ci.LENSES if l.name == lens), (stem, lens)
         pattern = ci._stem_pattern(stem)
         carriers = [
@@ -694,24 +664,6 @@ def test_the_kept_silent_stems_are_the_claim_marker_lexicon():
         assert carriers == [], f"« {stem} » is printed by {carriers}"
 
 
-ACCEPTED_GAP_AXES = {
-    "delp_fol_coverage",
-    "aba_reasoning",
-    "setaf_reasoning",
-    "weighted_argumentation",
-    "eaf_reasoning",
-    "adf_reasoning",
-}
-
-
-def test_the_lenses_comment_lists_the_accepted_gap_axes():
-    assert ACCEPTED_GAP_AXES == {
-        row.capability for row in PRINTED_FINDINGS if row.gap == NO_LENS
-    }
-    source = CREDIT_ITEMS.read_text(encoding="utf-8")
-    anchor = "LENSES: Tuple[Lens, ...] = ("
-    assert anchor in source
-    comment = "\n".join(source[: source.index(anchor)].splitlines()[-40:])
-    assert "#4010" in comment
-    for capability in ACCEPTED_GAP_AXES:
-        assert f"``{capability}``" in comment, capability
+def test_no_finding_is_left_without_a_lens():
+    """#3883 — #4010's six accepted gaps have a lens now."""
+    assert [row for row in PRINTED_FINDINGS if row.gap == NO_LENS] == []

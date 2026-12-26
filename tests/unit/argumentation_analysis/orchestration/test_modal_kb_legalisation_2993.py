@@ -113,7 +113,8 @@ class TestExternalModalSolverTweetyFallbackLegalises:
     def test_tweety_fallback_receives_declarations_first(self, monkeypatch):
         # Make sure SPASS is NOT registered so the function falls through to
         # the TweetyBridge path.
-        monkeypatch.setitem(jvm_setup.EXTERNAL_TOOL_PATHS, "spass", "")
+        # The lane reads the presence of the key, whatever its value (#4196).
+        monkeypatch.delitem(jvm_setup.EXTERNAL_TOOL_PATHS, "spass", raising=False)
 
         captured = {}
 

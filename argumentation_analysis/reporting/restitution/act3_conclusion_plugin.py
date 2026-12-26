@@ -80,6 +80,7 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     strict_program_heads,
 )
 
+from .counted_list_link import counted_list_note  # #3748
 from .figure_scales import score_with_scale  # #3394
 from .formal_derivation import fol_inference_sentence  # #3545 — act sentence
 from .arena_record import (  # #3073: shared arena record with act1
@@ -122,6 +123,7 @@ from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
     in_guillemets,
     reads_clean,
+    unit_passages,
     verbatim_anchor,
 )
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
@@ -571,6 +573,9 @@ class StructuringWeakPoint:
     # the writer kept the restatement's reading. Empty when the record carries
     # none: no span is invented, and no line changes (#1019).
     quote: str = ""
+    # #3748 — where the record lists what the passage counts, appended to
+    # the line. Empty when nothing links, and then no line changes.
+    detail_link: str = ""
 
 
 @dataclass
@@ -1221,6 +1226,7 @@ def _collect_weak_points(
                 quote=truncate_at_boundary(
                     fdata.get("problematic_quote", ""), CITED_UNIT_TEXT_CAP
                 ),
+                detail_link=counted_list_note(state, fdata),
             )
         )
     sourced_attacks = sourced_rejection_attacks(state) if state is not None else {}
@@ -2092,6 +2098,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     # the phrase names the player whose case the strategist's players carry
     # when they locate the ground.
     multi_dependent_parts: List[str] = []
+    passages = unit_passages(state)
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -2100,7 +2107,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
         supports = entry.get("supports") or []
         if not isinstance(supports, (list, tuple)):
             supports = []
-        for point in detect_multi_dependent_supports(supports):
+        for point in detect_multi_dependent_supports(supports, passages):
             node_id = str(point.get("node", "")).strip()
             if not node_id:
                 continue
@@ -2889,7 +2896,7 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
             undecided = f" ; « {first} » resterait indécise — aucun camp ne l'emporte"
         else:
             undecided = (
-                f" ; « {first} » et {rest} "
+                f" ; « {first} » et "
                 + accord(rest, "autre resteraient", "autres resteraient")
                 + " indécises — aucun camp ne l'emporte"
             )
@@ -4253,6 +4260,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 f"  - [{wp.source}] {wp.label} sur {wp.target_arg_id}"
                 + (f" : {wp.detail}" if wp.detail else "")
                 + (f" — passage cité : « {wp.quote} »" if wp.quote else "")
+                + wp.detail_link
                 + (
                     f" — {detector_confidence_note(wp.confidence)}"
                     if wp.source == "fallacy"

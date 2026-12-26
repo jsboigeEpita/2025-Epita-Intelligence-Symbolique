@@ -30,8 +30,9 @@ DATASET_PATH = ROOT / "argumentation_analysis" / "data" / "extract_sources.json.
 SMOKE_IDX = 11  # doc_A
 TIMEOUT = 1500  # spectacular+full + 5 new reasoners — generous ceiling
 
-# The 5 reasoners wired by W1 (capability names).
-W1_WIRED = ["setaf_reasoning", "aba_reasoning", "delp_reasoning",
+# The reasoners wired by W1 (capability names). aba_reasoning was the fifth;
+# #4183 removed it from the spectacular workflow.
+W1_WIRED = ["setaf_reasoning", "delp_reasoning",
             "dl_reasoning", "dialogue_reasoning"]
 # Formerly-hollow phases — must NOT emit a silent skeleton. neural_detect was
 # the third one; #4040 removed it from the spectacular workflow.
