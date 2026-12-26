@@ -11921,6 +11921,10 @@ def _normalize_items_with_quotes(items: list[Any]) -> list[Dict[str, Any]]:
             author = item.get("move_author")
             if isinstance(author, str) and author.strip():
                 entry["move_author"] = author.strip()
+            for key in ("move_type", "staged_claim"):
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    entry[key] = value.strip()
             result.append(entry)
     return result
 
@@ -12436,18 +12440,40 @@ async def _invoke_fact_extraction(
         # same sequence the sequential loop read, whatever order the calls
         # completed in. A stalled window no longer freezes the axis (#3435
         # measured one stalled call costing a whole phase).
+        from argumentation_analysis.agents.core.context.nonverbal_cues import (
+            classify_document_cues,
+            fit_cues_to_windows,
+            interpreted_moves,
+            window_prompt,
+        )
+
+        _scene_cues = classify_document_cues(input_text)
+        _cues = _scene_cues["gestures"]
+        _readings, _planned_spans = fit_cues_to_windows(
+            input_text, _readings, _planned_spans, _cues
+        )
+        _seen_cue_offsets: Set[int] = set()
+        _window_cues = [
+            [cue for cue in _cues if lo <= cue["offset"] and cue["end"] <= hi]
+            for lo, hi in _planned_spans
+        ]
         _window_answers = await gather_k_calls(
             [
                 _extraction_call_one_window(
                     client=client,
                     model_id=model_id,
                     det_params=det_params,
-                    system_content=system_content,
+                    system_content=window_prompt(
+                        system_content,
+                        _window_cues[_index],
+                        _window_reading,
+                        _planned_spans[_index][0],
+                    ),
                     extraction_fmt=_extraction_fmt,
                     reading=_window_reading,
                     flags=_extraction_flags,
                 )
-                for _window_reading in _readings
+                for _index, _window_reading in enumerate(_readings)
             ]
         )
         for _window_index, _data in enumerate(_window_answers):
@@ -12458,13 +12484,21 @@ async def _invoke_fact_extraction(
             # reading, whatever plan produced it: integral, k chunks at the
             # capacity, or lot 8's stratified windows.
             _read_spans.append(_planned_spans[_window_index])
+            # A staged move must refer to a code-selected cue, not an
+            # unsolicited entry in the ordinary arguments array.
+            _window_arguments = [
+                item
+                for item in _normalize_items_with_quotes(_data.get("arguments", []))
+                if item.get("move_type") != "non_verbal"
+            ]
             arguments.extend(
-                _cross_window_unique(
-                    _normalize_items_with_quotes(_data.get("arguments", [])),
-                    _seen_arguments,
-                    "text",
-                )
+                _cross_window_unique(_window_arguments, _seen_arguments, "text")
             )
+            for move in interpreted_moves(_data, _window_cues[_window_index]):
+                cue_offset = move["source_offset"]
+                if cue_offset not in _seen_cue_offsets:
+                    arguments.append(move)
+                    _seen_cue_offsets.add(cue_offset)
             claims.extend(
                 _cross_window_unique(
                     _normalize_items_with_quotes(_data.get("claims", [])),
@@ -12515,6 +12549,10 @@ async def _invoke_fact_extraction(
                 "arguments": arguments,
                 "claims": claims,
                 "fallacies": fallacies,
+                "scene_cues": {
+                    "gesture_count": _scene_cues["gesture_count"],
+                    "audience": _scene_cues["audience"],
+                },
                 "summary": _summary,
                 "claim_count": len(claims),
                 "argument_count": len(arguments),

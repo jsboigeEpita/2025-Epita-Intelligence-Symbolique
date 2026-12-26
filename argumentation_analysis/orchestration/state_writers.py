@@ -2272,6 +2272,9 @@ def _write_fact_extraction_to_state(
 
     if not output or not isinstance(output, dict):
         return
+    scene_cues = output.get("scene_cues")
+    if isinstance(scene_cues, dict) and hasattr(state, "scene_cues"):
+        state.scene_cues = scene_cues
     # Write claims to extracts (with source quotes when available)
     claims = output.get("claims", [])
     if isinstance(claims, list):
@@ -2310,6 +2313,7 @@ def _write_fact_extraction_to_state(
         # refusal is counted by class and recorded below, so nothing is
         # silently dropped.
         refused: dict[str, int] = {}
+        nonverbal_kept = 0
         raw_text = getattr(state, "raw_text", "") or ""
         # #3590 — les zones que le document déclare lui-même non établies,
         # lues UNE fois par document (fonction pure, jamais de réseau).
@@ -2318,6 +2322,33 @@ def _write_fact_extraction_to_state(
             if isinstance(arg, dict):
                 text = arg.get("text", "").strip()
                 quote = str(arg.get("source_quote", "") or "").strip()
+                is_nonverbal = arg.get("move_type") == "non_verbal"
+                staged_claim = str(arg.get("staged_claim", "") or "").strip()
+                source_offset = arg.get("source_offset")
+                if is_nonverbal:
+                    from argumentation_analysis.core.fallacy_attribution import (
+                        MOVE_AUTHORS,
+                    )
+
+                    if (
+                        nonverbal_kept >= 12
+                        or not quote
+                        or quote not in raw_text
+                        or arg.get("move_author") not in MOVE_AUTHORS
+                        or (
+                            source_offset is not None
+                            and (
+                                isinstance(source_offset, bool)
+                                or not isinstance(source_offset, int)
+                                or source_offset < 0
+                                or not raw_text.startswith(quote, source_offset)
+                            )
+                        )
+                    ):
+                        refused["non_verbal_invalid_or_over_cap"] = (
+                            refused.get("non_verbal_invalid_or_over_cap", 0) + 1
+                        )
+                        continue
                 if text:
                     # #3584 — the form gate, on the extractor's own text
                     # (before the quote annotation is appended).
@@ -2326,6 +2357,10 @@ def _write_fact_extraction_to_state(
                         refused[form] = refused.get(form, 0) + 1
                         continue
                     arg_text = text
+                    if is_nonverbal:
+                        arg_text = f"Geste non verbal ({arg['move_author']}) : {text}"
+                        if staged_claim:
+                            arg_text += f" — thèse mise en scène : {staged_claim}"
                     if quote:
                         # #3491 — a unit whose verbatim source IS a question
                         # keeps its force. The decision is taken FROM the quote
@@ -2343,7 +2378,7 @@ def _write_fact_extraction_to_state(
                         # field had no reader.
                         if ends_as_question(quote):
                             quote = extend_question_quote(quote, raw_text)
-                        arg_text = f'{text} [quote: "{quote[:100]}"]'
+                        arg_text = f'{arg_text} [quote: "{quote[:100]}"]'
                     # #3162 item 2 — the extraction's own statement about whose
                     # position the unit carries travels with the unit. Anything
                     # the model did not state stays absent: ``add_argument``
@@ -2360,7 +2395,19 @@ def _write_fact_extraction_to_state(
                         move_author=(
                             stated_author if isinstance(stated_author, str) else None
                         ),
+                        **(
+                            {"offset": source_offset}
+                            if is_nonverbal and isinstance(source_offset, int)
+                            else {}
+                        ),
                     )
+                    if is_nonverbal:
+                        provenance = state.argument_provenance.get(arg_id)
+                        if isinstance(provenance, dict):
+                            provenance["move_type"] = "non_verbal"
+                            if staged_claim:
+                                provenance["staged_claim"] = staged_claim
+                        nonverbal_kept += 1
                     _record_assert_move(state, arg_id, quote, raw_text)
                     if declared_spans:
                         _mark_declared_indeterminate(state, arg_id, declared_spans)
@@ -2383,7 +2430,7 @@ def _write_fact_extraction_to_state(
             _parts = " ".join(f"{cls}={n}" for cls, n in sorted(refused.items()))
             state.add_task(
                 f"[extraction_refused] {sum(refused.values())} unit(s) not "
-                f"minted — non-propositional form (#3584): {_parts}"
+                f"minted — extraction validation: {_parts}"
             )
     # NOTE: Fallacy detection removed from fact_extraction (issue #179).
     # Fallacies are the sole responsibility of hierarchical_fallacy_detection,
