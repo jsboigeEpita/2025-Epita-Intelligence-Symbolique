@@ -1,0 +1,489 @@
+"""Selection contract for the unfinished paired probe (#3741)."""
+
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
+from scripts.panel import _common
+
+from scripts.panel.quote_tail_probe_3741 import (
+    BudgetedTransport,
+    CallBudget,
+    SelectionError,
+    build_plan,
+    compare_arms,
+    fingerprint_unit,
+    hydrate_population,
+    isolated_plan,
+    isolated_scripted_arm,
+    main,
+    measure_justification,
+    plan_from_states,
+    require_recorded_units,
+    resolve_selected_inputs,
+    select_units,
+    scripted_plan,
+    select_panel_inputs,
+    watched_spec,
+)
+
+
+def test_comparison_requires_paired_inputs_and_distinct_asks():
+    first = {"key": "unit1", "inputs_sha": "input", "prompt_sha": "a"}
+    second = {**first, "prompt_sha": "b"}
+    compare_arms([first], [second])
+    for left, right, reason in [
+        ([], [], "empty"),
+        ([first, first], [second, second], "duplicate"),
+        ([first], [{**second, "key": "unit2"}], "ordered units"),
+        ([first], [{**second, "inputs_sha": "other"}], "same inputs"),
+        ([first], [first], "same asks"),
+        ([{"key": "unit1"}], [{"key": "unit1"}], "malformed"),
+    ]:
+        with pytest.raises(SelectionError, match=reason):
+            compare_arms(left, right)
+
+
+def test_request_fingerprints_are_order_sensitive_and_hide_text():
+    inputs = {"unit": "private synthetic unit", "author": "speaker"}
+    requests = [{"role": "system", "content": "a"}, {"role": "user", "content": "b"}]
+    first = fingerprint_unit("doc_A/unit1", inputs, requests)
+    reversed_asks = fingerprint_unit("doc_A/unit1", inputs, list(reversed(requests)))
+    assert first["inputs_sha"] == reversed_asks["inputs_sha"]
+    assert first["prompt_sha"] != reversed_asks["prompt_sha"]
+    assert "private synthetic unit" not in repr(first)
+    with pytest.raises(SelectionError, match="empty"):
+        fingerprint_unit("doc_A/unit1", inputs, [])
+    with pytest.raises(SelectionError, match="not JSON"):
+        fingerprint_unit("doc_A/unit1", {"x": object()}, requests)
+
+
+async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
+    budget = CallBudget(2)
+    calls = []
+
+    async def transport():
+        calls.append(1)
+        await asyncio.sleep(0)
+        raise RuntimeError("failed attempt")
+
+    results = await asyncio.gather(
+        *(budget.invoke(transport) for _ in range(3)), return_exceptions=True
+    )
+    assert len(calls) == budget.attempted == 2
+    assert sum(isinstance(result, RuntimeError) for result in results) == 2
+    assert sum(isinstance(result, SelectionError) for result in results) == 1
+    with pytest.raises(SelectionError, match="positive integer"):
+        CallBudget(True)
+
+
+async def test_budgeted_transport_guards_both_methods_and_shared_total():
+    calls = []
+
+    class Service:
+        async def get_chat_message_content(self, value):
+            calls.append(value)
+            return value
+
+        async def get_chat_message_contents(self, value):
+            calls.append(value)
+            raise RuntimeError("failed attempt")
+
+    total = CallBudget(2)
+    first = BudgetedTransport(Service(), total, CallBudget(2))
+    second = BudgetedTransport(Service(), total, CallBudget(2))
+    assert await first.get_chat_message_content("one") == "one"
+    with pytest.raises(RuntimeError):
+        await second.get_chat_message_contents("two")
+    with pytest.raises(SelectionError, match="exhausted"):
+        await first.get_chat_message_contents("three")
+    assert calls == ["one", "two"]
+    assert total.attempted == 2
+
+    limited = BudgetedTransport(Service(), CallBudget(4), CallBudget(1))
+    await limited.get_chat_message_content("four")
+    with pytest.raises(SelectionError, match="exhausted"):
+        await limited.get_chat_message_contents("five")
+    assert calls == ["one", "two", "four"]
+
+
+def test_isolated_scripted_arm_runs_checkout_without_exposing_text(tmp_path):
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic private claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    result = isolated_scripted_arm(_common.REPO_ROOT, population)
+    assert len(result) == 1
+    assert result[0]["key"] == "unit1"
+    assert "synthetic private" not in repr(result)
+    with pytest.raises(SelectionError, match="no package"):
+        isolated_scripted_arm(tmp_path, population)
+    with pytest.raises(SelectionError, match="isolated scripted arm failed"):
+        isolated_scripted_arm(_common.REPO_ROOT, [{"object": object()}])
+
+
+def test_isolated_plan_rejects_identical_real_walks():
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    with pytest.raises(SelectionError, match="same asks"):
+        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, population, 3, 4, 24)
+
+
+def test_isolated_plan_rejects_identical_checkout(monkeypatch):
+    calls = []
+
+    def run(tree, population):
+        calls.append(tree)
+        return [{"key": "unit1", "inputs_sha": "same", "prompt_sha": "same"}]
+
+    monkeypatch.setattr(
+        "scripts.panel.quote_tail_probe_3741.isolated_scripted_arm", run
+    )
+    with pytest.raises(SelectionError, match="same asks"):
+        isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [{}], 3, 4, 24)
+    assert len(calls) == 2
+    calls.clear()
+    for draws, maximum in ((0, 24), (3, 23)):
+        with pytest.raises(SelectionError):
+            isolated_plan(_common.REPO_ROOT, _common.REPO_ROOT, [{}], draws, 4, maximum)
+    assert not calls
+
+
+async def test_scripted_plan_checks_actual_walk_and_refuses_identical_arms():
+    from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+        FallacyWorkflowPlugin,
+    )
+
+    population = [
+        {
+            "key": "unit1",
+            "text": "A synthetic claim.",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    with pytest.raises(SelectionError, match="same asks"):
+        await scripted_plan(
+            FallacyWorkflowPlugin, FallacyWorkflowPlugin, population, 3, 4, 24
+        )
+
+
+async def test_scripted_plan_handles_differences_and_failed_walk(monkeypatch):
+    from scripts.panel import replay_quote_tail_3741 as replay
+
+    async def walk(cls, *args, **kwargs):
+        return ([cls], "") if cls else (None, "failure")
+
+    monkeypatch.setattr(replay, "walk", walk)
+    population = [
+        {
+            "key": "unit1",
+            "text": "synthetic",
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    plan = await scripted_plan("a", "b", population, 3, 4, 24)
+    assert plan["request_bound"] == 24
+    assert "synthetic" not in repr(plan)
+    with pytest.raises(SelectionError, match="scripted walk failed"):
+        await scripted_plan("a", None, population, 3, 4, 24)
+
+
+def test_plan_reports_bounded_calls_and_refuses_identical_arms():
+    a = [{"key": "unit1", "inputs_sha": "input", "prompt_sha": "a"}]
+    b = [{**a[0], "prompt_sha": "b"}]
+    plan = build_plan(a, b, draws=3, max_calls_per_walk=4, max_calls=24)
+    assert plan["request_bound"] == 24
+    assert plan["units"] == 1
+    with pytest.raises(SelectionError, match="same asks"):
+        build_plan(a, a, 3, 4, 24)
+    with pytest.raises(SelectionError, match="exceeds"):
+        build_plan(a, b, 3, 4, 23)
+    for invalid in (0, -1, True, 1.5):
+        with pytest.raises(SelectionError, match="positive integers"):
+            build_plan(a, b, invalid, 4, 24)
+
+
+def test_plan_cli_reports_only_aggregate_and_hides_failure(monkeypatch, capsys):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    monkeypatch.setattr(_common, "resolve_panel", lambda *args: (["private-doc"], None))
+    monkeypatch.setattr(_common, "load_state", lambda *args: {"text": "private-text"})
+    monkeypatch.setattr(probe, "plan_from_states", lambda *args: {"request_bound": 24})
+    args = [
+        "plan",
+        "--states-dir",
+        ".",
+        "--panel-file",
+        "panel",
+        "--tree-a",
+        ".",
+        "--tree-b",
+        ".",
+        "--max-calls-per-walk",
+        "4",
+        "--max-calls",
+        "24",
+    ]
+    assert main(args) == 0
+    output = capsys.readouterr()
+    assert '"request_bound": 24' in output.out
+    assert "private" not in output.out + output.err
+
+    def fail(*args):
+        raise ValueError("private-doc private-text")
+
+    monkeypatch.setattr(probe, "plan_from_states", fail)
+    assert main(args) == 2
+    output = capsys.readouterr()
+    assert "refused" in output.err
+    assert "private" not in output.out + output.err
+
+
+def test_plan_from_states_connects_hydration_to_isolated_arms(monkeypatch):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    population = [{"key": "unit1", "text": "private"}]
+    states = {"doc_A": {}}
+    watched = {"doc_A": "fallacy_1"}
+    monkeypatch.setattr(
+        probe,
+        "hydrate_population",
+        lambda s, w: population if (s, w) == (states, watched) else None,
+    )
+    observed = []
+
+    def isolated(*args):
+        observed.append(args)
+        return {"request_bound": 24}
+
+    monkeypatch.setattr(probe, "isolated_plan", isolated)
+    result = plan_from_states(
+        states, watched, _common.REPO_ROOT, _common.REPO_ROOT, 3, 4, 24
+    )
+    assert result == {"request_bound": 24}
+    assert observed[0][2] is population
+    assert "private" not in repr(result)
+
+
+def test_hydrate_population_calls_document_wrappers(monkeypatch):
+    from argumentation_analysis.orchestration import invoke_callables as ic
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    monkeypatch.setattr(
+        probe,
+        "select_panel_inputs",
+        lambda states, watched: {"doc_A": {"u1": "private"}},
+    )
+    marker = object()
+    monkeypatch.setattr(probe.replay, "_hydrate", lambda state: marker)
+    calls = []
+
+    def statements(state, unit, text):
+        calls.append((state, unit, text))
+        return [{"text": "synthetic"}]
+
+    monkeypatch.setattr(ic, "_document_statements_for_unit", statements)
+    monkeypatch.setattr(
+        ic, "_document_frame_for_unit", lambda *args: {"frame": "synthetic"}
+    )
+    monkeypatch.setattr(ic, "_stated_author_for_unit", lambda *args: "speaker")
+    result = hydrate_population({"doc_A": {}}, {})
+    assert calls == [(marker, "u1", "private")]
+    assert result == [
+        {
+            "key": "doc_A/u1",
+            "text": "private",
+            "statements": [{"text": "synthetic"}],
+            "frame": {"frame": "synthetic"},
+            "author": "speaker",
+        }
+    ]
+
+
+def test_justification_measurement_matches_record_screen_without_text():
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    unit = f'claim [quote: "{passage}"]'
+    result = measure_justification(unit, passage.upper())
+    assert result == {"length": len(passage), "run": True, "whole": True}
+    assert passage not in str(result)
+    assert measure_justification(unit, "unrelated") == {
+        "length": 9,
+        "run": False,
+        "whole": False,
+    }
+    assert measure_justification("no quotation", "reply") == {
+        "length": 5,
+        "run": None,
+        "whole": None,
+    }
+    assert measure_justification('claim [quote: "short"]', "short")["whole"] is False
+    with pytest.raises(SelectionError, match="must be strings"):
+        measure_justification(unit, None)
+
+
+def test_watched_spec_accepts_opaque_labels():
+    assert watched_spec(None) == {}
+    assert watched_spec("doc_E:fallacy_13, doc_A:fallacy_2") == {
+        "doc_E": "fallacy_13",
+        "doc_A": "fallacy_2",
+    }
+
+
+@pytest.mark.parametrize(
+    "spec", ["", "doc_E", "doc_E:fallacy_1,doc_E:fallacy_2", "doc_E:other"]
+)
+def test_watched_spec_rejects_malformed_or_ambiguous_values(spec):
+    with pytest.raises(SelectionError):
+        watched_spec(spec)
+
+
+def test_selects_long_run_and_deduplicates_watched_unit():
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    state = {
+        "identified_arguments": {
+            "unit1": f'claim [quote: "{passage}"]',
+            "unit2": 'other [quote: "not a copied passage"]',
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["unit1", "unit2"]}},
+        "identified_fallacies": {
+            "finding1": {"target_argument_id": "unit1", "justification": passage},
+            "finding2": {"target_argument_id": "unit1", "justification": passage},
+            "watched": {"target_argument_id": "unit2", "justification": "other"},
+        },
+    }
+    assert select_units(state, "watched") == ["unit1", "unit2"]
+    state["analysis_coverage"]["fallacy_per_argument"]["unit_ids"] = ["unit1"]
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        select_units(state, "watched")
+
+
+def test_panel_selection_binds_watched_finding_to_its_document(monkeypatch):
+    states = {
+        "doc_A": {"identified_arguments": {}, "identified_fallacies": {}},
+        "doc_B": {
+            "identified_arguments": {"b": "synthetic input"},
+            "identified_fallacies": {"fallacy_2": {"target_argument_id": "b"}},
+            "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["b"]}},
+        },
+    }
+    monkeypatch.setattr(
+        _common,
+        "resolve_population",
+        lambda _: (
+            [SimpleNamespace(unit_id="b", text="synthetic input")],
+            _common.POPULATION_PRODUCTION,
+        ),
+    )
+    assert select_panel_inputs(states, {"doc_B": "fallacy_2"}) == {
+        "doc_A": {},
+        "doc_B": {"b": "synthetic input"},
+    }
+    with pytest.raises(SelectionError, match="finding is missing"):
+        select_panel_inputs(states, {"doc_A": "fallacy_2"})
+    with pytest.raises(SelectionError, match="document absent"):
+        select_panel_inputs(states, {"doc_C": "fallacy_2"})
+    with pytest.raises(SelectionError, match="empty comparison"):
+        select_panel_inputs({"doc_A": states["doc_A"]}, {})
+
+
+def test_short_overlap_is_not_selected():
+    state = {
+        "identified_arguments": {"unit": 'claim [quote: "a short passage"]'},
+        "identified_fallacies": {
+            "finding": {
+                "target_argument_id": "unit",
+                "justification": "a short passage",
+            }
+        },
+    }
+    assert select_units(state) == []
+
+
+def test_missing_watched_finding_or_unit_refuses():
+    state = {"identified_arguments": {}, "identified_fallacies": {}}
+    with pytest.raises(SelectionError, match="finding is missing"):
+        select_units(state, "watched")
+    state["identified_fallacies"]["watched"] = {"target_argument_id": "missing"}
+    with pytest.raises(SelectionError, match="unit is missing"):
+        select_units(state, "watched")
+
+
+def test_selected_units_must_belong_to_recorded_walk():
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a", "b"]}}}
+    require_recorded_units(state, ["b"])
+    with pytest.raises(SelectionError, match="not in the recorded walk"):
+        require_recorded_units(state, ["missing"])
+    with pytest.raises(SelectionError, match="selected units contain duplicates"):
+        require_recorded_units(state, ["a", "a"])
+
+
+@pytest.mark.parametrize("unit_ids", [None, "a", ["a", "a"], ["a", None]])
+def test_recorded_walk_must_be_well_formed(unit_ids):
+    state = {"analysis_coverage": {"fallacy_per_argument": {"unit_ids": unit_ids}}}
+    with pytest.raises(SelectionError, match="recorded walk"):
+        require_recorded_units(state, ["a"])
+
+
+def test_resolved_inputs_reproduce_a_real_recorded_selection():
+    from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
+
+    state = _recorded_state()
+    unit_id = state["identified_fallacies"]["fallacy_1"]["target_argument_id"]
+    population, kind = _common.resolve_population(state)
+    assert kind == _common.POPULATION_PRODUCTION
+    expected = next(unit.text.strip() for unit in population if unit.unit_id == unit_id)
+    assert resolve_selected_inputs(state) == {unit_id: expected}
+
+    state["analysis_coverage"]["fallacy_per_argument"]["N"] += 1
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+
+
+def test_resolved_inputs_refuse_drift_and_missing_or_ambiguous_units(monkeypatch):
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    state = {
+        "identified_arguments": {"a": f'claim [quote: "{passage}"]'},
+        "identified_fallacies": {
+            "f": {"target_argument_id": "a", "justification": passage}
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["a"]}},
+    }
+    unit = SimpleNamespace(unit_id="a", text="  reconstructed input  ")
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_PRODUCTION)
+    )
+    assert resolve_selected_inputs(state) == {"a": "reconstructed input"}
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([unit], _common.POPULATION_UNFAITHFUL)
+    )
+    with pytest.raises(SelectionError, match="cannot be reproduced"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common, "resolve_population", lambda _: ([], _common.POPULATION_PRODUCTION)
+    )
+    with pytest.raises(SelectionError, match="absent"):
+        resolve_selected_inputs(state)
+    monkeypatch.setattr(
+        _common,
+        "resolve_population",
+        lambda _: ([unit, unit], _common.POPULATION_PRODUCTION),
+    )
+    with pytest.raises(SelectionError, match="ambiguous"):
+        resolve_selected_inputs(state)
