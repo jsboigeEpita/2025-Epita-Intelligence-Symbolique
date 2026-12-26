@@ -122,6 +122,7 @@ from .conclusion_salience import ConclusionSalience, assess_conclusion_salience
 from .lens_convergence import (  # #4115 — a passage in the document's own words
     in_guillemets,
     reads_clean,
+    unit_passages,
     verbatim_anchor,
 )
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
@@ -2092,6 +2093,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
     # the phrase names the player whose case the strategist's players carry
     # when they locate the ground.
     multi_dependent_parts: List[str] = []
+    passages = unit_passages(state)
     for entry in entries:
         if not isinstance(entry, dict):
             continue
@@ -2100,7 +2102,7 @@ def _bipolar_finding(state: Any) -> Optional[StructuredArgFinding]:
         supports = entry.get("supports") or []
         if not isinstance(supports, (list, tuple)):
             supports = []
-        for point in detect_multi_dependent_supports(supports):
+        for point in detect_multi_dependent_supports(supports, passages):
             node_id = str(point.get("node", "")).strip()
             if not node_id:
                 continue
