@@ -310,10 +310,18 @@ def test_a_field_whose_every_thing_is_found_reads_as_none_named() -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("raw", ["", "off", " OFF ", "withdraw", "Withdraw"])
-def test_the_setting_reads_only_its_two_arms(raw: str) -> None:
-    expected = "off" if raw.strip().lower() == "off" else "withdraw"
-
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("", "withdraw"),
+        ("off", "off"),
+        (" OFF ", "off"),
+        ("withdraw", "withdraw"),
+        ("Withdraw", "withdraw"),
+        ("Named", "named"),
+    ],
+)
+def test_the_setting_reads_only_its_three_arms(raw: str, expected: str) -> None:
     assert bsc.parse_blind_spot_check_value(raw) == expected
 
 
@@ -339,8 +347,12 @@ def test_the_pipeline_resolver_reads_the_context_then_the_environment(
 
 @pytest.mark.parametrize(
     "context, recorded",
-    [({"blind_spot_check": "off"}, ""), ({}, "withdraw")],
-    ids=["off", "nothing named"],
+    [
+        ({"blind_spot_check": "off"}, ""),
+        ({}, "withdraw"),
+        ({"blind_spot_check": "named"}, "named"),
+    ],
+    ids=["off", "nothing named", "named"],
 )
 async def test_a_run_checks_unless_it_is_told_not_to(
     monkeypatch: pytest.MonkeyPatch, context: Dict[str, str], recorded: str
@@ -353,7 +365,7 @@ async def test_a_run_checks_unless_it_is_told_not_to(
     from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
     from argumentation_analysis.reporting.restitution import act3_conclusion_plugin
 
-    model = Model()
+    model = Namer({SCHOOLS: ("le maire", "the mayor")})
     sites: List[str] = []
     read: List[Any] = []
 
@@ -405,6 +417,125 @@ async def test_a_run_checks_unless_it_is_told_not_to(
     assert state.blind_spot_checks["status"][bsc.HISTORIAN] == "ok"
     assert state.blind_spot_checks["status"][bsc.STRATEGIST] == "no_field"
     assert read == [SCHOOLS]
+    named = [t.get("actor_named") for t in state.blind_spot_checks["things"]]
+    assert named == ([None, True] if recorded == "named" else [None, None])
+
+
+# ---------------------------------------------------------------------------
+# The named arm: does the document name the actor of a thing kept on the list?
+# ---------------------------------------------------------------------------
+
+
+class Namer(Model):
+    """The scripted model, which also answers the naming question."""
+
+    def __init__(self, actors: Dict[str, Any], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.actors = actors
+
+    async def __call__(self, prompt: str) -> str:
+        if bsc.NAMED_PROMPT not in prompt:
+            return await super().__call__(prompt)
+        self.prompts.append(prompt)
+        entries = []
+        for line in prompt.split("THE THINGS\n", 1)[1].splitlines():
+            number, thing = line.split(". ", 1)
+            if thing in self.actors:
+                actor, words = self.actors[thing]
+                entries.append({"n": int(number), "actor": actor, "words": words})
+        return json.dumps({"things": entries})
+
+
+async def _named(model: Any, **kwargs: Any) -> Dict[str, Any]:
+    return await bsc.check_blind_spots(
+        kwargs.get("document", DOCUMENT),
+        {bsc.STRATEGIST: FIELD},
+        model,
+        name_actors=True,
+    )
+
+
+async def test_a_thing_kept_says_that_the_document_names_its_actor() -> None:
+    model = Namer({SCHOOLS: ("le maire", "the mayor")})
+
+    record = await _named(model)
+
+    spoken, kept = record["things"]
+    assert record["naming"] == "ok"
+    assert kept["actor"] == "le maire" and kept["actor_named"] is True
+    assert kept["actor_words"] == "the mayor"
+    assert DOCUMENT[kept["actor_offset"] :].startswith("the mayor")
+    assert "actor" not in spoken, "a thing withdrawn is not listed: not asked"
+    asked = model.kind(bsc.NAMED_PROMPT)
+    assert len(asked) == 1 and DOCUMENT in asked[0]
+    assert FERRYMEN not in asked[0]
+    assert asked[0].index(DOCUMENT) < asked[0].index(bsc.NAMED_PROMPT)
+
+
+@pytest.mark.parametrize(
+    "actor, words, expected",
+    [
+        ("les enseignants", "", {"actor": "les enseignants", "actor_named": False}),
+        ("", "", {"actor": ""}),
+        # words the document does not hold settle nothing
+        ("le préfet", "the prefect", {"actor": "le préfet"}),
+        # "men" stands inside "ferrymen": a name is read as whole words only
+        ("les hommes", "men", {"actor": "les hommes"}),
+    ],
+)
+async def test_what_the_record_says_of_an_actor(
+    actor: str, words: str, expected: Dict[str, Any]
+) -> None:
+    record = await _named(Namer({SCHOOLS: (actor, words)}))
+
+    kept = record["things"][1]
+    assert {k: v for k, v in kept.items() if k.startswith("actor")} == expected
+
+
+async def test_a_name_inside_a_word_is_passed_over_for_the_whole_word() -> None:
+    document = DOCUMENT + " Two men waited."
+
+    record = await _named(Namer({SCHOOLS: ("les hommes", "men")}), document=document)
+
+    kept = record["things"][1]
+    assert kept["actor_offset"] == document.index("Two men") + 4
+
+
+async def test_a_naming_call_that_fails_leaves_the_check_as_it_was() -> None:
+    model = Model()
+
+    async def broken(prompt: str) -> str:
+        return "not json" if bsc.NAMED_PROMPT in prompt else await model(prompt)
+
+    record = await _named(broken)
+
+    assert record["naming"] == "parse_error"
+    assert _verdicts(record) == {FERRYMEN: bsc.SPOKEN, SCHOOLS: bsc.LEFT_OUT}
+    assert all("actor" not in thing for thing in record["things"])
+
+
+async def test_without_the_arm_nothing_more_is_asked_or_written() -> None:
+    model = Namer({SCHOOLS: ("le maire", "the mayor")})
+
+    record = await _check(model)
+
+    assert model.kind(bsc.NAMED_PROMPT) == []
+    assert set(record) == {"status", "things"}
+
+
+def test_act_iii_reads_the_same_prompt_with_the_actors_on_the_record() -> None:
+    record = _record(bsc.SPOKEN, bsc.LEFT_OUT)
+    control = _prompt(blind_spot_checks=record)
+    record["things"][1].update(actor="le maire", actor_named=True, actor_words="x")
+    record["naming"] = "ok"
+
+    assert _prompt(blind_spot_checks=record) == control
+
+
+def test_each_arm_announces_its_calls() -> None:
+    assert bsc.blind_spot_check_calls("off") == 0
+    assert bsc.blind_spot_check_calls("withdraw") == bsc.MAX_CALLS
+    assert bsc.blind_spot_check_calls("named") == bsc.MAX_CALLS + bsc.CHECK_ATTEMPTS
 
 
 # ---------------------------------------------------------------------------

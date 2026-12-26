@@ -588,7 +588,7 @@ def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
         if named is None
         else opening.parse_opening_check_value(named)
     )
-    return (blind.MAX_CALLS if blind_arm == blind.BLIND_SPOT_CHECK_WITHDRAW else 0) + (
+    return blind.blind_spot_check_calls(blind_arm) + (
         opening.MAX_CALLS if opening_arm == opening.OPENING_CHECK_WITHDRAW else 0
     )
 
