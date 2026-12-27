@@ -293,9 +293,5 @@ class TestWriterAndRender:
             for line in briefing.splitlines()
             if "propositional_analysis_results" in line
         ]
-        assert pl_lines, "the PL digest must reach the briefing"
-        assert any(
-            "Nos phrases traduites ne tiennent pas ensemble." in line
-            for line in pl_lines
-        ), pl_lines
-        assert all("cause=" not in line for line in pl_lines), pl_lines
+        assert pl_lines == []  # #4207 follow-up: no contradictory artifact to cite.
+        assert state.propositional_analysis_results[0]["satisfiable"] is False

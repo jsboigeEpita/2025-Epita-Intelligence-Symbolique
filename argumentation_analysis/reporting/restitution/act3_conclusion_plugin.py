@@ -774,6 +774,7 @@ class Act3Evidence:
     quality_axis_available: bool = False
     quality_strengths: List[QualityStrength] = field(default_factory=list)
     weak_points: List[StructuringWeakPoint] = field(default_factory=list)
+    fallacy_confidence_armed: str = ""
     counter_strategies: List[CounterStrategy] = field(default_factory=list)
     verdict: Optional[VerdictBand] = None
     gates: Dict[str, bool] = field(default_factory=dict)
@@ -1083,9 +1084,13 @@ def _collect_weak_points(
     #4207 — a PL or FOL set our translation found contradictory is no weak
     point of the discourse: it leaves the acts and is told in the method note.
     """
+    from .fallacy_confidence import arm_of, is_low
+
     points: List[StructuringWeakPoint] = []
     for _fid, fdata in fallacies.items():
         if not isinstance(fdata, dict):
+            continue
+        if arm_of(state) == "floor" and is_low(fdata):
             continue
         # #3180 — a reported move is another party's, not this discourse's
         # weak point: it cannot be targeted as the speaker's failure.
@@ -1585,6 +1590,11 @@ def _collect_absent_dimensions(state: Any) -> List[AbsentDimension]:
             if not isinstance(info, dict) or not info.get("degraded"):
                 continue
             cap = str(capability)
+            if cap == "belief_revision" and any(
+                isinstance(entry, dict) and _fallacy_pair_retraction(entry)
+                for entry in getattr(state, "belief_revision_results", []) or []
+            ):
+                continue
             out.append(
                 AbsentDimension(
                     capability=cap,
@@ -2966,12 +2976,10 @@ def _product_of_disjoint_pairs(options: List[Any], card: int) -> int:
     finding. The 5 pairs are the five fallacy targets; the 32 is 2⁵. Nothing
     about the discourse is learned from that number.
 
-    A single pair is **not** collapsed: with one clash the two retractions ARE
-    the clash (insight B-2 of #1646 — drop the belief or drop its negation),
-    and there is no combinatorial product to mistake for structure. The
-    defect this guards is the product of SEVERAL independent conflicts.
+    #4224: one pair is also an echo of the fallacy detector, not a second
+    witness. The caller additionally checks completeness or the capped count.
     """
-    if not isinstance(options, list) or len(options) < 2 or card < 2:
+    if not isinstance(options, list) or len(options) < 1 or card < 1:
         return 0
     pairs: set[str] = set()
     for option in options:
@@ -2984,6 +2992,32 @@ def _product_of_disjoint_pairs(options: List[Any], card: int) -> int:
             return 0
         pairs.update(beliefs)
     return len(pairs) if len(pairs) == card else 0
+
+
+def _fallacy_pair_retraction(entry: Dict[str, Any]) -> bool:
+    """Recognise a complete, or explicitly capped, product of negation pairs."""
+    mr = entry.get("minimal_retraction")
+    if not isinstance(mr, dict):
+        return False
+    card = mr.get("cardinality")
+    options = mr.get("options")
+    if card == 0 and options == [[]]:
+        return mr.get("options_total", 1) == 1 and mr.get("touched_count") == 0
+    if (
+        not isinstance(card, int)
+        or card < 1
+        or not _product_of_disjoint_pairs(options, card)
+    ):
+        return False
+    choices = {tuple(sorted(str(x).strip() for x in option)) for option in options}
+    if len(choices) != len(options):
+        return False
+    total = mr.get("options_total", len(options))
+    if total != 2**card:
+        return False
+    if len(options) == total:
+        return True
+    return len(options) < total and mr.get("touched_count") == 2 * card
 
 
 def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
@@ -3005,6 +3039,10 @@ def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
     Returns None when the base is consistent (cardinality 0, honest absence), or
     the insight degraded (cardinality -1 / missing — fail-loud #1019: never
     fabricate a retraction the computation did not produce).
+
+    Also None when every option is one side of each belief / negation pair
+    (#4224): the negations are the fallacy detector's own findings, so the
+    retraction recounts them and corroborates nothing.
     """
     entries = getattr(state, "belief_revision_results", None) or []
     if not isinstance(entries, list):
@@ -3017,7 +3055,7 @@ def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
     best_labels: Dict[str, str] = {}
     best_original: Any = None
     for entry in entries:
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or _fallacy_pair_retraction(entry):
             continue
         mr = entry.get("minimal_retraction")
         if not isinstance(mr, dict):
@@ -3812,6 +3850,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
                 continue
             anchor_excerpts[cite_id] = truncate_at_boundary(text, CITED_UNIT_TEXT_CAP)
 
+    from .fallacy_confidence import arm_of
+
     return Act3Evidence(
         args_total=args_total,
         fallacies_total=fallacies_total,
@@ -3821,6 +3861,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         quality_axis_available=quality_axis_available,
         quality_strengths=quality_strengths,
         weak_points=weak_points,
+        fallacy_confidence_armed=arm_of(state),
         counter_strategies=counter_strategies,
         verdict=verdict,
         gates=gates,
@@ -4113,6 +4154,21 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 evidence.weak_points, key=lambda wp: 0 if _on_claim(wp) else 1
             )
             _weak_cap = max(_weak_cap, sum(1 for wp in _weak_points if _on_claim(wp)))
+        if evidence.fallacy_confidence_armed == "order":
+            from .fallacy_confidence import order_known
+
+            _weak_points = order_known(
+                _weak_points,
+                lambda wp: wp.confidence if wp.source == "fallacy" else None,
+            )
+            if carrying is not None:
+                _weak_cap = max(
+                    _weak_cap,
+                    max(
+                        (i + 1 for i, wp in enumerate(_weak_points) if _on_claim(wp)),
+                        default=0,
+                    ),
+                )
         for wp in _weak_points[:_weak_cap]:
             # #3231 — only a fallacy point carries a detector's confidence
             # (a Dung verdict is a computation, not a measurement — it has no

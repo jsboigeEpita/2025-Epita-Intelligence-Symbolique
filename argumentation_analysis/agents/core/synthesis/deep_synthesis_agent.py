@@ -873,12 +873,22 @@ class DeepSynthesisAgent(BaseAgent):
         return ""
 
     @staticmethod
-    def _build_formal_findings(state: Any) -> List[FormalFinding]:
-        def _translation_verdict(verdict: str) -> str:
-            if verdict in ("UNSAT", "inconsistent"):
-                return "Nos phrases traduites ne tiennent pas ensemble."
-            return verdict
+    def _contradictory_translation(kind: str, result: Dict[str, Any]) -> bool:
+        """#4207: our translated sentences contradict each other — a fact about
+        the translation, never a finding about the text.
 
+        Read from the verdict labels, so a modal query the prover *rejected*
+        (``modal_query_acceptance``) and a pre-#3121 entry that does not say
+        what was decided are not mistaken for a contradictory set.
+        """
+        if kind == "PL":
+            return DeepSynthesisAgent._verdict_label_pl(result) == "UNSAT"
+        if kind == "FOL":
+            return DeepSynthesisAgent._verdict_label_fol(result) == "inconsistent"
+        return DeepSynthesisAgent._verdict_label_modal(result) == "inconsistent"
+
+    @staticmethod
+    def _build_formal_findings(state: Any) -> List[FormalFinding]:
         findings = []
         # PL results — #1636: only the keys that the real PL writer actually
         # stores (``formulas``, ``satisfiable``, ``model``, ``axiom_count``,
@@ -889,14 +899,15 @@ class DeepSynthesisAgent(BaseAgent):
         # ``formulas`` is the actual asserted formula text — the legitimate
         # content of "axioms" here. ``satisfiable`` is the tri-state verdict.
         for r in getattr(state, "propositional_analysis_results", []):
+            if DeepSynthesisAgent._contradictory_translation("PL", r):
+                continue
             verdict = DeepSynthesisAgent._verdict_label_pl(r)
-            _result = _translation_verdict(verdict)
             findings.append(
                 FormalFinding(
                     logic_type="PL",
                     axioms=list(r.get("formulas", []) or []),
                     queries=[],
-                    results=[_result] if _result else [],
+                    results=[verdict] if verdict else [],
                     inconsistency_measures={},
                     linked_args=[],
                 )
@@ -906,14 +917,15 @@ class DeepSynthesisAgent(BaseAgent):
         # ``message``. We map ``formulas`` → axioms and ``consistent`` → a
         # tri-state verdict label preserving None vs True vs False.
         for r in getattr(state, "fol_analysis_results", []):
+            if DeepSynthesisAgent._contradictory_translation("FOL", r):
+                continue
             verdict = DeepSynthesisAgent._verdict_label_fol(r)
-            _result = _translation_verdict(verdict)
             findings.append(
                 FormalFinding(
                     logic_type="FOL",
                     axioms=list(r.get("formulas", []) or []),
                     queries=[],
-                    results=[_result] if _result else [],
+                    results=[verdict] if verdict else [],
                     inconsistency_measures={},
                     linked_args=[],
                 )
@@ -922,6 +934,8 @@ class DeepSynthesisAgent(BaseAgent):
         # ``valid`` (None|True|False), ``modalities``, ``message``. Same
         # mapping discipline as PL/FOL.
         for r in getattr(state, "modal_analysis_results", []):
+            if DeepSynthesisAgent._contradictory_translation("Modal", r):
+                continue
             verdict = DeepSynthesisAgent._verdict_label_modal(r)
             # #3121: the finding also carries what the operator census said —
             # "no modal operator detected" keeps a consistency verdict over
@@ -1074,10 +1088,16 @@ class DeepSynthesisAgent(BaseAgent):
         # ``minimal_retraction``, cardinality 5 of 45 — says the contradiction
         # stayed confined. The unrun entry contributes no retraction; its
         # measurement reaches the writer through the evidence line.
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            _fallacy_pair_retraction,
+        )
+
         br_results = getattr(state, "belief_revision_results", []) or []
         for br in br_results:
-            if not isinstance(br, dict) or not DeepSynthesisAgent._belief_revision_ran(
-                br
+            if (
+                not isinstance(br, dict)
+                or _fallacy_pair_retraction(br)
+                or not DeepSynthesisAgent._belief_revision_ran(br)
             ):
                 continue
             original = set(br.get("original", []))
@@ -1392,7 +1412,12 @@ class DeepSynthesisAgent(BaseAgent):
                 )
             sections.append("")
         else:
-            sections.append("_No belief retractions in this analysis._\n")
+            # #4224: an echo of the fallacy detector is filtered upstream, so the
+            # sentence must stay true when a retraction WAS computed.
+            sections.append(
+                "_No belief retraction beyond the units the fallacy detection "
+                "already flagged._\n"
+            )
 
         # S7 — Counter-arguments
         sections.append("## 7. Counter-Arguments\n")
@@ -2153,7 +2178,16 @@ class DeepSynthesisAgent(BaseAgent):
                     ),
                 )
 
+        from argumentation_analysis.reporting.restitution.fallacy_confidence import (
+            arm_of,
+            is_low,
+        )
+        from argumentation_analysis.core.fallacy_attribution import confidence_of
+
         fallacies = getattr(state, "identified_fallacies", {}) or {}
+        _confidence_arm = arm_of(state)
+        if _confidence_arm == "floor":
+            fallacies = {k: v for k, v in fallacies.items() if not is_low(v)}
         # #3394 ask 4 — the read scope travels with the fallacy evidence.
         # The detections sit on a handful of the document's units; the cycle-0
         # synthesis read ten lines and told the reader the text « regularly »
@@ -2209,6 +2243,43 @@ class DeepSynthesisAgent(BaseAgent):
             _syn_fall_selection = select_for_budget(
                 _f_units, max_items_per_field, text_length=state_text_length(state)
             )
+            if _confidence_arm == "order":
+                # Keep the unmeasured entries selected by the control in their
+                # slots; spend the other seats on firm entries before low ones.
+                _baseline = list(_syn_fall_selection.selected)
+                _unknown = {
+                    u.unit_id
+                    for u in _baseline
+                    if confidence_of(fallacies[u.unit_id]) is None
+                }
+                _seats = max_items_per_field - len(_unknown)
+                _firm = [
+                    u
+                    for u in _f_units
+                    if confidence_of(fallacies[u.unit_id]) is not None
+                    and not is_low(fallacies[u.unit_id])
+                ]
+                _low = [u for u in _f_units if is_low(fallacies[u.unit_id])]
+                _chosen_firm = select_for_budget(
+                    _firm, _seats, text_length=state_text_length(state)
+                ).selected
+                _chosen_low = select_for_budget(
+                    _low,
+                    max(0, _seats - len(_chosen_firm)),
+                    text_length=state_text_length(state),
+                ).selected
+                _known = iter(list(_chosen_firm) + list(_chosen_low))
+                _ordered = [
+                    u if u.unit_id in _unknown else next(_known) for u in _baseline
+                ]
+                from dataclasses import replace
+
+                _coverage = select_for_budget(
+                    _ordered, len(_ordered), text_length=state_text_length(state)
+                )
+                _syn_fall_selection = replace(
+                    _coverage, selected=tuple(_ordered), n_total=len(_f_units)
+                )
             for u in _syn_fall_selection.selected:
                 # Contract: identified_fallacies is keyed by str ids
                 # (add_fallacy's "fallacy_N"), and unit_id was built as
@@ -2257,6 +2328,16 @@ class DeepSynthesisAgent(BaseAgent):
                 )
                 if _definition_note:
                     _defined_labels.add(ftype)
+                if _confidence_arm == "order" and is_low(fdata):
+                    _definition_note = " — ".join(
+                        filter(
+                            None,
+                            (
+                                _definition_note,
+                                "lecture provisoire : confiance du détecteur inférieure à 0,7",
+                            ),
+                        )
+                    )
                 _add(
                     "identified_fallacies",
                     u.unit_id,
@@ -2381,9 +2462,9 @@ class DeepSynthesisAgent(BaseAgent):
             # entry exists but the solver returned no decision — distinguish
             # that from a decided verdict.
             verdict = DeepSynthesisAgent._verdict_label_pl(r)
+            if DeepSynthesisAgent._contradictory_translation("PL", r):
+                continue
             formulas = r.get("formulas") or []
-            if verdict == "UNSAT":
-                verdict = "Nos phrases traduites ne tiennent pas ensemble."
             _add(
                 "propositional_analysis_results",
                 i,
@@ -2394,9 +2475,9 @@ class DeepSynthesisAgent(BaseAgent):
             (getattr(state, "fol_analysis_results", []) or [])[:max_items_per_field]
         ):
             verdict = DeepSynthesisAgent._verdict_label_fol(r)
+            if DeepSynthesisAgent._contradictory_translation("FOL", r):
+                continue
             formulas = r.get("formulas") or []
-            if verdict == "inconsistent":
-                verdict = "Nos phrases traduites ne tiennent pas ensemble."
             _add(
                 "fol_analysis_results",
                 i,
@@ -2406,6 +2487,8 @@ class DeepSynthesisAgent(BaseAgent):
         for i, r in enumerate(
             (getattr(state, "modal_analysis_results", []) or [])[:max_items_per_field]
         ):
+            if DeepSynthesisAgent._contradictory_translation("Modal", r):
+                continue
             verdict = DeepSynthesisAgent._verdict_label_modal(r)
             formulas = r.get("formulas") or []
             # #3121: the LLM reads the property the producer decided (the
@@ -2594,10 +2677,14 @@ class DeepSynthesisAgent(BaseAgent):
                 f"reason={entry.get('reason', '?')}",
             )
 
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            _fallacy_pair_retraction,
+        )
+
         for i, br in enumerate(
             (getattr(state, "belief_revision_results", []) or [])[:max_items_per_field]
         ):
-            if not isinstance(br, dict):
+            if not isinstance(br, dict) or _fallacy_pair_retraction(br):
                 continue
             _add(
                 "belief_revision_results",

@@ -268,17 +268,13 @@ class TestSectionNineStatesTheTranslationLimit:
         state = _state_with_cause("between_sources", logic="fol")
         findings = DeepSynthesisAgent._build_formal_findings(state)
         fol = [f for f in findings if f.logic_type == "FOL"]
-        assert len(fol) == 1
-        assert fol[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
-        assert "unités sources" not in fol[0].results[0]
+        assert fol == []  # #4207: the translation is not a finding about the text.
 
     def test_a_pl_finding_states_the_translation_limit(self):
         state = _state_with_cause("between_sources", logic="pl")
         findings = DeepSynthesisAgent._build_formal_findings(state)
         pl = [f for f in findings if f.logic_type == "PL"]
-        assert len(pl) == 1
-        assert pl[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
-        assert "unités sources" not in pl[0].results[0]
+        assert pl == []  # #4207: the translation is not a finding about the text.
 
     def test_a_finding_without_a_cause_is_unchanged(self):
         state = UnifiedAnalysisState("texte")
