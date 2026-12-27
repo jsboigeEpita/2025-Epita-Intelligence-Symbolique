@@ -90,7 +90,7 @@ Aucun `name=` de décorateur ne renomme ces `def` : **0 écart** entre nom de `d
 **Aval** — quatre familles, par volume :
 
 1. **`agents/factory.py`** — 17 entrées de `_PLUGIN_REGISTRY` vers ce paquet, montées par spécialité.
-2. **`orchestration/invoke_callables.py`** — les invokers : `governance_plugin` (`:1928`), `fallacy_workflow_plugin` (`:2853`, `:5309`, `:5751`), `narrative_synthesis_plugin` (`:9031`), `text_to_kb_plugin` (`:9484`), `kb_to_tweety_plugin` (`:9564`), `tweety_result_interpretation_plugin` (`:9719`).
+2. **`orchestration/invoke_callables.py`** — notamment `_invoke_governance`, `_invoke_camembert_fallacy`, `_invoke_hierarchical_fallacy`, `_invoke_narrative_synthesis`, `_invoke_text_to_kb`, `_invoke_kb_to_tweety` et `_invoke_tweety_interpretation`. Une présence dans un invoker ne prouve pas, seule, son exécution dans chaque workflow.
 3. **La restitution** — `narrative_synthesis_plugin`, par ses **fonctions de module** : `reporting/restitution/conclusion_salience.py:168`, `global_projection.py:74`, `specialist_roles.py:275` et `:336`, `core/shared_state.py:1546`, `agents/core/synthesis/deep_synthesis_agent.py:650`, `:699`, `:1460`.
 4. **Le harnais** — `evaluation/plugin_benchmark.py`.
 
@@ -106,9 +106,9 @@ Le verdict n'est **pas homogène** : l'**enregistrement** est vivant, la **deman
 
 | Capacité | Demandeur |
 |---|---|
-| `nl_extraction` | phases `orchestration/workflows.py:211`, `:996` |
-| `kb_to_tweety` | phases `orchestration/workflows.py:217`, `:1003` |
-| `formal_result_interpretation` | phases `orchestration/workflows.py:1011`, `:1195` |
+| `nl_extraction` | phase `text_to_kb` de `build_spectacular_workflow` dans `orchestration/workflows.py` |
+| `kb_to_tweety` | phase `kb_to_tweety` de `build_spectacular_workflow` dans `orchestration/workflows.py` |
+| `formal_result_interpretation` | phase `tweety_interpretation` de `build_spectacular_workflow` dans `orchestration/workflows.py` |
 | `argument_extraction` | table `LEGACY_TO_REGISTRY_CAPABILITY` (`orchestration/hierarchical/delegation_orchestrator.py`) |
 
 Les anciennes déclarations sans demandeur `tweety_logic`, `propositional_reasoning`, `first_order_reasoning` et `modal_reasoning` ont été retirées du registre par #1604 ; les plugins eux-mêmes restent montés par la fabrique. Le garde `tests/unit/argumentation_analysis/orchestration/test_one_capability_surface_1842.py` vérifie les surfaces déclarées et leur demande.
@@ -176,7 +176,7 @@ pytest tests/unit/argumentation_analysis/plugins/ -o addopts= -v
 
 Relevées pour la plupart **non corrigées** (lot documentaire initial). Cinq d'entre elles — **1, 2, 4, 5 et 6** — ont été **corrigées par #2145** (le 2 en deux grains) ; elles restent listées ici, avec leur statut, parce qu'un item retiré en silence serait indistinguable d'un item jamais relevé.
 
-**Suivi** : les items **1, 2, 4, 5, 6** sont **corrigés** par **#2145** (le 2 en deux grains : fabrique puis analyseur). L'item **7** (homonymie de vocabulaire) est consigné comme dette **#1604** avec l'item **3** (capacités déclarées sans phase demandeuse) — le garde `test_one_capability_surface_1842.py:24-25` s'en exclut explicitement par design.
+**Suivi** : les items **1, 2, 4, 5, 6** sont **corrigés** par **#2145** (le 2 en deux grains : fabrique puis analyseur). Les items **3 et 7** décrivent un relevé antérieur au triage **#1604** : les déclarations sans demandeur citées ci-dessous ont depuis été retirées.
 
 1. ~~**4 collisions de noms enregistrés**, toutes entre deux plugins que la **même** spécialité `formal_logic` monte côte à côte … et aucun test ne les couvre.~~ → **CORRIGÉ (#2145)**. La mesure en a trouvé **cinq**, non quatre : la cinquième paire (`check_fol_consistency`, `tweety_logic` + `logic_agents`) se produit sur la spécialité **`watson`**, que le recensement d'origine ne nommait pas. La fabrique **détecte et rapporte** désormais la surface (`_report_function_collisions`, `agents/factory.py`, `WARNING` sur les deux voies de montage), et `test_plugin_mount_health_2145.py` la pin dans `EXPECTED_COLLISIONS` avec un contrôle positif. Les **implémentations** restent en collision : c'est de la dette *nommée*, arbitrée plus tard — les deux côtés de chaque paire étant épinglés par des tests, aucun ne peut être supprimé sans décision.
 2. ~~**`toulmin_plugin.py` : surface déclarée sans corps.** Enregistré … assigné à `informal_fallacy` et `extract` … monté … **Zéro test** sur ce module : le mécanisme peut mourir sans qu'aucun rouge n'apparaisse.~~ → **CORRIGÉ (#2145)**, sur deux points distincts. (a) Le **montage** est retiré de `informal_fallacy` et `extract` : monter un outil dont le corps ne peut que lever offre une promesse intenable. Registre (`agents/factory.py:160-173`), test d'épinglage du `raise` et cas de benchmark restent — une promesse a été retirée, pas un fichier. Le couplage montage↔corps est tenu par `test_toulmin_mount_follows_its_body_2145`, qui rougit le jour où le corps est implémenté. (b) La prémisse « **zéro test** » était **fausse** : `tests/unit/argumentation_analysis/plugins/test_tweety_plugins.py:289-296` **exécute** `analyze_argument` sous `pytest.raises(NotImplementedError)`. **Résidu corrigé (grain finition #2145)** : `agents/tools/analysis/new/semantic_argument_analyzer.py` ne monte plus le plugin sur son kernel propre et son prompt demande l'analyse Toulmin **directement** au modèle finetuné (plus aucun ordre d'appeler l'outil mort). Garde exécutée : `test_analyzer_does_not_promise_a_raising_tool_2145` (né-rouge exécuté sur l'arbre pré-fixe).
