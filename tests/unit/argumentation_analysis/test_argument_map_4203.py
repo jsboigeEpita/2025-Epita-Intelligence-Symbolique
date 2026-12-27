@@ -396,3 +396,126 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     assert len(calls) == 2 and path.is_file()
     assert set(result["argument_map_reports"]) == {"long", "short"}
     assert "Both plants need care." in result["argument_map_reports"]["long"].markdown
+
+
+def test_budget_role_order_and_interleaved_finding(monkeypatch):
+    from argumentation_analysis.reporting.restitution.argument_map import (
+        ArgumentMap,
+        Movement,
+        render_map,
+    )
+    from argumentation_analysis.reporting.restitution import map_findings
+
+    roles = [
+        "concession",
+        "reponse_adversaire",
+        "accusation",
+        "exhortation",
+        "pilier",
+        "these_centrale",
+    ]
+    movements = tuple(
+        Movement(i * 10, (i + 1) * 10, "quote", f"action{i}", "", (), role)
+        for i, role in enumerate(roles)
+    )
+    mapping = ArgumentMap("Thesis", movements, 60)
+    groups = [
+        {k: [] for k in ("units", "fallacies", "counters", "quality", "review")}
+        for _ in roles
+    ]
+    placement = {"groups": groups, "examined": None, "unplaced": {}}
+    details = [
+        {"fallacies": [], "review": [], "types": "", "objection": "", "quality": ""}
+        for _ in roles
+    ]
+    details[5]["fallacies"] = [(-0.9, "finding")]
+    monkeypatch.setattr(map_findings, "finding_candidates", lambda _: details)
+    outputs = [render_map(mapping, placement, n) for n in range(500, 3000)]
+    sequence = [
+        "action5",
+        "finding",
+        "action4",
+        "action3",
+        "action2",
+        "action1",
+        "action0",
+    ]
+    thresholds = [
+        next(n for n, text in enumerate(outputs, 500) if token in text)
+        for token in sequence
+    ]
+    assert thresholds == sorted(thresholds)
+
+
+def test_grouped_details_and_best_objection():
+    from argumentation_analysis.reporting.restitution.argument_map import (
+        ArgumentMap,
+        Movement,
+        render_map,
+    )
+
+    movement = Movement(
+        0, 10, "quote", "Action", "", ("reason-one", "reason-two"), "pilier"
+    )
+    mapping = ArgumentMap("Thesis", (movement,), 10)
+    group = {k: [] for k in ("units", "fallacies", "counters", "quality", "review")}
+    group["counters"] = [
+        {
+            "score": 0.1,
+            "counter_content": "weak objection",
+            "validation": {"is_valid_attack": True},
+        },
+        {
+            "score": 0.9,
+            "counter_content": "best objection",
+            "validation": {"is_valid_attack": True},
+        },
+    ]
+    group["quality"] = [
+        {"unit": "u1", "record": {"overall": 0.3}},
+        {"unit": "u2", "record": {"overall": 0.8}},
+    ]
+    placement = {"groups": [group], "examined": None, "unplaced": {}}
+    for budget in range(1, 900):
+        text = render_map(mapping, placement, budget)
+        assert ("reason-one" in text) == ("reason-two" in text)
+        assert ("u1 0.3" in text) == ("u2 0.8" in text)
+        assert "weak objection" not in text
+    full = render_map(mapping, placement)
+    assert all(
+        x in full
+        for x in ("best objection", "reason-one", "reason-two", "u1 0.3", "u2 0.8")
+    )
+
+
+def test_finding_details_keep_confidence_order_and_unanswered_reviews():
+    from argumentation_analysis.reporting.restitution.map_findings import (
+        finding_candidates,
+    )
+
+    group = {k: [] for k in ("units", "fallacies", "counters", "quality", "review")}
+    group["fallacies"] = [
+        {"record": {"confidence": 0.6, "type": "low", "justification": "low detail"}},
+        {"record": {"confidence": 0.9, "type": "high", "justification": "high detail"}},
+        {
+            "record": {
+                "confidence": 0.2,
+                "type": "provisional",
+                "justification": "not posed",
+            }
+        },
+    ]
+    group["review"] = [
+        {
+            "class": "gap",
+            "lens": "formal",
+            "reason": "check",
+            "routed": {"status": "failed"},
+        }
+    ]
+    result = finding_candidates({"groups": [group]})[0]
+    assert len(result["fallacies"]) == 2
+    assert "high detail" in result["fallacies"][0][1]
+    assert "low detail" in result["fallacies"][1][1]
+    assert "provisional" in result["types"]
+    assert "aucun constat rendu" in result["review"][0]

@@ -150,13 +150,13 @@ def place_findings(
     }
 
 
-def finding_candidates(placement: Mapping[str, Any]) -> list[tuple[int, str]]:
-    """Prioritised, verbatim recorded details; unmeasured detections stay counted."""
-    fallacies: list[tuple[float, int, str]] = []
-    others: list[tuple[int, str]] = []
-    for index, group in enumerate(placement["groups"]):
+def finding_candidates(placement: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Build per-movement details without changing exact-location safeguards."""
+    result: list[dict[str, Any]] = []
+    for group in placement["groups"]:
+        fallacies = []
         for wrapped in group["fallacies"]:
-            record = wrapped["record"]
+            record = wrapped.get("record") if isinstance(wrapped, dict) else None
             if not isinstance(record, dict):
                 continue
             confidence = confidence_of(record)
@@ -173,51 +173,82 @@ def finding_candidates(placement: Mapping[str, Any]) -> list[tuple[int, str]]:
             label = str(record.get("type") or "type non renseigné")
             family = str(record.get("family") or "famille non renseignée")
             detail = f"Détection enregistrée — {label} ({family} ; {note} ; auteur : {attribution}) : {justification}"
-            fallacies.append((-confidence, index, detail))
+            fallacies.append((-confidence, detail))
+        fallacies.sort(key=lambda item: item[0])
+        types = []
+        for wrapped in group["fallacies"]:
+            record = wrapped.get("record") if isinstance(wrapped, dict) else None
+            if isinstance(record, dict):
+                types.append(
+                    f"{record.get('type') or 'type non renseigné'} ({detector_confidence_note(confidence_of(record))})"
+                )
+        valid = []
         for record in group["counters"]:
             if not isinstance(record, dict):
                 continue
-            validation = record.get("validation")
-            content = record.get("counter_content")
+            validation, content = record.get("validation"), record.get(
+                "counter_content"
+            )
             if (
                 isinstance(validation, dict)
                 and validation.get("is_valid_attack") is True
                 and isinstance(content, str)
                 and content.strip()
             ):
-                others.append(
-                    (
-                        index,
-                        f"Objection de l'analyse, déclarée recevable par son évaluateur : {content}",
-                    )
+                score = record.get("score")
+                rank = (
+                    float(score)
+                    if isinstance(score, (int, float)) and not isinstance(score, bool)
+                    else 0.0
                 )
+                valid.append((rank, content))
+        reviews = []
         for item in group["review"]:
             if not isinstance(item, dict):
                 continue
-            routed = item.get("routed")
-            finding = routed.get("finding") if isinstance(routed, dict) else None
-            message = finding.get("message") if isinstance(finding, dict) else None
-            if (
-                isinstance(routed, dict)
-                and routed.get("status") == "answered"
-                and isinstance(message, str)
-                and message.strip()
-            ):
-                formula = finding.get("formula") if isinstance(finding, dict) else None
-                suffix = (
-                    f" — formule : `{formula}`"
-                    if isinstance(formula, str) and formula
-                    else ""
+            routed_value = item.get("routed")
+            routed = routed_value if isinstance(routed_value, dict) else {}
+            finding_value = routed.get("finding")
+            finding = finding_value if isinstance(finding_value, dict) else {}
+            message = (
+                finding.get("message") if routed.get("status") == "answered" else None
+            )
+            detail = (
+                str(message)
+                if message
+                else (
+                    "aucun constat rendu"
+                    if routed.get("status")
+                    else "lentille désignée"
                 )
-                others.append(
-                    (
-                        index,
-                        f"Réponse enregistrée de la revue de couverture : {message}{suffix}",
-                    )
-                )
+            )
+            if message and finding.get("formula"):
+                detail += f" — formule : `{finding['formula']}`"
+            reviews.append(
+                f"Revue de couverture ({item.get('class') or 'classe non renseignée'} ; {item.get('lens') or 'lentille non renseignée'}) : {item.get('reason') or ''} {detail}"
+            )
+        quality = []
         for item in group["quality"]:
             record = item.get("record") if isinstance(item, dict) else None
             score = record.get("overall") if isinstance(record, dict) else None
             if isinstance(score, (int, float)) and not isinstance(score, bool):
-                others.append((index, f"Note de qualité enregistrée : {score}."))
-    return [(index, text) for _, index, text in sorted(fallacies)] + others
+                quality.append(f"{item.get('unit')} {score}")
+        result.append(
+            {
+                "fallacies": fallacies,
+                "types": "Types enregistrés : " + "; ".join(types) if types else "",
+                "objection": (
+                    "Objection de l'analyse, déclarée recevable par son évaluateur : "
+                    + max(valid, key=lambda x: x[0])[1]
+                    if valid
+                    else ""
+                ),
+                "review": reviews,
+                "quality": (
+                    "Note de qualité enregistrée : " + "; ".join(quality)
+                    if quality
+                    else ""
+                ),
+            }
+        )
+    return result
