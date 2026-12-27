@@ -109,16 +109,6 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
             value = getattr(state, key, None)
         if value is not None:
             out[key] = value
-    from .fallacy_confidence import arm_of
-
-    replay_arm = (
-        state.get("fallacy_confidence_replay_arm")
-        if isinstance(state, dict)
-        else getattr(state, "fallacy_confidence_replay_arm", None)
-    )
-    arm = arm_of(state) if replay_arm is None else replay_arm
-    if arm:
-        out["fallacy_confidence_armed"] = arm
     # Carry only the derived count: the appendix's opt-in full-state dump must
     # not receive raw_text or source quotes merely to compute a passage count.
     from argumentation_analysis.core.passage_groups import passage_groups

@@ -1015,19 +1015,6 @@ def render_appendix(
         "<summary>Annexe — provenance dimensionnelle ( repliée par défaut)</summary>",
         "",
     ]
-    if state.get("fallacy_confidence_armed") == "floor":
-        from .fallacy_confidence import is_low
-
-        fallacies = state.get("identified_fallacies") or {}
-        count = (
-            sum(is_low(item) for item in fallacies.values())
-            if isinstance(fallacies, Mapping)
-            else 0
-        )
-        lines.append(
-            f"{count} détection(s) écartée(s) du dossier de synthèse, des points de l'Acte III et de la convergence : confiance du détecteur inférieure à 0,7."
-        )
-        lines.append("")
     if gate_block:
         lines.append(gate_block)
         lines.append("")

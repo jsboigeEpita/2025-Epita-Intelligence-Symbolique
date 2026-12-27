@@ -189,24 +189,6 @@ def _resolve_carrying_fallacies(context: Optional[Dict[str, Any]]) -> str:
     return carrying_fallacies_from_env()
 
 
-def _resolve_fallacy_confidence(context: Optional[Dict[str, Any]]) -> str:
-    from argumentation_analysis.reporting.restitution.fallacy_confidence import (
-        from_env,
-        parse_value,
-    )
-
-    if context and context.get("fallacy_confidence") is not None:
-        return parse_value(str(context["fallacy_confidence"]))
-    return from_env()
-
-
-def _record_fallacy_confidence(state: Any, arm: str) -> None:
-    """Start a new run without inheriting an earlier replay's render arm."""
-    if hasattr(state, "fallacy_confidence_replay_arm"):
-        delattr(state, "fallacy_confidence_replay_arm")
-    state.fallacy_confidence_armed = arm
-
-
 def _resolve_budget_priority(context: Optional[Dict[str, Any]]) -> str:
     """The budgeted sites' central-claims priority this run runs (#4081).
 
@@ -689,11 +671,6 @@ async def run_unified_analysis(
             logger.warning(
                 "Could not record the formal-priority arm on the state: %s", e
             )
-
-    # #4218 — resolve once before the DAG; consumers read the recorded arm.
-    fallacy_confidence = _resolve_fallacy_confidence(context)
-    if state is not None:
-        _record_fallacy_confidence(state, fallacy_confidence)
 
     # #4079 — the central-claim fallacy arm, resolved once, before the DAG.
     from argumentation_analysis.reporting.restitution.carrying_fallacies import (
