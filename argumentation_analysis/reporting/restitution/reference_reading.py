@@ -2,7 +2,7 @@
 
 from typing import Any, Callable, Mapping
 
-from .argument_map import _locate, _normalized
+from .map_locations import _locate, _normalized
 from .map_prompts import (
     DOCUMENT_PROMPT,
     WINDOW_PROMPT,

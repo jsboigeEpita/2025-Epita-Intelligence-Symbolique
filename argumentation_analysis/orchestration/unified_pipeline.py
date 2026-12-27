@@ -948,53 +948,34 @@ async def run_unified_analysis(
     # from the completed state. Lazy import keeps the renderer decoupled from
     # the pipeline (file-disjoint lane). Honest on any state — missing acts are
     # named by the renderer, never fabricated (#1019/#369).
+    map_reader = context.get("argument_map_reader") if context else None
+    if map_reader is not None and (
+        not render_restitution or state is None or not callable(map_reader)
+    ):
+        raise ValueError(
+            "argument map requires restitution, state and a callable reader"
+        )
     if render_restitution and state is not None:
         try:
             from argumentation_analysis.reporting.restitution.pipeline_adapter import (
                 render_spectacular_restitution,
             )
 
-            result["restitution_report"] = render_spectacular_restitution(state)
+            reading = None
+            if map_reader is not None:
+                from argumentation_analysis.reporting.restitution.reference_reading import (
+                    read_reference,
+                )
+
+                reading = read_reference(state.raw_text, map_reader)
+            result["restitution_report"] = render_spectacular_restitution(
+                state, reference_reading=reading
+            )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",
                 exc,
             )
             result["restitution_report"] = None
-
-    # Explicit experiment only: persist the one map with its frozen source state,
-    # then derive both forms from those same serialized bytes.
-    if context and context.get("argument_map_reader") is not None:
-        from pathlib import Path
-        from argumentation_analysis.reporting.restitution.pipeline_adapter import (
-            build_serialized_map_state,
-            render_serialized_map_forms,
-            save_serialized_map_state,
-            validate_map_state_path,
-        )
-
-        reader = context["argument_map_reader"]
-        output_path = context.get("argument_map_state_path")
-        frozen_report = context.get("argument_map_frozen_report")
-        if frozen_report is None:
-            rendered = result.get("restitution_report")
-            frozen_report = getattr(rendered, "markdown", None)
-        if (
-            not render_restitution
-            or state is None
-            or not callable(reader)
-            or not output_path
-            or not isinstance(frozen_report, str)
-        ):
-            raise ValueError(
-                "argument map requires restitution, state, reader, private output path and a frozen reference report"
-            )
-        validate_map_state_path(Path(output_path))
-        serialized = build_serialized_map_state(
-            state, reader, frozen_report=frozen_report
-        )
-        reports = render_serialized_map_forms(serialized, frozen_report=frozen_report)
-        save_serialized_map_state(serialized, Path(output_path))
-        result["argument_map_reports"] = reports
 
     return result

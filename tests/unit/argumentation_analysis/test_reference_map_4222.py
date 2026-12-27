@@ -9,7 +9,7 @@ from argumentation_analysis.reporting.restitution.argument_map import (
     Movement,
     map_record,
 )
-from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+from scripts.panel.map_replay_4222 import (
     render_frozen_reference_forms,
     render_serialized_map_forms,
 )
@@ -101,7 +101,7 @@ def test_frozen_measured_map_and_two_assembled_forms(monkeypatch):
     report = (
         "Rapport fictif\n\n### Acte I\n"
         + ("Un acte synthétique. " * 150)
-        + "\n### Comment se faire son avis\nConclusion.\n"
+        + "\n### Acte III\n### Comment se faire son avis\nConclusion.\n"
     )
     start = report.index("### Acte I")
     end = report.index("### Comment se faire son avis")
@@ -142,7 +142,7 @@ def test_frozen_measured_map_and_two_assembled_forms(monkeypatch):
         ),
     )
     from types import SimpleNamespace
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
 
     monkeypatch.setattr(
         adapter,
@@ -212,13 +212,13 @@ def test_reference_edge_cases_are_observable():
 def test_provenance_refuses_foreign_report_and_mutated_snapshot(monkeypatch):
     from types import SimpleNamespace
     import pytest
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
 
     def render(snapshot, source_id=None):
         return SimpleNamespace(
             markdown=(
                 f"### Acte I\n{snapshot['raw_text']}\n"
-                "### Comment se faire son avis\nConclusion."
+                "### Acte III\n### Comment se faire son avis\nConclusion."
             )
         )
 
@@ -257,10 +257,13 @@ def test_report_boundaries_require_headings_and_order():
     )
 
     for heading in ("## Acte I — Mise en situation", "### Acte I"):
-        report = f"Préface\n{heading}\nActe.\n### Comment se faire son avis\nFin."
+        report = (
+            f"Préface\n{heading}\n### Comment avant\nActe.\n"
+            "### Acte III\n### Comment décider\nFin.\n### Comment autre\n"
+        )
         start, end = report_boundaries(report)
         assert report[start:].startswith(heading)
-        assert report[end:].startswith("### Comment se faire son avis")
+        assert report[end:].startswith("### Comment décider")
     for report in (
         "## Acte III\n### Comment se faire son avis\n",
         "Texte ## Acte I\n### Comment se faire son avis\n",
@@ -273,7 +276,7 @@ def test_report_boundaries_require_headings_and_order():
 
 def test_actual_renderer_without_conclusion_marker_is_refused():
     import pytest
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
 
     state = {"raw_text": "Un texte synthétique distinct."}
     actual = adapter.render_spectacular_restitution(state).markdown
@@ -283,7 +286,9 @@ def test_actual_renderer_without_conclusion_marker_is_refused():
         adapter.build_serialized_map_state(
             state, lambda prompt: calls.append(prompt), frozen_report=actual
         )
-    foreign = "### Acte I\nAutre texte.\n### Comment se faire son avis\nFin."
+    foreign = (
+        "### Acte I\nAutre texte.\n### Acte III\n### Comment se faire son avis\nFin."
+    )
     with pytest.raises(ValueError, match="state render"):
         adapter.build_serialized_map_state(
             state, lambda prompt: calls.append(prompt), frozen_report=foreign

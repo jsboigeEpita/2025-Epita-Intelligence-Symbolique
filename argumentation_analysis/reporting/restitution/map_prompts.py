@@ -1,15 +1,12 @@
 """French prompts used by the measured document-map reading.
 
-The reader is an injected callable, so this route has no inherent model-context
-limit. Its explicit resource policy refuses documents above 50,000 Unicode
-code points, the maximum offered by the sibling agent API (not a measured model
-limit). The complete prompt is separately capped at 60,000 code points: this
-leaves room for the fixed instructions and the reader-produced thesis. Neither
-cap is a token-count guarantee; providers may impose stricter context limits.
+These resource bounds guard against absurd inputs, not model context limits.
+The document is capped at 250,000 Unicode code points and the complete prompt
+at 260,000; providers may impose stricter context limits.
 """
 
-MAX_DOCUMENT_CHARS = 50_000
-MAX_PROMPT_CHARS = 60_000
+MAX_DOCUMENT_CHARS = 250_000
+MAX_PROMPT_CHARS = 260_000
 
 
 def require_document_size(document: str) -> None:

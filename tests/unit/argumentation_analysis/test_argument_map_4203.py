@@ -84,18 +84,10 @@ def test_forms_default_long_and_short():
         act2_narrative="Second act.",
         act3_conclusion="Third act.",
     )
-    mapping = verify_map(DOCUMENT, candidate())
     default = render_restitution_report(acts).markdown
     assert "Carte de l'argumentation" not in default
-    assert (
-        default
-        == render_restitution_report(
-            acts, argument_map=mapping, map_form="off"
-        ).markdown
-    )
-    for form in ("long", "short"):
-        with pytest.raises(ValueError, match="frozen reference report"):
-            render_restitution_report(acts, argument_map=mapping, map_form=form)
+    with pytest.raises(TypeError, match="map_form"):
+        render_restitution_report(acts, map_form="short")
 
 
 def test_placement_preserves_records_and_counts_unplaced():
@@ -162,15 +154,12 @@ def test_placement_preserves_records_and_counts_unplaced():
 
 def test_pipeline_forms_share_one_map_and_snapshot(tmp_path, monkeypatch):
     import json
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
 
     monkeypatch.setattr(
         adapter,
         "__file__",
-        str(
-            tmp_path
-            / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
-        ),
+        str(tmp_path / "scripts/panel/map_replay_4222.py"),
     )
 
     state = {
@@ -195,7 +184,7 @@ def test_pipeline_forms_share_one_map_and_snapshot(tmp_path, monkeypatch):
         return SimpleNamespace(
             markdown=(
                 f"### Acte I\n{snapshot['act1_framing']} {snapshot['act2_narrative']}\n"
-                f"### Comment se faire son avis\n{snapshot['act3_conclusion']}"
+                f"### Acte III\n### Comment se faire son avis\n{snapshot['act3_conclusion']}"
             )
         )
 
@@ -228,7 +217,7 @@ def test_serialized_forms_preserve_rich_object_report(monkeypatch):
     import json
 
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
     from argumentation_analysis.reporting.restitution.act3_refused_annex import (
         REFUSED_ANNEX_TITLE,
     )
@@ -268,7 +257,8 @@ def test_serialized_forms_preserve_rich_object_report(monkeypatch):
 
     baseline = adapter.render_spectacular_restitution(state).markdown
     frozen = (
-        "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act.\n" + baseline
+        "### Acte I\nFirst act.\n### Acte III\n### Comment se faire son avis\nThird act.\n"
+        + baseline
     )
     monkeypatch.setattr(
         adapter,
@@ -290,9 +280,7 @@ def test_serialized_forms_preserve_rich_object_report(monkeypatch):
 @pytest.mark.parametrize("bad", [{1, 2}, (1, 2), float("nan"), {1: "value"}])
 def test_non_json_state_is_refused_before_reader(bad):
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
-    from argumentation_analysis.reporting.restitution.pipeline_adapter import (
-        build_serialized_map_state,
-    )
+    from scripts.panel.map_replay_4222 import build_serialized_map_state
 
     state = UnifiedAnalysisState(DOCUMENT)
     state.bipolar_results = [{"nested": bad}]
@@ -360,15 +348,12 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     from argumentation_analysis.orchestration.unified_pipeline import (
         run_unified_analysis,
     )
-    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from scripts.panel import map_replay_4222 as adapter
 
     monkeypatch.setattr(
         adapter,
         "__file__",
-        str(
-            tmp_path
-            / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
-        ),
+        str(tmp_path / "scripts/panel/map_replay_4222.py"),
     )
     state = UnifiedAnalysisState(DOCUMENT)
     state.act1_framing = "First act."
@@ -404,33 +389,14 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
             },
         )
     )
-    import json
-
-    assert len(calls) == 2 and path.is_file()
-    frozen = result["restitution_report"].markdown
-    reports = result["argument_map_reports"]
-    assert set(reports) == {"long", "short"}
-    assert "Both plants need care." in reports["long"].markdown
-    assert "First act." in reports["long"].markdown
-    assert "First act." not in reports["short"].markdown
-    assert "### Comment se faire son avis\nThird act." in reports["short"].markdown
-    saved = path.read_text(encoding="utf-8")
-    replay = adapter.render_serialized_map_forms(saved, frozen_report=frozen)
-    assert {k: v.markdown for k, v in replay.items()} == {
-        k: v.markdown for k, v in reports.items()
-    }
-    with pytest.raises(ValueError, match="digest"):
-        adapter.render_serialized_map_forms(saved, frozen_report=frozen + "tampered")
-    changed = json.loads(saved)
-    changed["act1_framing"] = "Different act."
-    with pytest.raises(ValueError, match="state digest"):
-        adapter.render_serialized_map_forms(json.dumps(changed), frozen_report=frozen)
-    before = len(calls)
-    with pytest.raises(ValueError, match="state render"):
-        adapter.build_serialized_map_state(
-            state, reader, frozen_report=frozen + "tampered"
-        )
-    assert len(calls) == before
+    assert len(calls) == 2 and not path.exists()
+    report = result["restitution_report"].markdown
+    assert "argument_map_reports" not in result
+    assert "Both plants need care." in report
+    assert report.index("## Le document, mouvement par mouvement") < report.index(
+        "## Acte I"
+    )
+    assert "First act." in report and "Second act." in report and "Third act." in report
 
 
 def test_budget_role_order_and_interleaved_finding(monkeypatch):
