@@ -30,6 +30,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_prompt,
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
+from argumentation_analysis.reporting.restitution.reference_map import join
 
 _FAKE_KEY = "sk-fake-witness-zero-bill-4176"
 _PASSAGE = "Unit 1 claims a 15 percent improvement."
@@ -265,3 +266,24 @@ def test_the_appendix_counts_what_the_acts_leave_out():
     rendered = render_appendix({"counter_arguments": counters})
     assert f"1 objection(s) préparée(s) par l'analyse {_SET_ASIDE_LINE}" in rendered
     assert _SET_ASIDE_LINE not in render_appendix({"counter_arguments": [_counter(2)]})
+
+
+def test_the_map_does_not_draw_a_set_aside_objection():
+    sentence = "The speaker states an invented claim about the harbour. " * 4
+    state = {
+        "raw_text": sentence,
+        "argument_provenance": {"arg_1": {"offset": 0, "source_quote": sentence[:60]}},
+        "counter_arguments": [
+            _counter(1, objection_aim=oa.DEFENCE),
+            _counter(2, objection_aim=oa.SPEAKER),
+            # Nothing places this one: it must not reach the unplaced line either.
+            _counter(3, objection_aim=oa.REPORTED, target_arg_id="arg_9"),
+        ],
+    }
+    reading = {"mouvements": [{"start": 0, "debut": sentence[:60], "role": "pilier"}]}
+
+    movements, lost, totals, unplaced = join(state, reading)
+
+    assert [c["id"] for c in movements[0]["counters"]] == ["ca_2"]
+    assert totals["counter"] == 1
+    assert lost["counter"] == 0 and unplaced["counter"] == []
