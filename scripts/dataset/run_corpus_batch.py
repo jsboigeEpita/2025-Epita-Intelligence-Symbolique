@@ -73,9 +73,15 @@ if str(REPO_ROOT) not in sys.path:
 # keyless and model-clientless (the act-replay preflight, #3658 item 46c) can
 # name a panel without loading this file. Imported from there under this
 # module's name, which three call sites still read; a copy would drift (#3375).
+from argumentation_analysis.core.jvm_preflight import (  # noqa: E402
+    PREFLIGHT_MODULE,
+    check_java,
+)
 from scripts.dataset.panel_ids import parse_doc_ids  # noqa: E402
 from scripts.dataset.writer_lock import hold_for_life, lock_path  # noqa: E402
 
+#: The provenance word for a batch run with --without-java (#4214).
+JAVA_DECLINED = "declined"
 DATA_DIR = REPO_ROOT / "argumentation_analysis" / "data"
 ENCRYPTED_PATH = DATA_DIR / "extract_sources.json.gz.enc"
 DEFAULT_KB = REPO_ROOT / "analysis_kb"
@@ -969,6 +975,9 @@ async def _run_single(
     # #2849 — the token accounting is part of the document's end state: a dump
     # without it cannot answer "what did analyzing this document cost?".
     state_snapshot["llm_usage"] = llm_usage
+    # #4214 — only when declined: an ordinary run's dump keeps its shape.
+    if (provenance or {}).get("java_machine") == JAVA_DECLINED:
+        state_snapshot["java_machine"] = JAVA_DECLINED
     dump_path = state_dumps_dir / f"state_full_{opaque_id_str}.json"
     dump_path.write_text(
         json.dumps(state_snapshot, ensure_ascii=False, indent=2, cls=_SafeEncoder),
@@ -1091,6 +1100,25 @@ def _arm_teardown_watchdog(
 # ---------------------------------------------------------------------------
 
 
+def _java_starts() -> bool:
+    """#4214: may the batch start? Logs the cause when it may not."""
+    if os.environ.get("DISABLE_JAVA_LOGIC") == "1":
+        reason = "DISABLE_JAVA_LOGIC=1 is set in the environment"
+    else:
+        preflight = check_java()
+        if preflight.started:
+            return True
+        reason = preflight.reason
+    logger.error(
+        "the Java machine does not start, nothing is run: %s\n"
+        "Check a clone alone with `python -m %s`; pass --without-java to run "
+        "without Java on purpose.",
+        reason,
+        PREFLIGHT_MODULE,
+    )
+    return False
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Corpus batch runner")
     parser.add_argument(
@@ -1147,6 +1175,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         action="store_true",
         help="Resume interrupted batch from per-document checkpoints",
     )
+    parser.add_argument(
+        "--without-java",
+        action="store_true",
+        help="Run on purpose without the Java machine: the formal phases are "
+        "declined, and each document says so",
+    )
     args = parser.parse_args(argv)
 
     if args.run_output_root is not None and args.output_dir is not None:
@@ -1195,6 +1229,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not passphrase:
         logger.error("TEXT_CONFIG_PASSPHRASE not set in .env")
         return 1
+
+    # #4214 — before the first document: a batch whose Java machine does not
+    # start would record every formal phase as failed, and go on.
+    if args.without_java:
+        os.environ["DISABLE_JAVA_LOGIC"] = "1"
+        logger.warning(
+            "running without Java on purpose (--without-java): the formal "
+            "phases are declined"
+        )
+    elif not _java_starts():
+        return 2
 
     from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key
     from argumentation_analysis.core.io_manager import load_extract_definitions
@@ -1282,6 +1327,9 @@ def main(argv: Optional[List[str]] = None) -> int:
             "signatures_dir": args.output_dir.name,
         }
     )
+    # #4214 — Java declined is not Java missing: each document says which.
+    if args.without_java:
+        batch_provenance["java_machine"] = JAVA_DECLINED
 
     # Process documents serially
     signatures: List[Dict[str, Any]] = []
