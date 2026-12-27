@@ -45,14 +45,20 @@ title / date). The appendix layer strips ``raw_text`` defensively regardless.
 
 from __future__ import annotations
 
+import copy
+import json
 import logging
 import os
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from argumentation_analysis.reporting.restitution.read_first_section import (
     read_first_section,
 )
 
+from .argument_map import ArgumentMap, map_record, produce_map, restore_map
+from .map_findings import place_findings
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
@@ -313,12 +319,87 @@ def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
     return annex_findings_of(act3, evidence)
 
 
+def render_spectacular_map_forms(
+    state: Any,
+    reader: Callable[[str], Mapping[str, Any]],
+    source_id: Optional[str] = None,
+) -> Dict[str, RenderedReport]:
+    """Produce one map and render both forms from one frozen state snapshot.
+
+    This is explicit opt-in; callers own the reader route and any persistence.
+    """
+    return render_serialized_map_forms(
+        build_serialized_map_state(state, reader), source_id
+    )
+
+
+def build_serialized_map_state(
+    state: Any, reader: Callable[[str], Mapping[str, Any]]
+) -> str:
+    """Produce a private JSON state containing one verified map."""
+    if isinstance(state, dict):
+        raw_snapshot = state
+    else:
+        raw_snapshot = state.get_state_snapshot(summarize=False)
+    snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False))
+    document = snapshot.get("raw_text")
+    if not isinstance(document, str) or not document.strip():
+        raise ValueError("a non-empty raw_text is required to produce the map")
+    argument_map = produce_map(document, reader)
+    snapshot["argument_map_4203"] = map_record(argument_map, document)
+    return json.dumps(snapshot, ensure_ascii=False)
+
+
+def validate_map_state_path(path: Path) -> Path:
+    """Check privacy and existing output before invoking a reader."""
+    root = Path(__file__).resolve().parents[2] / "evaluation" / "results"
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        raise ValueError("map state must be saved under evaluation/results")
+    if resolved.exists():
+        raise FileExistsError("map state already exists")
+    return resolved
+
+
+def save_serialized_map_state(serialized_state: str, path: Path) -> None:
+    """Persist corpus-bearing state only beneath this checkout's ignored results."""
+    resolved = validate_map_state_path(path)
+    resolved.parent.mkdir(parents=True, exist_ok=True)
+    with resolved.open("x", encoding="utf-8") as handle:
+        handle.write(serialized_state)
+
+
+def render_serialized_map_forms(
+    serialized_state: str, source_id: Optional[str] = None
+) -> Dict[str, RenderedReport]:
+    """Render both arms from a private serialized state, without another reading."""
+    snapshot = json.loads(serialized_state)
+    document = snapshot.get("raw_text")
+    if not isinstance(document, str):
+        raise ValueError("serialized state has no raw_text")
+    argument_map = restore_map(document, snapshot["argument_map_4203"])
+    placement = place_findings(snapshot, document, argument_map)
+    return {
+        form: render_spectacular_restitution(
+            SimpleNamespace(**copy.deepcopy(snapshot)),
+            source_id=source_id,
+            argument_map=argument_map,
+            map_placement=placement,
+            map_form=form,
+        )
+        for form in ("long", "short")
+    }
+
+
 def render_spectacular_restitution(
     state: Any,
     source_id: Optional[str] = None,
     *,
     output_path: Optional[str] = None,
     include_full_state_json: bool = False,
+    argument_map: Optional[ArgumentMap] = None,
+    map_placement: Optional[Mapping[str, Any]] = None,
+    map_form: str = "off",
 ) -> RenderedReport:
     """Render the readable 3-act restitution report from a spectacular state.
 
@@ -361,6 +442,9 @@ def render_spectacular_restitution(
         acts,
         state=appendix_state,
         include_full_state_json=include_full_state_json,
+        argument_map=argument_map,
+        map_placement=map_placement,
+        map_form=map_form,
         # #3560 (item 108): the annex closes the document with what the act
         # does not print whole. Read from the full state, on the act as it is
         # rendered.

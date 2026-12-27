@@ -32,6 +32,7 @@ from argumentation_analysis.reporting.restitution.read_first_section import (
     READ_FIRST_HEADING,
 )
 
+from .argument_map import ArgumentMap, render_map
 from .acts import ACT_TITLES, RestitutionActs
 from .act_reader_contract_check import check_act_reader_contract
 from .act3_refused_annex import render_refused_annex
@@ -110,6 +111,9 @@ class RestitutionReportRenderer:
         include_full_state_json: bool = False,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
+        argument_map: Optional[ArgumentMap] = None,
+        map_placement: Optional[Mapping[str, Any]] = None,
+        map_form: str = "off",
     ) -> RenderedReport:
         """Render the full restitution report.
 
@@ -126,10 +130,18 @@ class RestitutionReportRenderer:
                 placed in the folded appendix; Act III says it in two or three
                 sentences.
         """
+        if map_form not in {"off", "long", "short"}:
+            raise ValueError("map_form must be off, long, or short")
+        if map_form != "off" and argument_map is None:
+            raise ValueError("an argument map is required for the selected form")
         body_parts: list[str] = []
         thin_notes: list[str] = []
+        if map_form != "off" and argument_map is not None:
+            map_budget = sum(len(value or "") for value in acts.as_dict().values())
+            body_parts.extend([render_map(argument_map, map_placement, map_budget), ""])
+        act_numbers = (3,) if map_form == "short" else (1, 2, 3)
 
-        for n in (1, 2, 3):
+        for n in act_numbers:
             title = ACT_TITLES[n]
             text = (acts.as_dict()[n] or "").strip()
 
@@ -178,6 +190,15 @@ class RestitutionReportRenderer:
 
         # run the gate on the acts (presence + weaving + non-dump)
         verdict = self.gate.check(acts)
+        if map_form == "short":
+            verdict = verdict.merge(
+                GateVerdict(
+                    band="WARN",
+                    reasons=[
+                        "Le contrôle structurel porte sur les trois actes produits, pas sur la forme courte rendue."
+                    ],
+                )
+            )
         if thin_notes:
             verdict = verdict.merge(GateVerdict(band="WARN", reasons=thin_notes))
 
@@ -230,6 +251,7 @@ class RestitutionReportRenderer:
             contract_findings,
             refused_findings,
             reading_ledger,
+            map_form,
         )
         return RenderedReport(markdown=doc, verdict=verdict)
 
@@ -245,6 +267,7 @@ class RestitutionReportRenderer:
         contract_findings: Optional[List[Any]] = None,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
+        map_form: str = "off",
     ) -> str:
         source = (acts.source_id or "corpus_anonyme").strip()
         parts: list[str] = []
@@ -254,12 +277,17 @@ class RestitutionReportRenderer:
         # vocabulary leak, 49/49 renders); it points at the fold instead.
         parts.append(f"# Rapport de restitution — {source}")
         parts.append("")
-        parts.append(
-            "Récit en trois actes (mise en situation → analyse narrative → "
-            "conclusion actionnable). Les preuves spécialistes sont citées en "
-            "appui du récit, jamais une énumération ; leur détail vérifiable "
-            "est replié dans l'annexe ci-dessous."
-        )
+        if map_form == "short":
+            parts.append(
+                "Carte de l'argumentation et conclusion ; les détails vérifiables sont repliés dans l'annexe."
+            )
+        else:
+            parts.append(
+                "Récit en trois actes (mise en situation → analyse narrative → "
+                "conclusion actionnable). Les preuves spécialistes sont citées en "
+                "appui du récit, jamais une énumération ; leur détail vérifiable "
+                "est replié dans l'annexe ci-dessous."
+            )
         parts.append("")
 
         # #4138 — the passages to be wary of come before the narrative.
@@ -329,6 +357,9 @@ def render_restitution_report(
     gate: Optional[ReadabilityGate] = None,
     refused_findings: Optional[Sequence[RefusedFinding]] = None,
     reading_ledger: Optional[Sequence[str]] = None,
+    argument_map: Optional[ArgumentMap] = None,
+    map_placement: Optional[Mapping[str, Any]] = None,
+    map_form: str = "off",
 ) -> RenderedReport:
     """Shorthand entry point: render a restitution report in one call.
 
@@ -347,4 +378,7 @@ def render_restitution_report(
         include_full_state_json=include_full_state_json,
         refused_findings=refused_findings,
         reading_ledger=reading_ledger,
+        argument_map=argument_map,
+        map_placement=map_placement,
+        map_form=map_form,
     )
