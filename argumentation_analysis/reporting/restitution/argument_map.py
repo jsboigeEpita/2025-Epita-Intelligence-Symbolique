@@ -313,6 +313,7 @@ def render_map(
     )
     # Candidates are atomic budget units, in the reference's priority order.
     candidates: list[tuple[int, str, str]] = []
+    finding_ids: dict[int, int] = {}
     details: list[dict[str, Any]] = (
         finding_candidates(placement)
         if placement is not None
@@ -326,6 +327,8 @@ def render_map(
     for i in argumentative:
         candidates.append((i, "action", movements[i].action))
         if details[i]["fallacies"]:
+            if "fallacy_indices" in details[i]:
+                finding_ids[len(candidates)] = details[i]["fallacy_indices"][0]
             candidates.append((i, "finding", details[i]["fallacies"][0][1]))
     for i in indices:
         if movements[i].responds_to:
@@ -342,6 +345,8 @@ def render_map(
         if details[i]["fallacies"]
     )
     for _, i in narrative_top:
+        if "fallacy_indices" in details[i]:
+            finding_ids[len(candidates)] = details[i]["fallacy_indices"][0]
         candidates.append((i, "finding", details[i]["fallacies"][0][1]))
     for i in indices:
         for detail in details[i]["review"]:
@@ -369,7 +374,9 @@ def render_map(
         for rank, (score, text) in enumerate(details[i]["fallacies"])
         if rank >= 1
     )
-    for _, i, _, text in additional:
+    for _, i, rank, text in additional:
+        if "fallacy_indices" in details[i]:
+            finding_ids[len(candidates)] = details[i]["fallacy_indices"][rank]
         candidates.append((i, "finding", text))
     for i in indices:
         candidates.append((i, "quote", f"Passage : « {movements[i].quote} »"))
@@ -422,9 +429,26 @@ def render_map(
                 )
                 if m.supports is not None:
                     lines.append(f"   - Contribue au mouvement {m.supports}.")
-                for j, (index, _, text) in enumerate(candidates):
+                for j, (index, kind, text) in enumerate(candidates):
                     if index == i and j in chosen:
-                        lines.append(f"   - {text}")
+                        if kind == "types" and "type_entries" in details[i]:
+                            detailed = {
+                                finding_ids[n]
+                                for n in chosen
+                                if n in finding_ids and candidates[n][0] == i
+                            }
+                            remaining = [
+                                entry
+                                for n, entry in enumerate(details[i]["type_entries"])
+                                if entry and n not in detailed
+                            ]
+                            text = (
+                                "Types enregistrés : " + "; ".join(remaining)
+                                if remaining
+                                else ""
+                            )
+                        if text:
+                            lines.append(f"   - {text}")
             if placement is not None:
                 groups = placement["groups"][i : end + 1]
                 counts = {
