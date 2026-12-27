@@ -102,9 +102,7 @@ def test_window_prompt_uses_reference_bounds_and_french_fields():
 
 
 def test_invalid_frozen_report_is_refused_before_reader():
-    from argumentation_analysis.reporting.restitution.pipeline_adapter import (
-        render_spectacular_map_forms,
-    )
+    from scripts.panel.map_replay_4222 import render_spectacular_map_forms
 
     calls = []
     with pytest.raises(ValueError, match="reference report"):
@@ -152,6 +150,8 @@ def test_reference_reader_retains_missing_locations_and_retries_window():
     assert reading["mouvements"][0]["start"] == 0
     assert reading["mouvements"][0]["quote_at"] is None
     assert reading["mouvements"][1]["start"] is None
+    assert reading["_meta"]["windows_read"] == 0
+    assert reading["_meta"]["windows_failed"] == 1
 
 
 def test_document_character_limit_is_inclusive_and_precedes_reader():
@@ -163,6 +163,7 @@ def test_document_character_limit_is_inclusive_and_precedes_reader():
     )
 
     calls = []
+    assert MAX_DOCUMENT_CHARS == 250_000
 
     def reader(prompt):
         calls.append(prompt)
@@ -170,6 +171,10 @@ def test_document_character_limit_is_inclusive_and_precedes_reader():
             "mouvements": [{"debut": "an opening that is absent", "citation": "absent"}]
         }
 
+    for length in (56_000, 180_000):
+        read_reference("a" * length, reader)
+        assert "a" * length in calls[-1]
+    calls.clear()
     read_reference("a" * MAX_DOCUMENT_CHARS, reader)
     assert len(calls) == 1 and "a" * MAX_DOCUMENT_CHARS in calls[0]
     with pytest.raises(ValueError, match="document exceeds"):
@@ -190,6 +195,7 @@ def test_prompt_limit_is_inclusive_and_applies_to_refinement():
     )
 
     calls = []
+    assert MAX_PROMPT_CHARS == 260_000
 
     def reader(prompt):
         calls.append(prompt)

@@ -558,7 +558,7 @@ def fill(
 
 def reading_from_map(argument_map: "ArgumentMap", document: str) -> Record:
     """Recreate the reference reading record from a verified persisted map."""
-    from .argument_map import _locate
+    from .map_locations import _locate
 
     if any(not m.start_quote for m in argument_map.movements):
         raise ValueError(
@@ -595,12 +595,17 @@ def report_boundaries(report: str) -> tuple[int, int]:
     # The production renderer uses a level-two Act I heading; the reference
     # witness uses level three. Keep the report bytes and conclusion boundary.
     start = re.search(r"(?m)^#{2,3} Acte I(?=[ \t—\r\n]|$)", report)
-    end = re.search(r"(?m)^### Comment se faire son avis(?=[ \t\r\n]|$)", report)
-    if start is None or end is None or end.start() <= start.start():
+    act3 = re.search(r"(?m)^#{2,3} Acte III(?=[ \t—\r\n]|$)", report)
+    end = (
+        re.search(r"(?m)^### Comment [^\r\n]*", report[act3.end() :])
+        if act3 is not None
+        else None
+    )
+    if start is None or act3 is None or end is None or act3.start() <= start.start():
         raise ValueError(
             "reference report must contain ordered Act I and conclusion markers"
         )
-    return start.start(), end.start()
+    return start.start(), act3.end() + end.start()
 
 
 def render_forms(report: str, state: Record, reading: Record) -> dict[str, str]:

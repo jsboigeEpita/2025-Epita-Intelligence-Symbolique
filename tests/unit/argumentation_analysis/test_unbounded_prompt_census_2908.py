@@ -277,7 +277,7 @@ def census():
 # none.
 ALLOWED = {
     # Reference map: both producers send the document whole by contract, but
-    # refuse >50,000 characters, and refuse a complete prompt >60,000 before
+    # refuse >250,000 characters, and refuse a complete prompt >260,000 before
     # each reader call. A window is a slice of the same capped document. These
     # are explicit character limits, not claims about a model's token capacity.
     (
@@ -285,25 +285,25 @@ ALLOWED = {
         "format-kwarg",
         "raw_text",
         1,
-    ): "Whole-document reference map; require_document_size <= 50000; prompt <= 60000; boundary tests in test_map_reference_prompts_4222.py.",
+    ): "Whole-document reference map; require_document_size <= 250000; prompt <= 260000; boundary tests in test_map_reference_prompts_4222.py.",
     (
         "argumentation_analysis/reporting/restitution/reference_reading.py",
         "format-kwarg",
         "current_chunk",
         1,
-    ): "Reference reread window sliced from document <= 50000; complete prompt <= 60000 before reader; boundary tests in test_map_reference_prompts_4222.py.",
+    ): "Reference reread window sliced from document <= 250000; complete prompt <= 260000 before reader; boundary tests in test_map_reference_prompts_4222.py.",
     (
         "argumentation_analysis/reporting/restitution/argument_map.py",
         "format-kwarg",
         "raw_text",
         1,
-    ): "Legacy producer reads whole document <= 50000 and refuses complete prompt > 60000 before reader; same boundary witness.",
+    ): "Legacy producer reads whole document <= 250000 and refuses complete prompt > 260000 before reader; same boundary witness.",
     (
         "argumentation_analysis/reporting/restitution/argument_map.py",
         "format-kwarg",
         "current_chunk",
         1,
-    ): "Legacy reread window is sliced from document <= 50000; whole prompt <= 60000 before reader; same policy.",
+    ): "Legacy reread window is sliced from document <= 250000; whole prompt <= 260000 before reader; same policy.",
     (
         "argumentation_analysis/reporting/restitution/argument_map.py",
         "fstring",
