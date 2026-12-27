@@ -178,7 +178,7 @@ def test_a_quality_note_is_a_finding_and_a_full_quotation_is_printed():
                 "start": 0,
                 "debut": document,
                 "citation": document,
-                "quote_at": None,
+                "quote_at": 0,
                 "role": "pilier",
             }
         ]

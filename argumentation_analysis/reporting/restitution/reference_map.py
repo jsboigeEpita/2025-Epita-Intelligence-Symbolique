@@ -85,11 +85,15 @@ def join(
         return (nidx[at] + nidx[end]) // 2
 
     mv = sp["mouvements"]
-    # A recorded reading is checked like a fresh one: a quotation is printed only
-    # when all of it is in the document, never on its first letters.
+    # A quotation accepted on its first letters is printed only when all of it is
+    # in the document. Recorded readings are checked like fresh ones; the check
+    # only withdraws, so a window's refusal stands.
     for m in mv:
         quote = m.get("citation")
-        m["quote_at"] = _locate_full(doc, quote) if isinstance(quote, str) else None
+        if m.get("quote_at") is not None and (
+            not isinstance(quote, str) or _locate_full(doc, quote) is None
+        ):
+            m["quote_at"] = None
     clean: list[int | None] = []
     last = -1
     for m in mv:
