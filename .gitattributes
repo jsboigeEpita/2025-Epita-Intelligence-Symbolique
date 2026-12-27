@@ -7,3 +7,6 @@
 # Windows batch adapters need CRLF when checked out (e.g. the SPASS EML->eml
 # delivery-contract adapter invoked by Tweety on Windows).
 *.bat text eol=crlf
+
+# Byte-exact reference fixture is compared to the renderer's LF output.
+tests/unit/argumentation_analysis/map_reference_4222_expected.txt text eol=lf
