@@ -358,9 +358,10 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     state = UnifiedAnalysisState(DOCUMENT)
     state.act1_framing = "First act."
     state.act2_narrative = "Second act."
-    state.act3_conclusion = "### Comment se faire son avis\nThird act."
+    state.act3_conclusion = "Third act."
     frozen = adapter.render_spectacular_restitution(state).markdown
     assert "## Acte I — Mise en situation" in frozen
+    assert "### Comment " not in frozen
     path = tmp_path / "argumentation_analysis/evaluation/results/map/state.json"
     calls = []
 
