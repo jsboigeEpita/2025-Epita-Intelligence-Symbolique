@@ -71,7 +71,30 @@ def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
         if isinstance(item, list):
             return [replace(child) for child in item]
         if isinstance(item, dict):
-            return {replace(key): replace(child) for key, child in item.items()}
+            out: dict[Any, Any] = {}
+            for key, child in item.items():
+                if key == "declared" and isinstance(child, str):
+                    # A spelling variant is not another calculated option.
+                    out[key] = confront(child)
+                elif key == "preferences" and isinstance(child, dict):
+                    out[key] = {
+                        replace(player): (
+                            [
+                                (
+                                    confront(entry)
+                                    if isinstance(entry, str)
+                                    else replace(entry)
+                                )
+                                for entry in ranking
+                            ]
+                            if isinstance(ranking, list)
+                            else replace(ranking)
+                        )
+                        for player, ranking in child.items()
+                    }
+                else:
+                    out[replace(key)] = replace(child)
+            return out
         return item
 
     return replace(value)

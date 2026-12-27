@@ -91,7 +91,18 @@ def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypat
     first, second = vote["game"]["players"]
     assert first != second
     assert vote["game"]["options"] == [first, second]
-    assert vote["preferences"] == {first: [first, second], second: [second, first]}
+    assert vote["preferences"] == {
+        first: ["Sudville", "Sudville"],
+        second: ["Sudville", "Sudville"],
+    }
+    assert [entry["matched_option"] for entry in vote["ballot_matches"][first]] == [
+        first,
+        second,
+    ]
+    assert [entry["matched_option"] for entry in vote["ballot_matches"][second]] == [
+        second,
+        first,
+    ]
     assert vote["game"]["winner"] == first
     assert vote["game"]["single_player"] == [{"player": second, "winner": first}]
     appendix = render_appendix(mapping)
@@ -123,6 +134,8 @@ def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
     assert entries[1]["matched_option"] == second
     assert entries[2]["matched_option"] is None
     assert entries[3]["matched_option"] == first
+    assert entries[3]["declared"] == "Sudville"
+    assert "référence" not in entries[3]["declared"]
     assert "nordville" not in render_appendix({"strategic_vote": vote}).casefold()
     assert first != second
 
