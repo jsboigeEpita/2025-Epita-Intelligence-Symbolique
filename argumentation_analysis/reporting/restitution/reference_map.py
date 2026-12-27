@@ -86,6 +86,14 @@ def join(
         return (nidx[at] + nidx[end]) // 2
 
     mv = sp["mouvements"]
+    # Recorded readings are also untrusted: never print a prefix-only match.
+    from .argument_map import _locate_full
+
+    for movement in mv:
+        quote = movement.get("citation")
+        movement["quote_at"] = (
+            _locate_full(doc, quote) if isinstance(quote, str) else None
+        )
     clean: list[int | None] = []
     last = -1
     for m in mv:
@@ -102,7 +110,7 @@ def join(
         if pos is None or not bounds:
             return None
         k = bisect.bisect_right(bx, pos) - 1
-        return bounds[max(k, 0)][0]
+        return bounds[k][0] if k >= 0 else None
 
     prov = state.get("argument_provenance") or {}
     args = state.get("identified_arguments") or {}
@@ -298,6 +306,7 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
         if (c.get("validation") or {}).get("is_valid_attack")
     )
     nr = sum(len(m["review"]) for m in run)
+    nq = sum(len(m["quality"]) for m in run)
     if not u:
         line = "- Aucun passage extrait ici : mouvements non examinés."
     else:
@@ -318,6 +327,8 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
         )
     if nr:
         rest.append(f"{nr} passage{'s' if nr > 1 else ''} de la revue de couverture")
+    if nq:
+        rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
     if rest:
         line += " Non détaillés ici : " + " ; ".join(rest) + "."
     elif u and x:
@@ -340,7 +351,7 @@ def render_map(
     bare = [
         i
         for i, m in enumerate(mv, 1)
-        if not (m["fallacies"] or m["counters"] or m["review"])
+        if not (m["fallacies"] or m["counters"] or m["review"] or m["quality"])
     ]
     out = ["### Le document, mouvement par mouvement", ""]
     out.append(
@@ -475,6 +486,9 @@ def render_map(
             rest.append(
                 f"{rev_hidden} passage{'s' if rev_hidden > 1 else ''} de la revue de couverture"
             )
+        if m["quality"] and ("qual", k, 0) not in chosen:
+            nq = len(m["quality"])
+            rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
         if rest:
             lines.append("- Non détaillés ici : " + " ; ".join(rest) + ".")
         if ("qual", k, 0) in chosen:
@@ -483,7 +497,7 @@ def render_map(
                 + " ; ".join(f"{a} {fr(v)}" for a, v in m["quality"])
                 + "."
             )
-        if not (m["fallacies"] or m["counters"] or m["review"]):
+        if not (m["fallacies"] or m["counters"] or m["review"] or m["quality"]):
             if not m["units"]:
                 lines.append("- Aucun passage extrait ici : mouvement non examiné.")
             elif not m["examined"]:
@@ -512,7 +526,7 @@ def render_map(
         out += [
             "**Constats que le code n'a pas su situer dans le texte.** "
             + " ; ".join(bits)
-            + ". Leur passage n'a pas été retrouvé mot pour mot : ils ne sont rangés sous aucun mouvement.",
+            + ". Leur attribution à un mouvement n'a pas pu être établie : ils ne sont rangés sous aucun mouvement.",
             "",
         ]
     return "\n".join(out).rstrip() + "\n\n"

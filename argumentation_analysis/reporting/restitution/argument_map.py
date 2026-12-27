@@ -27,8 +27,18 @@ def _normalized(text: str) -> tuple[str, list[int]]:
     return "".join(chars), offsets
 
 
+def _locate_full(document: str, quote: str) -> int | None:
+    """Locate the entire normalized quotation, never only its prefix."""
+    normalized, offsets = _normalized(document)
+    query, _ = _normalized(quote)
+    if len(query) < 12:
+        return None
+    position = normalized.find(query)
+    return offsets[position] if position >= 0 else None
+
+
 def _locate(document: str, quote: str) -> int | None:
-    """Reference reading check: first normalized match, then its first 40 characters."""
+    """Locate an opening anchor, allowing the reference's prefix fallback."""
     normalized, offsets = _normalized(document)
     query, _ = _normalized(quote)
     if len(query) < 12:
@@ -213,7 +223,7 @@ def verify_map(document: str, candidate: Mapping[str, Any]) -> ArgumentMap:
         if (
             not isinstance(quote, str)
             or not quote.strip()
-            or _locate(document[start:end], quote) is None
+            or _locate_full(document[start:end], quote) is None
         ):
             raise InvalidMap("supporting quote is absent from movement")
         if (
@@ -311,7 +321,7 @@ def restore_map(document: str, record: Mapping[str, Any]) -> ArgumentMap:
         if (
             not isinstance(quote, str)
             or not quote.strip()
-            or _locate(document[start:end], quote) is None
+            or _locate_full(document[start:end], quote) is None
             or not isinstance(action, str)
             or not action.strip()
             or not isinstance(claim, str)

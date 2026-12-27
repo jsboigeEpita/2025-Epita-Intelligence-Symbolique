@@ -113,15 +113,16 @@ def test_frozen_measured_map_and_two_assembled_forms(monkeypatch):
         .read_bytes()
         .replace(b"<SPACE>\n", b" \n")
     )
+    old_reason = "Leur passage n'a pas été retrouvé mot pour mot".encode()
+    new_reason = "Leur attribution à un mouvement n'a pas pu être établie".encode()
+    assert expected_map.count(old_reason) == 1
+    corrected_map = expected_map.replace(old_reason, new_reason)
     forms = render_forms(report, state, sp)
-    assert (
-        forms["short"].encode("utf-8")
-        == report[:start].encode() + expected_map + report[end:].encode()
-    )
-    assert (
-        forms["long"].encode("utf-8")
-        == report[:start].encode() + expected_map + report[start:].encode()
-    )
+    for name, suffix in (("short", report[end:]), ("long", report[start:])):
+        rendered = forms[name].encode("utf-8")
+        original = report[:start].encode() + expected_map + suffix.encode()
+        assert rendered != original  # Preserve the reference, report the divergence.
+        assert rendered == report[:start].encode() + corrected_map + suffix.encode()
     argument_map = ArgumentMap(
         thesis=sp["these_d_ensemble"],
         opening=sp["ouverture"],
@@ -198,14 +199,39 @@ def test_reference_edge_cases_are_observable():
         "raw_text": document,
         "argument_provenance": {"early": {"offset": 0, "source_quote": "premier"}},
         "argument_quality_scores": {"early": {"overall": 0.7}},
+        "identified_fallacies": {"f": {"target_argument_id": "early"}},
     }
     movements, lost, _, unplaced = join(state, reading)
-    assert movements[0]["units"] == ["early"]
-    assert movements[0]["quality"] == [("early", 0.7)]
+    assert lost["fallacy"] == 1
+    assert len(unplaced["fallacy"]) == 1
+    assert movements[0]["fallacies"] == []
+    assert movements[0]["units"] == []
+    assert movements[0]["quality"] == []
+    assert lost["quality"] == 1
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    assert quote not in text
+
+
+def test_quality_only_is_a_finding_and_full_quote_is_kept():
+    from argumentation_analysis.reporting.restitution.reference_map import join, fill
+
+    doc = "Une citation intégrale avec une ponctuation vérifiable et une fin."
+    reading = {
+        "mouvements": [
+            {"start": 0, "debut": doc, "citation": doc, "quote_at": 0, "role": "pilier"}
+        ]
+    }
+    state = {
+        "raw_text": doc,
+        "argument_provenance": {"a": {"offset": 0, "source_quote": doc}},
+        "argument_quality_scores": {"a": {"overall": 0.7}},
+    }
+    movements, lost, _, unplaced = join(state, reading)
     assert lost["quality"] == 0
     text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert quote in text
-    assert "aucun constat" in text
+    assert doc in text
+    assert "aucun constat" not in text
+    assert "rien relevé" not in text
     assert "Note de qualité" in text
 
 
