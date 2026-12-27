@@ -118,8 +118,10 @@ from argumentation_analysis.orchestration.selection import (
     named_move_residue,
     pillar_record_for_selection,
     pillar_seat_selection,
+    read_first_seats,
     rests_on_unit_ids,
     select_for_budget,
+    select_with_seats,
     state_text_length,
 )
 from argumentation_analysis.orchestration.walk_outcomes import (  # #3948
@@ -11899,17 +11901,25 @@ def _extract_arguments_for_parallel(
             # rests on join the priority set — the same ids
             # ``scripts/panel/_common.py`` replays, so the paired draw
             # runs both arms through this one seam.
-            selection = select_for_budget(
-                population,
-                _unit_budget,
-                text_length=state_text_length(state_obj),
-                priority_spans=_selection_priority_spans(state_obj),
-                priority_unit_ids=(
+            _hints: Dict[str, Any] = {
+                "text_length": state_text_length(state_obj),
+                "priority_spans": _selection_priority_spans(state_obj),
+                "priority_unit_ids": (
                     rests_on_unit_ids(state_obj, population)
                     if getattr(state_obj, "rests_on_armed", False)
                     else None
                 ),
-            )
+            }
+            # #4138 — the passages of « À lire d'abord » are seated before the
+            # pick, in the same budget: on those the lens had never examined,
+            # it found what holds on 14 of 30, against 6 of 30 on others.
+            _seat_ids = read_first_seats(state_obj, population)[0]
+            if _seat_ids:
+                selection = select_with_seats(
+                    population, _unit_budget, _seat_ids, **_hints
+                )
+            else:
+                selection = select_for_budget(population, _unit_budget, **_hints)
             if hasattr(state_obj, "record_analysis_coverage"):
                 state_obj.record_analysis_coverage(
                     "fallacy_per_argument",
@@ -18215,7 +18225,8 @@ async def _invoke_read_first(
     Off unless the run was set to it (``read_first_armed``, resolved once at
     pipeline setup). Two turns of one conversation over the whole document: a
     free analysis with its own output cap, then at most six passages. Printed
-    before Act I by the renderers; no act and no lens reads it.
+    before Act I by the renderers; no act reads it, and the per-argument
+    fallacy lens seats its passages first.
     """
     from argumentation_analysis.agents.core.reading.read_first import (
         FREE_READING_MAX_TOKENS,
