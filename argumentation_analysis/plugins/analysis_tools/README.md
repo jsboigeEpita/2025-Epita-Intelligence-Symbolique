@@ -12,11 +12,11 @@ Façade Python ordinaire (`plugin.py`) et moteurs métier, sans `@kernel_functio
 **Ce que l'assemblage apporte que les feuilles n'apportent pas seules :**
 
 1. **Un graphe de dépendances explicite.** `AnalysisToolsPlugin.__init__` dans `plugin.py` instancie les moteurs : `EnhancedContextualFallacyAnalyzer` et `EnhancedComplexFallacyAnalyzer` reçoivent le même `AbstractFallacyDetector` injecté ; `EnhancedRhetoricalResultAnalyzer` reçoit `complex_fallacy_analyzer` et `severity_evaluator`. Le constructeur instancie aussi le visualiseur.
-2. **L'unique orchestration `analyze_text`** (`plugin.py`) : analyse contextuelle → sophismes composites → cohérence inter-arguments, assemblés en `raw_results` (`:88-92`) au format attendu par `EnhancedRhetoricalResultAnalyzer.analyze_rhetorical_results` (`:95-97`).
+2. **L'orchestration `AnalysisToolsPlugin.analyze_text`** (`plugin.py`) : analyse contextuelle → sophismes composites → cohérence inter-arguments, assemblés en `raw_results` pour `EnhancedRhetoricalResultAnalyzer.analyze_rhetorical_results`.
 3. **Le point d'injection du détecteur** (`AnalysisToolsPlugin(fallacy_detector=…)`, `plugin.py`) — seul endroit où ce contrat externe est distribué.
-4. **Une convention d'import courte** par `logic/__init__.py` (6 noms, `__all__` `:17-24`, tous définis, zéro fantôme).
+4. **Une convention d'import courte** par `logic/__init__.py` : six noms déclarés dans `__all__`.
 
-**Hors frontière :** le paquet ne contient aucun `@kernel_function`, aucune entrée CLI, aucune route HTTP, aucune entrée de registre de capacités. Il ne contient ni le détecteur (`argumentation_analysis.core.interfaces.fallacy_detector.AbstractFallacyDetector`, importé `plugin.py:11-13`) ni la taxonomie.
+**Hors frontière :** la façade ne définit ni route HTTP ni entrée de registre de capacités. Le paquet ne contient ni le détecteur `AbstractFallacyDetector` importé par `plugin.py` ni la taxonomie. Plusieurs moteurs possèdent toutefois des blocs de démonstration `__main__` (voir *Points d'entrée*).
 
 **Portées du relevé initial du 11/09/2026** (avant le retrait de la suite in-package ; ce ne sont pas les totaux actuels) :
 
@@ -33,13 +33,13 @@ Façade Python ordinaire (`plugin.py`) et moteurs métier, sans `@kernel_functio
 
 | Nom | Fichier | Statut mesuré |
 |---|---|---|
-| `AnalysisToolsPlugin` | `plugin.py` | 3 méthodes : `analyze_text:57` **implémentée**, `evaluate_argument_list:102` (**`pass` :114**), `generate_visual_report:116` (**`pass` :127**) |
-| `EnhancedComplexFallacyAnalyzer` | `logic/complex_fallacy_analyzer.py` | réel, 1 608 l. ; `__init__(fallacy_detector)` **requis** (`:74`) |
-| `EnhancedContextualFallacyAnalyzer` | `logic/contextual_fallacy_analyzer.py` | réel, 975 l. ; `fallacy_detector` **requis** (`:98-101`) |
-| `EnhancedFallacySeverityEvaluator` | `logic/fallacy_severity_evaluator.py` | réel, 446 l. ; `__init__(self)` sans dépendance — **seul constructible sans argument** |
-| `EnhancedRhetoricalResultAnalyzer` | `logic/rhetorical_result_analyzer.py` | réel, 817 l. ; paramètres optionnels, mais le **défaut est cassé** (`:201-203`) |
-| `EnhancedRhetoricalResultVisualizer` | `logic/rhetorical_result_visualizer.py` | réel, 568 l. ; 5 méthodes publiques (`:60,165,233,319,408`), **aucune appelée par la façade** |
-| `NLPModelManager` + singleton `nlp_model_manager` | `logic/nlp_model_manager.py`, `:157` | réel, **jamais atteint en production** (`get_model:134` rend toujours `None`, `:144-149`) |
+| `AnalysisToolsPlugin` | `plugin.py` | `analyze_text` implémentée ; `evaluate_argument_list` et `generate_visual_report` ont un corps `pass` |
+| `EnhancedComplexFallacyAnalyzer` | `logic/complex_fallacy_analyzer.py` | constructeur exigeant un détecteur |
+| `EnhancedContextualFallacyAnalyzer` | `logic/contextual_fallacy_analyzer.py` | constructeur exigeant un détecteur |
+| `EnhancedFallacySeverityEvaluator` | `logic/fallacy_severity_evaluator.py` | constructeur sans dépendance |
+| `EnhancedRhetoricalResultAnalyzer` | `logic/rhetorical_result_analyzer.py` | `complex_fallacy_analyzer` requis ; évaluateur et générateur de recommandations optionnels |
+| `EnhancedRhetoricalResultVisualizer` | `logic/rhetorical_result_visualizer.py` | cinq méthodes publiques ; la façade instancie le visualiseur sans appeler ces méthodes |
+| `NLPModelManager` + singleton `nlp_model_manager` | `logic/nlp_model_manager.py` | `get_model` renvoie un modèle chargé, ou `None` avant chargement ou si le nom est absent |
 | `RecommendationGenerator` | `logic/rhetorical_result_analyzer.py` | non exporté, usage interne |
 
 | Surface | Mesure |
@@ -61,7 +61,7 @@ Façade Python ordinaire (`plugin.py`) et moteurs métier, sans `@kernel_functio
 | Export paquet | `…analysis_tools.logic` (`__init__.py:11-24`) | 6 noms |
 | `__main__` de démonstration | `logic/complex_fallacy_analyzer.py:1580`, `contextual_fallacy_analyzer.py:951`, `fallacy_severity_evaluator.py:433`, `rhetorical_result_visualizer.py:533` | 4 blocs gardés — **2 sont cassés** (voir *Limites connues* §1) |
 
-**Aucune entrée de registre de capacités, aucune entrée HTTP, aucune entrée CLI.** Mesuré sur les deux surfaces d'enregistrement : `orchestration/registry_setup.py` **ne contient aucune occurrence** de `analysis_tools` (la seule ligne proche, `:726`, est une description « rhetorical register » sans rapport) ; `agents/factory.py` `_PLUGIN_REGISTRY:73-104` ne le liste pas. Un composant peut donc être importable **et** invisible du registre — c'est ici le régime exact.
+**Aucune entrée de registre de capacités pour la façade.** Le relevé initial ne trouvait pas `AnalysisToolsPlugin` dans `orchestration/registry_setup.py` ni dans `_PLUGIN_REGISTRY` de `agents/factory.py`. Un composant peut être importable sans être enregistré comme capacité.
 
 ---
 
@@ -137,13 +137,13 @@ python -m pytest tests/unit/argumentation_analysis/plugins/analysis_tools/logic/
 
 La suite in-package `argumentation_analysis/plugins/analysis_tools/tests/` (3 fichiers, jamais collectée par `pytest.ini testpaths`) a été retirée en #2124 : ses volets `contextual` (10) et `severity` (11) étaient intégralement couverts par la suite canonique, et son volet `complex` (10) — le seul sans équivalent canonique — y a été porté contre l'API actuelle (constructeur `fallacy_detector` requis, #2147).
 
-**Ces tests mesurent le contrat, pas le chemin réel.** La suite canonique appelle les moteurs directement avec des dépendances injectées (p.ex. `test_rhetorical_result_analyzer.py:181-184` fournit toujours les trois analyseurs, ce qui **contourne** le défaut cassé de `:201-203`), ou mocke `AnalysisToolsPlugin` (`test_advanced_analyzer.py:26`, `MagicMock(spec=…)` — toute évolution de la surface rougit ce fichier). **Aucun test ne construit la façade réelle ni n'exécute `analyze_text` de bout en bout** ; `pipelines/advanced_rhetoric.py` est mocké au niveau module (`test_advanced_rhetoric.py:56`). Deux gardes de non-régression visent le proxy web : `tests/unit/api/test_starlette_proxy.py:54-59` et `tests/unit/test_interface_web_starlette.py:142-145` asservissent le fait que `interface_web.app` **n'importe pas** `nlp_model_manager`.
+**Ces tests mesurent le contrat, pas le chemin réel.** Le relevé initial observait des tests des moteurs avec dépendances injectées et des tests utilisant un mock de `AnalysisToolsPlugin`. L'ancien défaut de repli sans analyseur composite ne correspond plus à la signature actuelle de `EnhancedRhetoricalResultAnalyzer.__init__`. **Aucun test ne construit la façade réelle ni n'exécute `analyze_text` de bout en bout** ; `pipelines/advanced_rhetoric.py` est mocké au niveau module (`test_advanced_rhetoric.py:56`). Deux gardes de non-régression visent le proxy web : `tests/unit/api/test_starlette_proxy.py:54-59` et `tests/unit/test_interface_web_starlette.py:142-145` asservissent le fait que `interface_web.app` **n'importe pas** `nlp_model_manager`.
 
 ---
 
 ## Frères et parent
 
-- **Parent** : `argumentation_analysis/plugins/` — README présent sur cette branche (`docs/readme/2088-parents`, non suivi), qui recense 36 `.py` / 12 609 l. récursif et mentionne explicitement `analysis_tools/` comme l'un de ses deux sous-paquets à fiche propre. Ce paquet ne figure dans **aucune** des deux surfaces d'enregistrement du parent (`agents/factory.py:73-104`, `orchestration/registry_setup.py`) : **invisible du registre de capacités**.
+- **Parent** : [`argumentation_analysis/plugins/`](../README.md), qui décrit notamment les deux sous-paquets documentés. `AnalysisToolsPlugin` ne figure pas dans `_PLUGIN_REGISTRY` de `agents/factory.py` ni dans `orchestration/registry_setup.py`.
 - **Frères directs, mesurés** : `semantic_kernel/` (1 module `jtms_plugin.py`, **5 `@kernel_function`** vérifiés AST, monté sur route API dédiée — l'anti-modèle exact de `analysis_tools`). Les trois répertoires de prompts SK natifs (`ExplorationPlugin/Explore/`, `GuidingPlugin/GuidingPlugin/`, `SynthesisPlugin/Synthesize/`) ont été **archivés** vers `docs/archives/plugins_overflow/` (#2145, précédent #321).
 - **Frères structurels** (mêmes rôles, autre arbre) : `argumentation_analysis/agents/tools/analysis/` — versions **non** « Enhanced ». Toute affirmation « le `ContextualFallacyAnalyzer` est consommé par X » doit qualifier l'arbre.
 - **Faux frères, tous deux retirés** : l'ancien `agents/core/plugin_loader.py` (`PluginLoader`) — seul lecteur du format `manifest.json`, sans appelant de production — a été **retiré** (#2145) en même temps que le descripteur ; son homonyme `plugin_framework/core/plugins/plugin_loader.py`, qui cherchait `plugin_manifest.json`, l'a été aussi (#2099, aucun appelant de production).
@@ -152,20 +152,17 @@ La suite in-package `argumentation_analysis/plugins/analysis_tools/tests/` (3 fi
 
 ## Limites connues
 
-**Suivi** : les items **1, 5, 6** sont portés par **#2147** (constructions no-arg, chargement
-NLP sans appelant, échec silencieux du showcase). L'item **8** a été requalifié sur **#2124** :
-la suite n'est pas « non collectée », elle est **collectée et cassée** (13 passed / 20 errors).
-Les items **2, 3, 4, 7, 9** restent locaux.
+**Suivi** : les items **1, 5, 6** sont portés par **#2147** (constructions no-arg, chargement NLP sans appelant, échec silencieux du showcase). L'item **8** documente une ancienne suite, retirée en **#2124** après un relevé de 13 succès et 20 erreurs. Les items **2, 3, 4, 7, 9** restent locaux.
 
-1. **Trois chemins de construction sans argument sont cassés** — mesuré à l'exécution, pas déduit : `EnhancedContextualFallacyAnalyzer()` → `TypeError: missing 1 required positional argument: 'fallacy_detector'`. Sites : `logic/contextual_fallacy_analyzer.py` (`__main__`), `logic/complex_fallacy_analyzer.py` (`__main__`), et **`logic/rhetorical_result_analyzer.py`** où le repli `complex_fallacy_analyzer or EnhancedComplexFallacyAnalyzer()` reproduit l'erreur — `EnhancedRhetoricalResultAnalyzer()` sans argument lève également. Le seul moteur constructible sans dépendance est `EnhancedFallacySeverityEvaluator` (`:36`). **Relevé, non corrigé.**
+1. **Construction sans dépendance** : `EnhancedContextualFallacyAnalyzer` et `EnhancedComplexFallacyAnalyzer` exigent un détecteur injecté. `EnhancedRhetoricalResultAnalyzer.__init__` exige désormais un analyseur composite : le repli sans argument décrit dans le relevé initial n'est plus présent. L'ancien relevé d'erreurs sur les blocs de démonstration reste à vérifier séparément.
 2. ~~**`manifest.json` est rejeté par le seul lecteur de son format.**~~ → **CORRIGÉ par retrait (#2145)** : le descripteur **et** son seul lecteur possible (`agents/core/plugin_loader.py`, 0 appelant de production) ont été retirés ensemble. La voie était inerte par les deux bouts — inutile de réparer un format que personne ne lit.
 3. **Deux capacités déclarées sans corps** : `evaluate_argument_list` (`plugin.py`) et `generate_visual_report` (`:120-127`) — autrefois annoncées dans le `manifest.json` retiré, désormais visibles seulement à la lecture de la classe.
 4. **`self.visualizer` mort** (`plugin.py`) : le producteur de **tous** les artefacts du paquet n'est jamais appelé par la façade, qui ne sait donc produire aucune visualisation.
-5. **Chargement NLP désactivé** (`plugin.py:39`, ligne commentée) et `load_models_sync` (`nlp_model_manager.py`) sans **aucun appelant** dans le dépôt : `nlp_model_manager.get_model:134` retourne structurellement `None` + *warning* (`:144-149`). Le singleton est importé (`plugin.py:21`) mais jamais utilisé.
+5. **Chargement NLP non lancé par la façade** : l'appel à `nlp_model_manager.load_models_sync` dans `AnalysisToolsPlugin.__init__` est commenté. `NLPModelManager.get_model` avertit et renvoie `None` si les modèles ne sont pas chargés ; après chargement, il consulte le dictionnaire des modèles.
 6. **Un call-site de production lève et l'erreur est avalée.** `educational_showcase_system.py:356` construit `EnhancedContextualFallacyAnalyzer()` sans détecteur dans un `try` (`:345`) dont l'`except Exception` (`:413-415`) journalise et `return False` : l'agent rhétorique n'est **jamais** créé et l'échec est silencieux pour l'appelant.
 7. **Deux entrées « production » mortes** formant une boucle fermée avec leurs tests : `run_advanced_rhetoric_pipeline` (`pipelines/advanced_rhetoric.py`) et `analyze_extract_advanced` (`orchestration/advanced_analyzer.py`).
 8. **Ancienne suite in-package : retirée en #2124.** Le relevé initial trouvait 20 erreurs de setup sur 33 tests : dix cibles de `patch` fossiles et dix constructions sans détecteur. Les volets déjà couverts ont été retirés et le volet `complex` a été porté dans la suite canonique, comme indiqué à la section *Tests représentatifs*. Ces chiffres décrivent l'ancienne suite, pas la suite actuelle.
-9. **La suite canonique ne décide rien par défaut dans cet environnement** : sans `--disable-jvm-session`, 185/185 *skipped* sur une signature JVM (`pytest_sessionstart`) et la garde #2021 déclare le run vide. Le « 185 passed » ci-dessus n'a été obtenu qu'avec le drapeau.
+9. **Réserve sur le relevé historique des tests** : sur le siège de la mesure initiale, sans `--disable-jvm-session`, les tests ont été sautés sur une signature JVM ; un run vide ne démontre pas la réussite. Le tableau ci-dessus rapporte un autre relevé, obtenu avec le drapeau.
 10. **Ancrages de la fiche amont corrigés** (portée de mesure, sans re-exécution) : `logic/__init__.py` exporte `:11-15` et `__all__` `:17-24` (et non `:9-14` / `:16-23`) ; le graphe de dépendances de la façade est `plugin.py:42-53` (et non `:47-60`), `self.visualizer` `:53` (et non `:60`), `raw_results` `:88-92` (et non `:78-82`) ; le CDN mermaid est `rhetorical_result_visualizer.py:444` (et non `:474`).
 11. **Réserve de mesure** : tous les statuts sont statiques (`git grep` sur les fichiers suivis + AST) sauf les trois `TypeError` et les deux comptes pytest, observés à l'exécution. « Vivant » signifie *référencé par du code de production*, jamais *exercé*.
 
