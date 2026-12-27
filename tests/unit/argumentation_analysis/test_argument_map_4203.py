@@ -1,0 +1,335 @@
+"""Synthetic, network-free checks of the experimental map forms."""
+
+import pytest
+
+from argumentation_analysis.reporting.restitution.argument_map import (
+    InvalidMap,
+    produce_map,
+    verify_map,
+)
+from argumentation_analysis.reporting.restitution.acts import RestitutionActs
+from argumentation_analysis.reporting.restitution.renderer import (
+    render_restitution_report,
+)
+
+DOCUMENT = "Alpha grows slowly. Beta needs sunlight."
+
+
+def candidate():
+    return {
+        "thesis": "Both plants need care.",
+        "movements": [
+            {
+                "start_quote": "Alpha grows",
+                "quote": "Alpha grows slowly.",
+                "action": "Presents alpha.",
+                "claim": "Alpha grows slowly.",
+                "reasons": [],
+            },
+            {
+                "start_quote": "Beta needs",
+                "quote": "Beta needs sunlight.",
+                "action": "Presents beta.",
+                "claim": "Beta needs sunlight.",
+                "reasons": [],
+            },
+        ],
+    }
+
+
+def test_producer_reads_once_and_anchors():
+    prompts = []
+
+    def reader(prompt):
+        prompts.append(prompt)
+        data = candidate()
+        if "DOCUMENT:" in prompt:
+            data["movements"] = data["movements"][:1]
+        else:
+            data["movements"][0]["role"] = "pilier"
+            data["movements"][0]["supports"] = 2
+            data["movements"][0]["unstated"] = "An assumption."
+            data["movements"][0]["responds_to"] = "A different view."
+        return data
+
+    result = produce_map(DOCUMENT, reader)
+    assert len(prompts) == 2 and DOCUMENT in prompts[0] and "EXCERPT:" in prompts[1]
+    assert result.movements[0].start == 0
+    assert result.movements[0].role == "pilier" and result.movements[0].supports == 2
+    assert result.movements[0].unstated == "An assumption."
+    assert result.movements[0].responds_to == "A different view."
+    assert result.movements[1].quote == "Beta needs sunlight."
+
+
+def test_refuses_unanchored_or_misplaced():
+    for key, value in (("start_quote", "missing"), ("quote", "Beta needs sunlight.")):
+        data = candidate()
+        data["movements"][0][key] = value
+        with pytest.raises(InvalidMap):
+            verify_map(DOCUMENT, data)
+    data = candidate()
+    data["movements"].reverse()
+    with pytest.raises(InvalidMap):
+        verify_map(DOCUMENT, data)
+    for key, value in (("role", "unknown"), ("supports", 3)):
+        data = candidate()
+        data["movements"][0][key] = value
+        with pytest.raises(InvalidMap):
+            verify_map(DOCUMENT, data)
+
+
+def test_forms_default_long_and_short():
+    acts = RestitutionActs(
+        act1_framing="First act.",
+        act2_narrative="Second act.",
+        act3_conclusion="Third act.",
+    )
+    mapping = verify_map(DOCUMENT, candidate())
+    default = render_restitution_report(acts).markdown
+    long = render_restitution_report(
+        acts, argument_map=mapping, map_form="long"
+    ).markdown
+    short = render_restitution_report(
+        acts, argument_map=mapping, map_form="short"
+    ).markdown
+    assert "Carte de l'argumentation" not in default
+    assert (
+        default
+        == render_restitution_report(
+            acts, argument_map=mapping, map_form="off"
+        ).markdown
+    )
+    assert long.index("Carte de l'argumentation") < long.index("First act.")
+    assert all(text in long for text in ("First act.", "Second act.", "Third act."))
+    assert (
+        "First act." not in short
+        and "Second act." not in short
+        and "Third act." in short
+    )
+    with pytest.raises(ValueError):
+        render_restitution_report(acts, map_form="long")
+
+
+def test_placement_preserves_records_and_counts_unplaced():
+    from argumentation_analysis.reporting.restitution.map_findings import place_findings
+    from argumentation_analysis.reporting.restitution.argument_map import render_map
+
+    mapping = verify_map(DOCUMENT, candidate())
+    original = {
+        "target_argument_id": "u1",
+        "justification": "kept verbatim",
+        "confidence": 0.7,
+        "type": "example",
+        "family": "synthetic",
+        "move_author": "reported",
+    }
+    state = {
+        "argument_provenance": {
+            "u1": {"offset": 0, "source_quote": "Alpha grows slowly."}
+        },
+        "analysis_coverage": {"fallacy_per_argument": {"unit_ids": ["u1"]}},
+        "identified_fallacies": {
+            "one": original,
+            "two": {"target_argument_id": "missing"},
+        },
+        "counter_arguments": [
+            {
+                "original_argument": "Beta needs sunlight.",
+                "counter_content": "exact counter",
+                "validation": {"is_valid_attack": True},
+            }
+        ],
+        "argument_quality_scores": {"u1": {"overall": 0.6}},
+        "coverage_review": {"items": [{"offset": 0, "quote": "invented"}]},
+    }
+    placed = place_findings(state, DOCUMENT, mapping)
+    assert placed["groups"][0]["fallacies"] == [{"id": "one", "record": original}]
+    assert len(placed["unplaced"]["fallacies"]) == 1
+    assert len(placed["groups"][1]["counters"]) == 1
+    assert placed["examined"] == [1, 0]
+    assert (
+        len(placed["groups"][0]["quality"]) == 1
+        and len(placed["unplaced"]["review"]) == 1
+    )
+    text = render_map(mapping, placed)
+    assert "ne valent pas approbation" in text and "fallacies=1" in text
+    assert (
+        "kept verbatim" in text
+        and "exact counter" in text
+        and "auteur : reported" in text
+    )
+    limited = render_map(mapping, placed, budget=1)
+    assert "kept verbatim" not in limited and "exact counter" not in limited
+    assert "dépasse le budget" in limited
+    state["identified_fallacies"]["three"] = {
+        "target_argument_id": "u1",
+        "justification": '"Beta needs sunlight."',
+    }
+    placed = place_findings(state, DOCUMENT, mapping)
+    assert placed["groups"][1]["fallacies"][0]["id"] == "three"
+    state["counter_arguments"] = {"bad": "shape"}
+    with pytest.raises(ValueError, match="counter-argument"):
+        place_findings(state, DOCUMENT, mapping)
+
+
+def test_pipeline_forms_share_one_map_and_snapshot(tmp_path, monkeypatch):
+    import json
+    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+
+    monkeypatch.setattr(
+        adapter,
+        "__file__",
+        str(
+            tmp_path
+            / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
+        ),
+    )
+
+    state = {
+        "raw_text": DOCUMENT,
+        "act1_framing": "First act.",
+        "act2_narrative": "Second act.",
+        "act3_conclusion": "Third act.",
+    }
+    prompts = []
+
+    def reader(prompt):
+        prompts.append(prompt)
+        state["act3_conclusion"] = "Changed after snapshot."
+        data = candidate()
+        if "DOCUMENT:" in prompt:
+            data["movements"] = data["movements"][:1]
+        return data
+
+    serialized = adapter.build_serialized_map_state(state, reader)
+    path = tmp_path / "argumentation_analysis/evaluation/results/map/state.json"
+    adapter.save_serialized_map_state(serialized, path)
+    forms = adapter.render_serialized_map_forms(path.read_text(encoding="utf-8"))
+    with pytest.raises(FileExistsError):
+        adapter.save_serialized_map_state(serialized, path)
+    with pytest.raises(ValueError):
+        adapter.save_serialized_map_state(serialized, tmp_path / "tracked.json")
+    bad = json.loads(serialized)
+    bad["argument_map_4203"]["map"]["movements"][0]["quote"] = "invented"
+    with pytest.raises(InvalidMap):
+        adapter.render_serialized_map_forms(json.dumps(bad))
+    assert len(prompts) == 2  # one full reading, one wide-window reading
+    for report in forms.values():
+        assert "Both plants need care." in report.markdown
+        assert "Third act." in report.markdown
+        assert "Changed after snapshot." not in report.markdown
+    assert "First act." in forms["long"].markdown
+    assert "First act." not in forms["short"].markdown
+
+
+def test_serialized_forms_preserve_rich_object_report():
+    import json
+
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+    from argumentation_analysis.reporting.restitution.argument_map import restore_map
+    from argumentation_analysis.reporting.restitution.map_findings import place_findings
+    from argumentation_analysis.reporting.restitution.act3_refused_annex import (
+        REFUSED_ANNEX_TITLE,
+    )
+
+    state = UnifiedAnalysisState(DOCUMENT)
+    state.act1_framing = "First act."
+    state.act2_narrative = "Second act."
+    state.act3_conclusion = "Third act."
+    state.identified_fallacies = {
+        "f1": {"fallacy_type": "ad hominem", "justification": "Both plants need care."}
+    }
+    state.bipolar_results = [
+        {
+            "id": "bipolar_1",
+            "framework_type": "necessity",
+            "arguments": ["arg_7", "arg_8"],
+            "supports": [["arg_7", "arg_8"]],
+        }
+    ]
+    state.reading_window_status = {
+        "fallacy_per_argument": {
+            "status": "completed",
+            "units": 1,
+            "unit_total": 2,
+            "window": 12,
+        }
+    }
+    state.analysis_coverage = {"total_units": 2, "analyzed_units": 1}
+
+    def reader(prompt):
+        data = candidate()
+        if "DOCUMENT:" in prompt:
+            data["movements"] = data["movements"][:1]
+        return data
+
+    serialized = adapter.build_serialized_map_state(state, reader)
+    snapshot = json.loads(serialized)
+    argument_map = restore_map(DOCUMENT, snapshot["argument_map_4203"])
+    placement = place_findings(snapshot, DOCUMENT, argument_map)
+    actual = adapter.render_serialized_map_forms(serialized)
+    for form in ("long", "short"):
+        expected = adapter.render_spectacular_restitution(
+            state, argument_map=argument_map, map_placement=placement, map_form=form
+        )
+        assert REFUSED_ANNEX_TITLE in expected.markdown
+        assert "arg_7" in expected.markdown
+        assert "détection de sophismes — lecture par argument" in expected.markdown
+        assert actual[form].markdown == expected.markdown
+        assert actual[form].verdict == expected.verdict
+
+
+def test_real_pipeline_opt_in(tmp_path, monkeypatch):
+    import asyncio
+    from argumentation_analysis.core.capability_registry import CapabilityRegistry
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        run_unified_analysis,
+    )
+    from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
+
+    monkeypatch.setattr(
+        adapter,
+        "__file__",
+        str(
+            tmp_path
+            / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
+        ),
+    )
+    state = UnifiedAnalysisState(DOCUMENT)
+    state.act1_framing = "First act."
+    state.act2_narrative = "Second act."
+    state.act3_conclusion = "Third act."
+    path = tmp_path / "argumentation_analysis/evaluation/results/map/state.json"
+    calls = []
+
+    def reader(prompt):
+        calls.append(prompt)
+        data = candidate()
+        if "DOCUMENT:" in prompt:
+            data["movements"] = data["movements"][:1]
+        return data
+
+    workflow = (
+        WorkflowBuilder("test")
+        .add_phase("missing", capability="not_registered", optional=True)
+        .build()
+    )
+    result = asyncio.run(
+        run_unified_analysis(
+            DOCUMENT,
+            registry=CapabilityRegistry(),
+            custom_workflow=workflow,
+            state=state,
+            render_restitution=True,
+            context={
+                "argument_map_reader": reader,
+                "argument_map_state_path": str(path),
+            },
+        )
+    )
+    assert len(calls) == 2 and path.is_file()
+    assert set(result["argument_map_reports"]) == {"long", "short"}
+    assert "Both plants need care." in result["argument_map_reports"]["long"].markdown

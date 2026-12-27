@@ -939,4 +939,31 @@ async def run_unified_analysis(
             )
             result["restitution_report"] = None
 
+    # Explicit experiment only: persist the one map with its frozen source state,
+    # then derive both forms from those same serialized bytes.
+    if context and context.get("argument_map_reader") is not None:
+        from pathlib import Path
+        from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+            build_serialized_map_state,
+            render_serialized_map_forms,
+            save_serialized_map_state,
+            validate_map_state_path,
+        )
+
+        reader = context["argument_map_reader"]
+        output_path = context.get("argument_map_state_path")
+        if (
+            not render_restitution
+            or state is None
+            or not callable(reader)
+            or not output_path
+        ):
+            raise ValueError(
+                "argument map requires restitution, state, reader and private output path"
+            )
+        validate_map_state_path(Path(output_path))
+        serialized = build_serialized_map_state(state, reader)
+        save_serialized_map_state(serialized, Path(output_path))
+        result["argument_map_reports"] = render_serialized_map_forms(serialized)
+
     return result
