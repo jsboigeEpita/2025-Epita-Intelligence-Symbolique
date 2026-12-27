@@ -519,3 +519,84 @@ def test_finding_details_keep_confidence_order_and_unanswered_reviews():
     assert "low detail" in result["fallacies"][1][1]
     assert "provisional" in result["types"]
     assert "aucun constat rendu" in result["review"][0]
+
+
+def test_undetailed_types_follow_selected_occurrences_at_every_budget():
+    from argumentation_analysis.reporting.restitution.argument_map import (
+        ArgumentMap,
+        Movement,
+        render_map,
+    )
+    from argumentation_analysis.reporting.restitution.map_findings import (
+        finding_candidates,
+    )
+
+    movement = Movement(0, 10, "quote", "Action", "", (), "pilier")
+    mapping = ArgumentMap("Thesis", (movement,), 10)
+    group = {k: [] for k in ("units", "fallacies", "counters", "quality", "review")}
+    group["fallacies"] = [
+        {
+            "id": "a",
+            "record": {
+                "confidence": 0.9,
+                "type": "same",
+                "justification": "first detail",
+            },
+        },
+        {
+            "id": "b",
+            "record": {
+                "confidence": 0.8,
+                "type": "same",
+                "justification": "second detail",
+            },
+        },
+        {
+            "id": "c",
+            "record": {
+                "confidence": 0.2,
+                "type": "other",
+                "justification": "third detail",
+            },
+        },
+    ]
+    placement = {"groups": [group], "examined": None, "unplaced": {}}
+    entries = finding_candidates(placement)[0]["type_entries"]
+    seen = set()
+    for budget in range(250, 1200):
+        text = render_map(mapping, placement, budget)
+        if "carte minimale dépasse" not in text:
+            assert len(text) <= budget
+        first, second = "first detail" in text, "second detail" in text
+        type_lines = [
+            line for line in text.splitlines() if "Types enregistrés :" in line
+        ]
+        if type_lines:
+            types = type_lines[0]
+            assert (entries[0] in types) is not first
+            assert (entries[1] in types) is not second
+            assert entries[2] in types
+            seen.add((first, second))
+    assert (True, False) in seen and (True, True) in seen
+    full = render_map(mapping, placement)
+    assert entries[0] not in full and entries[1] not in full and entries[2] in full
+
+
+def test_types_disappear_when_all_occurrences_are_detailed():
+    from argumentation_analysis.reporting.restitution.argument_map import (
+        ArgumentMap,
+        Movement,
+        render_map,
+    )
+
+    mapping = ArgumentMap(
+        "Thesis", (Movement(0, 10, "quote", "Action", "", (), "pilier"),), 10
+    )
+    group = {k: [] for k in ("units", "fallacies", "counters", "quality", "review")}
+    group["fallacies"] = [
+        {"record": {"confidence": 0.9, "type": "same", "justification": "one"}},
+        {"record": {"confidence": 0.8, "type": "same", "justification": "two"}},
+    ]
+    text = render_map(mapping, {"groups": [group], "examined": None, "unplaced": {}})
+    assert "one" in text and "two" in text
+    assert "Types enregistrés :" not in text

@@ -155,7 +155,7 @@ def finding_candidates(placement: Mapping[str, Any]) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
     for group in placement["groups"]:
         fallacies = []
-        for wrapped in group["fallacies"]:
+        for record_index, wrapped in enumerate(group["fallacies"]):
             record = wrapped.get("record") if isinstance(wrapped, dict) else None
             if not isinstance(record, dict):
                 continue
@@ -173,7 +173,7 @@ def finding_candidates(placement: Mapping[str, Any]) -> list[dict[str, Any]]:
             label = str(record.get("type") or "type non renseigné")
             family = str(record.get("family") or "famille non renseignée")
             detail = f"Détection enregistrée — {label} ({family} ; {note} ; auteur : {attribution}) : {justification}"
-            fallacies.append((-confidence, detail))
+            fallacies.append((-confidence, detail, record_index))
         fallacies.sort(key=lambda item: item[0])
         types = []
         for wrapped in group["fallacies"]:
@@ -182,6 +182,8 @@ def finding_candidates(placement: Mapping[str, Any]) -> list[dict[str, Any]]:
                 types.append(
                     f"{record.get('type') or 'type non renseigné'} ({detector_confidence_note(confidence_of(record))})"
                 )
+            else:
+                types.append(None)
         valid = []
         for record in group["counters"]:
             if not isinstance(record, dict):
@@ -235,8 +237,14 @@ def finding_candidates(placement: Mapping[str, Any]) -> list[dict[str, Any]]:
                 quality.append(f"{item.get('unit')} {score}")
         result.append(
             {
-                "fallacies": fallacies,
-                "types": "Types enregistrés : " + "; ".join(types) if types else "",
+                "fallacies": [(score, text) for score, text, _ in fallacies],
+                "fallacy_indices": [index for _, _, index in fallacies],
+                "type_entries": types,
+                "types": (
+                    "Types enregistrés : " + "; ".join(t for t in types if t)
+                    if any(types)
+                    else ""
+                ),
                 "objection": (
                     "Objection de l'analyse, déclarée recevable par son évaluateur : "
                     + max(valid, key=lambda x: x[0])[1]
