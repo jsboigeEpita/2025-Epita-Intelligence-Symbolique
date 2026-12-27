@@ -74,30 +74,15 @@ class TestTheFallacyProductIsNotSoldAsStructure:
         finding = _belief_revision_finding(
             _revision_state(_pair_options(), cardinality=5)
         )
-        assert finding is not None
-        statement = finding.statement
-        # 1 — the base is named: k units of N, plus the fallacy negations.
-        assert "40 engagement(s) sur 91 unités lues" in statement, statement
-        assert "5 négations" in statement, statement
-        assert "sophismes" in statement, statement
-        assert "il ne le corrobore pas" in statement, statement
-        # 2 — the multiplicity is stated as arithmetic, never as worlds.
-        assert "paires croyance / négation" in statement, statement
-        assert "plusieurs mondes" not in statement, statement
-        assert "également minimaux" not in statement, statement
-        # The cardinality stays (anti-pendulum: #1646's retraction survives).
-        assert "cardinal 5" in statement, statement
-        assert "32 retraits" in statement, statement
+        # #4224 supersedes the earlier wording: the echo is not a finding.
+        assert finding is None
 
     def test_the_containment_sentence_names_the_contradiction_it_confines(self):
         finding = _belief_revision_finding(
             _revision_state(_pair_options(), cardinality=5)
         )
-        assert finding is not None
-        statement = finding.statement
-        assert "la contradiction née de ces négations est confinée" in statement
-        # base_size 45 - touched 10 => 35 survive
-        assert "35 engagements survivent intacts" in statement, statement
+        # No containment claim is projected from the detector's own negations.
+        assert finding is None
 
 
 class TestTwoPairsAreStillAProduct:
@@ -109,9 +94,7 @@ class TestTwoPairsAreStillAProduct:
         finding = _belief_revision_finding(
             _revision_state(_pair_options(_TARGETS[:2]), cardinality=2, touched=4)
         )
-        assert finding is not None
-        assert "plusieurs mondes" not in finding.statement
-        assert "des 2 paires croyance / négation" in finding.statement
+        assert finding is None  # #4224: even two pairs are not a finding.
 
 
 class TestOverlappingOptionsKeepTheInsight:
@@ -206,7 +189,9 @@ class TestTheLicenceBindsContainmentToItsBase:
         not contradict the sentence the plugin now produces."""
         state = _licence_state([f"arg_{i}" for i in range(1, 41)])
         finding = _belief_revision_finding(
-            _revision_state(_pair_options(), cardinality=5)
+            _revision_state(
+                [["arg_1", "arg_2"], ["arg_1", "arg_3"]], cardinality=2, touched=3
+            )
         )
         assert finding is not None
         assert "containment_outside_revision_base" not in _kinds(

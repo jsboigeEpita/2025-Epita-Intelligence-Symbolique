@@ -135,6 +135,16 @@ def _mobilisation_notes(state: Mapping[str, Any]) -> Dict[str, str]:
         if not present:
             notes[dimension] = "—"
             continue
+        if dimension == "axe_revision":
+            from .act3_conclusion_plugin import _fallacy_pair_retraction
+
+            entries = state.get("belief_revision_results") or []
+            if all(
+                isinstance(entry, dict) and _fallacy_pair_retraction(entry)
+                for entry in entries
+            ):
+                notes[dimension] = "**non mobilisée** — résultat dérivé de la détection"
+                continue
         notes[dimension] = _MOBILISATION_LABEL[kind].format(site=site)
     return notes
 
@@ -1046,6 +1056,18 @@ def render_appendix(
             f"| {label} | {value} | {mobilisation.get(label, 'non déclarée')} |"
         )
     lines.append("")
+
+    from .act3_conclusion_plugin import _fallacy_pair_retraction
+
+    if any(
+        isinstance(entry, dict) and _fallacy_pair_retraction(entry)
+        for entry in state.get("belief_revision_results", []) or []
+    ):
+        lines.append(
+            "La ligne `axe_revision` recompte les unités signalées par la détection "
+            "des sophismes : elle n'apporte pas un second constat sur le texte."
+        )
+        lines.append("")
 
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.

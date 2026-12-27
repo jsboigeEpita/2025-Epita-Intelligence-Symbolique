@@ -179,11 +179,9 @@ class TestReaderNamesTrueMultiplicity:
         result = minimal_retractions(base)
         shaped = shape_minimal_retraction(result, names)
         finding = self._finding_for(shaped)
-        assert finding is not None
-        assert "256" in finding.statement
-        assert "cardinal 8" in finding.statement
-        # B-3: 2 untouched beliefs survive every retraction.
-        assert "inerte" in finding.statement
+        assert shaped["options_total"] == 256
+        assert shaped["cardinality"] == 8
+        assert finding is None  # #4224: the capped pair product is an echo.
 
     def test_legacy_entry_without_total_counts_stored_list(self):
         # Pre-repair entries (no options_total): the reader falls back to
@@ -195,5 +193,4 @@ class TestReaderNamesTrueMultiplicity:
             "touched_count": 1,
         }
         finding = self._finding_for(mr)
-        assert finding is not None
-        assert "2" in finding.statement
+        assert finding is None  # #4224 also filters complete legacy pair options.

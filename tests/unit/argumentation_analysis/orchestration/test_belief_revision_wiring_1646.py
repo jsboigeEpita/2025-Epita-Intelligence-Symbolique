@@ -340,13 +340,9 @@ class TestBeliefRevisionFinding:
             }
         )
         finding = _belief_revision_finding(state)
-        assert finding is not None
-        # The non-unicity is the headline, not folded into a generic rupture list.
-        assert "pas de rétractation minimale unique" in finding.statement
-        assert "incompatibles" in finding.statement
-        assert "également minimaux" in finding.statement
-        # The cardinality still appears (both options are cardinal 1).
-        assert "cardinal 1" in finding.statement
+        assert (
+            finding is None
+        )  # #4224: one detector pair is not an independent finding.
 
     def test_cardinality_two_names_cardinal(self):
         from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
