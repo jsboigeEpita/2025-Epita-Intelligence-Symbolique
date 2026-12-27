@@ -1639,10 +1639,10 @@ class TestBeliefRevisionNodesAreUnits:
             belief_revision_results=[
                 {
                     "minimal_retraction": {
-                        "cardinality": 1,
-                        "options": [["arg_1"], ["¬arg_1"]],
-                        "base_size": 3,
-                        "touched_count": 2,
+                        "cardinality": 2,
+                        "options": [["arg_1", "arg_2"], ["¬arg_1", "arg_3"]],
+                        "base_size": 4,
+                        "touched_count": 4,
                         "degraded": False,
                     },
                     "argument_labels": dict(_LABELS),

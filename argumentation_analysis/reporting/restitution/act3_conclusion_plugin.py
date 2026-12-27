@@ -1590,6 +1590,11 @@ def _collect_absent_dimensions(state: Any) -> List[AbsentDimension]:
             if not isinstance(info, dict) or not info.get("degraded"):
                 continue
             cap = str(capability)
+            if cap == "belief_revision" and any(
+                isinstance(entry, dict) and _fallacy_pair_retraction(entry)
+                for entry in getattr(state, "belief_revision_results", []) or []
+            ):
+                continue
             out.append(
                 AbsentDimension(
                     capability=cap,
@@ -2971,12 +2976,10 @@ def _product_of_disjoint_pairs(options: List[Any], card: int) -> int:
     finding. The 5 pairs are the five fallacy targets; the 32 is 2⁵. Nothing
     about the discourse is learned from that number.
 
-    A single pair is **not** collapsed: with one clash the two retractions ARE
-    the clash (insight B-2 of #1646 — drop the belief or drop its negation),
-    and there is no combinatorial product to mistake for structure. The
-    defect this guards is the product of SEVERAL independent conflicts.
+    #4224: one pair is also an echo of the fallacy detector, not a second
+    witness. The caller additionally checks completeness or the capped count.
     """
-    if not isinstance(options, list) or len(options) < 2 or card < 2:
+    if not isinstance(options, list) or len(options) < 1 or card < 1:
         return 0
     pairs: set[str] = set()
     for option in options:
@@ -2989,6 +2992,32 @@ def _product_of_disjoint_pairs(options: List[Any], card: int) -> int:
             return 0
         pairs.update(beliefs)
     return len(pairs) if len(pairs) == card else 0
+
+
+def _fallacy_pair_retraction(entry: Dict[str, Any]) -> bool:
+    """Recognise a complete, or explicitly capped, product of negation pairs."""
+    mr = entry.get("minimal_retraction")
+    if not isinstance(mr, dict):
+        return False
+    card = mr.get("cardinality")
+    options = mr.get("options")
+    if card == 0 and options == [[]]:
+        return mr.get("options_total", 1) == 1 and mr.get("touched_count") == 0
+    if (
+        not isinstance(card, int)
+        or card < 1
+        or not _product_of_disjoint_pairs(options, card)
+    ):
+        return False
+    choices = {tuple(sorted(str(x).strip() for x in option)) for option in options}
+    if len(choices) != len(options):
+        return False
+    total = mr.get("options_total", len(options))
+    if total != 2**card:
+        return False
+    if len(options) == total:
+        return True
+    return len(options) < total and mr.get("touched_count") == 2 * card
 
 
 def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
@@ -3010,6 +3039,10 @@ def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
     Returns None when the base is consistent (cardinality 0, honest absence), or
     the insight degraded (cardinality -1 / missing — fail-loud #1019: never
     fabricate a retraction the computation did not produce).
+
+    Also None when every option is one side of each belief / negation pair
+    (#4224): the negations are the fallacy detector's own findings, so the
+    retraction recounts them and corroborates nothing.
     """
     entries = getattr(state, "belief_revision_results", None) or []
     if not isinstance(entries, list):
@@ -3022,7 +3055,7 @@ def _belief_revision_finding(state: Any) -> Optional[StructuredArgFinding]:
     best_labels: Dict[str, str] = {}
     best_original: Any = None
     for entry in entries:
-        if not isinstance(entry, dict):
+        if not isinstance(entry, dict) or _fallacy_pair_retraction(entry):
             continue
         mr = entry.get("minimal_retraction")
         if not isinstance(mr, dict):

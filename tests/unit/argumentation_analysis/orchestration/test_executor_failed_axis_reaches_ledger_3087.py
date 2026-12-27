@@ -314,7 +314,7 @@ class TestBeliefRevisionWriterFilesLedgerEntry:
         assert entry["degraded"] is False
         assert "handler_size_bound" in entry["reason"]
         assert _absent_capabilities(state) == []
-        assert self._finding(state) is not None
+        assert self._finding(state) is None  # #4224: computed echo is not a finding.
 
     def test_jvm_absent_with_computed_insight_is_not_a_lost_axis(self):
         """#1646's honest-absent return carries the same JVM-free insight:
@@ -337,7 +337,7 @@ class TestBeliefRevisionWriterFilesLedgerEntry:
         assert entry["degraded"] is False
         assert "jvm_not_started" in entry["reason"]
         assert _absent_capabilities(state) == []
-        assert self._finding(state) is not None
+        assert self._finding(state) is None  # #4224: computed echo is not a finding.
 
     def test_refused_insight_with_bounded_handler_is_a_said_absence(self):
         """The mirror case: the search itself refused (a named bound stopped
