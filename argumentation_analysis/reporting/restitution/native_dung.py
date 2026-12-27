@@ -498,9 +498,9 @@ def arbitration_note(state: Any) -> str:
       family contests a detection on the same unit — the stage ran and found
       nothing to arbitrate, which is a finding, not a silence.
 
-    Families are the detector's taxonomy labels and units are opaque unit
-    ids — never corpus text. A candidate id the provenance does not carry is
-    named by its opaque id (honest, never fabricated).
+    Fault names come from candidate provenance or a unique historical match.
+    A contest without resolvable names is counted rather than invented; the
+    associated passage is included when available.
     """
     frameworks = getattr(state, "dung_frameworks", {}) or {}
     if not isinstance(frameworks, dict):
@@ -638,7 +638,7 @@ def arbitration_note(state: Any) -> str:
             else ""
         )
         where = (
-            f"passage « {text[:160]} »"
+            f"passage « {text} »"
             if text
             else (f"unité {unit}" if unit else "une même unité")
         )

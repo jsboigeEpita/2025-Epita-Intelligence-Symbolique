@@ -46,6 +46,13 @@ def test_new_provenance_names_faults_and_passage():
     assert "écarte faux dilemme" in note
 
 
+def test_long_passage_is_not_silently_truncated():
+    state = _state()
+    text = "Une phrase inventée. " * 12 + "Fin du passage."
+    state.identified_arguments["arg_1"]["text"] = text
+    assert text in arbitration_note(state)
+
+
 def test_old_provenance_requires_unique_family_and_unit():
     state = _state()
     for p in state.dung_frameworks["f"]["extensions"]["candidates_provenance"]:
