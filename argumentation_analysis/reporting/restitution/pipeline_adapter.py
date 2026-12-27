@@ -47,7 +47,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from argumentation_analysis.reporting.restitution.read_first_section import (
     read_first_section,
@@ -319,6 +319,7 @@ def render_spectacular_restitution(
     *,
     output_path: Optional[str] = None,
     include_full_state_json: bool = False,
+    reference_reading: Optional[Mapping[str, Any]] = None,
 ) -> RenderedReport:
     """Render the readable 3-act restitution report from a spectacular state.
 
@@ -357,10 +358,29 @@ def render_spectacular_restitution(
         degraded=acts.degraded,
         read_first=acts.read_first,
     )
+    map_builder = None
+    if reference_reading is not None:
+        import copy
+        from .reference_map import fill, join
+
+        raw_state = state if isinstance(state, dict) else vars(state)
+        reading = copy.deepcopy(dict(reference_reading))
+        movements, _, _, unplaced = join(raw_state, reading)
+
+        def map_builder(budget: int) -> str:
+            # The engine heading has one fewer character than the panel heading.
+            part, _, _ = fill(reading, movements, unplaced, budget + 1)
+            return part.replace(
+                "### Le document, mouvement par mouvement",
+                "## Le document, mouvement par mouvement",
+                1,
+            )
+
     report = render_restitution_report(
         acts,
         state=appendix_state,
         include_full_state_json=include_full_state_json,
+        map_builder=map_builder,
         # #3560 (item 108): the annex closes the document with what the act
         # does not print whole. Read from the full state, on the act as it is
         # rendered.

@@ -172,6 +172,16 @@ def _parse_module(path: Path, rel: str) -> ast.Module:
 # row names #2850 — the debt is registered, never silent.
 REGISTRY = {
     (
+        "argumentation_analysis/reporting/restitution/reference_map.py",
+        "text",
+        "cap",
+        1,
+    ): (
+        "display",
+        "fallacy justification shortened to a sentence or word within 320 characters",
+        "head_sentences marks shortened justifications with […]",
+    ),
+    (
         "argumentation_analysis/adapters/french_fallacy_adapter.py",
         "FALLACY_LABELS_FR",
         "15",

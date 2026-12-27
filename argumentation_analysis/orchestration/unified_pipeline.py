@@ -948,6 +948,13 @@ async def run_unified_analysis(
     # from the completed state. Lazy import keeps the renderer decoupled from
     # the pipeline (file-disjoint lane). Honest on any state — missing acts are
     # named by the renderer, never fabricated (#1019/#369).
+    map_reader = context.get("argument_map_reader") if context else None
+    if map_reader is not None and (
+        not render_restitution or state is None or not callable(map_reader)
+    ):
+        raise ValueError(
+            "argument map requires restitution, state and a callable reader"
+        )
     if render_restitution and state is not None:
         try:
             from argumentation_analysis.reporting.restitution.pipeline_adapter import (
@@ -955,6 +962,28 @@ async def run_unified_analysis(
             )
 
             result["restitution_report"] = render_spectacular_restitution(state)
+            if map_reader is not None:
+                try:
+                    from argumentation_analysis.reporting.restitution.reference_reading import (
+                        read_reference,
+                    )
+
+                    reading = read_reference(state.raw_text, map_reader)
+                    mapped = render_spectacular_restitution(
+                        state, reference_reading=reading
+                    )
+                except Exception as exc:  # noqa: BLE001 — keep the ordinary report
+                    logger.warning(
+                        "Argument map failed; ordinary report retained: %s", exc
+                    )
+                    result["argument_map_status"] = "failed"
+                else:
+                    result["restitution_report"] = mapped
+                    failed_windows = reading.get("_meta", {}).get("windows_failed", 0)
+                    result["argument_map_windows_failed"] = failed_windows
+                    result["argument_map_status"] = (
+                        "degraded" if failed_windows else "completed"
+                    )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",

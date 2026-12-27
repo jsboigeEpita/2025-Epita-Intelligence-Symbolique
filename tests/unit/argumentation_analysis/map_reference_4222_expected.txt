@@ -1,0 +1,47 @@
+### Le document, mouvement par mouvement
+
+Cette partie suit l'ordre du texte. Une lecture du document entier en a tracé les mouvements ; le code a rangé sous chacun les constats enregistrés sur ses passages, recopiés tels quels, dans leur langue.
+
+**Ce que le document veut faire admettre ou faire faire.** Une thèse.
+
+**Comment il s'ouvre.** Une ouverture.
+
+**Comment il se ferme.** Une clôture.
+
+**Ce qui a été examiné.** Le texte compte 4 mouvements. Les instruments ont extrait au moins un passage dans 4 d'entre eux, et en ont examiné au moins un pour les sophismes dans 2.
+
+**1. « Mouvement 0 : cette proposition singulière décrit un […] »** — thèse centrale
+
+Présente le mouvement 0. Ce qu'il veut faire admettre : Une idée. Raisons que le texte donne : Une raison.
+
+> « Mouvement 0 : cette proposition singulière décrit un choix public. »
+
+- Sophisme relevé — exemple (famille famille ; confiance du détecteur : 0,8 — lecture ferme) : Une justification.
+
+**2. « Mouvement 1 : cette proposition singulière décrit un […] »** — pilier de la thèse
+
+Présente le mouvement 1. Ce qu'il veut faire admettre : Une idée. Raisons que le texte donne : Une raison.
+
+> « Mouvement 1 : cette proposition singulière décrit un choix public. »
+
+- Sophisme relevé — autre (famille famille ; confiance du détecteur : 0,7 — lecture ferme) :<SPACE>
+- Note de qualité d'ensemble : u1 0,7.
+
+**3. « Mouvement 2 : cette proposition singulière décrit un […] »** — récit
+
+Présente le mouvement 2. Ce qu'il veut faire admettre : Une idée. Raisons que le texte donne : Une raison.
+
+> « Mouvement 2 : cette proposition singulière décrit un choix public. »
+
+- Objection de l'analyse, tenue pour recevable par son évaluateur (vise : non renseigné ; note 0,8 sur 1) : Une objection.
+
+**4. « Mouvement 3 : cette proposition singulière décrit un […] »** — concession
+
+Présente le mouvement 3. Ce qu'il veut faire admettre : Une idée. Raisons que le texte donne : Une raison.
+
+> « Mouvement 3 : cette proposition singulière décrit un choix public. »
+
+- Passage retenu par la revue de couverture (formal) :  Réponse de la lentille « Dung » : Verdict inventé..
+
+**Constats que le code n'a pas su situer dans le texte.** 1 sophisme. Leur passage n'a pas été retrouvé mot pour mot : ils ne sont rangés sous aucun mouvement.
+

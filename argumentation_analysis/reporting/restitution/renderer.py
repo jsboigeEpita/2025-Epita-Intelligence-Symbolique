@@ -26,7 +26,8 @@ itself is agnostic (file-disjoint lane, per the coordinator dispatch).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, List, Mapping, Optional, Sequence
+import re
+from typing import Any, Callable, List, Mapping, Optional, Sequence
 
 from argumentation_analysis.reporting.restitution.read_first_section import (
     READ_FIRST_HEADING,
@@ -110,6 +111,7 @@ class RestitutionReportRenderer:
         include_full_state_json: bool = False,
         refused_findings: Optional[Sequence[RefusedFinding]] = None,
         reading_ledger: Optional[Sequence[str]] = None,
+        map_builder: Optional[Callable[[int], str]] = None,
     ) -> RenderedReport:
         """Render the full restitution report.
 
@@ -128,8 +130,10 @@ class RestitutionReportRenderer:
         """
         body_parts: list[str] = []
         thin_notes: list[str] = []
-
+        act3_start = 0
         for n in (1, 2, 3):
+            if n == 3:
+                act3_start = len("\n".join(body_parts)) + (1 if body_parts else 0)
             title = ACT_TITLES[n]
             text = (acts.as_dict()[n] or "").strip()
 
@@ -219,6 +223,13 @@ class RestitutionReportRenderer:
         # the state, one does not raise. The acts themselves are never
         # modified: the appendix section is the only thing this adds.
         contract_findings = check_act_reader_contract(body)
+
+        # The map precedes Act I; the budget ends at the first closing section
+        # within Act III, or at the end of the acts when no such section exists.
+        if map_builder is not None:
+            closing = re.search(r"(?m)^### Comment [^\r\n]*", body[act3_start:])
+            budget = act3_start + closing.start() if closing else len(body)
+            body = map_builder(budget) + body
 
         # assemble the final document
         doc = self._assemble(
@@ -329,6 +340,7 @@ def render_restitution_report(
     gate: Optional[ReadabilityGate] = None,
     refused_findings: Optional[Sequence[RefusedFinding]] = None,
     reading_ledger: Optional[Sequence[str]] = None,
+    map_builder: Optional[Callable[[int], str]] = None,
 ) -> RenderedReport:
     """Shorthand entry point: render a restitution report in one call.
 
@@ -347,4 +359,5 @@ def render_restitution_report(
         include_full_state_json=include_full_state_json,
         refused_findings=refused_findings,
         reading_ledger=reading_ledger,
+        map_builder=map_builder,
     )

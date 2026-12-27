@@ -276,6 +276,22 @@ def census():
 # tier), so the #2850 guard holds them as window rows and this census holds
 # none.
 ALLOWED = {
+    # Reference map: the reader sends the document whole by contract, but
+    # refuses >250,000 characters, and refuses a complete prompt >260,000
+    # before each call. A window is a slice of the same capped document. These
+    # are explicit character limits, not claims about a model's token capacity.
+    (
+        "argumentation_analysis/reporting/restitution/reference_reading.py",
+        "format-kwarg",
+        "raw_text",
+        1,
+    ): "Whole-document reference map; require_document_size <= 250000; prompt <= 260000; boundary tests in test_map_reference_prompts_4222.py.",
+    (
+        "argumentation_analysis/reporting/restitution/reference_reading.py",
+        "format-kwarg",
+        "current_chunk",
+        1,
+    ): "Reference reread window sliced from document <= 250000; complete prompt <= 260000 before reader; boundary tests in test_map_reference_prompts_4222.py.",
     # --- whole by contract: a cut would make the answer wrong ---
     (
         "argumentation_analysis/agents/core/context/blind_spot_check.py",
