@@ -99,6 +99,32 @@ def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypat
     assert first in appendix and second in appendix
 
 
+def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
+    from argumentation_analysis.reporting.restitution import state_adapter
+
+    monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
+    monkeypatch.setattr(
+        state_adapter,
+        "confront_state_places",
+        lambda state: ArenaPlaceCheck(
+            status="contradicted", places=("Nordville",), document_place="Sudville"
+        ),
+    )
+    read = _read()
+    read["preferences"] = {"Alice": ["Nordville.", "SUDVILLE", "unknown"]}
+    read["game"]["options"] = ["Nordville", "Sudville"]
+    vote = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))[
+        "strategic_vote"
+    ]
+    first, second = vote["game"]["options"]
+    entries = vote["ballot_matches"]["Alice"]
+    assert entries[0]["matched_option"] == first
+    assert entries[1]["matched_option"] == second
+    assert entries[2]["matched_option"] is None
+    assert first != second
+
+
 def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     read = _read()

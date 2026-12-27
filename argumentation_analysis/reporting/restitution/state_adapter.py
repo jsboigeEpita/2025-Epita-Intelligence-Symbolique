@@ -189,9 +189,36 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
                 "engine",
                 "borda",
             )
+            preferences = strategic.get("preferences", {})
+            # Keep the declared ballot and explicitly connect its entries to
+            # the options the engine matched before place names were corrected.
+            from argumentation_analysis.agents.core.context.strategist import _match_key
+
+            options = game.get("options", []) if isinstance(game, dict) else []
+            option_by_key = (
+                {_match_key(option): option for option in options}
+                if isinstance(options, list)
+                else {}
+            )
+            ballot_matches = (
+                {
+                    player: [
+                        {
+                            "declared": entry,
+                            "matched_option": option_by_key.get(_match_key(entry)),
+                        }
+                        for entry in ranking
+                    ]
+                    for player, ranking in preferences.items()
+                    if isinstance(ranking, list)
+                }
+                if isinstance(preferences, dict)
+                else {}
+            )
             out["strategic_vote"] = _confront_vote(
                 {
-                    "preferences": strategic.get("preferences", {}),
+                    "preferences": preferences,
+                    "ballot_matches": ballot_matches,
                     "game": (
                         {key: game[key] for key in game_keys if key in game}
                         if isinstance(game, dict)

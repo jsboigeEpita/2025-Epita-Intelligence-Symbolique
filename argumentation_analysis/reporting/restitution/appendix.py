@@ -1086,7 +1086,9 @@ def render_appendix(
                 "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
                 "Les déplacements écartés ne sont conservés que sous forme de compte. "
                 "Les références numérotées distinguent des libellés différents "
-                "devenus identiques après correction d'un lieu.",
+                "devenus identiques après correction d'un lieu. "
+                "`ballot_matches` indique la correspondance des entrées avec les "
+                "options, sans affirmer qu'un bulletin a été retenu pour le calcul.",
                 "",
                 "<pre>"
                 + html.escape(
