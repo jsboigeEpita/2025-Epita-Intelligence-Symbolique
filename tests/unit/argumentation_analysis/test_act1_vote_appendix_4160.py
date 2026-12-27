@@ -68,6 +68,25 @@ def test_vote_arm_preserves_record_in_folded_appendix(monkeypatch):
     assert read == _read()
 
 
+def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypatch):
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
+    from argumentation_analysis.reporting.restitution import state_adapter
+
+    monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
+    check = ArenaPlaceCheck(
+        status="contradicted", places=("Nordville",), document_place="Sudville"
+    )
+    monkeypatch.setattr(state_adapter, "confront_state_places", lambda state: check)
+    read = _read()
+    read["preferences"] = {"Nordville": ["Nordville option"], "Sudville": ["second"]}
+    read["game"]["winner"] = "Nordville option"
+    appendix = render_appendix(
+        state_to_appendix_mapping(SimpleNamespace(strategic_read=read))
+    )
+    assert "Nordville" not in appendix
+    assert "Sudville option" in appendix and "second" in appendix
+
+
 def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     read = _read()

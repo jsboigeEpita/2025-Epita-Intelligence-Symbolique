@@ -15,6 +15,32 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
+from argumentation_analysis.agents.core.context.arena_place import (
+    ArenaPlaceCheck,
+    apply_place_check,
+    confront_state_places,
+)
+
+
+def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
+    """Apply the same place confrontation to vote labels and nested values."""
+    if isinstance(value, str):
+        return apply_place_check(value, check)
+    if isinstance(value, list):
+        return [_confront_vote(item, check) for item in value]
+    if isinstance(value, dict):
+        pairs = [
+            (_confront_vote(key, check), _confront_vote(item, check))
+            for key, item in value.items()
+        ]
+        # Correcting two names to one must not silently discard either ballot.
+        keys = [key for key, _ in pairs]
+        if len(set(keys)) != len(keys):
+            return [{"key": key, "value": item} for key, item in pairs]
+        return dict(pairs)
+    return value
+
+
 # The spec §2 block→state-key mapping, as attribute names. Honest default is
 # "absent" (None) — the appendix renders an honest "indisponible" for any
 # missing axis rather than fabricating one.
@@ -137,14 +163,17 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
                 "engine",
                 "borda",
             )
-            out["strategic_vote"] = {
-                "preferences": strategic.get("preferences", {}),
-                "game": (
-                    {key: game[key] for key in game_keys if key in game}
-                    if isinstance(game, dict)
-                    else {}
-                ),
-            }
+            out["strategic_vote"] = _confront_vote(
+                {
+                    "preferences": strategic.get("preferences", {}),
+                    "game": (
+                        {key: game[key] for key in game_keys if key in game}
+                        if isinstance(game, dict)
+                        else {}
+                    ),
+                },
+                confront_state_places(state),
+            )
     # Carry only the derived count: the appendix's opt-in full-state dump must
     # not receive raw_text or source quotes merely to compute a passage count.
     from argumentation_analysis.core.passage_groups import passage_groups
