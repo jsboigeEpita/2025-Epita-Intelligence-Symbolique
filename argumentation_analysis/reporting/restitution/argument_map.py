@@ -301,49 +301,86 @@ def render_map(
     role_order = (
         "these_centrale",
         "pilier",
-        "concession",
-        "reponse_adversaire",
-        "accusation",
         "exhortation",
+        "accusation",
+        "reponse_adversaire",
+        "concession",
         "recit",
         "autre",
     )
     indices = sorted(
         range(len(movements)), key=lambda i: (role_order.index(movements[i].role), i)
     )
-    # Each candidate is independently budgeted. Actions of argumentative
-    # movements come before narrative details, as in the reference fill pass.
+    # Candidates are atomic budget units, in the reference's priority order.
     candidates: list[tuple[int, str, str]] = []
+    details: list[dict[str, Any]] = (
+        finding_candidates(placement)
+        if placement is not None
+        else [
+            {"fallacies": [], "review": [], "types": "", "objection": "", "quality": ""}
+            for _ in movements
+        ]
+    )
+    argumentative = [i for i in indices if movements[i].role not in narrative]
+    narrative_indices = [i for i in indices if movements[i].role in narrative]
+    for i in argumentative:
+        candidates.append((i, "action", movements[i].action))
+        if details[i]["fallacies"]:
+            candidates.append((i, "finding", details[i]["fallacies"][0][1]))
     for i in indices:
-        m = movements[i]
-        if m.role not in narrative:
-            candidates.append((i, "action", m.action))
-    for i in indices:
-        m = movements[i]
-        if m.responds_to:
+        if movements[i].responds_to:
             candidates.append(
                 (
                     i,
                     "response",
-                    f"Position à laquelle le texte répond : {m.responds_to}",
+                    f"Position à laquelle le texte répond : {movements[i].responds_to}",
                 )
             )
-    if placement is not None:
-        for i, detail in finding_candidates(placement):
-            candidates.append((i, "finding", detail))
+    narrative_top = sorted(
+        (details[i]["fallacies"][0][0], i)
+        for i in narrative_indices
+        if details[i]["fallacies"]
+    )
+    for _, i in narrative_top:
+        candidates.append((i, "finding", details[i]["fallacies"][0][1]))
     for i in indices:
-        m = movements[i]
-        if m.role in narrative:
-            candidates.append((i, "action", m.action))
-        if m.claim.strip():
-            candidates.append((i, "claim", f"Ce que le passage soutient : {m.claim}"))
-        if m.unstated:
+        for detail in details[i]["review"]:
+            candidates.append((i, "review", detail))
+    for i in narrative_indices:
+        candidates.append((i, "action", movements[i].action))
+    for kind in ("types", "claim", "objection", "unstated"):
+        for i in indices:
+            m = movements[i]
+            text = {
+                "types": details[i]["types"],
+                "claim": (
+                    f"Ce que le passage soutient : {m.claim}" if m.claim.strip() else ""
+                ),
+                "objection": details[i]["objection"],
+                "unstated": (
+                    f"Hypothèse implicite proposée : {m.unstated}" if m.unstated else ""
+                ),
+            }[kind]
+            if text:
+                candidates.append((i, kind, text))
+    additional = sorted(
+        (score, i, rank, text)
+        for i in range(len(movements))
+        for rank, (score, text) in enumerate(details[i]["fallacies"])
+        if rank >= 1
+    )
+    for _, i, _, text in additional:
+        candidates.append((i, "finding", text))
+    for i in indices:
+        candidates.append((i, "quote", f"Passage : « {movements[i].quote} »"))
+    for i in indices:
+        if movements[i].reasons:
             candidates.append(
-                (i, "unstated", f"Hypothèse implicite proposée : {m.unstated}")
+                (i, "reason", "Raisons données : " + "; ".join(movements[i].reasons))
             )
-        candidates.append((i, "quote", f"Passage : « {m.quote} »"))
-        for reason in m.reasons:
-            candidates.append((i, "reason", f"Raison donnée : {reason}"))
+    for i in indices:
+        if details[i]["quality"]:
+            candidates.append((i, "quality", details[i]["quality"]))
 
     def compose(chosen: set[int], collapse: bool) -> str:
         lines = ["## Carte de l'argumentation", "", argument_map.thesis, ""]
