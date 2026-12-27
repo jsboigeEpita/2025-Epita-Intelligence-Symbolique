@@ -2153,7 +2153,16 @@ class DeepSynthesisAgent(BaseAgent):
                     ),
                 )
 
+        from argumentation_analysis.reporting.restitution.fallacy_confidence import (
+            arm_of,
+            is_low,
+        )
+        from argumentation_analysis.core.fallacy_attribution import confidence_of
+
         fallacies = getattr(state, "identified_fallacies", {}) or {}
+        _confidence_arm = arm_of(state)
+        if _confidence_arm == "floor":
+            fallacies = {k: v for k, v in fallacies.items() if not is_low(v)}
         # #3394 ask 4 — the read scope travels with the fallacy evidence.
         # The detections sit on a handful of the document's units; the cycle-0
         # synthesis read ten lines and told the reader the text « regularly »
@@ -2209,6 +2218,43 @@ class DeepSynthesisAgent(BaseAgent):
             _syn_fall_selection = select_for_budget(
                 _f_units, max_items_per_field, text_length=state_text_length(state)
             )
+            if _confidence_arm == "order":
+                # Keep the unmeasured entries selected by the control in their
+                # slots; spend the other seats on firm entries before low ones.
+                _baseline = list(_syn_fall_selection.selected)
+                _unknown = {
+                    u.unit_id
+                    for u in _baseline
+                    if confidence_of(fallacies[u.unit_id]) is None
+                }
+                _seats = max_items_per_field - len(_unknown)
+                _firm = [
+                    u
+                    for u in _f_units
+                    if confidence_of(fallacies[u.unit_id]) is not None
+                    and not is_low(fallacies[u.unit_id])
+                ]
+                _low = [u for u in _f_units if is_low(fallacies[u.unit_id])]
+                _chosen_firm = select_for_budget(
+                    _firm, _seats, text_length=state_text_length(state)
+                ).selected
+                _chosen_low = select_for_budget(
+                    _low,
+                    max(0, _seats - len(_chosen_firm)),
+                    text_length=state_text_length(state),
+                ).selected
+                _known = iter(list(_chosen_firm) + list(_chosen_low))
+                _ordered = [
+                    u if u.unit_id in _unknown else next(_known) for u in _baseline
+                ]
+                from dataclasses import replace
+
+                _coverage = select_for_budget(
+                    _ordered, len(_ordered), text_length=state_text_length(state)
+                )
+                _syn_fall_selection = replace(
+                    _coverage, selected=tuple(_ordered), n_total=len(_f_units)
+                )
             for u in _syn_fall_selection.selected:
                 # Contract: identified_fallacies is keyed by str ids
                 # (add_fallacy's "fallacy_N"), and unit_id was built as
@@ -2257,6 +2303,16 @@ class DeepSynthesisAgent(BaseAgent):
                 )
                 if _definition_note:
                     _defined_labels.add(ftype)
+                if _confidence_arm == "order" and is_low(fdata):
+                    _definition_note = " — ".join(
+                        filter(
+                            None,
+                            (
+                                _definition_note,
+                                "lecture provisoire : confiance du détecteur inférieure à 0,7",
+                            ),
+                        )
+                    )
                 _add(
                     "identified_fallacies",
                     u.unit_id,
