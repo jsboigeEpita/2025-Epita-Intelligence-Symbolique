@@ -67,6 +67,13 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+# Provenance stamps: a checkpoint is reusable only if it was produced by
+# exactly these prompts. Old-prompt checkpoints must be refused, never
+# presented as a comparable measure.
+EXTRACT_PROMPT_SHA256 = digest(EXTRACT_PROMPT)
+READ_PROMPT_SHA256 = digest(READ_PROMPT)
+
+
 def checkpoint_digest(data: Mapping[str, Any]) -> str:
     """Detect incomplete or accidentally modified persisted checkpoints."""
     payload = {key: value for key, value in data.items() if key != "checkpoint_sha256"}
@@ -112,13 +119,10 @@ def extract(document: str, call: Callable[[str], Any]) -> dict[str, Any]:
             raise InvalidExperiment("invalid extracted claim")
         quote = _first(row, "citation", "quote")
         poids = row.get("poids")
-        if poids is not None and poids not in {"centrale", "importante"}:
-            raise InvalidExperiment("invalid claim poids")
+        if poids not in {"centrale", "importante"}:
+            raise InvalidExperiment("extracted claim without a valid poids")
         if quote_matches(quote, document):
-            entry: dict[str, Any] = {"claim": claim, "quote": quote}
-            if poids is not None:
-                entry["poids"] = poids
-            kept.append(entry)
+            kept.append({"claim": claim, "quote": quote, "poids": poids})
     if not kept:
         raise InvalidExperiment("no extracted claim has a matching quotation")
     return {
@@ -321,6 +325,11 @@ def run(
                 raise InvalidExperiment(
                     "saved claim list does not match document or author"
                 )
+            if data.get("extract_prompt_sha256") != EXTRACT_PROMPT_SHA256:
+                raise InvalidExperiment(
+                    "saved claim list was not produced by the measured extract "
+                    "prompt; refusing it as a comparable measure"
+                )
             rows = data.get("claims")
             if data.get("checkpoint_sha256") != checkpoint_digest(data):
                 raise InvalidExperiment(
@@ -333,6 +342,7 @@ def run(
                     not isinstance(row, dict)
                     or not isinstance(_first(row, "affirmation", "claim"), str)
                     or not _first(row, "affirmation", "claim").strip()
+                    or row.get("poids") not in {"centrale", "importante"}
                     or not quote_matches(_first(row, "citation", "quote"), document)
                     for row in rows
                 )
@@ -343,6 +353,7 @@ def run(
         else:
             data = extract(document, lambda p: call(author, p))
             data["author"] = author
+            data["extract_prompt_sha256"] = EXTRACT_PROMPT_SHA256
             data["checkpoint_sha256"] = checkpoint_digest(data)
             with file.open("x", encoding="utf-8") as handle:
                 json.dump(data, handle, ensure_ascii=False, indent=2)
@@ -376,6 +387,11 @@ def run(
                 }.items()
             ):
                 raise InvalidExperiment("saved reading does not match report or claims")
+            if record.get("read_prompt_sha256") != READ_PROMPT_SHA256:
+                raise InvalidExperiment(
+                    "saved reading was not produced by the measured read "
+                    "prompt; refusing it as a comparable measure"
+                )
             if record.get("checkpoint_sha256") != checkpoint_digest(record):
                 raise InvalidExperiment("saved reading checkpoint changed")
             rows = record.get("rows")
@@ -411,6 +427,7 @@ def run(
                 "report_sha256": digest(report),
                 "items": items,
                 "rows": evidence,
+                "read_prompt_sha256": READ_PROMPT_SHA256,
             }
             record["checkpoint_sha256"] = checkpoint_digest(record)
             with record_file.open("x", encoding="utf-8") as handle:
@@ -428,6 +445,27 @@ def run(
         )
         for doc in docs
     }
+    # Numerator, not just the (reader/form-invariant) denominator: how many
+    # of this document's own centrale claims each reader found, per form.
+    # Decoy claims never count here, even when their source list marks them
+    # centrale.
+    centrale_ids = {
+        doc: {
+            f"{doc}:{i}"
+            for i, row in enumerate(lists[doc].get("claims", []))
+            if row.get("poids") == "centrale"
+        }
+        for doc in docs
+    }
+    centrale_stats: defaultdict[tuple[str, str], list[int]] = defaultdict(
+        lambda: [0, 0, 0]
+    )
+    for doc, form, reader in product(docs, forms, readers):
+        stat = centrale_stats[reader, form]
+        for claim in centrale_ids[doc]:
+            stat[2] += 1
+            stat[0] += readings[doc, form, reader, claim] == "oui"
+            stat[1] += readings[doc, form, reader, claim] == "partie"
     table = [
         {
             "reader": r,
@@ -436,11 +474,24 @@ def run(
             "partial": row[1],
             "total": row[2],
             "centrale": sum(centrale_counts[doc] for doc in docs),
+            "centrale_yes": centrale_stats[r, f][0],
+            "centrale_partial": centrale_stats[r, f][1],
+            "centrale_total": centrale_stats[r, f][2],
         }
         for (r, f), row in result["table"].items()
     ]
     result["table"] = table
     result["centrale_counts"] = centrale_counts
+    result["centrale_table"] = [
+        {
+            "reader": r,
+            "form": f,
+            "centrale_yes": centrale_stats[r, f][0],
+            "centrale_partial": centrale_stats[r, f][1],
+            "centrale_total": centrale_stats[r, f][2],
+        }
+        for (r, f) in sorted(centrale_stats)
+    ]
     result["unmatched_reader_quotes"] = rejected_quotes
     result["unmatched_reader_quotes_table"] = [
         {

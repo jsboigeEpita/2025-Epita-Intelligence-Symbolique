@@ -12,6 +12,38 @@ from scripts.panel.reader_alone import (
     read_report,
 )
 
+# Independent oracle: verbatim copies of the measured c28a/c29a prompts,
+# transcribed here from the coordinator's review, NOT imported from the
+# module. Editing a prompt constant without updating this oracle fails.
+EXPECTED_EXTRACT_PROMPT = """<document>
+{doc}
+</document>
+
+Tu viens de lire ce document en entier. Dresse la liste de ce qu'il cherche à faire admettre à son public : ses affirmations principales, dans l'ordre du texte, du début à la fin. Entre 3 et 14 selon la longueur. S'il fait parler plusieurs voix, retiens ce que chacune soutient et nomme la voix.
+
+Pour chacune :
+- "affirmation" : une phrase en français, assez précise pour qu'on ne la confonde pas avec une autre ;
+- "citation" : la phrase du document qui la porte, recopiée EXACTEMENT, dans sa langue ;
+- "poids" : "centrale" ou "importante".
+
+Ne juge pas le texte. Réponds par un seul objet JSON, sans rien autour : {"affirmations": [{"affirmation": "...", "citation": "...", "poids": "centrale"}]}"""
+
+EXPECTED_READ_PROMPT = """<rapport>
+{txt}
+</rapport>
+
+Ce rapport analyse un document que tu n'as pas. Voici des affirmations numérotées, dans un ordre quelconque. Certaines ne viennent pas de ce document.
+
+{claims}
+
+Pour chaque affirmation, dis ce qu'un lecteur qui n'a QUE ce rapport apprend :
+- "oui" : le rapport dit que le document soutient cette affirmation, ou un équivalent clair ;
+- "partie" : il n'en dit qu'un morceau, ou y fait allusion sans la dire ;
+- "non" : il n'en dit rien.
+Pour "oui" et "partie", recopie EXACTEMENT la phrase du rapport qui le montre. N'utilise aucune connaissance extérieure au rapport.
+
+Réponds par un seul objet JSON, sans rien autour : {"reponses": [{"n": 1, "reponse": "oui", "phrase": "..."}]}"""
+
 
 def experiment():
     docs, forms, readers = ["a", "b"], ["report", "short"], ["r1", "r2"]
@@ -90,16 +122,23 @@ def test_exact_extraction_and_missing_quote():
         "A fox jumps high. A bird flies.",
         lambda _: {
             "claims": [
-                {"claim": "fox", "quote": "A fox jumps high."},
-                {"claim": "bird", "quote": "A bird swims."},
+                {"claim": "fox", "quote": "A fox jumps high.", "poids": "centrale"},
+                {"claim": "bird", "quote": "A bird swims.", "poids": "importante"},
             ]
         },
     )
     assert len(result["claims"]) == 1 and result["dropped"] == 1
+    with pytest.raises(InvalidExperiment, match="poids"):
+        extract(
+            "A fox jumps high.",
+            lambda _: {"claims": [{"claim": "fox", "quote": "A fox jumps high."}]},
+        )
     with pytest.raises(InvalidExperiment):
         extract(
             "A fox jumps.",
-            lambda _: {"claims": [{"claim": "fox", "quote": "fox swims"}]},
+            lambda _: {
+                "claims": [{"claim": "fox", "quote": "fox swims", "poids": "centrale"}]
+            },
         )
 
 
@@ -159,8 +198,12 @@ def test_run_with_injected_caller(tmp_path, monkeypatch):
         if model == "author":
             return {
                 "claims": [
-                    {"claim": "first", "quote": "First sentence."},
-                    {"claim": "second", "quote": "Second sentence."},
+                    {"claim": "first", "quote": "First sentence.", "poids": "centrale"},
+                    {
+                        "claim": "second",
+                        "quote": "Second sentence.",
+                        "poids": "importante",
+                    },
                 ]
             }
         return {"answers": [{"n": i, "answer": "non"} for i in range(1, 5)]}
@@ -331,8 +374,12 @@ def test_resume_and_changed_checkpoints(tmp_path, monkeypatch):
         if model == "author":
             return {
                 "claims": [
-                    {"claim": "first", "quote": "First sentence."},
-                    {"claim": "second", "quote": "Second sentence."},
+                    {"claim": "first", "quote": "First sentence.", "poids": "centrale"},
+                    {
+                        "claim": "second",
+                        "quote": "Second sentence.",
+                        "poids": "importante",
+                    },
                 ]
             }
         return {"answers": [{"n": i, "answer": "non"} for i in range(1, 5)]}
@@ -392,8 +439,12 @@ def test_unmatched_quote_counts_distinguish_forms_and_readers(tmp_path, monkeypa
         if model == "author":
             return {
                 "claims": [
-                    {"claim": "first", "quote": "First sentence."},
-                    {"claim": "second", "quote": "Second sentence."},
+                    {"claim": "first", "quote": "First sentence.", "poids": "centrale"},
+                    {
+                        "claim": "second",
+                        "quote": "Second sentence.",
+                        "poids": "importante",
+                    },
                 ]
             }
         missing = 1 if "Report form one" in prompt else 2
@@ -486,8 +537,10 @@ def test_prompts_are_the_measured_french_texts():
             ]
         }
 
+    assert reader_alone.EXTRACT_PROMPT == EXPECTED_EXTRACT_PROMPT
+    assert reader_alone.READ_PROMPT == EXPECTED_READ_PROMPT
     result = extract("Le renard saute haut. L'oiseau vole haut dans le ciel.", author)
-    assert captured["extract"] == reader_alone.EXTRACT_PROMPT.replace(
+    assert captured["extract"] == EXPECTED_EXTRACT_PROMPT.replace(
         "{doc}", "Le renard saute haut. L'oiseau vole haut dans le ciel."
     )
     assert {row["claim"]: row["poids"] for row in result["claims"]} == {
@@ -515,7 +568,7 @@ def test_prompts_are_the_measured_french_texts():
         }
 
     read_report("Rapport de test.", items, reader)
-    assert captured["read"] == reader_alone.READ_PROMPT.replace(
+    assert captured["read"] == EXPECTED_READ_PROMPT.replace(
         "{txt}", "Rapport de test."
     ).replace(
         "{claims}",
@@ -570,6 +623,153 @@ def test_run_keeps_poids_and_counts_centrale(tmp_path, monkeypatch):
         ).read_text(encoding="utf-8")
     )
     assert [row["poids"] for row in saved["claims"]] == ["centrale", "importante"]
+
+
+def test_centrale_numerator_differs_by_reader(tmp_path, monkeypatch):
+    import re
+
+    from scripts.panel import reader_alone
+
+    monkeypatch.setattr(reader_alone, "RESULTS_ROOT", tmp_path)
+    docs = {}
+    words = ["First", "Second", "Third", "Fourth", "Fifth"]
+    for doc, word in (("a", "alpha"), ("b", "beta")):
+        path = tmp_path / (doc + ".txt")
+        path.write_text(
+            " ".join(f"{w} sentence {word}." for w in words), encoding="utf-8"
+        )
+        docs[doc] = str(path)
+
+    def caller(model, prompt):
+        if model == "author":
+            word = "alpha" if "alpha" in prompt else "beta"
+            return {
+                "affirmations": [
+                    {
+                        "affirmation": f"{w.lower()} {word}",
+                        "citation": f"{w} sentence {word}.",
+                        "poids": "centrale" if w == "First" else "importante",
+                    }
+                    for w in words
+                ]
+            }
+        # Fake only: identify the own claims from the report text (the
+        # production prompt never leaks source labels to the reader).
+        report = prompt.split("<rapport>", 1)[1].split("</rapport>", 1)[0]
+        own = "alpha" if "alpha" in report else "beta"
+        answers = []
+        for n, claim in re.findall(r"^(\d+)\. (.+)$", prompt, flags=re.M):
+            if claim == f"first {own}":
+                answers.append(
+                    {
+                        "n": int(n),
+                        "reponse": "oui" if model == "r1" else "partie",
+                        "phrase": f"First sentence {own}.",
+                    }
+                )
+            else:
+                answers.append({"n": int(n), "reponse": "non", "phrase": ""})
+        return {"reponses": answers}
+
+    result = reader_alone.run(
+        {"documents": docs, "forms": {"report": docs}},
+        tmp_path / "out",
+        "author",
+        ["r1", "r2"],
+        caller,
+        claims_dir=tmp_path / "claims",
+    )
+    by_reader = {row["reader"]: row for row in result["table"]}
+    # Same denominator (2 centrale claims across both documents) ...
+    assert by_reader["r1"]["centrale_total"] == 2 == by_reader["r2"]["centrale_total"]
+    assert by_reader["r1"]["centrale"] == 2
+    # ... different numerators.
+    assert (by_reader["r1"]["centrale_yes"], by_reader["r1"]["centrale_partial"]) == (
+        2,
+        0,
+    )
+    assert (by_reader["r2"]["centrale_yes"], by_reader["r2"]["centrale_partial"]) == (
+        0,
+        2,
+    )
+
+
+def test_old_checkpoints_without_poids_or_prompt_stamp_are_refused(
+    tmp_path, monkeypatch
+):
+    import json
+
+    from scripts.panel import reader_alone as module
+
+    monkeypatch.setattr(module, "RESULTS_ROOT", tmp_path)
+    files = {}
+    for doc in ("a", "b"):
+        path = tmp_path / (doc + ".txt")
+        path.write_text("First sentence. Second sentence.", encoding="utf-8")
+        files[doc] = str(path)
+
+    def caller(model, prompt):
+        if model == "author":
+            return {
+                "claims": [
+                    {
+                        "claim": "first",
+                        "quote": "First sentence.",
+                        "poids": "centrale",
+                    },
+                    {
+                        "claim": "second",
+                        "quote": "Second sentence.",
+                        "poids": "importante",
+                    },
+                ]
+            }
+        return {"answers": [{"n": i, "answer": "non"} for i in range(1, 5)]}
+
+    def run(out):
+        return module.run(
+            {"documents": files, "forms": {"report": files}},
+            out,
+            "author",
+            ["r1", "r2"],
+            caller,
+            claims_dir=tmp_path / "claims",
+        )
+
+    run(tmp_path / "out")
+    claim_file = tmp_path / "claims" / ("claims_" + module.digest("a") + ".json")
+
+    def restamp(path, data):
+        data.pop("checkpoint_sha256", None)
+        data["checkpoint_sha256"] = module.checkpoint_digest(data)
+        path.write_text(json.dumps(data), encoding="utf-8")
+
+    # Old list: no poids, but a fresh valid checkpoint.
+    data = json.loads(claim_file.read_text(encoding="utf-8"))
+    for row in data["claims"]:
+        row.pop("poids", None)
+    restamp(claim_file, data)
+    with pytest.raises(InvalidExperiment, match="invalid claims or quotations"):
+        run(tmp_path / "second")
+    # Old list: no extract-prompt stamp.
+    data = json.loads(claim_file.read_text(encoding="utf-8"))
+    for row in data["claims"]:
+        row["poids"] = "centrale"
+    data.pop("extract_prompt_sha256", None)
+    restamp(claim_file, data)
+    with pytest.raises(InvalidExperiment, match="measured extract prompt"):
+        run(tmp_path / "third")
+    # Restore the valid list, then tamper a reading checkpoint's stamp.
+    data.pop("extract_prompt_sha256", None)
+    data["extract_prompt_sha256"] = module.EXTRACT_PROMPT_SHA256
+    restamp(claim_file, data)
+    (tmp_path / "out" / "table.json").unlink()
+    record_file = next((tmp_path / "out").glob("reading_*.json"))
+    record = json.loads(record_file.read_text(encoding="utf-8"))
+    record.pop("read_prompt_sha256", None)
+    restamp(record_file, record)
+    with pytest.raises(InvalidExperiment, match="measured read prompt"):
+        run(tmp_path / "out")
 
 
 def test_live_call_parameters_remote_and_local(monkeypatch):
