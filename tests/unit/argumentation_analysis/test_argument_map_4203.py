@@ -280,6 +280,69 @@ def test_serialized_forms_preserve_rich_object_report():
         assert actual[form].verdict == expected.verdict
 
 
+@pytest.mark.parametrize("bad", [{1, 2}, (1, 2), float("nan"), {1: "value"}])
+def test_non_json_state_is_refused_before_reader(bad):
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+        build_serialized_map_state,
+    )
+
+    state = UnifiedAnalysisState(DOCUMENT)
+    state.bipolar_results = [{"nested": bad}]
+    calls = []
+    with pytest.raises(ValueError, match="JSON"):
+        build_serialized_map_state(state, lambda prompt: calls.append(prompt))
+    assert calls == []
+
+
+def test_budget_groups_only_untouched_narrative_and_preserves_counts():
+    from argumentation_analysis.reporting.restitution.argument_map import (
+        ArgumentMap,
+        Movement,
+        render_map,
+    )
+
+    movements = tuple(
+        Movement(
+            i * 10,
+            (i + 1) * 10,
+            f"quote{i}",
+            "important " + "x" * 80 if i == 3 else "narrative " + "y" * 90,
+            "",
+            (),
+            "pilier" if i == 3 else "recit",
+        )
+        for i in range(4)
+    )
+    mapping = ArgumentMap("Thesis", movements, 40)
+    groups = [
+        {
+            "units": [f"u{i}"],
+            "fallacies": [],
+            "counters": [],
+            "quality": [],
+            "review": [],
+        }
+        for i in range(4)
+    ]
+    placement = {"groups": groups, "examined": [1, 0, 1, 1], "unplaced": {"units": []}}
+    outputs = [render_map(mapping, placement, budget=n) for n in range(400, 1400)]
+    grouped = [
+        x
+        for x in outputs
+        if "1 à 3. Mouvements" in x
+        and "important " in x
+        and "dépasse le budget" not in x
+    ]
+    assert grouped
+    assert "3 passage(s)" in grouped[0]
+    assert "Passages examinés pour les sophismes : 2" in grouped[0]
+    assert "ne valent pas approbation" in grouped[0]
+    full = render_map(mapping, placement)
+    assert "regroupés" not in full
+    assert all(f"narrative {'y' * 90}" in full for _ in range(1))
+
+
 def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     import asyncio
     from argumentation_analysis.core.capability_registry import CapabilityRegistry

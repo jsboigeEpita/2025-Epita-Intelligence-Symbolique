@@ -294,70 +294,147 @@ def render_map(
     budget: int | None = None,
 ) -> str:
     """Render the checked interpretation without claiming semantic verification."""
-    lines = ["## Carte de l'argumentation", "", argument_map.thesis, ""]
-    wide = sum(
-        (movement.end - movement.start) / argument_map.document_length > 0.15
-        for movement in argument_map.movements
-    )
-    if wide:
-        lines.extend(
-            [
-                f"_Limite : {wide} passage(s) représentent encore chacun plus de 15 % du document ; leur détail peut manquer._",
-                "",
-            ]
-        )
-    slots: list[int] = []
-    for number, movement in enumerate(argument_map.movements, 1):
-        lines.append(f"{number}. {movement.action}")
-        if movement.role != "autre":
-            lines.append(f"   - Rôle proposé : {movement.role.replace('_', ' ')}")
-        if movement.supports is not None:
-            lines.append(f"   - Contribue au mouvement {movement.supports}.")
-        if movement.unstated:
-            lines.append(f"   - Hypothèse implicite proposée : {movement.unstated}")
-        if movement.responds_to:
-            lines.append(
-                f"   - Position à laquelle le texte répond : {movement.responds_to}"
-            )
-        if movement.claim.strip():
-            lines.append(f"   - Ce que le passage soutient : {movement.claim}")
-        for reason in movement.reasons:
-            lines.append(f"   - Raison donnée : {reason}")
-        lines.append(f"   - Passage : « {movement.quote} »")
-        if placement is not None:
-            group = placement["groups"][number - 1]
-            examined = placement["examined"]
-            lines.append(
-                f"   - Enregistrés ici : {len(group['units'])} passage(s), {len(group['fallacies'])} détection(s), {len(group['counters'])} objection(s), {len(group['quality'])} évaluation(s) de qualité, {len(group['review'])} élément(s) de revue."
-            )
-            if examined is not None:
-                lines.append(
-                    f"   - Passages examinés pour les sophismes : {examined[number - 1]}."
-                )
-            lines.append(
-                "   - Les nombres incluent les constats non détaillés et ne valent pas approbation du passage."
-            )
-        slots.append(len(lines))
-    if placement is not None:
-        lost = placement["unplaced"]
-        lines.append(
-            "\nConstats ou passages non situés : "
-            + ", ".join(f"{kind}={len(items)}" for kind, items in lost.items())
-            + "."
-        )
-    if placement is not None:
-        from .map_findings import finding_candidates
+    from .map_findings import finding_candidates
 
-        candidates = finding_candidates(placement)
-        chosen: dict[int, list[str]] = {}
-        length = len("\n".join(lines))
-        for index, detail in candidates:
-            addition = "   - " + detail
-            if budget is None or length + 1 + len(addition) <= budget:
-                chosen.setdefault(index, []).append(addition)
-                length += 1 + len(addition)
-        for index in sorted(chosen, reverse=True):
-            lines[slots[index] : slots[index]] = chosen[index]
-        if budget is not None and len("\n".join(lines)) > budget:
-            lines.append("_La carte minimale dépasse le budget de longueur des actes._")
-    return "\n".join(lines)
+    movements = argument_map.movements
+    narrative = {"recit", "autre"}
+    role_order = (
+        "these_centrale",
+        "pilier",
+        "concession",
+        "reponse_adversaire",
+        "accusation",
+        "exhortation",
+        "recit",
+        "autre",
+    )
+    indices = sorted(
+        range(len(movements)), key=lambda i: (role_order.index(movements[i].role), i)
+    )
+    # Each candidate is independently budgeted. Actions of argumentative
+    # movements come before narrative details, as in the reference fill pass.
+    candidates: list[tuple[int, str, str]] = []
+    for i in indices:
+        m = movements[i]
+        if m.role not in narrative:
+            candidates.append((i, "action", m.action))
+    for i in indices:
+        m = movements[i]
+        if m.responds_to:
+            candidates.append(
+                (
+                    i,
+                    "response",
+                    f"Position à laquelle le texte répond : {m.responds_to}",
+                )
+            )
+    if placement is not None:
+        for i, detail in finding_candidates(placement):
+            candidates.append((i, "finding", detail))
+    for i in indices:
+        m = movements[i]
+        if m.role in narrative:
+            candidates.append((i, "action", m.action))
+        if m.claim.strip():
+            candidates.append((i, "claim", f"Ce que le passage soutient : {m.claim}"))
+        if m.unstated:
+            candidates.append(
+                (i, "unstated", f"Hypothèse implicite proposée : {m.unstated}")
+            )
+        candidates.append((i, "quote", f"Passage : « {m.quote} »"))
+        for reason in m.reasons:
+            candidates.append((i, "reason", f"Raison donnée : {reason}"))
+
+    def compose(chosen: set[int], collapse: bool) -> str:
+        lines = ["## Carte de l'argumentation", "", argument_map.thesis, ""]
+        wide = sum(
+            (m.end - m.start) / argument_map.document_length > 0.15 for m in movements
+        )
+        if wide:
+            lines.extend(
+                [
+                    f"_Limite : {wide} passage(s) représentent encore chacun plus de 15 % du document ; leur détail peut manquer._",
+                    "",
+                ]
+            )
+        touched = {candidates[j][0] for j in chosen}
+        i = 0
+        while i < len(movements):
+            m = movements[i]
+            end = i
+            if (
+                collapse
+                and m.role in narrative
+                and i not in touched
+                and m.supports is None
+            ):
+                while (
+                    end + 1 < len(movements)
+                    and movements[end + 1].role in narrative
+                    and end + 1 not in touched
+                    and movements[end + 1].supports is None
+                ):
+                    end += 1
+            if end > i:
+                lines.append(
+                    f"{i + 1} à {end + 1}. Mouvements de récit ou de transition regroupés."
+                )
+            else:
+                lines.append(
+                    f"{i + 1}. Mouvement — rôle proposé : {m.role.replace('_', ' ')}"
+                )
+                if m.supports is not None:
+                    lines.append(f"   - Contribue au mouvement {m.supports}.")
+                for j, (index, _, text) in enumerate(candidates):
+                    if index == i and j in chosen:
+                        lines.append(f"   - {text}")
+            if placement is not None:
+                groups = placement["groups"][i : end + 1]
+                counts = {
+                    kind: sum(len(g[kind]) for g in groups)
+                    for kind in ("units", "fallacies", "counters", "quality", "review")
+                }
+                lines.append(
+                    f"   - Enregistrés ici : {counts['units']} passage(s), {counts['fallacies']} détection(s), {counts['counters']} objection(s), {counts['quality']} évaluation(s) de qualité, {counts['review']} élément(s) de revue."
+                )
+                examined = placement["examined"]
+                if examined is not None:
+                    lines.append(
+                        f"   - Passages examinés pour les sophismes : {sum(examined[i:end + 1])}."
+                    )
+                lines.append(
+                    "   - Les nombres incluent les constats non détaillés et ne valent pas approbation du passage."
+                )
+            i = end + 1
+        if placement is not None:
+            lines.append(
+                "\nConstats ou passages non situés : "
+                + ", ".join(
+                    f"{kind}={len(items)}"
+                    for kind, items in placement["unplaced"].items()
+                )
+                + "."
+            )
+        return "\n".join(lines)
+
+    def greedy(collapse: bool, order: list[int]) -> set[int]:
+        chosen: set[int] = set()
+        for j in order:
+            trial = chosen | {j}
+            if budget is None or len(compose(trial, collapse)) <= budget:
+                chosen = trial
+        return chosen
+
+    order = list(range(len(candidates)))
+    selected = greedy(False, order)
+    collapse = any(
+        kind == "action" and movements[i].role not in narrative and j not in selected
+        for j, (i, kind, _) in enumerate(candidates)
+    )
+    if collapse:
+        order.sort(key=lambda j: movements[candidates[j][0]].role in narrative)
+        selected = greedy(True, order)
+    result = compose(selected, collapse)
+    if budget is not None and len(result) > budget:
+        result += "\n_La carte minimale dépasse le budget de longueur des actes._"
+    return result
