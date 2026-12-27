@@ -256,8 +256,8 @@ class DeepSynthesisAgent(BaseAgent):
             "## Motifs transversaux",
             "Des motifs qui franchissent plusieurs types d'artefacts (une "
             "famille de sophisme récurrente sur des arguments qui échouent "
-            "aussi à la vérification formelle ; des contre-arguments "
-            "convergeant vers le même point faible structurel).",
+            "aussi à la vérification formelle ; plusieurs de nos "
+            "contre-arguments visant le même point).",
         ),
         (
             "## Évaluation de la stratégie rhétorique",
@@ -268,8 +268,9 @@ class DeepSynthesisAgent(BaseAgent):
         (
             "## Vulnérabilités structurelles",
             "Là où l'argumentation est la plus faible : arguments hors de "
-            "l'extension admise, contre-arguments à fort score, croyances "
-            "rétractées, incohérences formelles.",
+            "l'extension admise, croyances rétractées, incohérences "
+            "formelles. Puis les plus fortes objections que nous lui "
+            "opposons.",
         ),
         (
             "## Synthèse interprétative",
@@ -346,11 +347,18 @@ class DeepSynthesisAgent(BaseAgent):
         f"{_RULE5_OPAQUE}"
         "6. 6 à 10 paragraphes au total, registre analytique, sans "
         "précaution oratoire.\n"
-        # #3390/R1141 — no rule 7. Attribution is carried by the artifact
-        # lines themselves (RAPPORTÉ / PERSONNAGE / PUBLIC, one wording from
-        # move_author_note, and the ARÈNE DE FICTION line): data the writer
-        # reads, not prose asking the writer to be careful — #3390's own
-        # anti-pendulum forbade the sentence the first delivery added.
+        # #4176 — a counter-argument is written by the pipeline, against the
+        # document. Unsaid, its content reaches the reader as a flaw found in
+        # the text.
+        "7. Un contre-argument du dossier est NOTRE objection, pas un constat "
+        "sur le document : la phrase qui le reprend la présente comme "
+        "nôtre.\n"
+        # #3390/R1141 — no attribution rule. Attribution is carried by the
+        # artifact lines themselves (RAPPORTÉ / PERSONNAGE / PUBLIC, one
+        # wording from move_author_note, and the ARÈNE DE FICTION line): data
+        # the writer reads, not prose asking the writer to be careful —
+        # #3390's own anti-pendulum forbade the sentence the first delivery
+        # added.
     )
     del _sections_block
 
