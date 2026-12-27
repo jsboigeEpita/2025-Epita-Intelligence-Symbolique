@@ -48,6 +48,7 @@ from __future__ import annotations
 import copy
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from types import SimpleNamespace
@@ -333,6 +334,26 @@ def render_spectacular_map_forms(
     )
 
 
+def _require_lossless_json(value: Any, path: str = "state") -> None:
+    """Reject values JSON would silently coerce, before invoking the reader."""
+    if value is None or type(value) in (str, bool, int):
+        return
+    if type(value) is float:
+        if math.isfinite(value):
+            return
+    elif type(value) is list:
+        for index, item in enumerate(value):
+            _require_lossless_json(item, f"{path}[{index}]")
+        return
+    elif type(value) is dict:
+        for key, item in value.items():
+            if type(key) is not str:
+                raise ValueError(f"non-string JSON key at {path}")
+            _require_lossless_json(item, f"{path}.{key}")
+        return
+    raise ValueError(f"non-JSON value at {path}: {type(value).__name__}")
+
+
 def build_serialized_map_state(
     state: Any, reader: Callable[[str], Mapping[str, Any]]
 ) -> str:
@@ -340,8 +361,13 @@ def build_serialized_map_state(
     if isinstance(state, dict):
         raw_snapshot = state
     else:
-        raw_snapshot = state.get_state_snapshot(summarize=False)
-    snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False))
+        # The standard snapshot uses default=str, losing types before we can
+        # inspect them. Validate the original attributes, not that snapshot.
+        raw_snapshot = {
+            k: v for k, v in vars(state).items() if not k.startswith("_logger")
+        }
+    _require_lossless_json(raw_snapshot)
+    snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False, allow_nan=False))
     document = snapshot.get("raw_text")
     if not isinstance(document, str) or not document.strip():
         raise ValueError("a non-empty raw_text is required to produce the map")
