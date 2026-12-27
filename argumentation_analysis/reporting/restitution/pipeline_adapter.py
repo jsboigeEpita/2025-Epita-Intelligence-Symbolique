@@ -45,19 +45,14 @@ title / date). The appendix layer strips ``raw_text`` defensively regardless.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import logging
-import math
 import os
-from pathlib import Path
-from typing import Any, Callable, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from argumentation_analysis.reporting.restitution.read_first_section import (
     read_first_section,
 )
 
-from .argument_map import ArgumentMap, restore_map
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
@@ -318,206 +313,13 @@ def _refused_findings(state: Any, act3: str) -> Optional[List[RefusedFinding]]:
     return annex_findings_of(act3, evidence)
 
 
-def render_spectacular_map_forms(
-    state: Any,
-    reader: Callable[[str], Mapping[str, Any]],
-    source_id: Optional[str] = None,
-    *,
-    frozen_report: str,
-) -> Dict[str, RenderedReport]:
-    """Produce one map and render both forms from one frozen state snapshot.
-
-    This is explicit opt-in; callers own the reader route and any persistence.
-    """
-    from .reference_map import report_boundaries
-
-    report_boundaries(frozen_report)
-    return render_serialized_map_forms(
-        build_serialized_map_state(
-            state, reader, frozen_report=frozen_report, source_id=source_id
-        ),
-        source_id,
-        frozen_report=frozen_report,
-    )
-
-
-def _require_lossless_json(value: Any, path: str = "state") -> None:
-    """Reject values JSON would silently coerce, before invoking the reader."""
-    if value is None or type(value) in (str, bool, int):
-        return
-    if type(value) is float:
-        if math.isfinite(value):
-            return
-    elif type(value) is list:
-        for index, item in enumerate(value):
-            _require_lossless_json(item, f"{path}[{index}]")
-        return
-    elif type(value) is dict:
-        for key, item in value.items():
-            if type(key) is not str:
-                raise ValueError(f"non-string JSON key at {path}")
-            _require_lossless_json(item, f"{path}.{key}")
-        return
-    raise ValueError(f"non-JSON value at {path}: {type(value).__name__}")
-
-
-def _state_digest(state: Mapping[str, Any]) -> str:
-    encoded = json.dumps(
-        state,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-        allow_nan=False,
-    ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
-
-
-def _validate_reference_report(
-    state: Mapping[str, Any], report: str, source_id: Optional[str]
-) -> None:
-    """Accept only the report reproducible byte-for-byte from this state."""
-    from .reference_map import report_boundaries
-
-    report_boundaries(report)
-    expected = render_spectacular_restitution(state, source_id=source_id).markdown
-    if report != expected:
-        raise ValueError("frozen reference report does not match the state render")
-
-
-def build_serialized_map_state(
-    state: Any,
-    reader: Callable[[str], Mapping[str, Any]],
-    *,
-    frozen_report: str,
-    source_id: Optional[str] = None,
-) -> str:
-    """Produce a private JSON state containing one verified map."""
-    if isinstance(state, dict):
-        raw_snapshot = state
-    else:
-        # The standard snapshot uses default=str, losing types before we can
-        # inspect them. Validate the original attributes, not that snapshot.
-        raw_snapshot = {
-            k: v for k, v in vars(state).items() if not k.startswith("_logger")
-        }
-    _require_lossless_json(raw_snapshot)
-    snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False, allow_nan=False))
-    if "argument_map_4203" in snapshot:
-        raise ValueError("state already contains an argument map")
-    document = snapshot.get("raw_text")
-    if not isinstance(document, str) or not document.strip():
-        raise ValueError("a non-empty raw_text is required to produce the map")
-    _validate_reference_report(snapshot, frozen_report, source_id)
-    state_sha256 = _state_digest(snapshot)
-    from .reference_reading import read_reference
-
-    reading = read_reference(document, reader)
-    _require_lossless_json(reading, "reading")
-    snapshot["argument_map_4203"] = {
-        "state_sha256": state_sha256,
-        "report_sha256": hashlib.sha256(frozen_report.encode("utf-8")).hexdigest(),
-        "source_id": source_id,
-        "document_sha256": hashlib.sha256(document.encode("utf-8")).hexdigest(),
-        "reading": reading,
-        "reading_sha256": hashlib.sha256(
-            json.dumps(
-                reading, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-        ).hexdigest(),
-    }
-    return json.dumps(snapshot, ensure_ascii=False)
-
-
-def validate_map_state_path(path: Path) -> Path:
-    """Check privacy and existing output before invoking a reader."""
-    root = Path(__file__).resolve().parents[2] / "evaluation" / "results"
-    resolved = path.resolve()
-    if not resolved.is_relative_to(root.resolve()):
-        raise ValueError("map state must be saved under evaluation/results")
-    if resolved.exists():
-        raise FileExistsError("map state already exists")
-    return resolved
-
-
-def save_serialized_map_state(serialized_state: str, path: Path) -> None:
-    """Persist corpus-bearing state only beneath this checkout's ignored results."""
-    resolved = validate_map_state_path(path)
-    resolved.parent.mkdir(parents=True, exist_ok=True)
-    with resolved.open("x", encoding="utf-8") as handle:
-        handle.write(serialized_state)
-
-
-def render_serialized_map_forms(
-    serialized_state: str, source_id: Optional[str] = None, *, frozen_report: str
-) -> Dict[str, RenderedReport]:
-    """Render both forms against the supplied frozen report, without another reading."""
-    from .readability_gate import GateVerdict
-
-    forms = render_frozen_reference_forms(serialized_state, frozen_report, source_id)
-    return {
-        form: RenderedReport(
-            markdown=text,
-            verdict=GateVerdict(
-                band="WARN",
-                reasons=[
-                    "Le contrôle de lisibilité n'a pas été exécuté sur cette forme de carte."
-                ],
-            ),
-        )
-        for form, text in forms.items()
-    }
-
-
-def render_frozen_reference_forms(
-    serialized_state: str, report: str, source_id: Optional[str] = None
-) -> Dict[str, str]:
-    """Apply the measured map to a supplied frozen report, without a new reading."""
-    from .reference_map import reading_from_map, render_forms
-
-    snapshot = json.loads(serialized_state)
-    document = snapshot.get("raw_text")
-    if not isinstance(document, str):
-        raise ValueError("serialized state has no raw_text")
-    record = snapshot.pop("argument_map_4203")
-    if record.get("state_sha256") != _state_digest(snapshot):
-        raise ValueError("saved reading does not match the state digest")
-    if (
-        record.get("report_sha256")
-        != hashlib.sha256(report.encode("utf-8")).hexdigest()
-    ):
-        raise ValueError("frozen reference report does not match its digest")
-    if record.get("source_id") != source_id:
-        raise ValueError("frozen reference report source does not match")
-    _validate_reference_report(snapshot, report, source_id)
-    if (
-        record.get("document_sha256")
-        != hashlib.sha256(document.encode("utf-8")).hexdigest()
-    ):
-        raise ValueError("saved reading does not match document")
-    if "reading" in record:
-        reading = record["reading"]
-        digest = hashlib.sha256(
-            json.dumps(
-                reading, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-        ).hexdigest()
-        if record.get("reading_sha256") != digest:
-            raise ValueError("saved reading does not match its digest")
-    else:
-        argument_map = restore_map(document, record)
-        reading = reading_from_map(argument_map, document)
-    return render_forms(report, snapshot, reading)
-
-
 def render_spectacular_restitution(
     state: Any,
     source_id: Optional[str] = None,
     *,
     output_path: Optional[str] = None,
     include_full_state_json: bool = False,
-    argument_map: Optional[ArgumentMap] = None,
-    map_placement: Optional[Mapping[str, Any]] = None,
-    map_form: str = "off",
+    reference_reading: Optional[Mapping[str, Any]] = None,
 ) -> RenderedReport:
     """Render the readable 3-act restitution report from a spectacular state.
 
@@ -556,13 +358,29 @@ def render_spectacular_restitution(
         degraded=acts.degraded,
         read_first=acts.read_first,
     )
+    map_builder = None
+    if reference_reading is not None:
+        import copy
+        from .reference_map import fill, join
+
+        raw_state = state if isinstance(state, dict) else vars(state)
+        reading = copy.deepcopy(dict(reference_reading))
+        movements, _, _, unplaced = join(raw_state, reading)
+
+        def map_builder(budget: int) -> str:
+            # The engine heading has one fewer character than the panel heading.
+            part, _, _ = fill(reading, movements, unplaced, budget + 1)
+            return part.replace(
+                "### Le document, mouvement par mouvement",
+                "## Le document, mouvement par mouvement",
+                1,
+            )
+
     report = render_restitution_report(
         acts,
         state=appendix_state,
         include_full_state_json=include_full_state_json,
-        argument_map=argument_map,
-        map_placement=map_placement,
-        map_form=map_form,
+        map_builder=map_builder,
         # #3560 (item 108): the annex closes the document with what the act
         # does not print whole. Read from the full state, on the act as it is
         # rendered.

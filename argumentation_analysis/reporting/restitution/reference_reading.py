@@ -2,7 +2,7 @@
 
 from typing import Any, Callable, Mapping
 
-from .argument_map import _locate, _normalized
+from .map_locations import _locate, _normalized
 from .map_prompts import (
     DOCUMENT_PROMPT,
     WINDOW_PROMPT,
@@ -109,6 +109,10 @@ def read_reference(
         if (nxt[1] - a) / len(document) > 0.15
     ]
     if not windows:
+        meta = reading.get("_meta")
+        if not isinstance(meta, dict):
+            meta = {}
+        reading["_meta"] = dict(meta, windows=[], windows_read=0, windows_failed=0)
         return reading
     replacements = {}
     for i, a, b in windows:
@@ -164,6 +168,9 @@ def read_reference(
     if not isinstance(meta, dict):
         meta = {}
     reading["_meta"] = dict(
-        meta, windows=[[a, b] for _, a, b in windows], windows_read=len(replacements)
+        meta,
+        windows=[[a, b] for _, a, b in windows],
+        windows_read=len(replacements),
+        windows_failed=len(windows) - len(replacements),
     )
     return reading
