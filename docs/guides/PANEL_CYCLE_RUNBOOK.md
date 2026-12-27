@@ -119,9 +119,11 @@ Before paying, in this order:
    before the copy, `libs/tweety/.assembly-incomplete` was left behind and
    still blocks the start: compare the folder with the main clone, then move
    that file away. **Start the Java machine once in the clone before
-   launching** (`python -c "from argumentation_analysis.core.jvm_setup import
-   initialize_jvm; print(initialize_jvm())"` prints `True`). Without it every
-   formal phase fails and the batch goes on; #4214 will make the batch refuse.
+   launching**: `python -m argumentation_analysis.core.jvm_preflight` says
+   whether it starts and, when it does not, why. The batch runs the same check
+   before its first document and stops there if it fails (#4214);
+   `--without-java` runs without it on purpose, and each recorded state then
+   says Java was declined.
 2. Run from the seat's environment (`docs/guides/DEV_ENV_SEATS.md`). The
    runner launches every command with the interpreter that launched it.
 3. `python scripts/panel/openrouter_credit.py` — the key must have more left

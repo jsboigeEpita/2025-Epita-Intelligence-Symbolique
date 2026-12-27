@@ -69,6 +69,8 @@ def _load_runner(kb_root: Path):
     spec.loader.exec_module(module)
     # #4111 — ``main()`` locks its knowledge base: never the checkout's own.
     module.DEFAULT_KB = kb_root
+    # #4214 — ``main()`` starts Java in a child first; not this file's subject.
+    module._java_starts = lambda: True
     return module
 
 

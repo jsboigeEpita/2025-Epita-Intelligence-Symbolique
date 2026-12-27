@@ -42,6 +42,8 @@ from scripts.dataset import run_corpus_batch as batch
 kb, barrier = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 label, pause = sys.argv[3], sys.argv[4]
 batch.DEFAULT_KB = kb
+# #4214 — no Java start: the pipeline here is a double.
+batch._java_starts = lambda: True
 dotenv.load_dotenv = lambda *a, **k: None
 os.environ['TEXT_CONFIG_PASSPHRASE'] = 'synthetic-only'
 crypto = types.ModuleType('argumentation_analysis.core.utils.crypto_utils')

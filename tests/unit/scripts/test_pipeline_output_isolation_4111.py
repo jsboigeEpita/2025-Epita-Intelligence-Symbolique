@@ -18,6 +18,8 @@ batch.DEFAULT_KB = shared
 # The writer lock (#4111 slice 2) refuses a second producer on one knowledge
 # base. This witness is about the outputs staying apart, so it steps around it.
 batch.hold_for_life = lambda kb_root: True
+# #4214 — no Java start either: the pipeline here is a double.
+batch._java_starts = lambda: True
 dotenv.load_dotenv = lambda *a, **k: None
 os.environ['TEXT_CONFIG_PASSPHRASE'] = 'synthetic-only'
 crypto = types.ModuleType('argumentation_analysis.core.utils.crypto_utils')
