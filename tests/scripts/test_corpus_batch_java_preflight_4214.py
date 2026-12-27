@@ -27,6 +27,9 @@ SCRIPT = (
     Path(__file__).resolve().parents[2] / "scripts" / "dataset" / "run_corpus_batch.py"
 )
 
+# The child's module, written out: the launch census of #1853 reads a string.
+PREFLIGHT = "argumentation_analysis.core.jvm_preflight"
+
 NOTHING_INSTALLED = "java preflight: Aucun environnement Java valide trouvé. Arrêt.\n"
 MARKER_LEFT_BEHIND = (
     "java preflight: libs/tweety porte .assembly-incomplete: assemblage "
@@ -84,7 +87,7 @@ def _double_child(monkeypatch, returncode: int, stderr: str = ""):
     real = subprocess.run
 
     def _run(command, **kwargs):
-        if jvm_preflight.PREFLIGHT_MODULE not in command:
+        if PREFLIGHT not in command:
             return real(command, **kwargs)
         seen.append((command, kwargs))
         return subprocess.CompletedProcess(command, returncode, "", stderr)
@@ -119,7 +122,7 @@ def test_no_java_no_document(runner, monkeypatch, tmp_path, caplog, said, cause)
     assert runner.loaded == [], "the dataset was read before the refusal"
     assert documents == [], "a document was run although Java does not start"
     command, _ = seen[0]
-    assert command[1:] == ["-m", jvm_preflight.PREFLIGHT_MODULE]
+    assert command[1:] == ["-m", PREFLIGHT]
 
 
 def test_a_start_that_hangs_is_a_refusal(monkeypatch):
