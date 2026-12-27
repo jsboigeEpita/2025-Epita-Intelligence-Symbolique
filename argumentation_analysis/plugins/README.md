@@ -28,25 +28,25 @@ Le paquet n'expose rien au sens Python (pas d'`__all__`, pas de ré-export). Les
 
 | Nom | Fichier | `@kernel_function` | Statut mesuré (ancre de production) |
 |---|---|---|---|
-| `TweetyLogicPlugin` | `tweety_logic_plugin.py` | 21 | vivant — `registry_setup.py:363`, `agents/factory.py:87-90` |
-| `CoordinatedLogicPlugin` | `coordinated_logic_plugin.py` | 5 | vivant, **1 seul consommateur** — `agents/factory.py:165-168` |
-| `LogicAgentPlugin` | `logic_agent_plugin.py` | 8 | vivant (registre) — `registry_setup.py:382` |
-| `TweetyResultInterpretationPlugin` | `tweety_result_interpretation_plugin.py` | 7 | vivant — `registry_setup.py:407`, `invoke_callables.py:9719` |
-| `GovernancePlugin` | `governance_plugin.py` | 6 | vivant — `agents/factory.py:99-102`, `invoke_callables.py:1928` |
-| `KBToTweetyPlugin` | `kb_to_tweety_plugin.py` | 5 | vivant — `registry_setup.py:444`, `invoke_callables.py:9564` |
-| `NLToLogicPlugin` | `nl_to_logic_plugin.py` | 5 | vivant — `agents/factory.py:91-94` |
-| `QualityScoringPlugin` | `quality_scoring_plugin.py` | 4 | vivant — `agents/factory.py:95-98` |
-| `ATMSPlugin` | `atms_plugin.py` | 4 | vivant — `agents/factory.py:115-118` |
-| `TextToKBPlugin` | `text_to_kb_plugin.py` | 3 | vivant — `registry_setup.py:426`, `invoke_callables.py:9484` |
-| `NarrativeSynthesisPlugin` | `narrative_synthesis_plugin.py` | 3 | vivant — `agents/factory.py:156-159`, `invoke_callables.py:9031` |
-| `FrenchFallacyPlugin` | `french_fallacy_plugin.py` | 3 | vivant — `agents/factory.py:83-86` |
-| `BeliefRevisionPlugin` | `belief_revision_plugin.py` | 3 | vivant — `agents/factory.py:132-135` |
-| `ExplorationPlugin` | `exploration_plugin.py` | 3 | vivant **en intra-paquet** — `fallacy_workflow_plugin.py:41,254,274` |
-| `ASPICPlugin` | `aspic_plugin.py` | 2 | vivant — `agents/factory.py:128-131` |
-| `RankingPlugin` | `ranking_plugin.py` | 2 | vivant — `agents/factory.py:124-127` |
-| `FallacyWorkflowPlugin` | `fallacy_workflow_plugin.py` | 1 | vivant, surface la plus large — `registry_setup.py:253,299`, `invoke_callables.py:2853,5309,5751` |
-| `ToulminPlugin` | `toulmin_plugin.py` | 1 | **déclaré sans implémentation, et monté nulle part** (#2145) — registre `agents/factory.py:160-163`, corps `NotImplementedError` `toulmin_plugin.py` |
-| `JTMSSemanticKernelPlugin` | `semantic_kernel/jtms_plugin.py` | 5 | vivant (sous-paquet, fiche propre) — `api/jtms_endpoints.py:53` |
+| `TweetyLogicPlugin` | `tweety_logic_plugin.py` | 21 | fabrique `_PLUGIN_REGISTRY` ; déclaration de capacité retirée en #1604 |
+| `CoordinatedLogicPlugin` | `coordinated_logic_plugin.py` | 5 | déclaré dans `_PLUGIN_REGISTRY` |
+| `LogicAgentPlugin` | `logic_agent_plugin.py` | 8 | fabrique `_PLUGIN_REGISTRY` ; déclaration de capacité retirée en #1604 |
+| `TweetyResultInterpretationPlugin` | `tweety_result_interpretation_plugin.py` | 7 | `setup_registry` ; `_invoke_tweety_interpretation` |
+| `GovernancePlugin` | `governance_plugin.py` | 6 | `_PLUGIN_REGISTRY` ; `_invoke_governance` |
+| `KBToTweetyPlugin` | `kb_to_tweety_plugin.py` | 5 | `setup_registry` ; `_invoke_kb_to_tweety` |
+| `NLToLogicPlugin` | `nl_to_logic_plugin.py` | 5 | `_PLUGIN_REGISTRY` |
+| `QualityScoringPlugin` | `quality_scoring_plugin.py` | 4 | `_PLUGIN_REGISTRY` |
+| `ATMSPlugin` | `atms_plugin.py` | 4 | `_PLUGIN_REGISTRY` |
+| `TextToKBPlugin` | `text_to_kb_plugin.py` | 3 | `setup_registry` ; `_invoke_text_to_kb` |
+| `NarrativeSynthesisPlugin` | `narrative_synthesis_plugin.py` | 3 | `_PLUGIN_REGISTRY` ; `_invoke_narrative_synthesis` |
+| `FrenchFallacyPlugin` | `french_fallacy_plugin.py` | 3 | `_PLUGIN_REGISTRY` |
+| `BeliefRevisionPlugin` | `belief_revision_plugin.py` | 3 | `_PLUGIN_REGISTRY` |
+| `ExplorationPlugin` | `exploration_plugin.py` | 3 | construit et monté par `FallacyWorkflowPlugin` |
+| `ASPICPlugin` | `aspic_plugin.py` | 2 | `_PLUGIN_REGISTRY` |
+| `RankingPlugin` | `ranking_plugin.py` | 2 | `_PLUGIN_REGISTRY` |
+| `FallacyWorkflowPlugin` | `fallacy_workflow_plugin.py` | 1 | `_PLUGIN_REGISTRY` ; `setup_registry` comme service |
+| `ToulminPlugin` | `toulmin_plugin.py` | 1 | `_PLUGIN_REGISTRY` ; sa méthode lève `NotImplementedError`, son montage a été retiré (#2145) |
+| `JTMSSemanticKernelPlugin` | `semantic_kernel/jtms_plugin.py` | 5 | sous-paquet avec fiche propre et routes JTMS |
 
 Non-classes porteuses de contrat : `identification_models.py` (2 modèles Pydantic, `:7`, `:39`), `kernel_input.py` (`parse_kernel_json_object:15`). Modèles Pydantic au total : **9** sur **3** modules (`identification_models.py` 2 ; `kb_to_tweety_plugin.py` 3 : `:27`, `:43`, `:52` ; `text_to_kb_plugin.py` 4 : `:26`, `:32`, `:40`, `:46`).
 
@@ -54,10 +54,10 @@ Non-classes porteuses de contrat : `identification_models.py` (2 modèles Pydant
 
 | Nom enregistré | Site « enveloppe mince » | Site `tweety_logic_plugin` | Même spécialité d'agent ? |
 |---|---|---|---|
-| `analyze_aspic` | `aspic_plugin.py` | `tweety_logic_plugin.py` | oui (`formal_logic`, `agents/factory.py:60,66`) |
-| `check_fol_consistency` | `logic_agent_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,68` **et** `watson` `:78`) |
-| `rank_arguments` | `ranking_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,65`) |
-| `revise_beliefs` | `belief_revision_plugin.py` | `tweety_logic_plugin.py` | oui (`agents/factory.py:60,67`) |
+| `analyze_aspic` | `aspic_plugin.py` | `tweety_logic_plugin.py` | oui : `formal_logic` dans `AGENT_SPECIALITY_MAP` (`agents/factory.py`) |
+| `check_fol_consistency` | `logic_agent_plugin.py` | `tweety_logic_plugin.py` | oui : `formal_logic` et `watson` dans `AGENT_SPECIALITY_MAP` |
+| `rank_arguments` | `ranking_plugin.py` | `tweety_logic_plugin.py` | oui : `formal_logic` dans `AGENT_SPECIALITY_MAP` |
+| `revise_beliefs` | `belief_revision_plugin.py` | `tweety_logic_plugin.py` | oui : `formal_logic` dans `AGENT_SPECIALITY_MAP` |
 
 Aucun `name=` de décorateur ne renomme ces `def` : **0 écart** entre nom de `def` et kwarg `name=` sur l'ensemble du paquet (mesure AST). Les deux implémentations diffèrent réellement — `aspic_plugin.py:25-37` appelle `ASPICHandler.analyze_aspic_framework` sur un `json.loads` brut, sans normalisation ; `tweety_logic_plugin.py` passe par `parse_kernel_json_object` puis `json.dumps(..., default=str)` et porte `@_jvm_required`. **Conséquence mesurable : les deux côtés de chaque paire sont montés sur la même spécialité**, donc un agent `formal_logic` voit deux outils homonymes sous deux préfixes différents.
 
@@ -70,7 +70,7 @@ Aucun `name=` de décorateur ne renomme ces `def` : **0 écart** entre nom de `d
 | Entrée | Emplacement | Nature |
 |---|---|---|
 | Fabrique d'agents | `agents/factory.py` (`_PLUGIN_REGISTRY`, **17 entrées** vers ce paquet) → `:56-79` (`AGENT_SPECIALITY_MAP`) → `:352-433` (`load_plugins_for_agent`, montage `kernel.add_plugin` à `:384` et `:420`) ou `:251-349` (`get_plugin_instances`, pour `ChatCompletionAgent(plugins=…)`) | voie réelle de montage sur un kernel |
-| Registre de capacités | `orchestration/registry_setup.py:363`, `:382`, `:407`, `:426`, `:444` (5 `register_plugin`) | déclaration, sans montage de kernel |
+| Registre de capacités | `setup_registry` dans `orchestration/registry_setup.py` : trois `register_plugin` | déclaration, sans montage de kernel |
 | Registre de capacités (service) | `registry_setup.py:253` et `:299` — `FallacyWorkflowPlugin` enregistré comme **service**, pas plugin (il exige un kernel + un LLM) | service |
 | Services miroirs | `registry_setup.py:538-557` — `text_to_kb_service`, `kb_to_tweety_service`, `tweety_interpretation_service`, corps `type(name, (), {})` + `invoke=_invoke_*` | redéclaration en service |
 | Harnais de benchmark | `evaluation/plugin_benchmark.py` (`PLUGIN_REGISTRY`, 13 entrées) | exécution hors run d'analyse |

@@ -73,7 +73,7 @@ argumentation_analysis/plugin_framework/core/plugins/standard/README.md	2
 argumentation_analysis/plugin_framework/core/plugins/standard/external_verification/README.md	1
 argumentation_analysis/plugin_framework/core/plugins/standard/taxonomy_explorer/README.md	6
 argumentation_analysis/plugin_framework/core/services/README.md	4
-argumentation_analysis/plugins/README.md	41
+argumentation_analysis/plugins/README.md	17
 argumentation_analysis/plugins/analysis_tools/README.md	19
 argumentation_analysis/plugins/analysis_tools/logic/README.md	3
 argumentation_analysis/reporting/README.md	40
