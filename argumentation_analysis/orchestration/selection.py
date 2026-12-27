@@ -81,6 +81,7 @@ __all__ = [
     "FORMAL_PRIORITY_EVERY_TARGET",
     "FORMAL_PRIORITY_PILLARS",
     "named_move_residue",
+    "per_argument_selection",
     "named_moves_with_retained_finding",
     "state_text_length",
 ]
@@ -1756,9 +1757,49 @@ def anchored_units_for_named_moves(
     anchors (#3518), then the passages of « À lire d'abord » (#4138,
     :func:`read_first_seats`). Deterministic from the state, and ``[]`` when
     neither supplies one.
+
+    The section's units are built first: one of them shortens the extent of an
+    earlier unit that has no source quote, and the anchors have to see the
+    move that unit no longer covers.
     """
-    anchored = _move_anchored_units(state, population)
-    return anchored + read_first_seats(state, [*population, *anchored])[1]
+    warned = read_first_seats(state, population)[1]
+    return _move_anchored_units(state, [*population, *warned]) + warned
+
+
+def per_argument_selection(
+    state: Any,
+    population: Sequence[SelectableUnit],
+    *,
+    budget: Optional[int] = None,
+    doc_length: Optional[int] = None,
+    priority_spans: Optional[Sequence[Tuple[int, int]]] = None,
+    priority_unit_ids: Optional[Collection[str]] = None,
+) -> SelectionResult:
+    """The per-argument pass's selection, the one production and the panel
+    replay both call.
+
+    The passages of « À lire d'abord » are seated first (#4138), and the
+    budget grows by the number of seats so they take no named move's place
+    (``examined_unit_budget``). ``budget`` overrides it (a replay at another
+    size); ``doc_length`` sizes it when the state carries no text.
+    """
+    from argumentation_analysis.agents.core.reading import examined_unit_budget
+    from argumentation_analysis.core.reading_window import per_argument_unit_budget
+
+    seat_ids = read_first_seats(state, population)[0]
+    text_length = state_text_length(state)
+    if budget is None:
+        budget = examined_unit_budget(state, seats=len(seat_ids))
+    if budget is None:
+        budget = per_argument_unit_budget(text_length or doc_length or 0)
+    return select_with_seats(
+        population,
+        budget,
+        seat_ids,
+        text_length=text_length,
+        priority_spans=priority_spans,
+        priority_unit_ids=priority_unit_ids,
+    )
 
 
 def _move_anchored_units(

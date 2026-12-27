@@ -116,12 +116,11 @@ from argumentation_analysis.orchestration.selection import (
     formal_pillar_record,
     merged_population_units,
     named_move_residue,
+    per_argument_selection,
     pillar_record_for_selection,
     pillar_seat_selection,
-    read_first_seats,
     rests_on_unit_ids,
     select_for_budget,
-    select_with_seats,
     state_text_length,
 )
 from argumentation_analysis.orchestration.walk_outcomes import (  # #3948
@@ -11878,17 +11877,13 @@ def _extract_arguments_for_parallel(
             # in selection.py — the selector's own overlap rule, shared
             # with the winner-reading writer (#3326) so a second coverage
             # write cannot erase it.
-            from argumentation_analysis.agents.core.reading import (
-                examined_unit_budget,
-            )
-
-            _doc_length = state_text_length(state_obj) or len(input_text)
-            _fr_budget = examined_unit_budget(state_obj)
-            _unit_budget = (
-                _fr_budget
-                if _fr_budget is not None
-                else per_argument_unit_budget(_doc_length)
-            )
+            #
+            # #4138 — ``per_argument_selection`` sizes and draws the pick: the
+            # passages of « À lire d'abord » are seated first and widen the
+            # budget by their number. The panel replay calls the same
+            # function. On the passages the lens had never examined, it found
+            # what holds on 14 of 30, against 6 of 30 on others.
+            #
             # #3511 (2n) — the rests-on variant, armed only through the
             # switch resolved ONCE at pipeline setup
             # (``_resolve_rests_on``, unified_pipeline): the resolved arm
@@ -11901,25 +11896,17 @@ def _extract_arguments_for_parallel(
             # rests on join the priority set — the same ids
             # ``scripts/panel/_common.py`` replays, so the paired draw
             # runs both arms through this one seam.
-            _hints: Dict[str, Any] = {
-                "text_length": state_text_length(state_obj),
-                "priority_spans": _selection_priority_spans(state_obj),
-                "priority_unit_ids": (
+            selection = per_argument_selection(
+                state_obj,
+                population,
+                doc_length=state_text_length(state_obj) or len(input_text),
+                priority_spans=_selection_priority_spans(state_obj),
+                priority_unit_ids=(
                     rests_on_unit_ids(state_obj, population)
                     if getattr(state_obj, "rests_on_armed", False)
                     else None
                 ),
-            }
-            # #4138 — the passages of « À lire d'abord » are seated before the
-            # pick, in the same budget: on those the lens had never examined,
-            # it found what holds on 14 of 30, against 6 of 30 on others.
-            _seat_ids = read_first_seats(state_obj, population)[0]
-            if _seat_ids:
-                selection = select_with_seats(
-                    population, _unit_budget, _seat_ids, **_hints
-                )
-            else:
-                selection = select_for_budget(population, _unit_budget, **_hints)
+            )
             if hasattr(state_obj, "record_analysis_coverage"):
                 state_obj.record_analysis_coverage(
                     "fallacy_per_argument",
