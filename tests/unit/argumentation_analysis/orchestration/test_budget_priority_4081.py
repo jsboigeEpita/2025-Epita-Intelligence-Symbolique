@@ -946,6 +946,37 @@ class TestOrderingBeforeTheReading:
         assert "before the reading" in (tampered["quality"].error or "")
 
 
+def _assert_synthesis_selector_sites(source: str) -> None:
+    """Account for every direct selector call, including confidence ordering."""
+    import ast
+    import textwrap
+
+    tree = ast.parse(textwrap.dedent(source))
+    calls = sorted(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            and (
+                isinstance(node.func, ast.Name)
+                and node.func.id == "select_for_budget"
+                or isinstance(node.func, ast.Attribute)
+                and node.func.attr == "select_for_budget"
+            )
+        ),
+        key=lambda node: (node.lineno, node.col_offset),
+    )
+    expected = (
+        "select_for_budget(_f_units, max_items_per_field, text_length=state_text_length(state))",
+        "select_for_budget(_firm, _seats, text_length=state_text_length(state))",
+        "select_for_budget(_low, max(0, _seats - len(_chosen_firm)), text_length=state_text_length(state))",
+        "select_for_budget(_ordered, len(_ordered), text_length=state_text_length(state))",
+    )
+    assert [ast.dump(call) for call in calls] == [
+        ast.dump(ast.parse(call, mode="eval").body) for call in expected
+    ], "synthesis selector sites or their budgets changed; account for every site"
+
+
 class TestSourceCensus:
     """Every budgeted site #4081 lists is wired through the ONE seam, at its
     unchanged budget; the sites deliberately left out still call the selector."""
@@ -972,7 +1003,23 @@ class TestSourceCensus:
         # Synthesis: arguments armed, fallacy lines untouched.
         briefing = inspect.getsource(DeepSynthesisAgent.build_artifact_briefing)
         assert "budgeted_selection(" in briefing
-        assert briefing.count("select_for_budget(") == 1  # the fallacy lines only
+        _assert_synthesis_selector_sites(briefing)
+
+    def test_synthesis_census_rejects_an_extra_site_and_changed_budget(self) -> None:
+        import inspect
+
+        briefing = inspect.getsource(DeepSynthesisAgent.build_artifact_briefing)
+        with pytest.raises(AssertionError, match="selector sites"):
+            _assert_synthesis_selector_sites(
+                briefing + "\n    select_for_budget(_syn_units, 15)\n"
+            )
+        with pytest.raises(AssertionError, match="selector sites"):
+            _assert_synthesis_selector_sites(
+                briefing.replace(
+                    "_f_units, max_items_per_field, text_length=state_text_length(state)",
+                    "_f_units, 999, text_length=state_text_length(state)",
+                )
+            )
 
     def test_the_replay_covers_every_listed_site(self) -> None:
         from scripts.panel import budget_priority_replay as replay
