@@ -14,9 +14,9 @@ Un module : `jtms_plugin.py` (631 lignes) — `JTMSSemanticKernelPlugin` (:36), 
 
 ## Points d'entrée valides
 
-**Routes API dédiées** (montage mesuré) : `api/main.py` monte `jtms_router` sous `/api/v1` (sous garde `_JTMS_AVAILABLE`, import :31-37) → `argumentation_analysis/api/jtms_endpoints.py` expose les 5 endpoints de commodité `@jtms_router.post("/sk/...")` :795, :826, :859, :888, :917, tous `Depends(get_sk_plugin)` → `create_jtms_plugin` (:100 via :60). Snapshot OpenAPI : `api/openapi.snapshot.json:1604-1927` (les 5 chemins `/api/v1/jtms/sk/...`, depuis #2723).
+**Routes API dédiées** (montage mesuré) : `api/main.py` monte `jtms_router` sous `/api/v1` (sous garde `_JTMS_AVAILABLE`, import :31-37) → `argumentation_analysis/api/jtms_endpoints.py` expose les 5 endpoints de commodité `@jtms_router.post("/sk/...")` :795, :826, :859, :888, :917, tous `Depends(get_sk_plugin)` → `create_jtms_plugin` (:100 via :60). Snapshot OpenAPI : les cinq clés `/api/v1/jtms/sk/...` de `paths` dans `api/openapi.snapshot.json` (depuis #2723).
 
-Consommateur secondaire : `evaluation/plugin_benchmark.py:461`.
+Référencement secondaire : `PluginBenchmarkSuite` dans `evaluation/plugin_benchmark.py` déclare le plugin dans son registre ; cette déclaration ne prouve pas à elle seule une exécution.
 
 ## Amont / aval
 
@@ -37,11 +37,11 @@ Aucun artefact produit. Lecteurs : développeurs API (endpoints `/sk/`), benchma
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentation_analysis/plugins/test_jtms_sk_plugin.py -v
 ```
 
-**41 `def test_`** ; complément integration : `tests/integration/triage/test_realite_pure_jtms.py:92`, `test_jtms_imports.py:28`.
+**41 `def test_`** lors du relevé initial ; compléments d'intégration : `test_imports_jtms_reels` dans `tests/integration/triage/test_realite_pure_jtms.py` et `test_axe_b_jtms_imports` dans `tests/integration/triage/test_jtms_imports.py`.
 
 ## Frères et parent
 
-Parent : `plugins/` (sans README propre — décrits dans le [`README racine`](../../README.md)). Services amont : [`../../services/jtms/`](../../services/jtms/README.md). Faux frère : `../../integrations/` (résiduel, répertoire léger sans fiche).
+Parent : [`plugins/`](../README.md), qui possède sa propre fiche. Services amont : [`../../services/jtms/`](../../services/jtms/README.md). Faux frère : `../../integrations/` (résiduel, répertoire léger sans fiche).
 
 ## Limites connues
 
