@@ -399,6 +399,54 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     )
     assert "First act." in report and "Second act." in report and "Third act." in report
     assert result["argument_map_status"] == "completed"
+    assert result["argument_map_windows_failed"] == 0
+
+
+def test_failed_window_is_reported_as_degraded():
+    import asyncio
+    from argumentation_analysis.core.capability_registry import CapabilityRegistry
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        run_unified_analysis,
+    )
+
+    state = UnifiedAnalysisState(DOCUMENT)
+    state.act1_framing = "First act."
+    state.act2_narrative = "Second act."
+    state.act3_conclusion = "Third act."
+    calls = []
+
+    def reader(prompt):
+        calls.append(prompt)
+        if "<document>" in prompt:
+            data = candidate()
+            data["movements"] = data["movements"][:1]
+            return data
+        return {"mouvements": []}
+
+    workflow = (
+        WorkflowBuilder("test")
+        .add_phase("missing", capability="not_registered", optional=True)
+        .build()
+    )
+    result = asyncio.run(
+        run_unified_analysis(
+            DOCUMENT,
+            registry=CapabilityRegistry(),
+            custom_workflow=workflow,
+            state=state,
+            render_restitution=True,
+            context={"argument_map_reader": reader},
+        )
+    )
+    assert len(calls) == 3
+    assert result["argument_map_status"] == "degraded"
+    assert result["argument_map_windows_failed"] == 1
+    assert (
+        "## Le document, mouvement par mouvement"
+        in result["restitution_report"].markdown
+    )
 
 
 @pytest.mark.parametrize("failure", ["reader", "renderer"])

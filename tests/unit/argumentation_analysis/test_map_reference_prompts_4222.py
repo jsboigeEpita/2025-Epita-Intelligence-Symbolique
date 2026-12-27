@@ -150,6 +150,8 @@ def test_reference_reader_retains_missing_locations_and_retries_window():
     assert reading["mouvements"][0]["start"] == 0
     assert reading["mouvements"][0]["quote_at"] is None
     assert reading["mouvements"][1]["start"] is None
+    assert reading["_meta"]["windows_read"] == 0
+    assert reading["_meta"]["windows_failed"] == 1
 
 
 def test_document_character_limit_is_inclusive_and_precedes_reader():

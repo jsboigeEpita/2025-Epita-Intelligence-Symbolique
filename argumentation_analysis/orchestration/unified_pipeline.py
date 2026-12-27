@@ -979,7 +979,11 @@ async def run_unified_analysis(
                     result["argument_map_status"] = "failed"
                 else:
                     result["restitution_report"] = mapped
-                    result["argument_map_status"] = "completed"
+                    failed_windows = reading.get("_meta", {}).get("windows_failed", 0)
+                    result["argument_map_windows_failed"] = failed_windows
+                    result["argument_map_status"] = (
+                        "degraded" if failed_windows else "completed"
+                    )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",

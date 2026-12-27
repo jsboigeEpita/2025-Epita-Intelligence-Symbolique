@@ -73,14 +73,67 @@ def _require_lossless_json(value: Any, path: str = "state") -> None:
     raise ValueError(f"non-JSON value at {path}: {type(value).__name__}")
 
 
+def _encode_snapshot(state: Mapping[str, Any]) -> tuple[dict[str, Any], list[int]]:
+    """Encode only the known list of integer-pair spans; reject other tuples."""
+    snapshot = dict(state)
+    indices: list[int] = []
+    spans = snapshot.get("semantic_priority_spans")
+    if isinstance(spans, list):
+        encoded_spans = []
+        for index, span in enumerate(spans):
+            if type(span) is tuple:
+                if len(span) != 2 or any(type(value) is not int for value in span):
+                    raise ValueError(
+                        f"invalid semantic priority span tuple at index {index}"
+                    )
+                indices.append(index)
+                encoded_spans.append(list(span))
+            else:
+                encoded_spans.append(span)
+        snapshot["semantic_priority_spans"] = encoded_spans
+    _require_lossless_json(snapshot)
+    return snapshot, indices
+
+
+def _restore_priority_spans(snapshot: dict[str, Any], indices: Any) -> None:
+    if not isinstance(indices, list) or any(type(i) is not int for i in indices):
+        raise ValueError("invalid semantic priority span tuple indices")
+    if indices != sorted(set(indices)):
+        raise ValueError("invalid semantic priority span tuple indices")
+    if not indices:
+        return
+    spans = snapshot.get("semantic_priority_spans")
+    if not isinstance(spans, list):
+        raise ValueError("missing semantic priority spans")
+    for index in indices:
+        if not 0 <= index < len(spans):
+            raise ValueError("invalid semantic priority span tuple index")
+        span = spans[index]
+        if (
+            not isinstance(span, list)
+            or len(span) != 2
+            or any(type(x) is not int for x in span)
+        ):
+            raise ValueError("invalid saved semantic priority span")
+        spans[index] = tuple(span)
+
+
 def _state_digest(state: Mapping[str, Any]) -> str:
+    snapshot, indices = _encode_snapshot(state)
     encoded = json.dumps(
-        state,
+        snapshot,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
         allow_nan=False,
     ).encode("utf-8")
+    if indices:
+        encoded = (
+            b"semantic-priority-tuples-v1\0"
+            + json.dumps(indices).encode("ascii")
+            + b"\0"
+            + encoded
+        )
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -128,8 +181,11 @@ def build_serialized_map_state(
         raw_snapshot = {
             k: v for k, v in vars(state).items() if not k.startswith("_logger")
         }
-    _require_lossless_json(raw_snapshot)
-    snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False, allow_nan=False))
+    encoded_snapshot, tuple_indices = _encode_snapshot(raw_snapshot)
+    snapshot = json.loads(
+        json.dumps(encoded_snapshot, ensure_ascii=False, allow_nan=False)
+    )
+    _restore_priority_spans(snapshot, tuple_indices)
     if "argument_map_4203" in snapshot:
         raise ValueError("state already contains an argument map")
     document = snapshot.get("raw_text")
@@ -151,6 +207,10 @@ def build_serialized_map_state(
             ).encode("utf-8")
         ).hexdigest(),
     }
+    if tuple_indices:
+        snapshot["argument_map_4203"][
+            "semantic_priority_span_tuple_indices"
+        ] = tuple_indices
     return json.dumps(snapshot, ensure_ascii=False)
 
 
@@ -212,6 +272,9 @@ def render_frozen_reference_forms(
     if not isinstance(document, str):
         raise ValueError("serialized state has no raw_text")
     record = snapshot.pop("argument_map_4203")
+    _restore_priority_spans(
+        snapshot, record.get("semantic_priority_span_tuple_indices", [])
+    )
     if record.get("state_sha256") != _state_digest(snapshot):
         raise ValueError("saved reading does not match the state digest")
     if (
