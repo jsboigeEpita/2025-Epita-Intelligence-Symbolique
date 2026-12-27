@@ -865,6 +865,11 @@ REGISTRY = {
         "the overflow line names the rest and every detection stays in the "
         "report, marked contested — never a filter (#2928; #3536 census)",
     ),
+    ("argumentation_analysis/reporting/restitution/native_dung.py", "text", "160", 1): (
+        "window",
+        "the arbitration prompt receives only the first 160 characters of a passage",
+        "an ellipsis marks a shortened passage in the arbitration note — #2850",
+    ),
     ("argumentation_analysis/orchestration/invoke_callables.py", "arguments", "6", 1): (
         "population_cap",
         "stateless fallback: first 6 of the extract window become the conflict-detector positions; with a state the positions are the stratified merged-population selection",

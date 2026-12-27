@@ -638,7 +638,7 @@ def arbitration_note(state: Any) -> str:
             else ""
         )
         where = (
-            f"passage « {text} »"
+            f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
             if text
             else (f"unité {unit}" if unit else "une même unité")
         )
