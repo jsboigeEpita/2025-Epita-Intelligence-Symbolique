@@ -1197,6 +1197,7 @@ def unharvested(cfg: Config, panel: Sequence[str]) -> List[str]:
 # refused rather than silently omitted or copied into a public run record.
 _PIPELINE_ARM_SWITCHES = frozenset(
     {
+        "ARGUMENTATION_ARGUMENT_MAP",
         "ARGUMENTATION_BLIND_SPOT_CHECK",
         "ARGUMENTATION_BUDGET_PRIORITY",
         "ARGUMENTATION_CARRYING_FALLACIES",

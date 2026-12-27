@@ -1,6 +1,8 @@
 """Read and retain the reference's movement records without inventing locations."""
 
-from typing import Any, Callable, Mapping
+import logging
+import os
+from typing import Any, Callable, Mapping, Optional
 
 from .map_locations import _locate, _normalized
 from .map_prompts import (
@@ -10,6 +12,42 @@ from .map_prompts import (
     require_prompt_size,
 )
 
+logger = logging.getLogger(__name__)
+
+#: Off by default: with ``on``, the pipeline builds the reader on its own route.
+ARGUMENT_MAP_ENV_VAR = "ARGUMENTATION_ARGUMENT_MAP"
+ARGUMENT_MAP_VALUES = ("off", "on")
+
+
+def parse_argument_map_value(raw: str, *, env_var: str = ARGUMENT_MAP_ENV_VAR) -> str:
+    """The arm a raw value names; empty is the control, unknown raises."""
+    value = (raw or "").strip().lower()
+    if not value:
+        return "off"
+    if value not in ARGUMENT_MAP_VALUES:
+        raise ValueError(
+            f"{env_var}={raw!r}: expected one of {', '.join(ARGUMENT_MAP_VALUES)}"
+        )
+    return value
+
+
+def argument_map_from_env(env_var: str = ARGUMENT_MAP_ENV_VAR) -> str:
+    """The arm the environment names, read once at pipeline setup."""
+    return parse_argument_map_value(os.environ.get(env_var, ""), env_var=env_var)
+
+
+class UnusableAnswer(ValueError):
+    """The model answered with nothing to read; the message never quotes it."""
+
+
+def _cause(exc: Exception) -> str:
+    """Name a failed attempt without its message, which may carry the text."""
+    if isinstance(exc, UnusableAnswer):
+        return str(exc)
+    status = getattr(exc, "status_code", None)
+    name = type(exc).__name__
+    return f"{name} (HTTP {status})" if isinstance(status, int) else name
+
 
 def _read(
     reader: Callable[[str], Mapping[str, Any]],
@@ -17,6 +55,7 @@ def _read(
     minimum: int = 1,
 ) -> dict[str, Any]:
     require_prompt_size(prompt)
+    cause = ""
     for _ in range(2):
         try:
             candidate = reader(prompt)
@@ -27,9 +66,14 @@ def _read(
                 and all(isinstance(row, dict) for row in rows)
             ):
                 return dict(candidate)
-        except Exception:
-            pass
-    raise ValueError("reference reader returned no usable movements after two attempts")
+            cause = f"fewer than {minimum} readable movement(s) in the answer"
+        except Exception as exc:  # noqa: BLE001 — a second attempt, then refusal
+            logger.warning("argument map reading attempt failed: %s", exc)
+            cause = _cause(exc)
+    raise ValueError(
+        "reference reader returned no usable movements after two attempts "
+        f"(last cause: {cause})"
+    )
 
 
 def _locate_window(document: str, quote: str, lo: int, hi: int) -> int | None:
@@ -47,12 +91,15 @@ def _locate_window(document: str, quote: str, lo: int, hi: int) -> int | None:
 
 
 def read_reference(
-    document: str, reader: Callable[[str], Mapping[str, Any]]
+    document: str,
+    reader: Callable[[str], Mapping[str, Any]],
+    window_reader: Optional[Callable[[str], Mapping[str, Any]]] = None,
 ) -> dict[str, Any]:
     """Read whole text once and re-read each >15% located window once.
 
     As in the measured reader, a missing or repeated anchor is recorded, not
     invented or rejected. No network or filesystem operations occur here.
+    ``window_reader`` reads the windows when its output limit differs.
     """
     if not isinstance(document, str) or not document.strip():
         raise ValueError("a non-empty document is required")
@@ -86,8 +133,9 @@ def read_reference(
         )
         require_prompt_size(prompt)
         try:
-            sub = _read(reader, prompt, minimum=2)["mouvements"]
-        except ValueError:
+            sub = _read(window_reader or reader, prompt, minimum=2)["mouvements"]
+        except ValueError as exc:
+            logger.warning("argument map window not re-read: %s", exc)
             continue
         for row in sub:
             row["start"] = _locate_window(document, str(row.get("debut") or ""), a, b)

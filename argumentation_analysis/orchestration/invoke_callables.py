@@ -416,6 +416,69 @@ def _make_agentic_llm_callable() -> Tuple[Optional[Callable[[str], str]], str, s
     return _call, provider, model_id
 
 
+# #4203 — the settings of the measured argument maps.
+_ARGUMENT_MAP_TEMPERATURE: Final[float] = 0.2
+_ARGUMENT_MAP_DOCUMENT_TOKENS: Final[int] = 20000
+_ARGUMENT_MAP_WINDOW_TOKENS: Final[int] = 12000
+
+
+def _make_argument_map_readers() -> (
+    Optional[Tuple[Callable[[str], Dict[str, Any]], Callable[[str], Dict[str, Any]]]]
+):
+    """Build the (document, window) readers of the argument map (#4203).
+
+    Same route as the other raw-SDK phases, through the replay seam. A reasoning
+    model takes no temperature and spells the cap ``max_completion_tokens``.
+    Returns None when no route is configured.
+    """
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        UnusableAnswer,
+    )
+
+    api_key, base_url, model_id, _provider = _resolve_llm_route()
+    if not api_key:
+        return None
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return None
+    client = OpenAI(
+        api_key=api_key, base_url=base_url, timeout=scaled(900.0), max_retries=0
+    )
+
+    def _reader(cap: int) -> Callable[[str], Dict[str, Any]]:
+        params: Dict[str, Any] = (
+            {"max_completion_tokens": cap}
+            if _is_reasoning_model(model_id)
+            else {"max_tokens": cap, "temperature": _ARGUMENT_MAP_TEMPERATURE}
+        )
+
+        def _call(prompt: str) -> Dict[str, Any]:
+            from argumentation_analysis.services.llm_cache import (
+                cached_raw_chat_completion_sync,
+            )
+
+            response = cached_raw_chat_completion_sync(
+                client,
+                model=model_id,
+                messages=[{"role": "user", "content": prompt}],
+                **params,
+            )
+            choice = response.choices[0] if response.choices else None
+            text = (choice.message.content or "") if choice and choice.message else ""
+            found = re.search(r"\{.*\}", text, re.S)
+            if found is None:
+                raise UnusableAnswer(
+                    "no JSON object in the answer" if text.strip() else "empty answer"
+                )
+            parsed: Dict[str, Any] = json.loads(found.group(0))
+            return parsed
+
+        return _call
+
+    return _reader(_ARGUMENT_MAP_DOCUMENT_TOKENS), _reader(_ARGUMENT_MAP_WINDOW_TOKENS)
+
+
 # --- Global per-run LLM-call circuit breaker (issue #708, Track LL-bis) ---
 #
 # A single analysis run funnels EVERY LLM chat-completion through
