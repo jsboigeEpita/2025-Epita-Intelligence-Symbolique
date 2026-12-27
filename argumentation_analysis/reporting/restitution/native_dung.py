@@ -646,12 +646,11 @@ def arbitration_note(state: Any) -> str:
         if slot["aside"]:
             aside = _fr_list(slot["aside"])
             if slot["kept"]:
-                benefit = f"au bénéfice de {_fr_list(slot['kept'])}"
+                benefit = f"et maintient {_fr_list(slot['kept'])}"
             else:
-                # Mutual destruction: the grounded extension left NO family
-                # standing on this unit. Say it — a phantom "rival" would be
-                # fabricated (anti-#1019).
-                benefit = "sans qu'aucune famille ne soit maintenue sur l'unité"
+                # Only this pair is described: another candidate on the same
+                # unit may survive, or may have defeated either candidate.
+                benefit = "sans maintenir l'autre lecture de ce concours"
             lines.append(
                 f"  • {where} : {fams} se contestent sur la même unité ; "
                 f"l'arbitrage (extension fondée) écarte {aside} {benefit} — "

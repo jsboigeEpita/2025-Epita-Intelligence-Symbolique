@@ -343,7 +343,7 @@ class TestTheNoteRendersTheStatement:
         # Decided: the grounded extension set the rival aside — and the
         # set-aside detection STAYS in the report (statement, not filter).
         assert "écarte appeal_to_authority" in note
-        assert "au bénéfice de ad_hominem" in note
+        assert "et maintient ad_hominem" in note
         assert "RESTE dans le rapport" in note
 
     def test_an_undecided_contest_is_named_as_undecided(self):

@@ -97,6 +97,30 @@ def test_same_unit_pairs_do_not_merge_opposite_outcomes():
     assert note.count("se contestent sur la même unité") == 2
 
 
+def test_pair_outcome_does_not_claim_why_or_other_candidates_status():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    extension["candidates_provenance"].append(
+        {
+            "id": "c",
+            "family": "Insuffisance",
+            "target_argument": "arg_1",
+            "fallacy_type": "généralisation hâtive",
+        }
+    )
+    extension["surviving_ids"] = ["c"]
+    extension["eliminated_ids"] = {"a": "c", "b": "c"}
+    note = arbitration_note(state)
+    assert "sans maintenir l'autre lecture de ce concours" in note
+    assert "aucune famille ne soit maintenue sur l'unité" not in note
+    extension["surviving_ids"] = ["a", "c"]
+    extension["eliminated_ids"] = {"b": "c"}
+    note = arbitration_note(state)
+    assert "écarte faux dilemme et maintient appel à la peur" in note
+    assert "au bénéfice de" not in note
+
+
 def test_same_fault_is_not_a_reader_contest():
     state = _state()
     provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
