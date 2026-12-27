@@ -921,7 +921,7 @@ class TestTheRestsOnRunTimeSwitch:
         the ids the replay rule derives reach ``select_for_budget`` — red on
         the first head of this PR, where no production call site passed
         them."""
-        import argumentation_analysis.orchestration.invoke_callables as ic
+        import argumentation_analysis.orchestration.selection as sel
         from argumentation_analysis.orchestration.selection import rests_on_unit_ids
 
         state = self._state()
@@ -929,13 +929,15 @@ class TestTheRestsOnRunTimeSwitch:
         carrier = self._carrier_move(state, default_ids)
 
         captured: dict = {}
-        real = ic.select_for_budget
+        real = sel.select_for_budget
 
         def _spy(pop, k, **kwargs):
             captured["priority_unit_ids"] = kwargs.get("priority_unit_ids")
             return real(pop, k, **kwargs)
 
-        monkeypatch.setattr(ic, "select_for_budget", _spy)
+        # The pick is made inside ``selection`` (#4138,
+        # ``per_argument_selection``), so the spy sits there.
+        monkeypatch.setattr(sel, "select_for_budget", _spy)
         self._extract(state, monkeypatch, True)
 
         assert captured["priority_unit_ids"] == rests_on_unit_ids(
