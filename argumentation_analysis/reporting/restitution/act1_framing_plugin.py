@@ -69,6 +69,7 @@ from argumentation_analysis.agents.core.reading import (
     ANCHOR_UNRELATED,
 )
 
+from .act1_vote_setting import act1_vote_appendix_enabled
 from .act_refusal import is_act_refusal
 from .arena_record import ArenaRecord, build_arena_record, format_arena_line
 from .figure_scales import score_with_scale  # #3394 — scales ride the figures
@@ -659,6 +660,7 @@ def _format_strategic_block(
     read: Dict[str, Any],
     place_check: Optional[ArenaPlaceCheck] = None,
     checked_parties: Optional[Dict[str, Dict[str, Any]]] = None,
+    omit_vote: bool = False,
 ) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
 
@@ -781,7 +783,7 @@ def _format_strategic_block(
     if options:
         lines.append("  Options : " + " | ".join(options))
 
-    game = read.get("game") or {}
+    game = {} if omit_vote else (read.get("game") or {})
     status = game.get("status")
     if status in ("ok", "ok_completed"):
         winner_line = f"  Gagnant CALCULÉ (Condorcet) : {_stated(game.get('winner'))}"
@@ -1468,10 +1470,25 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # #3989 — the block is rendered through the confrontation's record: no
     # place the document contradicts reaches the prompt, not in the players'
     # names nor in the engine's lines.
+    omit_vote = act1_vote_appendix_enabled()
     strategic_block = _format_strategic_block(
-        evidence.strategic_read, evidence.arena_place_check, checked_parties["players"]
+        evidence.strategic_read,
+        evidence.arena_place_check,
+        checked_parties["players"],
+        omit_vote=omit_vote,
+    )
+    strategic_intro = (
+        "stratège. Tu la REPRENDS et la rends lisible ; tu n'en produis pas une autre.\n\n"
+        if omit_vote
+        else "stratège, le gagnant et les pivots du moteur de gouvernance. Tu la\n"
+        "REPRENDS et la rends lisible ; tu n'en produis pas une autre.\n\n"
     )
     # #3548 — the corpus echo: present only when the reader measured a match.
+    strategic_heading = (
+        "LECTURE STRATÉGIQUE — profil = état (#3377)"
+        if omit_vote
+        else "LECTURE STRATÉGIQUE — profil et calcul = état (#3377)"
+    )
     corpus_block = _format_corpus_echo_block(evidence.semantic_index_refs)
     corpus_section = (
         f"[ÉCHO DU CORPUS — similarité CALCULÉE par recherche sémantique sur "
@@ -1489,8 +1506,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "se joue, pour qui, quelle asymétrie) ; 3. Le spectre des sophismes\n"
         "attendus pour ce genre (anticipation dérivée de la taxonomie) ;\n"
         "4. La lecture stratégique — DÉJÀ DONNÉE ci-dessous : le profil vient du\n"
-        "stratège, le gagnant et les pivots du moteur de gouvernance. Tu la\n"
-        "REPRENDS et la rends lisible ; tu n'en produis pas une autre.\n\n"
+        f"{strategic_intro}"
         f"{opaque_block}"
         f"{_WEAVING_RULE}\n\n"
         f"{_FAIL_LOUD_INSTRUCTION}\n\n"
@@ -1511,7 +1527,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)]\n{stakes_block}\n\n"
         f"[SPECTRE ATTENDU — dérivation taxonomie]\n{spectrum_note}{spectrum_coda}\n"
         f"{spectrum_block}\n\n"
-        f"[LECTURE STRATÉGIQUE — profil et calcul = état (#3377) ; chaque "
+        f"[{strategic_heading} ; chaque "
         f"partie dit SA provenance : « le texte dit » = citation vérifiée "
         f"contre le document, « savoir du modèle » = lecture sans citation, "
         f"que le texte n'a pas vérifiée, « sans rapport » = citation "

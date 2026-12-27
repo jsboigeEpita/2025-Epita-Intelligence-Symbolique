@@ -109,6 +109,42 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
             value = getattr(state, key, None)
         if value is not None:
             out[key] = value
+    # The experimental arm relocates just the voting record, never the whole
+    # strategist response (which can carry document quotations).
+    from .act1_vote_setting import act1_vote_appendix_enabled
+
+    if act1_vote_appendix_enabled():
+        strategic = (
+            state.get("strategic_read")
+            if isinstance(state, dict)
+            else getattr(state, "strategic_read", None)
+        )
+        if isinstance(strategic, dict):
+            game = strategic.get("game")
+            # Never copy unknown model/state keys into the report.
+            game_keys = (
+                "players",
+                "options",
+                "capped",
+                "excluded_players",
+                "unmatched",
+                "completed",
+                "winner",
+                "single_player",
+                "coalitions",
+                "dropped_against_interest",
+                "status",
+                "engine",
+                "borda",
+            )
+            out["strategic_vote"] = {
+                "preferences": strategic.get("preferences", {}),
+                "game": (
+                    {key: game[key] for key in game_keys if key in game}
+                    if isinstance(game, dict)
+                    else {}
+                ),
+            }
     # Carry only the derived count: the appendix's opt-in full-state dump must
     # not receive raw_text or source quotes merely to compute a passage count.
     from argumentation_analysis.core.passage_groups import passage_groups

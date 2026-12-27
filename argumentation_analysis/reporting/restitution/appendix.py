@@ -15,6 +15,7 @@ regardless, so a careless caller cannot leak the corpus through the appendix.
 
 from __future__ import annotations
 
+import html
 import json
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -157,6 +158,19 @@ def _strip_leak_keys(state: Mapping[str, Any]) -> Dict[str, Any]:
             continue
         out[k] = v
     return out
+
+
+def _strip_nested_leak_keys(value: Any) -> Any:
+    """Remove source-bearing fields at every depth in the experimental vote."""
+    if isinstance(value, dict):
+        return {
+            key: _strip_nested_leak_keys(item)
+            for key, item in value.items()
+            if key not in _LEAK_KEYS and "snippet" not in str(key).lower()
+        }
+    if isinstance(value, list):
+        return [_strip_nested_leak_keys(item) for item in value]
+    return value
 
 
 def _safe_len(value: Any) -> int:
@@ -1022,7 +1036,11 @@ def render_appendix(
         lines.extend(_reader_contract_section(contract_findings))
     lines.extend(
         [
-            "Agrégats de traçabilité uniquement — pas de contenu de corpus.",
+            (
+                "Traçabilité : agrégats et détail expérimental du vote ci-dessous."
+                if state.get("strategic_vote")
+                else "Agrégats de traçabilité uniquement — pas de contenu de corpus."
+            ),
             "",
             "La colonne *Mobilisation* dit si la conclusion a lu la dimension. Une "
             "dimension disponible n'est pas nécessairement une dimension qui a nourri "
@@ -1055,6 +1073,32 @@ def render_appendix(
             "des sophismes : elle n'apporte pas un second constat sur le texte."
         )
         lines.append("")
+
+    vote = state.get("strategic_vote")
+    if isinstance(vote, dict) and vote:
+        # Explicit experimental opt-in: the preferences and computed moves are
+        # model-derived content, not the counts-only default appendix. Escape
+        # HTML so a model-produced string cannot close the folded section.
+        lines.extend(
+            [
+                "### Calcul de gouvernance (préférences supposées)",
+                "",
+                "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
+                "Les déplacements écartés ne sont conservés que sous forme de compte.",
+                "",
+                "<pre>"
+                + html.escape(
+                    json.dumps(
+                        _strip_nested_leak_keys(vote),
+                        ensure_ascii=False,
+                        indent=2,
+                        default=str,
+                    )
+                )
+                + "</pre>",
+                "",
+            ]
+        )
 
     # #3054 (#1914 criterion 6): confidence provenance — same folded block,
     # right after the table it completes. Absent when nothing to report.
