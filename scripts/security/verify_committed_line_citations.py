@@ -127,8 +127,8 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # 2026-12-25 (item 287): 402 after the services README family, where a number
 # gives way to the definition that held the line when the citation was written.
 # 362 once the numbers on import lines and module comments leave too.
-# 2026-12-27 (item 302): 304 after plugin README corrections.
-CENSUS_CEILING = 304
+# 2026-12-27 (item 302): 301 after plugin README corrections.
+CENSUS_CEILING = 301
 
 
 class GuardError(RuntimeError):
