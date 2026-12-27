@@ -395,6 +395,7 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_OPENING_CHECK` | `withdraw` (unset), `off` | a sentence of an act that places something at the opening is confronted with the first tenth of the document; when it sits elsewhere, « opens on » becomes « presents » (#4090) |
 | `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
 | `ARGUMENTATION_DOCUMENT_REPLY` | `off`, `on` | one call per objection asks whether the document replies to each of the six best-scored ones; Acts II and III receive « something in the text replies » with its quote, or « no reply in the text » (#4176) |
+| `ARGUMENTATION_ARGUMENT_MAP` | `off`, `on` | a run that renders the report reads an argument map of the document on the pipeline's own route and prints it before Act I (#4203). **No effect on a panel cycle**: the batch renders no report and the judged text is built from the state. To judge a map, replay recorded readings with `scripts/panel/map_replay_4222.py` |
 
 Unset means today's behaviour. An unknown value or phase name stops the run
 at setup, before any call. Each switch is read once per run, and the state names
@@ -402,7 +403,8 @@ the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
 `budget_priority_armed`, `blind_spot_check_armed`, `acts_read_armed`,
 `opening_check_armed`, `read_first_armed`, `document_reply_armed`): read it
-before comparing two draws. The unit cut changes every unit, so its two arms share no record: compare
+before comparing two draws. The argument map is the exception: the state does not
+name it, the run's result does (`argument_map_status`). The unit cut changes every unit, so its two arms share no record: compare
 the panel's figures, never one unit with another.
 
 Set an arm in the launcher of that run, on that run's command, never in the

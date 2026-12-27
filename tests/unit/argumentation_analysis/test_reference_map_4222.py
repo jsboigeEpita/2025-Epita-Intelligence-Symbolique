@@ -113,6 +113,13 @@ def test_frozen_measured_map_and_two_assembled_forms():
         .read_bytes()
         .replace(b"<SPACE>\n", b" \n")
     )
+    # One sentence departs from the reference, on purpose: a finding the code
+    # does not place may have been found word for word (before the first
+    # movement), so the reason it gives is the attribution, not the passage.
+    old_reason = "Leur passage n'a pas été retrouvé mot pour mot".encode()
+    new_reason = "Leur attribution à un mouvement n'a pas pu être établie".encode()
+    assert expected_map.count(old_reason) == 1
+    expected_map = expected_map.replace(old_reason, new_reason)
     forms = render_forms(report, state, sp)
     assert (
         forms["short"].encode("utf-8")
@@ -125,6 +132,7 @@ def test_frozen_measured_map_and_two_assembled_forms():
 
 
 def test_reference_edge_cases_are_observable():
+    """A quotation right on its first letters only, a finding before the map."""
     prefix = "Une citation qui commence par une longue formule vérifiable "
     document = prefix + "avec une véritable fin. " + "Un second passage. " * 20
     quote = prefix + "avec une fin inventée."
@@ -146,15 +154,48 @@ def test_reference_edge_cases_are_observable():
         "raw_text": document,
         "argument_provenance": {"early": {"offset": 0, "source_quote": "premier"}},
         "argument_quality_scores": {"early": {"overall": 0.7}},
+        "identified_fallacies": {"f": {"target_argument_id": "early"}},
     }
     movements, lost, _, unplaced = join(state, reading)
-    assert movements[0]["units"] == ["early"]
-    assert movements[0]["quality"] == [("early", 0.7)]
+    # The recorded position came from the first letters; it is checked again.
+    assert movements[0]["quote_at"] is None
+    # What precedes the first movement is placed under none.
+    assert lost["fallacy"] == 1
+    assert lost["quality"] == 1
+    assert len(unplaced["fallacy"]) == 1
+    assert movements[0]["units"] == []
+    assert movements[0]["fallacies"] == []
+    assert movements[0]["quality"] == []
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    assert quote not in text
+
+
+def test_a_quality_note_is_a_finding_and_a_full_quotation_is_printed():
+    document = "Une citation entière, avec sa ponctuation, et une fin vérifiable."
+    reading = {
+        "mouvements": [
+            {
+                "start": 0,
+                "debut": document,
+                "citation": document,
+                "quote_at": None,
+                "role": "pilier",
+            }
+        ]
+    }
+    state = {
+        "raw_text": document,
+        "argument_provenance": {"a": {"offset": 0, "source_quote": document}},
+        "argument_quality_scores": {"a": {"overall": 0.7}},
+    }
+    movements, lost, _, unplaced = join(state, reading)
+    assert movements[0]["quality"] == [("a", 0.7)]
     assert lost["quality"] == 0
     text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert quote in text
-    assert "aucun constat" in text
+    assert document in text
     assert "Note de qualité" in text
+    assert "aucun constat" not in text
+    assert "rien relevé" not in text
 
 
 def test_report_boundaries_require_headings_and_order():

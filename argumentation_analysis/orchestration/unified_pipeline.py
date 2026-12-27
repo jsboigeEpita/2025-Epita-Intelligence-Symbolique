@@ -16,6 +16,7 @@ This file is the public facade — all symbols are re-exported for
 backward compatibility.
 """
 
+import asyncio
 import logging
 from dataclasses import replace
 from typing import Dict, Any, List, Optional, Set, Tuple
@@ -276,6 +277,25 @@ def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
         if raw is not None:
             return parse_read_first_value(str(raw))
     return read_first_from_env()
+
+
+def _resolve_argument_map(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run builds the argument map's reader itself (#4203).
+
+    Same convention: ``context["argument_map"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup. An explicit
+    ``context["argument_map_reader"]`` needs no setting.
+    """
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        argument_map_from_env,
+        parse_argument_map_value,
+    )
+
+    if context:
+        raw = context.get("argument_map")
+        if raw is not None:
+            return parse_argument_map_value(str(raw))
+    return argument_map_from_env()
 
 
 def _resolve_document_reply(context: Optional[Dict[str, Any]]) -> str:
@@ -791,6 +811,10 @@ async def run_unified_analysis(
     if state is not None:
         state.document_reply_armed = document_reply
 
+    # #4203 — read here so that an unknown value refuses before any spend; the
+    # map itself is read at render time, after the DAG.
+    argument_map = _resolve_argument_map(context)
+
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
     # phases call asyncio.to_thread() → TweetyInitializer concurrently
@@ -962,13 +986,26 @@ async def run_unified_analysis(
             )
 
             result["restitution_report"] = render_spectacular_restitution(state)
-            if map_reader is not None:
+            if map_reader is not None or argument_map == "on":
                 try:
                     from argumentation_analysis.reporting.restitution.reference_reading import (
                         read_reference,
                     )
 
-                    reading = read_reference(state.raw_text, map_reader)
+                    window_reader = None
+                    if map_reader is None:
+                        from argumentation_analysis.orchestration.invoke_callables import (
+                            _make_argument_map_readers,
+                        )
+
+                        readers = _make_argument_map_readers()
+                        if readers is None:
+                            raise RuntimeError("no LLM route is configured")
+                        map_reader, window_reader = readers
+                    # The calls are synchronous: keep the event loop free.
+                    reading = await asyncio.to_thread(
+                        read_reference, state.raw_text, map_reader, window_reader
+                    )
                     mapped = render_spectacular_restitution(
                         state, reference_reading=reading
                     )

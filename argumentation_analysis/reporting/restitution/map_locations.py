@@ -12,6 +12,16 @@ def _normalized(text: str) -> tuple[str, list[int]]:
     return "".join(chars), offsets
 
 
+def _locate_full(document: str, quote: str) -> int | None:
+    """Locate the whole normalized quotation: what is printed is in the document."""
+    normalized, offsets = _normalized(document)
+    query, _ = _normalized(quote)
+    if len(query) < 12:
+        return None
+    position = normalized.find(query)
+    return offsets[position] if position >= 0 else None
+
+
 def _locate(document: str, quote: str) -> int | None:
     """Reference reading check: first normalized match, then its first 40 characters."""
     normalized, offsets = _normalized(document)
