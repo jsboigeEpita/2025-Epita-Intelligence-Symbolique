@@ -592,12 +592,15 @@ def reading_from_map(argument_map: "ArgumentMap", document: str) -> Record:
 def report_boundaries(report: str) -> tuple[int, int]:
     if not isinstance(report, str):
         raise ValueError("a frozen reference report is required")
-    a, b = report.find("### Acte I"), report.find("### Comment se faire son avis")
-    if a < 0 or b < 0 or b <= a:
+    # The production renderer uses a level-two Act I heading; the reference
+    # witness uses level three. Keep the report bytes and conclusion boundary.
+    start = re.search(r"(?m)^#{2,3} Acte I(?=[ \t—\r\n]|$)", report)
+    end = re.search(r"(?m)^### Comment se faire son avis(?=[ \t\r\n]|$)", report)
+    if start is None or end is None or end.start() <= start.start():
         raise ValueError(
             "reference report must contain ordered Act I and conclusion markers"
         )
-    return a, b
+    return start.start(), end.start()
 
 
 def render_forms(report: str, state: Record, reading: Record) -> dict[str, str]:

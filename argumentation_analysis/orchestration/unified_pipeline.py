@@ -976,15 +976,15 @@ async def run_unified_analysis(
         reader = context["argument_map_reader"]
         output_path = context.get("argument_map_state_path")
         frozen_report = context.get("argument_map_frozen_report")
+        if frozen_report is None:
+            rendered = result.get("restitution_report")
+            frozen_report = getattr(rendered, "markdown", None)
         if (
             not render_restitution
             or state is None
             or not callable(reader)
             or not output_path
             or not isinstance(frozen_report, str)
-            or not 0
-            <= frozen_report.find("### Acte I")
-            < frozen_report.find("### Comment se faire son avis")
         ):
             raise ValueError(
                 "argument map requires restitution, state, reader, private output path and a frozen reference report"

@@ -250,7 +250,28 @@ def test_provenance_refuses_foreign_report_and_mutated_snapshot(monkeypatch):
         adapter.render_frozen_reference_forms(serialized, render(other).markdown)
 
 
-def test_actual_renderer_cannot_be_substituted_for_reference_report():
+def test_report_boundaries_require_headings_and_order():
+    import pytest
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        report_boundaries,
+    )
+
+    for heading in ("## Acte I — Mise en situation", "### Acte I"):
+        report = f"Préface\n{heading}\nActe.\n### Comment se faire son avis\nFin."
+        start, end = report_boundaries(report)
+        assert report[start:].startswith(heading)
+        assert report[end:].startswith("### Comment se faire son avis")
+    for report in (
+        "## Acte III\n### Comment se faire son avis\n",
+        "Texte ## Acte I\n### Comment se faire son avis\n",
+        "### Comment se faire son avis\n## Acte I\n",
+        "## Acte I\nPas de conclusion structurée.\n",
+    ):
+        with pytest.raises(ValueError, match="ordered"):
+            report_boundaries(report)
+
+
+def test_actual_renderer_without_conclusion_marker_is_refused():
     import pytest
     from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
 

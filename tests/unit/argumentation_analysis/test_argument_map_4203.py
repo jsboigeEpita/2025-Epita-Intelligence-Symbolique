@@ -370,18 +370,12 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
             / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
         ),
     )
-    from types import SimpleNamespace
-
-    frozen = "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act."
-    monkeypatch.setattr(
-        adapter,
-        "render_spectacular_restitution",
-        lambda snapshot, source_id=None: SimpleNamespace(markdown=frozen),
-    )
     state = UnifiedAnalysisState(DOCUMENT)
     state.act1_framing = "First act."
     state.act2_narrative = "Second act."
-    state.act3_conclusion = "Third act."
+    state.act3_conclusion = "### Comment se faire son avis\nThird act."
+    frozen = adapter.render_spectacular_restitution(state).markdown
+    assert "## Acte I — Mise en situation" in frozen
     path = tmp_path / "argumentation_analysis/evaluation/results/map/state.json"
     calls = []
 
@@ -407,13 +401,36 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
             context={
                 "argument_map_reader": reader,
                 "argument_map_state_path": str(path),
-                "argument_map_frozen_report": "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act.",
             },
         )
     )
+    import json
+
     assert len(calls) == 2 and path.is_file()
-    assert set(result["argument_map_reports"]) == {"long", "short"}
-    assert "Both plants need care." in result["argument_map_reports"]["long"].markdown
+    frozen = result["restitution_report"].markdown
+    reports = result["argument_map_reports"]
+    assert set(reports) == {"long", "short"}
+    assert "Both plants need care." in reports["long"].markdown
+    assert "First act." in reports["long"].markdown
+    assert "First act." not in reports["short"].markdown
+    assert "### Comment se faire son avis\nThird act." in reports["short"].markdown
+    saved = path.read_text(encoding="utf-8")
+    replay = adapter.render_serialized_map_forms(saved, frozen_report=frozen)
+    assert {k: v.markdown for k, v in replay.items()} == {
+        k: v.markdown for k, v in reports.items()
+    }
+    with pytest.raises(ValueError, match="digest"):
+        adapter.render_serialized_map_forms(saved, frozen_report=frozen + "tampered")
+    changed = json.loads(saved)
+    changed["act1_framing"] = "Different act."
+    with pytest.raises(ValueError, match="state digest"):
+        adapter.render_serialized_map_forms(json.dumps(changed), frozen_report=frozen)
+    before = len(calls)
+    with pytest.raises(ValueError, match="state render"):
+        adapter.build_serialized_map_state(
+            state, reader, frozen_report=frozen + "tampered"
+        )
+    assert len(calls) == before
 
 
 def test_budget_role_order_and_interleaved_finding(monkeypatch):
