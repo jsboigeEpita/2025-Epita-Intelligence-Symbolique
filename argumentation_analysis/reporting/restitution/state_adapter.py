@@ -23,22 +23,48 @@ from argumentation_analysis.agents.core.context.arena_place import (
 
 
 def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
-    """Apply the same place confrontation to vote labels and nested values."""
-    if isinstance(value, str):
-        return apply_place_check(value, check)
-    if isinstance(value, list):
-        return [_confront_vote(item, check) for item in value]
-    if isinstance(value, dict):
-        pairs = [
-            (_confront_vote(key, check), _confront_vote(item, check))
-            for key, item in value.items()
-        ]
-        # Correcting two names to one must not silently discard either ballot.
-        keys = [key for key, _ in pairs]
-        if len(set(keys)) != len(keys):
-            return [{"key": key, "value": item} for key, item in pairs]
-        return dict(pairs)
-    return value
+    """Confront names without merging distinct ballot labels or their references."""
+    strings: set[str] = set()
+
+    def collect(item: Any) -> None:
+        if isinstance(item, str):
+            strings.add(item)
+        elif isinstance(item, list):
+            for child in item:
+                collect(child)
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                collect(key)
+                collect(child)
+
+    collect(value)
+    corrected = {text: apply_place_check(text, check) for text in strings}
+    groups: dict[str, list[str]] = {}
+    for original, label in corrected.items():
+        groups.setdefault(label, []).append(original)
+    used = set(groups)
+    labels = dict(corrected)
+    for label, originals in sorted(groups.items()):
+        if len(originals) > 1:
+            for original in sorted(originals):
+                number = 1
+                candidate = f"{label} [référence {number}]"
+                while candidate in used:
+                    number += 1
+                    candidate = f"{label} [référence {number}]"
+                used.add(candidate)
+                labels[original] = candidate
+
+    def replace(item: Any) -> Any:
+        if isinstance(item, str):
+            return labels[item]
+        if isinstance(item, list):
+            return [replace(child) for child in item]
+        if isinstance(item, dict):
+            return {replace(key): replace(child) for key, child in item.items()}
+        return item
+
+    return replace(value)
 
 
 # The spec §2 block→state-key mapping, as attribute names. Honest default is

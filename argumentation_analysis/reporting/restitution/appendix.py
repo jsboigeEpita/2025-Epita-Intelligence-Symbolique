@@ -1084,7 +1084,9 @@ def render_appendix(
                 "### Calcul de gouvernance (préférences supposées)",
                 "",
                 "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
-                "Les déplacements écartés ne sont conservés que sous forme de compte.",
+                "Les déplacements écartés ne sont conservés que sous forme de compte. "
+                "Les références numérotées distinguent des libellés différents "
+                "devenus identiques après correction d'un lieu.",
                 "",
                 "<pre>"
                 + html.escape(

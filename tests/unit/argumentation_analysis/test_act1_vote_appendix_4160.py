@@ -78,13 +78,25 @@ def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypat
     )
     monkeypatch.setattr(state_adapter, "confront_state_places", lambda state: check)
     read = _read()
-    read["preferences"] = {"Nordville": ["Nordville option"], "Sudville": ["second"]}
-    read["game"]["winner"] = "Nordville option"
-    appendix = render_appendix(
-        state_to_appendix_mapping(SimpleNamespace(strategic_read=read))
-    )
+    read["preferences"] = {
+        "Nordville": ["Nordville", "Sudville"],
+        "Sudville": ["Sudville", "Nordville"],
+    }
+    read["game"]["players"] = ["Nordville", "Sudville"]
+    read["game"]["options"] = ["Nordville", "Sudville"]
+    read["game"]["winner"] = "Nordville"
+    read["game"]["single_player"] = [{"player": "Sudville", "winner": "Nordville"}]
+    mapping = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))
+    vote = mapping["strategic_vote"]
+    first, second = vote["game"]["players"]
+    assert first != second
+    assert vote["game"]["options"] == [first, second]
+    assert vote["preferences"] == {first: [first, second], second: [second, first]}
+    assert vote["game"]["winner"] == first
+    assert vote["game"]["single_player"] == [{"player": second, "winner": first}]
+    appendix = render_appendix(mapping)
     assert "Nordville" not in appendix
-    assert "Sudville option" in appendix and "second" in appendix
+    assert first in appendix and second in appendix
 
 
 def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
