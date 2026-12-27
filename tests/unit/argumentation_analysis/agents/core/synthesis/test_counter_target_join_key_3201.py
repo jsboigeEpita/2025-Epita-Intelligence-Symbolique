@@ -130,7 +130,7 @@ class TestTheLineIsTheOldLinePlusTheTarget:
         # #3328 leg 2: an enum strategy prints its French name, not the raw
         # value — free text would print no strategy segment at all.
         assert line == (
-            "[artifact:counter_arguments.ca_x] "
+            "[artifact:counter_arguments.ca_x] NOTRE OBJECTION "
             "strategy=réfutation directe score=0.42 target=arg_a "
             "— invented filler alpha"
         )
@@ -139,7 +139,7 @@ class TestTheLineIsTheOldLinePlusTheTarget:
         line = _counter_lines(_briefing(_state(counter_arguments=_counters())))[1]
 
         assert line == (
-            "[artifact:counter_arguments.ca_y] "
+            "[artifact:counter_arguments.ca_y] NOTRE OBJECTION "
             "strategy=contre-exemple score=0.31 "
             f"target=unresolved ({_UNRESOLVED_REASON}) "
             "— invented filler beta"

@@ -210,8 +210,8 @@ class TestAPopulationThatFitsIsUntouched:
         line = _briefed(_state(counter_arguments=self._ten()))[0]
 
         assert line == (
-            "[artifact:counter_arguments.ca_1] score=0.5 target=arg_1 "
-            "— invented filler 1"
+            "[artifact:counter_arguments.ca_1] NOTRE OBJECTION score=0.5 "
+            "target=arg_1 — invented filler 1"
         )
 
     def test_one_counter_fewer_than_the_cap_is_still_untouched(self):
@@ -284,7 +284,7 @@ class TestCutIsDecidedOnWhatIsShown:
         """
         counters = _multi_per_target()
         expected = [
-            f"[artifact:counter_arguments.{ca['id']}] score=0.5 "
+            f"[artifact:counter_arguments.{ca['id']}] NOTRE OBJECTION score=0.5 "
             f"target={ca['target_arg_id']} — {ca['counter_content']}"
             for ca in counters
         ]

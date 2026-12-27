@@ -114,6 +114,9 @@ def writer_fallacy_type(fdata: Any) -> str:
 # is budgeted first, so it is never the side the budget cuts.
 _MIN_MEMBERS_ROOM = 20
 
+#: #4176 — how every counter-argument line of the dossier opens.
+_OURS = "NOTRE OBJECTION "
+
 
 def _six_section_naming_line(deanonymized: bool) -> str:
     """#3336 — the naming sentence of the 6-section user prompt.
@@ -347,18 +350,11 @@ class DeepSynthesisAgent(BaseAgent):
         f"{_RULE5_OPAQUE}"
         "6. 6 à 10 paragraphes au total, registre analytique, sans "
         "précaution oratoire.\n"
-        # #4176 — a counter-argument is written by the pipeline, against the
-        # document. Unsaid, its content reaches the reader as a flaw found in
-        # the text.
-        "7. Un contre-argument du dossier est NOTRE objection, pas un constat "
-        "sur le document : la phrase qui le reprend la présente comme "
-        "nôtre.\n"
-        # #3390/R1141 — no attribution rule. Attribution is carried by the
-        # artifact lines themselves (RAPPORTÉ / PERSONNAGE / PUBLIC, one
-        # wording from move_author_note, and the ARÈNE DE FICTION line): data
-        # the writer reads, not prose asking the writer to be careful —
-        # #3390's own anti-pendulum forbade the sentence the first delivery
-        # added.
+        # #3390/R1141 — no rule 7. Attribution is carried by the artifact
+        # lines themselves (RAPPORTÉ / PERSONNAGE / PUBLIC, one wording from
+        # move_author_note, and the ARÈNE DE FICTION line): data the writer
+        # reads, not prose asking the writer to be careful — #3390's own
+        # anti-pendulum forbade the sentence the first delivery added.
     )
     del _sections_block
 
@@ -2587,13 +2583,18 @@ class DeepSynthesisAgent(BaseAgent):
             # never reaches the writer's input.
             _label = strategy_label_fr(ca.get("strategy", ""))
             _strategy_seg = f"strategy={_label} " if _label else ""
+            # #4176 — a counter-argument is written by the pipeline, against
+            # the document. Unsaid, its content reaches the reader as a flaw
+            # found in the text. The line says whose it is, and the cut gets
+            # the same room for the record as before.
             _add(
                 "counter_arguments",
                 ca_id,
-                f"{_strategy_seg}"
+                f"{_OURS}{_strategy_seg}"
                 f"score={ca.get('score', 0.0)} "
                 f"{_target_text}"
                 f" — {ca.get('counter_content', '')}",
+                cap=max_chars_per_item + len(_OURS),
             )
 
         quality = getattr(state, "argument_quality_scores", {}) or {}
