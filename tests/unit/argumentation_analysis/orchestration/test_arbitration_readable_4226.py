@@ -1,0 +1,98 @@
+"""Synthetic witnesses for readable arbitration provenance (#4226)."""
+
+from copy import deepcopy
+from types import SimpleNamespace
+
+from argumentation_analysis.reporting.restitution.native_dung import arbitration_note
+
+
+def _state():
+    provenance = [
+        {
+            "id": "a",
+            "family": "Influence",
+            "target_argument": "arg_1",
+            "fallacy_type": "appel à la peur",
+        },
+        {
+            "id": "b",
+            "family": "Obstruction",
+            "target_argument": "arg_1",
+            "fallacy_type": "faux dilemme",
+        },
+    ]
+    framework = {
+        "name": "dung_arbitration",
+        "attacks": [["a", "b"]],
+        "extensions": {
+            "enabled": True,
+            "surviving_ids": ["a"],
+            "eliminated_ids": {"b": "a"},
+            "candidates_provenance": provenance,
+        },
+    }
+    return SimpleNamespace(
+        dung_frameworks={"f": framework},
+        identified_arguments={"arg_1": {"text": "Une phrase inventée."}},
+        identified_fallacies={},
+    )
+
+
+def test_new_provenance_names_faults_and_passage():
+    note = arbitration_note(_state())
+    assert "appel à la peur" in note and "faux dilemme" in note
+    assert "Une phrase inventée" in note
+    assert "Influence" not in note and "Obstruction" not in note
+    assert "écarte faux dilemme" in note
+
+
+def test_old_provenance_requires_unique_family_and_unit():
+    state = _state()
+    for p in state.dung_frameworks["f"]["extensions"]["candidates_provenance"]:
+        p.pop("fallacy_type")
+    state.identified_fallacies = {
+        "f1": {
+            "family": "Influence",
+            "target_argument_id": "arg_1",
+            "type": "appel à la peur",
+        },
+        "f2": {
+            "family": "Obstruction",
+            "target_argument_id": "arg_1",
+            "type": "faux dilemme",
+        },
+    }
+    assert "appel à la peur" in arbitration_note(state)
+    state.identified_fallacies["f3"] = deepcopy(state.identified_fallacies["f1"])
+    note = arbitration_note(state)
+    assert "1 concours sans noms résolus" in note
+    assert "Influence" not in note and "Obstruction" not in note
+
+
+def test_same_unit_pairs_do_not_merge_opposite_outcomes():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    provenance = framework["extensions"]["candidates_provenance"]
+    provenance.append(
+        {
+            "id": "c",
+            "family": "Insuffisance",
+            "target_argument": "arg_1",
+            "fallacy_type": "faux dilemme",
+        }
+    )
+    framework["attacks"].append(["a", "c"])
+    framework["extensions"]["surviving_ids"].append("c")
+    note = arbitration_note(state)
+    assert "écarte faux dilemme au bénéfice de faux dilemme" not in note
+    assert note.count("se contestent sur la même unité") == 2
+
+
+def test_same_fault_is_not_a_reader_contest():
+    state = _state()
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    provenance[1]["fallacy_type"] = provenance[0]["fallacy_type"]
+    note = arbitration_note(state)
+    assert "1 concours oppose des fautes de même nom" in note
+    assert "ne pas le présenter" in note
+    assert "se contestent sur la même unité" not in note

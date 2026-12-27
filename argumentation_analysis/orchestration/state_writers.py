@@ -2864,6 +2864,7 @@ def _write_dung_arbitration_to_state(
             {
                 "id": str(p.get("id") or ""),
                 "family": str(p.get("family") or ""),
+                "fallacy_type": str(p.get("fallacy_type") or ""),
                 "target_argument": str(p.get("target_argument") or ""),
             }
             for p in provenance_raw
