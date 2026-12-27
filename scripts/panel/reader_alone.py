@@ -53,7 +53,7 @@ Pour "oui" et "partie", recopie EXACTEMENT la phrase du rapport qui le montre. N
 
 Réponds par un seul objet JSON, sans rien autour : {"reponses": [{"n": 1, "reponse": "oui", "phrase": "..."}]}"""
 
-_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_LOCAL_MODEL_PREFIX = "vllm"
 
 
 def _first(row: Mapping[str, Any], *keys: str) -> Any:
@@ -219,10 +219,11 @@ def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]])
     kwargs: dict[str, Any] = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "response_format": {"type": "json_object"},
         "max_tokens": 20000,
     }
-    if urlparse(url).hostname in _LOCAL_HOSTS:
+    # As measured: the setting follows the model, not the host. The hub on
+    # localhost also serves remote models, which were asked without it.
+    if model.startswith(_LOCAL_MODEL_PREFIX):
         kwargs["temperature"] = 0.2
     response = client.chat.completions.create(**kwargs)
     if response.choices[0].finish_reason != "stop":

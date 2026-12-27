@@ -808,10 +808,11 @@ def test_live_call_parameters_remote_and_local(monkeypatch):
     assert seen["client"]["timeout"] == 1800
     assert seen["create"]["max_tokens"] == 20000
     assert "temperature" not in seen["create"]
-    live_call(
-        "local",
-        "p",
-        routes={"local": ("http://localhost:3002/v1", "SYNTHETIC_KEY")},
-    )
+    # The hub on localhost also serves remote models: the host decides nothing.
+    hub = ("http://localhost:3002/v1", "SYNTHETIC_KEY")
+    live_call("gpt-remote", "p", routes={"gpt-remote": hub})
+    assert "temperature" not in seen["create"]
+    live_call("vllm-seat@local", "p", routes={"vllm-seat@local": hub})
     assert seen["create"]["temperature"] == 0.2
     assert seen["create"]["max_tokens"] == 20000
+    assert "response_format" not in seen["create"]
