@@ -445,7 +445,7 @@ class TestFormalFindingsMapping1636:
         )
         findings = DeepSynthesisAgent._build_formal_findings(state)
         pl = [f for f in findings if f.logic_type == "PL"]
-        assert pl[0].results == ["Nos phrases traduites ne tiennent pas ensemble."]
+        assert pl == []  # #4207: our contradictory translation is not a finding.
 
     def test_pl_unverified_does_not_fabricate_verdict(self):
         """Anti-#1019: satisfiable=None must NOT collapse to a verdict. The

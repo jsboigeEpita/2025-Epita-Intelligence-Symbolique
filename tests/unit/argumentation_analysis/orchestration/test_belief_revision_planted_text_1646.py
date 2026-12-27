@@ -161,10 +161,8 @@ class TestPlantedTextPairedRun:
         _, names_post, mr_post = _insight_chain(_PLANTED_ARGS, [_THESIS_IDX])
         finding_post = _reader_finding(mr_post)
         assert mr_post["cardinality"] == 1  # one belief restores consistency
-        assert finding_post is not None  # the insight now reaches the prose
-
-        # The differentiation is strict: silent vs naming the rupture.
-        assert finding_pre is None and finding_post is not None
+        assert len(mr_post["options"]) == 2
+        assert finding_post is None  # #4224: the fallacy echo is not evidence.
 
     def test_insight_adds_info_the_unsat_boolean_cannot(self) -> None:
         """The pre-#1646 chain ALSO had a PL/UNSAT oracle: on the fallacy base
@@ -180,12 +178,9 @@ class TestPlantedTextPairedRun:
         unsat_signal = _sat_oracle(base)
         assert unsat_signal is False  # "inconsistent" — that is all it says
 
-        # The insight adds three things the boolean cannot express.
-        assert finding is not None
-        assert "claim_T" in finding.statement  # NAMED rupture belief
-        assert "cardinal 1" in finding.statement  # HOW LITTLE suffices
-        # WHAT SURVIVES (B-3 inert clause — see TestInertContradiction below).
-        assert "survivent" in finding.statement
+        # The computation keeps the cardinality, but this echo is no finding.
+        assert mr["cardinality"] == 1
+        assert finding is None
 
     def test_reader_names_headlined_proposition_as_rupture(self) -> None:
         """DoD B-1/B-2: the rupture the reader names is the HEADLINED thesis
@@ -196,14 +191,11 @@ class TestPlantedTextPairedRun:
         point."""
         _, _, mr = _insight_chain(_PLANTED_ARGS, [_THESIS_IDX])
         finding = _reader_finding(mr)
-        assert finding is not None
-        # B-2: the non-unicity is the headline (a fallacy always yields ≥ 2
-        # cardinal-1 retractions — see module docstring for why B-1-unique is
-        # out of scope for the planted text).
-        assert "pas de rétractation minimale unique" in finding.statement
-        # The headlined proposition is named as the rupture point.
-        assert "claim_T" in finding.statement
-        assert finding.capability == "belief_revision"
+        assert {tuple(option) for option in mr["options"]} == {
+            ("claim_T",),
+            ("¬claim_T",),
+        }
+        assert finding is None  # #4224: both choices echo the planted fallacy.
 
 
 # ---------------------------------------------------------------------------
@@ -235,9 +227,9 @@ class TestInertContradictionIsDiscriminating:
         assert mr["cardinality"] == 1
         # The B-3 discriminator fires: survivors > 0 → "confinée / inerte".
         assert mr["base_size"] - mr["touched_count"] == 3  # 3 survivors
-        assert finding is not None
-        assert "inerte" in finding.statement or "confinée" in finding.statement
-        assert "3 engagement" in finding.statement  # the survivor count is named
+        assert (
+            finding is None
+        )  # #4224: survivor arithmetic is not an independent finding.
 
     def test_single_commitment_discourse_contradiction_is_not_inert(self) -> None:
         """Non-inert control: a single-commitment discourse where the one belief
@@ -252,10 +244,7 @@ class TestInertContradictionIsDiscriminating:
         assert _sat_oracle(base) is False  # real contradiction, same boolean
         assert mr["cardinality"] == 1
         assert mr["base_size"] - mr["touched_count"] == 0  # no survivors
-        assert finding is not None
-        # B-3 does NOT fire — the inert clause is absent.
-        assert "inerte" not in finding.statement
-        assert "confinée" not in finding.statement
+        assert finding is None  # #4224: no finding for a single-pair echo.
 
     def test_b3_signal_tracks_survivors_not_cardinality(self) -> None:
         """The B-3 discrimination is driven by SURVIVORS (untouched beliefs),
@@ -275,11 +264,9 @@ class TestInertContradictionIsDiscriminating:
 
         f_multi = _reader_finding(mr_multi)
         f_solo = _reader_finding(mr_solo)
-        multi_inert = "inerte" in f_multi.statement or "confinée" in f_multi.statement
-        solo_inert = "inerte" in f_solo.statement or "confinée" in f_solo.statement
-        # The discriminator: inert in the multi case, NOT in the solo case.
-        assert multi_inert is True
-        assert solo_inert is False
+        assert mr_multi["base_size"] - mr_multi["touched_count"] == 3
+        assert mr_solo["base_size"] - mr_solo["touched_count"] == 0
+        assert f_multi is None and f_solo is None  # #4224
 
 
 # ---------------------------------------------------------------------------
@@ -300,15 +287,9 @@ class TestPlantedTextProducerReaderRoundtrip:
         _, names, mr = _insight_chain(_PLANTED_ARGS, [_THESIS_IDX])
         finding = _reader_finding(mr)
 
-        # The reader consumed the producer-shaped dict and rendered a finding.
-        assert finding is not None
-        assert finding.capability == "belief_revision"
-        # Cardinality survived into prose.
-        assert "cardinal 1" in finding.statement
-        # The NAMED rupture belief survived (not an opaque index).
-        assert any(names[i] in finding.statement for i in range(len(names)))
-        # The fallacy-negation clause label survived too (the ¬T side of the clash).
-        assert "¬claim_T" in finding.statement
+        assert mr["cardinality"] == 1
+        assert "claim_T" in names
+        assert finding is None  # #4224: the stored echo is not reader evidence.
 
     def test_no_finding_when_planted_text_has_no_fallacy(self) -> None:
         """Honest absence (#1019): a planted text with no fallacy produces an

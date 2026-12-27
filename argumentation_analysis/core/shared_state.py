@@ -1657,6 +1657,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # and read here by the act evidence builders, never from the environment.
         # ``""`` is the control, as for the arms above.
         self.carrying_fallacies_armed: str = ""
+        self.fallacy_confidence_armed: str = ""
         # #4081 — the budgeted sites' central-claims priority THIS run ran
         # (``""`` = today's stratified selection, byte-identical). Resolved
         # once at pipeline setup (``_resolve_budget_priority``,
@@ -3594,6 +3595,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     # #3903 — the formal lenses' priority arm in the summary
                     # too: "" is the control arm, never absent.
                     "formal_priority_armed": str(self.formal_priority_armed or ""),
+                    **(
+                        {"fallacy_confidence_armed": self.fallacy_confidence_armed}
+                        if self.fallacy_confidence_armed
+                        else {}
+                    ),
                     # #4079 — same rule as the occurrence arm: named only when
                     # the run was set to it.
                     **(

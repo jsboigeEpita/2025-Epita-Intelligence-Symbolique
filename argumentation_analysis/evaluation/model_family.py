@@ -44,6 +44,10 @@ _FAMILY_PREFIXES: Tuple[Tuple[str, str], ...] = (
     ("minimax-", "minimax"),
     ("llama-", "meta"),
     ("grok-", "xai"),
+    # The model served on the seat, writer of the free cycles (#3374). Its base
+    # model is not established here: before a judge of another open-weight
+    # family reads its texts, check that the two do not share one.
+    ("swift-", "swift"),
 )
 
 

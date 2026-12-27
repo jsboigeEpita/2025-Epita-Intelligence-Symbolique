@@ -273,6 +273,17 @@ class TestTheJuryIsNotTheAuthor:
         with pytest.raises(ValueError):
             jp.model_family("a-model-nobody-priced")
 
+    def test_the_model_of_the_seat_is_judged_by_another_family(self):
+        """The free cycles are written by the model served on the seat: its
+        routed id has a family, distinct from each judge of the panel, and
+        a judge of its own family is still refused."""
+        writer = "vllm-myia@swift-1.5-27b"
+        assert jp.model_family(writer) == "swift"
+        for judge in ("gpt-6-luna", "mmc@MiniMax-M3.1-Flash", "gc@glm-5.4"):
+            assert jp.assert_judge_differs(judge, writer)[1] == "swift"
+        with pytest.raises(ValueError, match="both swift"):
+            jp.assert_judge_differs("swift-1.5-27b", writer)
+
     def test_the_minimax_judge_has_its_own_family(self):
         """The sidecar serves and echoes ``MiniMax-M3`` (mixed case). The id is
         read case-folded, so the requested and the served forms land on one

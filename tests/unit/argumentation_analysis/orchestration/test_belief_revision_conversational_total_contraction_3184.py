@@ -148,11 +148,8 @@ class TestTheReaderReportsTheTotalContraction:
         _run_belief_revision_from_state(state)
 
         lines = _belief_revision_briefing_lines(state)
-        assert len(lines) == 1
-        line = lines[0]
-        assert "NOT COMPUTED" not in line
-        assert f"contracted={sorted(names)}" in line
-        assert f"({len(names)} of {len(names)})" in line
+        assert DeepSynthesisAgent._belief_revision_ran(state.belief_revision_results[0])
+        assert lines == []  # #4224: even a computed contraction is a detector echo.
 
     def test_section_six_carries_every_contracted_belief(self):
         state, names = _state_with_valid_beliefs(3)
@@ -162,8 +159,8 @@ class TestTheReaderReportsTheTotalContraction:
         _run_belief_revision_from_state(state)
 
         retractions = DeepSynthesisAgent._build_belief_retractions(state)
-        assert {r.belief_name for r in retractions} == set(names)
-        assert {r.trigger for r in retractions} == {"fallacy_contraction_contraction"}
+        assert set(state.belief_revision_results[0]["original"]) == set(names)
+        assert retractions == []  # #4224: don't turn the echo into a finding.
 
     def test_the_discriminator_is_the_producer_never_the_emptiness(self):
         # Control — an UNMARKED empty `revised` from the pipeline producer (the
