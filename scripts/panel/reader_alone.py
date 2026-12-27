@@ -27,12 +27,41 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def checkpoint_digest(data: Mapping[str, Any]) -> str:
+    """Detect incomplete or accidentally modified persisted checkpoints."""
+    payload = {key: value for key, value in data.items() if key != "checkpoint_sha256"}
+    return digest(json.dumps(payload, ensure_ascii=False, sort_keys=True))
+
+
+def quote_matches(quote: Any, text: str) -> bool:
+    """Match normalized quotations, requiring enough meaningful characters."""
+    if not isinstance(quote, str):
+        return False
+    normalized = "".join(c.lower() for c in quote if c.isalnum())
+    source = "".join(c.lower() for c in text if c.isalnum())
+    return len(normalized) >= 12 and (
+        normalized in source or (len(normalized) >= 40 and normalized[:40] in source)
+    )
+
+
+def call_json(call: Callable[[str], Any], prompt: str) -> Any:
+    """Retry malformed JSON, never silently accept an incomplete response."""
+    for attempt in range(3):
+        try:
+            return call(prompt)
+        except json.JSONDecodeError as exc:
+            if attempt == 2:
+                raise InvalidExperiment("invalid JSON after three attempts") from exc
+    raise AssertionError("unreachable")
+
+
 def extract(document: str, call: Callable[[str], Any]) -> dict[str, Any]:
-    """Ask once, retain only claims supported by an exact document quotation."""
-    result = call(
+    """Retain claims supported by a normalized document quotation."""
+    result = call_json(
+        call,
         "List the principal claims argued by this document. Return JSON "
         '{"claims":[{"claim":"...","quote":"exact document text"}]} .\n'
-        "DOCUMENT:\n" + document
+        "DOCUMENT:\n" + document,
     )
     rows = result.get("claims") if isinstance(result, dict) else None
     if not isinstance(rows, list) or not rows:
@@ -46,10 +75,10 @@ def extract(document: str, call: Callable[[str], Any]) -> dict[str, Any]:
         ):
             raise InvalidExperiment("invalid extracted claim")
         quote = row.get("quote")
-        if isinstance(quote, str) and quote.strip() and quote in document:
+        if quote_matches(quote, document):
             kept.append({"claim": row["claim"], "quote": quote})
     if not kept:
-        raise InvalidExperiment("no extracted claim has an exact quotation")
+        raise InvalidExperiment("no extracted claim has a matching quotation")
     return {
         "document_sha256": digest(document),
         "claims": kept,
@@ -106,7 +135,7 @@ def read_report(
         + "\nCLAIMS:\n"
         + "\n".join(f"{i}. {item['claim']}" for i, item in enumerate(items, 1))
     )
-    result = call(prompt)
+    result = call_json(call, prompt)
     rows = result.get("answers") if isinstance(result, dict) else None
     if not isinstance(rows, list) or len(rows) != len(items):
         raise InvalidExperiment("missing reader answers")
@@ -120,12 +149,13 @@ def read_report(
             or n < 1
             or n > len(items)
             or n in answers
+            or not isinstance(answer, str)
             or answer not in {"oui", "partie", "non"}
         ):
             raise InvalidExperiment("invalid or duplicate reader answer")
         quote = row.get("quote")
         missing_quote = answer in {"oui", "partie"} and (
-            not isinstance(quote, str) or not quote.strip() or quote not in report
+            not quote_matches(quote, report)
         )
         final = "non" if missing_quote else answer
         answers[n] = final
@@ -159,7 +189,16 @@ def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]])
     content = response.choices[0].message.content
     if content is None:
         raise InvalidExperiment("empty model response")
-    return json.loads(content)
+    decoder = json.JSONDecoder()
+    for index, character in enumerate(content):
+        if character == "{":
+            try:
+                value, _ = decoder.raw_decode(content, index)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(value, dict):
+                return value
+    raise json.JSONDecodeError("no JSON object", content, 0)
 
 
 def validate_routes(
@@ -246,6 +285,10 @@ def run(
                     "saved claim list does not match document or author"
                 )
             rows = data.get("claims")
+            if data.get("checkpoint_sha256") != checkpoint_digest(data):
+                raise InvalidExperiment(
+                    "saved claim list has invalid claims or quotations (checkpoint changed)"
+                )
             if (
                 not isinstance(rows, list)
                 or not rows
@@ -253,9 +296,7 @@ def run(
                     not isinstance(row, dict)
                     or not isinstance(row.get("claim"), str)
                     or not row["claim"].strip()
-                    or not isinstance(row.get("quote"), str)
-                    or not row["quote"].strip()
-                    or row["quote"] not in document
+                    or not quote_matches(row.get("quote"), document)
                     for row in rows
                 )
             ):
@@ -265,6 +306,7 @@ def run(
         else:
             data = extract(document, lambda p: call(author, p))
             data["author"] = author
+            data["checkpoint_sha256"] = checkpoint_digest(data)
             with file.open("x", encoding="utf-8") as handle:
                 json.dump(data, handle, ensure_ascii=False, indent=2)
         lists[doc] = data
@@ -274,26 +316,71 @@ def run(
         for d, items in all_items.items()
     }
     readings = {}
-    rejected_quotes = 0
+    rejected_quotes: dict[str, dict[str, dict[str, int]]] = {
+        doc: {form: {reader: 0 for reader in readers} for form in forms} for doc in docs
+    }
     for doc, form, reader in product(docs, forms, readers):
         report = Path(forms[form][doc]).read_text(encoding="utf-8")
-        evidence: list[dict[str, Any]] = []
-        answers = read_report(
-            report, all_items[doc], lambda p: call(reader, p), evidence
-        )
-        rejected_quotes += sum(row["reason"] == "quote_not_found" for row in evidence)
-        record = {
-            "document": doc,
-            "form": form,
-            "reader": reader,
-            "report_sha256": digest(report),
-            "rows": evidence,
-        }
+        items = all_items[doc]
         record_file = out / (
             "reading_" + digest(json.dumps([doc, form, reader])) + ".json"
         )
-        with record_file.open("x", encoding="utf-8") as handle:
-            json.dump(record, handle, ensure_ascii=False, indent=2)
+        evidence: list[dict[str, Any]] = []
+        if record_file.exists():
+            record = json.loads(record_file.read_text(encoding="utf-8"))
+            if not isinstance(record, dict) or any(
+                record.get(key) != value
+                for key, value in {
+                    "document": doc,
+                    "form": form,
+                    "reader": reader,
+                    "report_sha256": digest(report),
+                    "items": items,
+                }.items()
+            ):
+                raise InvalidExperiment("saved reading does not match report or claims")
+            if record.get("checkpoint_sha256") != checkpoint_digest(record):
+                raise InvalidExperiment("saved reading checkpoint changed")
+            rows = record.get("rows")
+            if not isinstance(rows, list) or len(rows) != len(items):
+                raise InvalidExperiment("incomplete saved reading")
+            indexed = {item["id"]: i for i, item in enumerate(items, 1)}
+            if any(
+                not isinstance(row, dict)
+                or not isinstance(row.get("id"), str)
+                or row["id"] not in indexed
+                for row in rows
+            ):
+                raise InvalidExperiment("invalid saved reading rows")
+            replay = {
+                "answers": [
+                    {
+                        "n": indexed[row["id"]],
+                        "answer": row.get("initial_answer"),
+                        "quote": row.get("quote"),
+                    }
+                    for row in rows
+                ]
+            }
+            answers = read_report(report, items, lambda _: replay, evidence)
+            if evidence != rows:
+                raise InvalidExperiment("inconsistent saved reading evidence")
+        else:
+            answers = read_report(report, items, lambda p: call(reader, p), evidence)
+            record = {
+                "document": doc,
+                "form": form,
+                "reader": reader,
+                "report_sha256": digest(report),
+                "items": items,
+                "rows": evidence,
+            }
+            record["checkpoint_sha256"] = checkpoint_digest(record)
+            with record_file.open("x", encoding="utf-8") as handle:
+                json.dump(record, handle, ensure_ascii=False, indent=2)
+        rejected_quotes[doc][form][reader] = sum(
+            row["reason"] == "quote_not_found" for row in evidence
+        )
         readings.update(
             {(doc, form, reader, claim): answer for claim, answer in answers.items()}
         )
@@ -304,6 +391,15 @@ def run(
     ]
     result["table"] = table
     result["unmatched_reader_quotes"] = rejected_quotes
+    result["unmatched_reader_quotes_table"] = [
+        {
+            "document": doc,
+            "form": form,
+            "reader": reader,
+            "count": rejected_quotes[doc][form][reader],
+        }
+        for doc, form, reader in product(docs, forms, readers)
+    ]
     (out / "table.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
     return result
 
@@ -337,11 +433,6 @@ def main() -> int:
         return 2
     print(json.dumps(result, indent=2))
     return 0
-
-
-if __name__ == "__main__":
-    # Defined below; invoked after all definitions at the end of the module.
-    pass
 
 
 class InvalidExperiment(ValueError):

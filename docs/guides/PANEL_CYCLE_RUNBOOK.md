@@ -55,7 +55,7 @@ judge, including the no-acts witness judged the same day and the frozen
 zero-shot. A gain in the judge verdict does not compensate for loss of what a
 reader learns. The reader measure is not a truth check: retain the judges'
 false-statement assessment. A single claim-list author and equally weighted
-claims limit the result; exact quotation matching does not prove a claim is
+claims limit the result; normalized quotation matching does not prove a claim is
 entailed, nor that a foreign claim is absent from another document.
 
 `scripts/panel/reader_alone.py` accepts a JSON manifest with `documents` mapping
@@ -78,14 +78,22 @@ loader fills missing environment variables; never put keys on the command line.
 An explicit route does not prove that the endpoint serves the model: verify that
 separately before spending. Costs and routes require approval before running.
 The shared claims directory reuses a list only if the document fingerprint and
-author match; a mismatch is refused. A retained claim has an exact quotation;
-unmatched extraction quotations are counted and dropped. Readers see only the
+author match and every saved quotation still matches; a mismatch is refused.
+For extraction and reading, each alphanumeric character in quotations and source
+is lowercased and all other characters are discarded. A quotation must have at least 12 characters and
+occur in the source, or have at least 40 and its first 40 occur in the source.
+Unmatched extraction quotations are counted and dropped. Readers see only the
 report and shuffled claims, including two foreign claims. A `oui` or `partie`
-without an exact report quotation becomes `non` and is counted; the initial
-answer, final answer, quotation and reason are recorded. Missing answers refuse
-the pass. The table is refused above 5% accepted foreign claims per reader or
-below 80% binary agreement across all forms and own claims. Reading files are
-never overwritten: choose a fresh output directory after an interrupted pass.
+without a matching report quotation becomes `non`; the count is reported by
+document, form and reader, and initial answer, final answer, quotation and reason
+are recorded. Invalid JSON is retried up to three attempts; missing answers refuse
+the pass. Each reading is saved immediately. On resumption an existing reading
+is reused only if its report fingerprint, complete ordered claims, and evidence
+match; checkpoints also carry a checksum to detect accidental changes or
+truncation. Older checkpoints without a checksum are refused; they are not
+overwritten. The checksum is not authentication against deliberate tampering. The
+table is refused above 5% accepted foreign claims per reader or below 80%
+binary agreement across all forms and own claims.
 
 ## 2. When to launch
 

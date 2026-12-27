@@ -87,10 +87,10 @@ def test_decoy_exact_five_percent_accepted():
 
 def test_exact_extraction_and_missing_quote():
     result = extract(
-        "A fox jumps. A bird flies.",
+        "A fox jumps high. A bird flies.",
         lambda _: {
             "claims": [
-                {"claim": "fox", "quote": "A fox jumps."},
+                {"claim": "fox", "quote": "A fox jumps high."},
                 {"claim": "bird", "quote": "A bird swims."},
             ]
         },
@@ -282,3 +282,182 @@ def test_invalid_routes_refused():
         validate_routes(["a=https://example.invalid/v1,KEY"], ["a", "b"], {"KEY": "x"})
     with pytest.raises(InvalidExperiment):
         validate_routes(["a=https://example.invalid/v1,KEY"], ["a"], {})
+
+
+def test_normalized_quote_thresholds():
+    from scripts.panel.reader_alone import quote_matches
+
+    assert quote_matches("HELLO, WORLD 12!", "hello world 12")
+    assert not quote_matches("hello world", "hello world")
+    prefix = "abcdefghijklmnopqrstuvwxyz12345678901234"
+    assert quote_matches(prefix + " invented ending", prefix + " other ending")
+    assert not quote_matches(prefix[:39] + " invented", prefix + " other")
+    # U+0130 lowercases to two code points: filtering happens before lowercasing.
+    assert quote_matches("İ" * 12, "İ" * 12)
+    assert not quote_matches("İ" * 12, "i" * 12)
+
+
+def test_invalid_json_retries():
+    import json
+    from scripts.panel.reader_alone import call_json
+
+    attempts = []
+
+    def malformed(_):
+        attempts.append(1)
+        raise json.JSONDecodeError("bad", "x", 0)
+
+    with pytest.raises(InvalidExperiment, match="three attempts"):
+        call_json(malformed, "")
+    assert len(attempts) == 3
+
+
+def test_resume_and_changed_checkpoints(tmp_path, monkeypatch):
+    import json
+    from scripts.panel import reader_alone as module
+
+    monkeypatch.setattr(module, "RESULTS_ROOT", tmp_path)
+    files = {}
+    for doc in ("a", "b"):
+        path = tmp_path / (doc + ".txt")
+        path.write_text("First sentence. Second sentence.", encoding="utf-8")
+        files[doc] = str(path)
+    manifest = {"documents": files, "forms": {"report": files}}
+    calls = []
+
+    def caller(model, prompt):
+        calls.append(model)
+        if model == "author":
+            return {
+                "claims": [
+                    {"claim": "first", "quote": "First sentence."},
+                    {"claim": "second", "quote": "Second sentence."},
+                ]
+            }
+        return {"answers": [{"n": i, "answer": "non"} for i in range(1, 5)]}
+
+    def run():
+        return module.run(
+            manifest,
+            tmp_path / "out",
+            "author",
+            ["r1", "r2"],
+            caller,
+            claims_dir=tmp_path / "claims",
+        )
+
+    run()
+    (tmp_path / "out" / "table.json").unlink()
+    calls.clear()
+    run()
+    assert calls == []
+    (tmp_path / "out" / "table.json").unlink()
+    record_file = next((tmp_path / "out").glob("reading_*.json"))
+    original = json.loads(record_file.read_text(encoding="utf-8"))
+    for changed in (
+        dict(original, rows=original["rows"][:-1]),
+        dict(original, report_sha256="changed"),
+        dict(original, items=[]),
+    ):
+        record_file.write_text(json.dumps(changed), encoding="utf-8")
+        with pytest.raises(InvalidExperiment):
+            run()
+    record_file.write_text(json.dumps(original), encoding="utf-8")
+    (tmp_path / "a.txt").write_text(
+        "First sentence. Second sentence. Changed.", encoding="utf-8"
+    )
+    with pytest.raises(InvalidExperiment):
+        run()
+
+
+def test_unmatched_quote_counts_distinguish_forms_and_readers(tmp_path, monkeypatch):
+    from scripts.panel import reader_alone as module
+
+    monkeypatch.setattr(module, "RESULTS_ROOT", tmp_path)
+    docs = {}
+    forms = {"one": {}, "two": {}}
+    for doc in ("a", "b"):
+        path = tmp_path / f"{doc}.txt"
+        path.write_text("First sentence. Second sentence.", encoding="utf-8")
+        docs[doc] = str(path)
+        for form in forms:
+            report = tmp_path / f"{doc}_{form}.txt"
+            report.write_text(
+                f"Report form {form} has enough content.", encoding="utf-8"
+            )
+            forms[form][doc] = str(report)
+
+    def caller(model, prompt):
+        if model == "author":
+            return {
+                "claims": [
+                    {"claim": "first", "quote": "First sentence."},
+                    {"claim": "second", "quote": "Second sentence."},
+                ]
+            }
+        missing = 1 if "Report form one" in prompt else 2
+        if model == "r2":
+            missing = 0
+        return {
+            "answers": [
+                {
+                    "n": n,
+                    "answer": "oui" if n <= missing else "non",
+                    "quote": "invented",
+                }
+                for n in range(1, 5)
+            ]
+        }
+
+    result = module.run(
+        {"documents": docs, "forms": forms},
+        tmp_path / "out",
+        "author",
+        ["r1", "r2"],
+        caller,
+        claims_dir=tmp_path / "claims",
+    )
+    for doc in docs:
+        assert result["unmatched_reader_quotes"][doc] == {
+            "one": {"r1": 1, "r2": 0},
+            "two": {"r1": 2, "r2": 0},
+        }
+        assert {"document": doc, "form": "one", "reader": "r1", "count": 1} in result[
+            "unmatched_reader_quotes_table"
+        ]
+        assert {"document": doc, "form": "two", "reader": "r1", "count": 2} in result[
+            "unmatched_reader_quotes_table"
+        ]
+
+
+def test_live_call_extracts_outer_json_without_network(monkeypatch):
+    import json
+    import sys
+    import types
+    from scripts.panel.reader_alone import live_call
+
+    content = ['prefix ```json\n{"claims": [{"claim": "x"}]}\n``` suffix']
+    response = types.SimpleNamespace(
+        choices=[
+            types.SimpleNamespace(
+                finish_reason="stop", message=types.SimpleNamespace(content=None)
+            )
+        ]
+    )
+
+    def create(**kwargs):
+        response.choices[0].message.content = content[0]
+        return response
+
+    client = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))
+    )
+    monkeypatch.setitem(
+        sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda **kwargs: client)
+    )
+    monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    routes = {"test": ("https://example.invalid", "SYNTHETIC_KEY")}
+    assert live_call("test", "prompt", routes=routes) == {"claims": [{"claim": "x"}]}
+    content[0] = "not json"
+    with pytest.raises(json.JSONDecodeError):
+        live_call("test", "prompt", routes=routes)
