@@ -2,10 +2,7 @@
 
 import bisect
 import re
-from typing import Any, TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .argument_map import ArgumentMap
+from typing import Any
 
 Record = dict[str, Any]
 Candidate = tuple[str, int, int]
@@ -554,39 +551,6 @@ def fill(
         t[1] += 1
         t[0] += c in chosen
     return part, skeleton, kinds
-
-
-def reading_from_map(argument_map: "ArgumentMap", document: str) -> Record:
-    """Recreate the reference reading record from a verified persisted map."""
-    from .map_locations import _locate
-
-    if any(not m.start_quote for m in argument_map.movements):
-        raise ValueError(
-            "saved reading lacks movement openings required by the reference"
-        )
-    return {
-        "these_d_ensemble": argument_map.thesis,
-        "ouverture": argument_map.opening,
-        "cloture": argument_map.closing,
-        "mouvements": [
-            {
-                "start": m.start,
-                "debut": m.start_quote,
-                "citation": m.quote,
-                "quote_at": (
-                    m.quote_at if m.quote_at is not None else _locate(document, m.quote)
-                ),
-                "fait": m.action,
-                "these": m.claim,
-                "raisons": list(m.reasons),
-                "non_dit": m.unstated,
-                "role": m.role,
-                "sert": m.supports,
-                "repond_a": m.responds_to,
-            }
-            for m in argument_map.movements
-        ],
-    }
 
 
 def report_boundaries(report: str) -> tuple[int, int]:

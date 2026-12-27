@@ -1,19 +1,14 @@
 """Synthetic, offline witnesses for the measured map reading prompts."""
 
-import json
-
 import pytest
 
-from argumentation_analysis.reporting.restitution.argument_map import (
-    InvalidMap,
-    _locate,
-    produce_map,
-    restore_map,
-    map_record,
-)
+from argumentation_analysis.reporting.restitution.map_locations import _locate
 from argumentation_analysis.reporting.restitution.map_prompts import (
     DOCUMENT_PROMPT,
     WINDOW_PROMPT,
+)
+from argumentation_analysis.reporting.restitution.reference_reading import (
+    read_reference,
 )
 
 
@@ -31,7 +26,7 @@ def test_normalized_first_match_and_prefix_fallback():
     assert _locate(doc, "une séquence absolument absente") is None
 
 
-def test_french_reading_and_normalized_round_trip():
+def test_french_reading_keeps_fields_and_locates_each_movement():
     chunks = [
         f"Mouvement numéro {i} : une phrase de départ distincte et complète. "
         + "texte " * 20
@@ -63,13 +58,15 @@ def test_french_reading_and_normalized_round_trip():
             "cloture": "Une clôture.",
         }
 
-    result = produce_map(document, reader)
+    result = read_reference(document, reader)
     assert prompts == [DOCUMENT_PROMPT.format(doc=document)]
-    assert (result.opening, result.closing) == ("Une ouverture.", "Une clôture.")
-    assert result.movements[0].start_quote == rows[0]["debut"]
-    assert len(result.movements) == 8
-    record = json.loads(json.dumps(map_record(result, document)))
-    assert restore_map(document, record) == result
+    assert (result["ouverture"], result["cloture"]) == (
+        "Une ouverture.",
+        "Une clôture.",
+    )
+    assert [row["start"] for row in result["mouvements"]] == [
+        document.index(f"Mouvement numéro {i} :") for i in range(8)
+    ]
 
 
 def test_window_prompt_uses_reference_bounds_and_french_fields():
@@ -96,29 +93,12 @@ def test_window_prompt_uses_reference_bounds_and_french_fields():
             return {"these_d_ensemble": "Thèse.", "mouvements": [row(0)]}
         return {"mouvements": [row(i) for i in range(4)]}
 
-    result = produce_map(document, reader)
-    assert len(result.movements) == 4
+    result = read_reference(document, reader)
+    assert len(result["mouvements"]) == 4
     assert prompts[1] == WINDOW_PROMPT.format(win=document, these="Thèse.", lo=3, hi=8)
 
 
-def test_invalid_frozen_report_is_refused_before_reader():
-    from scripts.panel.map_replay_4222 import render_spectacular_map_forms
-
-    calls = []
-    with pytest.raises(ValueError, match="reference report"):
-        render_spectacular_map_forms(
-            {"raw_text": "synthetic text"},
-            lambda prompt: calls.append(prompt),
-            frozen_report="missing markers",
-        )
-    assert calls == []
-
-
 def test_reference_reader_retains_missing_locations_and_retries_window():
-    from argumentation_analysis.reporting.restitution.reference_reading import (
-        read_reference,
-    )
-
     doc = "Un passage avec une ouverture suffisamment longue. " * 3
     calls = []
 
@@ -158,9 +138,6 @@ def test_document_character_limit_is_inclusive_and_precedes_reader():
     from argumentation_analysis.reporting.restitution.map_prompts import (
         MAX_DOCUMENT_CHARS,
     )
-    from argumentation_analysis.reporting.restitution.reference_reading import (
-        read_reference,
-    )
 
     calls = []
     assert MAX_DOCUMENT_CHARS == 250_000
@@ -180,19 +157,13 @@ def test_document_character_limit_is_inclusive_and_precedes_reader():
     with pytest.raises(ValueError, match="document exceeds"):
         read_reference("a" * (MAX_DOCUMENT_CHARS + 1), reader)
     assert len(calls) == 1
-    with pytest.raises(ValueError, match="document exceeds"):
-        produce_map("a" * (MAX_DOCUMENT_CHARS + 1), reader)
-    assert len(calls) == 1
 
 
 def test_prompt_limit_is_inclusive_and_applies_to_refinement():
     from argumentation_analysis.reporting.restitution.map_prompts import (
         MAX_PROMPT_CHARS,
     )
-    from argumentation_analysis.reporting.restitution.reference_reading import (
-        _read,
-        read_reference,
-    )
+    from argumentation_analysis.reporting.restitution.reference_reading import _read
 
     calls = []
     assert MAX_PROMPT_CHARS == 260_000
@@ -221,14 +192,3 @@ def test_prompt_limit_is_inclusive_and_applies_to_refinement():
     with pytest.raises(ValueError, match="prompt exceeds"):
         read_reference(document, long_thesis)
     assert len(calls) == 1
-
-
-def test_absent_normalized_anchor_rejected():
-    with pytest.raises(InvalidMap):
-        produce_map(
-            "document synthétique sans correspondance",
-            lambda _: {
-                "these_d_ensemble": "Thèse",
-                "mouvements": [{"debut": "introuvable ailleurs"}],
-            },
-        )

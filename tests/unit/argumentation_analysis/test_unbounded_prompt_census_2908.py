@@ -276,9 +276,9 @@ def census():
 # tier), so the #2850 guard holds them as window rows and this census holds
 # none.
 ALLOWED = {
-    # Reference map: both producers send the document whole by contract, but
-    # refuse >250,000 characters, and refuse a complete prompt >260,000 before
-    # each reader call. A window is a slice of the same capped document. These
+    # Reference map: the reader sends the document whole by contract, but
+    # refuses >250,000 characters, and refuses a complete prompt >260,000
+    # before each call. A window is a slice of the same capped document. These
     # are explicit character limits, not claims about a model's token capacity.
     (
         "argumentation_analysis/reporting/restitution/reference_reading.py",
@@ -292,24 +292,6 @@ ALLOWED = {
         "current_chunk",
         1,
     ): "Reference reread window sliced from document <= 250000; complete prompt <= 260000 before reader; boundary tests in test_map_reference_prompts_4222.py.",
-    (
-        "argumentation_analysis/reporting/restitution/argument_map.py",
-        "format-kwarg",
-        "raw_text",
-        1,
-    ): "Legacy producer reads whole document <= 250000 and refuses complete prompt > 260000 before reader; same boundary witness.",
-    (
-        "argumentation_analysis/reporting/restitution/argument_map.py",
-        "format-kwarg",
-        "current_chunk",
-        1,
-    ): "Legacy reread window is sliced from document <= 250000; whole prompt <= 260000 before reader; same policy.",
-    (
-        "argumentation_analysis/reporting/restitution/argument_map.py",
-        "fstring",
-        "text",
-        1,
-    ): "Legacy render_map.compose formats a Markdown output line, not a model prompt; the report renderer refuses the legacy map form.",
     # --- whole by contract: a cut would make the answer wrong ---
     (
         "argumentation_analysis/agents/core/context/blind_spot_check.py",

@@ -11,59 +11,22 @@ from .map_prompts import (
 )
 
 
-def _reference_fields(
-    candidate: Mapping[str, Any], thesis: Any = None
-) -> dict[str, Any]:
-    """Accept the French reference schema; retain the old internal schema on replay."""
-    if not isinstance(candidate, dict):
-        raise ValueError("reference reader returned a non-object")
-    if "mouvements" in candidate:
-        return dict(candidate)
-    names = {
-        "start_quote": "debut",
-        "quote": "citation",
-        "action": "fait",
-        "claim": "these",
-        "reasons": "raisons",
-        "unstated": "non_dit",
-        "supports": "sert",
-        "responds_to": "repond_a",
-    }
-    rows = candidate.get("movements")
-    return {
-        "these_d_ensemble": candidate.get("thesis") or thesis,
-        "mouvements": (
-            [
-                (
-                    {names.get(k, k): v for k, v in row.items()}
-                    if isinstance(row, dict)
-                    else row
-                )
-                for row in rows
-            ]
-            if isinstance(rows, list)
-            else rows
-        ),
-    }
-
-
 def _read(
     reader: Callable[[str], Mapping[str, Any]],
     prompt: str,
-    thesis: Any = None,
     minimum: int = 1,
 ) -> dict[str, Any]:
     require_prompt_size(prompt)
     for _ in range(2):
         try:
-            candidate = _reference_fields(reader(prompt), thesis)
-            rows = candidate.get("mouvements")
+            candidate = reader(prompt)
+            rows = candidate.get("mouvements") if isinstance(candidate, dict) else None
             if (
                 isinstance(rows, list)
                 and len(rows) >= minimum
                 and all(isinstance(row, dict) for row in rows)
             ):
-                return candidate
+                return dict(candidate)
         except Exception:
             pass
     raise ValueError("reference reader returned no usable movements after two attempts")
@@ -123,9 +86,7 @@ def read_reference(
         )
         require_prompt_size(prompt)
         try:
-            sub = _read(reader, prompt, reading.get("these_d_ensemble"), minimum=2)[
-                "mouvements"
-            ]
+            sub = _read(reader, prompt, minimum=2)["mouvements"]
         except ValueError:
             continue
         for row in sub:

@@ -1,22 +1,22 @@
 """Synthetic reference renderer witness; no corpus or model access."""
 
-import hashlib
-import json
 from pathlib import Path
 
-from argumentation_analysis.reporting.restitution.argument_map import (
-    ArgumentMap,
-    Movement,
-    map_record,
+import pytest
+
+from argumentation_analysis.reporting.restitution.map_locations import _locate
+from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+    render_spectacular_restitution,
 )
-from scripts.panel.map_replay_4222 import (
-    render_frozen_reference_forms,
-    render_serialized_map_forms,
+from argumentation_analysis.reporting.restitution.reference_map import (
+    fill,
+    join,
+    render_forms,
+    report_boundaries,
 )
-from argumentation_analysis.reporting.restitution.reference_map import render_forms
 
 
-def test_frozen_measured_map_and_two_assembled_forms(monkeypatch):
+def test_frozen_measured_map_and_two_assembled_forms():
     chunks = [
         f"Mouvement {i} : cette proposition singulière décrit un choix public. "
         + "Une justification locale éclaire la discussion. " * 14
@@ -122,61 +122,9 @@ def test_frozen_measured_map_and_two_assembled_forms(monkeypatch):
         forms["long"].encode("utf-8")
         == report[:start].encode() + expected_map + report[start:].encode()
     )
-    argument_map = ArgumentMap(
-        thesis=sp["these_d_ensemble"],
-        opening=sp["ouverture"],
-        closing=sp["cloture"],
-        document_length=len(doc),
-        movements=tuple(
-            Movement(
-                start=starts[i],
-                end=starts[i + 1] if i < 3 else len(doc),
-                quote=row["citation"],
-                action=row["fait"],
-                claim=row["these"],
-                reasons=tuple(row["raisons"]),
-                role=row["role"],
-                start_quote=row["debut"],
-            )
-            for i, row in enumerate(rows)
-        ),
-    )
-    from types import SimpleNamespace
-    from scripts.panel import map_replay_4222 as adapter
-
-    monkeypatch.setattr(
-        adapter,
-        "render_spectacular_restitution",
-        lambda snapshot, source_id=None: SimpleNamespace(markdown=report),
-    )
-    provenance = {
-        "state_sha256": adapter._state_digest(state),
-        "report_sha256": hashlib.sha256(report.encode("utf-8")).hexdigest(),
-        "source_id": None,
-    }
-    state["argument_map_4203"] = dict(map_record(argument_map, doc), **provenance)
-    restored_forms = render_frozen_reference_forms(json.dumps(state), report)
-    assert restored_forms == forms
-    state["argument_map_4203"] = {
-        **provenance,
-        "document_sha256": hashlib.sha256(doc.encode("utf-8")).hexdigest(),
-        "reading": sp,
-        "reading_sha256": hashlib.sha256(
-            json.dumps(
-                sp, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode("utf-8")
-        ).hexdigest(),
-    }
-    serialized = json.dumps(state)
-    assert render_frozen_reference_forms(serialized, report) == forms
-    reports = render_serialized_map_forms(serialized, frozen_report=report)
-    assert {name: result.markdown for name, result in reports.items()} == forms
 
 
 def test_reference_edge_cases_are_observable():
-    from argumentation_analysis.reporting.restitution.argument_map import _locate
-    from argumentation_analysis.reporting.restitution.reference_map import join, fill
-
     prefix = "Une citation qui commence par une longue formule vérifiable "
     document = prefix + "avec une véritable fin. " + "Un second passage. " * 20
     quote = prefix + "avec une fin inventée."
@@ -209,53 +157,7 @@ def test_reference_edge_cases_are_observable():
     assert "Note de qualité" in text
 
 
-def test_provenance_refuses_foreign_report_and_mutated_snapshot(monkeypatch):
-    from types import SimpleNamespace
-    import pytest
-    from scripts.panel import map_replay_4222 as adapter
-
-    def render(snapshot, source_id=None):
-        return SimpleNamespace(
-            markdown=(
-                f"### Acte I\n{snapshot['raw_text']}\n"
-                "### Acte III\n### Comment se faire son avis\nConclusion."
-            )
-        )
-
-    monkeypatch.setattr(adapter, "render_spectacular_restitution", render)
-    state = {"raw_text": "premier document synthétique"}
-    other = {"raw_text": "autre document synthétique"}
-    calls = []
-
-    def reader(prompt):
-        calls.append(prompt)
-        return {"mouvements": [{"debut": "aucune ouverture localisable"}]}
-
-    with pytest.raises(ValueError, match="does not match the state render"):
-        adapter.build_serialized_map_state(
-            state, reader, frozen_report=render(other).markdown
-        )
-    assert calls == []
-    report = render(state).markdown
-    serialized = adapter.build_serialized_map_state(state, reader, frozen_report=report)
-    assert calls
-    altered = json.loads(serialized)
-    altered["raw_text"] = other["raw_text"]
-    with pytest.raises(ValueError, match="state digest"):
-        adapter.render_frozen_reference_forms(json.dumps(altered), report)
-    altered["argument_map_4203"]["state_sha256"] = adapter._state_digest(other)
-    with pytest.raises(ValueError, match="state render"):
-        adapter.render_frozen_reference_forms(json.dumps(altered), report)
-    with pytest.raises(ValueError, match="report.*digest"):
-        adapter.render_frozen_reference_forms(serialized, render(other).markdown)
-
-
 def test_report_boundaries_require_headings_and_order():
-    import pytest
-    from argumentation_analysis.reporting.restitution.reference_map import (
-        report_boundaries,
-    )
-
     for heading in ("## Acte I — Mise en situation", "### Acte I"):
         report = (
             f"Préface\n{heading}\n### Comment avant\nActe.\n"
@@ -275,22 +177,8 @@ def test_report_boundaries_require_headings_and_order():
 
 
 def test_actual_renderer_without_conclusion_marker_is_refused():
-    import pytest
-    from scripts.panel import map_replay_4222 as adapter
-
     state = {"raw_text": "Un texte synthétique distinct."}
-    actual = adapter.render_spectacular_restitution(state).markdown
+    actual = render_spectacular_restitution(state).markdown
     assert "### Acte I" not in actual
-    calls = []
     with pytest.raises(ValueError, match="reference report"):
-        adapter.build_serialized_map_state(
-            state, lambda prompt: calls.append(prompt), frozen_report=actual
-        )
-    foreign = (
-        "### Acte I\nAutre texte.\n### Acte III\n### Comment se faire son avis\nFin."
-    )
-    with pytest.raises(ValueError, match="state render"):
-        adapter.build_serialized_map_state(
-            state, lambda prompt: calls.append(prompt), frozen_report=foreign
-        )
-    assert calls == []
+        report_boundaries(actual)
