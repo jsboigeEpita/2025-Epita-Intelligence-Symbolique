@@ -2098,6 +2098,7 @@ class DeepSynthesisAgent(BaseAgent):
             summary: str,
             cap: Optional[int] = None,
             note: str = "",
+            lead: str = "",
         ) -> None:
             # #2967 Expected 3: the briefing's cut was a bare silent slice;
             # it now cuts at a boundary with the same visible marker as the
@@ -2107,10 +2108,11 @@ class DeepSynthesisAgent(BaseAgent):
             # #3390 — the attribution note rides AFTER the cut, never through
             # it: the budget bounds the document text, and a note truncated
             # by it would lose the very attribution the line exists to carry.
+            # ``lead`` opens the line and stays out of the cut as well.
             clause = f" — {note}" if note else ""
             lines.append(
                 f"[artifact:{field_name}.{key}] "
-                f"{truncate_at_boundary(text, budget)}{clause}"
+                f"{lead}{truncate_at_boundary(text, budget)}{clause}"
             )
 
         # #2850 §3.3: the per-field budget spends STRATIFIED over the text
@@ -2585,16 +2587,16 @@ class DeepSynthesisAgent(BaseAgent):
             _strategy_seg = f"strategy={_label} " if _label else ""
             # #4176 — a counter-argument is written by the pipeline, against
             # the document. Unsaid, its content reaches the reader as a flaw
-            # found in the text. The line says whose it is, and the cut gets
-            # the same room for the record as before.
+            # found in the text. The line says whose it is, and the record is
+            # cut where it was cut without these words.
             _add(
                 "counter_arguments",
                 ca_id,
-                f"{_OURS}{_strategy_seg}"
+                f"{_strategy_seg}"
                 f"score={ca.get('score', 0.0)} "
                 f"{_target_text}"
                 f" — {ca.get('counter_content', '')}",
-                cap=max_chars_per_item + len(_OURS),
+                lead=_OURS,
             )
 
         quality = getattr(state, "argument_quality_scores", {}) or {}
