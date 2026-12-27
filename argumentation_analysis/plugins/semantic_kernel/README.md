@@ -3,24 +3,24 @@ Parent : [`plugins/README.md`](../README.md).
 
 ## Rôle et frontière
 
-Un module : `jtms_plugin.py` (631 lignes) — `JTMSSemanticKernelPlugin` (:36), la surface Semantic Kernel du JTMS. `__init__.py` vide (0 octet) : les consommateurs importent le chemin du module directement. Ce plugin est la seule voie par laquelle les services JTMS deviennent appelables comme fonctions kernel (et donc par un agent).
+Un module : `jtms_plugin.py` — `JTMSSemanticKernelPlugin`, surface Semantic Kernel du JTMS. `__init__.py` est vide : les consommateurs importent directement le module.
 
 ## Composants publics
 
 5 `@kernel_function` (une par service JTMS) :
 
-- `create_belief` (:124), `add_justification` (:204), `explain_belief` (:294), `query_beliefs` (:373), `get_jtms_state` (:462) ;
-- fabrique `create_jtms_plugin` (:612) — injection du service + du session manager.
+- `JTMSSemanticKernelPlugin.create_belief`, `add_justification`, `explain_belief`, `query_beliefs`, `get_jtms_state` ;
+- fabrique `create_jtms_plugin` — injection du service et du gestionnaire de sessions.
 
 ## Points d'entrée valides
 
-**Routes API dédiées** (montage mesuré) : `api/main.py` monte `jtms_router` sous `/api/v1` (sous garde `_JTMS_AVAILABLE`, import :31-37) → `argumentation_analysis/api/jtms_endpoints.py` expose les 5 endpoints de commodité `@jtms_router.post("/sk/...")` :795, :826, :859, :888, :917, tous `Depends(get_sk_plugin)` → `create_jtms_plugin` (:100 via :60). Snapshot OpenAPI : les cinq clés `/api/v1/jtms/sk/...` de `paths` dans `api/openapi.snapshot.json` (depuis #2723).
+**Routes API dédiées** (montage mesuré) : `api/main.py` monte `jtms_router` sous `/api/v1` lorsque `_JTMS_AVAILABLE` est vrai. Dans `argumentation_analysis/api/jtms_endpoints.py`, les routes `/sk/create_belief`, `/sk/add_justification`, `/sk/explain_belief`, `/sk/query_beliefs` et `/sk/get_jtms_state` utilisent `get_sk_plugin`, qui construit le plugin via `create_jtms_plugin`. Le snapshot `api/openapi.snapshot.json` porte les cinq clés `/api/v1/jtms/sk/...` dans `paths` (depuis #2723).
 
 Référencement secondaire : `PluginBenchmarkSuite` dans `evaluation/plugin_benchmark.py` déclare le plugin dans son registre ; cette déclaration ne prouve pas à elle seule une exécution.
 
 ## Amont / aval
 
-- Amont : `services/jtms_service.py` + `services/jtms_session_manager.py` (:30-31) ; décorateur de repli si SK absent (:20-28).
+- Amont : `services/jtms_service.py` et `services/jtms_session_manager.py` ; `jtms_plugin.py` définit un décorateur de repli si Semantic Kernel est absent.
 - Aval : API `/api/v1/jtms/sk/*` ; benchmark d'évaluation.
 
 ## Statut d'intégration
@@ -45,4 +45,4 @@ Parent : [`plugins/`](../README.md), qui possède sa propre fiche. Services amon
 
 ## Limites connues
 
-- couverture ligne mesurée **0 %** sur runs réels (`docs/reports/coverage_audit_2026_03_07.md:181` : `jtms_plugin.py`, 154 lignes, 0 %) — les 41 tests unitaires n'attestent pas l'exercice en run réel.
+- le rapport daté `docs/reports/coverage_audit_2026_03_07.md` relevait **0 %** de couverture de `jtms_plugin.py` sur ses runs ; les tests unitaires n'attestent pas, à eux seuls, l'exercice en run réel.
