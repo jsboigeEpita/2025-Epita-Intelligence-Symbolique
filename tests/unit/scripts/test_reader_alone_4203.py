@@ -111,21 +111,22 @@ def test_blind_reading_and_exact_quotation():
     items = make_items("a", lists)
 
     def fake(prompt):
-        assert "DOCUMENT:" not in prompt
-        assert "document supports the claim or a clear equivalent" in prompt
-        assert "no outside knowledge" in prompt
-        assert "Answer partie" in prompt and "Answer non" in prompt
-        assert "refutation" in prompt and "analyst's own opinion" in prompt
+        assert "<document>" not in prompt and "DOCUMENT:" not in prompt
+        assert "<rapport>" in prompt
+        assert "équivalent clair" in prompt
+        assert "aucune connaissance extérieure" in prompt
+        assert '"oui"' in prompt and '"partie"' in prompt and '"non"' in prompt
+        assert "fox" in prompt and "bird" in prompt and "fish" in prompt
         return {
-            "answers": [{"n": i, "answer": "non", "quote": ""} for i in range(1, 4)]
+            "reponses": [{"n": i, "reponse": "non", "phrase": ""} for i in range(1, 4)]
         }
 
     assert set(read_report("The fox jumps.", items, fake).values()) == {"non"}
 
     def invented(_):
         return {
-            "answers": [
-                {"n": i, "answer": "oui", "quote": "invented"} for i in range(1, 4)
+            "reponses": [
+                {"n": i, "reponse": "oui", "phrase": "invented"} for i in range(1, 4)
             ]
         }
 
@@ -461,3 +462,156 @@ def test_live_call_extracts_outer_json_without_network(monkeypatch):
     content[0] = "not json"
     with pytest.raises(json.JSONDecodeError):
         live_call("test", "prompt", routes=routes)
+
+
+def test_prompts_are_the_measured_french_texts():
+    from scripts.panel import reader_alone
+
+    captured = {}
+
+    def author(prompt):
+        captured["extract"] = prompt
+        return {
+            "affirmations": [
+                {
+                    "affirmation": "Le renard saute.",
+                    "citation": "Le renard saute haut.",
+                    "poids": "centrale",
+                },
+                {
+                    "affirmation": "L'oiseau vole.",
+                    "citation": "L'oiseau vole haut dans le ciel.",
+                    "poids": "importante",
+                },
+            ]
+        }
+
+    result = extract("Le renard saute haut. L'oiseau vole haut dans le ciel.", author)
+    assert captured["extract"] == reader_alone.EXTRACT_PROMPT.replace(
+        "{doc}", "Le renard saute haut. L'oiseau vole haut dans le ciel."
+    )
+    assert {row["claim"]: row["poids"] for row in result["claims"]} == {
+        "Le renard saute.": "centrale",
+        "L'oiseau vole.": "importante",
+    }
+    lists = {
+        "a": {"claims": result["claims"]},
+        "b": {
+            "claims": [
+                {"claim": "Autre.", "quote": "Autre phrase ici."},
+                {"claim": "Troisieme.", "quote": "Troisieme phrase ici."},
+            ]
+        },
+    }
+    items = make_items("a", lists)
+
+    def reader(prompt):
+        captured["read"] = prompt
+        return {
+            "reponses": [
+                {"n": i, "reponse": "non", "phrase": ""}
+                for i in range(1, len(items) + 1)
+            ]
+        }
+
+    read_report("Rapport de test.", items, reader)
+    assert captured["read"] == reader_alone.READ_PROMPT.replace(
+        "{txt}", "Rapport de test."
+    ).replace(
+        "{claims}",
+        "\n".join(f"{i}. {item['claim']}" for i, item in enumerate(items, 1)),
+    )
+    assert "{doc}" not in captured["extract"] and "{txt}" not in captured["read"]
+
+
+def test_run_keeps_poids_and_counts_centrale(tmp_path, monkeypatch):
+    from scripts.panel import reader_alone
+
+    monkeypatch.setattr(reader_alone, "RESULTS_ROOT", tmp_path)
+    files = {}
+    for doc in ("a", "b"):
+        path = tmp_path / (doc + ".txt")
+        path.write_text("First sentence. Second sentence.", encoding="utf-8")
+        files[doc] = str(path)
+
+    def caller(model, prompt):
+        if model == "author":
+            return {
+                "affirmations": [
+                    {
+                        "affirmation": "first",
+                        "citation": "First sentence.",
+                        "poids": "centrale",
+                    },
+                    {
+                        "affirmation": "second",
+                        "citation": "Second sentence.",
+                        "poids": "importante",
+                    },
+                ]
+            }
+        return {"reponses": [{"n": i, "reponse": "non"} for i in range(1, 5)]}
+
+    result = reader_alone.run(
+        {"documents": files, "forms": {"report": files}},
+        tmp_path / "out",
+        "author",
+        ["r1", "r2"],
+        caller,
+        claims_dir=tmp_path / "claims",
+    )
+    assert result["centrale_counts"] == {"a": 1, "b": 1}
+    assert all(row["centrale"] == 2 for row in result["table"])
+    import json
+
+    saved = json.loads(
+        (
+            tmp_path / "claims" / ("claims_" + reader_alone.digest("a") + ".json")
+        ).read_text(encoding="utf-8")
+    )
+    assert [row["poids"] for row in saved["claims"]] == ["centrale", "importante"]
+
+
+def test_live_call_parameters_remote_and_local(monkeypatch):
+    import sys
+    import types
+    from scripts.panel.reader_alone import live_call
+
+    seen = {}
+
+    def create(**kwargs):
+        seen["create"] = kwargs
+        return types.SimpleNamespace(
+            choices=[
+                types.SimpleNamespace(
+                    finish_reason="stop",
+                    message=types.SimpleNamespace(content='{"ok": true}'),
+                )
+            ]
+        )
+
+    client = types.SimpleNamespace(
+        chat=types.SimpleNamespace(completions=types.SimpleNamespace(create=create))
+    )
+
+    def factory(**kwargs):
+        seen["client"] = kwargs
+        return client
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=factory))
+    monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    live_call(
+        "remote",
+        "p",
+        routes={"remote": ("https://example.invalid/v1", "SYNTHETIC_KEY")},
+    )
+    assert seen["client"]["timeout"] == 1800
+    assert seen["create"]["max_tokens"] == 20000
+    assert "temperature" not in seen["create"]
+    live_call(
+        "local",
+        "p",
+        routes={"local": ("http://localhost:3002/v1", "SYNTHETIC_KEY")},
+    )
+    assert seen["create"]["temperature"] == 0.2
+    assert seen["create"]["max_tokens"] == 20000

@@ -22,6 +22,46 @@ if __package__ in (None, ""):
 
 from scripts.panel._common import RESULTS_ROOT  # noqa: E402
 
+# Measured prompts for #4203 (c28a/c29a). Wording moves reader answers, so
+# these texts are frozen: do not paraphrase, translate or reorder them.
+EXTRACT_PROMPT = """<document>
+{doc}
+</document>
+
+Tu viens de lire ce document en entier. Dresse la liste de ce qu'il cherche à faire admettre à son public : ses affirmations principales, dans l'ordre du texte, du début à la fin. Entre 3 et 14 selon la longueur. S'il fait parler plusieurs voix, retiens ce que chacune soutient et nomme la voix.
+
+Pour chacune :
+- "affirmation" : une phrase en français, assez précise pour qu'on ne la confonde pas avec une autre ;
+- "citation" : la phrase du document qui la porte, recopiée EXACTEMENT, dans sa langue ;
+- "poids" : "centrale" ou "importante".
+
+Ne juge pas le texte. Réponds par un seul objet JSON, sans rien autour : {"affirmations": [{"affirmation": "...", "citation": "...", "poids": "centrale"}]}"""
+
+READ_PROMPT = """<rapport>
+{txt}
+</rapport>
+
+Ce rapport analyse un document que tu n'as pas. Voici des affirmations numérotées, dans un ordre quelconque. Certaines ne viennent pas de ce document.
+
+{claims}
+
+Pour chaque affirmation, dis ce qu'un lecteur qui n'a QUE ce rapport apprend :
+- "oui" : le rapport dit que le document soutient cette affirmation, ou un équivalent clair ;
+- "partie" : il n'en dit qu'un morceau, ou y fait allusion sans la dire ;
+- "non" : il n'en dit rien.
+Pour "oui" et "partie", recopie EXACTEMENT la phrase du rapport qui le montre. N'utilise aucune connaissance extérieure au rapport.
+
+Réponds par un seul objet JSON, sans rien autour : {"reponses": [{"n": 1, "reponse": "oui", "phrase": "..."}]}"""
+
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def _first(row: Mapping[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if key in row:
+            return row[key]
+    return None
+
 
 def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -57,26 +97,28 @@ def call_json(call: Callable[[str], Any], prompt: str) -> Any:
 
 def extract(document: str, call: Callable[[str], Any]) -> dict[str, Any]:
     """Retain claims supported by a normalized document quotation."""
-    result = call_json(
-        call,
-        "List the principal claims argued by this document. Return JSON "
-        '{"claims":[{"claim":"...","quote":"exact document text"}]} .\n'
-        "DOCUMENT:\n" + document,
+    result = call_json(call, EXTRACT_PROMPT.replace("{doc}", document))
+    rows = (
+        _first(result, "affirmations", "claims") if isinstance(result, dict) else None
     )
-    rows = result.get("claims") if isinstance(result, dict) else None
     if not isinstance(rows, list) or not rows:
         raise InvalidExperiment("empty or invalid claim extraction")
     kept = []
     for row in rows:
-        if (
-            not isinstance(row, dict)
-            or not isinstance(row.get("claim"), str)
-            or not row["claim"].strip()
-        ):
+        if not isinstance(row, dict):
             raise InvalidExperiment("invalid extracted claim")
-        quote = row.get("quote")
+        claim = _first(row, "affirmation", "claim")
+        if not isinstance(claim, str) or not claim.strip():
+            raise InvalidExperiment("invalid extracted claim")
+        quote = _first(row, "citation", "quote")
+        poids = row.get("poids")
+        if poids is not None and poids not in {"centrale", "importante"}:
+            raise InvalidExperiment("invalid claim poids")
         if quote_matches(quote, document):
-            kept.append({"claim": row["claim"], "quote": quote})
+            entry: dict[str, Any] = {"claim": claim, "quote": quote}
+            if poids is not None:
+                entry["poids"] = poids
+            kept.append(entry)
     if not kept:
         raise InvalidExperiment("no extracted claim has a matching quotation")
     return {
@@ -122,28 +164,19 @@ def read_report(
     evidence: list[dict[str, Any]] | None = None,
 ) -> dict[str, str]:
     """The reader receives the report and claims, never source text or labels."""
-    prompt = (
-        "Using ONLY the report, and no outside knowledge, decide what a reader "
-        "learns about each numbered claim. Answer oui only if the report says "
-        "the document supports the claim or a clear equivalent. Answer partie "
-        "if the report says only part of it or merely alludes to it. Answer non "
-        "if the report says nothing of it. A refutation or the analyst's own "
-        "opinion alone is not evidence that the document supports the claim. "
-        'Return JSON {"answers":[{"n":1,"answer":"oui|partie|non",'
-        '"quote":"exact report text for oui or partie"}]}.\nREPORT:\n'
-        + report
-        + "\nCLAIMS:\n"
-        + "\n".join(f"{i}. {item['claim']}" for i, item in enumerate(items, 1))
+    prompt = READ_PROMPT.replace("{txt}", report).replace(
+        "{claims}",
+        "\n".join(f"{i}. {item['claim']}" for i, item in enumerate(items, 1)),
     )
     result = call_json(call, prompt)
-    rows = result.get("answers") if isinstance(result, dict) else None
+    rows = _first(result, "reponses", "answers") if isinstance(result, dict) else None
     if not isinstance(rows, list) or len(rows) != len(items):
         raise InvalidExperiment("missing reader answers")
     answers = {}
     for row in rows:
         if not isinstance(row, dict):
             raise InvalidExperiment("invalid reader answer")
-        n, answer = row.get("n"), row.get("answer")
+        n, answer = row.get("n"), _first(row, "reponse", "answer")
         if (
             type(n) is not int
             or n < 1
@@ -153,7 +186,7 @@ def read_report(
             or answer not in {"oui", "partie", "non"}
         ):
             raise InvalidExperiment("invalid or duplicate reader answer")
-        quote = row.get("quote")
+        quote = _first(row, "phrase", "quote")
         missing_quote = answer in {"oui", "partie"} and (
             not quote_matches(quote, report)
         )
@@ -178,12 +211,16 @@ def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]])
     from openai import OpenAI
 
     url, key_env = routes[model]
-    client = OpenAI(api_key=os.environ[key_env], base_url=url)
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "user", "content": prompt}],
-        response_format={"type": "json_object"},
-    )
+    client = OpenAI(api_key=os.environ[key_env], base_url=url, timeout=1800)
+    kwargs: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": "user", "content": prompt}],
+        "response_format": {"type": "json_object"},
+        "max_tokens": 20000,
+    }
+    if urlparse(url).hostname in _LOCAL_HOSTS:
+        kwargs["temperature"] = 0.2
+    response = client.chat.completions.create(**kwargs)
     if response.choices[0].finish_reason != "stop":
         raise InvalidExperiment("incomplete model response")
     content = response.choices[0].message.content
@@ -294,9 +331,9 @@ def run(
                 or not rows
                 or any(
                     not isinstance(row, dict)
-                    or not isinstance(row.get("claim"), str)
-                    or not row["claim"].strip()
-                    or not quote_matches(row.get("quote"), document)
+                    or not isinstance(_first(row, "affirmation", "claim"), str)
+                    or not _first(row, "affirmation", "claim").strip()
+                    or not quote_matches(_first(row, "citation", "quote"), document)
                     for row in rows
                 )
             ):
@@ -353,11 +390,11 @@ def run(
             ):
                 raise InvalidExperiment("invalid saved reading rows")
             replay = {
-                "answers": [
+                "reponses": [
                     {
                         "n": indexed[row["id"]],
-                        "answer": row.get("initial_answer"),
-                        "quote": row.get("quote"),
+                        "reponse": row.get("initial_answer"),
+                        "phrase": row.get("quote"),
                     }
                     for row in rows
                 ]
@@ -385,11 +422,25 @@ def run(
             {(doc, form, reader, claim): answer for claim, answer in answers.items()}
         )
     result = measure(list(docs), list(forms), readers, claims, readings)
+    centrale_counts = {
+        doc: sum(
+            1 for row in lists[doc].get("claims", []) if row.get("poids") == "centrale"
+        )
+        for doc in docs
+    }
     table = [
-        {"reader": r, "form": f, "yes": row[0], "partial": row[1], "total": row[2]}
+        {
+            "reader": r,
+            "form": f,
+            "yes": row[0],
+            "partial": row[1],
+            "total": row[2],
+            "centrale": sum(centrale_counts[doc] for doc in docs),
+        }
         for (r, f), row in result["table"].items()
     ]
     result["table"] = table
+    result["centrale_counts"] = centrale_counts
     result["unmatched_reader_quotes"] = rejected_quotes
     result["unmatched_reader_quotes_table"] = [
         {
