@@ -112,7 +112,7 @@ def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
         ),
     )
     read = _read()
-    read["preferences"] = {"Alice": ["Nordville.", "SUDVILLE", "unknown"]}
+    read["preferences"] = {"Alice": ["Nordville.", "SUDVILLE", "unknown", "NORDVILLE"]}
     read["game"]["options"] = ["Nordville", "Sudville"]
     vote = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))[
         "strategic_vote"
@@ -122,6 +122,8 @@ def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
     assert entries[0]["matched_option"] == first
     assert entries[1]["matched_option"] == second
     assert entries[2]["matched_option"] is None
+    assert entries[3]["matched_option"] == first
+    assert "nordville" not in render_appendix({"strategic_vote": vote}).casefold()
     assert first != second
 
 

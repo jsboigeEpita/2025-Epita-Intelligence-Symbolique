@@ -13,11 +13,12 @@ leak keys defensively regardless; this adapter simply does not list them.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict
 
 from argumentation_analysis.agents.core.context.arena_place import (
     ArenaPlaceCheck,
-    apply_place_check,
+    _place_pattern,
     confront_state_places,
 )
 
@@ -38,7 +39,16 @@ def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
                 collect(child)
 
     collect(value)
-    corrected = {text: apply_place_check(text, check) for text in strings}
+
+    def confront(text: str) -> str:
+        if not check or not check.contradicted:
+            return text
+        for place in check.places:
+            pattern = re.compile(_place_pattern(place).pattern, re.IGNORECASE)
+            text = pattern.sub(lambda _match: check.document_place, text)
+        return text
+
+    corrected = {text: confront(text) for text in strings}
     groups: dict[str, list[str]] = {}
     for original, label in corrected.items():
         groups.setdefault(label, []).append(original)
