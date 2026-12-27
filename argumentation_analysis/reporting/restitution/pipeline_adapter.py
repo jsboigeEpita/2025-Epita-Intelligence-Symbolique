@@ -45,21 +45,19 @@ title / date). The appendix layer strips ``raw_text`` defensively regardless.
 
 from __future__ import annotations
 
-import copy
+import hashlib
 import json
 import logging
 import math
 import os
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from argumentation_analysis.reporting.restitution.read_first_section import (
     read_first_section,
 )
 
-from .argument_map import ArgumentMap, map_record, produce_map, restore_map
-from .map_findings import place_findings
+from .argument_map import ArgumentMap, restore_map
 from .acts import RestitutionActs
 from .renderer import RenderedReport, render_restitution_report
 from .state_adapter import state_to_appendix_mapping
@@ -324,13 +322,22 @@ def render_spectacular_map_forms(
     state: Any,
     reader: Callable[[str], Mapping[str, Any]],
     source_id: Optional[str] = None,
+    *,
+    frozen_report: str,
 ) -> Dict[str, RenderedReport]:
     """Produce one map and render both forms from one frozen state snapshot.
 
     This is explicit opt-in; callers own the reader route and any persistence.
     """
+    from .reference_map import report_boundaries
+
+    report_boundaries(frozen_report)
     return render_serialized_map_forms(
-        build_serialized_map_state(state, reader), source_id
+        build_serialized_map_state(
+            state, reader, frozen_report=frozen_report, source_id=source_id
+        ),
+        source_id,
+        frozen_report=frozen_report,
     )
 
 
@@ -354,8 +361,35 @@ def _require_lossless_json(value: Any, path: str = "state") -> None:
     raise ValueError(f"non-JSON value at {path}: {type(value).__name__}")
 
 
+def _state_digest(state: Mapping[str, Any]) -> str:
+    encoded = json.dumps(
+        state,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validate_reference_report(
+    state: Mapping[str, Any], report: str, source_id: Optional[str]
+) -> None:
+    """Accept only the report reproducible byte-for-byte from this state."""
+    from .reference_map import report_boundaries
+
+    report_boundaries(report)
+    expected = render_spectacular_restitution(state, source_id=source_id).markdown
+    if report != expected:
+        raise ValueError("frozen reference report does not match the state render")
+
+
 def build_serialized_map_state(
-    state: Any, reader: Callable[[str], Mapping[str, Any]]
+    state: Any,
+    reader: Callable[[str], Mapping[str, Any]],
+    *,
+    frozen_report: str,
+    source_id: Optional[str] = None,
 ) -> str:
     """Produce a private JSON state containing one verified map."""
     if isinstance(state, dict):
@@ -368,11 +402,29 @@ def build_serialized_map_state(
         }
     _require_lossless_json(raw_snapshot)
     snapshot = json.loads(json.dumps(raw_snapshot, ensure_ascii=False, allow_nan=False))
+    if "argument_map_4203" in snapshot:
+        raise ValueError("state already contains an argument map")
     document = snapshot.get("raw_text")
     if not isinstance(document, str) or not document.strip():
         raise ValueError("a non-empty raw_text is required to produce the map")
-    argument_map = produce_map(document, reader)
-    snapshot["argument_map_4203"] = map_record(argument_map, document)
+    _validate_reference_report(snapshot, frozen_report, source_id)
+    state_sha256 = _state_digest(snapshot)
+    from .reference_reading import read_reference
+
+    reading = read_reference(document, reader)
+    _require_lossless_json(reading, "reading")
+    snapshot["argument_map_4203"] = {
+        "state_sha256": state_sha256,
+        "report_sha256": hashlib.sha256(frozen_report.encode("utf-8")).hexdigest(),
+        "source_id": source_id,
+        "document_sha256": hashlib.sha256(document.encode("utf-8")).hexdigest(),
+        "reading": reading,
+        "reading_sha256": hashlib.sha256(
+            json.dumps(
+                reading, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest(),
+    }
     return json.dumps(snapshot, ensure_ascii=False)
 
 
@@ -396,25 +448,65 @@ def save_serialized_map_state(serialized_state: str, path: Path) -> None:
 
 
 def render_serialized_map_forms(
-    serialized_state: str, source_id: Optional[str] = None
+    serialized_state: str, source_id: Optional[str] = None, *, frozen_report: str
 ) -> Dict[str, RenderedReport]:
-    """Render both arms from a private serialized state, without another reading."""
+    """Render both forms against the supplied frozen report, without another reading."""
+    from .readability_gate import GateVerdict
+
+    forms = render_frozen_reference_forms(serialized_state, frozen_report, source_id)
+    return {
+        form: RenderedReport(
+            markdown=text,
+            verdict=GateVerdict(
+                band="WARN",
+                reasons=[
+                    "Le contrôle de lisibilité n'a pas été exécuté sur cette forme de carte."
+                ],
+            ),
+        )
+        for form, text in forms.items()
+    }
+
+
+def render_frozen_reference_forms(
+    serialized_state: str, report: str, source_id: Optional[str] = None
+) -> Dict[str, str]:
+    """Apply the measured map to a supplied frozen report, without a new reading."""
+    from .reference_map import reading_from_map, render_forms
+
     snapshot = json.loads(serialized_state)
     document = snapshot.get("raw_text")
     if not isinstance(document, str):
         raise ValueError("serialized state has no raw_text")
-    argument_map = restore_map(document, snapshot["argument_map_4203"])
-    placement = place_findings(snapshot, document, argument_map)
-    return {
-        form: render_spectacular_restitution(
-            SimpleNamespace(**copy.deepcopy(snapshot)),
-            source_id=source_id,
-            argument_map=argument_map,
-            map_placement=placement,
-            map_form=form,
-        )
-        for form in ("long", "short")
-    }
+    record = snapshot.pop("argument_map_4203")
+    if record.get("state_sha256") != _state_digest(snapshot):
+        raise ValueError("saved reading does not match the state digest")
+    if (
+        record.get("report_sha256")
+        != hashlib.sha256(report.encode("utf-8")).hexdigest()
+    ):
+        raise ValueError("frozen reference report does not match its digest")
+    if record.get("source_id") != source_id:
+        raise ValueError("frozen reference report source does not match")
+    _validate_reference_report(snapshot, report, source_id)
+    if (
+        record.get("document_sha256")
+        != hashlib.sha256(document.encode("utf-8")).hexdigest()
+    ):
+        raise ValueError("saved reading does not match document")
+    if "reading" in record:
+        reading = record["reading"]
+        digest = hashlib.sha256(
+            json.dumps(
+                reading, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        ).hexdigest()
+        if record.get("reading_sha256") != digest:
+            raise ValueError("saved reading does not match its digest")
+    else:
+        argument_map = restore_map(document, record)
+        reading = reading_from_map(argument_map, document)
+    return render_forms(report, snapshot, reading)
 
 
 def render_spectacular_restitution(

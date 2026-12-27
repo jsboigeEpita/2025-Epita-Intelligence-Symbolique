@@ -8,6 +8,69 @@ import hashlib
 from dataclasses import asdict, dataclass, replace
 from typing import Any, Callable, Mapping
 
+from .map_prompts import (
+    DOCUMENT_PROMPT,
+    WINDOW_PROMPT,
+    require_document_size,
+    require_prompt_size,
+)
+
+
+def _normalized(text: str) -> tuple[str, list[int]]:
+    chars: list[str] = []
+    offsets: list[int] = []
+    for i, char in enumerate(text):
+        lower = char.lower()
+        if lower.isalnum():
+            chars.append(lower)
+            offsets.append(i)
+    return "".join(chars), offsets
+
+
+def _locate(document: str, quote: str) -> int | None:
+    """Reference reading check: first normalized match, then its first 40 characters."""
+    normalized, offsets = _normalized(document)
+    query, _ = _normalized(quote)
+    if len(query) < 12:
+        return None
+    position = normalized.find(query)
+    if position < 0:
+        position = normalized.find(query[:40])
+    return offsets[position] if position >= 0 else None
+
+
+def _reading(candidate: Mapping[str, Any], thesis: str | None = None) -> dict[str, Any]:
+    """Translate the reference's JSON field names into the internal representation."""
+    rows = candidate.get("mouvements")
+    if not isinstance(rows, list):
+        return dict(candidate)
+    names = {
+        "debut": "start_quote",
+        "citation": "quote",
+        "fait": "action",
+        "these": "claim",
+        "raisons": "reasons",
+        "non_dit": "unstated",
+        "sert": "supports",
+        "repond_a": "responds_to",
+    }
+    mapped = []
+    for row in rows:
+        if not isinstance(row, dict):
+            mapped.append(row)
+            continue
+        converted = {names.get(key, key): value for key, value in row.items()}
+        if converted.get("claim") is None:
+            converted["claim"] = ""
+        mapped.append(converted)
+    return {
+        "thesis": candidate.get("these_d_ensemble") or thesis,
+        "movements": mapped,
+        "opening": candidate.get("ouverture"),
+        "closing": candidate.get("cloture"),
+    }
+
+
 ROLES = frozenset(
     {
         "these_centrale",
@@ -38,6 +101,8 @@ class Movement:
     supports: int | None = None
     unstated: str | None = None
     responds_to: str | None = None
+    start_quote: str = ""
+    quote_at: int | None = None
 
 
 @dataclass(frozen=True)
@@ -45,6 +110,8 @@ class ArgumentMap:
     thesis: str
     movements: tuple[Movement, ...]
     document_length: int
+    opening: str | None = None
+    closing: str | None = None
 
 
 def produce_map(
@@ -53,18 +120,11 @@ def produce_map(
     """Read the entire document once; reject unanchored or unordered movements."""
     if not document.strip():
         raise InvalidMap("empty document")
-    prompt = (
-        "Read the whole document and map its argumentative movements in order. "
-        "Describe what each passage does without judging it. Include the document's "
-        "overall thesis. Return JSON with thesis and movements; each movement has "
-        "start_quote (exact opening words), quote (exact supporting sentence), "
-        "action, claim (empty if none), reasons (a list), role (one of "
-        "these_centrale, pilier, recit, concession, reponse_adversaire, accusation, "
-        "exhortation, autre), supports (one-based movement number or null), "
-        "unstated (an implicit assumption or null), and responds_to (the opposing "
-        "position answered or null).\nDOCUMENT:\n" + document
-    )
-    initial = verify_map(document, reader(prompt))
+    require_document_size(document)
+    raw_text = document
+    prompt = DOCUMENT_PROMPT.format(doc=raw_text)
+    require_prompt_size(prompt)
+    initial = verify_map(document, _reading(reader(prompt)))
     expanded: list[Movement] = []
     references: list[tuple[str, int | None]] = []
     original_positions: dict[int, int] = {}
@@ -74,17 +134,15 @@ def produce_map(
             expanded.append(movement)
             references.append(("original", movement.supports))
             continue
-        window = document[movement.start : movement.end]
-        window_prompt = (
-            "Map this excerpt of a longer document, in order, without judging. "
-            "The overall thesis is: " + initial.thesis + ". Return JSON with thesis "
-            "and at least two movements, each with start_quote, quote, action, "
-            "claim, reasons, role and supports (one-based movement number in this "
-            "excerpt or null), unstated and responds_to (string or null); "
-            "quotations must be exact within the excerpt.\n"
-            "EXCERPT:\n" + window
+        current_chunk = document[movement.start : movement.end]
+        lo, hi = (3, 8) if len(current_chunk) < 12000 else (4, 12)
+        window_prompt = WINDOW_PROMPT.format(
+            win=current_chunk, these=initial.thesis, lo=lo, hi=hi
         )
-        refined = verify_map(window, reader(window_prompt))
+        require_prompt_size(window_prompt)
+        refined = verify_map(
+            current_chunk, _reading(reader(window_prompt), initial.thesis)
+        )
         if len(refined.movements) < 2:
             raise InvalidMap("wide movement reread returned fewer than two movements")
         base = len(expanded)
@@ -94,6 +152,11 @@ def produce_map(
                     item,
                     start=item.start + movement.start,
                     end=item.end + movement.start,
+                    quote_at=(
+                        item.quote_at + movement.start
+                        if item.quote_at is not None
+                        else None
+                    ),
                 )
             )
             references.append(
@@ -116,7 +179,7 @@ def produce_map(
 
 
 def verify_map(document: str, candidate: Mapping[str, Any]) -> ArgumentMap:
-    """Verify exact, unique anchors and quotes inside their movement's span."""
+    """Locate normalized anchors and require ordered, contiguous movement spans."""
     thesis = candidate.get("thesis")
     rows = candidate.get("movements")
     if (
@@ -131,13 +194,10 @@ def verify_map(document: str, candidate: Mapping[str, Any]) -> ArgumentMap:
         if not isinstance(row, dict):
             raise InvalidMap("invalid movement")
         anchor = row.get("start_quote")
-        if (
-            not isinstance(anchor, str)
-            or not anchor.strip()
-            or document.count(anchor) != 1
-        ):
-            raise InvalidMap("opening anchor is absent or ambiguous")
-        starts.append(document.index(anchor))
+        position = _locate(document, anchor) if isinstance(anchor, str) else None
+        if position is None:
+            raise InvalidMap("opening anchor is absent")
+        starts.append(position)
     if starts != sorted(set(starts)):
         raise InvalidMap("opening anchors are not strictly ordered")
     if document[: starts[0]].strip():
@@ -153,7 +213,7 @@ def verify_map(document: str, candidate: Mapping[str, Any]) -> ArgumentMap:
         if (
             not isinstance(quote, str)
             or not quote.strip()
-            or quote not in document[start:end]
+            or _locate(document[start:end], quote) is None
         ):
             raise InvalidMap("supporting quote is absent from movement")
         if (
@@ -194,9 +254,16 @@ def verify_map(document: str, candidate: Mapping[str, Any]) -> ArgumentMap:
                 supports,
                 unstated,
                 responds_to,
+                row["start_quote"],
+                _locate(document, quote),
             )
         )
-    return ArgumentMap(thesis.strip(), tuple(movements), len(document))
+    opening, closing = candidate.get("opening"), candidate.get("closing")
+    if any(v is not None and not isinstance(v, str) for v in (opening, closing)):
+        raise InvalidMap("invalid opening or closing")
+    return ArgumentMap(
+        thesis.strip(), tuple(movements), len(document), opening, closing
+    )
 
 
 def map_record(argument_map: ArgumentMap, document: str) -> dict[str, Any]:
@@ -244,7 +311,7 @@ def restore_map(document: str, record: Mapping[str, Any]) -> ArgumentMap:
         if (
             not isinstance(quote, str)
             or not quote.strip()
-            or quote not in document[start:end]
+            or _locate(document[start:end], quote) is None
             or not isinstance(action, str)
             or not action.strip()
             or not isinstance(claim, str)
@@ -263,7 +330,13 @@ def restore_map(document: str, record: Mapping[str, Any]) -> ArgumentMap:
         ):
             raise InvalidMap("invalid saved role or link")
         unstated, responds_to = row.get("unstated"), row.get("responds_to")
-        if any(
+        start_quote = row.get("start_quote", "")
+        quote_at = row.get("quote_at")
+        if quote_at is not None and (
+            type(quote_at) is not int or not 0 <= quote_at < len(document)
+        ):
+            raise InvalidMap("invalid saved quotation location")
+        if not isinstance(start_quote, str) or any(
             value is not None and not isinstance(value, str)
             for value in (unstated, responds_to)
         ):
@@ -280,12 +353,17 @@ def restore_map(document: str, record: Mapping[str, Any]) -> ArgumentMap:
                 supports,
                 unstated,
                 responds_to,
+                start_quote,
+                quote_at,
             )
         )
         previous_end = end
     if previous_end != len(document):
         raise InvalidMap("incomplete saved movement bounds")
-    return ArgumentMap(thesis, tuple(movements), len(document))
+    opening, closing = payload.get("opening"), payload.get("closing")
+    if any(v is not None and not isinstance(v, str) for v in (opening, closing)):
+        raise InvalidMap("invalid saved opening or closing")
+    return ArgumentMap(thesis, tuple(movements), len(document), opening, closing)
 
 
 def render_map(

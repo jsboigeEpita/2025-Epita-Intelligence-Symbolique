@@ -20,14 +20,14 @@ def candidate():
         "thesis": "Both plants need care.",
         "movements": [
             {
-                "start_quote": "Alpha grows",
+                "start_quote": "Alpha grows slowly.",
                 "quote": "Alpha grows slowly.",
                 "action": "Presents alpha.",
                 "claim": "Alpha grows slowly.",
                 "reasons": [],
             },
             {
-                "start_quote": "Beta needs",
+                "start_quote": "Beta needs sunlight.",
                 "quote": "Beta needs sunlight.",
                 "action": "Presents beta.",
                 "claim": "Beta needs sunlight.",
@@ -43,7 +43,7 @@ def test_producer_reads_once_and_anchors():
     def reader(prompt):
         prompts.append(prompt)
         data = candidate()
-        if "DOCUMENT:" in prompt:
+        if "<document>" in prompt:
             data["movements"] = data["movements"][:1]
         else:
             data["movements"][0]["role"] = "pilier"
@@ -53,7 +53,7 @@ def test_producer_reads_once_and_anchors():
         return data
 
     result = produce_map(DOCUMENT, reader)
-    assert len(prompts) == 2 and DOCUMENT in prompts[0] and "EXCERPT:" in prompts[1]
+    assert len(prompts) == 2 and DOCUMENT in prompts[0] and "<extrait>" in prompts[1]
     assert result.movements[0].start == 0
     assert result.movements[0].role == "pilier" and result.movements[0].supports == 2
     assert result.movements[0].unstated == "An assumption."
@@ -86,12 +86,6 @@ def test_forms_default_long_and_short():
     )
     mapping = verify_map(DOCUMENT, candidate())
     default = render_restitution_report(acts).markdown
-    long = render_restitution_report(
-        acts, argument_map=mapping, map_form="long"
-    ).markdown
-    short = render_restitution_report(
-        acts, argument_map=mapping, map_form="short"
-    ).markdown
     assert "Carte de l'argumentation" not in default
     assert (
         default
@@ -99,15 +93,9 @@ def test_forms_default_long_and_short():
             acts, argument_map=mapping, map_form="off"
         ).markdown
     )
-    assert long.index("Carte de l'argumentation") < long.index("First act.")
-    assert all(text in long for text in ("First act.", "Second act.", "Third act."))
-    assert (
-        "First act." not in short
-        and "Second act." not in short
-        and "Third act." in short
-    )
-    with pytest.raises(ValueError):
-        render_restitution_report(acts, map_form="long")
+    for form in ("long", "short"):
+        with pytest.raises(ValueError, match="frozen reference report"):
+            render_restitution_report(acts, argument_map=mapping, map_form=form)
 
 
 def test_placement_preserves_records_and_counts_unplaced():
@@ -197,22 +185,36 @@ def test_pipeline_forms_share_one_map_and_snapshot(tmp_path, monkeypatch):
         prompts.append(prompt)
         state["act3_conclusion"] = "Changed after snapshot."
         data = candidate()
-        if "DOCUMENT:" in prompt:
+        if "<document>" in prompt:
             data["movements"] = data["movements"][:1]
         return data
 
-    serialized = adapter.build_serialized_map_state(state, reader)
+    from types import SimpleNamespace
+
+    def frozen_render(snapshot, source_id=None):
+        return SimpleNamespace(
+            markdown=(
+                f"### Acte I\n{snapshot['act1_framing']} {snapshot['act2_narrative']}\n"
+                f"### Comment se faire son avis\n{snapshot['act3_conclusion']}"
+            )
+        )
+
+    monkeypatch.setattr(adapter, "render_spectacular_restitution", frozen_render)
+    frozen = frozen_render(state).markdown
+    serialized = adapter.build_serialized_map_state(state, reader, frozen_report=frozen)
     path = tmp_path / "argumentation_analysis/evaluation/results/map/state.json"
     adapter.save_serialized_map_state(serialized, path)
-    forms = adapter.render_serialized_map_forms(path.read_text(encoding="utf-8"))
+    forms = adapter.render_serialized_map_forms(
+        path.read_text(encoding="utf-8"), frozen_report=frozen
+    )
     with pytest.raises(FileExistsError):
         adapter.save_serialized_map_state(serialized, path)
     with pytest.raises(ValueError):
         adapter.save_serialized_map_state(serialized, tmp_path / "tracked.json")
     bad = json.loads(serialized)
-    bad["argument_map_4203"]["map"]["movements"][0]["quote"] = "invented"
-    with pytest.raises(InvalidMap):
-        adapter.render_serialized_map_forms(json.dumps(bad))
+    bad["argument_map_4203"]["reading"]["mouvements"][0]["citation"] = "invented"
+    with pytest.raises(ValueError, match="digest"):
+        adapter.render_serialized_map_forms(json.dumps(bad), frozen_report=frozen)
     assert len(prompts) == 2  # one full reading, one wide-window reading
     for report in forms.values():
         assert "Both plants need care." in report.markdown
@@ -222,13 +224,11 @@ def test_pipeline_forms_share_one_map_and_snapshot(tmp_path, monkeypatch):
     assert "First act." not in forms["short"].markdown
 
 
-def test_serialized_forms_preserve_rich_object_report():
+def test_serialized_forms_preserve_rich_object_report(monkeypatch):
     import json
 
     from argumentation_analysis.core.shared_state import UnifiedAnalysisState
     from argumentation_analysis.reporting.restitution import pipeline_adapter as adapter
-    from argumentation_analysis.reporting.restitution.argument_map import restore_map
-    from argumentation_analysis.reporting.restitution.map_findings import place_findings
     from argumentation_analysis.reporting.restitution.act3_refused_annex import (
         REFUSED_ANNEX_TITLE,
     )
@@ -260,24 +260,31 @@ def test_serialized_forms_preserve_rich_object_report():
 
     def reader(prompt):
         data = candidate()
-        if "DOCUMENT:" in prompt:
+        if "<document>" in prompt:
             data["movements"] = data["movements"][:1]
         return data
 
-    serialized = adapter.build_serialized_map_state(state, reader)
+    from types import SimpleNamespace
+
+    baseline = adapter.render_spectacular_restitution(state).markdown
+    frozen = (
+        "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act.\n" + baseline
+    )
+    monkeypatch.setattr(
+        adapter,
+        "render_spectacular_restitution",
+        lambda snapshot, source_id=None: SimpleNamespace(markdown=frozen),
+    )
+    serialized = adapter.build_serialized_map_state(state, reader, frozen_report=frozen)
     snapshot = json.loads(serialized)
-    argument_map = restore_map(DOCUMENT, snapshot["argument_map_4203"])
-    placement = place_findings(snapshot, DOCUMENT, argument_map)
-    actual = adapter.render_serialized_map_forms(serialized)
+    assert snapshot["raw_text"] == DOCUMENT
+    actual = adapter.render_serialized_map_forms(serialized, frozen_report=frozen)
     for form in ("long", "short"):
-        expected = adapter.render_spectacular_restitution(
-            state, argument_map=argument_map, map_placement=placement, map_form=form
-        )
-        assert REFUSED_ANNEX_TITLE in expected.markdown
-        assert "arg_7" in expected.markdown
-        assert "détection de sophismes — lecture par argument" in expected.markdown
-        assert actual[form].markdown == expected.markdown
-        assert actual[form].verdict == expected.verdict
+        assert REFUSED_ANNEX_TITLE in baseline
+        assert "arg_7" in baseline
+        assert "détection de sophismes — lecture par argument" in baseline
+        assert actual[form].markdown.endswith(baseline)
+        assert actual[form].verdict.band == "WARN"
 
 
 @pytest.mark.parametrize("bad", [{1, 2}, (1, 2), float("nan"), {1: "value"}])
@@ -291,7 +298,9 @@ def test_non_json_state_is_refused_before_reader(bad):
     state.bipolar_results = [{"nested": bad}]
     calls = []
     with pytest.raises(ValueError, match="JSON"):
-        build_serialized_map_state(state, lambda prompt: calls.append(prompt))
+        build_serialized_map_state(
+            state, lambda prompt: calls.append(prompt), frozen_report=""
+        )
     assert calls == []
 
 
@@ -361,6 +370,14 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
             / "argumentation_analysis/reporting/restitution/pipeline_adapter.py"
         ),
     )
+    from types import SimpleNamespace
+
+    frozen = "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act."
+    monkeypatch.setattr(
+        adapter,
+        "render_spectacular_restitution",
+        lambda snapshot, source_id=None: SimpleNamespace(markdown=frozen),
+    )
     state = UnifiedAnalysisState(DOCUMENT)
     state.act1_framing = "First act."
     state.act2_narrative = "Second act."
@@ -371,7 +388,7 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
     def reader(prompt):
         calls.append(prompt)
         data = candidate()
-        if "DOCUMENT:" in prompt:
+        if "<document>" in prompt:
             data["movements"] = data["movements"][:1]
         return data
 
@@ -390,6 +407,7 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
             context={
                 "argument_map_reader": reader,
                 "argument_map_state_path": str(path),
+                "argument_map_frozen_report": "### Acte I\nFirst act.\n### Comment se faire son avis\nThird act.",
             },
         )
     )
