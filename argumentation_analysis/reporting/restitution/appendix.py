@@ -1015,6 +1015,21 @@ def render_appendix(
         "<summary>Annexe — provenance dimensionnelle ( repliée par défaut)</summary>",
         "",
     ]
+    # #4176 — what the acts do not take up is counted, never silently gone.
+    # Local import (#3640): the package of the agents loads the model stack, and
+    # this module is loaded by every import of the restitution package.
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        set_aside_count,
+    )
+
+    set_aside = set_aside_count(state.get("counter_arguments"))
+    if set_aside:
+        lines.append(
+            f"{set_aside} objection(s) préparée(s) par l'analyse ne visaient pas le "
+            "locuteur (elles le défendaient, ou visaient une position qu'il ne fait "
+            "que rapporter) : les actes ne les reprennent pas."
+        )
+        lines.append("")
     if gate_block:
         lines.append(gate_block)
         lines.append("")

@@ -539,7 +539,11 @@ def _undercut_record(
         _pl_atom,
     )
 
-    counters = _read(state, "counter_arguments") or []
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        printable_counters,
+    )
+
+    counters = printable_counters(_read(state, "counter_arguments") or [])
     matches = [
         c
         for c in counters

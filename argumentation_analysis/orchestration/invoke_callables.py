@@ -2301,6 +2301,43 @@ async def _annotate_document_replies(
     return counts
 
 
+async def _annotate_objection_aims(
+    context: Dict[str, Any], counters: List[Any], unit_texts: Dict[str, str]
+) -> Dict[str, int]:
+    """#4176 — ask whom each counter-argument is aimed at.
+
+    Off unless the run was set to it (``objection_aim_armed``, resolved once at
+    pipeline setup). The answer is stamped on the counter itself.
+    """
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        OBJECTION_AIM_ON,
+        annotate_objection_aims,
+    )
+
+    state = context.get("_state_object")
+    if not counters or getattr(state, "objection_aim_armed", "") != OBJECTION_AIM_ON:
+        return {}
+    call, reason = _build_persona_callable("objection_aim")
+    if call is None:
+        logger.info("ObjectionAim: %s, no answer.", reason)
+        return {}
+    provenance = getattr(state, "argument_provenance", None) or {}
+    source_quotes = {
+        str(unit): str(entry.get("source_quote") or "")
+        for unit, entry in provenance.items()
+        if isinstance(entry, dict)
+    }
+    counts = await annotate_objection_aims(
+        counters,
+        unit_texts,
+        source_quotes,
+        str(getattr(state, "raw_text", "") or ""),
+        call,
+    )
+    logger.info("ObjectionAim: %s", counts)
+    return counts
+
+
 async def _invoke_counter_argument(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -2543,6 +2580,10 @@ async def _invoke_counter_argument(
     if llm_counters:
         llm_counters = _evaluate_counter_arguments(llm_counters, input_text)
 
+    # #4176 — before the reply question: an objection not aimed at the speaker
+    # is not printed, and is not asked whether the document replies to it.
+    aim_counts = await _annotate_objection_aims(context, llm_counters, unit_texts)
+
     # #4176 step 2 — after the scores: the best objections are asked about.
     reply_counts = await _annotate_document_replies(context, llm_counters, unit_texts)
 
@@ -2551,6 +2592,8 @@ async def _invoke_counter_argument(
         "suggested_strategy": strategy,
         "quality_context": context.get("phase_quality_output"),
     }
+    if aim_counts:
+        result["objection_aims"] = aim_counts
     if reply_counts:
         result["document_replies"] = reply_counts
     if llm_counters:

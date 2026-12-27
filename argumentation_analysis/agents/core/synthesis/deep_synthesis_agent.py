@@ -21,6 +21,9 @@ from typing import Any, ClassVar, Dict, List, Optional, Tuple
 from semantic_kernel import Kernel
 from pydantic import PrivateAttr
 
+from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+    printable_counters,
+)
 from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
 
 from types import SimpleNamespace
@@ -691,7 +694,7 @@ class DeepSynthesisAgent(BaseAgent):
             if target and target in args:
                 attack_map.setdefault(f"fallacy_{fid}", []).append(target)
 
-        counter_args = getattr(state, "counter_arguments", [])
+        counter_args = printable_counters(getattr(state, "counter_arguments", []))
         for ca in counter_args:
             orig = ca.get("original_argument", "")
             ca_id = ca.get("id", "ca")
@@ -1186,7 +1189,7 @@ class DeepSynthesisAgent(BaseAgent):
             quality_fraction,
         )
 
-        cas = getattr(state, "counter_arguments", [])
+        cas = printable_counters(getattr(state, "counter_arguments", []))
         weak_args = set()
         # Identify weak arguments from quality scores
         quality = getattr(state, "argument_quality_scores", {})
@@ -2540,7 +2543,8 @@ class DeepSynthesisAgent(BaseAgent):
         )
 
         _counter_selections = select_across_targets(
-            getattr(state, "counter_arguments", []) or [], max_items_per_field
+            printable_counters(getattr(state, "counter_arguments", []) or []),
+            max_items_per_field,
         )
         for _selection in _counter_selections:
             ca = _selection.entry

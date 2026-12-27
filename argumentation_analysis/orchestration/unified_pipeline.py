@@ -298,6 +298,24 @@ def _resolve_document_reply(context: Optional[Dict[str, Any]]) -> str:
     return document_reply_from_env()
 
 
+def _resolve_objection_aim(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run asks whom each counter-argument is aimed at (#4176).
+
+    Same convention: ``context["objection_aim"]`` wins, otherwise the
+    environment is read; an unknown value raises here, at setup.
+    """
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        objection_aim_from_env,
+        parse_objection_aim_value,
+    )
+
+    if context:
+        raw = context.get("objection_aim")
+        if raw is not None:
+            return parse_objection_aim_value(str(raw))
+    return objection_aim_from_env()
+
+
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
     """The personas' blind-spot check this run runs (#3748).
 
@@ -787,6 +805,15 @@ async def run_unified_analysis(
     document_reply = document_reply_state_value(_resolve_document_reply(context))
     if state is not None:
         state.document_reply_armed = document_reply
+
+    # #4176 — the objection-aim check, resolved once, before the DAG.
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        objection_aim_state_value,
+    )
+
+    objection_aim = objection_aim_state_value(_resolve_objection_aim(context))
+    if state is not None:
+        state.objection_aim_armed = objection_aim
 
     # #4203 — read here so that an unknown value refuses before any spend; the
     # map itself is read at render time, after the DAG.
