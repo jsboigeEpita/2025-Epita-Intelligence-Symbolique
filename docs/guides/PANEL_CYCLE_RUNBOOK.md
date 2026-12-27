@@ -48,6 +48,45 @@ On a seat that has neither file, the panel comes from the coordinator (private
 RooSync channel, never an issue or a PR) and the zero-shot arm is produced
 with the command above.
 
+## Reader-alone control (#4203)
+
+When comparing report forms, run the reader-alone measure alongside the blind
+judge, including the no-acts witness judged the same day and the frozen
+zero-shot. A gain in the judge verdict does not compensate for loss of what a
+reader learns. The reader measure is not a truth check: retain the judges'
+false-statement assessment. A single claim-list author and equally weighted
+claims limit the result; exact quotation matching does not prove a claim is
+entailed, nor that a foreign claim is absent from another document.
+
+`scripts/panel/reader_alone.py` accepts a JSON manifest with `documents` mapping
+IDs to UTF-8 document files and `forms` mapping each form to an ID-to-UTF-8
+report-file mapping. Every form must contain every document. Keep the manifest,
+claims and output under `evaluation/results/`. Example (live model calls):
+
+```bash
+python scripts/panel/reader_alone.py --manifest <results>/reader/manifest.json \
+  --out <results>/reader/run1 --claims-dir <results>/reader/claims \
+  --author <model> --reader <model1> --reader <model2> \
+  --route '<model>=<https-endpoint>,<KEY_ENV>' \
+  --route '<model1>=<https-endpoint>,<KEY_ENV>' \
+  --route '<model2>=<https-or-local-endpoint>,<KEY_ENV>'
+```
+
+Each model has an explicit OpenAI-compatible endpoint and credential environment
+variable; localhost HTTP is accepted, other HTTP is refused. The project's `.env`
+loader fills missing environment variables; never put keys on the command line.
+An explicit route does not prove that the endpoint serves the model: verify that
+separately before spending. Costs and routes require approval before running.
+The shared claims directory reuses a list only if the document fingerprint and
+author match; a mismatch is refused. A retained claim has an exact quotation;
+unmatched extraction quotations are counted and dropped. Readers see only the
+report and shuffled claims, including two foreign claims. A `oui` or `partie`
+without an exact report quotation becomes `non` and is counted; the initial
+answer, final answer, quotation and reason are recorded. Missing answers refuse
+the pass. The table is refused above 5% accepted foreign claims per reader or
+below 80% binary agreement across all forms and own claims. Reading files are
+never overwritten: choose a fresh output directory after an interrupted pass.
+
 ## 2. When to launch
 
 A cycle is worth paying when merged fixes have not been measured on the panel

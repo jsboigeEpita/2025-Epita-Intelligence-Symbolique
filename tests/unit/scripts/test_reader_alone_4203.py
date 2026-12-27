@@ -1,0 +1,284 @@
+"""Synthetic controls for reader-alone aggregation; no model or network."""
+
+from itertools import product
+
+import pytest
+
+from scripts.panel.reader_alone import (
+    InvalidExperiment,
+    extract,
+    make_items,
+    measure,
+    read_report,
+)
+
+
+def experiment():
+    docs, forms, readers = ["a", "b"], ["report", "short"], ["r1", "r2"]
+    claims = {d: {**{f"o{i}": "own" for i in range(5)}, "x": "decoy"} for d in docs}
+    readings = {
+        (d, f, r, c): "non"
+        for d, f, r in product(docs, forms, readers)
+        for c in claims[d]
+    }
+    return docs, forms, readers, claims, readings
+
+
+def test_counts_partial_separately_and_agreement_is_binary():
+    args = experiment()
+    rows = args[-1]
+    rows["a", "report", "r1", "o0"] = "partie"
+    rows["a", "report", "r2", "o0"] = "oui"
+    result = measure(*args)
+    assert result["table"]["r1", "report"] == [0, 1, 10]
+    assert result["agreement"] == (19, 20)
+    assert result["decoys"]["r1"] == [0, 4]
+
+
+def test_refuses_missing_extra_and_unknown():
+    for mutation in ("missing", "extra", "unknown"):
+        args = experiment()
+        rows = args[-1]
+        key = next(iter(rows))
+        if mutation == "missing":
+            del rows[key]
+        elif mutation == "extra":
+            rows["a", "report", "r1", "bogus"] = "non"
+        else:
+            rows[key] = "missing"
+        with pytest.raises(InvalidExperiment):
+            measure(*args)
+
+
+def test_global_agreement_boundary():
+    args = experiment()
+    keys = [
+        (d, f, "r1", c)
+        for d, f in product(args[0], args[1])
+        for c in args[3][d]
+        if c != "x"
+    ]
+    for key in keys[:4]:
+        args[-1][key] = "oui"
+    assert measure(*args)["agreement"] == (16, 20)
+    args[-1][keys[4]] = "oui"
+    with pytest.raises(InvalidExperiment, match="agreement"):
+        measure(*args)
+
+
+def test_decoys_checked_per_reader():
+    args = experiment()
+    args[-1]["a", "report", "r1", "x"] = "oui"
+    with pytest.raises(InvalidExperiment, match="decoy"):
+        measure(*args)
+
+
+def test_decoy_exact_five_percent_accepted():
+    args = experiment()
+    docs, forms, readers, claims, readings = args
+    for d in docs:
+        for i in range(1, 5):
+            claims[d][f"x{i}"] = "decoy"
+            for f, r in product(forms, readers):
+                readings[d, f, r, f"x{i}"] = "non"
+    readings["a", "report", "r1", "x"] = "oui"
+    assert measure(*args)["decoys"]["r1"] == [1, 20]
+
+
+def test_exact_extraction_and_missing_quote():
+    result = extract(
+        "A fox jumps. A bird flies.",
+        lambda _: {
+            "claims": [
+                {"claim": "fox", "quote": "A fox jumps."},
+                {"claim": "bird", "quote": "A bird swims."},
+            ]
+        },
+    )
+    assert len(result["claims"]) == 1 and result["dropped"] == 1
+    with pytest.raises(InvalidExperiment):
+        extract(
+            "A fox jumps.",
+            lambda _: {"claims": [{"claim": "fox", "quote": "fox swims"}]},
+        )
+
+
+def test_blind_reading_and_exact_quotation():
+    lists = {
+        "a": {"claims": [{"claim": "fox"}]},
+        "b": {"claims": [{"claim": "bird"}, {"claim": "fish"}]},
+    }
+    items = make_items("a", lists)
+
+    def fake(prompt):
+        assert "DOCUMENT:" not in prompt
+        assert "document supports the claim or a clear equivalent" in prompt
+        assert "no outside knowledge" in prompt
+        assert "Answer partie" in prompt and "Answer non" in prompt
+        assert "refutation" in prompt and "analyst's own opinion" in prompt
+        return {
+            "answers": [{"n": i, "answer": "non", "quote": ""} for i in range(1, 4)]
+        }
+
+    assert set(read_report("The fox jumps.", items, fake).values()) == {"non"}
+
+    def invented(_):
+        return {
+            "answers": [
+                {"n": i, "answer": "oui", "quote": "invented"} for i in range(1, 4)
+            ]
+        }
+
+    evidence = []
+    assert set(read_report("The fox jumps.", items, invented, evidence).values()) == {
+        "non"
+    }
+    assert all(
+        r["initial_answer"] == "oui"
+        and r["final_answer"] == "non"
+        and r["reason"] == "quote_not_found"
+        for r in evidence
+    )
+
+
+def test_run_with_injected_caller(tmp_path, monkeypatch):
+    from scripts.panel import reader_alone
+
+    monkeypatch.setattr(reader_alone, "RESULTS_ROOT", tmp_path)
+    files = {}
+    for doc in ("a", "b"):
+        path = tmp_path / (doc + ".txt")
+        path.write_text("First sentence. Second sentence.", encoding="utf-8")
+        files[doc] = str(path)
+    manifest = {"documents": files, "forms": {"report": files}}
+    calls = []
+
+    def fake(model, prompt):
+        calls.append(model)
+        if model == "author":
+            return {
+                "claims": [
+                    {"claim": "first", "quote": "First sentence."},
+                    {"claim": "second", "quote": "Second sentence."},
+                ]
+            }
+        return {"answers": [{"n": i, "answer": "non"} for i in range(1, 5)]}
+
+    result = reader_alone.run(
+        manifest,
+        tmp_path / "out",
+        "author",
+        ["r1", "r2"],
+        fake,
+        claims_dir=tmp_path / "claims",
+    )
+    assert result["agreement"] == (4, 4)
+    assert calls.count("author") == 2 and len(calls) == 6
+    assert (tmp_path / "out" / "table.json").exists()
+    import json
+    import sys
+
+    records = list((tmp_path / "out").glob("reading_*.json"))
+    assert len(records) == 4
+    assert all(json.loads(p.read_text(encoding="utf-8"))["rows"] for p in records)
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    import types
+
+    monkeypatch.setitem(
+        sys.modules,
+        "argumentation_analysis.config.env_loader",
+        types.SimpleNamespace(load_env_file=lambda *a, **k: None),
+    )
+    monkeypatch.setenv("TEST_READER_KEY", "synthetic")
+    monkeypatch.setattr(
+        reader_alone, "live_call", lambda model, prompt, *, routes: fake(model, prompt)
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "reader_alone",
+            "--manifest",
+            str(manifest_path),
+            "--out",
+            str(tmp_path / "cli"),
+            "--author",
+            "author",
+            "--reader",
+            "r1",
+            "--reader",
+            "r2",
+            "--claims-dir",
+            str(tmp_path / "claims"),
+            "--route",
+            "author=https://example.invalid/v1,TEST_READER_KEY",
+            "--route",
+            "r1=https://example.invalid/v1,TEST_READER_KEY",
+            "--route",
+            "r2=http://localhost:3002/v1,TEST_READER_KEY",
+        ],
+    )
+    assert reader_alone.main() == 0
+    assert calls.count("author") == 2  # second run reuses both lists
+    with pytest.raises(InvalidExperiment, match="already exists"):
+        reader_alone.run(
+            manifest,
+            tmp_path / "out",
+            "author",
+            ["r1", "r2"],
+            fake,
+            claims_dir=tmp_path / "claims",
+        )
+    with pytest.raises(InvalidExperiment, match="author"):
+        reader_alone.run(
+            manifest,
+            tmp_path / "third",
+            "another",
+            ["r1", "r2"],
+            fake,
+            claims_dir=tmp_path / "claims",
+        )
+    claim_file = tmp_path / "claims" / ("claims_" + reader_alone.digest("a") + ".json")
+    original = json.loads(claim_file.read_text(encoding="utf-8"))
+    for i, bad in enumerate(
+        (
+            [],
+            [{"claim": "", "quote": "First sentence."}],
+            [{"claim": "first", "quote": "fabricated"}],
+            [None],
+        )
+    ):
+        damaged = dict(original, claims=bad)
+        claim_file.write_text(json.dumps(damaged), encoding="utf-8")
+        with pytest.raises(InvalidExperiment, match="invalid claims or quotations"):
+            reader_alone.run(
+                manifest,
+                tmp_path / f"bad{i}",
+                "author",
+                ["r1", "r2"],
+                fake,
+                claims_dir=tmp_path / "claims",
+            )
+    claim_file.write_text(json.dumps(original), encoding="utf-8")
+    (tmp_path / "a.txt").write_text("changed", encoding="utf-8")
+    with pytest.raises(InvalidExperiment, match="document"):
+        reader_alone.run(
+            manifest,
+            tmp_path / "fourth",
+            "author",
+            ["r1", "r2"],
+            fake,
+            claims_dir=tmp_path / "claims",
+        )
+
+
+def test_invalid_routes_refused():
+    from scripts.panel.reader_alone import validate_routes
+
+    with pytest.raises(InvalidExperiment):
+        validate_routes(["a=http://remote.invalid/v1,KEY"], ["a"], {"KEY": "x"})
+    with pytest.raises(InvalidExperiment):
+        validate_routes(["a=https://example.invalid/v1,KEY"], ["a", "b"], {"KEY": "x"})
+    with pytest.raises(InvalidExperiment):
+        validate_routes(["a=https://example.invalid/v1,KEY"], ["a"], {})
