@@ -327,7 +327,9 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
         )
     if nr:
         rest.append(f"{nr} passage{'s' if nr > 1 else ''} de la revue de couverture")
-    if nq:
+    # Said only where nothing else is recorded: beside other findings the count
+    # costs a report under budget about as much as the note, and takes the room.
+    if nq and not (nf or nc or nr):
         rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
     if rest:
         line += " Non détaillés ici : " + " ; ".join(rest) + "."
@@ -486,7 +488,10 @@ def render_map(
             rest.append(
                 f"{rev_hidden} passage{'s' if rev_hidden > 1 else ''} de la revue de couverture"
             )
-        if m["quality"] and ("qual", k, 0) not in chosen:
+        only_quality = m["quality"] and not (
+            m["fallacies"] or m["counters"] or m["review"]
+        )
+        if only_quality and ("qual", k, 0) not in chosen:
             nq = len(m["quality"])
             rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
         if rest:
