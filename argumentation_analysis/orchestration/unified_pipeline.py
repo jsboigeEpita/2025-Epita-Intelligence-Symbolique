@@ -975,18 +975,26 @@ async def run_unified_analysis(
 
         reader = context["argument_map_reader"]
         output_path = context.get("argument_map_state_path")
+        frozen_report = context.get("argument_map_frozen_report")
         if (
             not render_restitution
             or state is None
             or not callable(reader)
             or not output_path
+            or not isinstance(frozen_report, str)
+            or not 0
+            <= frozen_report.find("### Acte I")
+            < frozen_report.find("### Comment se faire son avis")
         ):
             raise ValueError(
-                "argument map requires restitution, state, reader and private output path"
+                "argument map requires restitution, state, reader, private output path and a frozen reference report"
             )
         validate_map_state_path(Path(output_path))
-        serialized = build_serialized_map_state(state, reader)
+        serialized = build_serialized_map_state(
+            state, reader, frozen_report=frozen_report
+        )
+        reports = render_serialized_map_forms(serialized, frozen_report=frozen_report)
         save_serialized_map_state(serialized, Path(output_path))
-        result["argument_map_reports"] = render_serialized_map_forms(serialized)
+        result["argument_map_reports"] = reports
 
     return result

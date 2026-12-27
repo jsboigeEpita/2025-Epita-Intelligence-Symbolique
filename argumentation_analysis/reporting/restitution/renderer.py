@@ -132,8 +132,10 @@ class RestitutionReportRenderer:
         """
         if map_form not in {"off", "long", "short"}:
             raise ValueError("map_form must be off, long, or short")
-        if map_form != "off" and argument_map is None:
-            raise ValueError("an argument map is required for the selected form")
+        if map_form != "off":
+            raise ValueError(
+                "map forms require render_frozen_reference_forms and a frozen reference report"
+            )
         body_parts: list[str] = []
         thin_notes: list[str] = []
         if map_form != "off" and argument_map is not None:
