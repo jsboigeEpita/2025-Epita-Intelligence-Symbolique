@@ -774,7 +774,6 @@ class Act3Evidence:
     quality_axis_available: bool = False
     quality_strengths: List[QualityStrength] = field(default_factory=list)
     weak_points: List[StructuringWeakPoint] = field(default_factory=list)
-    fallacy_confidence_armed: str = ""
     counter_strategies: List[CounterStrategy] = field(default_factory=list)
     verdict: Optional[VerdictBand] = None
     gates: Dict[str, bool] = field(default_factory=dict)
@@ -1084,13 +1083,9 @@ def _collect_weak_points(
     #4207 — a PL or FOL set our translation found contradictory is no weak
     point of the discourse: it leaves the acts and is told in the method note.
     """
-    from .fallacy_confidence import arm_of, is_low
-
     points: List[StructuringWeakPoint] = []
     for _fid, fdata in fallacies.items():
         if not isinstance(fdata, dict):
-            continue
-        if arm_of(state) == "floor" and is_low(fdata):
             continue
         # #3180 — a reported move is another party's, not this discourse's
         # weak point: it cannot be targeted as the speaker's failure.
@@ -3850,8 +3845,6 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
                 continue
             anchor_excerpts[cite_id] = truncate_at_boundary(text, CITED_UNIT_TEXT_CAP)
 
-    from .fallacy_confidence import arm_of
-
     return Act3Evidence(
         args_total=args_total,
         fallacies_total=fallacies_total,
@@ -3861,7 +3854,6 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         quality_axis_available=quality_axis_available,
         quality_strengths=quality_strengths,
         weak_points=weak_points,
-        fallacy_confidence_armed=arm_of(state),
         counter_strategies=counter_strategies,
         verdict=verdict,
         gates=gates,
@@ -4154,21 +4146,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
                 evidence.weak_points, key=lambda wp: 0 if _on_claim(wp) else 1
             )
             _weak_cap = max(_weak_cap, sum(1 for wp in _weak_points if _on_claim(wp)))
-        if evidence.fallacy_confidence_armed == "order":
-            from .fallacy_confidence import order_known
-
-            _weak_points = order_known(
-                _weak_points,
-                lambda wp: wp.confidence if wp.source == "fallacy" else None,
-            )
-            if carrying is not None:
-                _weak_cap = max(
-                    _weak_cap,
-                    max(
-                        (i + 1 for i, wp in enumerate(_weak_points) if _on_claim(wp)),
-                        default=0,
-                    ),
-                )
         for wp in _weak_points[:_weak_cap]:
             # #3231 — only a fallacy point carries a detector's confidence
             # (a Dung verdict is a computation, not a measurement — it has no

@@ -180,9 +180,6 @@ BOOKKEEPING: Tuple[str, ...] = (
     # #4079 — the central-claim fallacy arm, recorded by the pipeline resolver
     # at setup and restored by the replay like the two arms above.
     "carrying_fallacies_armed",
-    # #4218 — restore the recorded value after an experimental replay.
-    "fallacy_confidence_armed",
-    "fallacy_confidence_replay_arm",
     # #4081 — the budgeted sites' central-claims arm, resolved at pipeline
     # setup like the arms above: the replay restores the record's value, so
     # an armed seat cannot silently steer the tag it measures.
@@ -1335,18 +1332,6 @@ def assemble(
             out[key] = replayed.inner[key]
         else:
             out.pop(key, None)
-    # The recorded arm above stays intact. The new acts have their own arm:
-    # carry it separately so the final appendix describes the replay, not the
-    # source run. The empty value is meaningful when replaying a floor record
-    # under the control.
-    if live and (
-        replayed.after.get("fallacy_confidence_armed")
-        or replayed.inner.get("fallacy_confidence_armed")
-        or "fallacy_confidence_replay_arm" in replayed.inner
-    ):
-        out["fallacy_confidence_replay_arm"] = replayed.after.get(
-            "fallacy_confidence_armed", ""
-        )
     live_buckets = act_buckets(replayed.usage)
     out["llm_usage"] = merged_usage(replayed.inner.get("llm_usage"), replayed.usage)
     codes: Dict[str, Dict[str, str]] = {}

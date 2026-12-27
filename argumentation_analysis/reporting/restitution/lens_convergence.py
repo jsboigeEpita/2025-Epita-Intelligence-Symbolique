@@ -797,16 +797,12 @@ def _fallacy_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]
     Only the speaker's own sophismes count: a figure the text reports or
     denounces is not a crack in the text's own reasoning.
     """
-    from .fallacy_confidence import arm_of, is_low
-
     found: Dict[str, List[LensSignal]] = {}
     fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, Mapping):
         return found
     for record_id, record in fallacies.items():
         if not isinstance(record, Mapping):
-            continue
-        if arm_of(state) == "floor" and is_low(record):
             continue
         if not is_speaker_move(record):
             continue
