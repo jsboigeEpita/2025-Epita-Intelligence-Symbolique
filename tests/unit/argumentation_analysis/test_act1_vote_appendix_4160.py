@@ -139,6 +139,14 @@ def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
     assert "nordville" not in render_appendix({"strategic_vote": vote}).casefold()
     assert first != second
 
+    read["preferences"] = {"Alice": ["NORDVILLE"]}
+    read["game"]["options"] = ["Nordville", "autre"]
+    vote = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))[
+        "strategic_vote"
+    ]
+    assert vote["game"]["options"] == ["Sudville", "autre"]
+    assert vote["ballot_matches"]["Alice"][0]["matched_option"] == "Sudville"
+
 
 def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")

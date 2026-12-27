@@ -26,6 +26,7 @@ from argumentation_analysis.agents.core.context.arena_place import (
 def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
     """Confront names without merging distinct ballot labels or their references."""
     strings: set[str] = set()
+    identities: set[str] = set()
 
     def collect(item: Any) -> None:
         if isinstance(item, str):
@@ -36,6 +37,8 @@ def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
         elif isinstance(item, dict):
             for key, child in item.items():
                 collect(key)
+                if isinstance(key, str):
+                    identities.add(key)
                 collect(child)
 
     collect(value)
@@ -49,10 +52,24 @@ def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
         return text
 
     corrected = {text: confront(text) for text in strings}
+    # Dictionary keys and profile identities need disambiguation; ballot
+    # spellings and explanatory values are not additional identities.
+    if isinstance(value, dict):
+        preferences = value.get("preferences")
+        if isinstance(preferences, dict):
+            identities.update(key for key in preferences if isinstance(key, str))
+        game = value.get("game")
+        if isinstance(game, dict):
+            for field in ("players", "options"):
+                entries = game.get(field)
+                if isinstance(entries, list):
+                    identities.update(
+                        entry for entry in entries if isinstance(entry, str)
+                    )
     groups: dict[str, list[str]] = {}
-    for original, label in corrected.items():
-        groups.setdefault(label, []).append(original)
-    used = set(groups)
+    for original in identities:
+        groups.setdefault(corrected[original], []).append(original)
+    used = set(corrected.values())
     labels = dict(corrected)
     for label, originals in sorted(groups.items()):
         if len(originals) > 1:
