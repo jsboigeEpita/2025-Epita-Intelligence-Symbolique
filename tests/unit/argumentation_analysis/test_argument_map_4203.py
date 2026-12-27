@@ -398,6 +398,62 @@ def test_real_pipeline_opt_in(tmp_path, monkeypatch):
         "## Acte I"
     )
     assert "First act." in report and "Second act." in report and "Third act." in report
+    assert result["argument_map_status"] == "completed"
+
+
+@pytest.mark.parametrize("failure", ["reader", "renderer"])
+def test_map_failure_keeps_ordinary_report(monkeypatch, failure):
+    import asyncio
+    from argumentation_analysis.core.capability_registry import CapabilityRegistry
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        run_unified_analysis,
+    )
+    from argumentation_analysis.reporting.restitution import (
+        pipeline_adapter,
+        reference_reading,
+    )
+
+    state = UnifiedAnalysisState(DOCUMENT)
+    state.act1_framing = "First act."
+    state.act2_narrative = "Second act."
+    state.act3_conclusion = "Third act."
+    original = pipeline_adapter.render_spectacular_restitution
+    ordinary = []
+
+    def read(*args):
+        if failure == "reader":
+            raise ValueError("synthetic reading failure")
+        return {"mouvements": []}
+
+    def render(*args, **kwargs):
+        if kwargs.get("reference_reading") is not None:
+            raise ValueError("synthetic map rendering failure")
+        rendered = original(*args, **kwargs)
+        ordinary.append(rendered.markdown)
+        return rendered
+
+    monkeypatch.setattr(reference_reading, "read_reference", read)
+    monkeypatch.setattr(pipeline_adapter, "render_spectacular_restitution", render)
+    workflow = (
+        WorkflowBuilder("test")
+        .add_phase("missing", capability="not_registered", optional=True)
+        .build()
+    )
+    result = asyncio.run(
+        run_unified_analysis(
+            DOCUMENT,
+            registry=CapabilityRegistry(),
+            custom_workflow=workflow,
+            state=state,
+            render_restitution=True,
+            context={"argument_map_reader": lambda _: {}},
+        )
+    )
+    assert result["argument_map_status"] == "failed"
+    assert len(ordinary) == 1
+    assert result["restitution_report"].markdown == ordinary[0]
 
 
 def test_budget_role_order_and_interleaved_finding(monkeypatch):

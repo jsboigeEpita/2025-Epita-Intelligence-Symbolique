@@ -961,16 +961,25 @@ async def run_unified_analysis(
                 render_spectacular_restitution,
             )
 
-            reading = None
+            result["restitution_report"] = render_spectacular_restitution(state)
             if map_reader is not None:
-                from argumentation_analysis.reporting.restitution.reference_reading import (
-                    read_reference,
-                )
+                try:
+                    from argumentation_analysis.reporting.restitution.reference_reading import (
+                        read_reference,
+                    )
 
-                reading = read_reference(state.raw_text, map_reader)
-            result["restitution_report"] = render_spectacular_restitution(
-                state, reference_reading=reading
-            )
+                    reading = read_reference(state.raw_text, map_reader)
+                    mapped = render_spectacular_restitution(
+                        state, reference_reading=reading
+                    )
+                except Exception as exc:  # noqa: BLE001 — keep the ordinary report
+                    logger.warning(
+                        "Argument map failed; ordinary report retained: %s", exc
+                    )
+                    result["argument_map_status"] = "failed"
+                else:
+                    result["restitution_report"] = mapped
+                    result["argument_map_status"] = "completed"
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",

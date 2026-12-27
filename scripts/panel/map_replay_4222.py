@@ -32,18 +32,29 @@ def render_spectacular_map_forms(
     source_id: Optional[str] = None,
     *,
     frozen_report: str,
+    provenance: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, RenderedReport]:
     report_boundaries(frozen_report)
     return render_serialized_map_forms(
         build_serialized_map_state(
-            state, reader, frozen_report=frozen_report, source_id=source_id
+            state,
+            reader,
+            frozen_report=frozen_report,
+            source_id=source_id,
+            provenance=provenance,
         ),
         source_id,
         frozen_report=frozen_report,
+        provenance=provenance,
     )
 
 
 def _require_lossless_json(value: Any, path: str = "state") -> None:
+    if type(value) is tuple:
+        raise ValueError(
+            f"non-JSON tuple at {path}: replay refuses lossy tuple-to-list conversion; "
+            "semantic priority spans may contain tuples"
+        )
     if value is None or type(value) in (str, bool, int):
         return
     if type(value) is float:
@@ -74,9 +85,30 @@ def _state_digest(state: Mapping[str, Any]) -> str:
 
 
 def _validate_reference_report(
-    state: Mapping[str, Any], report: str, source_id: Optional[str]
+    state: Mapping[str, Any],
+    report: str,
+    source_id: Optional[str],
+    provenance: Optional[Mapping[str, Any]] = None,
 ) -> None:
+    """Check a caller-supplied independent manifest or the current render.
+
+    A manifest is a caller assertion, not an authenticated proof of origin. It
+    must be obtained independently and supplied again on replay; deriving it from
+    the very pair being checked would not establish their historical association.
+    """
     report_boundaries(report)
+    if provenance is not None:
+        if (
+            provenance.get("state_sha256") != _state_digest(state)
+            or provenance.get("report_sha256")
+            != hashlib.sha256(report.encode("utf-8")).hexdigest()
+            or "source_id" not in provenance
+            or provenance["source_id"] != source_id
+        ):
+            raise ValueError(
+                "independent provenance does not match state, report and source"
+            )
+        return
     expected = render_spectacular_restitution(state, source_id=source_id).markdown
     if report != expected:
         raise ValueError("frozen reference report does not match the state render")
@@ -88,6 +120,7 @@ def build_serialized_map_state(
     *,
     frozen_report: str,
     source_id: Optional[str] = None,
+    provenance: Optional[Mapping[str, Any]] = None,
 ) -> str:
     if isinstance(state, dict):
         raw_snapshot = state
@@ -102,7 +135,7 @@ def build_serialized_map_state(
     document = snapshot.get("raw_text")
     if not isinstance(document, str) or not document.strip():
         raise ValueError("a non-empty raw_text is required to produce the map")
-    _validate_reference_report(snapshot, frozen_report, source_id)
+    _validate_reference_report(snapshot, frozen_report, source_id, provenance)
     state_sha256 = _state_digest(snapshot)
     reading = read_reference(document, reader)
     _require_lossless_json(reading, "reading")
@@ -144,9 +177,15 @@ def save_serialized_map_state(serialized_state: str, path: Path) -> None:
 
 
 def render_serialized_map_forms(
-    serialized_state: str, source_id: Optional[str] = None, *, frozen_report: str
+    serialized_state: str,
+    source_id: Optional[str] = None,
+    *,
+    frozen_report: str,
+    provenance: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, RenderedReport]:
-    forms = render_frozen_reference_forms(serialized_state, frozen_report, source_id)
+    forms = render_frozen_reference_forms(
+        serialized_state, frozen_report, source_id, provenance=provenance
+    )
     return {
         form: RenderedReport(
             markdown=text,
@@ -162,7 +201,11 @@ def render_serialized_map_forms(
 
 
 def render_frozen_reference_forms(
-    serialized_state: str, report: str, source_id: Optional[str] = None
+    serialized_state: str,
+    report: str,
+    source_id: Optional[str] = None,
+    *,
+    provenance: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, str]:
     snapshot = json.loads(serialized_state)
     document = snapshot.get("raw_text")
@@ -178,7 +221,7 @@ def render_frozen_reference_forms(
         raise ValueError("frozen reference report does not match its digest")
     if record.get("source_id") != source_id:
         raise ValueError("frozen reference report source does not match")
-    _validate_reference_report(snapshot, report, source_id)
+    _validate_reference_report(snapshot, report, source_id, provenance)
     if (
         record.get("document_sha256")
         != hashlib.sha256(document.encode("utf-8")).hexdigest()
