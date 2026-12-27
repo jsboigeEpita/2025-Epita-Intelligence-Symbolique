@@ -5,6 +5,7 @@ The model is replaced at the replay seam: no network, synthetic text.
 
 import asyncio
 import json
+import threading
 from types import SimpleNamespace
 
 import openai
@@ -163,3 +164,83 @@ def test_an_unknown_value_is_refused_at_setup(route):
     with pytest.raises(ValueError, match="expected one of off, on"):
         _run({"argument_map": "yes"})
     assert route.calls == []
+
+
+@pytest.mark.parametrize("reader, render", [("not callable", True), (_reading, False)])
+def test_an_unusable_reader_is_refused_before_the_first_phase(reader, render):
+    ran = []
+
+    async def phase(text, context):
+        ran.append(text)
+        return {}
+
+    registry = CapabilityRegistry()
+    registry.register_agent("probe", str, capabilities=["probe"], invoke=phase)
+    workflow = WorkflowBuilder("test").add_phase("probe", capability="probe").build()
+    with pytest.raises(ValueError, match="requires restitution"):
+        asyncio.run(
+            run_unified_analysis(
+                DOCUMENT,
+                registry=registry,
+                custom_workflow=workflow,
+                state=UnifiedAnalysisState(DOCUMENT),
+                render_restitution=render,
+                context={"argument_map_reader": reader},
+            )
+        )
+    assert ran == []
+
+
+def test_the_reader_runs_off_the_event_loop(route):
+    threads = []
+
+    def reader(prompt):
+        threads.append(threading.current_thread())
+        return _reading(1 if "<document>" in prompt else 2)
+
+    _run({"argument_map_reader": reader})
+    assert threads and threading.main_thread() not in threads
+
+
+class _Refused(Exception):
+    status_code = 401
+
+
+@pytest.mark.parametrize(
+    "answer, cause",
+    [
+        (_Refused("echo of Alpha grows slowly."), "_Refused (HTTP 401)"),
+        (TimeoutError("Beta needs sunlight."), "TimeoutError"),
+        ({"mouvements": []}, "fewer than 1 readable movement(s) in the answer"),
+    ],
+)
+def test_a_failed_reading_names_its_cause_without_the_text(answer, cause):
+    def reader(prompt):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    with pytest.raises(ValueError) as refused:
+        reference_reading.read_reference(DOCUMENT, reader)
+    message = str(refused.value)
+    assert f"(last cause: {cause})" in message
+    assert "Alpha" not in message and "Beta" not in message
+
+
+@pytest.mark.parametrize(
+    "content, cause", [("", "empty answer"), ("Sorry, no.", "no JSON object")]
+)
+def test_the_route_tells_an_empty_answer_from_a_wrong_one(
+    route, monkeypatch, content, cause
+):
+    message = SimpleNamespace(content=content)
+    monkeypatch.setattr(
+        llm_cache,
+        "cached_raw_chat_completion_sync",
+        lambda client, **kwargs: SimpleNamespace(
+            choices=[SimpleNamespace(message=message)]
+        ),
+    )
+    document_reader, _ = invoke_callables._make_argument_map_readers()
+    with pytest.raises(ValueError, match=cause):
+        reference_reading.read_reference(DOCUMENT, document_reader)

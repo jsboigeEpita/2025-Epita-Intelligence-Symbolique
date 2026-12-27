@@ -431,6 +431,10 @@ def _make_argument_map_readers() -> (
     model takes no temperature and spells the cap ``max_completion_tokens``.
     Returns None when no route is configured.
     """
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        UnusableAnswer,
+    )
+
     api_key, base_url, model_id, _provider = _resolve_llm_route()
     if not api_key:
         return None
@@ -464,7 +468,9 @@ def _make_argument_map_readers() -> (
             text = (choice.message.content or "") if choice and choice.message else ""
             found = re.search(r"\{.*\}", text, re.S)
             if found is None:
-                raise ValueError("the reading holds no JSON object")
+                raise UnusableAnswer(
+                    "no JSON object in the answer" if text.strip() else "empty answer"
+                )
             parsed: Dict[str, Any] = json.loads(found.group(0))
             return parsed
 

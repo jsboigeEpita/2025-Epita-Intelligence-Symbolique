@@ -814,6 +814,14 @@ async def run_unified_analysis(
     # #4203 — read here so that an unknown value refuses before any spend; the
     # map itself is read at render time, after the DAG.
     argument_map = _resolve_argument_map(context)
+    # An explicit reader that cannot be used refuses here too, not after the run.
+    map_reader = context.get("argument_map_reader") if context else None
+    if map_reader is not None and (
+        not render_restitution or state is None or not callable(map_reader)
+    ):
+        raise ValueError(
+            "argument map requires restitution, state and a callable reader"
+        )
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
@@ -972,13 +980,6 @@ async def run_unified_analysis(
     # from the completed state. Lazy import keeps the renderer decoupled from
     # the pipeline (file-disjoint lane). Honest on any state — missing acts are
     # named by the renderer, never fabricated (#1019/#369).
-    map_reader = context.get("argument_map_reader") if context else None
-    if map_reader is not None and (
-        not render_restitution or state is None or not callable(map_reader)
-    ):
-        raise ValueError(
-            "argument map requires restitution, state and a callable reader"
-        )
     if render_restitution and state is not None:
         try:
             from argumentation_analysis.reporting.restitution.pipeline_adapter import (

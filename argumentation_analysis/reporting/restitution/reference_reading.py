@@ -36,12 +36,26 @@ def argument_map_from_env(env_var: str = ARGUMENT_MAP_ENV_VAR) -> str:
     return parse_argument_map_value(os.environ.get(env_var, ""), env_var=env_var)
 
 
+class UnusableAnswer(ValueError):
+    """The model answered with nothing to read; the message never quotes it."""
+
+
+def _cause(exc: Exception) -> str:
+    """Name a failed attempt without its message, which may carry the text."""
+    if isinstance(exc, UnusableAnswer):
+        return str(exc)
+    status = getattr(exc, "status_code", None)
+    name = type(exc).__name__
+    return f"{name} (HTTP {status})" if isinstance(status, int) else name
+
+
 def _read(
     reader: Callable[[str], Mapping[str, Any]],
     prompt: str,
     minimum: int = 1,
 ) -> dict[str, Any]:
     require_prompt_size(prompt)
+    cause = ""
     for _ in range(2):
         try:
             candidate = reader(prompt)
@@ -52,9 +66,14 @@ def _read(
                 and all(isinstance(row, dict) for row in rows)
             ):
                 return dict(candidate)
+            cause = f"fewer than {minimum} readable movement(s) in the answer"
         except Exception as exc:  # noqa: BLE001 — a second attempt, then refusal
             logger.warning("argument map reading attempt failed: %s", exc)
-    raise ValueError("reference reader returned no usable movements after two attempts")
+            cause = _cause(exc)
+    raise ValueError(
+        "reference reader returned no usable movements after two attempts "
+        f"(last cause: {cause})"
+    )
 
 
 def _locate_window(document: str, quote: str, lo: int, hi: int) -> int | None:
@@ -115,7 +134,8 @@ def read_reference(
         require_prompt_size(prompt)
         try:
             sub = _read(window_reader or reader, prompt, minimum=2)["mouvements"]
-        except ValueError:
+        except ValueError as exc:
+            logger.warning("argument map window not re-read: %s", exc)
             continue
         for row in sub:
             row["start"] = _locate_window(document, str(row.get("debut") or ""), a, b)
