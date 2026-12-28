@@ -189,3 +189,8 @@ def test_qbf_expansion_bound_reports_failure_not_invalidity():
     )
     assert value is False
     assert "FUNC_ERROR" in message and "10-variable bound" in message
+    analysis = QBFHandler(ready_initializer()).analyze_qbf(
+        [{"type": "forall", "vars": variables}], "x0"
+    )
+    assert analysis["valid"] is None
+    assert analysis["status"] == "error"

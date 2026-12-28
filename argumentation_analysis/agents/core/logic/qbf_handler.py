@@ -167,7 +167,8 @@ class QBFHandler:
         return {
             "formula": formula_str,
             "quantifiers": quantifiers,
-            "valid": is_valid,
+            "valid": None if message.startswith("FUNC_ERROR:") else is_valid,
+            "status": "error" if message.startswith("FUNC_ERROR:") else "evaluated",
             "message": message,
             "statistics": {
                 "quantifier_count": len(quantifiers),
