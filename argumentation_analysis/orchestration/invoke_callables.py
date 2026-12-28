@@ -7667,19 +7667,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         if (node_id := _node_id_for(node_by_label, a)) is not None
     ]
     dropped -= len(assumptions)
-    translated_rules: List[Dict[str, Any]] = []
-    for rule in rules:
-        head = _node_id_for(node_by_label, rule.get("head"))
-        dropped += head is None
-        body = [
-            node_id
-            for b in (rule.get("body") or [])
-            if (node_id := _node_id_for(node_by_label, b)) is not None
-        ]
-        dropped += len(rule.get("body") or []) - len(body)
-        if head is not None and body:
-            translated_rules.append({"head": head, "body": body})
-    rules = translated_rules
+    untranslated_rules = rules
     contraries_raw = context.get("contraries")
     semantics = context.get("semantics", "preferred")
     # TR-1 #1419 / FP-17 #1236: when no genuine contraries were supplied, derive
@@ -7718,6 +7706,31 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         asm_id: _pl_atom(sentence, prefix="contrary")
         for asm_id, sentence in contraries_sentences.items()
     }
+    contrary_by_sentence = {
+        sentence: contraries[asm_id]
+        for asm_id, sentence in contraries_sentences.items()
+    }
+    translated_rules: List[Dict[str, Any]] = []
+    for rule in untranslated_rules:
+        raw_head = rule.get("head")
+        head = contrary_by_sentence.get(raw_head) if isinstance(raw_head, str) else None
+        if head is None:
+            head = _node_id_for(node_by_label, raw_head)
+        dropped += head is None
+        raw_body = rule.get("body")
+        if not isinstance(raw_body, list):
+            dropped += 1
+            continue
+        body = [
+            node_id
+            for b in raw_body
+            if (node_id := _node_id_for(node_by_label, b)) is not None
+        ]
+        dropped += len(raw_body) - len(body)
+        # Never turn an unresolved premise into a fact or a weaker rule.
+        if head is not None and len(body) == len(raw_body):
+            translated_rules.append({"head": head, "body": body})
+    rules = translated_rules
     # #3014 follow-up: every name that resolved to nothing — assumptions,
     # rule heads and bodies, contrary keys — is counted, never dropped
     # silently before the #1698 retention accounting.

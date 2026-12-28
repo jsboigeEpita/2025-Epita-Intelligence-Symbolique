@@ -75,6 +75,31 @@ def test_dung_attack_changes_extensions(semantics):
     assert ["a", "b"] not in with_attack
 
 
+async def test_aba_invocation_derives_contrary_and_keeps_facts(monkeypatch):
+    from argumentation_analysis.orchestration import invoke_callables as ic
+
+    monkeypatch.setattr(
+        ic,
+        "_af_family_frame",
+        lambda text, context: (["a", "b"], ["a", "b"], {"a": "a", "b": "b"}, {}),
+    )
+    context = {
+        "assumptions": ["a", "b"],
+        "contraries": {"a": "opposite of a"},
+        "rules": [{"head": "opposite of a", "body": []}],
+    }
+    result = await ic._invoke_aba("synthetic", context)
+    assert result["derived_contraries"] == {"a": "opposite of a"}
+    assert ["a", "b"] not in result["extensions"]
+    assert ["b"] in result["extensions"]
+
+    context["rules"] = [{"head": "opposite of a", "body": ["missing"]}]
+    result = await ic._invoke_aba("synthetic", context)
+    assert result["derived_contraries"] == {}
+    assert ["a", "b"] in result["extensions"]
+    assert result["dropped_unresolved"] == 1
+
+
 @pytest.mark.parametrize(
     "semantics", ["preferred", "stable", "complete", "well_founded", "ideal", "flat"]
 )
