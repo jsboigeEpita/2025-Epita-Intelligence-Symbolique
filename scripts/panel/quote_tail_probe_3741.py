@@ -759,10 +759,18 @@ except Exception:
 """
 
 
+def _require_paid_safeguards() -> None:
+    """Keep the live path closed while accounting and pairing are incomplete."""
+    raise SelectionError(
+        "paid execution disabled: accounting and pairing safeguards are incomplete"
+    )
+
+
 def isolated_paid_arm(
     tree: Path, payload: Dict[str, Any], timeout: int
 ) -> Dict[str, Any]:
     """Run a planned arm in a trusted tree; never expose child diagnostics."""
+    _require_paid_safeguards()
     root = tree.resolve()
     if not (root / "argumentation_analysis" / "__init__.py").is_file():
         raise SelectionError("revision tree has no package")
@@ -919,6 +927,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-usd")
     parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args(argv)
+    if args.mode == "paid":
+        print(
+            "paid execution disabled: accounting and pairing safeguards are incomplete",
+            file=sys.stderr,
+        )
+        return 2
     try:
         panel, _ = _common.resolve_panel(args.states_dir, args.panel_file)
         if not panel or len(panel) > 26 or len(set(panel)) != len(panel):

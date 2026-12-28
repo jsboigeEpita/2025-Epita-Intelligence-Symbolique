@@ -548,6 +548,35 @@ def test_plan_cli_reports_only_aggregate_and_hides_failure(monkeypatch, capsys):
     assert "private" not in output.out + output.err
 
 
+def test_paid_entry_points_fail_closed_before_reading_or_launching(monkeypatch, capsys):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("paid entry point attempted work")
+
+    monkeypatch.setattr(_common, "resolve_panel", forbidden)
+    monkeypatch.setattr(probe.subprocess, "run", forbidden)
+    args = [
+        "paid",
+        "--states-dir",
+        ".",
+        "--panel-file",
+        "panel",
+        "--tree-a",
+        ".",
+        "--tree-b",
+        ".",
+        "--max-calls-per-walk",
+        "4",
+        "--max-calls",
+        "24",
+    ]
+    assert main(args) == 2
+    assert "disabled" in capsys.readouterr().err
+    with pytest.raises(SelectionError, match="disabled"):
+        probe.isolated_paid_arm(probe.Path("."), {}, 1)
+
+
 def test_plan_from_states_connects_hydration_to_isolated_arms(monkeypatch):
     from scripts.panel import quote_tail_probe_3741 as probe
 
