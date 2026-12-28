@@ -1074,6 +1074,11 @@ def paid_from_states(
     arm_b = isolated_paid_arm(tree_b, {**common, "expected": second}, timeout)
     _validate_paid_rows(arm_b, second, draws, max_calls_per_walk)
     PersistentSpendLedger.record_arm(ledger_path, run_id, 1, arm_b["attempts"])
+    if all(
+        left["request_hashes"] == right["request_hashes"]
+        for left, right in zip(arm_a["rows"], arm_b["rows"])
+    ):
+        raise SelectionError("paid arms emitted identical SDK request sequences")
     return {
         "plan": plan,
         "arms": [arm_a, arm_b],

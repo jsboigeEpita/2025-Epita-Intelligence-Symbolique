@@ -210,7 +210,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
                     "key": "doc_A/unit1",
                     "draw": 0,
                     "attempts": 1,
-                    "request_hashes": ["a" * 64],
+                    "request_hashes": [("a" if len(calls) == 1 else "b") * 64],
                     "findings": [],
                     "error": False,
                     "timeout_fallback": False,
@@ -948,23 +948,22 @@ def test_isolated_paid_arm_with_scripted_sdk_and_network_denied(monkeypatch, tmp
     monkeypatch.setattr(probe, "isolated_scripted_arm", planned_arm)
     ledger = tmp_path / "ledger.sqlite"
     probe.PersistentSpendLedger.create(ledger, "1000")
-    pair = paid_from_states(
-        payload["states"],
-        {},
-        _common.REPO_ROOT,
-        _common.REPO_ROOT,
-        1,
-        30,
-        60 * len(planned),
-        payload["pricing"],
-        120,
-        ledger,
-        "a" * 32,
-        payload["base_url"],
-        100000,
-    )
-    assert len(pair["arms"]) == 2
-    assert all(arm["attempts"] > 0 for arm in pair["arms"])
+    with pytest.raises(SelectionError, match="identical SDK request"):
+        paid_from_states(
+            payload["states"],
+            {},
+            _common.REPO_ROOT,
+            _common.REPO_ROOT,
+            1,
+            30,
+            60 * len(planned),
+            payload["pricing"],
+            120,
+            ledger,
+            "a" * 32,
+            payload["base_url"],
+            100000,
+        )
     with probe.sqlite3.connect(ledger) as db:
         assert db.execute("SELECT arm FROM observations ORDER BY arm").fetchall() == [
             (0,),
