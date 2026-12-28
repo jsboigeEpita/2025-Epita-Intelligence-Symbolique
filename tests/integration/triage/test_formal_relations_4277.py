@@ -133,28 +133,35 @@ def test_conditional_builder_preserves_premise_and_conclusion():
 
 
 @pytest.mark.parametrize("reasoner", CLHandler.supported_reasoners())
-def test_conditional_query_uses_the_premise(reasoner, monkeypatch):
+def test_conditional_query_uses_the_premise(reasoner):
     handler = CLHandler(ready_initializer())
-    if reasoner == "z_reasoner":
-        monkeypatch.setattr(handler, "_get_reasoner", handler._try_load_z_reasoner)
     kb = handler.create_knowledge_base([("flies", "bird"), ("!flies", "fish")])
-    positive, positive_message = handler.query(kb, "flies", "bird")
-    negative, negative_message = handler.query(kb, "flies", "fish")
+    positive, positive_message = handler.query(kb, "flies", "bird", reasoner)
+    negative, negative_message = handler.query(kb, "flies", "fish", reasoner)
     assert "FUNC_ERROR" not in positive_message
     assert "FUNC_ERROR" not in negative_message
     assert positive is True
     assert negative is False
     source = "(flies | bird)\n(!flies | fish)"
     parsed_positive, positive_message = handler.parse_and_query(
-        source, "(flies | bird)"
+        source, "(flies | bird)", reasoner
     )
     parsed_negative, negative_message = handler.parse_and_query(
-        source, "(flies | fish)"
+        source, "(flies | fish)", reasoner
     )
     assert "FUNC_ERROR" not in positive_message
     assert "FUNC_ERROR" not in negative_message
     assert parsed_positive is True
     assert parsed_negative is False
+
+
+def test_conditional_rejects_unknown_reasoner():
+    handler = CLHandler(ready_initializer())
+    kb = handler.create_knowledge_base([("flies", "bird")])
+    with pytest.raises(ValueError, match="Unsupported CL reasoner"):
+        handler.query(kb, "flies", "bird", "unknown")
+    with pytest.raises(ValueError, match="Unsupported CL reasoner"):
+        handler.parse_and_query("(flies | bird)", "(flies | bird)", "unknown")
 
 
 @pytest.mark.parametrize("method", sorted(BeliefRevisionHandler.REVISION_METHODS))

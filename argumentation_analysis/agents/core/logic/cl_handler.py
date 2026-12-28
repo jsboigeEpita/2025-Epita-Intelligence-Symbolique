@@ -169,8 +169,19 @@ class CLHandler:
 
     # ── Reasoning ────────────────────────────────────────────────────
 
+    def _select_reasoner(self, name: str) -> Any:
+        if name == "simple":
+            return self._get_reasoner()
+        if name == "z_reasoner":
+            return self._try_load_z_reasoner()
+        raise ValueError(f"Unsupported CL reasoner: {name}")
+
     def query(
-        self, kb: Any, conclusion_str: str, premise_str: Optional[str] = None
+        self,
+        kb: Any,
+        conclusion_str: str,
+        premise_str: Optional[str] = None,
+        reasoner: str = "simple",
     ) -> Tuple[bool, str]:
         """Query a conditional from the knowledge base.
 
@@ -178,19 +189,20 @@ class CLHandler:
             kb: ClBeliefSet
             conclusion_str: The conclusion to check
             premise_str: The premise (None for unconditional)
+            reasoner: Either "simple" or "z_reasoner".
 
         Returns:
             (entailed, message)
         """
-        reasoner = self._get_reasoner()
+        selected = self._select_reasoner(reasoner)
         try:
             conclusion = self._parse_simple_formula(conclusion_str)
             if premise_str:
                 premise = self._parse_simple_formula(premise_str)
                 conditional = self._Conditional(premise, conclusion)
-                result = reasoner.getModel(kb).satisfies(conditional)
+                result = selected.getModel(kb).satisfies(conditional)
             else:
-                result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
+                result = selected.query(kb, jpype.JObject(conclusion, self._PlFormula))
             entailed = bool(result)
             query_repr = (
                 f"({conclusion_str} | {premise_str})" if premise_str else conclusion_str
@@ -205,7 +217,9 @@ class CLHandler:
             logger.error(f"Unexpected CL error: {e}")
             return False, f"FUNC_ERROR: {e}"
 
-    def parse_and_query(self, kb_string: str, query_string: str) -> Tuple[bool, str]:
+    def parse_and_query(
+        self, kb_string: str, query_string: str, reasoner: str = "simple"
+    ) -> Tuple[bool, str]:
         """Parse a CL knowledge base and query from strings.
 
         The Tweety ClParser requires every formula to be a conditional
@@ -213,6 +227,7 @@ class CLHandler:
         ``(flies | TRUE)``. Evaluate the full parsed conditional against the
         reasoner's ranking model, including its premise.
         """
+        selected = self._select_reasoner(reasoner)
         try:
             parser = self._ClParser()
             StringReader = jpype.JClass("java.io.StringReader")
@@ -225,8 +240,7 @@ class CLHandler:
                 else f"({query_string.strip()} | TRUE)"
             )
             parsed = parser.parseFormula(jpype.JString(normalized_query))
-            reasoner = self._get_reasoner()
-            result = reasoner.getModel(kb).satisfies(parsed)
+            result = selected.getModel(kb).satisfies(parsed)
 
             if bool(result):
                 return True, f"CL query '{query_string}' is ACCEPTED."
