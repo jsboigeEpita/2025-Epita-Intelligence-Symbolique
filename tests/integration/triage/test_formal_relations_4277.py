@@ -4,8 +4,10 @@ import jpype
 import pytest
 
 from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
+from argumentation_analysis.agents.core.logic.af_handler import AFHandler
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
+from argumentation_analysis.agents.core.logic.setaf_handler import SetAFHandler
 from argumentation_analysis.agents.core.logic.tweety_initializer import (
     ready_initializer,
 )
@@ -17,6 +19,42 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.parametrize("semantics", SetAFHandler.supported_semantics())
+def test_setaf_collective_attack_changes_extensions(semantics):
+    handler = SetAFHandler(ready_initializer())
+    args = ["a", "b", "c"]
+    without = handler.analyze_setaf(args, [], semantics)["extensions"]
+    with_attack = handler.analyze_setaf(
+        args, [{"attackers": ["a", "b"], "target": "c"}], semantics
+    )["extensions"]
+    assert ["a", "b", "c"] in without
+    assert ["a", "b", "c"] not in with_attack
+    assert ["a", "b"] in with_attack
+
+
+def test_setaf_eager_respects_disabled_collective_attacker():
+    handler = SetAFHandler(ready_initializer())
+    result = handler.analyze_setaf(
+        ["a", "b", "c", "d"],
+        [{"attackers": ["a", "b"], "target": "c"}, {"attackers": ["d"], "target": "a"}],
+        "eager",
+    )
+    assert result["extensions"] == [["b", "c", "d"]]
+
+
+@pytest.mark.parametrize("semantics", AFHandler.supported_semantics())
+def test_dung_attack_changes_extensions(semantics):
+    handler = AFHandler(ready_initializer())
+    without = handler.analyze_dung_framework(["a", "b"], [], semantics)["extensions"][
+        semantics
+    ]
+    with_attack = handler.analyze_dung_framework(["a", "b"], [["a", "b"]], semantics)[
+        "extensions"
+    ][semantics]
+    assert ["a", "b"] in without
+    assert ["a", "b"] not in with_attack
 
 
 @pytest.mark.parametrize(
