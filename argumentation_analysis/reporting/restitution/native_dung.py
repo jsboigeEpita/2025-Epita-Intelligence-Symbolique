@@ -627,52 +627,44 @@ def arbitration_note(state: Any) -> str:
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
-    selected_units = set(ordered_units[:_ARBITRATION_UNIT_CAP])
     lines: List[str] = []
-    for key in ordered_pairs:
-        if key[0] not in selected_units:
-            continue
-        unit = key[0]
-        slot = contests[key]
-        arguments = getattr(state, "identified_arguments", {}) or {}
+    arguments = getattr(state, "identified_arguments", {}) or {}
+    for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
         argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
-        text = (
-            str(argument.get("text") or "").strip()
+        raw_text = (
+            str(argument.get("text") or "")
             if isinstance(argument, dict)
-            else argument.strip() if isinstance(argument, str) else ""
+            else argument if isinstance(argument, str) else ""
         )
+        text = " ".join(raw_text.split())
         where = (
             f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
             if text
             else (f"unité {unit}" if unit else "une même unité")
         )
-        fams = _fr_list(slot["families"])
-        if slot["aside"]:
-            aside = _fr_list(slot["aside"])
-            if slot["kept"]:
-                benefit = f"et maintient {_fr_list(slot['kept'])}"
+        details: List[str] = []
+        for key in ordered_pairs:
+            if key[0] != unit:
+                continue
+            slot = contests[key]
+            fams = _fr_list(slot["families"])
+            if slot["aside"]:
+                aside = _fr_list(slot["aside"])
+                if slot["kept"]:
+                    benefit = f"et maintient {_fr_list(slot['kept'])}"
+                else:
+                    # Another candidate of this unit may nevertheless survive.
+                    benefit = "sans maintenir l'autre lecture de ce concours"
+                outcome = f"écarte {aside} {benefit}"
             else:
-                # Only this pair is described: another candidate on the same
-                # unit may survive, or may have defeated either candidate.
-                benefit = "sans maintenir l'autre lecture de ce concours"
-            lines.append(
-                f"  • {where} : {fams} se contestent sur la même unité ; "
-                f"l'arbitrage (extension fondée) écarte {aside} {benefit} — "
-                f"la détection écartée RESTE dans le rapport, marquée "
-                f"contestée."
-            )
-        else:
-            n_fams = len(slot["families"])
-            fam_noun = "les deux familles" if n_fams == 2 else "toutes les familles"
-            lines.append(
-                f"  • {where} : {fams} se contestent sur la même unité ; "
-                f"l'arbitrage laisse ce concours INDÉCIDÉ — les détections "
-                f"de {fam_noun} restent dans le rapport."
-            )
+                outcome = "concours INDÉCIDÉ"
+            details.append(f"{fams} se contestent sur la même unité : {outcome}")
+        lines.append(f"  • {where} : {' ; '.join(details)}.")
     overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:
-        overflow_parts.append(f"{overflow} unités au-delà de la limite")
+        noun = "unité" if overflow == 1 else "unités"
+        overflow_parts.append(f"{overflow} {noun} au-delà de la limite")
     if omitted:
         overflow_parts.append(f"{omitted} concours sans noms résolus")
     overflow_line = (
@@ -690,7 +682,7 @@ def arbitration_note(state: Any) -> str:
     )
     header = (
         "ARBITRAGE DUNG ENTRE FAMILLES RIVALES (éclairage, JAMAIS un filtre — "
-        "chaque détection reste dans le rapport) :\n"
+        "chaque détection, même écartée, RESTE dans le rapport) :\n"
     )
     if not contests:
         return header + body

@@ -147,7 +147,30 @@ def test_limit_counts_units_not_pairs():
     note = arbitration_note(state)
     assert "Passage inventé numéro 8." in note
     assert "Passage inventé numéro 9." not in note
-    assert "1 unités au-delà de la limite" in note
+    assert "1 unité au-delà de la limite" in note
+
+
+def test_three_contests_quote_one_passage_once():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    extension["candidates_provenance"].append(
+        {"id": "c", "target_argument": "arg_1", "fallacy_type": "autre faute"}
+    )
+    extension["surviving_ids"].append("c")
+    framework["attacks"].extend([["a", "c"], ["b", "c"]])
+    note = arbitration_note(state)
+    assert note.count("passage « Une phrase inventée. »") == 1
+    assert note.count("se contestent sur la même unité") == 3
+
+
+def test_passage_whitespace_cannot_break_an_entry():
+    state = _state()
+    state.identified_arguments["arg_1"] = "Une phrase\n\t inventée."
+    note = arbitration_note(state)
+    entries = [line for line in note.splitlines() if "passage «" in line]
+    assert len(entries) == 1
+    assert "passage « Une phrase inventée. »" in entries[0]
 
 
 def test_same_fault_is_not_a_reader_contest():
