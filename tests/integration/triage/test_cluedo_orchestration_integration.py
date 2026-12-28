@@ -21,6 +21,11 @@ import pytest
 import logging
 from pathlib import Path
 from typing import Dict, List, Any, Optional
+from unittest.mock import MagicMock
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which no
+# longer reports a started JVM; the agents guarded below need a real JVM.
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # Configuration paths
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
@@ -136,6 +141,10 @@ class TestCluedoOrchestrationRealIntegration:
         logger.info("✅ VRAI agent Sherlock créé avec succès")
 
     @pytest.mark.skipif(
+        _jpype_is_mocked,
+        reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+    )
+    @pytest.mark.skipif(
         not REAL_COMPONENTS_AVAILABLE, reason="Vraies classes système non disponibles"
     )
     @pytest.mark.skipif(
@@ -228,6 +237,10 @@ class TestCluedoOrchestrationRealIntegration:
             pytest.skip(f"Real orchestration not responding: {e}")
 
     @pytest.mark.skipif(
+        _jpype_is_mocked,
+        reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+    )
+    @pytest.mark.skipif(
         not REAL_COMPONENTS_AVAILABLE, reason="Vraies classes système non disponibles"
     )
     def test_real_agent_methods_availability(self, real_kernel):
@@ -290,6 +303,10 @@ class TestCluedoOrchestrationRealIntegration:
     )
     @pytest.mark.skipif(
         not os.getenv("OPENAI_API_KEY"), reason="OPENAI_API_KEY required"
+    )
+    @pytest.mark.skipif(
+        _jpype_is_mocked,
+        reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
     )
     # #3039: analyze_text was removed with the watson arm (#2122 A4) — the old
     # body swallowed the AttributeError and stayed green. Repaired onto

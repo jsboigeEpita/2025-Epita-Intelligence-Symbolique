@@ -45,6 +45,8 @@ from argumentation_analysis.orchestration.invoke_callables import (
     _GOVERNANCE_DELIBERATION_WINDOW,
 )
 
+import pytest
+
 INVOKE = "argumentation_analysis.orchestration.invoke_callables"
 
 # A synthetic document longer than every window here (≈9.5 k chars): a
@@ -211,6 +213,7 @@ class TestExtractionWindowDisclosed:
         assert str(len(exact)) in summary, summary
 
 
+@pytest.mark.jpype
 class TestPropositionalLogicWindowsDisclosed:
     """Rows ``selected_text[LOGIC_READING_WINDOW]#1`` (:8848) and
     ``selected_text[LOGIC_ARGUMENT_WINDOW]#1`` (:8931)."""

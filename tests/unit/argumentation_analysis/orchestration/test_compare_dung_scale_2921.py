@@ -108,6 +108,7 @@ class _SentinelReasoner:
         )
 
 
+@pytest.mark.jpype
 class TestStudentBackendPaysOnlyWhatItConsumes:
     def test_no_unconsumed_reasoner_is_touched(self):
         """Sentinel witness (#2921): admissible/ideal/semi_stable stay untouched.

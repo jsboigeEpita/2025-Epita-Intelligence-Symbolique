@@ -25,6 +25,8 @@ from unittest.mock import patch, MagicMock, AsyncMock
 
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 
+import pytest
+
 # The window (extraction) and the population (state) are DELIBERATELY
 # disjoint: a witness whose two sources coincide cannot see the swap.
 _WINDOW = [f"window claim number {i} about policy" for i in range(6)]
@@ -166,6 +168,7 @@ class TestTheWindowCanOnlyBeEmptyThroughScores:
         assert self._extract({}, "short") == ["argument_placeholder"]
 
 
+@pytest.mark.jpype
 class TestPLDegradedArmsReadTheSelection:
     """Stateful PL run, fake model, Pass 2 returns no formula: the coverage
     record of `propositional_logic` must describe the texts actually
@@ -377,6 +380,7 @@ class TestFallbackSuccessReRecordsAttempted:
             )
         return result, captured
 
+    @pytest.mark.jpype
     def test_pl_record_names_the_attempted_head_when_fallback_produces(self):
         state = _populated_state()
         expected_texts = _expected_selection_texts(state, 10)

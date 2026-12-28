@@ -158,6 +158,7 @@ def _all_hold(prompts: List[str], marks: List[str]) -> List[str]:
     return [m for m in marks if m not in joined]
 
 
+@pytest.mark.jpype
 class TestPropositionalLogicReadsTheWholeDocument:
     async def test_the_atom_inventory_sees_all_three_thirds(
         self, monkeypatch: pytest.MonkeyPatch
@@ -263,6 +264,7 @@ class TestPerWindowYield:
                 out.append(_yield_of(window))
         return out
 
+    @pytest.mark.jpype
     async def test_pl_metrics_carry_the_yield_of_each_call(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -281,6 +283,7 @@ class TestPerWindowYield:
         )
         assert len(metrics.get("reading_yields") or []) == metrics.get("reading_calls")
 
+    @pytest.mark.jpype
     async def test_a_window_that_never_answers_yields_none(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -318,6 +321,7 @@ class TestPerWindowYield:
             f"per-window counts (#3537 R1199)"
         )
 
+    @pytest.mark.jpype
     async def test_a_short_document_yields_a_one_slot_list(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -374,6 +378,7 @@ class TestPerWindowNewYield:
             seen |= names
         return out
 
+    @pytest.mark.jpype
     async def test_pl_metrics_count_only_what_no_earlier_window_returned(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -417,6 +422,7 @@ class TestPerWindowNewYield:
             f"rule (#3537 item 27b)"
         )
 
+    @pytest.mark.jpype
     async def test_a_failed_window_stays_none_and_later_windows_dedup_against_the_answered(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -439,6 +445,7 @@ class TestPerWindowNewYield:
             f"contributes nothing to the dedup (#3537 item 27b)"
         )
 
+    @pytest.mark.jpype
     async def test_a_short_document_yields_a_one_slot_new_list(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -455,6 +462,7 @@ class TestPerWindowNewYield:
         assert metrics.get("new_reading_yields") == [1]
 
 
+@pytest.mark.jpype
 class TestShortDocumentUnchanged:
     """Ask 3: at or under one call's capacity, today's prompt and entry."""
 
@@ -482,6 +490,7 @@ class TestShortDocumentUnchanged:
         ), "a one-call read must keep today's entry shape (#2850 lot 10)"
 
 
+@pytest.mark.jpype
 class TestMutationControl:
     async def test_tiling_disabled_goes_red(
         self, monkeypatch: pytest.MonkeyPatch

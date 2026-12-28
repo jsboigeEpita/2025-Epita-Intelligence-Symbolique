@@ -111,6 +111,7 @@ class _PLAgent:
         return PropositionalBeliefSet("pluie => mouille", propositions=ATOMS), "ok"
 
 
+@pytest.mark.jpype
 async def test_propositions_survive_the_web_service_store(monkeypatch):
     monkeypatch.setattr(
         ls.LogicAgentFactory, "create_agent", lambda logic_type, kernel: _PLAgent()

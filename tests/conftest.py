@@ -817,6 +817,17 @@ def tweety_bridge_fixture(jvm_session):
 
     logger.info("Création de l'instance TweetyBridge pour la fixture...")
 
+    if jvm_session is None:
+        # #4249: jvm_session yields None when the session runs without a JVM
+        # (--disable-jvm-session, an e2e session, a no_jvm_session test). The
+        # stand-in now answers isJVMStarted() -> False, so the assert below can
+        # no longer pass on a mock: this fixture needs a real JVM, and a session
+        # without one skips instead of building a bridge on mock classes.
+        pytest.skip(
+            "tweety_bridge_fixture needs a real JVM: this session has none "
+            "(--disable-jvm-session or an e2e session)"
+        )
+
     # Vérification explicite que la JVM est bien démarrée par la session
     assert (
         jpype.isJVMStarted()
