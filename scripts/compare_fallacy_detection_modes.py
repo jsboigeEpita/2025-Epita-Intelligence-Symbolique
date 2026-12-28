@@ -139,15 +139,21 @@ def _assess_citation(fallacy: Dict, original_text: str) -> str:
 
 
 async def run_mode_a_raw(text: str) -> Dict[str, Any]:
-    """Mode A: 0-shot raw LLM — 'find fallacies in this text'."""
     from argumentation_analysis.core.utils.network_utils import build_async_openai_client
+
+    # #4247 — the accounting point: this comparison spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion,
+    )
 
     # The ONE route resolver (#2352): honors the OpenRouter toggle and the
     # #1930 substitutions — the inline reads it replaces saw neither.
     api_key, base_url, model = resolve_chat_endpoint()
     client = build_async_openai_client(api_key=api_key, base_url=base_url)
     start = time.time()
-    resp = await client.chat.completions.create(
+    resp = await cached_raw_chat_completion(
+        client,
         model=model,
         messages=[
             {"role": "system", "content": "You are an expert in logical fallacies. Identify all fallacies in the text. Respond with a JSON array of objects: {\"fallacy_type\": \"...\", \"explanation\": \"...\", \"citation\": \"exact quote from text\"}"},
@@ -161,8 +167,13 @@ async def run_mode_a_raw(text: str) -> Dict[str, Any]:
 
 
 async def run_mode_b_taxonomy_fc(text: str, taxonomy_data: list) -> Dict[str, Any]:
-    """Mode B: 0-shot LLM + taxonomy as free function-calling tool."""
     from argumentation_analysis.core.utils.network_utils import build_async_openai_client
+
+    # #4247 — the accounting point: this comparison spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion,
+    )
 
     # The ONE route resolver (#2352): honors the OpenRouter toggle and the
     # #1930 substitutions — the inline reads it replaces saw neither.
@@ -182,7 +193,8 @@ async def run_mode_b_taxonomy_fc(text: str, taxonomy_data: list) -> Dict[str, An
     taxonomy_text = "\n".join(taxonomy_summary[:100])
 
     start = time.time()
-    resp = await client.chat.completions.create(
+    resp = await cached_raw_chat_completion(
+        client,
         model=model,
         messages=[
             {"role": "system", "content": (

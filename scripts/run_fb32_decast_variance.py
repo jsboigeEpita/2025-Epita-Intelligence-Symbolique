@@ -403,7 +403,15 @@ def _parse_json_loose(text):
 def baseline_eval(client, model, arg_text):
     prompt = BASELINE_EVAL_PROMPT.replace("{arg_text}", arg_text[:4000])
     try:
-        resp = client.chat.completions.create(model=model, messages=[{"role": "user", "content": prompt}])
+        # #4247 — the accounting point: this call spends the cluster's
+        # key, and a raw call spends it with no counter and no cost.
+        from argumentation_analysis.services.llm_cache import (
+            cached_raw_chat_completion_sync,
+        )
+
+        resp = cached_raw_chat_completion_sync(
+            client, model=model, messages=[{"role": "user", "content": prompt}]
+        )
         raw = resp.choices[0].message.content or ""
     except Exception as exc:
         return {"scores": {}, "error": str(exc)}

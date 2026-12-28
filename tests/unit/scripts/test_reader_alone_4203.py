@@ -12,6 +12,12 @@ from scripts.panel.reader_alone import (
     read_report,
 )
 
+# #4247 — `live_call` asks its client through the accounting point, a module
+# of the package. It is loaded HERE: a test that stands a fake SDK into
+# ``sys.modules`` and let this import happen under the stand-in would read a
+# package that does not exist.
+import argumentation_analysis.services.llm_cache  # noqa: E402,F401
+
 # Independent oracle: verbatim copies of the measured c28a/c29a prompts,
 # transcribed here from the coordinator's review, NOT imported from the
 # module. Editing a prompt constant without updating this oracle fails.
@@ -508,6 +514,8 @@ def test_live_call_extracts_outer_json_without_network(monkeypatch):
         sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda **kwargs: client)
     )
     monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    # #4247 — the routed call reads the cache mode; a live reading needs off.
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
     routes = {"test": ("https://example.invalid", "SYNTHETIC_KEY")}
     assert live_call("test", "prompt", routes=routes) == {"claims": [{"claim": "x"}]}
     content[0] = "not json"
@@ -800,6 +808,8 @@ def test_live_call_parameters_remote_and_local(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=factory))
     monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    # #4247 — the routed call reads the cache mode; a live reading needs off.
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
     live_call(
         "remote",
         "p",
