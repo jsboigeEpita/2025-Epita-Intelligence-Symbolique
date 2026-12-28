@@ -89,6 +89,12 @@ EXTERNAL_TOOL_VERSIONS: dict[str, str] = {}
 # wired instead of silently registering the wrong one.
 EXTERNAL_TOOL_REJECTIONS: dict[str, str] = {}
 
+#: Marker stamped on the stand-in ``jpype`` that ``tests/conftest.py`` installs
+#: under ``--disable-jvm-session`` (#4249). A stand-in is not a JVM: it answers
+#: ``isJVMStarted()`` False, and ``initialize_jvm`` must neither provision a
+#: classpath for it nor report a start it never observed.
+_JPYPE_STAND_IN_VERSION = "1.6.0-mock"
+
 # --- Gestion d'état de la JVM ---
 _JVM_INITIALIZED_THIS_SESSION = False
 _JVM_WAS_SHUTDOWN = False
@@ -1194,6 +1200,18 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
         )
         return False
 
+    if getattr(jpype, "__version__", None) == _JPYPE_STAND_IN_VERSION:
+        # #4249: the test session replaced jpype by a stand-in ON PURPOSE
+        # (tests/conftest.py, --disable-jvm-session). There is no JVM to
+        # start: provisioning a classpath here would fetch Tweety JARs and a
+        # JDK for one that can never exist.
+        logger.info(
+            "jpype is the test stand-in (%s, --disable-jvm-session): no JVM is "
+            "started in this process.",
+            _JPYPE_STAND_IN_VERSION,
+        )
+        return False
+
     with _jvm_lock:
         _SESSION_FIXTURE_OWNS_JVM = session_fixture_owns_jvm
         logger.info("=" * 50)
@@ -1334,6 +1352,14 @@ def initialize_jvm(force_restart=False, session_fixture_owns_jvm=False) -> bool:
             logger.info(
                 f"Appel à jpype.startJVM terminé (Thread ID: {current_thread_id})."
             )
+            if not jpype.isJVMStarted():
+                # #4249: a start that reports nothing started is a failure,
+                # never a success with a silent classpath behind it.
+                logger.critical(
+                    "jpype.startJVM returned but isJVMStarted() is still False "
+                    "— not reporting a started JVM."
+                )
+                return False
             _JVM_INITIALIZED_THIS_SESSION = True
             # A temporary caller may end before interpreter shutdown (for
             # example a synchronous web dependency). Detach the JVM creator
@@ -1379,7 +1405,9 @@ def shutdown_jvm(called_by_session_fixture=False):
 
 def is_jvm_started() -> bool:
     try:
-        return jpype.isJVMStarted()
+        # bool(): a stand-in's isJVMStarted() may return any object, and this
+        # is a boolean predicate (#4249).
+        return bool(jpype.isJVMStarted())
     except Exception:
         return False
 
