@@ -117,9 +117,11 @@ class CustomWorkflowRequest(BaseModel):
                 f"and writes no report. Ask for orchestration_mode "
                 f"{' or '.join(repr(mode) for mode in REPORT_MODES)}."
             )
-        if self.workflow == "conversational":
+        if self.workflow == "conversational" and self.orchestration_mode == "pipeline":
             # ``run_unified_analysis`` hands that workflow to the conversational
-            # engine without the option: the report would be dropped unread.
+            # engine without the option: the report would be dropped unread. Under
+            # ``orchestration_mode="conversational"`` the route calls that engine
+            # itself and hands it the option, whatever ``workflow`` says.
             raise ValueError(
                 "render_report is not honoured by workflow='conversational' under "
                 "orchestration_mode='pipeline': that workflow runs the "

@@ -249,6 +249,42 @@ class TestTheOptionIsRefusedByName:
         assert "render_report" in detail
         assert "conversational" in detail
 
+    @pytest.mark.parametrize(
+        ("mode", "asked_for_the_report"),
+        [("conversational", True), ("pipeline", False)],
+    )
+    def test_the_conversational_workflow_follows_the_mode(
+        self, mode, asked_for_the_report
+    ):
+        """One workflow, two modes. The conversational mode calls its engine
+        itself and hands it the option; the pipeline mode cannot, and refuses."""
+        engine = AsyncMock(
+            return_value={
+                "workflow_name": "conversational",
+                "restitution_report": SimpleNamespace(markdown="un acte."),
+            }
+        )
+        with patch(
+            "argumentation_analysis.orchestration.conversational_orchestrator."
+            "run_conversational_analysis",
+            new=engine,
+        ):
+            response = _post(
+                {
+                    "text": DOCUMENT,
+                    "workflow": "conversational",
+                    "orchestration_mode": mode,
+                    "render_report": True,
+                }
+            )
+        if asked_for_the_report:
+            assert response.status_code == 200
+            assert engine.call_args.kwargs["render_restitution"] is True
+            assert response.json()["report"]["status"] == "written"
+        else:
+            assert response.status_code == 422
+            engine.assert_not_awaited()
+
     def test_a_refused_request_costs_no_billed_unit(self, monkeypatch):
         """#2820 — the budget counts accepted requests: a refusal spends none."""
         from api import auth
