@@ -298,10 +298,10 @@ def isolated_plan(
     max_calls_per_walk: int,
     max_calls: int,
 ) -> Dict[str, int]:
-    """Compare scripted user prompts from two separately loaded package trees.
+    """Compare scripted service inputs from two separately loaded package trees.
 
     This is not a paid runner. The caller supplies both already-materialized
-    trees and the same hydrated population; full requests are not captured.
+    trees and the same hydrated population; HTTP requests are not captured.
     """
     _request_bound(len(population), draws, max_calls_per_walk, max_calls)
     first = isolated_scripted_arm(tree_a, population)
@@ -428,8 +428,8 @@ def plan_from_states(
 ) -> Dict[str, int]:
     """Select and hydrate recorded units, then compare their scripted asks.
 
-    This plan reads no model response. It captures only user-message text and
-    does not establish a spend limit or verify each revision's context wrappers.
+    This plan reads no model response or HTTP payload, and does not establish a
+    spend limit or verify each revision's context wrappers.
     """
     population = hydrate_population(states, watched)
     return isolated_plan(

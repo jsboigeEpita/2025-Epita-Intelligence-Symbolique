@@ -444,6 +444,8 @@ async def walk(
             **kw: Any,
         ) -> List[Any]:
             if captured_requests is not None:
+                if not isinstance(kernel, Kernel):
+                    raise ValueError("capture requires a real kernel")
                 captured_requests.append(
                     _capture_chat_request(
                         "get_chat_message_contents", chat_history, settings, kw, kernel
@@ -465,6 +467,8 @@ async def walk(
             **kw: Any,
         ) -> str:
             if captured_requests is not None:
+                if not isinstance(kernel, Kernel):
+                    raise ValueError("capture requires a real kernel")
                 captured_requests.append(
                     _capture_chat_request(
                         "get_chat_message_content", chat_history, settings, kw, kernel
