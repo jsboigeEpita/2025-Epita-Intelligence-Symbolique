@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class BipolarHandler:
     """Bipolar argumentation framework analysis using Tweety."""
 
-    def __init__(self, initializer_instance=None):
+    def __init__(self, initializer_instance: Any = None) -> None:
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError("BipolarHandler instantiated before JVM is ready.")
         # #1959 (1.31 migration, R896 rework): Tweety 1.31 reduced the bipolar
