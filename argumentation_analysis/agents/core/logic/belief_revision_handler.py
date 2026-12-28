@@ -21,7 +21,7 @@ class BeliefRevisionHandler:
 
     REVISION_METHODS = {"dalal", "levi"}
 
-    def __init__(self, initializer_instance=None):
+    def __init__(self, initializer_instance: Any = None) -> None:
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError(
                 "BeliefRevisionHandler instantiated before JVM is ready."
@@ -91,18 +91,13 @@ class BeliefRevisionHandler:
             parser = self.PlParser()
             new_formula = parser.parseFormula(new_belief)
 
-            # Both ``dalal`` and ``levi`` methods use the Levi pattern
-            # (contraction + expansion) — the only AGM revision operator
-            # family Tweety 1.28 exposes. ``dalal`` has no dedicated Tweety
-            # class (see __init__ note), so it maps to the same path. We do
-            # NOT fabricate a DalalRevision class. RandomKernelContractionOperator
-            # is no-arg (self-contained incision + kernel provider).
+            # Both advertised methods currently use the Levi pattern; see the
+            # class-loading note above. Cast PL formulas to disambiguate JPype
+            # overloads for compound formulas, which also implement Collection.
             contraction = self.KernelContraction()
             expansion = self.DefaultExpansion()
             operator = self.LeviRevision(contraction, expansion)
-
-            revised = operator.revise(bs, new_formula)
-
+            revised = operator.revise(bs, jpype.JObject(new_formula, self.PlFormula))
             revised_formulas = [str(f) for f in revised]
 
             return {

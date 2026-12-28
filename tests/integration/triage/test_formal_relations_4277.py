@@ -211,10 +211,24 @@ def test_revision_new_information_changes_beliefs(method):
     handler = BeliefRevisionHandler(ready_initializer())
     compatible = handler.revise(["a"], "b", method)
     conflicting = handler.revise(["a"], "!a", method)
-    assert "a" in compatible["revised"]
-    assert "b" in compatible["revised"]
-    assert "a" not in conflicting["revised"]
-    assert "!a" in conflicting["revised"]
+    parser = handler.PlParser()
+    reasoner = jpype.JClass("org.tweetyproject.logics.pl.reasoner.SimplePlReasoner")()
+    compatible_kb = handler._parse_belief_set(compatible["revised"])
+    conflicting_kb = handler._parse_belief_set(conflicting["revised"])
+    assert bool(reasoner.query(compatible_kb, parser.parseFormula("a"))) is True
+    assert bool(reasoner.query(compatible_kb, parser.parseFormula("b"))) is True
+    assert bool(reasoner.query(conflicting_kb, parser.parseFormula("a"))) is False
+    assert bool(reasoner.query(conflicting_kb, parser.parseFormula("!a"))) is True
+
+
+def test_levi_accepts_compound_new_information():
+    handler = BeliefRevisionHandler(ready_initializer())
+    result = handler.revise(["a", "b"], "!a || !b", "levi")
+    revised = handler._parse_belief_set(result["revised"])
+    parser = handler.PlParser()
+    formula = jpype.JObject(parser.parseFormula("!a || !b"), handler.PlFormula)
+    reasoner = jpype.JClass("org.tweetyproject.logics.pl.reasoner.SimplePlReasoner")()
+    assert bool(reasoner.query(revised, formula)) is True
 
 
 @pytest.mark.parametrize("semantics", list(ADFHandler.REASONERS))
