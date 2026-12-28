@@ -4,11 +4,3 @@
 # reddens on a stale entry. One path per line, sorted, '#' starts a comment.
 argumentation_analysis/data/argumentum_fallacies_taxonomy.csv
 argumentation_analysis/data/argumentum_virtues_taxonomy.csv
-docs/coursia_contrib/ai_shield.ipynb
-docs/coursia_contrib/belief_revision.ipynb
-docs/coursia_contrib/communication_channels.ipynb
-docs/coursia_contrib/dev_tools.ipynb
-docs/coursia_contrib/privacy_mining.ipynb
-docs/coursia_contrib/restitution_evidential_roles.ipynb
-docs/coursia_contrib/richness_journey_synthetic_example.ipynb
-examples/notebooks/spectacular_full_tour.ipynb
