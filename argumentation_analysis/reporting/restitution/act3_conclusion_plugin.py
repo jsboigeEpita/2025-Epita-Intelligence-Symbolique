@@ -3448,7 +3448,10 @@ def _vote_winner_examination(
       read it, correctly but unsoundly, as « no defect »;
     * **no coverage record** — the run predates #2966 or does not record.
       ``_fallacy_examined_ids`` returns ``None`` there, and the honest answer
-      names the missing record rather than claiming a verdict either way.
+      names the missing record rather than claiming a verdict either way;
+    * **examined, carries a character's sophism** (#4251) — the unit is not
+      the locutor's weakness, but it is not free of defects either: the label
+      names the sophism instead of claiming that none was localized.
 
     The label travels on the SAME line as the referent (#2965): the writer
     must not have to join a status to a unit across a long prompt.
@@ -3461,9 +3464,22 @@ def _vote_winner_examination(
     # for a unit that carries the words the detection quotes.
     attachments = fallacy_passage_attachments(state)
     found: Dict[str, int] = {}
+    # #4251 — the sophisms the text attributes to one of its characters are
+    # not the locutor's defects, but the unit that carries one is not free of
+    # defects either: « aucun défaut localisé » would be false there.
+    carried_by_character: Dict[str, int] = {}
     if isinstance(fallacies, dict):
         for fid, data in fallacies.items():
-            if not isinstance(data, dict) or not is_speaker_move(data):
+            if not isinstance(data, dict):
+                continue
+            if not is_speaker_move(data):
+                if move_author_of(data) == MOVE_AUTHOR_CHARACTER:
+                    target = str(data.get("target_argument_id") or "").strip()
+                    units = [target] if target else attachments.get(str(fid), ())
+                    for unit in units:
+                        carried_by_character[unit] = (
+                            carried_by_character.get(unit, 0) + 1
+                        )
                 continue
             target = str(data.get("target_argument_id") or "").strip()
             if target:
@@ -3492,6 +3508,18 @@ def _vote_winner_examination(
             n = found[unit_id]
             label = f"examinée, {n} défaut{'s' if n > 1 else ''} " "localisé" + (
                 "s" if n > 1 else ""
+            )
+        elif carried_by_character.get(unit_id):
+            # #4251 — the unit carries a sophism the text attributes to one of
+            # its characters: say that, never « aucun défaut localisé ».
+            n = carried_by_character[unit_id]
+            label = (
+                "examinée, porte un sophisme attribué à un personnage du texte"
+                if n == 1
+                else (
+                    f"examinée, porte {n} sophismes attribués à un personnage "
+                    "du texte"
+                )
             )
         else:
             label = "examinée, aucun défaut localisé"
@@ -4286,6 +4314,17 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "discours-ci, et ce n'est pas non plus une absence de sophisme "
             "dans le texte.\n\n"
         )
+        # #4251 — the record holds sophisms, and the weak-point block says
+        # « aucun point faible localisé »: the prompt then denies the very
+        # thing the block below names. The line is replaced by what is true
+        # — no weakness OF THE LOCUTOR — and points at the block that names
+        # the character's sophisms. A state without such a row keeps the
+        # prompt byte-identical.
+        if weaknesses_lines.strip() == "(aucun point faible localisé)":
+            weaknesses_lines = (
+                "  (aucun point faible du locuteur ; voir les sophismes portés "
+                "par un personnage du texte)"
+            )
 
     # #1914 résidu b — same citation contract as Act II, on the weak-point
     # lines that carry a ref. Conditional: no ref, no rule (never instruct

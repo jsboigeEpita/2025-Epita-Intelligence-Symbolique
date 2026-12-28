@@ -14,7 +14,11 @@ Ces tests pinnent :
 - la recherche du passage : par les mots cités, une unité ou un groupe de
   passages ;
 - deux unités qui portent les mots : aucun passage (deux groupes) ;
-- le document témoin (aucun sophisme enregistré) lit comme avant.
+- le document témoin (aucun sophisme enregistré) lit comme avant ;
+- les deux phrases d'Acte III qui disaient encore « aucun » : l'examen de
+  l'unité gagnante et le bloc des points faibles nomment le sophisme d'un
+  personnage, et le prompt d'un état sans sophisme de personnage reste
+  byte-for-byte identique.
 
 Aucun appel modèle, aucun JVM, aucun corpus : états inventés.
 """
@@ -341,6 +345,125 @@ class TestAct3ReadsTheSameFilter:
         )
         evidence = build_act3_evidence(s)
         assert evidence.character_fallacies_total == 1
+
+
+# --- 6. les deux phrases d'Acte III qui disaient encore « aucun » -----------
+#
+# Le verdict de vertu était réparé, mais deux phrases du prompt d'Acte III
+# disaient encore « aucun » alors que l'état portait les sophismes d'un
+# personnage du texte :
+# 1. l'examen de l'unité citée comme gagnante : « examinée, aucun défaut
+#    localisé » pour une unité qui porte un sophisme de personnage ;
+# 2. le bloc des points faibles : « (aucun point faible localisé) » dans un
+#    dossier qui ne contient que des sophismes de personnage, juste avant le
+#    bloc qui les nomme.
+#
+# Les deux témoins mesurent la même chose des deux côtés : le cas qui change
+# change, et le cas qui ne change pas reste byte-for-byte identique.
+
+#: SHA-256 du prompt d'Acte III pour un état sans sophisme, mesuré sur la
+#: tête qui précède ce correctif (#4251) — le prompt y est identique après.
+_DIGEST_NO_FALLACY = "5090168b41d6ce125ee129df850c00d27612f04e1ea4600edbf30ca635c7c79b"
+
+#: SHA-256 du prompt pour un état dont le SEUL sophisme est celui du
+#: locuteur, attaché à son unité : lui non plus le prompt ne bouge pas.
+_DIGEST_SPEAKER_ONLY = (
+    "3394d6a67d5edee40dc8ab3c17a882aab51d7f60398fd35dbfc564d095d86cb4"
+)
+
+#: La phrase qui remplace « aucun point faible localisé » quand le dossier ne
+#: porte que des sophismes de personnage (texte du coordinateur, 28/12).
+_NEW_WEAK_LINE = (
+    "  (aucun point faible du locuteur ; voir les sophismes portés "
+    "par un personnage du texte)"
+)
+
+#: Le libellé qui remplace « examinée, aucun défaut localisé » pour une
+#: unité qui porte un sophisme de personnage (texte du coordinateur, 28/12).
+_NEW_WINNER_LABEL = "examinée, porte un sophisme attribué à un personnage du texte"
+
+
+def _act3_prompt(state: SimpleNamespace) -> str:
+    from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+        _assemble_act3_prompt,
+        build_act3_evidence,
+    )
+
+    return _assemble_act3_prompt(build_act3_evidence(state))
+
+
+def _character_only_state() -> SimpleNamespace:
+    """Un dossier dont le SEUL sophisme est celui d'un personnage du texte."""
+    return _state_with_units(
+        {
+            "fl_1": {
+                "family": "ad hominem",
+                "target_argument_id": "arg_1",
+                "move_author": "character",
+            }
+        }
+    )
+
+
+class TestAct3TheTwoNoneSentences:
+    def test_state_without_character_row_keeps_the_prompt_byte_identical(self):
+        # le témoin : un état sans sophisme de personnage voit son prompt
+        # d'Acte III inchangé, octet pour octet.
+        import hashlib
+
+        prompt = _act3_prompt(_state_with_units({}))
+        assert hashlib.sha256(prompt.encode("utf-8")).hexdigest() == (
+            _DIGEST_NO_FALLACY
+        )
+        assert "(aucun point faible localisé)" in prompt
+
+    def test_speaker_only_state_keeps_the_prompt_byte_identical(self):
+        import hashlib
+
+        s = _state_with_units(
+            {
+                "fl_1": {
+                    "family": "sophisme d'autorité",
+                    "target_argument_id": "arg_1",
+                    "problematic_quote": _QUOTE_A,
+                }
+            }
+        )
+        prompt = _act3_prompt(s)
+        assert hashlib.sha256(prompt.encode("utf-8")).hexdigest() == (
+            _DIGEST_SPEAKER_ONLY
+        )
+        assert "personnage du texte" not in prompt
+
+    def test_the_character_row_replaces_the_none_line(self):
+        # le dossier ne porte qu'un sophisme de personnage : le bloc des
+        # points faibles ne peut pas dire « aucun point faible localisé »
+        # quand le bloc suivant en nomme un.
+        prompt = _act3_prompt(_character_only_state())
+        assert _NEW_WEAK_LINE in prompt
+        assert "(aucun point faible localisé)" not in prompt
+        # et le bloc qui nomme le sophisme du personnage reste là
+        assert "SOPHISMES PORTÉS PAR UN PERSONNAGE DU TEXTE" in prompt
+
+    def test_the_vote_winner_line_names_the_character_sophism(self):
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            _vote_winner_examination,
+        )
+
+        s = _character_only_state()
+        labels = _vote_winner_examination(s, ["arg_1"], s.identified_fallacies)
+        assert labels["arg_1"] == _NEW_WINNER_LABEL
+        assert "aucun défaut localisé" not in labels["arg_1"]
+
+    def test_the_vote_winner_line_is_unchanged_without_a_character_row(self):
+        # sans sophisme de personnage, le libellé reste ce qu'il était
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            _vote_winner_examination,
+        )
+
+        s = _state_with_units({})
+        labels = _vote_winner_examination(s, ["arg_1"], s.identified_fallacies)
+        assert labels["arg_1"] == "examinée, aucun défaut localisé"
 
 
 if __name__ == "__main__":  # pragma: no cover
