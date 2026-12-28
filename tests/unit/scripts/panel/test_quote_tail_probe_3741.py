@@ -314,27 +314,37 @@ def test_plan_cli_reports_only_aggregate_and_hides_failure(monkeypatch, capsys):
 def test_plan_from_states_connects_hydration_to_isolated_arms(monkeypatch):
     from scripts.panel import quote_tail_probe_3741 as probe
 
-    population = [{"key": "unit1", "text": "private"}]
-    states = {"doc_A": {}}
+    states = {"doc_A": {"private": "text"}}
     watched = {"doc_A": "fallacy_1"}
     monkeypatch.setattr(
-        probe,
-        "hydrate_population",
-        lambda s, w: population if (s, w) == (states, watched) else None,
+        probe, "select_panel_inputs", lambda s, w: {"doc_A": {"u": "x"}}
     )
     observed = []
 
-    def isolated(*args):
-        observed.append(args)
-        return {"request_bound": 24}
+    def isolated(tree, payload):
+        observed.append((tree, payload))
+        return [{"key": "u", "inputs_sha": "same", "prompt_sha": str(len(observed))}]
 
-    monkeypatch.setattr(probe, "isolated_plan", isolated)
+    monkeypatch.setattr(probe, "isolated_scripted_arm", isolated)
     result = plan_from_states(
         states, watched, _common.REPO_ROOT, _common.REPO_ROOT, 3, 4, 24
     )
-    assert result == {"request_bound": 24}
-    assert observed[0][2] is population
+    assert result["request_bound"] == 24
+    assert len(observed) == 2
+    assert observed[0][1] == {"states": states, "watched": watched}
     assert "private" not in repr(result)
+
+
+def test_isolated_arm_hydrates_recorded_state_in_child():
+    from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
+
+    state = _recorded_state()
+    payload = {"states": {"doc_A": state}, "watched": {}}
+    first = isolated_scripted_arm(_common.REPO_ROOT, payload)
+    second = isolated_scripted_arm(_common.REPO_ROOT, payload)
+    assert first and first == second
+    with pytest.raises(SelectionError, match="same asks"):
+        build_plan(first, second, 1, 4, len(first) * 8)
 
 
 def test_hydrate_population_calls_document_wrappers(monkeypatch):

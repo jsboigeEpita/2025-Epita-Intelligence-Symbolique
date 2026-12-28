@@ -231,12 +231,14 @@ sys.path.insert(0, str(repo))
 try:
     # The comparator and scripted transport belong to this checkout, not the
     # revision: only the production package is varied between the arms.
-    from scripts.panel.quote_tail_probe_3741 import scripted_arm
+    from scripts.panel.quote_tail_probe_3741 import scripted_arm, hydrate_population
     if any(n == "argumentation_analysis" or n.startswith("argumentation_analysis.") for n in sys.modules):
         raise ValueError("production package loaded before selecting revision")
     sys.path.insert(0, str(root))
     from argumentation_analysis.plugins.fallacy_workflow_plugin import FallacyWorkflowPlugin
-    result = asyncio.run(scripted_arm(FallacyWorkflowPlugin, json.load(sys.stdin)))
+    payload = json.load(sys.stdin)
+    population = hydrate_population(payload["states"], payload["watched"]) if isinstance(payload, dict) else payload
+    result = asyncio.run(scripted_arm(FallacyWorkflowPlugin, population))
     for name, module in list(sys.modules.items()):
         if name == "argumentation_analysis" or name.startswith("argumentation_analysis."):
             source = getattr(module, "__file__", None)
@@ -250,7 +252,7 @@ except Exception:
 
 
 def isolated_scripted_arm(
-    tree: Path, population: List[Dict[str, Any]], timeout: int = 120
+    tree: Path, population: Any, timeout: int = 120
 ) -> List[Dict[str, Any]]:
     """Run one scripted arm in a separate interpreter without exposing its logs.
 
@@ -426,15 +428,18 @@ def plan_from_states(
     max_calls_per_walk: int,
     max_calls: int,
 ) -> Dict[str, int]:
-    """Select and hydrate recorded units, then compare their scripted asks.
+    """Select recorded units and hydrate each arm in its isolated revision.
 
-    This plan reads no model response or HTTP payload, and does not establish a
-    spend limit or verify each revision's context wrappers.
+    This plan reads no model response or HTTP payload and establishes no spend
+    limit. Input fingerprints must agree before request differences are used.
     """
-    population = hydrate_population(states, watched)
-    return isolated_plan(
-        tree_a, tree_b, population, draws, max_calls_per_walk, max_calls
-    )
+    selected = select_panel_inputs(states, watched)
+    count = sum(len(units) for units in selected.values())
+    _request_bound(count, draws, max_calls_per_walk, max_calls)
+    payload = {"states": states, "watched": watched}
+    first = isolated_scripted_arm(tree_a, payload)
+    second = isolated_scripted_arm(tree_b, payload)
+    return build_plan(first, second, draws, max_calls_per_walk, max_calls)
 
 
 def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
