@@ -423,14 +423,16 @@ _ARGUMENT_MAP_DOCUMENT_TOKENS: Final[int] = 20000
 _ARGUMENT_MAP_WINDOW_TOKENS: Final[int] = 12000
 
 
-def _make_argument_map_readers() -> (
-    Optional[Tuple[Callable[[str], Dict[str, Any]], Callable[[str], Dict[str, Any]]]]
-):
+def _make_argument_map_readers(
+    deadline: Optional[float] = None,
+) -> Optional[Tuple[Callable[[str], Dict[str, Any]], Callable[[str], Dict[str, Any]]]]:
     """Build the (document, window) readers of the argument map (#4203).
 
     Same route as the other raw-SDK phases, through the replay seam. A reasoning
     model takes no temperature and spells the cap ``max_completion_tokens``.
-    Returns None when no route is configured.
+    Returns None when no route is configured. With ``deadline`` (a monotonic
+    clock reading, #4257) no call outlives it: the remaining time is the call's
+    own timeout, and a spent deadline refuses before sending anything.
     """
     from argumentation_analysis.reporting.restitution.reference_reading import (
         UnusableAnswer,
@@ -443,8 +445,9 @@ def _make_argument_map_readers() -> (
         from openai import OpenAI
     except ImportError:
         return None
+    call_timeout = scaled(900.0)
     client = OpenAI(
-        api_key=api_key, base_url=base_url, timeout=scaled(900.0), max_retries=0
+        api_key=api_key, base_url=base_url, timeout=call_timeout, max_retries=0
     )
 
     def _reader(cap: int) -> Callable[[str], Dict[str, Any]]:
@@ -459,11 +462,18 @@ def _make_argument_map_readers() -> (
                 cached_raw_chat_completion_sync,
             )
 
+            bounded: Dict[str, Any] = {}
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError("the reading's time is spent")
+                bounded["timeout"] = min(call_timeout, remaining)
             response = cached_raw_chat_completion_sync(
                 client,
                 model=model_id,
                 messages=[{"role": "user", "content": prompt}],
                 **params,
+                **bounded,
             )
             choice = response.choices[0] if response.choices else None
             text = (choice.message.content or "") if choice and choice.message else ""

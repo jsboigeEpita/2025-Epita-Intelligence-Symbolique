@@ -72,12 +72,10 @@ async def test_run_single_hands_the_pipeline_the_analysed_id(tmp_path):
     assert signature is not None and signature["outcome"] == {"status": "ok"}
     assert len(calls) == 1, calls
     context = calls[0].get("context")
-    # #4203 (item 329) — the card is the default arm: the batch asks the
-    # pipeline for the reading, and keeps it beside the state.
-    assert context == {
-        "analysed_document_id": SYNTHETIC_ID,
-        "argument_map_reading": True,
-    }, (
+    # #4203 (item 329) asked the pipeline for the card's reading by context;
+    # #4257 moved the reading after the document's limit: the batch takes it
+    # itself, and the context carries the analysed id and nothing else.
+    assert context == {"analysed_document_id": SYNTHETIC_ID}, (
         "#3548 R1205: the batch runner must carry the analysed document's "
         f"opaque id to the phase by context; got {context!r}"
     )

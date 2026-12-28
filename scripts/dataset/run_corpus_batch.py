@@ -812,15 +812,16 @@ async def _run_single(
     resume_context: Dict[str, Any] = {
         "analysed_document_id": opaque_id_str,
     }
-    # #4203 (item 329) — the card is read on the pipeline route when the arm
-    # is on (the default), and the reading is kept beside the state. The arm
-    # is read here, once: the pipeline reads the same setting.
+    # #4203 (item 329) — the card is read when the arm is on (the default), and
+    # the reading is kept beside the state. The arm is read here, once: the
+    # pipeline reads the same setting. #4257 — the pipeline is not asked for
+    # the reading: it is taken below, after the document's limit, so that a
+    # slow reading cannot cost a finished analysis its outcome.
     from argumentation_analysis.reporting.restitution.reference_reading import (
         argument_map_from_env,
     )
 
-    if argument_map_from_env() == "on":
-        resume_context["argument_map_reading"] = True
+    wants_card = argument_map_from_env() == "on"
     checkpoint_snapshot: Optional[Dict[str, Any]] = None
 
     if checkpoint_mgr is not None:
@@ -940,11 +941,6 @@ async def _run_single(
             timeout=timeout,
         )
         returned_outcome = result.get("analysis_outcome")
-        # #4203 (item 329) — the card the run read travels with the state.
-        if isinstance(result, dict):
-            read = result.get("argument_map_reading")
-            if isinstance(read, dict):
-                reading = read
         if isinstance(returned_outcome, dict) and isinstance(
             returned_outcome.get("status"), str
         ):
@@ -983,6 +979,62 @@ async def _run_single(
             "reason": partial_reason,
         }
 
+    # #4203 (item 329), repaired by #4257 — the card is read HERE, with the
+    # analysis over and its outcome written in stone. It used to be read by
+    # the pipeline, inside the document's limit above: a limit falling during
+    # the reading recorded the whole document as cut, its acts complete. The
+    # reading now has the document's limit for itself, and whatever it does —
+    # fails, too slow, no state — changes nothing to the outcome above.
+    card: Dict[str, Any] = {}
+    if wants_card:
+        if partial:
+            card = {
+                "status": "not_read",
+                "cause": f"analysis {analysis_outcome.get('status', 'partial')}",
+            }
+        elif unified_state_obj is None:
+            card = {"status": "not_read", "cause": "the run returned no state"}
+        else:
+            seconds = 0.0
+            try:
+                from argumentation_analysis.orchestration.unified_pipeline import (
+                    read_argument_map,
+                )
+
+                read_from = time.perf_counter()
+                outcome = await read_argument_map(unified_state_obj, limit=timeout)
+                seconds = round(time.perf_counter() - read_from, 1)
+            except Exception as exc:  # noqa: BLE001 — the outcome above stands
+                outcome = {
+                    "argument_map_status": "failed",
+                    "argument_map_cause": type(exc).__name__,
+                }
+            reading = outcome.get("argument_map_reading")
+            if isinstance(reading, dict):
+                card = {
+                    "status": outcome.get("argument_map_status", "completed"),
+                    "windows_failed": outcome.get("argument_map_windows_failed", 0),
+                    "seconds": seconds,
+                }
+                logger.info(
+                    "[%s] argument map read in %.1fs (%d movements)",
+                    opaque_id_str,
+                    seconds,
+                    len(reading.get("mouvements") or []),
+                )
+            else:
+                reading = None
+                card = {
+                    "status": "failed",
+                    "cause": outcome.get("argument_map_cause", "unknown"),
+                    "seconds": seconds,
+                }
+                logger.warning(
+                    "[%s] argument map failed: %s — no card",
+                    opaque_id_str,
+                    card["cause"],
+                )
+
     wall_clock = round(time.perf_counter() - t0, 1)
     llm_usage = get_usage_stats()
     logger.info("[%s] %s", opaque_id_str, render_usage_line(llm_usage))
@@ -992,6 +1044,10 @@ async def _run_single(
     # #2849 — the token accounting is part of the document's end state: a dump
     # without it cannot answer "what did analyzing this document cost?".
     state_snapshot["llm_usage"] = llm_usage
+    # #4203 (item 329) — the snapshot was taken before the reading (#4257):
+    # the reading rejoins it, so the dump carries the card the state carries.
+    if reading is not None:
+        state_snapshot["argument_map_reading"] = reading
     # #4214 — only when declined: an ordinary run's dump keeps its shape.
     if (provenance or {}).get("java_machine") == JAVA_DECLINED:
         state_snapshot["java_machine"] = JAVA_DECLINED
@@ -1056,6 +1112,10 @@ async def _run_single(
     # and prose cannot drift. Three-valued on partial runs (None state is
     # named, never conflated with a measured-empty surplus).
     signature["zero_shot_surplus"] = projection_from_state(unified_state_obj)
+    # #4203 (item 329) — the card's fate travels with the signature (#4257):
+    # read, cut by its own limit, failed — or not asked for at all (no key).
+    if card:
+        signature["argument_map"] = card
     if partial:
         signature["partial"] = True
     _with_document_classification(signature, analysis_outcome)
@@ -1204,7 +1264,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         "--timeout",
         type=int,
         default=900,
-        help="Per-doc timeout in seconds (default: 900)",
+        help="Per-doc timeout in seconds (default: 900). The argument map is "
+        "read after it, with the same time for itself",
     )
     parser.add_argument(
         "--resume",
