@@ -15,6 +15,7 @@ from argumentation_analysis.agents.core.logic.belief_revision_handler import (
 )
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.fol_handler import FOLHandler
+from argumentation_analysis.agents.core.logic.modal_handler import ModalHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.pl_handler import PLHandler
 from argumentation_analysis.agents.core.logic.ranking_handler import RankingHandler
@@ -35,6 +36,17 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.timeout(30)
+def test_modal_implication_changes_entailment(monkeypatch):
+    handler = ModalHandler(ready_initializer())
+    monkeypatch.setattr(handler, "_get_active_reasoner", lambda: handler._modal_reasoner)
+    declarations = "type(p)\ntype(q)\n\n[](p)\n"
+    without = handler.execute_modal_query(declarations, "[](q)")
+    with_rule = handler.execute_modal_query(declarations + "[](p => q)\n", "[](q)")
+    assert "REJECTED (False)" in without
+    assert "ACCEPTED (True)" in with_rule
 
 
 @pytest.mark.timeout(30)
