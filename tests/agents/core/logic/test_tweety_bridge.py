@@ -20,6 +20,11 @@ from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
 from argumentation_analysis.agents.core.logic.pl_handler import PLHandler
 from argumentation_analysis.agents.core.logic.fol_handler import FOLHandler
 
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
+
 
 def test_setup_does_not_take_a_leftover_singleton():
     """#2664: a bridge that another test left in the singleton is not the one
@@ -265,6 +270,10 @@ class TestTweetyBridge(unittest.TestCase):
         self.assertIsInstance(lock, asyncio.Lock)
 
 
+@unittest.skipIf(
+    _jpype_is_mocked,
+    "--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestTweetyBridgeAsync(unittest.IsolatedAsyncioTestCase):
     """Tests async pour la classe TweetyBridge."""
 

@@ -55,6 +55,7 @@ def test_initialization(manager, backend_config):
 
 @pytest.mark.asyncio
 @patch("subprocess.Popen")
+@pytest.mark.jpype
 async def test_start_success(mock_popen, manager):
     """Tests a successful start call, mocking the internal _wait_for_backend."""
     # `_wait_for_backend` retourne maintenant un simple booléen.
