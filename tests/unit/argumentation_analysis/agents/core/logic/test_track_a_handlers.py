@@ -567,6 +567,7 @@ class TestASPICHandler:
             strict_rules=[],
             defeasible_rules=[{"head": "a", "body": []}],
             reasoner_type="directional",
+            query="a",
         )
         assert result["reasoner_type"] == "directional"
 

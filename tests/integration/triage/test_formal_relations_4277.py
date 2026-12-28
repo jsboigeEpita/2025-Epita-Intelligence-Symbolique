@@ -5,6 +5,7 @@ import pytest
 
 from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
 from argumentation_analysis.agents.core.logic.af_handler import AFHandler
+from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.setaf_handler import SetAFHandler
@@ -19,6 +20,23 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+def test_aspic_directional_requires_query_and_finds_opposition():
+    handler = ASPICHandler(ready_initializer())
+    rule = {"head": "p", "body": [], "name": "r1"}
+    contrary = {"head": "p", "head_negated": True, "body": [], "name": "r2"}
+    with pytest.raises(ValueError, match="requires a query"):
+        handler.analyze_aspic_framework([], [rule], reasoner_type="directional")
+    without = handler.analyze_aspic_framework(
+        [], [rule], reasoner_type="directional", query="p"
+    )
+    with_attack = handler.analyze_aspic_framework(
+        [], [rule, contrary], reasoner_type="directional", query="p"
+    )
+    assert without["statistics"]["dung_attacks_count"] == 0
+    assert with_attack["statistics"]["dung_attacks_count"] > 0
+    assert without["extensions"] != with_attack["extensions"]
 
 
 @pytest.mark.parametrize("semantics", SetAFHandler.supported_semantics())

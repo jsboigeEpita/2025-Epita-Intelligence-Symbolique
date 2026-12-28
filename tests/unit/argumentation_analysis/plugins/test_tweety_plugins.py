@@ -141,10 +141,17 @@ class TestASPICPlugin:
                     "strict_rules": [],
                     "defeasible_rules": [{"head": "x", "body": ["y"]}],
                     "reasoner_type": "directional",
+                    "query": "x",
                 }
             )
             result = json.loads(plugin.analyze_aspic(input_json))
             assert result["reasoner_type"] == "directional"
+            assert (
+                mock_handler.return_value.analyze_aspic_framework.call_args.kwargs[
+                    "query"
+                ]
+                == "x"
+            )
 
     def test_analyze_aspic_invalid_json(self):
         from argumentation_analysis.plugins.aspic_plugin import ASPICPlugin
