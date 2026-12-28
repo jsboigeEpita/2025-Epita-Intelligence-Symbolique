@@ -498,9 +498,9 @@ def arbitration_note(state: Any) -> str:
       family contests a detection on the same unit — the stage ran and found
       nothing to arbitrate, which is a finding, not a silence.
 
-    Families are the detector's taxonomy labels and units are opaque unit
-    ids — never corpus text. A candidate id the provenance does not carry is
-    named by its opaque id (honest, never fabricated).
+    Fault names come from candidate provenance or a unique historical match.
+    A contest without resolvable names is counted rather than invented; the
+    associated passage is included when available.
     """
     frameworks = getattr(state, "dung_frameworks", {}) or {}
     if not isinstance(frameworks, dict):
@@ -535,38 +535,74 @@ def arbitration_note(state: Any) -> str:
         if isinstance(pair, (list, tuple)) and len(pair) >= 2
     ]
 
-    def _family(cid: str) -> str:
-        p = prov.get(cid)
-        family = str(p.get("family") or "").strip() if p else ""
-        return family or cid
-
     def _unit(cid: str) -> str:
         p = prov.get(cid)
         return str(p.get("target_argument") or "").strip() if p else ""
+
+    def _fault(cid: str) -> str:
+        p = prov.get(cid) or {}
+        name = str(p.get("fallacy_type") or "").strip()
+        if name:
+            return name
+        # Old candidate ids are positions, not finding ids. Only a unique
+        # family/unit match permits joining them to a recorded finding.
+        family, unit = str(p.get("family") or "").strip(), _unit(cid)
+        findings = getattr(state, "identified_fallacies", {}) or {}
+        if not family or not unit or not isinstance(findings, dict):
+            return ""
+        matches = [
+            f
+            for f in findings.values()
+            if isinstance(f, dict)
+            and str(f.get("family") or "").strip() == family
+            and str(
+                f.get("target_argument_id") or f.get("target_argument") or ""
+            ).strip()
+            == unit
+        ]
+        if len(matches) != 1:
+            return ""
+        return str(
+            matches[0].get("type") or matches[0].get("fallacy_type") or ""
+        ).strip()
 
     # One contest = one unordered candidate pair (the rivalry policy may emit
     # both directions; a symmetric pair is ONE contest). Grouped by the unit
     # the pair shares — the same span anchor is the same target argument.
     seen_pairs: Set[FrozenSet[str]] = set()
-    contests: Dict[str, Dict[str, List[str]]] = {}
+    contests: Dict[Tuple[str, str, str], Dict[str, List[str]]] = {}
+    omitted = 0
+    identical = 0
     for a, b in attacks:
         pair = frozenset((a, b))
         if len(pair) != 2 or pair in seen_pairs:
             continue
         seen_pairs.add(pair)
-        unit = _unit(a) or _unit(b)
-        slot = contests.setdefault(unit, {"families": [], "aside": [], "kept": []})
-        for cid in (a, b):
-            fam = _family(cid)
-            if fam not in slot["families"]:
-                slot["families"].append(fam)
-            if cid in eliminated:
-                if fam not in slot["aside"]:
-                    slot["aside"].append(fam)
-            elif cid in surviving and fam not in slot["kept"]:
-                slot["kept"].append(fam)
+        unit_a, unit_b = _unit(a), _unit(b)
+        unit = unit_a or unit_b
+        names = (_fault(a), _fault(b))
+        if (
+            (unit_a and unit_b and unit_a != unit_b)
+            or not all(names)
+            or any(cid not in surviving and cid not in eliminated for cid in (a, b))
+        ):
+            omitted += 1
+            continue
+        if names[0].casefold() == names[1].casefold():
+            identical += 1
+            continue
+        slot = contests.setdefault(
+            (unit, a, b), {"families": [], "aside": [], "kept": []}
+        )
+        for cid, name in zip((a, b), names):
+            if name not in slot["families"]:
+                slot["families"].append(name)
+            if cid in eliminated and name not in slot["aside"]:
+                slot["aside"].append(name)
+            elif cid in surviving and name not in slot["kept"]:
+                slot["kept"].append(name)
 
-    if not contests:
+    if not attacks:
         return (
             "ARBITRAGE DUNG ENTRE FAMILLES RIVALES — l'étage a tourné : aucune "
             "famille rivale ne conteste une détection sur la même unité, et "
@@ -589,47 +625,69 @@ def arbitration_note(state: Any) -> str:
         except ValueError:
             return (unit, 0)
 
-    ordered_units = sorted(contests, key=_unit_sort_key)
+    ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
+    ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
     lines: List[str] = []
+    arguments = getattr(state, "identified_arguments", {}) or {}
     for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
-        slot = contests[unit]
-        where = f"unité {unit}" if unit else "une même unité"
-        fams = _fr_list(slot["families"])
-        if slot["aside"]:
-            aside = _fr_list(slot["aside"])
-            if slot["kept"]:
-                benefit = f"au bénéfice de {_fr_list(slot['kept'])}"
+        argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
+        raw_text = (
+            str(argument.get("text") or "")
+            if isinstance(argument, dict)
+            else argument if isinstance(argument, str) else ""
+        )
+        text = " ".join(raw_text.split())
+        where = (
+            f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
+            if text
+            else (f"unité {unit}" if unit else "une même unité")
+        )
+        details: List[str] = []
+        for key in ordered_pairs:
+            if key[0] != unit:
+                continue
+            slot = contests[key]
+            fams = _fr_list(slot["families"])
+            if slot["aside"]:
+                aside = _fr_list(slot["aside"])
+                if slot["kept"]:
+                    benefit = f"et maintient {_fr_list(slot['kept'])}"
+                else:
+                    # Another candidate of this unit may nevertheless survive.
+                    benefit = "sans maintenir l'autre lecture de ce concours"
+                outcome = f"écarte {aside} {benefit}"
             else:
-                # Mutual destruction: the grounded extension left NO family
-                # standing on this unit. Say it — a phantom "rival" would be
-                # fabricated (anti-#1019).
-                benefit = "sans qu'aucune famille ne soit maintenue sur l'unité"
-            lines.append(
-                f"  • {where} : {fams} se contestent sur la même unité ; "
-                f"l'arbitrage (extension fondée) écarte {aside} {benefit} — "
-                f"la détection écartée RESTE dans le rapport, marquée "
-                f"contestée."
-            )
-        else:
-            n_fams = len(slot["families"])
-            fam_noun = "les deux familles" if n_fams == 2 else "toutes les familles"
-            lines.append(
-                f"  • {where} : {fams} se contestent sur la même unité ; "
-                f"l'arbitrage laisse ce concours INDÉCIDÉ — les détections "
-                f"de {fam_noun} restent dans le rapport."
-            )
-    overflow = len(ordered_units) - _ARBITRATION_UNIT_CAP
+                outcome = "concours INDÉCIDÉ"
+            details.append(f"{fams} se contestent sur la même unité : {outcome}")
+        lines.append(f"  • {where} : {' ; '.join(details)}.")
+    overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
+    overflow_parts = []
+    if overflow:
+        noun = "unité" if overflow == 1 else "unités"
+        overflow_parts.append(f"{overflow} {noun} au-delà de la limite")
+    if omitted:
+        overflow_parts.append(f"{omitted} concours sans noms résolus")
     overflow_line = (
-        f"  • … et {overflow} autre(s) unité(s) contestée(s), non détaillée(s) ici."
-        if overflow > 0
+        f"  • {' et '.join(overflow_parts)}, non détaillés ici."
+        if overflow_parts
         else ""
     )
+    if identical:
+        lines.append(
+            f"  • Note interne : {identical} concours oppose des fautes de même nom ; "
+            "ne pas le présenter comme deux fautes distinctes au lecteur."
+        )
     body = "\n".join(
         [ln for ln in lines + ([overflow_line] if overflow_line else []) if ln]
     )
-    return (
+    header = (
         "ARBITRAGE DUNG ENTRE FAMILLES RIVALES (éclairage, JAMAIS un filtre — "
-        "chaque détection reste dans le rapport) :\n" + body + "\n"
+        "chaque détection, même écartée, RESTE dans le rapport) :\n"
+    )
+    if not contests:
+        return header + body
+    return (
+        header + body + "\n"
         "Consigne : tisse chaque concours dans le battement de l'unité qu'il "
         "nomme, comme une contestation entre lectures rivales — jamais comme "
         "un retrait ou une hiérarchie de détections."

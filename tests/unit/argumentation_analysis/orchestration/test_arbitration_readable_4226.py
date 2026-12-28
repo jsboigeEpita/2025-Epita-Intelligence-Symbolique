@@ -1,0 +1,183 @@
+"""Synthetic witnesses for readable arbitration provenance (#4226)."""
+
+from copy import deepcopy
+from types import SimpleNamespace
+
+from argumentation_analysis.reporting.restitution.native_dung import arbitration_note
+
+
+def _state():
+    provenance = [
+        {
+            "id": "a",
+            "family": "Influence",
+            "target_argument": "arg_1",
+            "fallacy_type": "appel à la peur",
+        },
+        {
+            "id": "b",
+            "family": "Obstruction",
+            "target_argument": "arg_1",
+            "fallacy_type": "faux dilemme",
+        },
+    ]
+    framework = {
+        "name": "dung_arbitration",
+        "attacks": [["a", "b"]],
+        "extensions": {
+            "enabled": True,
+            "surviving_ids": ["a"],
+            "eliminated_ids": {"b": "a"},
+            "candidates_provenance": provenance,
+        },
+    }
+    return SimpleNamespace(
+        dung_frameworks={"f": framework},
+        identified_arguments={"arg_1": "Une phrase inventée."},
+        identified_fallacies={},
+    )
+
+
+def test_new_provenance_names_faults_and_passage():
+    note = arbitration_note(_state())
+    assert "appel à la peur" in note and "faux dilemme" in note
+    assert "Une phrase inventée" in note
+    assert "Influence" not in note and "Obstruction" not in note
+    assert "écarte faux dilemme" in note
+
+
+def test_long_passage_marks_the_truncation():
+    state = _state()
+    text = "Une phrase inventée. " * 12 + "Fin du passage."
+    state.identified_arguments["arg_1"] = text
+    note = arbitration_note(state)
+    assert f"{text[:160]}…" in note
+    assert "Fin du passage." not in note
+
+
+def test_old_provenance_requires_unique_family_and_unit():
+    state = _state()
+    for p in state.dung_frameworks["f"]["extensions"]["candidates_provenance"]:
+        p.pop("fallacy_type")
+    state.identified_fallacies = {
+        "f1": {
+            "family": "Influence",
+            "target_argument_id": "arg_1",
+            "type": "appel à la peur",
+        },
+        "f2": {
+            "family": "Obstruction",
+            "target_argument_id": "arg_1",
+            "type": "faux dilemme",
+        },
+    }
+    assert "appel à la peur" in arbitration_note(state)
+    state.identified_fallacies["f3"] = deepcopy(state.identified_fallacies["f1"])
+    note = arbitration_note(state)
+    assert "1 concours sans noms résolus" in note
+    assert "Influence" not in note and "Obstruction" not in note
+
+
+def test_same_unit_pairs_do_not_merge_opposite_outcomes():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    provenance = framework["extensions"]["candidates_provenance"]
+    provenance.append(
+        {
+            "id": "c",
+            "family": "Insuffisance",
+            "target_argument": "arg_1",
+            "fallacy_type": "faux dilemme",
+        }
+    )
+    framework["attacks"].append(["a", "c"])
+    framework["extensions"]["surviving_ids"].append("c")
+    note = arbitration_note(state)
+    assert "écarte faux dilemme au bénéfice de faux dilemme" not in note
+    assert note.count("se contestent sur la même unité") == 2
+
+
+def test_pair_outcome_does_not_claim_why_or_other_candidates_status():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    extension["candidates_provenance"].append(
+        {
+            "id": "c",
+            "family": "Insuffisance",
+            "target_argument": "arg_1",
+            "fallacy_type": "généralisation hâtive",
+        }
+    )
+    extension["surviving_ids"] = ["c"]
+    extension["eliminated_ids"] = {"a": "c", "b": "c"}
+    note = arbitration_note(state)
+    assert "sans maintenir l'autre lecture de ce concours" in note
+    assert "aucune famille ne soit maintenue sur l'unité" not in note
+    extension["surviving_ids"] = ["a", "c"]
+    extension["eliminated_ids"] = {"b": "c"}
+    note = arbitration_note(state)
+    assert "écarte faux dilemme et maintient appel à la peur" in note
+    assert "au bénéfice de" not in note
+
+
+def test_limit_counts_units_not_pairs():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    # Two distinct contests on the first unit must not displace the eighth.
+    extension["candidates_provenance"].append(
+        {"id": "c", "target_argument": "arg_1", "fallacy_type": "autre faute"}
+    )
+    framework["attacks"].append(["a", "c"])
+    extension["surviving_ids"].append("c")
+    for number in range(2, 10):
+        unit = f"arg_{number}"
+        state.identified_arguments[unit] = f"Passage inventé numéro {number}."
+        first, second = f"a{number}", f"b{number}"
+        extension["candidates_provenance"].extend(
+            [
+                {"id": first, "target_argument": unit, "fallacy_type": "faute A"},
+                {"id": second, "target_argument": unit, "fallacy_type": "faute B"},
+            ]
+        )
+        extension["surviving_ids"].append(first)
+        extension["eliminated_ids"][second] = first
+        framework["attacks"].append([first, second])
+    note = arbitration_note(state)
+    assert "Passage inventé numéro 8." in note
+    assert "Passage inventé numéro 9." not in note
+    assert "1 unité au-delà de la limite" in note
+
+
+def test_three_contests_quote_one_passage_once():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    extension["candidates_provenance"].append(
+        {"id": "c", "target_argument": "arg_1", "fallacy_type": "autre faute"}
+    )
+    extension["surviving_ids"].append("c")
+    framework["attacks"].extend([["a", "c"], ["b", "c"]])
+    note = arbitration_note(state)
+    assert note.count("passage « Une phrase inventée. »") == 1
+    assert note.count("se contestent sur la même unité") == 3
+
+
+def test_passage_whitespace_cannot_break_an_entry():
+    state = _state()
+    state.identified_arguments["arg_1"] = "Une phrase\n\t inventée."
+    note = arbitration_note(state)
+    entries = [line for line in note.splitlines() if "passage «" in line]
+    assert len(entries) == 1
+    assert "passage « Une phrase inventée. »" in entries[0]
+
+
+def test_same_fault_is_not_a_reader_contest():
+    state = _state()
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    provenance[1]["fallacy_type"] = provenance[0]["fallacy_type"]
+    note = arbitration_note(state)
+    assert "1 concours oppose des fautes de même nom" in note
+    assert "ne pas le présenter" in note
+    assert "se contestent sur la même unité" not in note

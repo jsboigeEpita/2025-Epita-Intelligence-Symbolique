@@ -17026,6 +17026,7 @@ async def _invoke_dung_arbitration(
             {
                 "id": cand.candidate_id,
                 "family": str(cand.family),
+                "fallacy_type": str(per_arg[i].get("fallacy_type") or "").strip(),
                 "target_argument": str(per_arg[i].get("target_argument") or "").strip(),
             }
             for i, cand in enumerate(candidates)
