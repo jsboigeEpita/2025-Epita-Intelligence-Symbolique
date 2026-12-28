@@ -7,8 +7,10 @@ fixed below before inference; this instrument does not attest how draws were mad
 """
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 STATEMENTS = {
     "N": "The library currently closes at noon on Saturdays.",
@@ -134,6 +136,74 @@ def score(draws: object) -> tuple[int, bool]:
     return passed, len(draws) == 5 and passed == 5
 
 
+def unpack_draws(payload: Any) -> tuple[Any, bool | None]:
+    """Extract paired outputs and check recorded provenance, not seed adherence."""
+    if not isinstance(payload, dict):
+        return payload, None
+    entries = payload.get("draws")
+    if not isinstance(entries, list):
+        return None, False
+    pairs: list[dict[str, Any]] = []
+    ids: list[str] = []
+    models: list[str] = []
+    seeds: list[int] = []
+    valid = (
+        payload.get("completed") is True
+        and payload.get("endpoint") == "http://192.168.0.47:5002/v1"
+        and isinstance(payload.get("head"), str)
+        and bool(payload["head"])
+        and isinstance(payload.get("requested_model"), str)
+        and bool(payload["requested_model"])
+        and payload.get("prompt_sha256")
+        == {
+            arm: hashlib.sha256(prompt(arm == "twin").encode("utf-8")).hexdigest()
+            for arm in ("full", "twin")
+        }
+        and len(entries) == 5
+    )
+    for entry in entries:
+        if not isinstance(entry, dict):
+            valid = False
+            pairs.append({"full": None, "twin": None})
+            continue
+        pairs.append({"full": entry.get("full"), "twin": entry.get("twin")})
+        seed = entry.get("seed")
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            valid = False
+        else:
+            seeds.append(seed)
+        calls = entry.get("calls")
+        if not isinstance(calls, dict):
+            valid = False
+            continue
+        for arm in ("full", "twin"):
+            call = calls.get(arm)
+            if not isinstance(call, dict):
+                valid = False
+                continue
+            response_id = call.get("response_id")
+            model = call.get("served_model")
+            if not isinstance(response_id, str) or not response_id:
+                valid = False
+            else:
+                ids.append(response_id)
+            if not isinstance(model, str) or not model:
+                valid = False
+            else:
+                models.append(model)
+            if call.get("finish_reason") != "stop":
+                valid = False
+            try:
+                if json.loads(call.get("raw", "")) != entry.get(arm):
+                    valid = False
+            except (TypeError, ValueError):
+                valid = False
+    valid = valid and len(seeds) == 5 and len(set(seeds)) == 5
+    valid = valid and len(ids) == 10 and len(set(ids)) == 10
+    valid = valid and len(models) == 10 and len(set(models)) == 1
+    return pairs, bool(valid)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
@@ -149,8 +219,11 @@ def main() -> int:
             )
         )
         return 0
-    draws = json.loads(args.score.read_text(encoding="utf-8"))
+    payload = json.loads(args.score.read_text(encoding="utf-8"))
+    draws, provenance_recorded = unpack_draws(payload)
     passed, gate = score(draws)
+    if provenance_recorded is False:
+        gate = False
     per_draw: list[dict[str, dict[str, int] | None]] = []
     if isinstance(draws, list):
         for draw in draws:
@@ -169,6 +242,8 @@ def main() -> int:
                 "draw_count": len(draws) if isinstance(draws, list) else None,
                 "paired_draws_passed": passed,
                 "gate_passed": gate,
+                "provenance_recorded": provenance_recorded,
+                "provenance_note": "Distinct requested seeds and response IDs do not prove that the server honours seeds.",
                 "per_draw": per_draw,
             }
         )
