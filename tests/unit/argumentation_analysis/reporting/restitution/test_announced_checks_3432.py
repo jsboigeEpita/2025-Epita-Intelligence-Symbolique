@@ -1,32 +1,8 @@
-"""#3432 (ask 3) — an announced check is closed, never left open in silence.
+"""Legacy announced-check compatibility and the retirement of its prompts (#4252).
 
-The panel measured the defect on `5075cd82` (cycle 2, #3374): Acte I's framing
-announced a false dilemma **as a point to test**, and Acts II–III never settled
-it. The reader is left holding a promise the report never keeps.
-
-The code already carried ONE thing from Acte I to Acte III — the closing
-interpretive question (#1914, ``state.interpretive_question``). A point the
-framing announces in its prose is a *different* announcement: it rode nowhere,
-so no act could close it. This slice adds the missing carrier, symmetric with
-the question's:
-
-* Acte I's prompt instructs the conductor to emit, after the question, one
-  ``POINT À TRANCHER : <le point>`` line per announced point (at most 3), and
-  none when the framing announces none.
-* :func:`build_act1_framing` extracts those lines into
-  ``Act1Result.announced_checks`` — bounded, de-duplicated, in reading order,
-  EMPTY when there is no marker (honest absence, never a fabricated check).
-* The carrier is the STATE (``announced_checks``), persisted by BOTH
-  orchestration lanes and READ by :func:`build_act3_evidence`.
-* The Acte III prompt renders a [POINTS À TRANCHER] block in both states
-  (#1941 discipline) and a consigne binding the conclusion: for each announced
-  point, either the verdict the analysis establishes, or a plain statement that
-  it was not reached.
-
-Born-red discipline (sister of ``test_act1_interpretive_question_1914``): the
-symbols born in this PR are imported INSIDE their tests. A module-level import
-would turn the whole file into a collection error on the pre-fix tree — a
-born-red that measures nothing.
+The old parser and state fields remain readable for historical data; the current
+writer no longer requests or extracts these points, and Act III ignores them.
+The interpretive question remains and may be answered as unsupported.
 """
 
 from types import SimpleNamespace
@@ -233,12 +209,11 @@ def test_act3_evidence_reads_the_announced_checks_from_state():
         _act3_state(announced_checks=["le dilemme", "la baisse"])
     )
     assert evidence.announced_checks == ["le dilemme", "la baisse"], (
-        "#3432: Acte III must READ the announced points from the state — "
-        "written by Acte I, closed by Acte III"
+        "Historical announced points remain readable from state"
     )
 
 
-def test_act3_prompt_carries_each_announced_point():
+def test_act3_prompt_ignores_historical_announced_points():
     prompt = build_act3_prompt(
         build_act3_evidence(
             _act3_state(
@@ -249,59 +224,44 @@ def test_act3_prompt_carries_each_announced_point():
             )
         )
     )
-    assert "POINTS À TRANCHER" in prompt, "the block must be labelled"
-    assert "le faux dilemme est-il réellement posé ?" in prompt
-    assert "la baisse annoncée est-elle établie ?" in prompt
+    assert "POINTS À TRANCHER" not in prompt
+    assert "le faux dilemme est-il réellement posé ?" not in prompt
+    assert "la baisse annoncée est-elle établie ?" not in prompt
 
 
-def test_a_different_announced_point_produces_a_different_prompt():
+def test_historical_announced_points_do_not_change_prompt():
     one = build_act3_prompt(
         build_act3_evidence(_act3_state(announced_checks=["le dilemme"]))
     )
     two = build_act3_prompt(
         build_act3_evidence(_act3_state(announced_checks=["la baisse"]))
     )
-    assert "le dilemme" in one and "le dilemme" not in two
-    assert "la baisse" in two and "la baisse" not in one
+    assert one == two
 
 
-def test_act3_prompt_without_announced_points_renders_honest_absence():
-    """#1941 discipline: the block renders in BOTH states, so a silence is
-    never read as "everything was settled"."""
+def test_act3_prompt_without_announced_points_has_no_legacy_block():
+    """The retired block is absent even when no historical points exist."""
     prompt = build_act3_prompt(build_act3_evidence(_act3_state()))
-    assert "POINTS À TRANCHER" in prompt
-    assert "n'a annoncé aucun point" in prompt
-    assert "n'en fabrique pas un rétroactif" in prompt
+    assert "POINTS À TRANCHER" not in prompt
 
 
-def test_act3_consigne_binds_verdict_or_not_reached():
-    """The measured defect was not a missing block: it was that nothing ever
-    CLOSED the announced point. The consigne names both admissible outcomes —
-    the verdict, or a plain statement that it was not reached — and names the
-    silence as the defect being repaired."""
+def test_act3_allows_neither_answer_to_interpretive_question():
+    """The interpretive question must not force an unsupported choice."""
     prompt = build_act3_prompt(
         build_act3_evidence(_act3_state(announced_checks=["le dilemme"]))
     )
     flattened = " ".join(prompt.split())
-    assert "Chacun est CLOS, nommément" in flattened
-    assert "n'a pas été atteint" in flattened, (
-        "the consigne must allow — and require — saying the point was not "
-        "reached, not only reporting success"
-    )
-    assert "annoncé puis passé sous silence" in flattened
+    assert "Chacun est CLOS, nommément" not in flattened
+    assert "Si le document ne donne aucune des réponses proposées" in flattened
+    assert "sans en choisir une" in flattened
 
 
-def test_act1_prompt_asks_for_the_marker_and_bounds_it():
-    """Writer side: the marker only exists if the prompt asks for it, in the
-    exact shape the extractor reads, with the same bound."""
+def test_act1_prompt_keeps_question_without_announced_point_marker():
+    """The writer retains its question without requesting extra points."""
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         build_act1_prompt,
     )
 
     text = build_act1_prompt(build_act1_evidence(_state()))
-    assert "POINT À TRANCHER : <le point, en une phrase>" in text
-    assert "Au plus 3" in text
-    assert "aucune ligne de ce type" in text, (
-        "the prompt must say that announcing nothing is legitimate — an "
-        "empty list is an honest absence, not a failure"
-    )
+    assert "POINT À TRANCHER" not in text
+    assert "QUESTION INTERPRÉTATIVE" in text

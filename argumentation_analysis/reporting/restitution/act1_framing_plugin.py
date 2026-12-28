@@ -1582,15 +1582,6 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  Si des métadonnées manquent, ancre la question dans ce qui est\n"
         "  étiqueté « métadonnée enregistrée » ; une inférence du texte ne fait\n"
         "  pas une métadonnée — n'invente JAMAIS de contexte pour la formuler.\n"
-        "- SI — et seulement si — le cadrage annonce des points précis que la\n"
-        "  suite devra TRANCHER (un dilemme à départager, une incohérence à\n"
-        "  vérifier, une affirmation à éprouver sur le texte), liste-les APRÈS\n"
-        "  la question, une par ligne, au format exact :\n"
-        "  POINT À TRANCHER : <le point, en une phrase>\n"
-        "  Au plus 3. Chacun doit être porté par CE document et instruisible\n"
-        "  par l'analyse — un point que le texte ne permet pas d'éprouver n'est\n"
-        "  pas annoncé. N'écris aucune ligne de ce type si le cadrage n'annonce\n"
-        "  aucun point : une liste vide est une absence honnête, pas un échec.\n"
         "- Le récit doit VARIER selon le contenu réel ci-dessus : pas de prose\n"
         "  générique recyclable.\n"
         "- Rédige en français, markdown léger (titres thématiques en ###). "
@@ -1798,5 +1789,5 @@ async def build_act1_framing(
         degraded=degraded,
         is_virtuous=is_virtuous,
         interpretive_question=_extract_interpretive_question(narrative),
-        announced_checks=_extract_announced_checks(narrative),
+        announced_checks=[],
     )

@@ -100,6 +100,36 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4252: these historical witnesses have no announced points. Restore
+    # their former empty block and instruction before comparing their digests.
+    Reworded(
+        "#4252",
+        ("act3",),
+        "[CE QUE LA THÈSE LAISSE DE CÔTÉ",
+        "[POINTS À TRANCHER — ceux que la mise en situation a annoncés]\n"
+        "  (la mise en situation n'a annoncé aucun point à trancher — "
+        "n'en fabrique pas un rétroactif)\n\n"
+        "[CE QUE LA THÈSE LAISSE DE CÔTÉ",
+    ),
+    Reworded(
+        "#4252",
+        ("act3",),
+        "  qui reste ouvert. Si le document ne donne aucune des réponses\n"
+        "  proposées par la question, dis-le sans en choisir une. Une conclusion\n"
+        "  qui ne répond pas à la question posée en Acte I manque son objet.\n"
+        "  Si le bloc dit qu'aucune question n'a été posée, n'en formule pas\n"
+        "  une rétroactive.\n",
+        "  qui reste ouvert. Une conclusion qui ne répond pas à la question\n"
+        "  posée en Acte I manque son objet. Si le bloc dit qu'aucune question\n"
+        "  n'a été posée, n'en formule pas une rétroactive.\n"
+        "- POINTS À TRANCHER : le bloc POINTS À TRANCHER liste les points que\n"
+        "  la mise en situation a annoncés. Chacun est CLOS, nommément : soit\n"
+        "  tu dis ce que l'analyse établit sur lui (son verdict, appuyé sur la\n"
+        "  hiérarchie du verdict), soit tu dis franchement qu'il n'a pas été\n"
+        "  atteint — et alors tu ne laisses pas croire qu'il l'a été. Un point\n"
+        "  annoncé puis passé sous silence est le défaut que ce bloc répare.\n"
+        "  Si le bloc dit qu'aucun point n'a été annoncé, n'en invente aucun.\n",
+    ),
     Reworded(
         "#4207",
         ("act2",),

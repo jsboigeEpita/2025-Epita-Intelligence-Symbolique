@@ -202,8 +202,8 @@ def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     assert "&lt;script&gt;" in appendix
 
 
-def test_default_prompt_matches_pre_change_bytes(monkeypatch):
-    # Fingerprint captured from main 3345d623e, before the setting existed.
+def test_default_prompt_matches_post_4252_fingerprint(monkeypatch):
+    # Updated for #4252: the old prompt deliberately lost the announced points.
     monkeypatch.delenv(ACT1_VOTE_APPENDIX_ENV, raising=False)
     read = {
         "reading": "A",
@@ -212,7 +212,7 @@ def test_default_prompt_matches_pre_change_bytes(monkeypatch):
     }
     prompt = build_act1_prompt(Act1Evidence(strategic_read=read))
     assert hashlib.sha256(prompt.encode()).hexdigest() == (
-        "a30cfc607af45f5ef5e5cd6fbd3d5e22b338bda8015f2e9119def7fff50763f0"
+        "80a7c55c71c2e1bac541573eff9312212c2743e1c12090bcbd888ca06bd5b3bf"
     )
 
 
