@@ -321,6 +321,9 @@ LEGACY_TO_REGISTRY_CAPABILITY: Dict[str, str] = {
     # ``no_provider_for_required_capabilities`` since. ``argument_extraction``
     # (text_to_kb: premises and conclusions from NL) is the live provider (#2345).
     "argument_identification": "argument_extraction",
+    # The tactical name of the task. No service declares it any more: two
+    # answered it with two output shapes (#4237), so the producer is named here.
+    "fallacy_detection": "hierarchical_fallacy_detection",
     "argument_visualization": "argument_visualization",  # placeholder; no provider yet
     # ``synthesis`` never had a provider (#2424): the synthesis capability the
     # registry serves is ``deep_synthesis``.

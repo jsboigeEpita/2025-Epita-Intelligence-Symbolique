@@ -922,8 +922,13 @@ async def _fallacy_mode_routes(
 
     monkeypatch.setattr("openai.AsyncOpenAI", _Client)
     monkeypatch.setattr("semantic_kernel.kernel.Kernel", _StubKernel)
+    # #4239 — mode C builds the ACCOUNTED SK service, imported from
+    # ``argumentation_analysis.services.llm_cache`` when it is called. The
+    # stand-in sits on THAT name: the accounted service subclasses the SK
+    # class at import time, so a patched SK class is never consulted.
     monkeypatch.setattr(
-        "semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion", _StubSKService
+        "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion",
+        _StubSKService,
     )
     monkeypatch.setattr(
         "argumentation_analysis.plugins.fallacy_workflow_plugin"

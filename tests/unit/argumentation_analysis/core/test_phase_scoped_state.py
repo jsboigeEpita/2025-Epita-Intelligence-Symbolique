@@ -16,7 +16,10 @@ from argumentation_analysis.core.phase_scoped_state import (
     SynthesisPhaseState,
     AGENT_PHASE_MAP,
 )
-from argumentation_analysis.core.shared_state import RhetoricalAnalysisState
+from argumentation_analysis.core.shared_state import (
+    PRODUCER_AGENT_EXTRACT,
+    RhetoricalAnalysisState,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -129,8 +132,23 @@ class TestExtractionPhaseState:
     def test_delegation_add_argument(self, mock_state):
         plugin = ExtractionPhaseState(state=mock_state)
         result = plugin.add_identified_argument("Test argument")
-        mock_state.add_argument.assert_called_once_with("Test argument")
+        # #4236 — l'unité porte son producteur ; sans passage, l'absence de
+        # position reste ABSENTE (jamais 0) et le lecteur ne peut plus lire
+        # l'absence de provenance comme « l'ouverture du document ».
+        mock_state.add_argument.assert_called_once_with(
+            "Test argument", producer=PRODUCER_AGENT_EXTRACT, source_quote=None
+        )
         assert result == "arg_1"
+
+    def test_delegation_add_argument_carries_the_passage(self, mock_state):
+        """#4236 — le passage verbatim est ce qui rend l'unité localisable."""
+        plugin = ExtractionPhaseState(state=mock_state)
+        plugin.add_identified_argument("Test argument", source_quote="Le passage")
+        mock_state.add_argument.assert_called_once_with(
+            "Test argument",
+            producer=PRODUCER_AGENT_EXTRACT,
+            source_quote="Le passage",
+        )
 
     def test_delegation_add_fallacy(self, mock_state):
         plugin = ExtractionPhaseState(state=mock_state)

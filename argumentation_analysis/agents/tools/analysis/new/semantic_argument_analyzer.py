@@ -1,7 +1,6 @@
 import asyncio
 import json
 import semantic_kernel as sk
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 from semantic_kernel.functions import KernelArguments
 from argumentation_analysis.core.models.toulmin_model import ToulminAnalysisResult
 from argumentation_analysis.core.utils.network_utils import build_async_openai_client
@@ -22,9 +21,15 @@ class SemanticArgumentAnalyzer:
         # #2849 — wrapped so the service passes through the one accounting
         # point (inert passthrough in off mode, usage still counted).
         from argumentation_analysis.core.llm_service import _wrap_with_llm_cache
+        from argumentation_analysis.services.llm_cache import (
+            AccountedOpenAIChatCompletion,
+        )
 
+        # #4239 — the accounted service counts one MODEL REQUEST: SK runs the
+        # auto-invoke loop inside the connector, so one kernel call can hold
+        # several requests and only the last one reaches the caller.
         service = _wrap_with_llm_cache(
-            OpenAIChatCompletion(ai_model_id=model_name, async_client=client)
+            AccountedOpenAIChatCompletion(ai_model_id=model_name, async_client=client)
         )
         self.kernel.add_service(service)
 

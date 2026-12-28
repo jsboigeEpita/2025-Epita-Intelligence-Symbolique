@@ -54,7 +54,7 @@ class RegistryBackedOperationalRegistry:
     Usage:
         cap_registry = setup_registry()
         op_registry = RegistryBackedOperationalRegistry(cap_registry)
-        provider = op_registry.find_for_capability("fallacy_detection")
+        provider = op_registry.find_for_capability("hierarchical_fallacy_detection")
         if provider:
             result = await provider.invoke(text, context)
     """
@@ -184,11 +184,26 @@ class RegistryBackedOperationalRegistry:
 # ``_match_capabilities`` dropped them without a trace. The capability-table
 # census in ``test_one_capability_surface_1842.py`` holds every name here to a
 # provider of ``setup_registry()``.
+#
+# #4237 — and every value is a name a STATE WRITER answers, because a bridge
+# phase reaches the acts only through the shared state: a phase that completes
+# with no writer leaves the acts reading an empty axis. The guard
+# ``test_bridge_map_has_state_writers_4237.py`` holds both properties (a
+# writer, one producer) for every name below.
 _OBJECTIVE_CAPABILITY_MAP: Dict[str, List[str]] = {
     "identifier": ["fact_extraction"],
     "extraire": ["fact_extraction"],
-    "détecter": ["fallacy_detection"],
-    "sophisme": ["fallacy_detection"],
+    # #4237 — the name must name ONE producer whose output a state writer
+    # reads. "fallacy_detection" is an alias TWO providers answer with TWO
+    # output shapes (the hierarchical descent returns {"fallacies": [...]},
+    # the self-hosted adapter returns {"detected_fallacies": {...}}), so no
+    # writer can be keyed on it: the bridge's phase ran, produced its result,
+    # and nothing wrote it — the acts then read an empty axis and said the
+    # document had no weak point. The name below is the one the standard
+    # workflows already ask for: one provider, one shape, one writer
+    # (``_write_hierarchical_fallacy_to_state``).
+    "détecter": ["hierarchical_fallacy_detection"],
+    "sophisme": ["hierarchical_fallacy_detection"],
     "analyser": ["fol_reasoning"],
     "structure": ["fol_reasoning"],
     "logique": ["fol_reasoning", "propositional_logic"],

@@ -177,7 +177,15 @@ def join(
             unplaced["fallacy"].append(f)
             continue
         mv[k]["fallacies"].append(dict(f, id=fid))
-    for c in state.get("counter_arguments") or []:
+    # #4176 — an objection not aimed at the speaker is not printed, on the map
+    # either. Local import (#3640): the package of the agents loads the model
+    # stack, and this module is loaded when a map is asked for.
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        printable_counters,
+    )
+
+    counters = printable_counters(state.get("counter_arguments") or [])
+    for c in counters:
         k = movement_of(locate(c.get("original_argument")))
         via["counter_quote"] += k is not None
         if k is None:
@@ -206,7 +214,7 @@ def join(
         mv[k]["review"].append(it)
     totals = dict(
         fallacy=len(fal),
-        counter=len(state.get("counter_arguments") or []),
+        counter=len(counters),
         quality=len(state.get("argument_quality_scores") or {}),
         review=len((state.get("coverage_review") or {}).get("items") or []),
     )

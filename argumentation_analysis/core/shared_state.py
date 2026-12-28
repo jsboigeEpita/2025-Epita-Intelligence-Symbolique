@@ -29,6 +29,15 @@ if not state_logger.handlers and not state_logger.propagate:
     state_logger.setLevel(logging.INFO)
 
 
+# #4236 — the producer name of a unit an AGENT wrote through the kernel
+# functions. The pipeline's two names were ``llm_extract`` (the structured
+# extraction writer) and ``kb_heuristic`` (the splitter); a unit an agent
+# added by hand had NO name, so ``add_argument`` wrote no provenance at all
+# and the reader read that absence as "the analysis rests on the opening".
+# The name lives here so the two kernel surfaces and the readers share it.
+PRODUCER_AGENT_EXTRACT = "agent_extract"
+
+
 def locate_unit_offset(unit_key: str, raw_text: str) -> Tuple[Optional[int], str]:
     """#2850 slice A — THE offset rule for argument provenance.
 
@@ -833,7 +842,8 @@ class RhetoricalAnalysisState:
         # reading_window.selected_text, lu par le rapport (build_narrative).
         self.reading_window_status: Dict[str, Dict[str, Any]] = {}
         # #2850 slice A — provenance de chaque unité d'identified_arguments :
-        # {arg_id: {"producer": "llm_extract"|"kb_heuristic", "offset": int|None,
+        # {arg_id: {"producer": "llm_extract"|"kb_heuristic"|"agent_extract"
+        #           (#4236), "offset": int|None,
         #           "offset_basis": str, "source_quote": str}}. Side-table :
         # la VALEUR d'identified_arguments reste le texte seul (~20 lecteurs
         # la lisent telle quelle). Écrite par add_argument(producer=...),
@@ -941,12 +951,20 @@ class RhetoricalAnalysisState:
     ) -> str:
         """Ajoute un argument identifié et retourne son ID.
 
-        #2850 slice A — ``producer`` ("llm_extract" | "kb_heuristic") enregistre
+        #2850 slice A — ``producer`` ("llm_extract" | "kb_heuristic" |
+        "agent_extract", #4236) enregistre
         la provenance dans ``argument_provenance``, avec l'offset calculé par
         LA règle unique (``locate_unit_offset``) : la clé cherchée est la
         citation source quand elle existe, le texte sinon. Absence d'offset =
         nommée (jamais 0). Sans ``producer``, aucun enregistrement : les
         appelants hors couverture gardent le comportement d'avant.
+
+        #4236 — ``PRODUCER_AGENT_EXTRACT`` est ce que portent les fonctions
+        noyau : une unité qu'un agent a écrite porte son producteur et, si
+        l'agent a donné le passage, sa position ; sinon une absence NOMMÉE
+        d'offset. Une unité sans producteur n'est pas une unité sans
+        provenance : le lecteur ne peut plus lire l'absence de provenance
+        comme « l'ouverture du document ».
 
         #2973 (Expected 2) — quand le producteur a enregistré la position à
         laquelle il a extrait (``offset`` : le splitter kb_heuristic la connaît
@@ -1262,11 +1280,21 @@ class RhetoricalAnalysisState:
             f"État final_conclusion après enregistrement: {self.final_conclusion is not None}"
         )
 
-    def add_identified_arguments(self, arguments: List[str]) -> None:
-        """Ajoute une liste d'arguments identifiés."""
+    def add_identified_arguments(
+        self, arguments: List[str], producer: Optional[str] = None
+    ) -> None:
+        """Ajoute une liste d'arguments identifiés.
+
+        #4236 — ``producer`` nomme le producteur de la série : sans lui les
+        unités n'ont aucune provenance (le lecteur y lit « l'ouverture »),
+        avec lui elles portent au moins leur origine et l'absence NOMMÉE
+        d'offset. La forme de masse ne peut pas porter les passages
+        (l'outil noyau garde UN paramètre, #3744) : l'absence y est donc
+        nommée, jamais devinée.
+        """
         state_logger.info(f"Ajout de {len(arguments)} arguments identifiés...")
         for arg_desc in arguments:
-            self.add_argument(arg_desc)
+            self.add_argument(arg_desc, producer=producer)
 
     def add_identified_fallacies(self, fallacies: List[Dict[str, str]]) -> None:
         """Ajoute une liste de sophismes identifiés."""
@@ -1684,6 +1712,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4176 — whether this run asks if the document replies to its best
         # objections, resolved at pipeline setup; ``""`` is the control.
         self.document_reply_armed: str = ""
+        # #4176 — whether this run asks whom each counter-argument is aimed at,
+        # so the ones not aimed at the speaker are not printed; ``""`` is the
+        # control.
+        self.objection_aim_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -2222,6 +2254,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         attacked_component: Optional[str] = None,
         source_fallacy_id: Optional[str] = None,
         document_reply: Optional[Dict[str, Any]] = None,
+        objection_aim: Optional[str] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2270,6 +2303,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # only on the objections that were asked about.
         if document_reply:
             entry.update(document_reply)
+        # #4176 — whom the objection is aimed at, only when it was asked.
+        if objection_aim:
+            entry["objection_aim"] = objection_aim
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id
@@ -3630,6 +3666,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"document_reply_armed": self.document_reply_armed}
                         if self.document_reply_armed
+                        else {}
+                    ),
+                    **(
+                        {"objection_aim_armed": self.objection_aim_armed}
+                        if self.objection_aim_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.
