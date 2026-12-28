@@ -21,6 +21,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     isolated_scripted_arm,
     main,
     measure_justification,
+    paid_arm,
     plan_from_states,
     require_recorded_units,
     resolve_selected_inputs,
@@ -147,6 +148,67 @@ async def test_declared_spend_reserves_worst_case_even_on_failure():
     assert str(budget.reserved) == "0.026"
     with pytest.raises(SelectionError):
         DeclaredSpendBudget("synthetic", 1000, 100, "NaN", "1", "0", "1")
+
+
+async def test_paid_arm_returns_measures_and_detects_swallowed_guard_refusal():
+    attempts = []
+
+    async def create(**kwargs):
+        attempts.append(kwargs)
+        return "ok"
+
+    endpoint = SimpleNamespace(create=create)
+    service = SimpleNamespace(
+        client=SimpleNamespace(
+            max_retries=0, chat=SimpleNamespace(completions=endpoint)
+        )
+    )
+    passage = "a synthetic passage with enough words to reach the run threshold"
+    population = [
+        {
+            "key": "doc_A/unit1",
+            "text": f'claim [quote: "{passage}"]',
+            "statements": [],
+            "frame": {},
+            "author": None,
+        }
+    ]
+    spend = DeclaredSpendBudget("synthetic", 1000, 100, "10", "20", "0.001", "1")
+
+    async def walker(text, unit_id, svc, taxonomy, **kwargs):
+        await svc.client.chat.completions.create(model="synthetic", max_tokens=10)
+        return {"fallacies": [{"justification": passage}]}
+
+    rows = await paid_arm(
+        walker, service, "synthetic", population, 2, CallBudget(2), 1, spend
+    )
+    assert len(attempts) == len(rows) == 2
+    assert all(row["findings"][0]["whole"] for row in rows)
+    assert passage not in repr(rows)
+    assert endpoint.create is create
+
+    async def swallowing_walker(text, unit_id, svc, taxonomy, **kwargs):
+        for _ in range(2):
+            try:
+                await svc.client.chat.completions.create(
+                    model="synthetic", max_tokens=10
+                )
+            except SelectionError:
+                pass
+        return {"fallacies": []}
+
+    with pytest.raises(SelectionError, match="guard refused"):
+        await paid_arm(
+            swallowing_walker,
+            service,
+            "synthetic",
+            population,
+            1,
+            CallBudget(1),
+            1,
+            spend,
+        )
+    assert endpoint.create is create
 
 
 async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():

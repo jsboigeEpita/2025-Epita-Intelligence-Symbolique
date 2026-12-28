@@ -237,8 +237,16 @@ class GuardedCompletions:
         self._walk = walk
         self._spend = spend
         self.request_hashes: List[str] = []
+        self.refused = False
 
     async def create(self, **kwargs: Any) -> Any:
+        try:
+            return await self._create_checked(**kwargs)
+        except SelectionError:
+            self.refused = True
+            raise
+
+    async def _create_checked(self, **kwargs: Any) -> Any:
         if self._client.max_retries != 0:
             raise SelectionError("SDK retries must be disabled")
         if kwargs.get("stream", False) is not False:
@@ -460,6 +468,78 @@ async def scripted_plan(
     first = await scripted_arm(arm_a, population)
     second = await scripted_arm(arm_b, population)
     return build_plan(first, second, draws, max_calls_per_walk, max_calls)
+
+
+async def paid_arm(
+    walker: Any,
+    service: Any,
+    taxonomy_path: str,
+    population: List[Dict[str, Any]],
+    draws: int,
+    total: CallBudget,
+    max_calls_per_walk: int,
+    spend: DeclaredSpendBudget,
+) -> List[Dict[str, Any]]:
+    """Run one revision's real per-unit walker; return private-text-free measures.
+
+    This is a building block, not a stand-alone spending authorization. The
+    dedicated service must use the configured OpenAI-compatible client only.
+    Caller verifies both arms' inputs, provider pricing/limits and the plan first.
+    """
+    _request_bound(len(population), draws, max_calls_per_walk, total.limit * 2)
+    client = service.client
+    endpoint = client.chat.completions
+    original = endpoint.create
+    rows: List[Dict[str, Any]] = []
+    try:
+        for unit in population:
+            key = unit["key"]
+            if not isinstance(key, str) or "/" not in key:
+                raise SelectionError("invalid unit key")
+            for draw in range(draws):
+                guard = GuardedCompletions(
+                    client, total, CallBudget(max_calls_per_walk), spend
+                )
+                endpoint.create = guard.create
+                try:
+                    result = await walker(
+                        unit["text"],
+                        key.split("/", 1)[1],
+                        service,
+                        taxonomy_path,
+                        document_statements=unit["statements"],
+                        document_frame=unit["frame"],
+                        stated_author=unit["author"],
+                    )
+                finally:
+                    endpoint.create = original
+                if guard.refused:
+                    raise SelectionError("SDK guard refused a walk request")
+                if not isinstance(result, dict):
+                    raise SelectionError("walker returned an invalid result")
+                findings = result.get("fallacies")
+                if not isinstance(findings, list):
+                    raise SelectionError("walker returned no finding list")
+                measures = []
+                for finding in findings:
+                    if not isinstance(finding, dict):
+                        raise SelectionError("walker returned a malformed finding")
+                    text = finding.get("justification") or ""
+                    measures.append(measure_justification(unit["text"], text))
+                rows.append(
+                    {
+                        "key": key,
+                        "draw": draw,
+                        "attempts": len(guard.request_hashes),
+                        "request_hashes": guard.request_hashes,
+                        "findings": measures,
+                        "error": bool(result.get("error") or result.get("timed_out")),
+                        "timeout_fallback": bool(result.get("timed_out_fallback")),
+                    }
+                )
+    finally:
+        endpoint.create = original
+    return rows
 
 
 def select_units(
