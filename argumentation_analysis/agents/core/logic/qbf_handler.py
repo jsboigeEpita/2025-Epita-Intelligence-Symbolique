@@ -10,6 +10,7 @@ Uses Tweety's logics.qbf module: org.tweetyproject.logics.qbf
 
 import jpype
 import logging
+import re
 from typing import Dict, List, Any, Optional, Tuple
 
 from .tweety_initializer import TweetyInitializer
@@ -51,6 +52,7 @@ class QBFHandler:
         self._Disjunction = jpype.JClass(f"{pl_pkg}.Disjunction")
         self._Implication = jpype.JClass(f"{pl_pkg}.Implication")
         self._PlBeliefSet = jpype.JClass(f"{pl_pkg}.PlBeliefSet")
+        self._PlParser = jpype.JClass("org.tweetyproject.logics.pl.parser.PlParser")
         # #1178: Disjunction/Conjunction have both (PlFormula, PlFormula) and
         # (PlFormula...) varargs ctors — JPype cannot resolve the overload when
         # passed two concrete formulas. Casting the args to the declared
@@ -76,30 +78,11 @@ class QBFHandler:
 
     def _parse_simple_formula(self, formula_str: str):
         """Parse a simple PL formula string (supports !, &, |, =>)."""
-        formula_str = formula_str.strip()
-        if formula_str.startswith("!"):
-            inner = self._parse_simple_formula(formula_str[1:])
-            return self._Negation(inner)
-        if "=>" in formula_str:
-            parts = formula_str.split("=>", 1)
-            left = self._parse_simple_formula(parts[0])
-            right = self._parse_simple_formula(parts[1])
-            return self._Implication(left, right)
-        if "&" in formula_str:
-            parts = formula_str.split("&")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            result = formulas[0]
-            for f in formulas[1:]:
-                result = self._Conjunction(self._cast_formula(result), self._cast_formula(f))
-            return result
-        if "|" in formula_str:
-            parts = formula_str.split("|")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            result = formulas[0]
-            for f in formulas[1:]:
-                result = self._Disjunction(self._cast_formula(result), self._cast_formula(f))
-            return result
-        return self._Proposition(formula_str.strip())
+        normalized = re.sub(r"(?<!&)&(?!&)", "&&", formula_str.strip())
+        normalized = re.sub(r"(?<!\|)\|(?!\|)", "||", normalized)
+        return self._PlParser().parseFormula(
+            jpype.JClass("java.io.StringReader")(normalized)
+        )
 
     def check_validity(
         self,
@@ -119,25 +102,42 @@ class QBFHandler:
             # Build the matrix formula
             matrix = self._parse_simple_formula(formula_str)
 
-            # Wrap with quantifiers (innermost first)
-            quantified = matrix
+            # Expand quantifiers from inside out. Tweety's QBF world evaluator
+            # does not correctly evaluate even ``exists x: x`` in this version.
+            # Bound expansion explicitly rather than allowing exponential growth
+            # on untrusted input. Free variables retain universal validity.
+            variable_count = sum(len(q.get("vars", [])) for q in quantifiers)
+            if variable_count > 10:
+                raise ValueError("QBF expansion exceeds the 10-variable bound")
+            expanded = matrix
+            true_formula = jpype.JClass(
+                "org.tweetyproject.logics.pl.syntax.Tautology"
+            )()
+            false_formula = jpype.JClass(
+                "org.tweetyproject.logics.pl.syntax.Contradiction"
+            )()
             for q in reversed(quantifiers):
                 q_type = q.get("type", "forall")
-                variables = q.get("vars", [])
-                HashSet = jpype.JClass("java.util.HashSet")
-                var_set = HashSet()
-                for v in variables:
-                    var_set.add(self._Proposition(v))
-                if q_type == "exists":
-                    quantified = self._ExistsQuantifiedFormula(quantified, var_set)
-                else:
-                    quantified = self._ForallQuantifiedFormula(quantified, var_set)
+                if q_type not in ("forall", "exists"):
+                    raise ValueError(f"Unknown quantifier: {q_type}")
+                for name in q.get("vars", []):
+                    variable = self._Proposition(name)
+                    positive, negative = expanded, expanded
+                    while positive.numberOfOccurrences(variable):
+                        positive = positive.replace(variable, true_formula, 1)
+                    while negative.numberOfOccurrences(variable):
+                        negative = negative.replace(variable, false_formula, 1)
+                    operator = (
+                        self._Conjunction if q_type == "forall" else self._Disjunction
+                    )
+                    expanded = operator(
+                        self._cast_formula(positive), self._cast_formula(negative)
+                    )
 
-            # Create belief set and reason
+            # Validity asks whether the empty theory entails the expansion.
             bs = self._PlBeliefSet()
-            bs.add(quantified)
             reasoner = self._NaiveQbfReasoner()
-            result = reasoner.query(bs, quantified)
+            result = reasoner.query(bs, expanded)
             is_valid = bool(result)
 
             return is_valid, f"QBF {'VALID' if is_valid else 'INVALID'}: {formula_str}"
