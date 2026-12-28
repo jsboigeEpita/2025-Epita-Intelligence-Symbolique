@@ -151,6 +151,35 @@ async def test_declared_spend_reserves_worst_case_even_on_failure():
         DeclaredSpendBudget("synthetic", 1000, 100, "NaN", "1", "0", "1")
 
 
+def test_persistent_reservations_survive_retry_and_serialize_concurrency(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from scripts.panel.quote_tail_probe_3741 import PersistentSpendLedger
+
+    path = tmp_path / "ledger.sqlite"
+    PersistentSpendLedger.create(path, "0.03")
+    with pytest.raises(FileExistsError):
+        PersistentSpendLedger.create(path, "1")
+
+    def reserve(index):
+        try:
+            PersistentSpendLedger.reserve(path, f"{index:032x}", "0.02")
+            return True
+        except SelectionError:
+            return False
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(reserve, [1, 2])) == [False, True]
+    with pytest.raises(SelectionError, match="ceiling"):
+        PersistentSpendLedger.reserve(path, "f" * 32, "0.011")
+    PersistentSpendLedger.reserve(path, "e" * 32, "0.01")
+    with pytest.raises(SelectionError):
+        PersistentSpendLedger.reserve(path, "e" * 32, "0.01")
+    for value in ("NaN", "0", "0.0000000000001"):
+        with pytest.raises(SelectionError):
+            PersistentSpendLedger._amount(value)
+
+
 def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkeypatch):
     from scripts.panel import quote_tail_probe_3741 as probe
 

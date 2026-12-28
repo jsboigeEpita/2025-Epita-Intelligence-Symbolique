@@ -8,7 +8,9 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import re
+import sqlite3
 import subprocess
 import sys
 from decimal import Decimal, InvalidOperation
@@ -143,6 +145,74 @@ class BudgetedTransport:
 
     async def get_chat_message_contents(self, *args: Any, **kwargs: Any) -> Any:
         return await self._invoke("get_chat_message_contents", *args, **kwargs)
+
+
+class PersistentSpendLedger:
+    """Reserve whole runs in one local SQLite ledger, including failed runs.
+
+    This is not a provider-side limit. Its scope is this one trusted local file;
+    separate ledgers and provider-side charges remain outside its accounting.
+    """
+
+    @staticmethod
+    def _amount(value: str) -> int:
+        try:
+            amount = Decimal(value)
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise SelectionError("invalid ledger amount") from exc
+        if not amount.is_finite() or not 0 < amount <= Decimal("1000000"):
+            raise SelectionError("invalid ledger amount")
+        units = amount * 10**12
+        if units != units.to_integral_value():
+            raise SelectionError("ledger amount exceeds twelve decimal places")
+        return int(units)
+
+    @classmethod
+    def create(cls, path: Path, limit: str) -> None:
+        ceiling = cls._amount(limit)
+        # Never replace an existing ledger, even an incomplete one.
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(fd)
+        with sqlite3.connect(path) as db:
+            db.execute("CREATE TABLE policy (limit_units TEXT NOT NULL)")
+            db.execute(
+                "CREATE TABLE reservations (run_id TEXT PRIMARY KEY, units TEXT NOT NULL)"
+            )
+            db.execute("INSERT INTO policy VALUES (?)", (str(ceiling),))
+
+    @classmethod
+    def reserve(cls, path: Path, run_id: str, amount: str) -> None:
+        if re.fullmatch(r"[0-9a-f]{32}", run_id) is None:
+            raise SelectionError("invalid run identifier")
+        requested = cls._amount(amount)
+        if not path.is_file():
+            raise SelectionError("ledger not found")
+        try:
+            with sqlite3.connect(path, timeout=30) as db:
+                db.execute("BEGIN IMMEDIATE")
+                policies = db.execute("SELECT limit_units FROM policy").fetchall()
+                if len(policies) != 1:
+                    raise SelectionError("invalid ledger policy")
+                stored = [policies[0][0]] + [
+                    row[0] for row in db.execute("SELECT units FROM reservations")
+                ]
+                if any(
+                    not isinstance(value, str)
+                    or re.fullmatch(r"[1-9][0-9]{0,18}", value) is None
+                    for value in stored
+                ):
+                    raise SelectionError("invalid ledger amounts")
+                ceiling = int(stored[0])
+                reserved = sum(int(value) for value in stored[1:])
+                if reserved + requested > ceiling:
+                    raise SelectionError("persistent ledger ceiling exhausted")
+                db.execute(
+                    "INSERT INTO reservations VALUES (?, ?)", (run_id, str(requested))
+                )
+        except sqlite3.IntegrityError as exc:
+            raise SelectionError("run identifier already reserved") from exc
+        except sqlite3.Error as exc:
+            raise SelectionError("persistent ledger unavailable") from exc
 
 
 class DeclaredSpendBudget:
