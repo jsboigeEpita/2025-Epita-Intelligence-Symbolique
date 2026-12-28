@@ -9,6 +9,11 @@ from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
+from argumentation_analysis.agents.core.logic.ranking_handler import RankingHandler
+from argumentation_analysis.agents.core.logic.social_handler import SocialHandler
+from argumentation_analysis.agents.core.logic.probabilistic_handler import (
+    ProbabilisticHandler,
+)
 from argumentation_analysis.agents.core.logic.setaf_handler import SetAFHandler
 from argumentation_analysis.agents.core.logic.weighted_handler import WeightedHandler
 from argumentation_analysis.agents.core.logic.tweety_initializer import (
@@ -22,6 +27,48 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize("method", RankingHandler.supported_methods())
+def test_ranking_attack_changes_order(method):
+    handler = RankingHandler(ready_initializer())
+    without = handler.rank_arguments(["a", "b"], [], method)["comparisons"]
+    with_attack = handler.rank_arguments(["a", "b"], [["a", "b"]], method)[
+        "comparisons"
+    ]
+    assert "a>b" not in without
+    assert with_attack.get("a>b") is True
+
+
+@pytest.mark.parametrize("method", sorted(RankingHandler.UNAVAILABLE))
+def test_ranking_unconfigured_methods_are_not_advertised(method):
+    handler = RankingHandler(ready_initializer())
+    assert method not in handler.supported_methods()
+    with pytest.raises(ValueError, match="Unsupported ranking reasoner"):
+        handler.rank_arguments(["a", "b"], [["a", "b"]], method)
+
+
+def test_social_attack_changes_score():
+    handler = SocialHandler(ready_initializer())
+    votes = {"a": (5, 1), "b": (5, 1)}
+    without = handler.analyze_social_framework(["a", "b"], [], votes)["scores"]
+    with_attack = handler.analyze_social_framework(["a", "b"], [["a", "b"]], votes)[
+        "scores"
+    ]
+    assert without["a"] == pytest.approx(without["b"])
+    assert with_attack["a"] > with_attack["b"]
+
+
+def test_probabilistic_attack_changes_acceptance():
+    handler = ProbabilisticHandler(ready_initializer())
+    probabilities = {"a": 0.5, "b": 1.0}
+    without = handler.analyze_probabilistic_framework(["a", "b"], [], probabilities)
+    with_attack = handler.analyze_probabilistic_framework(
+        ["a", "b"], [["a", "b"]], probabilities
+    )
+    assert without["acceptance_probabilities"]["b"] == pytest.approx(1.0)
+    assert with_attack["acceptance_probabilities"]["b"] == pytest.approx(0.5)
 
 
 @pytest.mark.parametrize("framework_type", ["necessity", "evidential"])
