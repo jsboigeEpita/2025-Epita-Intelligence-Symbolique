@@ -53,7 +53,14 @@ class ABAHandler:
                     f"Unknown ABA semantics: {semantics}. Available: {list(self.REASONERS.keys())}"
                 )
             cls = jpype.JClass(self.REASONERS[semantics])
-            self._reasoner_cache[semantics] = cls()
+            if semantics == "flat":
+                # Flat is a reduction, not a semantics: use preferred models.
+                dung_semantics = jpype.JClass(
+                    "org.tweetyproject.arg.dung.semantics.Semantics"
+                )
+                self._reasoner_cache[semantics] = cls(dung_semantics.PR)
+            else:
+                self._reasoner_cache[semantics] = cls()
         return self._reasoner_cache[semantics]
 
     def analyze_aba_framework(
@@ -88,8 +95,7 @@ class ABAHandler:
                 for asm_name, contrary_name in contraries.items():
                     asm_prop = self.Proposition(asm_name)
                     contrary_prop = self.Proposition(contrary_name)
-                    assumption = self.Assumption(asm_prop)
-                    assumption.setConclusion(contrary_prop)
+                    theory.add(self.Negation(asm_prop, contrary_prop))
 
             # Add rules
             for rule_def in rules:
@@ -117,12 +123,7 @@ class ABAHandler:
                 "extensions": sorted(ext_list),
                 "assumptions": sorted(assumptions),
                 "rules_count": len(rules),
-                # #1648 Wave-2 site 1: echo the contraries so the writer can
-                # preserve them in a ``formalism_specific`` sidecar. The
-                # handler consumes them at l.86-92 to build the AbaTheory but
-                # used to drop them on exit — the inventory called this a
-                # "real loss at the handler level, not the writer's fault".
-                # Echo-only: we do not derive anything from them here.
+                # Preserve the same contraries passed to the theory for writers.
                 "contraries": dict(contraries) if contraries else {},
                 "statistics": {
                     "assumptions_count": len(assumptions),
