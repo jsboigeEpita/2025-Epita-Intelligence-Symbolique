@@ -57,6 +57,9 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.reporting.restitution.aspic_attack_origin import (
+    is_report_authored_attack,
+)
 from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.agents.core.context.blind_spot_check import (
     HISTORIAN,
@@ -2113,13 +2116,22 @@ def _aspic_finding(state: Any) -> Optional[StructuredArgFinding]:
     for entry in entries:
         if not isinstance(entry, dict):
             continue
+        report_attack_present = False
         for atk in entry.get("attacks") or []:
             if not isinstance(atk, dict):
+                continue
+            if is_report_authored_attack(atk):
+                report_attack_present = True
                 continue
             scope = str(atk.get("scope", "unresolved"))
             if scope not in scope_counts:
                 scope = "unresolved"
             scope_counts[scope] += 1
+        # The extensions are computed from the whole framework: when it
+        # includes our own attack, its contested sets cannot be attributed to
+        # the document independently of that attack.
+        if report_attack_present:
+            continue
         extensions = entry.get("extensions") or []
         if not isinstance(extensions, list):
             continue

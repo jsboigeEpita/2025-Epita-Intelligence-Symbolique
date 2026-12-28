@@ -61,6 +61,9 @@ from argumentation_analysis.agents.core.logic.bipolar_insight import (
     detect_multi_dependent_supports,
 )
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move
+from argumentation_analysis.reporting.restitution.aspic_attack_origin import (
+    is_report_authored_attack,
+)
 from argumentation_analysis.orchestration.delp_derivation import (
     COVER_PARTIAL_JOIN,
     delp_head,
@@ -612,6 +615,8 @@ def _aspic_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
             continue
         for attack in entry.get("attacks") or []:
             if not isinstance(attack, Mapping):
+                continue
+            if is_report_authored_attack(attack):
                 continue
             scope = attack.get("scope")
             target = attack.get("target")
