@@ -11,6 +11,7 @@ Uses Tweety's CL module: org.tweetyproject.logics.cl
 
 import jpype
 import logging
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from .tweety_initializer import TweetyInitializer
@@ -43,6 +44,7 @@ class CLHandler:
             self._ClBeliefSet = jpype.JClass(f"{cl_pkg}.ClBeliefSet")
 
             self._ClParser = jpype.JClass("org.tweetyproject.logics.cl.parser.ClParser")
+            self._PlParser = jpype.JClass("org.tweetyproject.logics.pl.parser.PlParser")
             self._SimpleCReasoner = jpype.JClass(
                 "org.tweetyproject.logics.cl.reasoner.SimpleCReasoner"
             )
@@ -158,20 +160,12 @@ class CLHandler:
         return kb
 
     def _parse_simple_formula(self, formula_str: str) -> Any:
-        """Parse a simple PL formula string (supports !, &, |)."""
-        formula_str = formula_str.strip()
-        if formula_str.startswith("!"):
-            inner = self._parse_simple_formula(formula_str[1:])
-            return self._Negation(inner)
-        if "&" in formula_str:
-            parts = formula_str.split("&")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            return self.conjunction(*formulas)
-        if "|" in formula_str:
-            parts = formula_str.split("|")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            return self.disjunction(*formulas)
-        return self._Proposition(formula_str.strip())
+        """Parse PL syntax with Tweety, accepting single or doubled connectives."""
+        normalized = re.sub(r"(?<!&)&(?!&)", "&&", formula_str.strip())
+        normalized = re.sub(r"(?<!\|)\|(?!\|)", "||", normalized)
+        return self._PlParser().parseFormula(
+            jpype.JClass("java.io.StringReader")(normalized)
+        )
 
     # ── Reasoning ────────────────────────────────────────────────────
 

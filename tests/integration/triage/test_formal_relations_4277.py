@@ -47,6 +47,14 @@ def test_sat_implication_changes_entailment():
     assert handler.query(["a", "a => b"], "b") is True
 
 
+def test_conditional_formula_parser_respects_negation_precedence():
+    handler = CLHandler(ready_initializer())
+    parser = jpype.JClass("org.tweetyproject.logics.pl.parser.PlParser")()
+    reader = jpype.JClass("java.io.StringReader")
+    expected = parser.parseFormula(reader("!a && b"))
+    assert handler._parse_simple_formula("!a & b") == expected
+
+
 def test_dialogue_opponent_attack_changes_outcome():
     handler = DialogueHandler(ready_initializer())
     without = handler.execute_dialogue(["a"], [], ["b"], [], "a")

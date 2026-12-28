@@ -149,33 +149,26 @@ class TestFormulaBuilders:
 
 
 class TestSimpleFormulaParser:
-    def test_atom(self, mock_initializer, mock_jpype):
+    @pytest.mark.parametrize(
+        ("formula", "normalized"),
+        [
+            ("bird", "bird"),
+            ("!flies", "!flies"),
+            ("a&b", "a&&b"),
+            ("a|b", "a||b"),
+            ("  bird  ", "bird"),
+            ("!a && (b || c)", "!a && (b || c)"),
+        ],
+    )
+    def test_delegates_to_tweety(
+        self, mock_initializer, mock_jpype, formula, normalized
+    ):
         handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("bird")
-        handler._Proposition.assert_called_with("bird")
-
-    def test_negation(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("!flies")
-        handler._Proposition.assert_called_with("flies")
-        handler._Negation.assert_called_once()
-
-    def test_conjunction(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("a&b")
-        assert handler._Proposition.call_count >= 2
-        handler._Conjunction.assert_called_once()
-
-    def test_disjunction(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("a|b")
-        assert handler._Proposition.call_count >= 2
-        handler._Disjunction.assert_called_once()
-
-    def test_strips_whitespace(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("  bird  ")
-        handler._Proposition.assert_called_with("bird")
+        result = handler._parse_simple_formula(formula)
+        reader = mock_jpype[1]["java.io.StringReader"]
+        reader.assert_called_once_with(normalized)
+        handler._PlParser.return_value.parseFormula.assert_called_once_with(reader.return_value)
+        assert result == handler._PlParser.return_value.parseFormula.return_value
 
 
 # ──── KB Construction ────
@@ -212,7 +205,8 @@ class TestKBConstruction:
     def test_negated_conclusion(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         kb = handler.create_knowledge_base(conditionals=[("!flies", "penguin")])
-        handler._Negation.assert_called_once()
+        assert kb.add.call_count == 1
+        assert handler._PlParser.return_value.parseFormula.call_count == 2
 
 
 # ──── Reasoner ────
