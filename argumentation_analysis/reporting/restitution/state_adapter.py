@@ -20,10 +20,13 @@ from argumentation_analysis.agents.core.context.arena_place import (
     ArenaPlaceCheck,
     _place_pattern,
     confront_state_places,
+    is_audience,
 )
 
 
-def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
+def _confront_vote(
+    value: Any, check: ArenaPlaceCheck | None, protected_players: set[str]
+) -> Any:
     """Confront names without merging distinct ballot labels or their references."""
     strings: set[str] = set()
     identities: set[str] = set()
@@ -44,7 +47,7 @@ def _confront_vote(value: Any, check: ArenaPlaceCheck | None) -> Any:
     collect(value)
 
     def confront(text: str) -> str:
-        if not check or not check.contradicted:
+        if not check or not check.contradicted or text.casefold() in protected_players:
             return text
         for place in check.places:
             pattern = re.compile(_place_pattern(place).pattern, re.IGNORECASE)
@@ -265,6 +268,18 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
                 if isinstance(preferences, dict)
                 else {}
             )
+            players = strategic.get("players")
+            protected_players = (
+                {
+                    player["name"].casefold()
+                    for player in players
+                    if isinstance(player, dict)
+                    and isinstance(player.get("name"), str)
+                    and not is_audience(player)
+                }
+                if isinstance(players, list)
+                else set()
+            )
             out["strategic_vote"] = _confront_vote(
                 {
                     "preferences": preferences,
@@ -276,6 +291,7 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
                     ),
                 },
                 confront_state_places(state),
+                protected_players,
             )
     # Carry only the derived count: the appendix's opt-in full-state dump must
     # not receive raw_text or source quotes merely to compute a passage count.

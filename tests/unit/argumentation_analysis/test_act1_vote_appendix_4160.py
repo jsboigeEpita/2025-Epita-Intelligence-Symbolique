@@ -110,6 +110,40 @@ def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypat
     assert first in appendix and second in appendix
 
 
+def test_place_correction_preserves_institution_player(monkeypatch):
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
+    from argumentation_analysis.reporting.restitution import state_adapter
+
+    monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
+    monkeypatch.setattr(
+        state_adapter,
+        "confront_state_places",
+        lambda state: ArenaPlaceCheck(
+            status="contradicted", places=("Nordville",), document_place="Sudville"
+        ),
+    )
+    read = _read()
+    read["players"] = [
+        {"name": "Nordville Tribune", "role": "institution"},
+        {"name": "Nordville audience", "role": "audience"},
+    ]
+    read["preferences"] = {
+        "Nordville Tribune": ["choix A"],
+        "Nordville audience": ["choix A"],
+    }
+    read["game"]["players"] = ["Nordville Tribune", "Nordville audience"]
+    read["game"]["single_player"] = [
+        {"player": "Nordville Tribune", "winner": "choix A"}
+    ]
+    vote = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))[
+        "strategic_vote"
+    ]
+    assert vote["game"]["players"] == ["Nordville Tribune", "Sudville audience"]
+    assert "Nordville Tribune" in vote["preferences"]
+    assert "Sudville audience" in vote["preferences"]
+    assert vote["game"]["single_player"][0]["player"] == "Nordville Tribune"
+
+
 def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
     from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
     from argumentation_analysis.reporting.restitution import state_adapter
