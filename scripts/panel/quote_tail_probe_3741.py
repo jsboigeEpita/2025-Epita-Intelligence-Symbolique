@@ -11,6 +11,7 @@ import json
 import re
 import subprocess
 import sys
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
 
@@ -144,6 +145,77 @@ class BudgetedTransport:
         return await self._invoke("get_chat_message_contents", *args, **kwargs)
 
 
+class DeclaredSpendBudget:
+    """Reserve a declared worst-case provider charge before each SDK attempt.
+
+    This ceiling is conditional on the supplied model context limit, token
+    prices and extra per-call charge actually bounding the provider's billing.
+    It is not a provider-side spending limit.
+    """
+
+    def __init__(
+        self,
+        model: str,
+        max_input_tokens: int,
+        max_output_tokens: int,
+        input_per_million: str,
+        output_per_million: str,
+        extra_per_call: str,
+        limit: str,
+    ) -> None:
+        if not isinstance(model, str) or not model:
+            raise SelectionError("model must be specified")
+        for value in (max_input_tokens, max_output_tokens):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise SelectionError("token ceilings must be positive integers")
+        try:
+            prices = [
+                Decimal(x)
+                for x in (input_per_million, output_per_million, extra_per_call, limit)
+            ]
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise SelectionError("invalid spending parameters") from exc
+        if any(not x.is_finite() or x < 0 for x in prices) or prices[-1] <= 0:
+            raise SelectionError("invalid spending parameters")
+        self.model = model
+        self.max_output_tokens = max_output_tokens
+        self.limit = prices[-1]
+        self.per_attempt = (
+            Decimal(max_input_tokens) * prices[0] / 1_000_000
+            + Decimal(max_output_tokens) * prices[1] / 1_000_000
+            + prices[2]
+        )
+        if self.per_attempt <= 0:
+            raise SelectionError("attempt charge bound must be positive")
+        self.reserved = Decimal(0)
+        self._lock = asyncio.Lock()
+
+    async def invoke(
+        self, request: Dict[str, Any], call: Callable[[], Awaitable[_T]]
+    ) -> _T:
+        if request.get("model") != self.model:
+            raise SelectionError("request model differs from declared billing model")
+        caps = [
+            request[k]
+            for k in ("max_tokens", "max_completion_tokens")
+            if request.get(k) is not None
+        ]
+        if (
+            len(caps) != 1
+            or isinstance(caps[0], bool)
+            or not isinstance(caps[0], int)
+            or not 0 < caps[0] <= self.max_output_tokens
+        ):
+            raise SelectionError("request output cap is missing or exceeds the ceiling")
+        if request.get("n", 1) != 1:
+            raise SelectionError("multiple choices are not supported")
+        async with self._lock:
+            if self.reserved + self.per_attempt > self.limit:
+                raise SelectionError("declared spending ceiling exhausted")
+            self.reserved += self.per_attempt
+        return await call()
+
+
 class GuardedCompletions:
     """Count non-streaming SDK attempts at the create boundary, not service calls.
 
@@ -152,11 +224,18 @@ class GuardedCompletions:
     The caller must not bypass the guard through another client or endpoint.
     """
 
-    def __init__(self, client: Any, total: CallBudget, walk: CallBudget) -> None:
+    def __init__(
+        self,
+        client: Any,
+        total: CallBudget,
+        walk: CallBudget,
+        spend: Optional[DeclaredSpendBudget] = None,
+    ) -> None:
         self._client = client
         self._create = client.chat.completions.create
         self._total = total
         self._walk = walk
+        self._spend = spend
         self.request_hashes: List[str] = []
 
     async def create(self, **kwargs: Any) -> Any:
@@ -174,8 +253,13 @@ class GuardedCompletions:
 
         async def reserve_total() -> Any:
             async def send() -> Any:
-                self.request_hashes.append(digest)
-                return await self._create(**kwargs)
+                async def transport() -> Any:
+                    self.request_hashes.append(digest)
+                    return await self._create(**kwargs)
+
+                if self._spend is not None:
+                    return await self._spend.invoke(kwargs, transport)
+                return await transport()
 
             return await self._total.invoke(send)
 

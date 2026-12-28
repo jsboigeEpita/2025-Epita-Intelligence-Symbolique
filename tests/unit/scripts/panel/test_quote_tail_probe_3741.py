@@ -10,6 +10,7 @@ from scripts.panel import _common
 from scripts.panel.quote_tail_probe_3741 import (
     BudgetedTransport,
     CallBudget,
+    DeclaredSpendBudget,
     GuardedCompletions,
     SelectionError,
     build_plan,
@@ -118,6 +119,34 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
     assert sdk_requests[0]["model"] == "synthetic"
     assert sdk_requests[0]["messages"]
     assert all(r.get("tools") for r in sdk_requests[1:])
+
+
+async def test_declared_spend_reserves_worst_case_even_on_failure():
+    attempts = []
+
+    async def transport():
+        attempts.append(1)
+        raise RuntimeError("failed attempt")
+
+    budget = DeclaredSpendBudget("synthetic", 1000, 100, "10", "20", "0.001", "0.026")
+    request = {"model": "synthetic", "max_tokens": 100}
+    for invalid in (
+        {"model": "other", "max_tokens": 100},
+        {"model": "synthetic"},
+        {"model": "synthetic", "max_tokens": 101},
+        {"model": "synthetic", "max_tokens": 1, "n": 2},
+    ):
+        with pytest.raises(SelectionError):
+            await budget.invoke(invalid, transport)
+    results = await asyncio.gather(
+        *(budget.invoke(request, transport) for _ in range(3)), return_exceptions=True
+    )
+    assert sum(isinstance(result, RuntimeError) for result in results) == 2
+    assert sum(isinstance(result, SelectionError) for result in results) == 1
+    assert len(attempts) == 2
+    assert str(budget.reserved) == "0.026"
+    with pytest.raises(SelectionError):
+        DeclaredSpendBudget("synthetic", 1000, 100, "NaN", "1", "0", "1")
 
 
 async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():
