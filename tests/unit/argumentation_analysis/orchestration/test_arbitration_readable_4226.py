@@ -33,7 +33,7 @@ def _state():
     }
     return SimpleNamespace(
         dung_frameworks={"f": framework},
-        identified_arguments={"arg_1": {"text": "Une phrase inventée."}},
+        identified_arguments={"arg_1": "Une phrase inventée."},
         identified_fallacies={},
     )
 
@@ -49,7 +49,7 @@ def test_new_provenance_names_faults_and_passage():
 def test_long_passage_marks_the_truncation():
     state = _state()
     text = "Une phrase inventée. " * 12 + "Fin du passage."
-    state.identified_arguments["arg_1"]["text"] = text
+    state.identified_arguments["arg_1"] = text
     note = arbitration_note(state)
     assert f"{text[:160]}…" in note
     assert "Fin du passage." not in note
@@ -119,6 +119,35 @@ def test_pair_outcome_does_not_claim_why_or_other_candidates_status():
     note = arbitration_note(state)
     assert "écarte faux dilemme et maintient appel à la peur" in note
     assert "au bénéfice de" not in note
+
+
+def test_limit_counts_units_not_pairs():
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    extension = framework["extensions"]
+    # Two distinct contests on the first unit must not displace the eighth.
+    extension["candidates_provenance"].append(
+        {"id": "c", "target_argument": "arg_1", "fallacy_type": "autre faute"}
+    )
+    framework["attacks"].append(["a", "c"])
+    extension["surviving_ids"].append("c")
+    for number in range(2, 10):
+        unit = f"arg_{number}"
+        state.identified_arguments[unit] = f"Passage inventé numéro {number}."
+        first, second = f"a{number}", f"b{number}"
+        extension["candidates_provenance"].extend(
+            [
+                {"id": first, "target_argument": unit, "fallacy_type": "faute A"},
+                {"id": second, "target_argument": unit, "fallacy_type": "faute B"},
+            ]
+        )
+        extension["surviving_ids"].append(first)
+        extension["eliminated_ids"][second] = first
+        framework["attacks"].append([first, second])
+    note = arbitration_note(state)
+    assert "Passage inventé numéro 8." in note
+    assert "Passage inventé numéro 9." not in note
+    assert "1 unités au-delà de la limite" in note
 
 
 def test_same_fault_is_not_a_reader_contest():

@@ -625,9 +625,13 @@ def arbitration_note(state: Any) -> str:
         except ValueError:
             return (unit, 0)
 
-    ordered_units = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
+    ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
+    ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
+    selected_units = set(ordered_units[:_ARBITRATION_UNIT_CAP])
     lines: List[str] = []
-    for key in ordered_units[:_ARBITRATION_UNIT_CAP]:
+    for key in ordered_pairs:
+        if key[0] not in selected_units:
+            continue
         unit = key[0]
         slot = contests[key]
         arguments = getattr(state, "identified_arguments", {}) or {}
@@ -635,7 +639,7 @@ def arbitration_note(state: Any) -> str:
         text = (
             str(argument.get("text") or "").strip()
             if isinstance(argument, dict)
-            else ""
+            else argument.strip() if isinstance(argument, str) else ""
         )
         where = (
             f"passage « {text[:160]}{'…' if len(text) > 160 else ''} »"
@@ -668,7 +672,7 @@ def arbitration_note(state: Any) -> str:
     overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:
-        overflow_parts.append(f"{overflow} concours au-delà de la limite")
+        overflow_parts.append(f"{overflow} unités au-delà de la limite")
     if omitted:
         overflow_parts.append(f"{omitted} concours sans noms résolus")
     overflow_line = (
