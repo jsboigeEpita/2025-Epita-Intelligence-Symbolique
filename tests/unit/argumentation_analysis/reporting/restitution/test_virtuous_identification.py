@@ -358,13 +358,18 @@ class TestDetectVirtuousMode:
         assert leak not in a.reasoning
 
     def test_unresolved_fallacy_not_counted_as_localized(self):
-        # a fallacy with no target_argument_id is a resolution gap, not a
-        # characterization of the discourse as fallacy-laden
+        # #4251 — a fallacy with no target_argument_id is no longer read as a
+        # resolution gap: the gap is ours, and the sentence printed from it
+        # is about the TEXT. The row is not localized (nothing to localize it
+        # on), but it is a finding of the record and it refuses the virtue
+        # title. The reasoning names it — never a bare zero.
         s = _virtuous_state()
         s.identified_fallacies = {"fl_1": {"family": "ad hominem"}}  # no target
         a = detect_virtuous_mode(s)
-        assert a.fallacy_count == 0
-        assert a.is_virtuous is True
+        assert a.fallacy_count == 0  # nothing is localized: that stays true
+        assert a.unattached_fallacy_count == 1
+        assert a.is_virtuous is False
+        assert "sans passage" in a.reasoning
 
 
 class TestCoverageGate2975:
