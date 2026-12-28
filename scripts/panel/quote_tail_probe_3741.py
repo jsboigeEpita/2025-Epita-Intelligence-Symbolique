@@ -16,6 +16,7 @@ import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, TypeVar
+from urllib.parse import urlsplit
 
 _T = TypeVar("_T")
 
@@ -871,7 +872,7 @@ try:
         key = os.environ.get("OPENAI_API_KEY")
         if not key:
             raise ValueError("API key missing")
-        client = AsyncOpenAI(api_key=key, max_retries=0)
+        client = AsyncOpenAI(api_key=key, base_url=payload["base_url"], max_retries=0)
         try:
             settings = payload["pricing"]
             service = OpenAIChatCompletion(ai_model_id=settings["model"], async_client=client)
@@ -984,6 +985,7 @@ def paid_from_states(
     timeout: int,
     ledger_path: Path,
     run_id: str,
+    base_url: str,
 ) -> Dict[str, Any]:
     """Preflight both arms before the first call, then execute sequentially.
 
@@ -993,6 +995,24 @@ def paid_from_states(
     _require_paid_safeguards()
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
         raise SelectionError("timeout must be positive")
+    if not isinstance(base_url, str):
+        raise SelectionError("provider endpoint must be explicit")
+    try:
+        endpoint = urlsplit(base_url)
+        port = endpoint.port
+    except ValueError as exc:
+        raise SelectionError("invalid provider endpoint") from exc
+    if (
+        endpoint.scheme != "https"
+        or any(char.isspace() or char == "\\" for char in base_url)
+        or not endpoint.hostname
+        or endpoint.username is not None
+        or endpoint.password is not None
+        or endpoint.query
+        or endpoint.fragment
+        or (port is not None and not 1 <= port <= 65535)
+    ):
+        raise SelectionError("invalid provider endpoint")
     policy = DeclaredSpendBudget(**pricing)
     taxonomy = Path("argumentation_analysis/data/argumentum_fallacies_taxonomy.csv")
     try:
@@ -1021,6 +1041,7 @@ def paid_from_states(
         "max_calls_per_walk": max_calls_per_walk,
         "arm_max_calls": arm_max,
         "pricing": arm_pricing,
+        "base_url": base_url,
     }
     arm_a = isolated_paid_arm(tree_a, {**common, "expected": first}, timeout)
     _validate_paid_rows(arm_a, first, draws, max_calls_per_walk)
@@ -1106,6 +1127,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-usd")
     parser.add_argument("--ledger", type=Path)
     parser.add_argument("--run-id")
+    parser.add_argument("--base-url")
     parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args(argv)
     if args.mode == "paid":
@@ -1135,8 +1157,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             output: Dict[str, Any] = {"mode": "scripted_plan", **plan}
         else:
-            if args.ledger is None or args.run_id is None:
-                raise SelectionError("ledger and run identifier required")
+            if args.ledger is None or args.run_id is None or args.base_url is None:
+                raise SelectionError("ledger, run identifier and endpoint required")
             pricing = {
                 "model": args.model,
                 "max_input_tokens": args.max_input_tokens,
@@ -1158,6 +1180,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.timeout,
                 args.ledger,
                 args.run_id,
+                args.base_url,
             )
             output = {"mode": "paid", **result}
     except (OSError, ValueError, TypeError):

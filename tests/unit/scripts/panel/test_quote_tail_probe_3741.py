@@ -231,17 +231,63 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
         "limit": "0.051",
     }
     with pytest.raises(SelectionError, match="maximum cost"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
+        paid_from_states(
+            {},
+            {},
+            *trees,
+            1,
+            2,
+            4,
+            pricing,
+            60,
+            ledger,
+            "1" * 32,
+            "https://example.invalid/v1",
+        )
     assert calls == []
     pricing["limit"] = "0.052"
-    result = paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
+    result = paid_from_states(
+        {},
+        {},
+        *trees,
+        1,
+        2,
+        4,
+        pricing,
+        60,
+        ledger,
+        "1" * 32,
+        "https://example.invalid/v1",
+    )
     assert len(calls) == 2
     assert all(call[1]["arm_max_calls"] == 2 for call in calls)
     assert all(call[1]["pricing"]["limit"] == "0.026" for call in calls)
+    assert all(call[1]["base_url"] == "https://example.invalid/v1" for call in calls)
     assert result["declared_max_usd"] == "0.052"
+    for endpoint in (
+        "http://example.invalid",
+        "https://user:secret@example.invalid",
+        "https://example.invalid/?key=secret",
+    ):
+        with pytest.raises(SelectionError, match="endpoint"):
+            paid_from_states(
+                {}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "3" * 32, endpoint
+            )
     calls.clear()
     with pytest.raises(SelectionError, match="already reserved"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
+        paid_from_states(
+            {},
+            {},
+            *trees,
+            1,
+            2,
+            4,
+            pricing,
+            60,
+            ledger,
+            "1" * 32,
+            "https://example.invalid/v1",
+        )
     assert calls == []
 
     def fail_second(tree, payload, timeout):
@@ -251,7 +297,19 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
 
     monkeypatch.setattr(probe, "isolated_paid_arm", fail_second)
     with pytest.raises(SelectionError, match="timeout"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "2" * 32)
+        paid_from_states(
+            {},
+            {},
+            *trees,
+            1,
+            2,
+            4,
+            pricing,
+            60,
+            ledger,
+            "2" * 32,
+            "https://example.invalid/v1",
+        )
     with probe.sqlite3.connect(ledger) as db:
         assert db.execute(
             "SELECT arm, attempts FROM observations WHERE run_id = ?", ("2" * 32,)
@@ -267,7 +325,19 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     ).write_text("different")
     calls.clear()
     with pytest.raises(SelectionError, match="taxonomies differ"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
+        paid_from_states(
+            {},
+            {},
+            *trees,
+            1,
+            2,
+            4,
+            pricing,
+            60,
+            ledger,
+            "1" * 32,
+            "https://example.invalid/v1",
+        )
     assert calls == []
 
 
