@@ -204,15 +204,22 @@ def test_probabilistic_attack_changes_acceptance():
     assert with_attack["acceptance_probabilities"]["b"] == pytest.approx(0.5)
 
 
-@pytest.mark.parametrize("framework_type", ["necessity", "evidential"])
-def test_bipolar_direct_attack_changes_grounded_extension(framework_type):
+def test_bipolar_direct_attack_changes_grounded_extension():
     handler = BipolarHandler(ready_initializer())
-    without = handler.analyze_bipolar_framework(["a", "c"], [], [], framework_type)
+    without = handler.analyze_bipolar_framework(["a", "c"], [], [], "necessity")
     with_attack = handler.analyze_bipolar_framework(
-        ["a", "c"], [["c", "a"]], [], framework_type
+        ["a", "c"], [["c", "a"]], [], "necessity"
     )
     assert without["extensions"] == [["a", "c"]]
     assert with_attack["extensions"] == [["c"]]
+
+
+def test_bipolar_evidential_support_is_not_silently_ignored():
+    handler = BipolarHandler(ready_initializer())
+    with pytest.raises(NotImplementedError, match="evidential support"):
+        handler.analyze_bipolar_framework(
+            ["a", "b", "c"], [["a", "b"]], [["c", "b"]], "evidential"
+        )
 
 
 def test_bipolar_necessity_support_changes_grounded_extension():

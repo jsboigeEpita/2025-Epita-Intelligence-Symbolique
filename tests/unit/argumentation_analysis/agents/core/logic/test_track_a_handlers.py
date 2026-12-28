@@ -385,17 +385,14 @@ class TestBipolarHandler:
         assert result["extensions"] == [["a", "b"]]
 
     def test_analyze_evidential_framework(self):
-        handler, _, registry = self._make_handler()
-        self._wire_framework_query(registry, n_attacks=0, n_supports=1)
-        result = handler.analyze_bipolar_framework(
-            arguments=["x", "y"],
-            attacks=[],
-            supports=[["x", "y"]],
-            framework_type="evidential",
-        )
-        assert result["framework_type"] == "evidential"
-        assert result["statistics"]["supports_count"] == 1
-        assert result["model_size"] == 2
+        handler, _, _ = self._make_handler()
+        with pytest.raises(NotImplementedError, match="evidential support"):
+            handler.analyze_bipolar_framework(
+                arguments=["x", "y"],
+                attacks=[],
+                supports=[["x", "y"]],
+                framework_type="evidential",
+            )
 
 
 # =====================================================================

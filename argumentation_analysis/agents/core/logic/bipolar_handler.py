@@ -2,9 +2,10 @@
 
 Bipolar frameworks extend Dung's abstract argumentation with support relations
 in addition to attack relations. Supports:
-- Evidential Argumentation Frameworks (EAF)
 - Necessity Argumentation Frameworks (NAF)
-- Deductive Argumentation Frameworks
+
+Evidential support is unavailable in the Tweety 1.31 associated-theory
+reduction and is rejected rather than silently ignored.
 """
 
 import jpype
@@ -44,12 +45,9 @@ class BipolarHandler:
         self.Support = jpype.JClass("org.tweetyproject.arg.bipolar.syntax.Support")
         self.Argument = jpype.JClass("org.tweetyproject.arg.dung.syntax.Argument")
         self.Attack = jpype.JClass("org.tweetyproject.arg.dung.syntax.Attack")
-        # #1965: the handler used to construct the framework and return an echo
-        # of its inputs. The canonical query per Tweety 1.31 is: reduce the
-        # bipolar framework to a Dung theory via getAssociatedTheory(Support.Type),
-        # then run the grounded Dung reasoner (the 1.31 evidential reasoner
-        # family was retired; this is the same reduction the non-vacuity
-        # control test_tweety_evidential_nonvacuous_1874 performs by hand).
+        # Reduce supported bipolar frameworks to a Dung theory and query its
+        # grounded extension. The presence of an enum member alone does not
+        # establish that getAssociatedTheory implements that support type.
         self.SimpleGroundedReasoner = jpype.JClass(
             "org.tweetyproject.arg.dung.reasoner.SimpleGroundedReasoner"
         )
@@ -72,6 +70,11 @@ class BipolarHandler:
         Returns:
             Dict with analysis results.
         """
+        if framework_type == "evidential":
+            raise NotImplementedError(
+                "Tweety 1.31 does not implement evidential support in "
+                "getAssociatedTheory; refusing to ignore support relations"
+            )
         try:
             # #1959 (1.31 migration, R896 rework): single BipolarArgumentationFramework
             # replaces the three 1.28 AF classes; the whole argument/edge vocabulary
@@ -114,10 +117,7 @@ class BipolarHandler:
             # means nothing was computed (unknown framework_type), distinct
             # from a computed empty model (0 / []).
             support_type = self.Support.Type
-            assoc_type = {
-                "necessity": support_type.NECESSITY,
-                "evidential": support_type.EVIDENTIAL,
-            }.get(framework_type)
+            assoc_type = {"necessity": support_type.NECESSITY}.get(framework_type)
             extensions: Optional[List[List[str]]] = None
             model_size: Optional[int] = None
             semantic: Optional[str] = None
