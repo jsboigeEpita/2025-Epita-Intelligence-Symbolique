@@ -4049,6 +4049,8 @@ class FallacyWorkflowPlugin:
             "corrects: do not flag it.\n"
             f"{abstention}"
             f"{caveat}{frame_instruction}"
+            "Rédige explanation en français, en deux phrases au plus ; "
+            "conserve les noms de la taxonomie.\n"
             "Respond with ONLY a JSON object: "
             '{"fallacy_name": "...", "taxonomy_pk": "...", "explanation": "...", '
             '"confidence": 0.0-1.0, '

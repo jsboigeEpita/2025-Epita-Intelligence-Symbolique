@@ -236,6 +236,11 @@ class TestTheThreeAsksCarryTheStatedAuthor:
         assert "Rédige justification en français, en deux phrases au plus" in prompt
         assert "conserve les noms de la taxonomie" in prompt
 
+    async def test_one_shot_requests_short_french_explanation(self):
+        prompt = await _one_shot_prompt(None)
+        assert "Rédige explanation en français, en deux phrases au plus" in prompt
+        assert "conserve les noms de la taxonomie" in prompt
+
     @pytest.mark.parametrize("ask_index", range(len(_ASKS)))
     async def test_each_ask_carries_the_block_and_the_instruction(self, ask_index):
         name, ask = _ASKS[ask_index]
