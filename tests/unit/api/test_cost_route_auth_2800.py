@@ -191,6 +191,7 @@ def test_invalid_budget_refuses_service(monkeypatch: pytest.MonkeyPatch) -> None
     assert auth._budget_used == 0
 
 
+@pytest.mark.jpype
 def test_local_route_does_not_consume_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SHIELD_ENDPOINT_TOKEN", "test-token")
     monkeypatch.setenv("BILLED_REQUEST_BUDGET", "1")

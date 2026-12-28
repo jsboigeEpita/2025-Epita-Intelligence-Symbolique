@@ -56,6 +56,7 @@ from argumentation_analysis.paths import RESULTS_DIR
 logging.basicConfig(level=logging.ERROR)
 
 
+@pytest.mark.jpype
 class TestOperationalAgentsIntegration:
     """Tests d'intégration pour les agents opérationnels."""
 

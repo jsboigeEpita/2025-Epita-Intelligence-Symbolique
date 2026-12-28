@@ -107,6 +107,7 @@ class TestRankingFailLoud:
                 _run(_invoke_ranking(_INPUT, _CTX))
 
 
+@pytest.mark.jpype
 class TestBipolarFailLoud:
     def test_raises_runtime_error(self):
         # Force the handler import to fail (JVM-unavailable scenario) — on a
@@ -160,6 +161,7 @@ class TestASPICFailLoud:
                 _run(_invoke_aspic(_INPUT, _CTX))
 
 
+@pytest.mark.jpype
 class TestBeliefRevisionFailLoud:
     def test_raises_runtime_error(self):
         with mocked_sys_modules_window(

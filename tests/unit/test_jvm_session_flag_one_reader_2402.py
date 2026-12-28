@@ -50,8 +50,12 @@ def flag_absent(monkeypatch):
 @pytest.fixture
 def controller(monkeypatch):
     """Model a controller: the bootstrap branches on the xdist worker marker,
-    which an ambient ``-n`` run sets in every test of this file."""
+    which an ambient ``-n`` run sets in every test of this file.
+
+    #4249: the bootstrap also reads ``PYTEST_ADDOPTS``. A sweep passing the
+    flag there is not part of this model — the tests below set ``sys.argv``."""
     monkeypatch.delenv(_XDIST_WORKER_MARKER, raising=False)
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     return monkeypatch
 
 

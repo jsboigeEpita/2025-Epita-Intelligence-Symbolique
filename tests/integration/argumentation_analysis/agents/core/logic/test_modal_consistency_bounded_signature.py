@@ -34,6 +34,12 @@ from argumentation_analysis.core.config import settings, ModalSolverChoice
 from argumentation_analysis.core.jvm_setup import initialize_jvm
 from argumentation_analysis.agents.core.logic.modal_logic_agent import ModalLogicAgent
 from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
+from unittest.mock import MagicMock
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # Discriminating bound: a legitimate 2-formula decision is sub-second (even on
 # a cold JVM); anything holding longer than this is the parked shape, and the
@@ -111,6 +117,10 @@ def tweety_solver():
         settings.modal_prefer_spass_when_available = previous_prefer
 
 
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestBoundedSignatureRealArm:
     def test_consistent_kb_decides_within_bound(
         self, modal_bridge, modal_kb_builder, tweety_solver

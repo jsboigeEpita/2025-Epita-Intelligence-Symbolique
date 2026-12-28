@@ -39,6 +39,7 @@ def _make_context_with_args(args_texts, extra=None):
     return ctx
 
 
+@pytest.mark.jpype
 class TestPropositionalLogicNLWiring:
     """Tests for NL-to-logic in _invoke_propositional_logic."""
 

@@ -29,6 +29,7 @@ module on every pytest bootstrap.
 from __future__ import annotations
 
 import os
+import shlex
 import sys
 
 # The single decision channel. Exported by ``export_flag_from_config`` (from
@@ -37,9 +38,26 @@ import sys
 JVM_SESSION_DISABLED_ENV = "PYTEST_JVM_SESSION_DISABLED"
 
 
+def _addopts_tokens() -> list[str]:
+    """The option tokens pytest reads from ``PYTEST_ADDOPTS`` (#4249).
+
+    pytest merges that variable into its own argv before parsing (``shlex``,
+    as here), so a flag placed there is the same parsed option as a flag on
+    argv. Conftest module-level code runs before that parse: if the bootstrap
+    ignored the variable, the controller would keep the real ``jpype`` while
+    the workers receive the exported decision (measured: a neighbour sweep
+    passing ``PYTEST_ADDOPTS="--disable-jvm-session -p no:cacheprovider"``)."""
+    raw = os.environ.get("PYTEST_ADDOPTS", "")
+    try:
+        return shlex.split(raw)
+    except ValueError:
+        return raw.split()
+
+
 def propagate_argv_to_env() -> None:
     """Controller bootstrap: conftest module-level code runs before any hook,
-    so on the CONTROLLER the only pre-parse source of the flag is argv. The
+    so on the CONTROLLER the only pre-parse sources of the flag are argv and
+    the option tokens in ``PYTEST_ADDOPTS`` (see ``_addopts_tokens``). The
     decision is WRITTEN, or cleared — an inherited value must not outvote it
     (measured: ``PYTEST_JVM_SESSION_DISABLED=0`` with the flag kept the #2402
     split serially and silently).
@@ -49,7 +67,7 @@ def propagate_argv_to_env() -> None:
     controller IS the decision — clearing it here would undo the channel."""
     if os.environ.get("PYTEST_XDIST_WORKER"):
         return
-    if any(arg == "--disable-jvm-session" for arg in sys.argv):
+    if any(arg == "--disable-jvm-session" for arg in [*sys.argv, *_addopts_tokens()]):
         os.environ[JVM_SESSION_DISABLED_ENV] = "1"
     else:
         os.environ.pop(JVM_SESSION_DISABLED_ENV, None)

@@ -141,6 +141,7 @@ async def test_fol_no_bridge_raises():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.jpype
 async def test_modal_an_undecided_solver_is_not_valid():
     bridge = _ModalBridge((None, "Modal KB parse error"))
 
@@ -150,6 +151,7 @@ async def test_modal_an_undecided_solver_is_not_valid():
 
 
 @pytest.mark.parametrize("consistent, valid", [(False, True), (True, False)])
+@pytest.mark.jpype
 async def test_modal_a_decided_verdict_is_kept(consistent, valid):
     bridge = _ModalBridge((consistent, "decided"))
 
@@ -158,6 +160,7 @@ async def test_modal_a_decided_verdict_is_kept(consistent, valid):
     assert result is valid
 
 
+@pytest.mark.jpype
 async def test_modal_no_bridge_raises():
     agent = _modal(None)
 
