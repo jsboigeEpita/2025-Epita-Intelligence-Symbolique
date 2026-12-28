@@ -6,6 +6,7 @@ import pytest
 from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
 from argumentation_analysis.agents.core.logic.af_handler import AFHandler
 from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
+from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.setaf_handler import SetAFHandler
@@ -21,6 +22,17 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.parametrize("framework_type", ["necessity", "evidential"])
+def test_bipolar_direct_attack_changes_grounded_extension(framework_type):
+    handler = BipolarHandler(ready_initializer())
+    without = handler.analyze_bipolar_framework(["a", "c"], [], [], framework_type)
+    with_attack = handler.analyze_bipolar_framework(
+        ["a", "c"], [["c", "a"]], [], framework_type
+    )
+    assert without["extensions"] == [["a", "c"]]
+    assert with_attack["extensions"] == [["c"]]
 
 
 def test_weighted_conflict_free_uses_attack():

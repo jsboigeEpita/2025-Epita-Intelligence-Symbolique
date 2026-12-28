@@ -123,6 +123,10 @@ class BipolarHandler:
             semantic: Optional[str] = None
             if assoc_type is not None:
                 dung_theory = framework.getAssociatedTheory(assoc_type)
+                # Tweety's evidential reduction can omit direct attacks when
+                # no support path exists. Direct attacks remain attacks in the
+                # associated framework regardless of support type.
+                dung_theory.addAllAttacks(framework.getAttacks())
                 grounded = self.SimpleGroundedReasoner()
                 model = grounded.getModel(dung_theory)
                 model_size = int(model.size())
