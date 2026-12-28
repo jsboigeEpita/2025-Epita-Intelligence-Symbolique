@@ -14,7 +14,9 @@ from argumentation_analysis.agents.core.logic.belief_revision_handler import (
     BeliefRevisionHandler,
 )
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
+from argumentation_analysis.agents.core.logic.fol_handler import FOLHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
+from argumentation_analysis.agents.core.logic.pl_handler import PLHandler
 from argumentation_analysis.agents.core.logic.ranking_handler import RankingHandler
 from argumentation_analysis.agents.core.logic.social_handler import SocialHandler
 from argumentation_analysis.agents.core.logic.probabilistic_handler import (
@@ -33,6 +35,25 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.timeout(30)
+def test_fol_rule_changes_entailment():
+    handler = FOLHandler(ready_initializer())
+    declarations = "entity = {a}\ntype(P(entity))\ntype(Q(entity))\n\nP(a)\n"
+    without = handler.create_belief_set_from_string(declarations)
+    with_rule = handler.create_belief_set_from_string(
+        declarations + "forall X: (P(X) => Q(X))\n"
+    )
+    assert handler._fol_query_with_tweety(without, "Q(a)") is False
+    assert handler._fol_query_with_tweety(with_rule, "Q(a)") is True
+
+
+def test_pl_implication_changes_entailment():
+    handler = PLHandler(ready_initializer())
+    assert handler.pl_query_tweety("a\nb", "b") is True
+    assert handler.pl_query_tweety("a\na => b", "b") is True
+    assert handler.pl_query_tweety("a", "b") is False
 
 
 @pytest.mark.timeout(30)
