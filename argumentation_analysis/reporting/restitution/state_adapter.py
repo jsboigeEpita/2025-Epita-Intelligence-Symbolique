@@ -51,7 +51,24 @@ def _confront_vote(
             return text
         for place in check.places:
             pattern = re.compile(_place_pattern(place).pattern, re.IGNORECASE)
-            text = pattern.sub(lambda _match: check.document_place, text)
+            protected_spans = [
+                match.span()
+                for name in protected_players
+                if name
+                for match in re.finditer(
+                    r"(?<!\w)" + re.escape(name) + r"(?!\w)", text, re.IGNORECASE
+                )
+            ]
+
+            def replace_place(match: re.Match[str]) -> str:
+                if any(
+                    match.start() < end and start < match.end()
+                    for start, end in protected_spans
+                ):
+                    return match.group()
+                return check.document_place
+
+            text = pattern.sub(replace_place, text)
         return text
 
     corrected = {text: confront(text) for text in strings}

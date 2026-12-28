@@ -133,7 +133,11 @@ def test_place_correction_preserves_institution_player(monkeypatch):
     }
     read["game"]["players"] = ["Nordville Tribune", "Nordville audience"]
     read["game"]["single_player"] = [
-        {"player": "Nordville Tribune", "winner": "choix A"}
+        {
+            "player": "Nordville Tribune",
+            "winner": "choix A",
+            "reports": "Nordville Tribune pivote à Nordville",
+        }
     ]
     vote = state_to_appendix_mapping(SimpleNamespace(strategic_read=read))[
         "strategic_vote"
@@ -142,6 +146,9 @@ def test_place_correction_preserves_institution_player(monkeypatch):
     assert "Nordville Tribune" in vote["preferences"]
     assert "Sudville audience" in vote["preferences"]
     assert vote["game"]["single_player"][0]["player"] == "Nordville Tribune"
+    assert vote["game"]["single_player"][0]["reports"] == (
+        "Nordville Tribune pivote à Sudville"
+    )
 
 
 def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
