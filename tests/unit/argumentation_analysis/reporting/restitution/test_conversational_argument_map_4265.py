@@ -1,5 +1,7 @@
 """The conversational report uses the pipeline's argument-map reader (#4265)."""
 
+import threading
+import time
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -77,6 +79,30 @@ async def test_exhausted_wall_budget_does_not_read(monkeypatch):
     assert result["restitution_report"] is original
     assert result["argument_map_status"] == "failed"
     assert result["argument_map_cause"]
+
+
+@pytest.mark.asyncio
+async def test_bounded_read_returns_without_waiting_for_blocked_reader():
+    release = threading.Event()
+    started = threading.Event()
+
+    def blocked(prompt):
+        started.set()
+        release.wait(5)
+        return _reader(prompt)
+
+    state, result = _state_and_result()
+    original = result["restitution_report"]
+    before = time.monotonic()
+    try:
+        await _add_conversational_argument_map(result, state, blocked, limit=0.1)
+        elapsed = time.monotonic() - before
+        assert started.is_set()
+        assert elapsed < 2
+        assert result["argument_map_status"] == "failed"
+        assert result["restitution_report"] is original
+    finally:
+        release.set()
 
 
 @pytest.mark.asyncio
