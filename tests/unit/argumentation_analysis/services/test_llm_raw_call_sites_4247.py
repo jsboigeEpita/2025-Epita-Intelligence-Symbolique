@@ -68,8 +68,9 @@ ACCOUNTING_NAMES = {"cached_raw_chat_completion", "cached_raw_chat_completion_sy
 # works, and its answer is the check itself.
 #
 # The package's own clients are declared too: each is handed to the accounted
-# path, except the embeddings one — the embedding endpoint is not a chat
-# completion, so it is outside this census and carries its own issue.
+# path. The embeddings client of ``nlp/embedding_utils.py`` was declared here
+# until #4258 removed that branch (a bare SDK client on an endpoint no counter
+# saw); the file no longer builds a client, so it no longer belongs to the list.
 SDK_DECLARATIONS: Dict[str, Dict[str, object]] = {
     "1_2_7_argumentation_dialogique/enhanced_argumentation_main.py": {
         "creates": 1,
@@ -106,12 +107,6 @@ SDK_DECLARATIONS: Dict[str, Dict[str, object]] = {
         "clients": ["AsyncOpenAI"],
         "kind": "accounted_client",
         "reason": "the builder; every consumer routes its call through the seam",
-    },
-    "argumentation_analysis/nlp/embedding_utils.py": {
-        "creates": 0,
-        "clients": ["OpenAI"],
-        "kind": "embeddings",
-        "reason": "the embedding endpoint, not a chat completion — outside this census",
     },
     "argumentation_analysis/orchestration/invoke_callables.py": {
         "creates": 0,
