@@ -65,10 +65,10 @@ paquet / fichiers de test) :
 | `trace_analyzer.py` | 1191 | **résiduel** — 0 prod, 3 tests ; **collision de nom** | `trace_analyzer.py`, classe `TraceAnalyzer` |
 | `enhanced_real_time_trace_analyzer.py` | 738 | **vivant** — 1 site prod | `analysis_runner_v2.py:68` |
 | `real_time_trace_analyzer.py` | 465 | **vivant** — 2 sites prod | `orchestrate_with_existing_tools.py:19`, `educational_showcase_system.py:94` |
-| `multi_format_exporter.py` | 394 | **vivant** — 2 sites prod | `export_scda_state.py:47`, `generate_spectacular_bundle.py:371` |
-| `conversation_balance.py` | 182 | **vivant** — 1 site prod (bundle) | `generate_spectacular_bundle.py:407` |
-| `cross_reference_graph.py` | 448 | **vivant** — 1 site prod (bundle) | `generate_spectacular_bundle.py:419` |
-| `reprompt_trace.py` | 219 | **vivant** — 2 sites prod | `generate_spectacular_bundle.py:454`, `conversational_orchestrator.py:962` |
+| `multi_format_exporter.py` | 394 | **vivant** — 2 sites prod | `export_scda_state.py`, fonction `export_state` ; `generate_spectacular_bundle.py`, fonction `generate_multi_format` |
+| `conversation_balance.py` | 182 | **vivant** — 1 site prod (bundle) | `generate_spectacular_bundle.py`, fonction `generate_balance_report` |
+| `cross_reference_graph.py` | 448 | **vivant** — 1 site prod (bundle) | `generate_spectacular_bundle.py`, fonction `generate_cross_ref_graph` |
+| `reprompt_trace.py` | 219 | **vivant** — 2 sites prod | `generate_spectacular_bundle.py`, fonction `generate_reprompt_trace` ; `conversational_orchestrator.py:962` |
 | `summary_generator.py` | 514 | **vivant** — 1 site prod (script) | `generate_rhetorical_analysis_summaries.py:39-40,215` |
 
 Développement des porteurs de sens :
@@ -145,8 +145,8 @@ appelant est `generate_spectacular_bundle.py` : **facteur de bus 1**, mais appel
 plus `orchestrator` qui les pilote. La chaîne est complète et testée, mais son **producteur
 de données est factice** : `DataCollector.gather_all_data` retourne une structure codée en
 dur (`data_collector.py`, méthode `DataCollector.gather_all_data` — titre « Rapport d'Analyse Automatique », un sophisme
-d'exemple, `text_fragment: "..."`). `orchestrator.py` l'appelle (`:52`) puis
-assemble (`:70`). Aucun appelant production : le seul import externe est une **garde
+d'exemple, `text_fragment: "..."`). `ReportOrchestrator.generate_report` l'appelle puis
+assemble le document. Aucun appelant production : le seul import externe est une **garde
 d'import** de test (`test_import_guard_2076.py:26,30`), qui vérifie que le module
 s'importe, pas qu'il sert. `document_assembler` et `data_collector` sont donc « vivants par
 import, morts par usage ».

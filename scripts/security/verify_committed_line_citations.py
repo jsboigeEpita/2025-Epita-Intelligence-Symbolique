@@ -129,7 +129,7 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # 362 once the numbers on import lines and module comments leave too.
 # 2026-12-27 (item 302): 282 after plugin README corrections.
 # 2026-12-28 (item 344): 276 after the first reporting anchors.
-CENSUS_CEILING = 272
+CENSUS_CEILING = 269
 
 
 class GuardError(RuntimeError):
