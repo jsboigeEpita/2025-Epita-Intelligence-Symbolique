@@ -8,6 +8,9 @@ from argumentation_analysis.agents.core.logic.af_handler import AFHandler
 from argumentation_analysis.agents.core.logic.adf_handler import ADFHandler
 from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
+from argumentation_analysis.agents.core.logic.belief_revision_handler import (
+    BeliefRevisionHandler,
+)
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.ranking_handler import RankingHandler
@@ -28,6 +31,17 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.parametrize("method", sorted(BeliefRevisionHandler.REVISION_METHODS))
+def test_revision_new_information_changes_beliefs(method):
+    handler = BeliefRevisionHandler(ready_initializer())
+    compatible = handler.revise(["a"], "b", method)
+    conflicting = handler.revise(["a"], "!a", method)
+    assert "a" in compatible["revised"]
+    assert "b" in compatible["revised"]
+    assert "a" not in conflicting["revised"]
+    assert "!a" in conflicting["revised"]
 
 
 @pytest.mark.parametrize("semantics", list(ADFHandler.REASONERS))
