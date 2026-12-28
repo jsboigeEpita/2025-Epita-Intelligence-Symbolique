@@ -602,6 +602,21 @@ def report_boundaries(report: str) -> tuple[int, int]:
     return start.start(), act3.end() + end.start()
 
 
+def render_card(state: Record, reading: Record, budget: int) -> str:
+    """The card, ready to print before the acts of a judged text (#4203).
+
+    The same producer the report uses (``join`` then ``fill``), on a copy of
+    the reading: the reading kept in the state is the one the reader made, not
+    one the rendering has annotated.
+    """
+    import copy
+
+    copy_reading = copy.deepcopy(dict(reading))
+    movements, _, _, unplaced = join(state, copy_reading)
+    part, _, _ = fill(copy_reading, movements, unplaced, budget)
+    return part
+
+
 def render_forms(report: str, state: Record, reading: Record) -> dict[str, str]:
     """Apply the measured replacement and a map-before-acts variant to a frozen report.
 

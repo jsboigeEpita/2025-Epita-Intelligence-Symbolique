@@ -820,11 +820,18 @@ async def run_unified_analysis(
     argument_map = _resolve_argument_map(context)
     # An explicit reader that cannot be used refuses here too, not after the run.
     map_reader = context.get("argument_map_reader") if context else None
+    # #4203 (item 329) — the reading route: a run that renders no report can
+    # still ask for the card alone (the panel batch does), and the reading then
+    # travels beside the state.
+    wants_reading = bool(context.get("argument_map_reading")) if context else False
     if map_reader is not None and (
-        not render_restitution or state is None or not callable(map_reader)
+        not (render_restitution or wants_reading)
+        or state is None
+        or not callable(map_reader)
     ):
         raise ValueError(
-            "argument map requires restitution, state and a callable reader"
+            "argument map requires restitution (or the reading), state and a "
+            "callable reader"
         )
 
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
@@ -991,46 +998,63 @@ async def run_unified_analysis(
             )
 
             result["restitution_report"] = render_spectacular_restitution(state)
-            if map_reader is not None or argument_map == "on":
-                try:
-                    from argumentation_analysis.reporting.restitution.reference_reading import (
-                        read_reference,
-                    )
-
-                    window_reader = None
-                    if map_reader is None:
-                        from argumentation_analysis.orchestration.invoke_callables import (
-                            _make_argument_map_readers,
-                        )
-
-                        readers = _make_argument_map_readers()
-                        if readers is None:
-                            raise RuntimeError("no LLM route is configured")
-                        map_reader, window_reader = readers
-                    # The calls are synchronous: keep the event loop free.
-                    reading = await asyncio.to_thread(
-                        read_reference, state.raw_text, map_reader, window_reader
-                    )
-                    mapped = render_spectacular_restitution(
-                        state, reference_reading=reading
-                    )
-                except Exception as exc:  # noqa: BLE001 — keep the ordinary report
-                    logger.warning(
-                        "Argument map failed; ordinary report retained: %s", exc
-                    )
-                    result["argument_map_status"] = "failed"
-                else:
-                    result["restitution_report"] = mapped
-                    failed_windows = reading.get("_meta", {}).get("windows_failed", 0)
-                    result["argument_map_windows_failed"] = failed_windows
-                    result["argument_map_status"] = (
-                        "degraded" if failed_windows else "completed"
-                    )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",
                 exc,
             )
             result["restitution_report"] = None
+    # #4203 (item 329) — the card, on the pipeline route. The arm is ``on`` by
+    # default: the report carries the card, and a run that renders no report
+    # can ask for the reading alone (the panel batch does). A failed reading
+    # leaves the whole report and names its cause.
+    if (
+        state is not None
+        and (map_reader is not None or argument_map == "on")
+        and (render_restitution or wants_reading)
+    ):
+        try:
+            from argumentation_analysis.reporting.restitution.reference_reading import (
+                NoRoute,
+                failure_cause,
+                read_reference,
+            )
+
+            window_reader = None
+            if map_reader is None:
+                from argumentation_analysis.orchestration.invoke_callables import (
+                    _make_argument_map_readers,
+                )
+
+                readers = _make_argument_map_readers()
+                if readers is None:
+                    raise NoRoute("no LLM route is configured")
+                map_reader, window_reader = readers
+            # The calls are synchronous: keep the event loop free.
+            reading = await asyncio.to_thread(
+                read_reference, state.raw_text, map_reader, window_reader
+            )
+            # The reading travels with the state: the judged text is built from
+            # the state alone, and the panel's replay finds the card there.
+            state.argument_map_reading = reading
+            result["argument_map_reading"] = reading
+            if render_restitution:
+                from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+                    render_spectacular_restitution,
+                )
+
+                result["restitution_report"] = render_spectacular_restitution(
+                    state, reference_reading=reading
+                )
+        except Exception as exc:  # noqa: BLE001 — keep the ordinary report
+            logger.warning("Argument map failed; ordinary report retained: %s", exc)
+            result["argument_map_status"] = "failed"
+            result["argument_map_cause"] = failure_cause(exc)
+        else:
+            failed_windows = reading.get("_meta", {}).get("windows_failed", 0)
+            result["argument_map_windows_failed"] = failed_windows
+            result["argument_map_status"] = (
+                "degraded" if failed_windows else "completed"
+            )
 
     return result

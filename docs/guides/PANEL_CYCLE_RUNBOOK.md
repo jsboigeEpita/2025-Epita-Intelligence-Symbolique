@@ -398,9 +398,11 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
 | `ARGUMENTATION_OBJECTION_AIM` | `off`, `on` | one call per counter-argument asks whom it is aimed at; those that defend the speaker or answer a position the speaker only reports stay on the record, the acts do not receive them and the appendix counts them (#4176) |
 | `ARGUMENTATION_DOCUMENT_REPLY` | `off`, `on` | one call per objection asks whether the document replies to each of the six best-scored ones; Acts II and III receive « something in the text replies » with its quote, or « no reply in the text » (#4176) |
-| `ARGUMENTATION_ARGUMENT_MAP` | `off`, `on` | a run that renders the report reads an argument map of the document on the pipeline's own route and prints it before Act I (#4203). **No effect on a panel cycle**: the batch renders no report and the judged text is built from the state. To judge a map, replay recorded readings with `scripts/panel/map_replay_4222.py` |
+| `ARGUMENTATION_ARGUMENT_MAP` | `on` (unset), `off` | a run that renders the report reads an argument map of the document on the pipeline's own route and prints it before Act I (#4203). **A panel cycle reads it too** (item 329): the batch asks the pipeline for the reading on the same route, keeps it beside the state (`<run>/readings/<doc>.json`), and the judged text carries the card before Act I. `off` keeps the report of the day, byte for byte, and the batch reads nothing. To replay recorded readings on their own, `scripts/panel/map_replay_4222.py` still does it |
 
-Unset means today's behaviour. An unknown value or phase name stops the run
+Unset means today's behaviour — for every switch but the argument map, whose
+own default arm is `on` (#4203, item 329). An unknown value or phase name stops
+the run
 at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,

@@ -316,6 +316,16 @@ class Config:
         return self.cycle_dir / "signatures"
 
     @property
+    def readings_dir(self) -> Path:
+        """The card's readings (#4203) — beside the states they belong to.
+
+        The reading is what the run read from the document; the judged text
+        is built from the state, which carries it, and this copy is what the
+        replay finds without a call.
+        """
+        return self.cycle_dir / "readings"
+
+    @property
     def judged_text_dir(self) -> Path:
         """The cycle's frozen judged text (#4169) — beside the states.
 
@@ -934,6 +944,9 @@ def harvest_finished(
     for doc in panel:
         state = source_root / "state_dumps" / f"state_full_{doc}.json"
         signature = source_root / "signatures" / f"signature_{doc}.json"
+        # #4203 (item 329) — the card's reading travels with the state: it is
+        # beside it in the run's output, and beside it in the cycle.
+        reading = source_root / "readings" / f"{doc}.json"
         target_state = cfg.states_dir / state.name
         target_signature = cfg.signatures_dir / signature.name
         if target_state.is_file() and finished_signature(target_signature):
@@ -955,6 +968,9 @@ def harvest_finished(
             _atomic_write(target_state, state_bytes)
             # A complete signature is the completion marker; publish it last.
             _atomic_write(target_signature, signature_bytes)
+            if reading.is_file():
+                cfg.readings_dir.mkdir(parents=True, exist_ok=True)
+                _atomic_write(cfg.readings_dir / reading.name, reading.read_bytes())
         except (OSError, ValueError):
             continue
         copied.append(doc)

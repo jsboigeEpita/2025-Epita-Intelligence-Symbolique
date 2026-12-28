@@ -87,7 +87,9 @@ def route(monkeypatch):
     return seen
 
 
-def test_off_by_default_makes_no_call_and_keeps_the_ordinary_report(route, monkeypatch):
+def test_off_keeps_the_ordinary_report_and_makes_no_call(route, monkeypatch):
+    """``off`` is the control: the report of the day, byte for byte."""
+    monkeypatch.setenv(reference_reading.ARGUMENT_MAP_ENV_VAR, "off")
     original = pipeline_adapter.render_spectacular_restitution
     renders = []
 
@@ -102,6 +104,14 @@ def test_off_by_default_makes_no_call_and_keeps_the_ordinary_report(route, monke
     assert "argument_map_status" not in result
     assert [kwargs for kwargs, _ in renders] == [{}]
     assert result["restitution_report"].markdown == renders[0][1]
+
+
+def test_the_card_is_the_default_arm(route, monkeypatch):
+    """#4203 (item 329) — an unset setting means ``on``: the card is read."""
+    result = _run()
+    assert route.calls
+    assert result["argument_map_status"] == "completed"
+    assert MAP_HEADING in result["restitution_report"].markdown
 
 
 @pytest.mark.parametrize("how", ["environment", "context"])

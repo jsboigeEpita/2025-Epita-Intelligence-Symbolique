@@ -43,12 +43,15 @@ tree never reaches git). The SCRIPT itself carries opaque ids only.
 
 import argparse
 import json
+import logging
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -717,6 +720,33 @@ def render_cut_analysis_material(
     return intro + "\n\n" + "\n\n".join(blocks)
 
 
+def argument_map_card(st: Dict[str, Any], acts: List[Any]) -> str:
+    """The card the state carries, ready to print before the acts (#4203).
+
+    The judged text is built from the state alone, so the card travels with
+    it: the run's reading is written beside the state and read back here.
+    A card that cannot be rendered leaves the text as it was — the text is
+    never broken by the card.
+    """
+    reading = st.get("argument_map_reading")
+    if not isinstance(reading, dict) or not reading.get("mouvements"):
+        return ""
+    budget = 0
+    for entry in acts:
+        text = entry[1] if isinstance(entry, tuple) else entry
+        if isinstance(text, str):
+            budget += len(text)
+    try:
+        from argumentation_analysis.reporting.restitution.reference_map import (
+            render_card,
+        )
+
+        return render_card(st, reading, max(2000, budget))
+    except Exception as exc:  # noqa: BLE001 — the card never breaks the text
+        logger.warning("argument map card not rendered: %s", type(exc).__name__)
+        return ""
+
+
 def pipeline_full_text(
     st: Dict[str, Any],
     classification: Optional[str],
@@ -778,6 +808,11 @@ def pipeline_full_text(
         warned = read_first_section(st)
         if warned:
             body += [f"### {READ_FIRST_HEADING}", "", warned, ""]
+        # #4203 (item 329) — the card comes before the acts, as it does in the
+        # report: it is what the judges read about the document itself.
+        card = argument_map_card(st, acts)
+        if card:
+            body += [card.rstrip(), ""]
         for heading, text in acts:
             body.append(f"### {heading}")
             body.append("")

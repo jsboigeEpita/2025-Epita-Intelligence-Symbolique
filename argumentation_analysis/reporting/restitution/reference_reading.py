@@ -14,16 +14,22 @@ from .map_prompts import (
 
 logger = logging.getLogger(__name__)
 
-#: Off by default: with ``on``, the pipeline builds the reader on its own route.
+#: #4203 (item 329) — the card is the default arm: with ``on``, the pipeline
+#: builds the reader on its own route. ``off`` keeps the report of the day,
+#: byte for byte.
 ARGUMENT_MAP_ENV_VAR = "ARGUMENTATION_ARGUMENT_MAP"
 ARGUMENT_MAP_VALUES = ("off", "on")
 
+#: The arm an unset setting names (#4203, item 329). ``off`` is the control:
+#: it is the only way to get the report the code produced before the card.
+DEFAULT_ARGUMENT_MAP = "on"
+
 
 def parse_argument_map_value(raw: str, *, env_var: str = ARGUMENT_MAP_ENV_VAR) -> str:
-    """The arm a raw value names; empty is the control, unknown raises."""
+    """The arm a raw value names; empty is the default arm, unknown raises."""
     value = (raw or "").strip().lower()
     if not value:
-        return "off"
+        return DEFAULT_ARGUMENT_MAP
     if value not in ARGUMENT_MAP_VALUES:
         raise ValueError(
             f"{env_var}={raw!r}: expected one of {', '.join(ARGUMENT_MAP_VALUES)}"
@@ -40,6 +46,10 @@ class UnusableAnswer(ValueError):
     """The model answered with nothing to read; the message never quotes it."""
 
 
+class NoRoute(RuntimeError):
+    """No LLM route is configured for the card; the message names no text."""
+
+
 def _cause(exc: Exception) -> str:
     """Name a failed attempt without its message, which may carry the text."""
     if isinstance(exc, UnusableAnswer):
@@ -47,6 +57,29 @@ def _cause(exc: Exception) -> str:
     status = getattr(exc, "status_code", None)
     name = type(exc).__name__
     return f"{name} (HTTP {status})" if isinstance(status, int) else name
+
+
+def failure_cause(exc: Exception) -> str:
+    """Name a failed reading's cause, never the text it may carry.
+
+    A reader's exception may quote the passage it was building, so the cause
+    is named by its type — and, for a refused reading, by the last cause the
+    reader itself recorded (a type and a status, never a passage).
+    """
+    message = str(exc)
+    marker = "(last cause: "
+    if marker in message:
+        cause = message.rsplit(marker, 1)[1]
+        # The message closes with the marker's own parenthesis; the cause may
+        # carry its own ("Refused (HTTP 401)"), so only one is taken off.
+        if cause.endswith(")"):
+            cause = cause[:-1]
+        cause = cause.strip()
+        if cause:
+            return cause
+    if isinstance(exc, NoRoute):
+        return "no LLM route is configured"
+    return _cause(exc)
 
 
 def _read(

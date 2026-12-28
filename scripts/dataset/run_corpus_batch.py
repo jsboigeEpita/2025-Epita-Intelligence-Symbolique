@@ -750,6 +750,7 @@ async def _run_single(
     pipeline_fn: Optional[Any] = None,
     sanitize_fn: Optional[Callable[[Dict[str, Any]], Dict[str, Any]]] = None,
     provenance: Optional[Dict[str, Any]] = None,
+    readings_dir: Optional[Path] = None,
 ) -> Optional[Dict[str, Any]]:
     """Process one document and write outputs.  Returns signature dict or None."""
 
@@ -811,6 +812,15 @@ async def _run_single(
     resume_context: Dict[str, Any] = {
         "analysed_document_id": opaque_id_str,
     }
+    # #4203 (item 329) — the card is read on the pipeline route when the arm
+    # is on (the default), and the reading is kept beside the state. The arm
+    # is read here, once: the pipeline reads the same setting.
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        argument_map_from_env,
+    )
+
+    if argument_map_from_env() == "on":
+        resume_context["argument_map_reading"] = True
     checkpoint_snapshot: Optional[Dict[str, Any]] = None
 
     if checkpoint_mgr is not None:
@@ -905,6 +915,8 @@ async def _run_single(
     # snapshot dict is not enough: the projection uses the same deterministic
     # reader as the Acte III render, on the object itself).
     unified_state_obj: Optional[Any] = None
+    # #4203 (item 329) — the card the run read, kept beside the state.
+    reading: Optional[Dict[str, Any]] = None
 
     try:
         if pipeline_fn is None:
@@ -928,6 +940,11 @@ async def _run_single(
             timeout=timeout,
         )
         returned_outcome = result.get("analysis_outcome")
+        # #4203 (item 329) — the card the run read travels with the state.
+        if isinstance(result, dict):
+            read = result.get("argument_map_reading")
+            if isinstance(read, dict):
+                reading = read
         if isinstance(returned_outcome, dict) and isinstance(
             returned_outcome.get("status"), str
         ):
@@ -986,6 +1003,25 @@ async def _run_single(
     logger.info(
         "[%s] state dump written (%d bytes)", opaque_id_str, dump_path.stat().st_size
     )
+
+    # #4203 (item 329) — the reading travels beside the state: the judged text
+    # is built from the state alone, and the panel's replay finds the card
+    # there, without a call.
+    if (
+        readings_dir is not None
+        and isinstance(reading, dict)
+        and reading.get("mouvements")
+    ):
+        readings_dir.mkdir(parents=True, exist_ok=True)
+        reading_path = readings_dir / f"{opaque_id_str}.json"
+        reading_path.write_text(
+            json.dumps(reading, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        logger.info(
+            "[%s] argument map reading written (%d movements)",
+            opaque_id_str,
+            len(reading.get("mouvements") or []),
+        )
 
     # Build sanitized signature
     sanitized = sanitize_fn(state_snapshot)
@@ -1188,6 +1224,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     output_root = args.run_output_root or DEFAULT_KB
     state_dumps_dir = output_root / "state_dumps"
     checkpoint_dir = output_root / "checkpoints"
+    # #4203 (item 329) — the card's reading, beside the states it belongs to.
+    readings_dir = output_root / "readings"
     if args.output_dir is None:
         args.output_dir = output_root / "signatures"
 
@@ -1357,6 +1395,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     timeout=args.timeout,
                     checkpoint_mgr=checkpoint_mgr,
                     provenance=batch_provenance,
+                    readings_dir=readings_dir,
                 )
             )
         finally:

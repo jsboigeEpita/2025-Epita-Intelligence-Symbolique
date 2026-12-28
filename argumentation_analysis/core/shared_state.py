@@ -1724,6 +1724,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # about with its place. Written by the three act invokers when the arm
         # runs; empty otherwise.
         self.opening_checks: Dict[str, Any] = {}
+        # #4203 (item 329) — the card's reading, when the run read one. The
+        # attribute is declared, not created: a run that read no card keeps
+        # the state's shape exactly as it was, and the judged text (built from
+        # the state alone) finds the card here.
+        self.argument_map_reading: Dict[str, Any]
         # PL 2-pass pipeline: shared atom inventory (#547)
         self.atomic_propositions: Dict[str, List[str]] = {}
         # FOL 2-pass pipeline: shared signature per source (#544)
