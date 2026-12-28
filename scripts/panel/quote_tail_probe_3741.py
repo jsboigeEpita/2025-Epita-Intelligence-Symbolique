@@ -196,7 +196,9 @@ class PersistentSpendLedger:
         if not path.is_file():
             raise SelectionError("ledger not found")
         try:
-            with sqlite3.connect(path, timeout=30) as db:
+            with sqlite3.connect(
+                path.resolve().as_uri() + "?mode=rw", timeout=30, uri=True
+            ) as db:
                 db.execute("BEGIN IMMEDIATE")
                 policies = db.execute("SELECT limit_units FROM policy").fetchall()
                 if len(policies) != 1:
@@ -943,12 +945,15 @@ def paid_from_states(
     max_calls: int,
     pricing: Dict[str, Any],
     timeout: int,
+    ledger_path: Path,
+    run_id: str,
 ) -> Dict[str, Any]:
     """Preflight both arms before the first call, then execute sequentially.
 
     Monetary reservations assume declared provider rates and context limits are
     correct upper bounds. They are not a provider-side hard spending limit.
     """
+    _require_paid_safeguards()
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
         raise SelectionError("timeout must be positive")
     policy = DeclaredSpendBudget(**pricing)
@@ -967,6 +972,9 @@ def paid_from_states(
     )
     if policy.per_attempt * plan["request_bound"] > policy.limit:
         raise SelectionError("declared maximum cost exceeds spending ceiling")
+    PersistentSpendLedger.reserve(
+        ledger_path, run_id, str(policy.per_attempt * plan["request_bound"])
+    )
     arm_max = plan["request_bound"] // 2
     arm_pricing = {**pricing, "limit": str(policy.per_attempt * arm_max)}
     common = {
@@ -1057,6 +1065,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--output-per-million")
     parser.add_argument("--extra-per-call", default="0")
     parser.add_argument("--max-usd")
+    parser.add_argument("--ledger", type=Path)
+    parser.add_argument("--run-id")
     parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args(argv)
     if args.mode == "paid":
@@ -1086,6 +1096,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             output: Dict[str, Any] = {"mode": "scripted_plan", **plan}
         else:
+            if args.ledger is None or args.run_id is None:
+                raise SelectionError("ledger and run identifier required")
             pricing = {
                 "model": args.model,
                 "max_input_tokens": args.max_input_tokens,
@@ -1105,6 +1117,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.max_calls,
                 pricing,
                 args.timeout,
+                args.ledger,
+                args.run_id,
             )
             output = {"mode": "paid", **result}
     except (OSError, ValueError, TypeError):

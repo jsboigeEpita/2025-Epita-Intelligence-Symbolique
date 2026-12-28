@@ -189,6 +189,9 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     from scripts.panel import quote_tail_probe_3741 as probe
 
     compile(probe._PAID_CHILD_SCRIPT, "<paid-child>", "exec")
+    monkeypatch.setattr(probe, "_require_paid_safeguards", lambda: None)
+    ledger = tmp_path / "ledger.sqlite"
+    probe.PersistentSpendLedger.create(ledger, "1")
     trees = [tmp_path / "a", tmp_path / "b"]
     for tree in trees:
         data = tree / "argumentation_analysis" / "data"
@@ -228,14 +231,18 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
         "limit": "0.051",
     }
     with pytest.raises(SelectionError, match="maximum cost"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
     assert calls == []
     pricing["limit"] = "0.052"
-    result = paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+    result = paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
     assert len(calls) == 2
     assert all(call[1]["arm_max_calls"] == 2 for call in calls)
     assert all(call[1]["pricing"]["limit"] == "0.026" for call in calls)
     assert result["declared_max_usd"] == "0.052"
+    calls.clear()
+    with pytest.raises(SelectionError, match="already reserved"):
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
+    assert calls == []
     (
         trees[1]
         / "argumentation_analysis"
@@ -244,7 +251,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     ).write_text("different")
     calls.clear()
     with pytest.raises(SelectionError, match="taxonomies differ"):
-        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
     assert calls == []
 
 
