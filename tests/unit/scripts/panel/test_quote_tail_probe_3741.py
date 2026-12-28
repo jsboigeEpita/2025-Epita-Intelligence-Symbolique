@@ -243,6 +243,22 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     with pytest.raises(SelectionError, match="already reserved"):
         paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "1" * 32)
     assert calls == []
+
+    def fail_second(tree, payload, timeout):
+        if calls:
+            raise SelectionError("synthetic timeout")
+        return isolated(tree, payload, timeout)
+
+    monkeypatch.setattr(probe, "isolated_paid_arm", fail_second)
+    with pytest.raises(SelectionError, match="timeout"):
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "2" * 32)
+    with probe.sqlite3.connect(ledger) as db:
+        assert db.execute(
+            "SELECT arm, attempts FROM observations WHERE run_id = ?", ("2" * 32,)
+        ).fetchall() == [(0, 1)]
+        assert db.execute(
+            "SELECT count(*) FROM reservations WHERE run_id = ?", ("2" * 32,)
+        ).fetchone() == (1,)
     (
         trees[1]
         / "argumentation_analysis"

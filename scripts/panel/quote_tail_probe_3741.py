@@ -186,6 +186,10 @@ class PersistentSpendLedger:
             db.execute(
                 "CREATE TABLE reservations (run_id TEXT PRIMARY KEY, units TEXT NOT NULL)"
             )
+            db.execute(
+                "CREATE TABLE observations (run_id TEXT NOT NULL, arm INTEGER NOT NULL, "
+                "attempts INTEGER NOT NULL, PRIMARY KEY (run_id, arm))"
+            )
             db.execute("INSERT INTO policy VALUES (?)", (str(ceiling),))
 
     @classmethod
@@ -221,6 +225,39 @@ class PersistentSpendLedger:
                 )
         except sqlite3.IntegrityError as exc:
             raise SelectionError("run identifier already reserved") from exc
+        except sqlite3.Error as exc:
+            raise SelectionError("persistent ledger unavailable") from exc
+
+    @classmethod
+    def record_arm(cls, path: Path, run_id: str, arm: int, attempts: int) -> None:
+        """Persist completed-arm counts; unknown charges retain the full reservation."""
+        if (
+            re.fullmatch(r"[0-9a-f]{32}", run_id) is None
+            or isinstance(arm, bool)
+            or arm not in (0, 1)
+            or isinstance(attempts, bool)
+            or not isinstance(attempts, int)
+            or attempts <= 0
+        ):
+            raise SelectionError("invalid arm observation")
+        try:
+            with sqlite3.connect(
+                path.resolve().as_uri() + "?mode=rw", timeout=30, uri=True
+            ) as db:
+                db.execute("BEGIN IMMEDIATE")
+                reserved = db.execute(
+                    "SELECT 1 FROM reservations WHERE run_id = ?", (run_id,)
+                ).fetchone()
+                earlier = db.execute(
+                    "SELECT arm FROM observations WHERE run_id = ?", (run_id,)
+                ).fetchall()
+                if reserved is None or sorted(row[0] for row in earlier) != list(
+                    range(arm)
+                ):
+                    raise SelectionError("invalid ledger arm sequence")
+                db.execute(
+                    "INSERT INTO observations VALUES (?, ?, ?)", (run_id, arm, attempts)
+                )
         except sqlite3.Error as exc:
             raise SelectionError("persistent ledger unavailable") from exc
 
@@ -987,8 +1024,10 @@ def paid_from_states(
     }
     arm_a = isolated_paid_arm(tree_a, {**common, "expected": first}, timeout)
     _validate_paid_rows(arm_a, first, draws, max_calls_per_walk)
+    PersistentSpendLedger.record_arm(ledger_path, run_id, 0, arm_a["attempts"])
     arm_b = isolated_paid_arm(tree_b, {**common, "expected": second}, timeout)
     _validate_paid_rows(arm_b, second, draws, max_calls_per_walk)
+    PersistentSpendLedger.record_arm(ledger_path, run_id, 1, arm_b["attempts"])
     return {
         "plan": plan,
         "arms": [arm_a, arm_b],
