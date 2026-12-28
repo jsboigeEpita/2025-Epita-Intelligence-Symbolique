@@ -7227,7 +7227,7 @@ async def _invoke_ranking(input_text: str, context: Dict[str, Any]) -> Dict[str,
             RankingHandler,
         )
 
-        handler = RankingHandler()  # type: ignore[no-untyped-call]
+        handler = RankingHandler()
         result = await asyncio.to_thread(handler.rank_arguments, args, attacks, method)
         # Enrich Tweety result with strength justification
         if isinstance(result, dict) and "ranking" in result:
@@ -7519,7 +7519,7 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
             BipolarHandler,
         )
 
-        handler = BipolarHandler()  # type: ignore[no-untyped-call]
+        handler = BipolarHandler()
         result = await asyncio.to_thread(
             handler.analyze_bipolar_framework, args, attacks, supports, fw_type
         )
@@ -7739,7 +7739,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     try:
         from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
 
-        handler = ABAHandler()  # type: ignore[no-untyped-call]
+        handler = ABAHandler()
         result = await asyncio.to_thread(
             handler.analyze_aba_framework,
             assumptions,

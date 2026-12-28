@@ -851,6 +851,7 @@ def sanitize_state(state: dict[str, Any] | Any) -> dict[str, Any]:
         symbol mappings opacified, and all counts/scores/structures preserved.
     """
     # Handle Pydantic models or objects with serialization.
+    data: dict[str, Any]
     if hasattr(state, "model_dump"):
         data = state.model_dump()
     elif hasattr(state, "dict"):
@@ -1154,10 +1155,10 @@ def sanitize_state(state: dict[str, Any] | Any) -> dict[str, Any]:
     #     producer writes one and the stored corpus holds none, so declaring
     #     a branch for it would be a shape invented here (#1664).
     for field, nested_spec in _NESTED_TEXT_STRIP_SUBKEYS.items():
-        entries = data.get(field)
-        if not isinstance(entries, list):
+        recheck_entries = data.get(field)
+        if not isinstance(recheck_entries, list):
             continue
-        for item in entries:
+        for item in recheck_entries:
             if not isinstance(item, dict):
                 continue
             for subtree_key, leaf_keys in nested_spec.items():
