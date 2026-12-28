@@ -7062,8 +7062,8 @@ def _eaf_beliefs_from_context(
     """Derive EAF epistemic beliefs (agent → believed args) from context.
 
     EAF expects ``Dict[agent_name, List[arg_name]]`` — NOT floats. Returns
-    None when no agent structure is derivable (handler defaults to "all
-    arguments believed by all agents" — a valid non-fabricated baseline).
+    None when no agent structure is derivable; the handler then evaluates
+    extensions without agent-specific epistemic constraints.
     """
     beliefs_in = context.get("epistemic_beliefs")
     if isinstance(beliefs_in, dict) and beliefs_in:
@@ -9294,8 +9294,8 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     )
     attacks, dropped = _edges_labels_to_ids(node_by_label, text_edges)
     # EAF expects Dict[agent, List[arg]] beliefs, NOT float probabilities.
-    # Shape/validate; None lets the handler default to "all believed" (valid
-    # non-fabricated baseline, #1019). #3014: the belief lists reference
+    # Shape/validate; None leaves agent-specific constraints absent. #3014:
+    # the belief lists reference
     # argument names — translate the resolvable ones to node ids; an agent
     # whose list resolves to nothing joins nothing and is dropped. #3014
     # follow-up: every name that resolved to nothing is counted.
