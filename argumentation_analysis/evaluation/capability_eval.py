@@ -31,9 +31,12 @@ import time
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
 
 from argumentation_analysis.config.env_loader import EnvironmentManager
+
+if TYPE_CHECKING:
+    from argumentation_analysis.orchestration.workflow_dsl import WorkflowDefinition
 
 logger = logging.getLogger("evaluation.capability_eval")
 
@@ -69,7 +72,7 @@ PRESET_CONFIGS: Dict[str, CapabilityConfig] = {
     ),
     "fallacy": CapabilityConfig(
         name="fallacy",
-        capabilities=["fact_extraction", "fallacy_detection"],
+        capabilities=["fact_extraction", "hierarchical_fallacy_detection"],
         description="Extract + fallacy detection",
     ),
     "counter": CapabilityConfig(
@@ -89,7 +92,11 @@ PRESET_CONFIGS: Dict[str, CapabilityConfig] = {
     ),
     "quality_fallacy": CapabilityConfig(
         name="quality_fallacy",
-        capabilities=["fact_extraction", "argument_quality", "fallacy_detection"],
+        capabilities=[
+            "fact_extraction",
+            "argument_quality",
+            "hierarchical_fallacy_detection",
+        ],
         description="Extract + quality + fallacy (synergy test)",
     ),
     "debate_governance": CapabilityConfig(
@@ -107,7 +114,7 @@ PRESET_CONFIGS: Dict[str, CapabilityConfig] = {
         capabilities=[
             "fact_extraction",
             "argument_quality",
-            "fallacy_detection",
+            "hierarchical_fallacy_detection",
             "counter_argument_generation",
             "adversarial_debate",
             "governance_simulation",
@@ -127,7 +134,13 @@ EVAL_WORKFLOW_PHASES = [
     # (phase_name, capability, depends_on)
     ("extract", "fact_extraction", []),
     ("quality", "argument_quality", []),
-    ("fallacy", "fallacy_detection", []),
+    # #4241 — the row names the PRODUCER: ``hierarchical_fallacy_detection`` has
+    # one provider, one output shape and one state writer. ``fallacy_detection``
+    # is an alias two providers answer with two output shapes, so no writer can
+    # be keyed on it: the phase ran and its fallacies never reached the state.
+    # The name is also the filter key of the preset lists below — they are
+    # renamed together, and a guard reads both directions.
+    ("fallacy", "hierarchical_fallacy_detection", []),
     ("counter", "counter_argument_generation", []),
     ("debate", "adversarial_debate", []),
     ("governance", "governance_simulation", []),
@@ -294,7 +307,7 @@ def check_requested_capabilities(
         )
 
 
-def _build_eval_workflow():
+def _build_eval_workflow() -> "WorkflowDefinition":
     """Build the maximum-coverage optional workflow for capability evaluation."""
     from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
 
