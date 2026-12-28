@@ -125,10 +125,9 @@ def test_text_over_the_bound_is_read_whole_in_calls_of_one_capacity():
     ), "each chunk's detection is pooled — a chunk is not a throwaway"
 
 
-def test_texts_at_or_under_the_bound_produce_a_byte_identical_prompt():
-    """Non-regression property (the replay-band safety): at exactly the
-    bound and under it, the prompt is byte-identical to the pre-#2908
-    unbounded construction — same template, same full text."""
+def test_texts_at_or_under_the_bound_preserve_the_unbounded_prompt():
+    """At and under the bound, preserve the unbounded prompt apart from the
+    intentional #4271 addition; the resulting prompt has a new replay key."""
     for length in (500, BOUND):
         text = _prose(length)
         prompts, result = _run_one_shot_and_capture(text)
