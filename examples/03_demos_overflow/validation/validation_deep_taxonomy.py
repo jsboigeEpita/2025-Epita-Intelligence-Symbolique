@@ -6,12 +6,15 @@ import semantic_kernel as sk
 from pathlib import Path
 import os
 from dotenv import load_dotenv
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 
 # Add showcases sibling directory to path for cross-directory imports
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "showcases"))
 
 from argumentation_analysis.paths import DATA_DIR
+
+# #4245 — the accounted service records one usage entry per MODEL REQUEST.
+# A plain SK service built outside the package reached no counter at all.
+from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 from simple_exploration_tool import SimpleExplorationTool
 
 
@@ -40,7 +43,7 @@ async def validate_deep_taxonomy_fallacy():
     # 2. Créer une instance de Kernel et ajouter le service OpenAI
     kernel = sk.Kernel()
     kernel.add_service(
-        OpenAIChatCompletion(
+        AccountedOpenAIChatCompletion(
             service_id=model_id,
             ai_model_id=model_id,
             api_key=api_key,

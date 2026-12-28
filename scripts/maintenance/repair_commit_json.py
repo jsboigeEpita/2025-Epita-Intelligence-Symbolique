@@ -11,7 +11,7 @@ import logging
 import asyncio
 from asyncio import Semaphore
 import semantic_kernel as sk
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion, OpenAIPromptExecutionSettings
+from semantic_kernel.connectors.ai.open_ai import OpenAIPromptExecutionSettings
 from semantic_kernel.functions import KernelArguments
 from dotenv import load_dotenv
 from tqdm import tqdm
@@ -206,6 +206,9 @@ async def main():
     # the resolved key alone: the resolver always renders a model id.
     from argumentation_analysis.core.llm_service import resolve_chat_endpoint
     from argumentation_analysis.core.utils.network_utils import build_async_openai_client
+    # #4245 — the accounted service records one usage entry per MODEL REQUEST.
+    # A plain SK service built outside the package reached no counter at all.
+    from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 
     api_key, base_url, model_id = resolve_chat_endpoint()
     if not api_key:
@@ -214,7 +217,7 @@ async def main():
 
     async_client = build_async_openai_client(api_key=api_key, base_url=base_url)
     kernel.add_service(
-        OpenAIChatCompletion(
+        AccountedOpenAIChatCompletion(
             service_id="default", ai_model_id=model_id, async_client=async_client
         )
     )

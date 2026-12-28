@@ -506,7 +506,13 @@ async def run_einstein_oracle_demo(integration_test=False):
     if integration_test:
         # Mode test: kernel léger sans bootstrap complet
         import semantic_kernel as sk
-        from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+
+        # #4245 — the accounted service records one usage entry per MODEL
+        # REQUEST. A plain SK service built outside the package reached no
+        # counter at all.
+        from argumentation_analysis.services.llm_cache import (
+            AccountedOpenAIChatCompletion,
+        )
 
         kernel = sk.Kernel()
         # The ONE route resolver (#2352): the `gpt-4o-mini` fallback it
@@ -516,7 +522,7 @@ async def run_einstein_oracle_demo(integration_test=False):
         from argumentation_analysis.core.llm_service import resolve_chat_endpoint
 
         api_key, _base_url, model_id = resolve_chat_endpoint()
-        chat_service = OpenAIChatCompletion(
+        chat_service = AccountedOpenAIChatCompletion(
             service_id="chat_completion",
             ai_model_id=model_id,
             api_key=api_key or "test-key",
