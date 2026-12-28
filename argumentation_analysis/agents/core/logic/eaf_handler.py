@@ -184,10 +184,12 @@ class EAFHandler:
                     elif arguments:
                         framework.setConstraint(_trivial_constraint(self, arguments[0]))
                     agent_extensions[agent] = models()
-                extensions = sorted(
-                    {tuple(ext) for exts in agent_extensions.values() for ext in exts}
-                )
-                extensions = [list(ext) for ext in extensions]
+                extensions = [
+                    list(ext)
+                    for ext in sorted(
+                        {tuple(ext) for exts in agent_extensions.values() for ext in exts}
+                    )
+                ]
             else:
                 extensions = models()
 

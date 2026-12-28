@@ -68,7 +68,7 @@ class QBFHandler:
 
         logger.info("QBF classes loaded successfully.")
 
-    def _cast_formula(self, formula):
+    def _cast_formula(self, formula: Any) -> Any:
         """Cast a built PL formula to the PlFormula supertype.
 
         #1178: disambiguates the binary (PlFormula, PlFormula) ctor of
