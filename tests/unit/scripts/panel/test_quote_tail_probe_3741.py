@@ -167,7 +167,21 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
 
     def isolated(tree, payload, timeout):
         calls.append((tree, payload, timeout))
-        return {"rows": [], "attempts": 0, "reserved_usd": "0"}
+        return {
+            "rows": [
+                {
+                    "key": "doc_A/unit1",
+                    "draw": 0,
+                    "attempts": 1,
+                    "request_hashes": ["a" * 64],
+                    "findings": [],
+                    "error": False,
+                    "timeout_fallback": False,
+                }
+            ],
+            "attempts": 1,
+            "reserved_usd": "0.013",
+        }
 
     monkeypatch.setattr(probe, "isolated_paid_arm", isolated)
     pricing = {
@@ -198,6 +212,31 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     with pytest.raises(SelectionError, match="taxonomies differ"):
         paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
     assert calls == []
+
+
+def test_paid_rows_refuse_partial_reordered_and_inconsistent_results():
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    row = {
+        "key": "doc_A/unit1",
+        "draw": 0,
+        "attempts": 1,
+        "request_hashes": ["a" * 64],
+        "findings": [],
+        "error": False,
+        "timeout_fallback": False,
+    }
+    planned = [{"key": "doc_A/unit1"}]
+    probe._validate_paid_rows({"rows": [row], "attempts": 1}, planned, 1, 2)
+    for arm in (
+        {"rows": [], "attempts": 0},
+        {"rows": [{**row, "draw": 1}], "attempts": 1},
+        {"rows": [{**row, "error": True}], "attempts": 1},
+        {"rows": [{**row, "request_hashes": ["bad"]}], "attempts": 1},
+        {"rows": [row], "attempts": 2},
+    ):
+        with pytest.raises(SelectionError):
+            probe._validate_paid_rows(arm, planned, 1, 2)
 
 
 async def test_paid_arm_returns_measures_and_detects_swallowed_guard_refusal():

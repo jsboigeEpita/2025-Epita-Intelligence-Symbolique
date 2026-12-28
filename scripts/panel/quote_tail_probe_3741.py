@@ -817,6 +817,44 @@ def isolated_paid_arm(
         raise SelectionError("paid arm failed; attempts may have been billed") from exc
 
 
+def _validate_paid_rows(
+    arm: Dict[str, Any], planned: List[Dict[str, Any]], draws: int, per_walk: int
+) -> None:
+    """Refuse partial, reordered or internally inconsistent arm outputs."""
+    expected = [(item["key"], draw) for item in planned for draw in range(draws)]
+    rows = arm.get("rows")
+    if not isinstance(rows, list) or len(rows) != len(expected):
+        raise SelectionError("paid arm rows do not match the plan")
+    attempts = 0
+    for row, (key, draw) in zip(rows, expected):
+        if (
+            not isinstance(row, dict)
+            or row.get("key") != key
+            or row.get("draw") != draw
+        ):
+            raise SelectionError("paid arm rows do not match the plan")
+        hashes = row.get("request_hashes")
+        count = row.get("attempts")
+        if (
+            isinstance(count, bool)
+            or not isinstance(count, int)
+            or not 1 <= count <= per_walk
+            or not isinstance(hashes, list)
+            or len(hashes) != count
+            or any(
+                not isinstance(h, str) or re.fullmatch(r"[0-9a-f]{64}", h) is None
+                for h in hashes
+            )
+            or not isinstance(row.get("findings"), list)
+            or row.get("error") is not False
+            or row.get("timeout_fallback") is not False
+        ):
+            raise SelectionError("paid arm has incomplete or invalid measurements")
+        attempts += count
+    if arm.get("attempts") != attempts:
+        raise SelectionError("paid arm attempt totals differ")
+
+
 def paid_from_states(
     states: Dict[str, Dict[str, Any]],
     watched: Dict[str, str],
@@ -862,7 +900,9 @@ def paid_from_states(
         "pricing": arm_pricing,
     }
     arm_a = isolated_paid_arm(tree_a, {**common, "expected": first}, timeout)
+    _validate_paid_rows(arm_a, first, draws, max_calls_per_walk)
     arm_b = isolated_paid_arm(tree_b, {**common, "expected": second}, timeout)
+    _validate_paid_rows(arm_b, second, draws, max_calls_per_walk)
     return {
         "plan": plan,
         "arms": [arm_a, arm_b],
