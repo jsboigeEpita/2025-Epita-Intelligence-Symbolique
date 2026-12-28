@@ -10,7 +10,7 @@ from .fallacy_attribution import (  # #3390 — one closed vocabulary
     MOVE_AUTHORS,
     move_author_guidance_fr,  # #3429 — one definition, read by both tools
 )
-from .shared_state import RhetoricalAnalysisState
+from .shared_state import PRODUCER_AGENT_EXTRACT, RhetoricalAnalysisState
 
 # Logger spécifique pour le StateManager
 sm_logger = logging.getLogger("Orchestration.StateManager")
@@ -88,16 +88,33 @@ class StateManagerPlugin:
             return f"FUNC_ERROR: Erreur ajout tâche: {e}"
 
     @kernel_function(
-        description="Ajoute un argument identifié à l'état.",
+        description=(
+            "Ajoute un argument identifié à l'état. "
+            "source_quote : le passage VERBATIM du texte source dont "
+            "l'argument est tiré (c'est lui qui rend l'unité localisable "
+            "dans le texte) ; sans passage, l'unité porte une absence "
+            "nommée de position."
+        ),
         name="add_identified_argument",
     )
-    def add_identified_argument(self, description: str) -> str:
-        """Interface Kernel Function pour ajouter un argument via l'état."""
+    def add_identified_argument(self, description: str, source_quote: str = "") -> str:
+        """Interface Kernel Function pour ajouter un argument via l'état.
+
+        #4236 — l'unité porte son producteur et, quand l'agent donne le
+        passage, sa position ; sans passage, l'absence de position est
+        NOMMÉE (jamais 0). Sans cela l'argument existait et la provenance
+        ne le disait pas : le lecteur y lisait « l'analyse repose sur
+        l'ouverture du document ».
+        """
         self._logger.info(
             f"Appel add_identified_argument (state id: {id(self._state)}): '{description[:60]}...'"
         )
         try:
-            arg_id = self._state.add_argument(description)
+            arg_id = self._state.add_argument(
+                description,
+                producer=PRODUCER_AGENT_EXTRACT,
+                source_quote=source_quote or None,
+            )
             self._logger.info(f" -> Argument '{arg_id}' ajouté avec succès via l'état.")
             return arg_id
         except Exception as e:
@@ -111,7 +128,12 @@ class StateManagerPlugin:
     # ``KernelArguments`` object instead of the value the caller sent: the list
     # is ``descriptions`` (#3744).
     @kernel_function(
-        description="Ajoute une liste d'arguments identifiés à l'état.",
+        description=(
+            "Ajoute une liste d'arguments identifiés à l'état. "
+            "La forme de masse ne porte pas les passages : chaque unité "
+            "porte son producteur et une absence nommée de position "
+            "(#4236)."
+        ),
         name="add_identified_arguments",
     )
     def add_identified_arguments(self, descriptions: List[str]) -> str:
@@ -121,7 +143,9 @@ class StateManagerPlugin:
             f"avec {len(descriptions)} arguments..."
         )
         try:
-            self._state.add_identified_arguments(descriptions)
+            self._state.add_identified_arguments(
+                descriptions, producer=PRODUCER_AGENT_EXTRACT
+            )
             self._logger.info(
                 f" -> {len(descriptions)} arguments ajoutés avec succès via l'état."
             )
