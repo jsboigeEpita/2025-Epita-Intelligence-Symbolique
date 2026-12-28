@@ -238,7 +238,11 @@ def setup_registry(
         try:
             registry.register_service(
                 name="self_hosted_fallacy_detector",
-                capabilities=["neural_fallacy_detection", "fallacy_detection"],
+                # The generic "fallacy_detection" left both fallacy services:
+                # they answer with two output shapes, so no state writer could
+                # be keyed on it, and its last two demanders now name their
+                # producer (#4237, #4241).
+                capabilities=["neural_fallacy_detection"],
                 metadata={
                     "description": (
                         "Self-hosted LLM fallacy detector via function calling "
@@ -260,10 +264,7 @@ def setup_registry(
             registry.register_service(
                 name="hierarchical_fallacy_detector",
                 service_class=FallacyWorkflowPlugin,
-                capabilities=[
-                    "hierarchical_fallacy_detection",
-                    "fallacy_detection",
-                ],
+                capabilities=["hierarchical_fallacy_detection"],
                 metadata={
                     "description": (
                         "Hierarchical taxonomy-guided fallacy detection "

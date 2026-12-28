@@ -10,7 +10,7 @@ Usage:
 
     workflow = WorkflowBuilder("analysis") \\
         .add_phase("extract", capability="fact_extraction") \\
-        .add_phase("fallacy", capability="fallacy_detection") \\
+        .add_phase("fallacy", capability="hierarchical_fallacy_detection") \\
         .add_phase("synthesis", capability="synthesis") \\
         .build()
 
@@ -257,7 +257,7 @@ class WorkflowBuilder:
     Usage:
         workflow = WorkflowBuilder("my_analysis") \\
             .add_phase("extract", capability="fact_extraction") \\
-            .add_phase("fallacy", capability="fallacy_detection") \\
+            .add_phase("fallacy", capability="hierarchical_fallacy_detection") \\
             .add_phase("counter", capability="counter_argument_generation",
                        depends_on=["fallacy"]) \\
             .add_phase("synthesis", capability="synthesis") \\
