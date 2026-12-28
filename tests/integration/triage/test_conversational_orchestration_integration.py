@@ -126,6 +126,88 @@ class TestConversationalPipelineIntegration:
         assert result["total_messages"] > 0
         assert result["duration_seconds"] >= 0
 
+    async def test_restitution_contains_shared_argument_map(self, monkeypatch):
+        """The real conversational entry point renders the card without network."""
+        from argumentation_analysis.orchestration import invoke_callables
+        from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
+            Act1Result,
+        )
+        from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+            Act2Result,
+        )
+        from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
+            Act3Result,
+        )
+        from argumentation_analysis.reporting.restitution.reference_reading import (
+            ARGUMENT_MAP_ENV_VAR,
+        )
+
+        monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "on")
+        sentences = ("Alpha grows slowly.", "Beta needs sunlight.")
+        document = (sentences[0] + " ") * 4 + (sentences[1] + " ") * 4
+
+        def read(prompt):
+            selected = sentences[:1] if "<document>" in prompt else sentences
+            return {
+                "these_d_ensemble": "Both plants need care.",
+                "mouvements": [
+                    {
+                        "debut": sentence,
+                        "citation": sentence,
+                        "fait": "Une plante pousse.",
+                        "these": None,
+                        "raisons": [],
+                    }
+                    for sentence in selected
+                ],
+            }
+
+        reader = MagicMock(side_effect=read)
+        monkeypatch.setattr(
+            invoke_callables,
+            "_make_argument_map_readers",
+            lambda deadline=None: (reader, None),
+        )
+        mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
+        adapter = "argumentation_analysis.reporting.restitution.conversational_adapter"
+        with (
+            _pipeline_patches(mock_kernel, make_fake_agent) as mock_llm,
+            patch(
+                f"{adapter}.build_act1_framing",
+                new=AsyncMock(
+                    return_value=Act1Result(narrative="First act.", status="woven")
+                ),
+            ),
+            patch(
+                f"{adapter}.build_act2_narrative",
+                new=AsyncMock(
+                    return_value=Act2Result(narrative="Second act.", status="woven")
+                ),
+            ),
+            patch(
+                f"{adapter}.build_act3_conclusion",
+                new=AsyncMock(
+                    return_value=Act3Result(narrative="Third act.", status="woven")
+                ),
+            ),
+            patch(
+                "socket.socket.connect", side_effect=AssertionError("network forbidden")
+            ),
+        ):
+            mock_llm.return_value = mock_service
+            result = await run_conversational_analysis(
+                text=document, max_turns_per_phase=2, render_restitution=True
+            )
+        assert reader.called
+        assert result["argument_map_status"] == "completed"
+        assert (
+            result["argument_map_reading"]
+            == result["unified_state"].argument_map_reading
+        )
+        report = result["restitution_report"].markdown
+        assert "## Le document, mouvement par mouvement" in report
+        assert all(title in report for title in ("Acte I", "Acte II", "Acte III"))
+
     async def test_three_phases_execute_in_order(self):
         """The 3 macro-phases run in sequence: Extraction, Formal, Synthesis."""
         mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
