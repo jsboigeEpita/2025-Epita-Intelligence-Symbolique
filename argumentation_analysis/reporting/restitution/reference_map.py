@@ -144,7 +144,15 @@ def join(
         or []
     )
     for m in mv:
-        m.update(units=[], examined=0, fallacies=[], counters=[], quality=[], review=[])
+        m.update(
+            units=[],
+            examined=0,
+            fallacies=[],
+            counters=[],
+            quality=[],
+            quality_words={},
+            review=[],
+        )
     for a in prov:
         k = movement_of(mid(a))
         if k is not None:
@@ -201,6 +209,7 @@ def join(
             lost["quality"] += 1
             continue
         mv[k]["quality"].append((a, q.get("overall")))
+        mv[k]["quality_words"][a] = unit_words(state, a)
     for it in (state.get("coverage_review") or {}).get("items") or []:
         off = it.get("offset")
         k = (
@@ -236,6 +245,53 @@ def conf_key(f: Record) -> float:
 
 def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
+
+
+#: #4271 point 3 — the part of the target an objection aims at is recorded as
+#: an English key (``premise`` / ``inference`` / ``conclusion``, stamped
+#: lower-case by ``_stamp_counter_targets``); the reader reads French.
+ATTACKED_COMPONENT_FR = {
+    "premise": "prémisse",
+    "inference": "inférence",
+    "conclusion": "conclusion",
+}
+
+
+def component_fr(value: Any) -> str:
+    """The targeted part of an argument, said in the report's language."""
+    key = one_line(value).lower()
+    if not key:
+        return "non renseigné"
+    return ATTACKED_COMPONENT_FR.get(key, key)
+
+
+def unit_words(state: Record, arg_id: str) -> str:
+    """The first words of the passage a scored unit rests on (#4271 point 3).
+
+    The extracted argument when the state carries one, its recorded source
+    quotation otherwise; empty when the state names neither.
+    """
+    text = one_line((state.get("identified_arguments") or {}).get(arg_id))
+    if not text:
+        prov = (state.get("argument_provenance") or {}).get(arg_id)
+        if isinstance(prov, dict):
+            text = one_line(prov.get("source_quote"))
+    return first_words(text, 8) if text else ""
+
+
+def unit_label(movement: Record, unit: str, words: Any) -> str:
+    """How the map names a scored passage — the passage or its rank, never arg_N.
+
+    A short quotation when the state carries the passage's words, its rank
+    among the movement's passages when it does not, a named absence otherwise.
+    """
+    text = one_line(words)
+    if text:
+        return f"le passage « {text} […] »"
+    units = movement.get("units") or []
+    if len(units) > 1 and unit in units:
+        return f"le passage {units.index(unit) + 1} de ce mouvement"
+    return "un passage de ce mouvement"
 
 
 def candidates(mv: list[Record]) -> list[Candidate]:
@@ -451,7 +507,7 @@ def render_map(
             shown = 1
             lines.append(
                 f"- Objection de l'analyse, tenue pour recevable par son évaluateur (vise : "
-                f"{one_line(c.get('attacked_component')) or 'non renseigné'} ; note {fr(c.get('score'))} sur 1) : "
+                f"{component_fr(c.get('attacked_component'))} ; note {fr(c.get('score'))} sur 1) : "
                 f"{one_line(c.get('counter_content'))}"
             )
         for j, it in enumerate(m["review"]):
@@ -505,9 +561,13 @@ def render_map(
         if rest:
             lines.append("- Non détaillés ici : " + " ; ".join(rest) + ".")
         if ("qual", k, 0) in chosen:
+            words = m.get("quality_words") or {}
             lines.append(
                 "- Note de qualité d'ensemble : "
-                + " ; ".join(f"{a} {fr(v)}" for a, v in m["quality"])
+                + " ; ".join(
+                    f"{fr(v)} pour {unit_label(m, a, words.get(a))}"
+                    for a, v in m["quality"]
+                )
                 + "."
             )
         if not (m["fallacies"] or m["counters"] or m["review"] or m["quality"]):
