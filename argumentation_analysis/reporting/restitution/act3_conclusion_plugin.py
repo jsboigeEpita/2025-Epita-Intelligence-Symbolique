@@ -4528,26 +4528,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "n'en fabrique pas une rétroactive)"
         )
 
-    # #3432 (ask 3) — the points the framing announced as needing to be
-    # settled. Rendered in BOTH states (#1941 discipline: a silence must never
-    # be misread) — when the framing announced none, the honest-absence
-    # wording renders and the consigne forbids inventing one. Before this
-    # block, only the closing question rode here: a point announced in Acte
-    # I's prose reached no later act, so nothing ever closed it (the panel's
-    # `5075cd82` announced a false dilemma as a point to test and no act
-    # settled it).
-    if evidence.announced_checks:
-        checks_block = "\n".join(f"  - {check}" for check in evidence.announced_checks)
-        checks_block += (
-            "\n  (annoncés par la mise en situation — chacun doit être CLOS "
-            "par cette conclusion)"
-        )
-    else:
-        checks_block = (
-            "  (la mise en situation n'a annoncé aucun point à trancher — "
-            "n'en fabrique pas un rétroactif)"
-        )
-
     # #3432 (ask 2) — what the thesis leaves out, per the personas (#3377).
     # Rendered in BOTH states (#1941 discipline): when a persona named no
     # blind spot, the honest-absence line renders for that persona — an empty
@@ -4713,7 +4693,6 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT]\n{presence_block}\n\n"
         f"[CONVERGENCES GLOBALES — synthèse inter-axes, ancrées]\n{global_block}\n\n"
         f"[LA QUESTION DE L'ACTE I — celle que la conclusion doit trancher]\n{question_block}\n\n"
-        f"[POINTS À TRANCHER — ceux que la mise en situation a annoncés]\n{checks_block}\n\n"
         f"[CE QUE LA THÈSE LAISSE DE CÔTÉ — lecture des personas, "
         f"connaissance du modèle]\n{blind_spot_block}\n\n"
         f"[HIÉRARCHIE DU VERDICT — ce qui porte la conclusion]\n{hierarchy_block}\n\n"
@@ -4828,16 +4807,11 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  le DEUXIÈME battement y répond EXPLICITEMENT : tranche-la au moyen\n"
         "  de la hiérarchie du verdict (les points décisifs, P1, d'abord),\n"
         "  puis dis franchement ce\n"
-        "  qui reste ouvert. Une conclusion qui ne répond pas à la question\n"
-        "  posée en Acte I manque son objet. Si le bloc dit qu'aucune question\n"
-        "  n'a été posée, n'en formule pas une rétroactive.\n"
-        "- POINTS À TRANCHER : le bloc POINTS À TRANCHER liste les points que\n"
-        "  la mise en situation a annoncés. Chacun est CLOS, nommément : soit\n"
-        "  tu dis ce que l'analyse établit sur lui (son verdict, appuyé sur la\n"
-        "  hiérarchie du verdict), soit tu dis franchement qu'il n'a pas été\n"
-        "  atteint — et alors tu ne laisses pas croire qu'il l'a été. Un point\n"
-        "  annoncé puis passé sous silence est le défaut que ce bloc répare.\n"
-        "  Si le bloc dit qu'aucun point n'a été annoncé, n'en invente aucun.\n"
+        "  qui reste ouvert. Si le document ne donne aucune des réponses\n"
+        "  proposées par la question, dis-le sans en choisir une. Une conclusion\n"
+        "  qui ne répond pas à la question posée en Acte I manque son objet.\n"
+        "  Si le bloc dit qu'aucune question n'a été posée, n'en formule pas\n"
+        "  une rétroactive.\n"
         # #3432 (ask 2) — the blind-spot block is model knowledge riding the
         # personas' read (#3377): the consigne binds the writer to the same
         # label the state carries, so the omission can never read as the

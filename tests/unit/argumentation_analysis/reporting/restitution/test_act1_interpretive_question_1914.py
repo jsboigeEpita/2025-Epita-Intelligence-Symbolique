@@ -191,6 +191,22 @@ def test_woven_result_carries_the_extracted_question():
     ), "#1914: the marker line must be extracted into the structured carrier"
 
 
+def test_unrequested_announced_point_is_not_extracted():
+    import asyncio
+
+    narrative = (
+        "### Le texte\n\nCadrage.\n\n"
+        "QUESTION INTERPRÉTATIVE : La thèse tient-elle ?\n"
+        "POINT À TRANCHER : un faux choix ?\n"
+    )
+    result = asyncio.run(
+        build_act1_framing(_political_state(), llm_callable=_stub_llm(narrative))
+    )
+    assert result.status == "woven"
+    assert result.interpretive_question == "La thèse tient-elle ?"
+    assert result.announced_checks == []
+
+
 def test_honest_absence_when_no_marker_line():
     narrative_without_question = (
         "### Le texte\n\nCadrage.\n\n### Les enjeux\n\nEnjeux.\n\n"
