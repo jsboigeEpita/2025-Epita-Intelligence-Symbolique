@@ -54,7 +54,7 @@ class RegistryBackedOperationalRegistry:
     Usage:
         cap_registry = setup_registry()
         op_registry = RegistryBackedOperationalRegistry(cap_registry)
-        provider = op_registry.find_for_capability("fallacy_detection")
+        provider = op_registry.find_for_capability("hierarchical_fallacy_detection")
         if provider:
             result = await provider.invoke(text, context)
     """
