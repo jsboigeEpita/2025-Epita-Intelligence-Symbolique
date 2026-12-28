@@ -50,7 +50,7 @@ class TestCreateLlmServiceMocking:
                 "argumentation_analysis.core.llm_service.AsyncOpenAI"
             ) as mock_client:
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion"
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
                 ) as mock_oai:
                     mock_oai.return_value = MagicMock()
                     service = create("svc", force_authentic=True)
@@ -98,7 +98,7 @@ class TestCreateLlmServiceModelSubstitution:
                 os.environ.pop(var, None)
             with patch("argumentation_analysis.core.llm_service.AsyncOpenAI"):
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion"
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
                 ) as mock_oai:
                     mock_oai.return_value = MagicMock()
                     create_llm_service(
@@ -131,7 +131,7 @@ class TestCreateLlmServiceModelSubstitution:
                 os.environ.pop(var, None)
             with patch("argumentation_analysis.core.llm_service.AsyncOpenAI"):
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion"
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
                 ) as mock_oai:
                     mock_oai.return_value = MagicMock()
                     create_llm_service("svc", force_authentic=True)
@@ -175,7 +175,7 @@ class TestCreateLlmServiceAzure:
         ):
             os.environ.pop("PYTEST_CURRENT_TEST", None)
             with patch(
-                "argumentation_analysis.core.llm_service.AzureChatCompletion"
+                "argumentation_analysis.services.llm_cache.AccountedAzureChatCompletion"
             ) as mock_azure:
                 mock_azure.return_value = MagicMock()
                 service = create_llm_service(
@@ -217,7 +217,7 @@ class TestCreateLlmServiceErrors:
             os.environ.pop("PYTEST_CURRENT_TEST", None)
             with patch("argumentation_analysis.core.llm_service.AsyncOpenAI"):
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion",
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion",
                     side_effect=Exception("connection failed"),
                 ):
                     with pytest.raises(RuntimeError, match="Impossible de configurer"):
@@ -239,7 +239,7 @@ class TestCreateLlmServiceErrors:
                 "argumentation_analysis.core.llm_service.AsyncOpenAI"
             ) as mock_client:
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion"
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
                 ) as mock_oai:
                     mock_oai.return_value = MagicMock()
                     create_llm_service("svc", model_id="m", force_authentic=True)

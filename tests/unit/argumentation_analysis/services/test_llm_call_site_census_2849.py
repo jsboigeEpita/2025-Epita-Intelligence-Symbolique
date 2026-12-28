@@ -106,9 +106,27 @@ class TestNoBypassSite:
 SK_SERVICE_NAMES = {"OpenAIChatCompletion", "AzureChatCompletion"}
 FACTORY_MODULE = "llm_service.py"
 
+# #4239 — a SUBCLASS of an SK service is still an SK service construction.
+# The accounted services (``AccountedOpenAIChatCompletion``) count one entry
+# per MODEL REQUEST; if the census could not see them, the accounting point
+# would be able to lose them without any guard reddening.
+ACCOUNTED_SERVICE_NAMES = {
+    "AccountedOpenAIChatCompletion",
+    "AccountedAzureChatCompletion",
+}
+
+
+def _is_sk_service_name(name: str) -> bool:
+    """Is this constructor an SK chat service, or a subclass of one?
+
+    A subclass keeps the base's name as its suffix (``Accounted…ChatCompletion``),
+    which is the convention the accounted services follow.
+    """
+    return any(name == known or name.endswith(known) for known in SK_SERVICE_NAMES)
+
 
 def _census_sk_constructions(root: Path) -> dict:
-    """{relative_path: [(line, wrapped)]} of SK chat-service constructions.
+    """{relative_path: [(line, wrapped, name)]} of SK chat-service constructions.
 
     ``wrapped`` is True when the constructor call is an argument (direct or
     nested) of a ``_wrap_with_llm_cache(...)`` call on the same tree — the
@@ -136,9 +154,9 @@ def _census_sk_constructions(root: Path) -> dict:
             if (
                 isinstance(node, ast.Call)
                 and isinstance(node.func, ast.Name)
-                and node.func.id in SK_SERVICE_NAMES
+                and _is_sk_service_name(node.func.id)
             ):
-                found.append((node.lineno, id(node) in wrapped_ids))
+                found.append((node.lineno, id(node) in wrapped_ids, node.func.id))
         if found:
             sites[str(py.relative_to(root))] = sorted(found)
     return sites
@@ -151,10 +169,10 @@ class TestNoUnaccountedSkService:
         Outside the factory, every construction must be wrapped."""
         sites = _census_sk_constructions(PRODUCTION_ROOT)
         unwrapped = {
-            path: [ln for ln, wrapped in lines if not wrapped]
+            path: [ln for ln, wrapped, _ in lines if not wrapped]
             for path, lines in sites.items()
             if not path.endswith(FACTORY_MODULE)
-            and any(not wrapped for _, wrapped in lines)
+            and any(not wrapped for _, wrapped, _ in lines)
         }
         assert not unwrapped, (
             "SK chat-service construction(s) not wrapped by _wrap_with_llm_cache "
@@ -191,7 +209,7 @@ class TestNoUnaccountedSkService:
             ln
             for path, lines in sites.items()
             if path.endswith(FACTORY_MODULE)
-            for ln, _ in lines
+            for ln, _, _ in lines
         )
         assert len(factory_lines) == self.FACTORY_SK_CONSTRUCTIONS, (
             f"the factory (llm_service.py) now holds {len(factory_lines)} SK "
@@ -199,4 +217,48 @@ class TestNoUnaccountedSkService:
             "(Azure + OpenAI) — a raw construction added under the whole-file "
             "allowlist is invisible to the bypass guard (#2853): route it "
             "through _wrap_with_llm_cache and bump the pin"
+        )
+
+
+class TestEverySkServiceCountsEachRequest:
+    """#4239 — the accounting point counts one MODEL REQUEST.
+
+    SK runs the auto-invoke loop inside the connector: a kernel call can hold
+    several requests, and only the last one's usage reaches the caller. A
+    service that is not the accounted one therefore counts the kernel call —
+    the requests inside it never reach the counter.
+    """
+
+    def test_every_sk_service_construction_builds_an_accounted_service(self):
+        sites = _census_sk_constructions(PRODUCTION_ROOT)
+        plain = {
+            path: [
+                f"{ln}:{name}"
+                for ln, _, name in lines
+                if name not in ACCOUNTED_SERVICE_NAMES
+            ]
+            for path, lines in sites.items()
+            if any(name not in ACCOUNTED_SERVICE_NAMES for _, _, name in lines)
+        }
+        assert not plain, (
+            "SK chat-service construction(s) that are not the accounted ones "
+            "(#4239 — they count the kernel call, not the model requests "
+            "inside it): "
+            f"{plain}"
+        )
+
+    def test_the_census_sees_the_accounted_services(self):
+        """Non-vacuity: the census must SEE the accounted constructions, or
+        the guard above reads a false 0 (a subclass the walker cannot name is
+        a construction the walker cannot police)."""
+        sites = _census_sk_constructions(PRODUCTION_ROOT)
+        accounted = [
+            (path, ln, name)
+            for path, lines in sites.items()
+            for ln, _, name in lines
+            if name in ACCOUNTED_SERVICE_NAMES
+        ]
+        assert accounted, (
+            "The census found no accounted SK service construction — the "
+            "walker does not see the subclasses (#4239)."
         )

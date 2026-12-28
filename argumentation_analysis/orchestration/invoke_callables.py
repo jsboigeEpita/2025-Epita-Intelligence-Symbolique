@@ -5500,9 +5500,11 @@ async def _invoke_camembert_fallacy(
             build_async_openai_client,
         )
         from semantic_kernel.kernel import Kernel
-        from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
         from argumentation_analysis.plugins.fallacy_workflow_plugin import (
             FallacyWorkflowPlugin,
+        )
+        from argumentation_analysis.services.llm_cache import (
+            AccountedOpenAIChatCompletion,
         )
 
         async_client = build_async_openai_client(api_key=api_key, base_url=endpoint)
@@ -5510,8 +5512,10 @@ async def _invoke_camembert_fallacy(
 
         # #2849 — a raw SK service would bypass the one accounting point; the
         # wrapper is an inert passthrough in off mode that still counts usage.
+        # #4239 — the service counts one MODEL REQUEST (the kernel call can
+        # hold several, and only the last one reaches the caller).
         llm_service = _wrap_with_llm_cache(
-            OpenAIChatCompletion(
+            AccountedOpenAIChatCompletion(
                 ai_model_id=model_id,
                 async_client=async_client,
             )
