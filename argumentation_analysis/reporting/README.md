@@ -21,13 +21,14 @@ Le paquet ne fabrique pas d'analyse : il **transforme un état d'analyse déjà 
 artefacts lisibles** (JSON/XML/Markdown/CSV/HTML/terminal) et **extrait des rapports de
 trace** d'une exécution. Frontière amont unique pour la branche export :
 `state.get_state_snapshot(summarize=...)`, attendu par duck-typing
-(`multi_format_exporter.py:71-80`) — le type n'est jamais importé.
+(propriétés `MultiFormatExporter.snapshot` et `MultiFormatExporter.summary` dans
+`multi_format_exporter.py`) — le type n'est jamais importé.
 
 Frontière aval : le paquet **produit des chaînes ou des fichiers**, jamais de décision.
 La seule écriture disque de la chaîne export est faite par l'appelant
 (`scripts/analysis/generate_spectacular_bundle.py:381-547`,
 `scripts/analysis/export_scda_state.py:29-49`) ; `MultiFormatExporter.to_csv_bundle`
-reçoit un répertoire en paramètre (`multi_format_exporter.py:203`) et ne choisit rien.
+reçoit un répertoire en paramètre (`multi_format_exporter.py`, méthode `to_csv_bundle`) et ne choisit rien.
 
 **Sous-paquet enfant** : `restitution/` (20 fichiers `.py`, ~9 100 lignes) — le rapport
 3 actes lisible, qui **remplace** le dump dimensionnel comme sortie par défaut
