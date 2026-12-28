@@ -78,7 +78,9 @@ def test_delp_rule_changes_query_answer(criterion):
 @pytest.mark.timeout(30)
 def test_modal_implication_changes_entailment(monkeypatch):
     handler = ModalHandler(ready_initializer())
-    monkeypatch.setattr(handler, "_get_active_reasoner", lambda: handler._modal_reasoner)
+    monkeypatch.setattr(
+        handler, "_get_active_reasoner", lambda: handler._modal_reasoner
+    )
     declarations = "type(p)\ntype(q)\n\n[](p)\n"
     without = handler.execute_modal_query(declarations, "[](q)")
     with_rule = handler.execute_modal_query(declarations + "[](p => q)\n", "[](q)")
@@ -119,7 +121,9 @@ def test_dl_equivalence_changes_subsumption():
 
 def test_conditional_builder_preserves_premise_and_conclusion():
     handler = CLHandler(ready_initializer())
-    conditional = handler.conditional(handler.proposition("flies"), handler.proposition("bird"))
+    conditional = handler.conditional(
+        handler.proposition("flies"), handler.proposition("bird")
+    )
     assert str(conditional.getConclusion()) == "flies"
     assert {str(p) for p in conditional.getPremise()} == {"bird"}
     kb = handler.create_knowledge_base([("flies", "bird")])
@@ -138,8 +142,12 @@ def test_conditional_query_uses_the_premise():
     assert positive is True
     assert negative is False
     source = "(flies | bird)\n(!flies | fish)"
-    parsed_positive, positive_message = handler.parse_and_query(source, "(flies | bird)")
-    parsed_negative, negative_message = handler.parse_and_query(source, "(flies | fish)")
+    parsed_positive, positive_message = handler.parse_and_query(
+        source, "(flies | bird)"
+    )
+    parsed_negative, negative_message = handler.parse_and_query(
+        source, "(flies | fish)"
+    )
     assert "FUNC_ERROR" not in positive_message
     assert "FUNC_ERROR" not in negative_message
     assert parsed_positive is True
@@ -400,6 +408,19 @@ def test_eaf_two_agents_keep_distinct_extensions():
     )
     assert result["agent_extensions"]["alice"] == [["a"]]
     assert result["agent_extensions"]["bob"] == [["b"]]
+    assert result["extensions"] == [["a"], ["b"]]
+
+
+def test_eaf_explicit_empty_beliefs_leave_agent_unconstrained():
+    handler = EAFHandler(ready_initializer())
+    result = handler.analyze_epistemic_framework(
+        ["a", "b"],
+        [["a", "b"], ["b", "a"]],
+        {"alice": ["a"], "bob": []},
+        "preferred",
+    )
+    assert result["agent_extensions"]["alice"] == [["a"]]
+    assert result["agent_extensions"]["bob"] == [["a"], ["b"]]
     assert result["extensions"] == [["a"], ["b"]]
 
 
