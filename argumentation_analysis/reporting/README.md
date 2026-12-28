@@ -58,11 +58,11 @@ paquet / fichiers de test) :
 | `__init__.py` | 0 | **vide** — aucune surface | 0 octet |
 | `models.py` | 38 | **vivant, consommé interne** (3 sites) | `data_collector.py:16`, `orchestrator.py:4`, `document_assembler.py:21` |
 | `document_assembler.py` | 939 | **scaffold** — 0 prod externe, 2 internes | `data_collector.py:17`, `orchestrator.py:38` |
-| `data_collector.py` | 353 | **scaffold** — 1 interne, données factices | `orchestrator.py:26`, `data_collector.py:314-351` |
+| `data_collector.py` | 353 | **scaffold** — 1 interne, données factices | `orchestrator.py:26`, `data_collector.py`, méthode `DataCollector.gather_all_data` |
 | `orchestrator.py` | 73 | **résiduel** — 0 prod, 1 test de garde | `tests/.../test_import_guard_2076.py:30` |
 | `reporting.py` | 25 | **résiduel** — 0 consommateur, 0 test | `reporting.py:5` |
 | `graph_generator.py` | 37 | **coquille vide** — 100 % commentaires | `graph_generator.py:1-37` |
-| `trace_analyzer.py` | 1191 | **résiduel** — 0 prod, 3 tests ; **collision de nom** | `trace_analyzer.py:273` |
+| `trace_analyzer.py` | 1191 | **résiduel** — 0 prod, 3 tests ; **collision de nom** | `trace_analyzer.py`, classe `TraceAnalyzer` |
 | `enhanced_real_time_trace_analyzer.py` | 738 | **vivant** — 1 site prod | `analysis_runner_v2.py:68` |
 | `real_time_trace_analyzer.py` | 465 | **vivant** — 2 sites prod | `orchestrate_with_existing_tools.py:19`, `educational_showcase_system.py:94` |
 | `multi_format_exporter.py` | 394 | **vivant** — 2 sites prod | `export_scda_state.py:47`, `generate_spectacular_bundle.py:371` |
@@ -106,7 +106,7 @@ Trois entrées réelles, toutes **hors du paquet** (le paquet ne porte aucun `__
    (`export_state`, `:75`).
 3. `scripts/reporting/generate_rhetorical_analysis_summaries.py` — appelle
    `run_summary_generation_pipeline` (`:215`), la seule fonction de pipeline de
-   `summary_generator.py:434`.
+   `summary_generator.py`, fonction `run_summary_generation_pipeline`.
 
 Aucun de ces trois scripts n'est référencé par un workflow CI (`.github/workflows/` : 0
 occurrence) — les entrées sont **manuelles**.
@@ -143,7 +143,7 @@ appelant est `generate_spectacular_bundle.py` : **facteur de bus 1**, mais appel
 **(b) Scaffold interne (3 modules).** `models`, `data_collector`, `document_assembler`,
 plus `orchestrator` qui les pilote. La chaîne est complète et testée, mais son **producteur
 de données est factice** : `DataCollector.gather_all_data` retourne une structure codée en
-dur (`data_collector.py:314-351` — titre « Rapport d'Analyse Automatique », un sophisme
+dur (`data_collector.py`, méthode `DataCollector.gather_all_data` — titre « Rapport d'Analyse Automatique », un sophisme
 d'exemple, `text_fragment: "..."`). `orchestrator.py` l'appelle (`:52`) puis
 assemble (`:70`). Aucun appelant production : le seul import externe est une **garde
 d'import** de test (`test_import_guard_2076.py:26,30`), qui vérifie que le module
@@ -262,7 +262,7 @@ Relevé d'anomalies, **aucune corrigée** (lecture seule).
    spectacular path » ; `restitution/renderer.py:4-6` dit le remplacer. Le paquet
    parent héberge donc une classe que son propre successeur déclare morte.
 6. **`orchestrator → data_collector → document_assembler` : chaîne complète à données
-   factices.** `data_collector.py:314-351` retourne une structure d'exemple codée en dur
+   factices.** `data_collector.py`, méthode `DataCollector.gather_all_data` retourne une structure d'exemple codée en dur
    (dont un sophisme d'illustration). Le `reporting/__init__.py` vide et l'absence de
    README parent signent le même état : l'assemblage n'est jamais devenu un chemin réel.
 7. **Surface déclarée sans consommateur (mineure).** `analysis_runner_v2.py:68` importe 7
