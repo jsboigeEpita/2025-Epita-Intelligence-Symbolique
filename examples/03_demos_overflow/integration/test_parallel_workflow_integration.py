@@ -2,7 +2,6 @@ import asyncio
 import os
 import sys
 import semantic_kernel as sk
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 from semantic_kernel.connectors.ai.open_ai.settings.open_ai_settings import (
     OpenAISettings,
 )
@@ -12,6 +11,10 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from argumentation_analysis.orchestration.workflow import ParallelWorkflowManager
 from argumentation_analysis.reporting.reporting import render_markdown_report
+
+# #4245 — the accounted service records one usage entry per MODEL REQUEST.
+# A plain SK service built outside the package reached no counter at all.
+from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 
 
 async def main():
@@ -23,7 +26,7 @@ async def main():
     try:
         openai_settings = OpenAISettings.create()
         kernel.add_service(
-            OpenAIChatCompletion(
+            AccountedOpenAIChatCompletion(
                 ai_model_id=openai_settings.chat_model_id,
                 api_key=(
                     openai_settings.api_key.get_secret_value()

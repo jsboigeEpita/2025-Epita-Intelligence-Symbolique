@@ -16,14 +16,22 @@ not a clean tree.
 seat-local untracked files CI never runs (#2821/#2833 doctrine), and a file
 that cannot be parsed fails loudly — a census that silently drops what it
 cannot read measures a smaller population without saying so.
+
+#4245 — the SK-service census also walks the rest of the tracked tree. The
+package is not the only place a service is built: a plain one under
+``scripts/`` or ``examples/`` reached no counter at all. The create-site
+census stays scoped to the package — the raw SDK calls outside it are another
+population, which has no funnel to be routed through yet.
 """
 
 import ast
 from pathlib import Path
+from typing import Dict, Iterable, Iterator, List, Tuple
 
 from tests.support.tree_walk import iter_tracked_files
 
-PRODUCTION_ROOT = Path(__file__).parents[4] / "argumentation_analysis"
+REPO_ROOT = Path(__file__).parents[4]
+PRODUCTION_ROOT = REPO_ROOT / "argumentation_analysis"
 FUNNEL_MODULE = "llm_cache.py"
 
 
@@ -125,41 +133,59 @@ def _is_sk_service_name(name: str) -> bool:
     return any(name == known or name.endswith(known) for known in SK_SERVICE_NAMES)
 
 
-def _census_sk_constructions(root: Path) -> dict:
-    """{relative_path: [(line, wrapped, name)]} of SK chat-service constructions.
+def _sk_constructions_in_tree(tree: ast.AST) -> List[Tuple[int, bool, str]]:
+    """``[(line, wrapped, name)]`` — the SK chat-service constructions of a
+    parsed module.
 
     ``wrapped`` is True when the constructor call is an argument (direct or
-    nested) of a ``_wrap_with_llm_cache(...)`` call on the same tree — the
-    shape every routed site uses. ``llm_service.py`` (the factory) constructs
-    and wraps through a variable, so the file is allowlisted as a whole.
+    nested) of a ``_wrap_with_llm_cache(...)`` call — the shape every routed
+    site uses.
     """
-    sites: dict = {}
-    for py in iter_tracked_files(root, "*.py"):
+    wrapped_ids: set = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_wrap_with_llm_cache"
+        ):
+            for arg in list(node.args) + [kw.value for kw in node.keywords]:
+                wrapped_ids.add(id(arg))
+                for sub in ast.walk(arg):
+                    wrapped_ids.add(id(sub))
+    return sorted(
+        (node.lineno, id(node) in wrapped_ids, node.func.id)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and _is_sk_service_name(node.func.id)
+    )
+
+
+def _census_sk_constructions_in(
+    files: Iterable[Path], root: Path
+) -> Dict[str, List[Tuple[int, bool, str]]]:
+    """``{path: [(line, wrapped, name)]}`` for the files given.
+
+    The paths carry ``/`` separators, so a name read here is the same on every
+    seat.
+    """
+    sites: Dict[str, List[Tuple[int, bool, str]]] = {}
+    for py in files:
         if "__pycache__" in py.parts:
             continue
-        tree = _parse_loud(py)
-        wrapped_ids: set = set()
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "_wrap_with_llm_cache"
-            ):
-                for arg in list(node.args) + [kw.value for kw in node.keywords]:
-                    wrapped_ids.add(id(arg))
-                    for sub in ast.walk(arg):
-                        wrapped_ids.add(id(sub))
-        found = []
-        for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and _is_sk_service_name(node.func.id)
-            ):
-                found.append((node.lineno, id(node) in wrapped_ids, node.func.id))
+        found = _sk_constructions_in_tree(_parse_loud(py))
         if found:
-            sites[str(py.relative_to(root))] = sorted(found)
+            sites[py.relative_to(root).as_posix()] = found
     return sites
+
+
+def _census_sk_constructions(root: Path) -> Dict[str, List[Tuple[int, bool, str]]]:
+    """The SK chat-service constructions of the tracked files under ``root``.
+
+    ``llm_service.py`` (the factory) constructs and wraps through a variable,
+    so the file is allowlisted as a whole by its guards.
+    """
+    return _census_sk_constructions_in(iter_tracked_files(root, "*.py"), root)
 
 
 class TestNoUnaccountedSkService:
@@ -262,3 +288,138 @@ class TestEverySkServiceCountsEachRequest:
             "The census found no accounted SK service construction — the "
             "walker does not see the subclasses (#4239)."
         )
+
+
+# ─── #4245 — the rest of the tracked tree ────────────────────────────────
+#
+# The census above walked ``argumentation_analysis`` only. A service built
+# under ``scripts/``, ``examples/`` or a student project was built raw: it was
+# neither the accounted service nor wrapped, so its model requests reached no
+# counter AT ALL — a wider hole than the #4239 under-count. Measured on the
+# tree of the time: 9 such constructions, one per file, against 77 under
+# ``tests/``.
+#
+# ``tests/`` stays outside the population on purpose: a test builds a plain
+# service to stand in for one, on a fake client, and spends nothing.
+OUTSIDE_PACKAGE_EXCLUDED = ("tests", "argumentation_analysis")
+
+# The constructions left plain outside the package, each with its reason.
+#
+# ``2.3.3-generation-contre-argument`` is a standalone program: its directory
+# name starts with a digit, so it is not an importable package, and it imports
+# nothing from ``argumentation_analysis``. The accounted service lives in the
+# trunk, so building it there would make a standalone project depend on a
+# sibling directory it cannot import when it is run on its own. The trunk's
+# integrated copy of that project goes through the factory, which the package
+# guards above cover. The site is PINNED by file and name: converting it, or
+# adding a construction to that file, reddens the pin below.
+STANDALONE_PLAIN_SITES = {
+    "2.3.3-generation-contre-argument/counter_agent/ui/web_app.py": [
+        "OpenAIChatCompletion"
+    ],
+}
+
+# A floor, not a figure: 718 files measured on 2026-12-28.
+OUTSIDE_PACKAGE_FILES_MIN = 600
+
+
+def _tracked_outside_package(root: Path) -> Iterator[Path]:
+    """The tracked ``.py`` files of the tree, minus ``tests/`` and the package."""
+    for py in iter_tracked_files(root, "*.py"):
+        if py.relative_to(root).parts[0] not in OUTSIDE_PACKAGE_EXCLUDED:
+            yield py
+
+
+# The census parses the whole tree outside the package: about ten seconds.
+# The tree does not change while the session runs, so the walk is done once.
+_OUTSIDE_PACKAGE_CENSUS: Dict[str, List[Tuple[int, bool, str]]] = {}
+
+
+def _outside_package_sites() -> Dict[str, List[Tuple[int, bool, str]]]:
+    if not _OUTSIDE_PACKAGE_CENSUS:
+        _OUTSIDE_PACKAGE_CENSUS.update(
+            _census_sk_constructions_in(_tracked_outside_package(REPO_ROOT), REPO_ROOT)
+        )
+    return _OUTSIDE_PACKAGE_CENSUS
+
+
+class TestEverySkServiceOutsideThePackageIsAccounted:
+    """#4245 — a service built outside ``argumentation_analysis`` counts too."""
+
+    def _sites(self) -> Dict[str, List[Tuple[int, bool, str]]]:
+        return _outside_package_sites()
+
+    def test_every_construction_is_the_accounted_service(self) -> None:
+        """Outside the package, the accounted service is the only construction
+        that counts — fail, naming file and line.
+
+        Wrapping is not accepted here: a wrapped plain service counts the
+        kernel call, not the model requests inside it (#4239), so it would
+        trade a zero for an under-count.
+        """
+        undeclared: Dict[str, List[str]] = {}
+        for path, lines in self._sites().items():
+            plain = [
+                f"{ln}:{name}"
+                for ln, _, name in lines
+                if name not in ACCOUNTED_SERVICE_NAMES
+                and name not in STANDALONE_PLAIN_SITES.get(path, [])
+            ]
+            if plain:
+                undeclared[path] = plain
+        assert not undeclared, (
+            "SK chat-service construction(s) outside argumentation_analysis/ "
+            "that are not the accounted service (#4245 — their model requests "
+            "reach no counter): build AccountedOpenAIChatCompletion / "
+            "AccountedAzureChatCompletion from argumentation_analysis.services."
+            "llm_cache, or declare the site in STANDALONE_PLAIN_SITES with its "
+            f"reason: {undeclared}"
+        )
+
+    def test_the_pinned_plain_site_is_still_the_one_pinned(self) -> None:
+        """The pin is exact: the exempt file builds the plain constructions it
+        declares, and only those. A site converted or removed leaves a dead
+        exemption; a construction added to that file is not exempt."""
+        sites = self._sites()
+        for path, names in STANDALONE_PLAIN_SITES.items():
+            built = [name for _, _, name in sites.get(path, [])]
+            assert built == names, (
+                f"{path} builds {built}, the pin declares {names} — update "
+                "STANDALONE_PLAIN_SITES (#4245)"
+            )
+
+    def test_the_census_sees_the_converted_sites(self) -> None:
+        """Non-vacuity (#1787 precedent): the census must SEE accounted
+        constructions under ``scripts/`` and ``examples/``, or the guard above
+        read a false 0."""
+        roots = {
+            path.split("/")[0]
+            for path, lines in self._sites().items()
+            if any(name in ACCOUNTED_SERVICE_NAMES for _, _, name in lines)
+        }
+        assert {"scripts", "examples"} <= roots, (
+            "the census found no accounted SK service under scripts/ and "
+            f"examples/ — the walk is amputed (roots seen: {sorted(roots)})"
+        )
+
+    def test_the_walk_walked(self) -> None:
+        """An absence is worth what the walk that produced it is worth."""
+        walked = sum(1 for _ in _tracked_outside_package(REPO_ROOT))
+        assert walked > OUTSIDE_PACKAGE_FILES_MIN, (
+            f"walk amputated: {walked} tracked files outside tests/ and the "
+            f"package, floor {OUTSIDE_PACKAGE_FILES_MIN}"
+        )
+
+    def test_the_walker_reads_both_constructions(self) -> None:
+        """The walker's own control, on snippets: a plain construction is read
+        as plain, an accounted one as accounted, a wrapped one as wrapped."""
+
+        def read(source: str) -> List[Tuple[int, bool, str]]:
+            return _sk_constructions_in_tree(ast.parse(source))
+
+        plain = 'svc = OpenAIChatCompletion(ai_model_id="m")'
+        assert read(plain) == [(1, False, "OpenAIChatCompletion")]
+        accounted = 'svc = AccountedOpenAIChatCompletion(ai_model_id="m")'
+        assert read(accounted) == [(1, False, "AccountedOpenAIChatCompletion")]
+        wrapped = 'svc = _wrap_with_llm_cache(OpenAIChatCompletion(ai_model_id="m"))'
+        assert read(wrapped) == [(1, True, "OpenAIChatCompletion")]

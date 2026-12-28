@@ -204,16 +204,20 @@ async def run_mode_b_taxonomy_fc(text: str, taxonomy_data: list) -> Dict[str, An
 async def run_mode_c_subworkflow(text: str, taxonomy_data: list) -> Dict[str, Any]:
     """Mode C: FallacyWorkflowPlugin sub-workflow (iterative deepening)."""
     from semantic_kernel.kernel import Kernel
-    from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
     from argumentation_analysis.core.utils.network_utils import build_async_openai_client
     from argumentation_analysis.plugins.fallacy_workflow_plugin import FallacyWorkflowPlugin
+    # #4245 — the accounted service records one usage entry per MODEL REQUEST.
+    # A plain SK service built outside the package reached no counter at all.
+    from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 
     # The ONE route resolver (#2352): honors the OpenRouter toggle and the
     # #1930 substitutions — the inline reads it replaces saw neither.
     api_key, base_url, model_id = resolve_chat_endpoint()
 
     async_client = build_async_openai_client(api_key=api_key, base_url=base_url)
-    llm_service = OpenAIChatCompletion(ai_model_id=model_id, async_client=async_client)
+    llm_service = AccountedOpenAIChatCompletion(
+        ai_model_id=model_id, async_client=async_client
+    )
     kernel = Kernel()
     kernel.add_service(llm_service)
 
