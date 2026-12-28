@@ -155,6 +155,48 @@ def test_conditional_query_uses_the_premise(reasoner):
     assert parsed_negative is False
 
 
+@pytest.mark.parametrize("reasoner", CLHandler.supported_reasoners())
+def test_conditional_fact_changes_unconditional_query(reasoner):
+    handler = CLHandler(ready_initializer())
+    without = handler.create_knowledge_base([("bird", None)])
+    with_fact = handler.create_knowledge_base([("bird", None), ("flies", "bird")])
+    absent, absent_message = handler.query(without, "flies", reasoner=reasoner)
+    present, present_message = handler.query(with_fact, "flies", reasoner=reasoner)
+    assert "FUNC_ERROR" not in absent_message
+    assert "FUNC_ERROR" not in present_message
+    assert absent is False
+    assert present is True
+    assert len(without) == 1  # Extending the query signature must not mutate the KB.
+
+
+@pytest.mark.parametrize("reasoner", CLHandler.supported_reasoners())
+def test_conditional_query_with_unseen_atoms_is_not_entailed(reasoner):
+    handler = CLHandler(ready_initializer())
+    kb = handler.create_knowledge_base([("bird", None)])
+    result, message = handler.query(kb, "flies", "penguin", reasoner)
+    parsed, parsed_message = handler.parse_and_query(
+        "(bird | TRUE)", "(flies | penguin)", reasoner
+    )
+    assert "FUNC_ERROR" not in message
+    assert "FUNC_ERROR" not in parsed_message
+    assert result is False
+    assert parsed is False
+    assert len(kb) == 1
+
+
+@pytest.mark.parametrize("reasoner", CLHandler.supported_reasoners())
+def test_conditional_signature_extension_preserves_existing_conclusion(reasoner):
+    handler = CLHandler(ready_initializer())
+    kb = handler.create_knowledge_base([("bird", None)])
+    selected = handler._select_reasoner(reasoner)
+    bird = handler._Conditional(handler.proposition("bird"))
+    extended = handler._model_for_query(selected, kb, handler.proposition("penguin"))
+    assert bool(selected.getModel(kb).satisfies(bird)) is True
+    assert bool(extended.satisfies(bird)) is True
+    assert len(kb) == 1
+    assert extended.getSignature().contains(handler.proposition("penguin"))
+
+
 def test_conditional_rejects_unknown_reasoner():
     handler = CLHandler(ready_initializer())
     kb = handler.create_knowledge_base([("flies", "bird")])

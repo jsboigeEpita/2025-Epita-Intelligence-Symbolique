@@ -68,10 +68,8 @@ class CLHandler:
             raise RuntimeError(f"CL classes not available in Tweety: {e}") from e
 
     def _get_reasoner(self) -> Any:
-        """Lazy-load the SimpleCReasoner."""
-        if self._reasoner is None:
-            self._reasoner = self._SimpleCReasoner()
-            logger.info("SimpleCReasoner initialized.")
+        """Create a fresh reasoner: Tweety retains kappa across belief bases."""
+        self._reasoner = self._SimpleCReasoner()
         return self._reasoner
 
     def _try_load_z_reasoner(self) -> Any:
@@ -176,6 +174,30 @@ class CLHandler:
             return self._try_load_z_reasoner()
         raise ValueError(f"Unsupported CL reasoner: {name}")
 
+    def _model_for_query(self, reasoner: Any, kb: Any, formula: Any) -> Any:
+        """Lift the ranking to query atoms without changing the belief base."""
+        model = reasoner.getModel(kb)
+        original = model.getSignature()
+        missing = [atom for atom in formula.getAtoms() if not original.contains(atom)]
+        if not missing:
+            return model
+        if len(missing) > 10:
+            raise ValueError("CL query introduces more than 10 new atoms")
+        signature = jpype.JClass("org.tweetyproject.logics.pl.syntax.PlSignature")(
+            original
+        )
+        for atom in missing:
+            signature.add(atom)
+        ranking = jpype.JClass("org.tweetyproject.logics.cl.semantics.RankingFunction")(
+            signature
+        )
+        world_type = jpype.JClass("org.tweetyproject.logics.pl.semantics.PossibleWorld")
+        for world in ranking.getPossibleWorlds():
+            projection = world_type(world)
+            projection.retainAll(original.toCollection())
+            ranking.setRank(world, model.rank(projection))
+        return ranking
+
     def query(
         self,
         kb: Any,
@@ -200,9 +222,11 @@ class CLHandler:
             if premise_str:
                 premise = self._parse_simple_formula(premise_str)
                 conditional = self._Conditional(premise, conclusion)
-                result = selected.getModel(kb).satisfies(conditional)
+                model = self._model_for_query(selected, kb, conditional)
+                result = model.satisfies(conditional)
             else:
-                result = selected.query(kb, jpype.JObject(conclusion, self._PlFormula))
+                model = self._model_for_query(selected, kb, conclusion)
+                result = model.satisfies(self._Conditional(conclusion))
             entailed = bool(result)
             query_repr = (
                 f"({conclusion_str} | {premise_str})" if premise_str else conclusion_str
@@ -240,7 +264,8 @@ class CLHandler:
                 else f"({query_string.strip()} | TRUE)"
             )
             parsed = parser.parseFormula(jpype.JString(normalized_query))
-            result = selected.getModel(kb).satisfies(parsed)
+            model = self._model_for_query(selected, kb, parsed)
+            result = model.satisfies(parsed)
 
             if bool(result):
                 return True, f"CL query '{query_string}' is ACCEPTED."

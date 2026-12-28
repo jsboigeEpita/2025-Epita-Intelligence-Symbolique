@@ -220,12 +220,11 @@ class TestReasonerLazyLoad:
         assert handler._reasoner is not None
         handler._SimpleCReasoner.assert_called_once()
 
-    def test_caching(self, mock_initializer, mock_jpype):
+    def test_fresh_reasoner_for_each_query(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
-        r1 = handler._get_reasoner()
-        r2 = handler._get_reasoner()
-        assert r1 is r2
-        handler._SimpleCReasoner.assert_called_once()
+        handler._get_reasoner()
+        handler._get_reasoner()
+        assert handler._SimpleCReasoner.call_count == 2
 
 
 class TestZReasoner:
@@ -287,13 +286,15 @@ class TestQuery:
     def test_unconditional_query(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
         result, msg = handler.query(kb, "bird")
         assert result is True
         assert "ACCEPTED" in msg
+        mock_reasoner.getModel.return_value.satisfies.assert_called_once()
+        mock_reasoner.query.assert_not_called()
 
     def test_jexception(self, mock_initializer, mock_jpype):
         jpype_mock, _ = mock_jpype
