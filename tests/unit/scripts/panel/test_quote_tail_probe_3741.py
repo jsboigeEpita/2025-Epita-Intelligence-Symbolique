@@ -87,6 +87,30 @@ def test_service_capture_includes_roles_content_and_settings():
         _capture_chat_request("method", history, object(), {})
 
 
+async def test_capture_walk_uses_real_settings_and_registered_functions():
+    from argumentation_analysis.plugins.fallacy_workflow_plugin import (
+        FallacyWorkflowPlugin,
+    )
+    from scripts.panel.replay_quote_tail_3741 import walk
+
+    requests = []
+    prompts, error = await walk(
+        FallacyWorkflowPlugin,
+        "A synthetic argument.",
+        [],
+        {},
+        None,
+        captured_requests=requests,
+    )
+    assert not error
+    assert prompts and len(requests) == len(prompts)
+    assert requests[0]["function_choice_behavior"]["type_"] == "none"
+    descent = [r for r in requests if r["method"] == "get_chat_message_contents"]
+    assert descent
+    assert all(r["function_choice_behavior"]["type_"] == "auto" for r in descent)
+    assert all(r["kernel_functions"] for r in descent)
+
+
 async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
     budget = CallBudget(2)
     calls = []

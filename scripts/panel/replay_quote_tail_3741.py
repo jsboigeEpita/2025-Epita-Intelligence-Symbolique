@@ -76,7 +76,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from unittest.mock import MagicMock, create_autospec
+from unittest.mock import MagicMock, create_autospec, patch
 
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -369,22 +369,34 @@ def _request_value(value: Any) -> Any:
 
 
 def _capture_chat_request(
-    method: str, chat_history: Any, settings: Any, kwargs: Dict[str, Any]
+    method: str,
+    chat_history: Any,
+    settings: Any,
+    kwargs: Dict[str, Any],
+    kernel: Any = None,
 ) -> Dict[str, Any]:
     """Capture message objects, settings and explicit transport kwargs in memory.
 
-    This is the service boundary, not the SDK HTTP payload. Kernel tool
-    definitions are not yet captured: a caller must not call this complete.
+    This is the service boundary, not the SDK HTTP payload. Kernel metadata
+    includes all registered functions, not necessarily the SDK's filtered tools.
     """
     messages = getattr(chat_history, "messages", None)
     if not isinstance(messages, list):
         raise ValueError("chat history has no message list")
-    return {
+    captured = {
         "method": method,
         "messages": _request_value(messages),
         "settings": _request_value(settings),
         "kwargs": _request_value(kwargs),
     }
+    if kernel is not None:
+        captured["kernel_functions"] = _request_value(
+            kernel.get_full_list_of_function_metadata()
+        )
+        captured["function_choice_behavior"] = _request_value(
+            settings.function_choice_behavior
+        )
+    return captured
 
 
 async def walk(
@@ -434,7 +446,7 @@ async def walk(
             if captured_requests is not None:
                 captured_requests.append(
                     _capture_chat_request(
-                        "get_chat_message_contents", chat_history, settings, kw
+                        "get_chat_message_contents", chat_history, settings, kw, kernel
                     )
                 )
             self.prompts.append("\n".join(self._users(chat_history)))
@@ -455,7 +467,7 @@ async def walk(
             if captured_requests is not None:
                 captured_requests.append(
                     _capture_chat_request(
-                        "get_chat_message_content", chat_history, settings, kw
+                        "get_chat_message_content", chat_history, settings, kw, kernel
                     )
                 )
             prompt = "\n".join(self._users(chat_history))
@@ -475,17 +487,26 @@ async def walk(
         llm_service=service,
         taxonomy_data=_taxonomy(),
     )
-    plugin._create_one_shot_kernel = lambda: (MagicMock(), MagicMock())
-    plugin._create_slave_kernel = lambda: (_slave_kernel(), MagicMock())
+    if captured_requests is None:
+        plugin._create_one_shot_kernel = lambda: (MagicMock(), MagicMock())
+        plugin._create_slave_kernel = lambda: (_slave_kernel(), MagicMock())
     try:
-        await plugin.run_guided_analysis(
-            argument_text=stored,
-            use_one_shot=use_one_shot,
-            document_statements=statements,
-            document_frame=frame,
-            allow_no_proposition=True,
-            stated_author=author,
+        # The scripted transport is not an SK service. Preserve the revision's
+        # real kernel/settings factories, but prevent registration of that double.
+        scope = (
+            patch.object(Kernel, "add_service", return_value=None)
+            if captured_requests is not None
+            else contextlib.nullcontext()
         )
+        with scope:
+            await plugin.run_guided_analysis(
+                argument_text=stored,
+                use_one_shot=use_one_shot,
+                document_statements=statements,
+                document_frame=frame,
+                allow_no_proposition=True,
+                stated_author=author,
+            )
     except Exception as error:  # noqa: BLE001 — counted by type, never printed
         return None, type(error).__name__
     return service.prompts, ""
