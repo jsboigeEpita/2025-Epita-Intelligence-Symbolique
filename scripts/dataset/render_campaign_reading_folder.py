@@ -43,12 +43,15 @@ tree never reaches git). The SCRIPT itself carries opaque ids only.
 
 import argparse
 import json
+import logging
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(REPO_ROOT))
@@ -717,6 +720,55 @@ def render_cut_analysis_material(
     return intro + "\n\n" + "\n\n".join(blocks)
 
 
+def _acts_length(acts_text: str) -> int:
+    """The length the judged card was given, measured on the printed acts (#4257).
+
+    ``report_boundaries`` — Act I's heading to the first ``### Comment …``
+    heading of Act III, as the report route measures it. The end of Act III
+    and the narrative synthesis were never part of that length. Without such a
+    heading, the acts stop at the end of Act III: the length runs to the
+    narrative synthesis heading, which it leaves out.
+    """
+    from argumentation_analysis.reporting.restitution.reference_map import (
+        report_boundaries,
+    )
+
+    try:
+        start, end = report_boundaries(acts_text)
+        return end - start
+    except ValueError:
+        pass
+    act_one = re.search(r"(?m)^#{2,3} Acte I(?=[ \t—\r\n]|$)", acts_text)
+    synthesis = re.search(r"(?m)^#{2,3} Synthèse narrative[ \t]*\r?$", acts_text)
+    a = act_one.start() if act_one is not None else 0
+    b = synthesis.start() if synthesis is not None else len(acts_text)
+    return max(0, b - a)
+
+
+def argument_map_card(st: Dict[str, Any], acts_text: str) -> str:
+    """The card the state carries, ready to print before the acts (#4203).
+
+    The judged text is built from the state alone, so the card travels with
+    it: the run's reading is written beside the state and read back here.
+    ``acts_text`` is the printed acts text the caller prints after the card;
+    the card's length is measured on it by ``_acts_length`` (#4257), as the
+    report route measures its own. A card that cannot be rendered leaves the
+    text as it was — the text is never broken by the card.
+    """
+    reading = st.get("argument_map_reading")
+    if not isinstance(reading, dict) or not reading.get("mouvements"):
+        return ""
+    try:
+        from argumentation_analysis.reporting.restitution.reference_map import (
+            render_card,
+        )
+
+        return render_card(st, reading, _acts_length(acts_text))
+    except Exception as exc:  # noqa: BLE001 — the card never breaks the text
+        logger.warning("argument map card not rendered: %s", type(exc).__name__)
+        return ""
+
+
 def pipeline_full_text(
     st: Dict[str, Any],
     classification: Optional[str],
@@ -778,16 +830,24 @@ def pipeline_full_text(
         warned = read_first_section(st)
         if warned:
             body += [f"### {READ_FIRST_HEADING}", "", warned, ""]
+        # #4257 — the acts are built first, so the card is measured on the
+        # very text it precedes; #4203 — the card comes before the acts, as it
+        # does in the report: it is what the judges read about the document.
+        acts_blocks: List[str] = []
         for heading, text in acts:
-            body.append(f"### {heading}")
-            body.append("")
+            acts_blocks.append(f"### {heading}")
+            acts_blocks.append("")
             if isinstance(text, str) and text:
-                body.append(anchors_to_notes(text, notes))
+                acts_blocks.append(anchors_to_notes(text, notes))
             else:
-                body.append(
+                acts_blocks.append(
                     f"*(absent de l'état — {heading.lower()} non produit pour ce document)*"
                 )
-            body.append("")
+            acts_blocks.append("")
+        card = argument_map_card(st, "\n".join(acts_blocks))
+        if card:
+            body += [card.rstrip(), ""]
+        body += acts_blocks
         # #3468 — a wall-clock cut recovers the state but not the acts (they
         # are DAG-tail phases): when every act is absent yet the state carries
         # analysis material, that material is rendered honestly, or four

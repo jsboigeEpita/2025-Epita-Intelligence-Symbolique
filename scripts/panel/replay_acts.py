@@ -344,6 +344,57 @@ def controls(
     }
 
 
+#: #4203 (item 329) — a document that holds no card says so; the shape never
+#: changes, so a reader of the report counts the cards without special cases.
+_NO_READING: Dict[str, Any] = {
+    "found": False,
+    "source": None,
+    "path": None,
+    "sha256": None,
+    "movements": 0,
+}
+
+
+def reading_entry(
+    doc: str, state: Mapping[str, Any], cycle_dir: Path
+) -> Dict[str, Any]:
+    """The card this cycle holds for this document — found, never re-read.
+
+    The reading travels beside the state (#4203): the file the run wrote, or
+    the copy the state itself carries. No model call is made here — the card
+    was read once, by the run that produced the state.
+    """
+    path = Path(cycle_dir) / "readings" / f"{doc}.json"
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = None
+        if isinstance(data, dict) and data.get("mouvements"):
+            return {
+                "found": True,
+                "source": "file",
+                "path": str(path),
+                "sha256": _digest_file(path, str(path)),
+                "movements": len(data.get("mouvements") or []),
+            }
+    inner = state.get("state") if isinstance(state, Mapping) else None
+    carried = (inner if isinstance(inner, Mapping) else state).get(
+        "argument_map_reading"
+    )
+    if isinstance(carried, Mapping) and carried.get("mouvements"):
+        return {
+            "found": True,
+            "source": "state",
+            "path": None,
+            "sha256": _digest(
+                json.dumps(carried, ensure_ascii=False, sort_keys=True, default=str)
+            ),
+            "movements": len(carried.get("mouvements") or []),
+        }
+    return dict(_NO_READING)
+
+
 def document(
     doc: str,
     state: Mapping[str, Any],
@@ -368,6 +419,10 @@ def document(
         "branch": branch,
         "inputs_unchanged": inputs_hold,
         "acts": act_report(recorded),
+        # #4203 (item 329) — the card the cycle holds, found without a call.
+        # The entry is filled by the caller (:func:`replay`): the reading is
+        # read beside the cycle, not by the document's own measure.
+        "reading": dict(_NO_READING),
         "reference": {"chars": len(reference), "sha256": _digest(reference)},
         "callers": {
             "fiche": {"chars": len(fiche), "sha256": _digest(fiche)},
@@ -406,6 +461,7 @@ def _broken(doc: str, failed: BaseException) -> Dict[str, Any]:
         "branch": None,
         "inputs_unchanged": None,
         "acts": {},
+        "reading": dict(_NO_READING),
         "equal": {},
         "control": {"direction": None, "acts": {}, "moved": [], "ok": False},
     }
@@ -530,7 +586,11 @@ def replay(
     entries: List[Dict[str, Any]] = []
     for doc in docs:
         try:
-            entries.append(document(doc, states[doc], signatures[doc], fidelity))
+            entry = document(doc, states[doc], signatures[doc], fidelity)
+            # #4203 (item 329) — the card the cycle holds, found without a
+            # call: the reading travels beside the state.
+            entry["reading"] = reading_entry(doc, states[doc], Path(cycle_dir))
+            entries.append(entry)
         except Exception as failed:  # one record must not cost the other nine
             entries.append(_broken(doc, failed))
     try:
@@ -560,6 +620,10 @@ def replay(
             len(entry["control"]["moved"]) for entry in entries
         ),
         "controls_ok": sum(1 for entry in entries if entry["control"]["ok"]),
+        # #4203 (item 329) — the cards the cycle holds, found without a call.
+        "readings_found": sum(
+            1 for entry in entries if entry.get("reading", {}).get("found")
+        ),
         "render_mismatches": sum(
             1
             for entry in entries
@@ -635,10 +699,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
+    parser.add_argument(
+        "--synthesis",
+        action="store_true",
+        help=(
+            "#341: the live replay rewrites the transverse synthesis too, by "
+            "the same call as the run; the judged text takes the new one "
+            "(off by default)"
+        ),
+    )
     act_arms.add_arm_arguments(parser)
     args = parser.parse_args(invoked)
     if args.pin_variant and args.acts != LIVE:
         parser.error("--pin-variant requires --acts live")
+    if args.synthesis and args.acts != LIVE:
+        parser.error("--synthesis requires --acts live")
     arms = act_arms.declared_arms(args)
     if arms and args.acts != LIVE:
         named = ", ".join("--" + name.replace("_", "-") for name in arms)
@@ -715,7 +790,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             variants = parse_pin_variants(args.pin_variant)
         except ValueError as exc:
             parser.error(str(exc))
-        if variants or arms:
+        if variants or arms or args.synthesis:
             return live_main(
                 args.cycle_dir,
                 args.dest,
@@ -724,6 +799,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 probe=bool(args.probe),
                 variants=variants,
                 arms=arms,
+                synthesis=bool(args.synthesis),
             )
         return live_main(
             args.cycle_dir, args.dest, panel, invoked, probe=bool(args.probe)

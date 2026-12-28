@@ -75,6 +75,9 @@ _STRIP_TOP_LEVEL = {
     "author",
     "date_iso",
     "url",
+    # #4203 (item 329) — the card's reading quotes the document it read: the
+    # signature keeps the card's presence in the state dump, never its text.
+    "argument_map_reading",
 }
 
 # Fields to replace with opaque IDs (key -> opaque_id(value)).

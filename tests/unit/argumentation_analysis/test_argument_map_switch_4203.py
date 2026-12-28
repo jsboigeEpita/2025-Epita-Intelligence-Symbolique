@@ -6,6 +6,7 @@ The model is replaced at the replay seam: no network, synthetic text.
 import asyncio
 import json
 import threading
+import time
 from types import SimpleNamespace
 
 import openai
@@ -14,7 +15,10 @@ import pytest
 from argumentation_analysis.core.capability_registry import CapabilityRegistry
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration import invoke_callables
-from argumentation_analysis.orchestration.unified_pipeline import run_unified_analysis
+from argumentation_analysis.orchestration.unified_pipeline import (
+    read_argument_map,
+    run_unified_analysis,
+)
 from argumentation_analysis.orchestration.workflow_dsl import WorkflowBuilder
 from argumentation_analysis.reporting.restitution import (
     pipeline_adapter,
@@ -87,7 +91,9 @@ def route(monkeypatch):
     return seen
 
 
-def test_off_by_default_makes_no_call_and_keeps_the_ordinary_report(route, monkeypatch):
+def test_off_keeps_the_ordinary_report_and_makes_no_call(route, monkeypatch):
+    """``off`` is the control: the report of the day, byte for byte."""
+    monkeypatch.setenv(reference_reading.ARGUMENT_MAP_ENV_VAR, "off")
     original = pipeline_adapter.render_spectacular_restitution
     renders = []
 
@@ -102,6 +108,14 @@ def test_off_by_default_makes_no_call_and_keeps_the_ordinary_report(route, monke
     assert "argument_map_status" not in result
     assert [kwargs for kwargs, _ in renders] == [{}]
     assert result["restitution_report"].markdown == renders[0][1]
+
+
+def test_the_card_is_the_default_arm(route, monkeypatch):
+    """#4203 (item 329) — an unset setting means ``on``: the card is read."""
+    result = _run()
+    assert route.calls
+    assert result["argument_map_status"] == "completed"
+    assert MAP_HEADING in result["restitution_report"].markdown
 
 
 @pytest.mark.parametrize("how", ["environment", "context"])
@@ -244,3 +258,71 @@ def test_the_route_tells_an_empty_answer_from_a_wrong_one(
     document_reader, _ = invoke_callables._make_argument_map_readers()
     with pytest.raises(ValueError, match=cause):
         reference_reading.read_reference(DOCUMENT, document_reader)
+
+
+# --- #4257: a reading with its own limit -------------------------------------
+
+
+def test_an_unbounded_reading_sends_no_per_call_timeout(route):
+    """The report route has no limit: its calls are what they were."""
+    _run({"argument_map": "on"})
+    assert route.calls and not any("timeout" in call for call in route.calls)
+
+
+def _settle_readings() -> None:
+    """Let the reading threads a test abandoned end, so the spinning-thread
+    watcher of #3171 has nothing left to measure."""
+    for thread in threading.enumerate():
+        if thread.name == "argument-map-reading":
+            thread.join(timeout=10)
+
+
+def test_a_bounded_reading_gives_each_call_the_time_it_has_left(route):
+    """#4257 — the limit reaches every call: none can outlive it."""
+    state = UnifiedAnalysisState(DOCUMENT)
+    outcome = asyncio.run(read_argument_map(state, limit=120))
+    assert outcome["argument_map_status"] == "completed"
+    times = [call["timeout"] for call in route.calls]
+    assert len(times) >= 2
+    # The seat's monotonic clock may stand still between two calls.
+    assert times == sorted(times, reverse=True)
+    assert all(0 < left <= 120 for left in times)
+
+
+def test_a_spent_deadline_refuses_before_sending(route, monkeypatch):
+    sent = []
+    monkeypatch.setattr(
+        llm_cache,
+        "cached_raw_chat_completion_sync",
+        lambda client, **kwargs: sent.append(kwargs),
+    )
+    document_reader, _ = invoke_callables._make_argument_map_readers(
+        deadline=time.monotonic() - 1
+    )
+    with pytest.raises(TimeoutError, match="time is spent"):
+        document_reader("Un prompt.")
+    assert sent == []
+
+
+def test_a_reading_cut_by_its_limit_is_abandoned_and_named(route, monkeypatch):
+    """The reading returns at its limit; nothing is placed on the state."""
+    answered = llm_cache.cached_raw_chat_completion_sync
+
+    def slow(client, **kwargs):
+        time.sleep(0.8)
+        return answered(client, **kwargs)
+
+    monkeypatch.setattr(llm_cache, "cached_raw_chat_completion_sync", slow)
+    state = UnifiedAnalysisState(DOCUMENT)
+    started = time.perf_counter()
+    try:
+        outcome = asyncio.run(read_argument_map(state, limit=0.2))
+        elapsed = time.perf_counter() - started
+    finally:
+        _settle_readings()
+    assert elapsed < 0.7
+    assert outcome == {
+        "argument_map_status": "failed",
+        "argument_map_cause": "TimeoutError",
+    }
+    assert not hasattr(state, "argument_map_reading")
