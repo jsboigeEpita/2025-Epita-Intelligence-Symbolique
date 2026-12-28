@@ -2106,6 +2106,7 @@ async def _run_conversational_analysis_inner(
             result["restitution_report"] = (
                 await generate_and_render_for_conversational_state(state, text)
             )
+            await _add_conversational_argument_map(result, state)
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
             logger.warning(
                 "Conversational restitution rendering failed (fail-loud, "
@@ -2115,6 +2116,36 @@ async def _run_conversational_analysis_inner(
             result["restitution_report"] = None
 
     return result
+
+
+async def _add_conversational_argument_map(result: Dict[str, Any], state: Any) -> None:
+    """Use the pipeline's map reader while retaining the ordinary report on failure."""
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        _resolve_argument_map,
+        read_argument_map,
+    )
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        failure_cause,
+    )
+
+    try:
+        if _resolve_argument_map(None) != "on":
+            return
+        result.update(await read_argument_map(state))
+        reading = result.get("argument_map_reading")
+        if reading is not None:
+            from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+                render_spectacular_restitution,
+            )
+
+            result["restitution_report"] = render_spectacular_restitution(
+                state, reference_reading=reading
+            )
+    except Exception as exc:  # noqa: BLE001 — preserve the existing report
+        cause = failure_cause(exc)
+        logger.warning("Conversational argument map not rendered: %s", cause)
+        result["argument_map_status"] = "failed"
+        result["argument_map_cause"] = cause
 
 
 def _should_add_reanalysis_phase(
