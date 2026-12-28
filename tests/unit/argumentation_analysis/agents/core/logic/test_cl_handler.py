@@ -136,7 +136,7 @@ class TestFormulaBuilders:
         handler = CLHandler(mock_initializer)
         conclusion, premise = MagicMock(), MagicMock()
         handler.conditional(conclusion, premise)
-        handler._Conditional.assert_called_once_with(conclusion, premise)
+        handler._Conditional.assert_called_once_with(premise, conclusion)
 
     def test_conditional_without_premise(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)

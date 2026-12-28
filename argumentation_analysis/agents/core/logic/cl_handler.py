@@ -125,7 +125,7 @@ class CLHandler:
         """
         if premise is None:
             return self._Conditional(conclusion)
-        return self._Conditional(conclusion, premise)
+        return self._Conditional(premise, conclusion)
 
     # ── KB construction ──────────────────────────────────────────────
 
@@ -150,7 +150,7 @@ class CLHandler:
                 conclusion = self._parse_simple_formula(conclusion_str)
                 if premise_str:
                     premise = self._parse_simple_formula(premise_str)
-                    cond = self._Conditional(conclusion, premise)
+                    cond = self._Conditional(premise, conclusion)
                 else:
                     cond = self._Conditional(conclusion)
                 kb.add(cond)

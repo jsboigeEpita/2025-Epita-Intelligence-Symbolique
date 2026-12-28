@@ -8,6 +8,7 @@ from argumentation_analysis.agents.core.logic.af_handler import AFHandler
 from argumentation_analysis.agents.core.logic.adf_handler import ADFHandler
 from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
+from argumentation_analysis.agents.core.logic.cl_handler import CLHandler
 from argumentation_analysis.agents.core.logic.belief_revision_handler import (
     BeliefRevisionHandler,
 )
@@ -31,6 +32,17 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+def test_conditional_builder_preserves_premise_and_conclusion():
+    handler = CLHandler(ready_initializer())
+    conditional = handler.conditional(handler.proposition("flies"), handler.proposition("bird"))
+    assert str(conditional.getConclusion()) == "flies"
+    assert {str(p) for p in conditional.getPremise()} == {"bird"}
+    kb = handler.create_knowledge_base([("flies", "bird")])
+    stored = next(iter(kb))
+    assert str(stored.getConclusion()) == "flies"
+    assert {str(p) for p in stored.getPremise()} == {"bird"}
 
 
 @pytest.mark.parametrize("method", sorted(BeliefRevisionHandler.REVISION_METHODS))
