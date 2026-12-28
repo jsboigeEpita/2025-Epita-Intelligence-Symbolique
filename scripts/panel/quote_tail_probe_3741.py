@@ -602,6 +602,7 @@ async def paid_arm(
     total: CallBudget,
     max_calls_per_walk: int,
     spend: DeclaredSpendBudget,
+    warning_count: Optional[Callable[[], int]] = None,
 ) -> List[Dict[str, Any]]:
     """Run one revision's real per-unit walker; return private-text-free measures.
 
@@ -624,6 +625,7 @@ async def paid_arm(
                     client, total, CallBudget(max_calls_per_walk), spend
                 )
                 endpoint.create = guard.create
+                warnings_before = warning_count() if warning_count is not None else 0
                 try:
                     result = await walker(
                         unit["text"],
@@ -636,6 +638,8 @@ async def paid_arm(
                     )
                 finally:
                     endpoint.create = original
+                if warning_count is not None and warning_count() != warnings_before:
+                    raise SelectionError("walk emitted a warning or error")
                 if guard.refused:
                     raise SelectionError("SDK guard refused a walk request")
                 if guard.failed:
@@ -646,7 +650,12 @@ async def paid_arm(
                     raise SelectionError("walker returned an invalid result")
                 if any(
                     result.get(key)
-                    for key in ("error", "timed_out", "timed_out_fallback")
+                    for key in (
+                        "error",
+                        "timed_out",
+                        "timed_out_fallback",
+                        "descent_budget_exceeded",
+                    )
                 ):
                     raise SelectionError("walker reported an incomplete result")
                 findings = result.get("fallacies")
@@ -878,9 +887,17 @@ try:
             service = OpenAIChatCompletion(ai_model_id=settings["model"], async_client=client)
             spend = DeclaredSpendBudget(**settings)
             total = CallBudget(payload["arm_max_calls"])
+            warnings = [0]
+            def count_without_emitting(logger, record):
+                if record.levelno >= logging.WARNING:
+                    warnings[0] += 1
+            # Never render records: their message may contain private input.
+            logging.Logger.handle = count_without_emitting
+            logging.disable(logging.NOTSET)
             rows = await paid_arm(
                 invoke_callables._walk_single_fallacy_unit, service, str(taxonomy),
                 population, payload["draws"], total, payload["max_calls_per_walk"], spend,
+                warning_count=lambda: warnings[0],
             )
             return {"rows": rows, "attempts": total.attempted, "reserved_usd": str(spend.reserved)}
         finally:

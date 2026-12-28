@@ -489,6 +489,35 @@ async def test_paid_arm_returns_measures_and_detects_swallowed_guard_refusal():
             spend,
         )
 
+    warnings = [0]
+
+    async def warning_walker(text, unit_id, svc, taxonomy, **kwargs):
+        await svc.client.chat.completions.create(model="synthetic", max_tokens=10)
+        warnings[0] += 1
+        return {"fallacies": []}
+
+    with pytest.raises(SelectionError, match="warning"):
+        await paid_arm(
+            warning_walker,
+            service,
+            "synthetic",
+            population,
+            1,
+            CallBudget(1),
+            1,
+            spend,
+            warning_count=lambda: warnings[0],
+        )
+
+    async def capped_walker(text, unit_id, svc, taxonomy, **kwargs):
+        await svc.client.chat.completions.create(model="synthetic", max_tokens=10)
+        return {"fallacies": [], "descent_budget_exceeded": True}
+
+    with pytest.raises(SelectionError, match="incomplete"):
+        await paid_arm(
+            capped_walker, service, "synthetic", population, 1, CallBudget(1), 1, spend
+        )
+
 
 async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():
     attempts = []
