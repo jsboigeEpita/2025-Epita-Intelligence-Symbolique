@@ -10,6 +10,7 @@ from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
 from argumentation_analysis.agents.core.logic.cl_handler import CLHandler
 from argumentation_analysis.agents.core.logic.dl_handler import DLHandler
+from argumentation_analysis.agents.core.logic.delp_handler import DeLPHandler
 from argumentation_analysis.agents.core.logic.belief_revision_handler import (
     BeliefRevisionHandler,
 )
@@ -36,6 +37,17 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.timeout(30)
+@pytest.mark.parametrize("criterion", ["generalized_specificity", "empty"])
+def test_delp_rule_changes_query_answer(criterion):
+    handler = DeLPHandler(ready_initializer())
+    without = handler.analyze_delp("p.\nq -< r.", ["q"], criterion)
+    with_rule = handler.analyze_delp("p.\nq -< p.", ["q"], criterion)
+    assert without["query_results"][0]["answer"] != "YES"
+    assert "FUNC_ERROR" not in without["query_results"][0]["message"]
+    assert with_rule["query_results"][0]["answer"] == "YES"
 
 
 @pytest.mark.timeout(30)
