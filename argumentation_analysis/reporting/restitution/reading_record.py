@@ -91,6 +91,10 @@ _COVERAGE_LABELS_FR = {
 PRODUCER_LABELS_FR = {
     "llm_extract": "extraction LLM",
     "kb_heuristic": "découpage heuristique",
+    # #4236 — a unit an agent wrote through the kernel functions: the
+    # extraction is the agent's, and the reader says so instead of showing
+    # the raw name.
+    "agent_extract": "extraction par agent",
 }
 
 # The non-selected statuses #1737 defines, in the reader's words.
@@ -369,10 +373,15 @@ def _site_fed(site: str, state: Any) -> str:
     if site == "fact_extraction":
         prov = getattr(state, "argument_provenance", None)
         if isinstance(prov, dict) and prov:
+            # #4236 — the extraction the agents do through the kernel
+            # functions is an extraction too: the two producers that carry
+            # an extracted unit are counted together against the whole
+            # population, the splitter's units stay out of it.
             llm = sum(
                 1
                 for p in prov.values()
-                if isinstance(p, dict) and str(p.get("producer", "")) == "llm_extract"
+                if isinstance(p, dict)
+                and str(p.get("producer", "")) in ("llm_extract", "agent_extract")
             )
             return f"l'extraction LLM ({llm} unités sur {len(prov)})"
         return "l'extraction LLM (population non enregistrée)"
@@ -457,9 +466,21 @@ def _whole_text_basis(state: Any, source_chars: int) -> str:
     across the whole text by another producer. A block that lists only
     bounded reads invites that generalization; this line says what the
     per-unit material actually is (units, producers, bands, span). No
-    provenance at all → the basis IS the opening, said, never guessed."""
+    provenance at all → the basis IS the opening, said, never guessed.
+
+    #4236 — a unit WITHOUT provenance is not a unit without a basis: the
+    basis is then UNKNOWN, and the line says so. Reading the absence of
+    provenance as "the opening" named a bound the run never measured (the
+    measured case: 16 units, 0 provenance entries — the reader was told
+    the analysis rested on the head)."""
     prov = getattr(state, "argument_provenance", None)
+    identified = getattr(state, "identified_arguments", None) or {}
     if not isinstance(prov, dict) or not prov:
+        if identified:
+            return (
+                f"BASE DE L'ANALYSE : {len(identified)} unités (origine non "
+                "enregistrée) : étendue non dite — aucune unité localisée"
+            )
         return (
             "BASE DE L'ANALYSE : l'ouverture du document — aucune unité analysée "
             "au-delà des lectures bornées ci-dessus"
@@ -467,7 +488,6 @@ def _whole_text_basis(state: Any, source_chars: int) -> str:
     by_prod: Dict[str, int] = {}
     offsets: List[int] = []
     ends: List[int] = []
-    identified = getattr(state, "identified_arguments", None) or {}
     for arg_id, p in prov.items():
         if not isinstance(p, dict):
             continue
