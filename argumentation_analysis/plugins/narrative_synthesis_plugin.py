@@ -108,7 +108,13 @@ def build_narrative(state: Any) -> str:
     # absent key (#1019). The conclusion reports the honest count of
     # contestation points; the observed moves live with the counter-arguments
     # themselves, not categorised in the narrative.
-    counters = getattr(state, "counter_arguments", [])
+    # #4176 — an objection not aimed at the speaker is not a point of contest.
+    # Local import (#3640): the package of the agents loads the model stack.
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        printable_counters,
+    )
+
+    counters = printable_counters(getattr(state, "counter_arguments", []))
     if counters:
         parts.append(
             f"Des contre-arguments ont ete generes, "
@@ -506,7 +512,11 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
 
     fallacies = getattr(state, "identified_fallacies", {}) or {}
     quality = getattr(state, "argument_quality_scores", {}) or {}
-    counters = getattr(state, "counter_arguments", []) or []
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        printable_counters,
+    )
+
+    counters = printable_counters(getattr(state, "counter_arguments", []) or [])
     jtms = getattr(state, "jtms_beliefs", {}) or {}
     rejected_by_dung = _native_dung_rejections(state)
     # #1942 non-vacuity gate: "weak" only means something when the run's

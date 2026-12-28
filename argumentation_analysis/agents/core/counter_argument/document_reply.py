@@ -21,6 +21,9 @@ import os
 from typing import Any, Awaitable, Callable, Dict, List, Mapping, Tuple
 
 from argumentation_analysis.agents.core.context._json_reply import request_json_reply
+from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+    is_set_aside,
+)
 from argumentation_analysis.agents.core.quality.passage import locate_quote
 from argumentation_analysis.services.llm_cache import LLMCacheMiss
 
@@ -136,6 +139,7 @@ def select_objections(
         for counter in counters
         if isinstance(counter, dict)
         and counter.get("counter_argument")
+        and not is_set_aside(counter)
         and passages.get(str(counter.get("target_unit_id") or ""))
     ]
     eligible.sort(key=lambda pair: _overall_score(pair[0]), reverse=True)

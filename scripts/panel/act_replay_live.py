@@ -192,6 +192,7 @@ BOOKKEEPING: Tuple[str, ...] = (
     "read_first_armed",
     # #4176 — the reply to the best objections, resolved at pipeline setup too.
     "document_reply_armed",
+    "objection_aim_armed",
     # #4066 — the wide-net occurrence arm, resolved at pipeline setup like the
     # two above: empty under the control, so it moves only on an armed seat
     # or an armed record.

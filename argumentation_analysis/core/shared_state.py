@@ -1712,6 +1712,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4176 — whether this run asks if the document replies to its best
         # objections, resolved at pipeline setup; ``""`` is the control.
         self.document_reply_armed: str = ""
+        # #4176 — whether this run asks whom each counter-argument is aimed at,
+        # so the ones not aimed at the speaker are not printed; ``""`` is the
+        # control.
+        self.objection_aim_armed: str = ""
         # #4090 — the arm that checks what an act places at the opening of the
         # document. Resolved once at pipeline setup
         # (``_resolve_opening_check``); ``""`` is the control.
@@ -2250,6 +2254,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         attacked_component: Optional[str] = None,
         source_fallacy_id: Optional[str] = None,
         document_reply: Optional[Dict[str, Any]] = None,
+        objection_aim: Optional[str] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2298,6 +2303,9 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # only on the objections that were asked about.
         if document_reply:
             entry.update(document_reply)
+        # #4176 — whom the objection is aimed at, only when it was asked.
+        if objection_aim:
+            entry["objection_aim"] = objection_aim
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id
@@ -3658,6 +3666,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
                     **(
                         {"document_reply_armed": self.document_reply_armed}
                         if self.document_reply_armed
+                        else {}
+                    ),
+                    **(
+                        {"objection_aim_armed": self.objection_aim_armed}
+                        if self.objection_aim_armed
                         else {}
                     ),
                     # #4090 — same rule: named only when the run was set to it.
