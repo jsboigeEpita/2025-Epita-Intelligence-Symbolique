@@ -21,7 +21,7 @@ class BeliefRevisionHandler:
 
     REVISION_METHODS = {"dalal", "levi"}
 
-    def __init__(self, initializer_instance: Any = None) -> None:
+    def __init__(self, initializer_instance=None):
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError(
                 "BeliefRevisionHandler instantiated before JVM is ready."

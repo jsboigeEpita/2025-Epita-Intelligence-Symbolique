@@ -8499,7 +8499,7 @@ async def _invoke_belief_revision(
             refused.update(identity_payload)
             return refused
 
-        handler = BeliefRevisionHandler()
+        handler = BeliefRevisionHandler()  # type: ignore[no-untyped-call]
         result = await asyncio.to_thread(
             handler.revise, safe_beliefs, safe_new_belief, method
         )
