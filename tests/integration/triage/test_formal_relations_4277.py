@@ -9,6 +9,7 @@ from argumentation_analysis.agents.core.logic.adf_handler import ADFHandler
 from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHandler
 from argumentation_analysis.agents.core.logic.cl_handler import CLHandler
+from argumentation_analysis.agents.core.logic.dl_handler import DLHandler
 from argumentation_analysis.agents.core.logic.belief_revision_handler import (
     BeliefRevisionHandler,
 )
@@ -32,6 +33,18 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+@pytest.mark.timeout(30)
+def test_dl_equivalence_changes_subsumption():
+    handler = DLHandler(ready_initializer())
+    facts = [("_test_ind", "A"), ("_test_ind", "B")]
+    without = handler.create_knowledge_base(abox_concepts=facts)
+    with_relation = handler.create_knowledge_base(
+        tbox=[("A", "B")], abox_concepts=facts
+    )
+    assert handler.query_subsumption(without, "A", "B") is False
+    assert handler.query_subsumption(with_relation, "A", "B") is True
 
 
 def test_conditional_builder_preserves_premise_and_conclusion():

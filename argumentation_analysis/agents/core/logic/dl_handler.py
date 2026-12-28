@@ -212,16 +212,25 @@ class DLHandler:
 
     def query_subsumption(self, kb, sub_concept: str, super_concept: str) -> bool:
         """Check if sub_concept is subsumed by super_concept (C ⊑ D)."""
-        reasoner = self._get_reasoner()
         try:
             sub = self._AtomicConcept(sub_concept)
             sup = self._AtomicConcept(super_concept)
-            # Subsumption: C ⊑ D iff ¬(C ⊓ ¬D) is consistent
+            # C ⊑ D iff adding a fresh witness of C ∩ ¬D is inconsistent.
+            # Entailment of that witness is not a satisfiability test.
             test_concept = self._Intersection(sub, self._Complement(sup))
-            test_ind = self._Individual("_test_ind")
+            individuals = {str(ind) for ind in kb.getMinimalSignature().getIndividuals()}
+            witness_name = "_test_ind"
+            while witness_name in individuals:
+                witness_name += "_"
+            test_ind = self._Individual(witness_name)
             assertion = self._ConceptAssertion(test_ind, test_concept)
-            result = reasoner.query(kb, assertion)
-            return not bool(result)  # If asserting C ⊓ ¬D fails, subsumption holds
+            augmented = self._DlBeliefSet()
+            augmented.addAll(kb)
+            augmented.add(assertion)
+            consistent, message = self.is_consistent(augmented)
+            if consistent is None:
+                raise RuntimeError(f"DL subsumption consistency check failed: {message}")
+            return not consistent
         except Exception as e:
             logger.error(f"DL subsumption query failed: {e}")
             raise

@@ -302,9 +302,7 @@ class TestSubsumptionQuery:
     def test_subsumption_holds(self, mock_initializer, mock_jpype):
         handler = DLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = (
-            False  # C ⊓ ¬D not entailed → subsumption holds
-        )
+        mock_reasoner.query.return_value = True  # Augmented KB entails bottom.
         handler._NaiveDlReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -313,7 +311,7 @@ class TestSubsumptionQuery:
     def test_subsumption_fails(self, mock_initializer, mock_jpype):
         handler = DLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True  # C ⊓ ¬D entailed → no subsumption
+        mock_reasoner.query.return_value = False  # Augmented KB is consistent.
         handler._NaiveDlReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
