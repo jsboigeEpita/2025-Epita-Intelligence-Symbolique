@@ -166,8 +166,10 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
     DETECTION_STANDING_RULE,  # #3248
     is_reported_move,
     is_speaker_move,
+    MOVE_AUTHOR_CHARACTER,  # #4251 — a character's sophisms are named apart
     MOVE_AUTHOR_SPEAKER,  # #3559 — only the speaker's own moves get a marker
     move_author_label_of,
+    move_author_of,
     reported_position_qualifier,  # #3513 — one qualifier reader, every surface
     taxonomy_definition_note,  # #3394
 )
@@ -191,7 +193,11 @@ from .act_refusal import is_act_refusal
 from .printed_letters import name_printed_letters  # #4082 — shared with act2
 from .quote_fidelity import sanitize_act_quotes
 from .readability_gate import GateVerdict, ReadabilityGate
-from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
+from .virtuous_identification import (
+    VirtuousModeAssessment,
+    detect_virtuous_mode,
+    fallacy_passage_attachments,  # #4251
+)
 from argumentation_analysis.agents.core.governance.coalition_play import (
     coalition_note,  # #3386
 )
@@ -769,6 +775,12 @@ class Act3Evidence:
     # apart from the speaker's count so the conclusion can still say they were
     # found without filing them as this discourse's weaknesses.
     reported_fallacies_total: int = 0
+    # #4251 — the speaker's fallacies that name no passage, and the fallacies
+    # the text attributes to one of its characters. Both are findings of the
+    # record; the conclusion names them instead of printing « aucun point
+    # faible localisé » beside them.
+    unattached_fallacies_total: int = 0
+    character_fallacies_total: int = 0
     # #3429 — the third parties the text actually NAMES for those reported
     # moves. Empty means the text named none, and the block must then say so
     # instead of pointing the conductor at a party that does not exist.
@@ -1087,7 +1099,10 @@ def _collect_weak_points(
     point of the discourse: it leaves the acts and is told in the method note.
     """
     points: List[StructuringWeakPoint] = []
-    for _fid, fdata in fallacies.items():
+    # #4251 — a detection that names no passage is attached to the unit its
+    # quoted words sit on: the weak point exists, it was simply unlocated.
+    attachments = fallacy_passage_attachments(state) if state is not None else {}
+    for fid, fdata in fallacies.items():
         if not isinstance(fdata, dict):
             continue
         # #3180 — a reported move is another party's, not this discourse's
@@ -1095,6 +1110,9 @@ def _collect_weak_points(
         if not is_speaker_move(fdata):
             continue
         tid = fdata.get("target_argument_id") or ""
+        if not tid:
+            located = attachments.get(str(fid)) or ()
+            tid = located[0] if located else ""
         if not tid:
             continue
         family = str(fdata.get("family", "inconnu"))
@@ -3438,14 +3456,21 @@ def _vote_winner_examination(
     from .virtuous_identification import _fallacy_examined_ids
 
     examined = _fallacy_examined_ids(state)
+    # #4251 — a detection that names no passage is attached to the unit its
+    # quoted words sit on: the label must not read « aucun défaut localisé »
+    # for a unit that carries the words the detection quotes.
+    attachments = fallacy_passage_attachments(state)
     found: Dict[str, int] = {}
     if isinstance(fallacies, dict):
-        for data in fallacies.values():
+        for fid, data in fallacies.items():
             if not isinstance(data, dict) or not is_speaker_move(data):
                 continue
             target = str(data.get("target_argument_id") or "").strip()
             if target:
                 found[target] = found.get(target, 0) + 1
+                continue
+            for unit in attachments.get(str(fid), ()):
+                found[unit] = found.get(unit, 0) + 1
 
     labels: Dict[str, str] = {}
     for raw_id in winner_ids:
@@ -3512,12 +3537,30 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     # #3180 — only the speaker's own localized detections count. A reported
     # move is surfaced apart (``reported_fallacies_total``), never as this
     # discourse's weakness.
+    # #4251 — the two populations the count above cannot hold: a fallacy of
+    # the speaker whose words sit on no unit of the document, and a fallacy
+    # the text attributes to one of its characters. Both disqualify the
+    # virtuous title and both are named in the conclusion.
+    _attachments = fallacy_passage_attachments(state)
     fallacies_total = sum(
         1
         for _f, d in fallacies.items()
         if isinstance(d, dict)
-        and (d.get("target_argument_id") or "")
         and is_speaker_move(d)
+        and ((d.get("target_argument_id") or "") or str(_f) in _attachments)
+    )
+    unattached_fallacies_total = sum(
+        1
+        for _f, d in fallacies.items()
+        if isinstance(d, dict)
+        and is_speaker_move(d)
+        and not (d.get("target_argument_id") or "")
+        and str(_f) not in _attachments
+    )
+    character_fallacies_total = sum(
+        1
+        for _f, d in fallacies.items()
+        if isinstance(d, dict) and move_author_of(d) == MOVE_AUTHOR_CHARACTER
     )
     reported_fallacies_total = sum(
         1
@@ -3854,6 +3897,8 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         args_total=args_total,
         fallacies_total=fallacies_total,
         reported_fallacies_total=reported_fallacies_total,
+        unattached_fallacies_total=unattached_fallacies_total,
+        character_fallacies_total=character_fallacies_total,
         reported_fallacies_labels=reported_fallacies_labels,
         counters_total=counters_total,
         quality_axis_available=quality_axis_available,
@@ -4176,6 +4221,27 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         weaknesses_lines = "\n".join(_weak_lines)
     else:
         weaknesses_lines = "  (aucun point faible localisé)"
+    # #4251 — a fallacy of the speaker that names no passage is a weakness of
+    # the discourse that no unit carries: printing « aucun point faible
+    # localisé » beside it left the reader with two contradictory statements.
+    # Printed only when the record holds such a row, so a state without one
+    # keeps the prompt byte-identical.
+    _unattached_lines: List[str] = []
+    if evidence.unattached_fallacies_total:
+        _n_un = evidence.unattached_fallacies_total
+        _unattached_lines.append(
+            f"  - [sophisme du locuteur sans passage localisable] "
+            f"{accord(_n_un, 'sophisme', 'sophismes')} "
+            f"{accord(_n_un, 'relevé', 'relevés')} sur l'ensemble du discours, "
+            "sans passage : la détection porte sur l'argumentation d'ensemble, "
+            "pas sur une unité précise — ne la présente pas comme l'absence "
+            "de point faible."
+        )
+    if _unattached_lines:
+        if weaknesses_lines.strip() == "(aucun point faible localisé)":
+            weaknesses_lines = "\n".join(_unattached_lines)
+        else:
+            weaknesses_lines = "\n".join([weaknesses_lines] + _unattached_lines)
     # #4079 — one ordered fact, shared with Act II; empty under off.
     carrying_block = carrying_fallacies_block(carrying)
     # #3180 — reported detections are not weaknesses, but they were found: say
@@ -4205,6 +4271,20 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             f"le texte les dénonce ou les cite ; {_who}. Ils ne sont PAS des "
             "faiblesses du locuteur et n'entrent dans aucun compte de cette "
             "conclusion.\n\n"
+        )
+    # #4251 — the fallacies the text attributes to its own characters: not
+    # the locutor's weaknesses, and not an absence of sophism either. Named
+    # apart, like the reported ones.
+    character_block = ""
+    if evidence.character_fallacies_total:
+        _n_ch = evidence.character_fallacies_total
+        character_block = (
+            "[SOPHISMES PORTÉS PAR UN PERSONNAGE DU TEXTE — le texte les "
+            "porte, pas le locuteur]\n"
+            f"  {accord(_n_ch, 'sophisme attribué', 'sophismes attribués')} à "
+            "un personnage du texte : ce ne sont pas des faiblesses de ce "
+            "discours-ci, et ce n'est pas non plus une absence de sophisme "
+            "dans le texte.\n\n"
         )
 
     # #1914 résidu b — same citation contract as Act II, on the weak-point
@@ -4706,6 +4786,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         f"[CE QUI NE TIENT PAS — faiblesses localisées]\n{weaknesses_lines}\n\n"
         f"{carrying_block}"
         f"{reported_block}"
+        f"{character_block}"
         f"{annex_ref_rule}"
         f"[CONTRE-POINTS — ce qui affaiblit les revendications]\n{counters_lines}\n\n"
         f"[POINTS DE PRUDENCE — ancrages structurels]\n{target_lines}\n\n"

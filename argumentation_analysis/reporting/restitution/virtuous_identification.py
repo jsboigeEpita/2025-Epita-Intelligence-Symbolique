@@ -36,14 +36,31 @@ to ``workflows.py`` / ``invoke_callables.py`` / ``state_writers.py`` / plugins.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from .fr_accord import accord
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
+    MOVE_AUTHOR_CHARACTER,
+    MOVE_AUTHOR_SPEAKER,
     is_reported_move,
     is_speaker_move,
+    move_author_of,
 )
+
+
+def _read(state: Any, name: str, default: Any = None) -> Any:
+    """Read one field off a state, in either form (object or mapping).
+
+    The acts read the live state object; a recorded state (the panel's dump)
+    is a mapping. A count that reads only one of the two forms reads ZERO on
+    the other — the shape of the defect #4251 measures.
+    """
+    if isinstance(state, Mapping):
+        return state.get(name, default)
+    return getattr(state, name, default)
+
 
 # --- schema ---------------------------------------------------------------
 
@@ -433,6 +450,12 @@ class VirtuousModeAssessment:
     # speaker's and never count against virtue; they are carried so no reader
     # has to wonder where the detection went.
     reported_fallacy_count: int = 0
+    # #4251 — the speaker's fallacies that name no passage, and the fallacies
+    # the text attributes to one of its characters. Both are in the record
+    # and both disqualify the verdict; they are carried so a reader of the
+    # assessment sees what the count left out.
+    unattached_fallacy_count: int = 0
+    character_fallacy_count: int = 0
 
 
 def _quality_virtue_names(state: Any) -> List[str]:
@@ -443,7 +466,7 @@ def _quality_virtue_names(state: Any) -> List[str]:
     when at least one argument scored it > 0. De-duplicated, order-preserving.
     Empty when no usable per-virtue map is present.
     """
-    quality = getattr(state, "argument_quality_scores", {}) or {}
+    quality = _read(state, "argument_quality_scores") or {}
     if not isinstance(quality, dict):
         return []
     names: List[str] = []
@@ -468,11 +491,10 @@ def _quality_virtue_names(state: Any) -> List[str]:
 
 
 def _localized_fallacy_count(state: Any) -> int:
-    """Count fallacies located on an identified argument (target_argument_id set).
+    """Count the speaker's fallacies that sit on a passage of the document.
 
-    Unresolved fallacies (no target) are NOT counted — they do not characterize
-    the discourse as fallacy-laden (they may be a resolution gap). Mirrors the
-    ``fallacies_total`` definition used by the act plugins.
+    A passage is the row's own ``target_argument_id``, or — when the row names
+    none — the unit its quoted words sit on (:func:`fallacy_passage_attachments`).
 
     #3180 — a fallacy the detector placed in REPORTED speech (``move_author:
     reported``) is not this discourse's fallacy either; what ``reported``
@@ -481,16 +503,210 @@ def _localized_fallacy_count(state: Any) -> int:
     counting it here disqualified virtue-titling for the most virtuous move a
     text can make. Records with no ``move_author`` keep the speaker
     attribution: the absent field is not a third state.
+
+    #4251 — the row that names no passage used to be dropped from this count
+    and from the verdict, while the report named it elsewhere: the reader was
+    told both « no fallacy » and « this fallacy ». The count now reads the
+    row's own words, and a row whose words sit on no unit is not counted here
+    but is named by :func:`_unattached_fallacy_count` — never silently.
     """
-    fallacies = getattr(state, "identified_fallacies", {}) or {}
+    fallacies = _read(state, "identified_fallacies") or {}
+    if not isinstance(fallacies, dict):
+        return 0
+    attachments = fallacy_passage_attachments(state)
+    return sum(
+        1
+        for fid, d in fallacies.items()
+        if isinstance(d, dict)
+        and is_speaker_move(d)
+        and ((d.get("target_argument_id") or "") or str(fid) in attachments)
+    )
+
+
+# --- #4251: the passage a detection sits on ---------------------------------
+
+#: A quotation shorter than this proves no repetition: two words sit in half
+#: of any document. The floor is the one passage grouping uses (#4200).
+_QUOTE_WORD_FLOOR = 5
+
+#: The words that carry a meaning. A word shorter than this, or one of the
+#: French function words, says nothing about WHERE a detection sits.
+_WORD_MIN_LEN = 4
+
+#: The French function words: they are in every unit, so they cannot
+#: discriminate one passage from another.
+_STOP_WORDS = frozenset(
+    """le la les un une des et ou mais car donc si que qui est sont a ont au aux
+    ce cette ces pour par dans sur avec sans plus moins tout tous toute toutes
+    son sa ses leur leurs il elle ils elles on nous vous je me te se en y ne pas
+    qu comme alors aussi encore deja tres bien peut etre avoir fait faire dire
+    dit l d j m n s t c""".split()
+)
+
+#: Below this many meaningful words, a quotation cannot discriminate.
+_MATCH_MIN_WORDS = 3
+
+
+def _row_quotes(row: Mapping[str, Any]) -> List[str]:
+    """The words a detection quotes, in the order they are trusted.
+
+    ``problematic_quote`` first — it is the passage the row names — then the
+    quotations its ``justification`` carries. Folded for citation, so a
+    capitalisation, a typographic quote or a wrapped line does not hide a
+    match.
+    """
+    from .quote_fidelity import normalise_for_citation
+
+    candidates: List[str] = []
+    quote = str(row.get("problematic_quote") or "").strip()
+    if quote:
+        candidates.append(quote)
+    justification = str(row.get("justification") or "")
+    candidates.extend(re.findall(r"[\"“«'‘]([^\"”»’']{12,400})[\"”»’']", justification))
+    out: List[str] = []
+    seen = set()
+    for candidate in candidates:
+        words = normalise_for_citation(candidate)
+        if len(words.split()) < _QUOTE_WORD_FLOOR or words in seen:
+            continue
+        seen.add(words)
+        out.append(words)
+    return out
+
+
+def _content_words(text: str) -> List[str]:
+    """The meaningful words of a text, de-duplicated, in order.
+
+    Short words and the French function words are dropped: they sit in every
+    passage, so they cannot tell one passage from another. The punctuation
+    leaves the word: a passage ends on « dossier. » and a citation quotes
+    « dossier » — the same word.
+    """
+    out: List[str] = []
+    seen = set()
+    for raw in text.split():
+        word = raw.strip(".,;:!?()[]«»\"'“”’…-–—")
+        if len(word) < _WORD_MIN_LEN or word in _STOP_WORDS or word in seen:
+            continue
+        seen.add(word)
+        out.append(word)
+    return out
+
+
+def _holds(unit_words: Sequence[str], quote_words: Sequence[str]) -> bool:
+    """True when the unit's passage HOLDS the quoted words.
+
+    The words must be there, and in the same order: a passage that carries
+    them holds the citation, a passage that carries something else does not.
+    The empty words — the function words, the short ones — are not asked for:
+    they say nothing about WHICH passage it is. The test is deliberately
+    strict: a detection is attached to a unit only when the reader can
+    check the words on the passage the report shows.
+    """
+    if len(quote_words) < _MATCH_MIN_WORDS:
+        return False
+    remaining = list(unit_words)
+    for word in quote_words:
+        for index, candidate in enumerate(remaining):
+            if candidate == word:
+                del remaining[: index + 1]
+                break
+        else:
+            return False
+    return True
+
+
+def fallacy_passage_attachments(state: Any) -> Dict[str, List[str]]:
+    """The units each passage-less detection sits on (#4251).
+
+    A row that names no ``target_argument_id`` is looked up by the words it
+    quotes: the units whose recorded passage HOLDS those words — the words
+    are there, in the same order (:func:`_holds`). The attachment holds when
+    exactly one unit holds them, or when every unit that holds them belongs
+    to ONE passage group — several groups mean the words are not a passage
+    of their own, and the row stays without a passage.
+
+    What is not found stays without a passage: the report then tells it as a
+    finding on the whole text, never as the absence of a finding.
+
+    No model call: the words are already in the record.
+    """
+    fallacies = _read(state, "identified_fallacies") or {}
+    if not isinstance(fallacies, dict):
+        return {}
+    from argumentation_analysis.core.passage_groups import passage_groups
+
+    from .lens_convergence import unit_passages
+
+    passages = unit_passages(state)
+    if not passages:
+        return {}
+    groups = passage_groups(passages.keys(), passages)
+    group_of = {unit: i for i, group in enumerate(groups) for unit in group}
+    unit_words = {
+        unit: _content_words(words)
+        for unit, words in passages.items()
+        if len(words.split()) >= _QUOTE_WORD_FLOOR
+    }
+    out: Dict[str, List[str]] = {}
+    for fid, row in fallacies.items():
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("target_argument_id") or "").strip():
+            continue
+        for phrase in _row_quotes(row):
+            quote_words = _content_words(phrase)
+            if len(quote_words) < _MATCH_MIN_WORDS:
+                continue
+            matched = [
+                u for u, words in unit_words.items() if _holds(words, quote_words)
+            ]
+            if not matched:
+                continue
+            if len(matched) == 1 or len({group_of.get(u) for u in matched}) == 1:
+                out[str(fid)] = sorted(matched)
+                break
+    return out
+
+
+def _unattached_fallacy_count(state: Any) -> int:
+    """The speaker's fallacies that sit on no passage of the document (#4251).
+
+    Such a row is a finding on the whole text: it disqualifies the virtuous
+    verdict, and the reason printed names it. A reported move keeps its rule
+    — it is not counted, it is said; a character's fallacies are counted by
+    :func:`_character_fallacy_count` and named there.
+    """
+    fallacies = _read(state, "identified_fallacies") or {}
+    if not isinstance(fallacies, dict):
+        return 0
+    attachments = fallacy_passage_attachments(state)
+    count = 0
+    for fid, d in fallacies.items():
+        if not isinstance(d, dict) or is_reported_move(d):
+            continue
+        if not is_speaker_move(d):
+            continue
+        if (d.get("target_argument_id") or "") or str(fid) in attachments:
+            continue
+        count += 1
+    return count
+
+
+def _character_fallacy_count(state: Any) -> int:
+    """The fallacies the text attributes to one of its characters (#4251).
+
+    The verdict used to count the speaker's only, so a text whose record held
+    a character's sophisms was declared virtuous while another section of the
+    same report named them. The reader was told both things.
+    """
+    fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, dict):
         return 0
     return sum(
         1
-        for _f, d in fallacies.items()
-        if isinstance(d, dict)
-        and (d.get("target_argument_id") or "")
-        and is_speaker_move(d)
+        for d in fallacies.values()
+        if isinstance(d, dict) and move_author_of(d) == MOVE_AUTHOR_CHARACTER
     )
 
 
@@ -502,7 +718,7 @@ def _reported_fallacy_count(state: Any) -> int:
     found (a detection the report drops silently is the #1019 defect this whole
     family is about).
     """
-    fallacies = getattr(state, "identified_fallacies", {}) or {}
+    fallacies = _read(state, "identified_fallacies") or {}
     if not isinstance(fallacies, dict):
         return 0
     return sum(
@@ -524,7 +740,7 @@ def _fallacy_examined_ids(state: Any) -> Optional[set[str]]:
     coverage — callers degrade to honest silence, never to a cleanliness
     claim. An empty set (record present, nothing examined) is a real answer.
     """
-    cov = getattr(state, "analysis_coverage", None)
+    cov = _read(state, "analysis_coverage")
     entry = cov.get("fallacy_per_argument") if isinstance(cov, dict) else None
     if not isinstance(entry, dict):
         return None
@@ -558,10 +774,16 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
     """
     fallacy_count = _localized_fallacy_count(state)
     reported_count = _reported_fallacy_count(state)
+    # #4251 — the two populations the verdict used to read as zero: a
+    # fallacy of the speaker that names no passage, and a fallacy the text
+    # attributes to one of its characters. Both are in the record; the
+    # report named them elsewhere while this verdict said "none".
+    unattached_count = _unattached_fallacy_count(state)
+    character_count = _character_fallacy_count(state)
     virtues = _quality_virtue_names(state)
     quality_present = bool(virtues)
     examined = _fallacy_examined_ids(state)
-    population = set(getattr(state, "identified_arguments", None) or {})
+    population = set(_read(state, "identified_arguments") or {})
     covered = examined is not None and bool(population) and population <= examined
 
     # The mode still requires every recorded row; printed coverage counts
@@ -578,7 +800,13 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
 
     low_fallacies = fallacy_count <= _VIRTUOUS_MAX_LOCALIZED_FALLACIES
     # Quality drives the titling flag (the title material).
-    is_virtuous = low_fallacies and quality_present and covered
+    is_virtuous = (
+        low_fallacies
+        and not unattached_count
+        and not character_count
+        and quality_present
+        and covered
+    )
 
     if is_virtuous:
         reasoning = (
@@ -593,6 +821,19 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
         if not low_fallacies:
             reasons.append(
                 f"{accord(fallacy_count, 'sophisme localisé', 'sophismes localisés')} → ne titre pas sur les vertus"
+            )
+        # #4251 — the reason names WHAT was found, never a bare zero: a
+        # fallacy of the speaker that names no passage, and a fallacy the
+        # text attributes to one of its characters.
+        if unattached_count:
+            reasons.append(
+                f"{accord(unattached_count, 'sophisme du locuteur relevé sans passage', 'sophismes du locuteur relevés sans passage')} "
+                "→ ne titre pas sur les vertus"
+            )
+        if character_count:
+            reasons.append(
+                f"{accord(character_count, 'sophisme porté par un personnage du texte', 'sophismes portés par des personnages du texte')} "
+                "→ ne titre pas sur les vertus"
             )
         if not quality_present:
             reasons.append("aucune vertu mesurée (argument_quality_scores vide)")
@@ -625,4 +866,6 @@ def detect_virtuous_mode(state: Any) -> VirtuousModeAssessment:
         quality_virtues_present=quality_present,
         reasoning=reasoning,
         reported_fallacy_count=reported_count,
+        unattached_fallacy_count=unattached_count,
+        character_fallacy_count=character_count,
     )
