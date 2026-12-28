@@ -1,6 +1,6 @@
 """The conversational report uses the pipeline's argument-map reader (#4265)."""
 
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -8,6 +8,7 @@ from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.orchestration import invoke_callables
 from argumentation_analysis.orchestration.conversational_orchestrator import (
     _add_conversational_argument_map,
+    run_conversational_analysis,
 )
 from argumentation_analysis.reporting.restitution.pipeline_adapter import (
     render_spectacular_restitution,
@@ -66,16 +67,44 @@ async def test_default_reads_and_renders_the_card(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_disabled_does_not_read(monkeypatch):
-    monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "off")
+async def test_exhausted_wall_budget_does_not_read(monkeypatch):
     factory = Mock(side_effect=AssertionError("reader must not run"))
     monkeypatch.setattr(invoke_callables, "_make_argument_map_readers", factory)
     state, result = _state_and_result()
     original = result["restitution_report"]
-    await _add_conversational_argument_map(result, state)
+    await _add_conversational_argument_map(result, state, limit=0)
     factory.assert_not_called()
     assert result["restitution_report"] is original
-    assert "argument_map_status" not in result
+    assert result["argument_map_status"] == "failed"
+    assert result["argument_map_cause"]
+
+
+@pytest.mark.asyncio
+async def test_remaining_limit_is_forwarded_to_shared_reader(monkeypatch):
+    shared_reader = AsyncMock(
+        return_value={"argument_map_status": "failed", "argument_map_cause": "timeout"}
+    )
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.unified_pipeline.read_argument_map",
+        shared_reader,
+    )
+    state, result = _state_and_result()
+    await _add_conversational_argument_map(result, state, limit=1.5)
+    shared_reader.assert_awaited_once_with(state, None, limit=1.5)
+    assert result["argument_map_status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_invalid_configuration_rejected_before_kernel(monkeypatch):
+    monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "invalid")
+    kernel = Mock(side_effect=AssertionError("kernel must not be built"))
+    monkeypatch.setattr(
+        "argumentation_analysis.orchestration.conversational_orchestrator._build_conversational_kernel",
+        kernel,
+    )
+    with pytest.raises(ValueError):
+        await run_conversational_analysis(DOCUMENT, render_restitution=True)
+    kernel.assert_not_called()
 
 
 @pytest.mark.asyncio

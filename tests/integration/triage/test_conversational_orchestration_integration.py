@@ -126,7 +126,10 @@ class TestConversationalPipelineIntegration:
         assert result["total_messages"] > 0
         assert result["duration_seconds"] >= 0
 
-    async def test_restitution_contains_shared_argument_map(self, monkeypatch):
+    @pytest.mark.parametrize("explicit_reader", [False, True])
+    async def test_restitution_contains_shared_argument_map(
+        self, monkeypatch, explicit_reader
+    ):
         """The real conversational entry point renders the card without network."""
         from argumentation_analysis.orchestration import invoke_callables
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
@@ -163,11 +166,8 @@ class TestConversationalPipelineIntegration:
             }
 
         reader = MagicMock(side_effect=read)
-        monkeypatch.setattr(
-            invoke_callables,
-            "_make_argument_map_readers",
-            lambda deadline=None: (reader, None),
-        )
+        factory = MagicMock(return_value=(reader, None))
+        monkeypatch.setattr(invoke_callables, "_make_argument_map_readers", factory)
         mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
         adapter = "argumentation_analysis.reporting.restitution.conversational_adapter"
         with (
@@ -196,9 +196,20 @@ class TestConversationalPipelineIntegration:
         ):
             mock_llm.return_value = mock_service
             result = await run_conversational_analysis(
-                text=document, max_turns_per_phase=2, render_restitution=True
+                text=document,
+                max_turns_per_phase=2,
+                render_restitution=True,
+                argument_map_context=(
+                    {"argument_map": "off", "argument_map_reader": reader}
+                    if explicit_reader
+                    else None
+                ),
             )
         assert reader.called
+        if explicit_reader:
+            factory.assert_not_called()
+        else:
+            factory.assert_called_once()
         assert result["argument_map_status"] == "completed"
         assert (
             result["argument_map_reading"]
@@ -207,6 +218,86 @@ class TestConversationalPipelineIntegration:
         report = result["restitution_report"].markdown
         assert "## Le document, mouvement par mouvement" in report
         assert all(title in report for title in ("Acte I", "Acte II", "Acte III"))
+
+    async def test_map_is_still_read_when_act_generation_raises(self, monkeypatch):
+        """The independent map arm can still produce a report after an act failure."""
+        from argumentation_analysis.reporting.restitution.reference_reading import (
+            ARGUMENT_MAP_ENV_VAR,
+        )
+
+        monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "on")
+        sentence = "Alpha grows slowly."
+        reading = {
+            "these_d_ensemble": "A plant grows.",
+            "mouvements": [
+                {
+                    "debut": sentence,
+                    "citation": sentence,
+                    "fait": "Une plante pousse.",
+                    "these": None,
+                    "raisons": [],
+                }
+            ],
+        }
+
+        async def fake_read(state, map_reader=None, limit=None):
+            state.argument_map_reading = reading
+            return {
+                "argument_map_reading": reading,
+                "argument_map_status": "completed",
+                "argument_map_windows_failed": 0,
+            }
+
+        mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
+        with (
+            _pipeline_patches(mock_kernel, make_fake_agent) as mock_llm,
+            patch(
+                "argumentation_analysis.reporting.restitution.conversational_adapter.generate_and_render_for_conversational_state",
+                new=AsyncMock(side_effect=RuntimeError("act generation failed")),
+            ),
+            patch(
+                "argumentation_analysis.orchestration.unified_pipeline.read_argument_map",
+                new=AsyncMock(side_effect=fake_read),
+            ),
+            patch(
+                "socket.socket.connect", side_effect=AssertionError("network forbidden")
+            ),
+        ):
+            mock_llm.return_value = mock_service
+            result = await run_conversational_analysis(
+                text=sentence, max_turns_per_phase=2, render_restitution=True
+            )
+        assert result["argument_map_status"] == "completed"
+        assert (
+            "## Le document, mouvement par mouvement"
+            in result["restitution_report"].markdown
+        )
+        assert "indisponible" in result["restitution_report"].markdown.lower()
+
+    async def test_no_restitution_does_not_read_argument_map(self, monkeypatch):
+        """The default conversational run does not start the map reader."""
+        from argumentation_analysis.orchestration import invoke_callables
+        from argumentation_analysis.reporting.restitution.reference_reading import (
+            ARGUMENT_MAP_ENV_VAR,
+        )
+
+        monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "on")
+        factory = MagicMock(side_effect=AssertionError("map reader must not run"))
+        monkeypatch.setattr(invoke_callables, "_make_argument_map_readers", factory)
+        mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
+        with (
+            _pipeline_patches(mock_kernel, make_fake_agent) as mock_llm,
+            patch(
+                "socket.socket.connect", side_effect=AssertionError("network forbidden")
+            ),
+        ):
+            mock_llm.return_value = mock_service
+            result = await run_conversational_analysis(
+                text="A plant grows.", max_turns_per_phase=2
+            )
+        factory.assert_not_called()
+        assert "argument_map_status" not in result
+        assert "restitution_report" not in result
 
     async def test_three_phases_execute_in_order(self):
         """The 3 macro-phases run in sequence: Extraction, Formal, Synthesis."""
