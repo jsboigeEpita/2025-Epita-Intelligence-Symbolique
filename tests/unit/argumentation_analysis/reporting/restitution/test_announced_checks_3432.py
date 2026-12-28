@@ -209,12 +209,11 @@ def test_act3_evidence_reads_the_announced_checks_from_state():
         _act3_state(announced_checks=["le dilemme", "la baisse"])
     )
     assert evidence.announced_checks == ["le dilemme", "la baisse"], (
-        "#3432: Acte III must READ the announced points from the state — "
-        "written by Acte I, closed by Acte III"
+        "Historical announced points remain readable from state"
     )
 
 
-def test_act3_prompt_carries_each_announced_point():
+def test_act3_prompt_ignores_historical_announced_points():
     prompt = build_act3_prompt(
         build_act3_evidence(
             _act3_state(
@@ -230,7 +229,7 @@ def test_act3_prompt_carries_each_announced_point():
     assert "la baisse annoncée est-elle établie ?" not in prompt
 
 
-def test_a_different_announced_point_produces_a_different_prompt():
+def test_historical_announced_points_do_not_change_prompt():
     one = build_act3_prompt(
         build_act3_evidence(_act3_state(announced_checks=["le dilemme"]))
     )
@@ -240,18 +239,14 @@ def test_a_different_announced_point_produces_a_different_prompt():
     assert one == two
 
 
-def test_act3_prompt_without_announced_points_renders_honest_absence():
-    """#1941 discipline: the block renders in BOTH states, so a silence is
-    never read as "everything was settled"."""
+def test_act3_prompt_without_announced_points_has_no_legacy_block():
+    """The retired block is absent even when no historical points exist."""
     prompt = build_act3_prompt(build_act3_evidence(_act3_state()))
     assert "POINTS À TRANCHER" not in prompt
 
 
-def test_act3_consigne_binds_verdict_or_not_reached():
-    """The measured defect was not a missing block: it was that nothing ever
-    CLOSED the announced point. The consigne names both admissible outcomes —
-    the verdict, or a plain statement that it was not reached — and names the
-    silence as the defect being repaired."""
+def test_act3_allows_neither_answer_to_interpretive_question():
+    """The interpretive question must not force an unsupported choice."""
     prompt = build_act3_prompt(
         build_act3_evidence(_act3_state(announced_checks=["le dilemme"]))
     )
@@ -261,9 +256,8 @@ def test_act3_consigne_binds_verdict_or_not_reached():
     assert "sans en choisir une" in flattened
 
 
-def test_act1_prompt_asks_for_the_marker_and_bounds_it():
-    """Writer side: the marker only exists if the prompt asks for it, in the
-    exact shape the extractor reads, with the same bound."""
+def test_act1_prompt_keeps_question_without_announced_point_marker():
+    """The writer retains its question without requesting extra points."""
     from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
         build_act1_prompt,
     )

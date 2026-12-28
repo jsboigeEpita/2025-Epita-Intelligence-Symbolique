@@ -202,7 +202,7 @@ def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     assert "&lt;script&gt;" in appendix
 
 
-def test_default_prompt_matches_pre_change_bytes(monkeypatch):
+def test_default_prompt_matches_post_4252_fingerprint(monkeypatch):
     # Updated for #4252: the old prompt deliberately lost the announced points.
     monkeypatch.delenv(ACT1_VOTE_APPENDIX_ENV, raising=False)
     read = {
