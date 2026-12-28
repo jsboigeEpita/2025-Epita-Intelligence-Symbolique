@@ -177,9 +177,13 @@ class TestTheReportIsReturned:
 
 class TestTheFailureIsNamed:
     def test_a_failed_call_is_named_and_the_report_survives(
-        self, monkeypatch, one_empty_phase, state_with_acts
+        self, monkeypatch, doubled_model, one_empty_phase, state_with_acts
     ):
-        """A refused reading costs the map, never the report — and is named."""
+        """A refused reading costs the map, never the report — and is named.
+
+        ``doubled_model`` gives the route: on a seat without keys the reading
+        would otherwise stop before the call, for another cause.
+        """
 
         def refuse(client, **kwargs):
             raise RefusedReading("refused (HTTP 401)")
