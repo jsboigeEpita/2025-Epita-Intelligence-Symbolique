@@ -14,20 +14,18 @@ leak keys defensively regardless; this adapter simply does not list them.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any, Dict
 
-from argumentation_analysis.agents.core.context.arena_place import (
-    ArenaPlaceCheck,
-    _place_pattern,
-    confront_state_places,
-    is_audience,
-)
+if TYPE_CHECKING:
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
 
 
 def _confront_vote(
     value: Any, check: ArenaPlaceCheck | None, protected_players: set[str]
 ) -> Any:
     """Confront names without merging distinct ballot labels or their references."""
+    from argumentation_analysis.agents.core.context.arena_place import _place_pattern
+
     strings: set[str] = set()
     identities: set[str] = set()
 
@@ -285,6 +283,11 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
                 if isinstance(preferences, dict)
                 else {}
             )
+            from argumentation_analysis.agents.core.context.arena_place import (
+                confront_state_places,
+                is_audience,
+            )
+
             players = strategic.get("players")
             protected_players = (
                 {

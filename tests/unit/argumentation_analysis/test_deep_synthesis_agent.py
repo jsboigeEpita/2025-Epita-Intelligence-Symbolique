@@ -331,13 +331,17 @@ class TestSectionBuilders:
             }
         )
         report = _build_report_from_state(state)
+        report.report_timestamp = "2026-01-01T05:37:40.003265"
         md = DeepSynthesisAgent.render_markdown(report)
-        assert "non mesurée" in md, (
+        diagnosis = md.split("## 3. Fallacy Diagnosis by Family", 1)[1].split(
+            "## 4.", 1
+        )[0]
+        assert "non mesurée" in diagnosis, (
             "#3029: the conclusion must name the unmeasured confidence, "
             "not print a number"
         )
         assert (
-            "0.50" not in md and "0.00" not in md
+            "0.50" not in diagnosis and "0.00" not in diagnosis
         ), "#3029: a fabricated confidence must not appear as a measurement"
 
     def test_s4_formal_findings(self, state):

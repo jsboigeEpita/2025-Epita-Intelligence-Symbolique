@@ -70,13 +70,13 @@ def test_vote_arm_preserves_record_in_folded_appendix(monkeypatch):
 
 def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypatch):
     from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
-    from argumentation_analysis.reporting.restitution import state_adapter
+    from argumentation_analysis.agents.core.context import arena_place
 
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     check = ArenaPlaceCheck(
         status="contradicted", places=("Nordville",), document_place="Sudville"
     )
-    monkeypatch.setattr(state_adapter, "confront_state_places", lambda state: check)
+    monkeypatch.setattr(arena_place, "confront_state_places", lambda state: check)
     read = _read()
     read["preferences"] = {
         "Nordville": ["Nordville", "Sudville"],
@@ -112,11 +112,11 @@ def test_vote_annex_uses_confronted_places_and_keeps_colliding_ballots(monkeypat
 
 def test_place_correction_preserves_institution_player(monkeypatch):
     from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
-    from argumentation_analysis.reporting.restitution import state_adapter
+    from argumentation_analysis.agents.core.context import arena_place
 
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     monkeypatch.setattr(
-        state_adapter,
+        arena_place,
         "confront_state_places",
         lambda state: ArenaPlaceCheck(
             status="contradicted", places=("Nordville",), document_place="Sudville"
@@ -153,11 +153,11 @@ def test_place_correction_preserves_institution_player(monkeypatch):
 
 def test_normalised_ballot_entry_keeps_its_option_reference(monkeypatch):
     from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
-    from argumentation_analysis.reporting.restitution import state_adapter
+    from argumentation_analysis.agents.core.context import arena_place
 
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     monkeypatch.setattr(
-        state_adapter,
+        arena_place,
         "confront_state_places",
         lambda state: ArenaPlaceCheck(
             status="contradicted", places=("Nordville",), document_place="Sudville"
