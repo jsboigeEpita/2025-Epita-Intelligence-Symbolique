@@ -293,6 +293,7 @@ class TestQuery:
         result, msg = handler.query(kb, "bird")
         assert result is True
         assert "ACCEPTED" in msg
+        mock_reasoner.getModel.assert_called_once_with(kb.clone.return_value)
         mock_reasoner.getModel.return_value.satisfies.assert_called_once()
         mock_reasoner.query.assert_not_called()
 

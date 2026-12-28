@@ -176,7 +176,8 @@ class CLHandler:
 
     def _model_for_query(self, reasoner: Any, kb: Any, formula: Any) -> Any:
         """Lift the ranking to query atoms without changing the belief base."""
-        model = reasoner.getModel(kb)
+        # Tweety's SimpleCReasoner may rewrite its input during filtering.
+        model = reasoner.getModel(kb.clone())
         original = model.getSignature()
         missing = [atom for atom in formula.getAtoms() if not original.contains(atom)]
         if not missing:
