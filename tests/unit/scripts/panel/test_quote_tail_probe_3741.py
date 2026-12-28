@@ -149,6 +149,19 @@ async def test_declared_spend_reserves_worst_case_even_on_failure():
     assert str(budget.reserved) == "0.026"
     with pytest.raises(SelectionError):
         DeclaredSpendBudget("synthetic", 1000, 100, "NaN", "1", "0", "1")
+    with pytest.raises(SelectionError):
+        DeclaredSpendBudget("synthetic", 1000, 100, 1.0, "1", "0", "1")
+
+    from decimal import localcontext
+
+    with localcontext() as context:
+        context.prec = 3
+        exact = DeclaredSpendBudget("synthetic", 1, 1, "0.0000001", "0", "0", "1")
+        assert exact.per_attempt_units == 1
+        await exact.invoke(
+            {"model": "synthetic", "max_tokens": 1}, lambda: asyncio.sleep(0)
+        )
+        assert exact.reserved_units == 1
 
 
 def test_persistent_reservations_survive_retry_and_serialize_concurrency(tmp_path):

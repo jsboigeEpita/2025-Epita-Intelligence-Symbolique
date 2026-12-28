@@ -14,6 +14,7 @@ import sqlite3
 import subprocess
 import sys
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, TypeVar
 from urllib.parse import urlsplit
@@ -284,29 +285,60 @@ class DeclaredSpendBudget:
         if not isinstance(model, str) or not model:
             raise SelectionError("model must be specified")
         for value in (max_input_tokens, max_output_tokens):
-            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 0 < value <= 1_000_000_000
+            ):
                 raise SelectionError("token ceilings must be positive integers")
-        try:
-            prices = [
-                Decimal(x)
-                for x in (input_per_million, output_per_million, extra_per_call, limit)
-            ]
-        except (InvalidOperation, ValueError, TypeError) as exc:
-            raise SelectionError("invalid spending parameters") from exc
-        if any(not x.is_finite() or x < 0 for x in prices) or prices[-1] <= 0:
+        raw_prices = (input_per_million, output_per_million, extra_per_call, limit)
+        if any(not isinstance(value, str) or len(value) > 128 for value in raw_prices):
             raise SelectionError("invalid spending parameters")
+        try:
+            prices = [Decimal(value) for value in raw_prices]
+        except (InvalidOperation, ValueError) as exc:
+            raise SelectionError("invalid spending parameters") from exc
+        if any(
+            not price.is_finite()
+            or not 0 <= price <= Decimal("1000000")
+            or len(price.as_tuple().digits) > 64
+            or not isinstance(price.as_tuple().exponent, int)
+            or abs(int(price.as_tuple().exponent)) > 64
+            for price in prices
+        ):
+            raise SelectionError("invalid spending parameters")
+        self.limit_units = PersistentSpendLedger._amount(limit)
+        charge = (
+            Fraction(prices[0]) * max_input_tokens / 1_000_000
+            + Fraction(prices[1]) * max_output_tokens / 1_000_000
+            + Fraction(prices[2])
+        ) * 10**12
+        self.per_attempt_units = (
+            charge.numerator + charge.denominator - 1
+        ) // charge.denominator
+        if self.per_attempt_units <= 0:
+            raise SelectionError("attempt charge bound must be positive")
         self.model = model
         self.max_output_tokens = max_output_tokens
-        self.limit = prices[-1]
-        self.per_attempt = (
-            Decimal(max_input_tokens) * prices[0] / 1_000_000
-            + Decimal(max_output_tokens) * prices[1] / 1_000_000
-            + prices[2]
-        )
-        if self.per_attempt <= 0:
-            raise SelectionError("attempt charge bound must be positive")
-        self.reserved = Decimal(0)
+        self.reserved_units = 0
         self._lock = asyncio.Lock()
+
+    @staticmethod
+    def _dollars(units: int) -> Decimal:
+        """Convert integer picodollars exactly, without decimal-context rounding."""
+        exponent = -12
+        while units and units % 10 == 0:
+            units //= 10
+            exponent += 1
+        return Decimal((0, tuple(int(digit) for digit in str(units)), exponent))
+
+    @property
+    def reserved(self) -> Decimal:
+        return self._dollars(self.reserved_units)
+
+    @property
+    def per_attempt(self) -> Decimal:
+        return self._dollars(self.per_attempt_units)
 
     async def invoke(
         self, request: Dict[str, Any], call: Callable[[], Awaitable[_T]]
@@ -328,9 +360,9 @@ class DeclaredSpendBudget:
         if request.get("n", 1) != 1:
             raise SelectionError("multiple choices are not supported")
         async with self._lock:
-            if self.reserved + self.per_attempt > self.limit:
+            if self.reserved_units + self.per_attempt_units > self.limit_units:
                 raise SelectionError("declared spending ceiling exhausted")
-            self.reserved += self.per_attempt
+            self.reserved_units += self.per_attempt_units
         return await call()
 
 
@@ -1052,13 +1084,16 @@ def paid_from_states(
     plan, first, second = _paired_states(
         states, watched, tree_a, tree_b, draws, max_calls_per_walk, max_calls
     )
-    if policy.per_attempt * plan["request_bound"] > policy.limit:
+    maximum_units = policy.per_attempt_units * plan["request_bound"]
+    if maximum_units > policy.limit_units:
         raise SelectionError("declared maximum cost exceeds spending ceiling")
-    PersistentSpendLedger.reserve(
-        ledger_path, run_id, str(policy.per_attempt * plan["request_bound"])
-    )
+    maximum_usd = str(policy._dollars(maximum_units))
+    PersistentSpendLedger.reserve(ledger_path, run_id, maximum_usd)
     arm_max = plan["request_bound"] // 2
-    arm_pricing = {**pricing, "limit": str(policy.per_attempt * arm_max)}
+    arm_pricing = {
+        **pricing,
+        "limit": str(policy._dollars(policy.per_attempt_units * arm_max)),
+    }
     common = {
         "states": states,
         "watched": watched,
@@ -1082,7 +1117,7 @@ def paid_from_states(
     return {
         "plan": plan,
         "arms": [arm_a, arm_b],
-        "declared_max_usd": str(policy.per_attempt * plan["request_bound"]),
+        "declared_max_usd": maximum_usd,
     }
 
 
