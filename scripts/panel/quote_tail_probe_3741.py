@@ -162,10 +162,18 @@ class PersistentSpendLedger:
             raise SelectionError("invalid ledger amount") from exc
         if not amount.is_finite() or not 0 < amount <= Decimal("1000000"):
             raise SelectionError("invalid ledger amount")
-        units = amount * 10**12
-        if units != units.to_integral_value():
+        _, digits, exponent = amount.as_tuple()
+        if len(digits) > 64 or not isinstance(exponent, int) or abs(exponent) > 64:
+            raise SelectionError("invalid ledger amount precision")
+        coefficient: int = int("".join(str(digit) for digit in digits))
+        scale: int = int(exponent) + 12
+        if scale >= 0:
+            return int(coefficient * 10**scale)
+        divisor: int = 10 ** (-scale)
+        units, remainder = divmod(coefficient, divisor)
+        if remainder:
             raise SelectionError("ledger amount exceeds twelve decimal places")
-        return int(units)
+        return units
 
     @classmethod
     def create(cls, path: Path, limit: str) -> None:

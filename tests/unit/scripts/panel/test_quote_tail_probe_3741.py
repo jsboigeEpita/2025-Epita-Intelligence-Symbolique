@@ -175,9 +175,14 @@ def test_persistent_reservations_survive_retry_and_serialize_concurrency(tmp_pat
     PersistentSpendLedger.reserve(path, "e" * 32, "0.01")
     with pytest.raises(SelectionError):
         PersistentSpendLedger.reserve(path, "e" * 32, "0.01")
-    for value in ("NaN", "0", "0.0000000000001"):
+    for value in ("NaN", "0", "0.0000000000001", "0.010000000000000000000000000001"):
         with pytest.raises(SelectionError):
             PersistentSpendLedger._amount(value)
+    from decimal import localcontext
+
+    with localcontext() as context:
+        context.prec = 3
+        assert PersistentSpendLedger._amount("0.012345678901") == 12345678901
 
 
 def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkeypatch):
