@@ -9,6 +9,7 @@ from argumentation_analysis.agents.core.logic.aspic_handler import ASPICHandler
 from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.setaf_handler import SetAFHandler
+from argumentation_analysis.agents.core.logic.weighted_handler import WeightedHandler
 from argumentation_analysis.agents.core.logic.tweety_initializer import (
     ready_initializer,
 )
@@ -20,6 +21,20 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+def test_weighted_conflict_free_uses_attack():
+    handler = WeightedHandler(ready_initializer())
+    without = handler.analyze_weighted_framework(
+        ["a", "b"], [], "conflict_free", weight_threshold=1.0
+    )
+    with_attack = handler.analyze_weighted_framework(
+        ["a", "b"], [("a", "b", 0.9)], "conflict_free", weight_threshold=1.0
+    )
+    assert ["a", "b"] in without["extensions"]
+    assert ["a", "b"] not in with_attack["extensions"]
+    assert ["a"] in with_attack["extensions"]
+    assert ["b"] in with_attack["extensions"]
 
 
 def test_aspic_directional_requires_query_and_finds_opposition():

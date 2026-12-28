@@ -130,11 +130,15 @@ class WeightedHandler:
                 for src, tgt, weight in comp_attacks:
                     if src in comp_set and tgt in comp_set:
                         attack = self._Attack(arg_map[src], arg_map[tgt])
+                        framework.add(attack)
                         framework.setWeight(attack, jpype.JDouble(weight))
                 reasoner = self._reasoners[semantics]()
-                models = reasoner.getModels(
-                    framework, jpype.JDouble(lower), jpype.JDouble(1.0)
-                )
+                if semantics == "conflict_free":
+                    models = reasoner.getModels(framework, jpype.JDouble(lower))
+                else:
+                    models = reasoner.getModels(
+                        framework, jpype.JDouble(lower), jpype.JDouble(1.0)
+                    )
                 return sorted(sorted(str(a) for a in ext) for ext in models)
 
             extensions: List[List[str]] = []
