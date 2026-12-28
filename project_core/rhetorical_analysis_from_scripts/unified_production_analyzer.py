@@ -424,7 +424,14 @@ class UnifiedLLMService:
         """Analyse authentique via OpenAI"""
         prompt = self._build_prompt(text, analysis_type)
 
-        response = await self._client.chat.completions.create(
+        # #4247 — the accounting point: this call spends the cluster's
+        # key, and a raw call spends it with no counter and no cost.
+        from argumentation_analysis.services.llm_cache import (
+            cached_raw_chat_completion,
+        )
+
+        response = await cached_raw_chat_completion(
+            self._client,
             model=self.config.llm_model,
             messages=[{"role": "user", "content": prompt}],
             temperature=self.config.llm_temperature,

@@ -380,6 +380,13 @@ def analyze_report(text: str) -> dict:
 async def run_baseline_0shot(text: str, model: str = DEFAULT_CHAT_MODEL_ID) -> str:
     """Run a direct LLM 0-shot analysis."""
     import openai
+    from openai.types.chat import ChatCompletion
+
+    # #4247 — the accounting point: this call spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+    )
 
     client = openai.OpenAI()
 
@@ -401,13 +408,15 @@ async def run_baseline_0shot(text: str, model: str = DEFAULT_CHAT_MODEL_ID) -> s
     # any visible output, so the budget must be generous or the answer comes back
     # empty. 16384 leaves ample room for a full analysis after reasoning.
     try:
-        response = client.chat.completions.create(
+        response: ChatCompletion = cached_raw_chat_completion_sync(
+            client,
             model=model,
             messages=messages,
             max_completion_tokens=16384,
         )
     except openai.BadRequestError:
-        response = client.chat.completions.create(
+        response = cached_raw_chat_completion_sync(
+            client,
             model=model,
             messages=messages,
             temperature=0.3,

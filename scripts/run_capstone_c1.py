@@ -268,7 +268,14 @@ async def run_zeroshot_baseline(corpus_label: str, text: str) -> Dict[str, Any]:
     client = OpenAI(api_key=api_key, base_url=base_url)
 
     prompt = ZEROSHOT_PROMPT.format(text=text[:8000])  # Limit text for baseline (token budget)
-    response = client.chat.completions.create(
+    # #4247 — the accounting point: this call spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+    )
+
+    response = cached_raw_chat_completion_sync(
+        client,
         model=model,
         messages=[{"role": "user", "content": prompt}],
     )

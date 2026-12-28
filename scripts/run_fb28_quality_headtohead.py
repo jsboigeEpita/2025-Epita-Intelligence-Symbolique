@@ -138,7 +138,14 @@ def baseline_eval_argument(client: Any, model: str, arg_text: str) -> Dict[str, 
     """
     prompt = BASELINE_EVAL_PROMPT.replace("{arg_text}", arg_text[:4000])
     try:
-        response = client.chat.completions.create(
+        # #4247 — the accounting point: this call spends the cluster's
+        # key, and a raw call spends it with no counter and no cost.
+        from argumentation_analysis.services.llm_cache import (
+            cached_raw_chat_completion_sync,
+        )
+
+        response = cached_raw_chat_completion_sync(
+            client,
             model=model,
             messages=[{"role": "user", "content": prompt}],
         )

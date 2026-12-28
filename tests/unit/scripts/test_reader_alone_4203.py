@@ -12,6 +12,12 @@ from scripts.panel.reader_alone import (
     read_report,
 )
 
+# #4247 — `live_call` asks its client through the accounting point, a module
+# of the package. It is loaded HERE: a test that stands a fake SDK into
+# ``sys.modules`` and let this import happen under the stand-in would read a
+# package that does not exist.
+import argumentation_analysis.services.llm_cache  # noqa: E402,F401
+
 # Independent oracle: verbatim copies of the measured c28a/c29a prompts,
 # transcribed here from the coordinator's review, NOT imported from the
 # module. Editing a prompt constant without updating this oracle fails.

@@ -16,6 +16,12 @@ def main() -> None:
         parser.error("successful calls cost money; pass --confirm-spend to proceed")
     from openai import OpenAI, APIStatusError
 
+    # #4247 — the accounting point: this call spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+    )
+
     client = OpenAI(
         api_key=os.environ["ANTHROPIC_API_KEY"],
         base_url="https://api.anthropic.com/v1",
@@ -26,7 +32,8 @@ def main() -> None:
         if mode == "enabled":
             thinking["budget_tokens"] = 1024
         try:
-            client.chat.completions.create(
+            cached_raw_chat_completion_sync(
+                client,
                 model=args.model,
                 messages=[{"role": "user", "content": "Reply OK."}],
                 max_tokens=1100,

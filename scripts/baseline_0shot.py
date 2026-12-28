@@ -110,6 +110,7 @@ def load_corpus(corpus_id: str) -> str:
 
 def call_llm(prompt: str) -> str:
     import openai
+    from openai.types.chat import ChatCompletion
     from argumentation_analysis.core.llm_service import resolve_chat_endpoint
 
     # The ONE route resolver (#2352): honors the OpenRouter toggle and the
@@ -117,7 +118,14 @@ def call_llm(prompt: str) -> str:
     # toggle sent this baseline to the official endpoint with the wrong key.
     api_key, base_url, model = resolve_chat_endpoint()
     client = openai.OpenAI(api_key=api_key, base_url=base_url)
-    response = client.chat.completions.create(
+    # #4247 — the accounting point: this baseline spends the cluster's key,
+    # and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+    )
+
+    response: ChatCompletion = cached_raw_chat_completion_sync(
+        client,
         model=model,
         messages=[{"role": "user", "content": prompt}],
         max_completion_tokens=4096,

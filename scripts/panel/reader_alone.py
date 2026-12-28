@@ -225,7 +225,13 @@ def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]])
     # localhost also serves remote models, which were asked without it.
     if model.startswith(_LOCAL_MODEL_PREFIX):
         kwargs["temperature"] = 0.2
-    response = client.chat.completions.create(**kwargs)
+    # #4247 — the accounting point: this call spends the cluster's
+    # key, and a raw call spends it with no counter and no cost.
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+    )
+
+    response = cached_raw_chat_completion_sync(client, **kwargs)
     if response.choices[0].finish_reason != "stop":
         raise InvalidExperiment("incomplete model response")
     content = response.choices[0].message.content
