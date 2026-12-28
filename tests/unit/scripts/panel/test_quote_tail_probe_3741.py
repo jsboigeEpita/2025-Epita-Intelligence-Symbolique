@@ -871,7 +871,7 @@ def test_isolated_arm_hydrates_recorded_state_in_child():
         build_plan(first, second, 1, 4, len(first) * 8)
 
 
-def test_isolated_paid_arm_with_scripted_sdk_and_network_denied(monkeypatch):
+def test_isolated_paid_arm_with_scripted_sdk_and_network_denied(monkeypatch, tmp_path):
     from scripts.panel import quote_tail_probe_3741 as probe
     from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
 
@@ -932,6 +932,45 @@ def test_isolated_paid_arm_with_scripted_sdk_and_network_denied(monkeypatch):
     result = probe.isolated_paid_arm(_common.REPO_ROOT, payload, 120)
     probe._validate_paid_rows(result, payload["expected"], 1, 30)
     assert result["attempts"] > 0
+
+    # Simulate different planned prompts while both children use this checkout.
+    # This exercises orchestration, not historical-revision comparability.
+    planned = payload["expected"]
+    seen = []
+
+    def planned_arm(*args):
+        seen.append(1)
+        return [
+            {**record, "prompt_sha": record["prompt_sha"] + str(len(seen))}
+            for record in planned
+        ]
+
+    monkeypatch.setattr(probe, "isolated_scripted_arm", planned_arm)
+    ledger = tmp_path / "ledger.sqlite"
+    probe.PersistentSpendLedger.create(ledger, "1000")
+    pair = paid_from_states(
+        payload["states"],
+        {},
+        _common.REPO_ROOT,
+        _common.REPO_ROOT,
+        1,
+        30,
+        60 * len(planned),
+        payload["pricing"],
+        120,
+        ledger,
+        "a" * 32,
+        payload["base_url"],
+        100000,
+    )
+    assert len(pair["arms"]) == 2
+    assert all(arm["attempts"] > 0 for arm in pair["arms"])
+    with probe.sqlite3.connect(ledger) as db:
+        assert db.execute("SELECT arm FROM observations ORDER BY arm").fetchall() == [
+            (0,),
+            (1,),
+        ]
+
     monkeypatch.setattr(
         probe,
         "_PAID_CHILD_SCRIPT",
