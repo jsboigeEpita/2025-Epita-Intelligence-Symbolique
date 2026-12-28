@@ -21,6 +21,7 @@ from argumentation_analysis.agents.core.logic.modal_handler import ModalHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.pl_handler import PLHandler
 from argumentation_analysis.agents.core.logic.ranking_handler import RankingHandler
+from argumentation_analysis.agents.core.logic.sat_handler import SATHandler
 from argumentation_analysis.agents.core.logic.social_handler import SocialHandler
 from argumentation_analysis.agents.core.logic.probabilistic_handler import (
     ProbabilisticHandler,
@@ -38,6 +39,12 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+def test_sat_implication_changes_entailment():
+    handler = SATHandler()
+    assert handler.query(["a"], "b") is False
+    assert handler.query(["a", "a => b"], "b") is True
 
 
 def test_dialogue_opponent_attack_changes_outcome():
