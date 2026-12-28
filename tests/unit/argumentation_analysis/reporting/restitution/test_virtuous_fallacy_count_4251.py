@@ -392,6 +392,19 @@ def _act3_prompt(state: SimpleNamespace) -> str:
     return _assemble_act3_prompt(build_act3_evidence(state))
 
 
+def _before_4252(prompt: str) -> str:
+    """Restore only the later #4252 wording for the #4251 digest witnesses."""
+    from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
+        REWORDED,
+    )
+
+    assert "[POINTS À TRANCHER —" not in prompt
+    for entry in (item for item in REWORDED if item.issue == "#4252"):
+        assert prompt.count(entry.now) == entry.count
+        prompt = prompt.replace(entry.now, entry.former)
+    return prompt
+
+
 def _character_only_state() -> SimpleNamespace:
     """Un dossier dont le SEUL sophisme est celui d'un personnage du texte."""
     return _state_with_units(
@@ -412,7 +425,7 @@ class TestAct3TheTwoNoneSentences:
         import hashlib
 
         prompt = _act3_prompt(_state_with_units({}))
-        assert hashlib.sha256(prompt.encode("utf-8")).hexdigest() == (
+        assert hashlib.sha256(_before_4252(prompt).encode("utf-8")).hexdigest() == (
             _DIGEST_NO_FALLACY
         )
         assert "(aucun point faible localisé)" in prompt
@@ -430,7 +443,7 @@ class TestAct3TheTwoNoneSentences:
             }
         )
         prompt = _act3_prompt(s)
-        assert hashlib.sha256(prompt.encode("utf-8")).hexdigest() == (
+        assert hashlib.sha256(_before_4252(prompt).encode("utf-8")).hexdigest() == (
             _DIGEST_SPEAKER_ONLY
         )
         assert "personnage du texte" not in prompt
