@@ -34,7 +34,7 @@ def _trivial_constraint(handler: "EAFHandler", arg_name: str) -> Any:
     statuses of one argument (every argument has exactly one status per
     labeling, so the disjunction always holds).
     """
-    from java.util import ArrayList
+    from java.util import ArrayList  # type: ignore[import-not-found]
 
     disjuncts = ArrayList()
     for predicate in ("in", "out", "und"):
@@ -61,7 +61,7 @@ class EAFHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         pkg = "org.tweetyproject.arg.eaf"
         self._EpistemicAF = jpype.JClass(

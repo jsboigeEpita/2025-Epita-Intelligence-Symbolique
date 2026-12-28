@@ -33,7 +33,7 @@ class QBFHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         qbf_pkg = "org.tweetyproject.logics.qbf"
         self._ExistsQuantifiedFormula = jpype.JClass(
@@ -76,7 +76,7 @@ class QBFHandler:
         """
         return jpype.JObject(formula, self._PlFormula)
 
-    def _parse_simple_formula(self, formula_str: str):
+    def _parse_simple_formula(self, formula_str: str) -> Any:
         """Parse a simple PL formula string (supports !, &, |, =>)."""
         normalized = re.sub(r"(?<!&)&(?!&)", "&&", formula_str.strip())
         normalized = re.sub(r"(?<!\|)\|(?!\|)", "||", normalized)

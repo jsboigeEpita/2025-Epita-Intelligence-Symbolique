@@ -28,7 +28,7 @@ class ABAHandler:
         "flat": "org.tweetyproject.arg.aba.reasoner.FlatAbaReasoner",
     }
 
-    def __init__(self, initializer_instance=None):
+    def __init__(self, initializer_instance: Any = None) -> None:
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError("ABAHandler instantiated before JVM is ready.")
         self.AbaTheory = jpype.JClass("org.tweetyproject.arg.aba.syntax.AbaTheory")
@@ -44,9 +44,9 @@ class ABAHandler:
             "org.tweetyproject.logics.pl.syntax.Proposition"
         )
         self.PlParser = jpype.JClass("org.tweetyproject.logics.pl.parser.PlParser")
-        self._reasoner_cache = {}
+        self._reasoner_cache: Dict[str, Any] = {}
 
-    def _get_reasoner(self, semantics: str):
+    def _get_reasoner(self, semantics: str) -> Any:
         if semantics not in self._reasoner_cache:
             if semantics not in self.REASONERS:
                 raise ValueError(
