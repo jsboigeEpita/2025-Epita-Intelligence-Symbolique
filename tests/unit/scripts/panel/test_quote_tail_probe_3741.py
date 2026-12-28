@@ -22,6 +22,7 @@ from scripts.panel.quote_tail_probe_3741 import (
     main,
     measure_justification,
     paid_arm,
+    paid_from_states,
     plan_from_states,
     require_recorded_units,
     resolve_selected_inputs,
@@ -148,6 +149,55 @@ async def test_declared_spend_reserves_worst_case_even_on_failure():
     assert str(budget.reserved) == "0.026"
     with pytest.raises(SelectionError):
         DeclaredSpendBudget("synthetic", 1000, 100, "NaN", "1", "0", "1")
+
+
+def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkeypatch):
+    from scripts.panel import quote_tail_probe_3741 as probe
+
+    compile(probe._PAID_CHILD_SCRIPT, "<paid-child>", "exec")
+    trees = [tmp_path / "a", tmp_path / "b"]
+    for tree in trees:
+        data = tree / "argumentation_analysis" / "data"
+        data.mkdir(parents=True)
+        (data / "argumentum_fallacies_taxonomy.csv").write_text("synthetic")
+    records = [{"key": "doc_A/unit1", "inputs_sha": "same", "prompt_sha": "x"}]
+    plan = {"units": 1, "request_bound": 4}
+    monkeypatch.setattr(probe, "_paired_states", lambda *args: (plan, records, records))
+    calls = []
+
+    def isolated(tree, payload, timeout):
+        calls.append((tree, payload, timeout))
+        return {"rows": [], "attempts": 0, "reserved_usd": "0"}
+
+    monkeypatch.setattr(probe, "isolated_paid_arm", isolated)
+    pricing = {
+        "model": "synthetic",
+        "max_input_tokens": 1000,
+        "max_output_tokens": 100,
+        "input_per_million": "10",
+        "output_per_million": "20",
+        "extra_per_call": "0.001",
+        "limit": "0.051",
+    }
+    with pytest.raises(SelectionError, match="maximum cost"):
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+    assert calls == []
+    pricing["limit"] = "0.052"
+    result = paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+    assert len(calls) == 2
+    assert all(call[1]["arm_max_calls"] == 2 for call in calls)
+    assert all(call[1]["pricing"]["limit"] == "0.026" for call in calls)
+    assert result["declared_max_usd"] == "0.052"
+    (
+        trees[1]
+        / "argumentation_analysis"
+        / "data"
+        / "argumentum_fallacies_taxonomy.csv"
+    ).write_text("different")
+    calls.clear()
+    with pytest.raises(SelectionError, match="taxonomies differ"):
+        paid_from_states({}, {}, *trees, 1, 2, 4, pricing, 60)
+    assert calls == []
 
 
 async def test_paid_arm_returns_measures_and_detects_swallowed_guard_refusal():

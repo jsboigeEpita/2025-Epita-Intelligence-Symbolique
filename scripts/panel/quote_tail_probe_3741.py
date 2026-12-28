@@ -13,7 +13,7 @@ import subprocess
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Optional, TypeVar
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, TypeVar
 
 _T = TypeVar("_T")
 
@@ -649,13 +649,32 @@ def plan_from_states(
     This plan reads no model response or HTTP payload and establishes no spend
     limit. Input fingerprints must agree before request differences are used.
     """
+    plan, _, _ = _paired_states(
+        states, watched, tree_a, tree_b, draws, max_calls_per_walk, max_calls
+    )
+    return plan
+
+
+def _paired_states(
+    states: Dict[str, Dict[str, Any]],
+    watched: Dict[str, str],
+    tree_a: Path,
+    tree_b: Path,
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+) -> Tuple[Dict[str, int], List[Dict[str, Any]], List[Dict[str, Any]]]:
     selected = select_panel_inputs(states, watched)
     count = sum(len(units) for units in selected.values())
     _request_bound(count, draws, max_calls_per_walk, max_calls)
     payload = {"states": states, "watched": watched}
     first = isolated_scripted_arm(tree_a, payload)
     second = isolated_scripted_arm(tree_b, payload)
-    return build_plan(first, second, draws, max_calls_per_walk, max_calls)
+    return (
+        build_plan(first, second, draws, max_calls_per_walk, max_calls),
+        first,
+        second,
+    )
 
 
 def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
@@ -676,6 +695,156 @@ def measure_justification(unit_text: str, justification: str) -> Dict[str, Any]:
         "length": len(justification),
         "run": run >= RUN_READ,
         "whole": len(passage) >= RUN_READ and run == len(passage),
+    }
+
+
+_PAID_CHILD_SCRIPT = r"""
+import asyncio, json, logging, os, pathlib, sys
+root = pathlib.Path(sys.argv[1]).resolve()
+repo = pathlib.Path(sys.argv[2]).resolve()
+sys.path.insert(0, str(repo))
+logging.disable(logging.CRITICAL)
+try:
+    from scripts.panel.quote_tail_probe_3741 import (
+        CallBudget, DeclaredSpendBudget, fingerprint_unit, hydrate_population, paid_arm,
+    )
+    if any(n == "argumentation_analysis" or n.startswith("argumentation_analysis.") for n in sys.modules):
+        raise ValueError("production loaded before revision")
+    sys.path.insert(0, str(root))
+    from argumentation_analysis.orchestration import invoke_callables
+    from argumentation_analysis.plugins import fallacy_workflow_plugin
+    payload = json.load(sys.stdin)
+    population = hydrate_population(payload["states"], payload["watched"])
+    actual = [
+        {"key": unit["key"], "inputs_sha": fingerprint_unit(
+            unit["key"], {k: unit[k] for k in ("text", "statements", "frame", "author")},
+            [{"preflight": True}],
+        )["inputs_sha"]}
+        for unit in population
+    ]
+    expected = [{"key": r["key"], "inputs_sha": r["inputs_sha"]} for r in payload["expected"]]
+    if actual != expected:
+        raise ValueError("paid inputs differ from scripted plan")
+    for name, module in list(sys.modules.items()):
+        if name == "argumentation_analysis" or name.startswith("argumentation_analysis."):
+            source = getattr(module, "__file__", None)
+            paths = [source] if source else list(getattr(module, "__path__", ()))
+            if not paths or any(not pathlib.Path(p).resolve().is_relative_to(root) for p in paths):
+                raise ValueError("revision isolation failed")
+    taxonomy = root / "argumentation_analysis" / "data" / "argumentum_fallacies_taxonomy.csv"
+    if not taxonomy.is_file():
+        raise ValueError("revision taxonomy missing")
+    from openai import AsyncOpenAI
+    from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+    async def run():
+        key = os.environ.get("OPENAI_API_KEY")
+        if not key:
+            raise ValueError("API key missing")
+        client = AsyncOpenAI(api_key=key, max_retries=0)
+        try:
+            settings = payload["pricing"]
+            service = OpenAIChatCompletion(ai_model_id=settings["model"], async_client=client)
+            spend = DeclaredSpendBudget(**settings)
+            total = CallBudget(payload["arm_max_calls"])
+            rows = await paid_arm(
+                invoke_callables._walk_single_fallacy_unit, service, str(taxonomy),
+                population, payload["draws"], total, payload["max_calls_per_walk"], spend,
+            )
+            return {"rows": rows, "attempts": total.attempted, "reserved_usd": str(spend.reserved)}
+        finally:
+            await client.close()
+    print(json.dumps(asyncio.run(run()), ensure_ascii=True))
+except Exception:
+    sys.exit(3)
+"""
+
+
+def isolated_paid_arm(
+    tree: Path, payload: Dict[str, Any], timeout: int
+) -> Dict[str, Any]:
+    """Run a planned arm in a trusted tree; never expose child diagnostics."""
+    root = tree.resolve()
+    if not (root / "argumentation_analysis" / "__init__.py").is_file():
+        raise SelectionError("revision tree has no package")
+    try:
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-c",
+                _PAID_CHILD_SCRIPT,
+                str(root),
+                str(_common.REPO_ROOT),
+            ],
+            input=json.dumps(payload, ensure_ascii=True),
+            capture_output=True,
+            text=True,
+            cwd=_common.REPO_ROOT,
+            timeout=timeout,
+            check=False,
+        )
+        if result.returncode:
+            raise SelectionError("paid arm failed; attempts may have been billed")
+        output = json.loads(result.stdout)
+        if not isinstance(output, dict) or not isinstance(output.get("rows"), list):
+            raise SelectionError("paid arm returned invalid output")
+        return output
+    except (OSError, TypeError, ValueError, subprocess.TimeoutExpired) as exc:
+        if isinstance(exc, SelectionError):
+            raise
+        raise SelectionError("paid arm failed; attempts may have been billed") from exc
+
+
+def paid_from_states(
+    states: Dict[str, Dict[str, Any]],
+    watched: Dict[str, str],
+    tree_a: Path,
+    tree_b: Path,
+    draws: int,
+    max_calls_per_walk: int,
+    max_calls: int,
+    pricing: Dict[str, Any],
+    timeout: int,
+) -> Dict[str, Any]:
+    """Preflight both arms before the first call, then execute sequentially.
+
+    Monetary reservations assume declared provider rates and context limits are
+    correct upper bounds. They are not a provider-side hard spending limit.
+    """
+    if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout <= 0:
+        raise SelectionError("timeout must be positive")
+    policy = DeclaredSpendBudget(**pricing)
+    taxonomy = Path("argumentation_analysis/data/argumentum_fallacies_taxonomy.csv")
+    try:
+        hashes = [
+            hashlib.sha256((tree / taxonomy).read_bytes()).digest()
+            for tree in (tree_a, tree_b)
+        ]
+    except OSError as exc:
+        raise SelectionError("revision taxonomy missing") from exc
+    if hashes[0] != hashes[1]:
+        raise SelectionError("revision taxonomies differ")
+    plan, first, second = _paired_states(
+        states, watched, tree_a, tree_b, draws, max_calls_per_walk, max_calls
+    )
+    if policy.per_attempt * plan["request_bound"] > policy.limit:
+        raise SelectionError("declared maximum cost exceeds spending ceiling")
+    arm_max = plan["request_bound"] // 2
+    arm_pricing = {**pricing, "limit": str(policy.per_attempt * arm_max)}
+    common = {
+        "states": states,
+        "watched": watched,
+        "draws": draws,
+        "max_calls_per_walk": max_calls_per_walk,
+        "arm_max_calls": arm_max,
+        "pricing": arm_pricing,
+    }
+    arm_a = isolated_paid_arm(tree_a, {**common, "expected": first}, timeout)
+    arm_b = isolated_paid_arm(tree_b, {**common, "expected": second}, timeout)
+    return {
+        "plan": plan,
+        "arms": [arm_a, arm_b],
+        "declared_max_usd": str(policy.per_attempt * plan["request_bound"]),
     }
 
 
@@ -730,9 +899,9 @@ def resolve_selected_inputs(
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """Run the scripted plan only; paid execution is intentionally unavailable."""
-    parser = argparse.ArgumentParser(description="Paired scripted quote-tail probe")
-    parser.add_argument("mode", choices=["plan"])
+    """Run the offline plan or an explicitly requested guarded paid comparison."""
+    parser = argparse.ArgumentParser(description="Paired quote-tail probe")
+    parser.add_argument("mode", choices=["plan", "paid"])
     parser.add_argument("--states-dir", type=Path, required=True)
     parser.add_argument("--panel-file", type=Path, required=True)
     parser.add_argument("--tree-a", type=Path, required=True)
@@ -741,6 +910,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--draws", type=int, default=3)
     parser.add_argument("--max-calls-per-walk", type=int, required=True)
     parser.add_argument("--max-calls", type=int, required=True)
+    parser.add_argument("--model")
+    parser.add_argument("--max-input-tokens", type=int)
+    parser.add_argument("--max-output-tokens", type=int)
+    parser.add_argument("--input-per-million")
+    parser.add_argument("--output-per-million")
+    parser.add_argument("--extra-per-call", default="0")
+    parser.add_argument("--max-usd")
+    parser.add_argument("--timeout", type=int, default=3600)
     args = parser.parse_args(argv)
     try:
         panel, _ = _common.resolve_panel(args.states_dir, args.panel_file)
@@ -750,23 +927,50 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"doc_{chr(ord('A') + index)}": _common.load_state(args.states_dir, doc)
             for index, doc in enumerate(panel)
         }
-        plan = plan_from_states(
-            states,
-            watched_spec(args.watched),
-            args.tree_a,
-            args.tree_b,
-            args.draws,
-            args.max_calls_per_walk,
-            args.max_calls,
-        )
+        watched = watched_spec(args.watched)
+        if args.mode == "plan":
+            plan = plan_from_states(
+                states,
+                watched,
+                args.tree_a,
+                args.tree_b,
+                args.draws,
+                args.max_calls_per_walk,
+                args.max_calls,
+            )
+            output: Dict[str, Any] = {"mode": "scripted_plan", **plan}
+        else:
+            pricing = {
+                "model": args.model,
+                "max_input_tokens": args.max_input_tokens,
+                "max_output_tokens": args.max_output_tokens,
+                "input_per_million": args.input_per_million,
+                "output_per_million": args.output_per_million,
+                "extra_per_call": args.extra_per_call,
+                "limit": args.max_usd,
+            }
+            result = paid_from_states(
+                states,
+                watched,
+                args.tree_a,
+                args.tree_b,
+                args.draws,
+                args.max_calls_per_walk,
+                args.max_calls,
+                pricing,
+                args.timeout,
+            )
+            output = {"mode": "paid", **result}
     except (OSError, ValueError, TypeError):
         # Exceptions can include private document identifiers or input text.
-        print(
-            "plan refused: invalid inputs or scripted comparison failed",
-            file=sys.stderr,
+        message = (
+            "paid comparison failed; attempts may have been billed"
+            if args.mode == "paid"
+            else "plan refused: invalid inputs or scripted comparison failed"
         )
+        print(message, file=sys.stderr)
         return 2
-    print(json.dumps({"mode": "scripted_plan", **plan}, sort_keys=True))
+    print(json.dumps(output, sort_keys=True))
     return 0
 
 
