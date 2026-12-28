@@ -116,6 +116,7 @@ from argumentation_analysis.orchestration.selection import (
     formal_pillar_record,
     merged_population_units,
     named_move_residue,
+    per_argument_selection,
     pillar_record_for_selection,
     pillar_seat_selection,
     rests_on_unit_ids,
@@ -11876,17 +11877,13 @@ def _extract_arguments_for_parallel(
             # in selection.py — the selector's own overlap rule, shared
             # with the winner-reading writer (#3326) so a second coverage
             # write cannot erase it.
-            from argumentation_analysis.agents.core.reading import (
-                examined_unit_budget,
-            )
-
-            _doc_length = state_text_length(state_obj) or len(input_text)
-            _fr_budget = examined_unit_budget(state_obj)
-            _unit_budget = (
-                _fr_budget
-                if _fr_budget is not None
-                else per_argument_unit_budget(_doc_length)
-            )
+            #
+            # #4138 — ``per_argument_selection`` sizes and draws the pick: the
+            # passages of « À lire d'abord » are seated first and widen the
+            # budget by their number. The panel replay calls the same
+            # function. On the passages the lens had never examined, it found
+            # what holds on 14 of 30, against 6 of 30 on others.
+            #
             # #3511 (2n) — the rests-on variant, armed only through the
             # switch resolved ONCE at pipeline setup
             # (``_resolve_rests_on``, unified_pipeline): the resolved arm
@@ -11899,10 +11896,10 @@ def _extract_arguments_for_parallel(
             # rests on join the priority set — the same ids
             # ``scripts/panel/_common.py`` replays, so the paired draw
             # runs both arms through this one seam.
-            selection = select_for_budget(
+            selection = per_argument_selection(
+                state_obj,
                 population,
-                _unit_budget,
-                text_length=state_text_length(state_obj),
+                doc_length=state_text_length(state_obj) or len(input_text),
                 priority_spans=_selection_priority_spans(state_obj),
                 priority_unit_ids=(
                     rests_on_unit_ids(state_obj, population)
@@ -18215,7 +18212,8 @@ async def _invoke_read_first(
     Off unless the run was set to it (``read_first_armed``, resolved once at
     pipeline setup). Two turns of one conversation over the whole document: a
     free analysis with its own output cap, then at most six passages. Printed
-    before Act I by the renderers; no act and no lens reads it.
+    before Act I by the renderers; no act reads it, and the per-argument
+    fallacy lens seats its passages first.
     """
     from argumentation_analysis.agents.core.reading.read_first import (
         FREE_READING_MAX_TOKENS,

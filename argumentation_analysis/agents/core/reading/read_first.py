@@ -26,6 +26,9 @@ Printed before Act I by the two renderers, through
 ``reporting.restitution.read_first_section``. The acts never see it: given as data at the end of an act's prompt, the same
 analysis reached the reader in 10 cases of 24.
 
+The per-argument fallacy lens seats its passages first
+(``orchestration.selection.read_first_seats``), in the same budget.
+
 Off by default: ``ARGUMENTATION_READ_FIRST=on`` runs it.
 """
 

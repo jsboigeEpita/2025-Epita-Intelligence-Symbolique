@@ -224,10 +224,14 @@ async def test_the_caller_sends_a_conversation_as_it_is(monkeypatch):
     assert sent[1]["response_format"] == {"type": "json_object"}
 
 
-def test_no_phase_waits_for_it():
+def test_only_the_fallacy_lens_waits_for_it():
+    # It seats the passages first, so they are written before it picks; no act
+    # reads them. Optional, so its failure blocks nothing.
     phases = {p.name: p for p in build_spectacular_workflow().phases}
     assert phases["read_first"].optional
-    assert not [p for p in phases.values() if "read_first" in p.depends_on]
+    assert [n for n, p in phases.items() if "read_first" in p.depends_on] == [
+        "hierarchical_fallacy"
+    ]
 
 
 # --- what the reader gets ---------------------------------------------------
