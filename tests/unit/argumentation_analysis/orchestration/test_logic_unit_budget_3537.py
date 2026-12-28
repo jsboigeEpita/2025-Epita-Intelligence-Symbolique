@@ -125,9 +125,15 @@ def _state(text: str) -> UnifiedAnalysisState:
     return state
 
 
+# #4249: the PL lens reaches Tweety, so its items need a real JVM and skip under
+# --disable-jvm-session (the #4187 marker fixture). The FOL lens answers
+# without one and keeps running: measured on the honest stand-in, [pl] 5 red,
+# [fol] 5 passed.
 _LENSES = [
-    ("pl", _PL_PASS2_PROMPT, "propositional_logic"),
-    ("fol", _FOL_PASS2_PROMPT, "fol_reasoning"),
+    pytest.param(
+        "pl", _PL_PASS2_PROMPT, "propositional_logic", id="pl", marks=pytest.mark.jpype
+    ),
+    pytest.param("fol", _FOL_PASS2_PROMPT, "fol_reasoning", id="fol"),
 ]
 
 
@@ -193,8 +199,7 @@ class TestTheBudgetSaysHowMany:
 
 
 class TestTheFallbackIsRecorded:
-    @pytest.mark.jpype
-    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES)
     async def test_no_route_names_the_heuristic_and_its_four_units(
         self, lens: str, _marker: str, _key: str
     ) -> None:
@@ -206,8 +211,7 @@ class TestTheFallbackIsRecorded:
 
 
 class TestALongDocumentDrawsKL:
-    @pytest.mark.jpype
-    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES)
     async def test_the_lens_formalises_more_than_ten_units(
         self,
         lens: str,
@@ -226,8 +230,7 @@ class TestALongDocumentDrawsKL:
         # Pass 2 batches the draw three units at a time: the calls follow it.
         assert len(prompts) == _batches(expected)
 
-    @pytest.mark.jpype
-    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES)
     async def test_the_raise_adds_units_and_never_drops_one(
         self,
         lens: str,
@@ -245,8 +248,7 @@ class TestALongDocumentDrawsKL:
 
 
 class TestADocumentAtTheFloorDrawsTodaysTen:
-    @pytest.mark.jpype
-    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES)
     async def test_same_units_and_byte_identical_prompts_as_a_flat_ten(
         self,
         lens: str,
@@ -269,8 +271,7 @@ class TestADocumentAtTheFloorDrawsTodaysTen:
 
 
 class TestMutationControl:
-    @pytest.mark.jpype
-    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES, ids=["pl", "fol"])
+    @pytest.mark.parametrize(("lens", "_marker", "_key"), _LENSES)
     async def test_the_flat_ten_restored_goes_red(
         self,
         lens: str,
