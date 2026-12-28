@@ -871,6 +871,79 @@ def test_isolated_arm_hydrates_recorded_state_in_child():
         build_plan(first, second, 1, 4, len(first) * 8)
 
 
+def test_isolated_paid_arm_with_scripted_sdk_and_network_denied(monkeypatch):
+    from scripts.panel import quote_tail_probe_3741 as probe
+    from tests.unit.scripts.panel.test_replay_quote_tail_3741 import _recorded_state
+
+    payload = {"states": {"doc_A": _recorded_state()}, "watched": {}}
+    payload["expected"] = isolated_scripted_arm(_common.REPO_ROOT, payload)
+    payload.update(
+        {
+            "draws": 1,
+            "max_calls_per_walk": 30,
+            "arm_max_calls": 30 * len(payload["expected"]),
+            "pricing": {
+                "model": "synthetic",
+                "max_input_tokens": 100000,
+                "max_output_tokens": 100000,
+                "input_per_million": "1",
+                "output_per_million": "1",
+                "extra_per_call": "0",
+                "limit": "1000",
+            },
+            "base_url": "https://example.invalid/v1",
+        }
+    )
+    synthetic_client = """
+        import socket, httpx2
+        from scripts.panel.replay_quote_tail_3741 import _script, _call, _root_answer, _one_shot_answer
+        from openai.types.chat import ChatCompletion
+        def no_connect(*args, **kwargs):
+            raise AssertionError("network forbidden")
+        socket.socket.connect = no_connect
+        socket.create_connection = no_connect
+        def no_http(request):
+            raise AssertionError("unexpected HTTP")
+        http = httpx2.AsyncClient(transport=httpx2.MockTransport(no_http))
+        client = AsyncOpenAI(api_key="synthetic", base_url=payload["base_url"], max_retries=0, http_client=http)
+        scripted = _script()
+        async def fake_create(**kwargs):
+            if kwargs.get("tools"):
+                call = scripted.pop(0) if scripted else _call("conclude_no_fallacy", reason="script exhausted")
+                message = {"role": "assistant", "content": None, "tool_calls": [{"id": "synthetic", "type": "function", "function": {"name": call.name, "arguments": call.arguments}}]}
+                finish = "tool_calls"
+            else:
+                prompt = "\\n".join(str(m.get("content", "")) for m in kwargs.get("messages", []) if m.get("role") == "user")
+                content = _root_answer() if prompt.startswith("Analyze this text exhaustively") else _one_shot_answer()
+                message = {"role": "assistant", "content": content}
+                finish = "stop"
+            return ChatCompletion.model_validate({"id": "synthetic", "object": "chat.completion", "created": 0, "model": "synthetic", "choices": [{"index": 0, "finish_reason": finish, "message": message}]})
+        client.chat.completions.create = fake_create
+"""
+    original = '        client = AsyncOpenAI(api_key=key, base_url=payload["base_url"], max_retries=0)'
+    assert probe._PAID_CHILD_SCRIPT.count(original) == 1
+    monkeypatch.setattr(
+        probe,
+        "_PAID_CHILD_SCRIPT",
+        probe._PAID_CHILD_SCRIPT.replace(original, synthetic_client.rstrip()),
+    )
+    monkeypatch.setattr(probe, "_require_paid_safeguards", lambda: None)
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic")
+    result = probe.isolated_paid_arm(_common.REPO_ROOT, payload, 120)
+    probe._validate_paid_rows(result, payload["expected"], 1, 30)
+    assert result["attempts"] > 0
+    monkeypatch.setattr(
+        probe,
+        "_PAID_CHILD_SCRIPT",
+        probe._PAID_CHILD_SCRIPT.replace(
+            "async def fake_create(**kwargs):",
+            'async def fake_create(**kwargs):\n            logging.getLogger("synthetic").warning("private warning")',
+        ),
+    )
+    with pytest.raises(SelectionError, match="paid arm failed"):
+        probe.isolated_paid_arm(_common.REPO_ROOT, payload, 120)
+
+
 def test_hydrate_population_calls_document_wrappers(monkeypatch):
     from argumentation_analysis.orchestration import invoke_callables as ic
     from scripts.panel import quote_tail_probe_3741 as probe
