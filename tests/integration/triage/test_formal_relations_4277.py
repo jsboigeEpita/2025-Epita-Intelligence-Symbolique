@@ -215,6 +215,18 @@ def test_bipolar_direct_attack_changes_grounded_extension(framework_type):
     assert with_attack["extensions"] == [["c"]]
 
 
+def test_bipolar_necessity_support_changes_grounded_extension():
+    handler = BipolarHandler(ready_initializer())
+    args = ["a", "b", "c"]
+    attacks = [["a", "b"]]
+    without = handler.analyze_bipolar_framework(args, attacks, [], "necessity")
+    with_support = handler.analyze_bipolar_framework(
+        args, attacks, [["b", "c"]], "necessity"
+    )
+    assert without["extensions"] == [["a", "c"]]
+    assert with_support["extensions"] == [["a"]]
+
+
 def test_weighted_conflict_free_uses_attack():
     handler = WeightedHandler(ready_initializer())
     without = handler.analyze_weighted_framework(
