@@ -56,7 +56,7 @@ class WeightedHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         pkg = "org.tweetyproject.arg.weighted"
         self._WeightedAF = jpype.JClass(f"{pkg}.syntax.WeightedArgumentationFramework")

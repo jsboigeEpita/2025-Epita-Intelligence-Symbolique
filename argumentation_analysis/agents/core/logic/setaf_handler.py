@@ -44,7 +44,7 @@ class SetAFHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         pkg = "org.tweetyproject.arg.setaf"
         self._SetAf = jpype.JClass(f"{pkg}.syntax.SetAf")

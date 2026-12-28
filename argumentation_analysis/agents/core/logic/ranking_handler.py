@@ -49,18 +49,18 @@ class RankingHandler:
     UNAVAILABLE = {"propagation", "counter_transitivity", "probabilistic_ranking"}
 
     @classmethod
-    def supported_methods(cls):
+    def supported_methods(cls) -> List[str]:
         return [name for name in cls.REASONERS if name not in cls.UNAVAILABLE]
 
-    def __init__(self, initializer_instance=None):
+    def __init__(self, initializer_instance: Any = None) -> None:
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError("RankingHandler instantiated before JVM is ready.")
         self.DungTheory = jpype.JClass("org.tweetyproject.arg.dung.syntax.DungTheory")
         self.Argument = jpype.JClass("org.tweetyproject.arg.dung.syntax.Argument")
         self.Attack = jpype.JClass("org.tweetyproject.arg.dung.syntax.Attack")
-        self._reasoner_cache = {}
+        self._reasoner_cache: Dict[str, Any] = {}
 
-    def _get_reasoner(self, name: str):
+    def _get_reasoner(self, name: str) -> Any:
         if name not in self._reasoner_cache:
             if name not in self.supported_methods():
                 raise ValueError(

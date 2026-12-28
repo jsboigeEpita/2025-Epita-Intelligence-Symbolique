@@ -11,7 +11,7 @@ Uses Tweety's CL module: org.tweetyproject.logics.cl
 
 import jpype
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .tweety_initializer import TweetyInitializer
 
@@ -35,7 +35,7 @@ class CLHandler:
         self._z_reasoner = None  # Lazy-loaded
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load all required CL Java classes."""
         try:
             cl_pkg = "org.tweetyproject.logics.cl.syntax"
@@ -65,14 +65,14 @@ class CLHandler:
             logger.error(f"Failed to load CL classes: {e}")
             raise RuntimeError(f"CL classes not available in Tweety: {e}") from e
 
-    def _get_reasoner(self):
+    def _get_reasoner(self) -> Any:
         """Lazy-load the SimpleCReasoner."""
         if self._reasoner is None:
             self._reasoner = self._SimpleCReasoner()
             logger.info("SimpleCReasoner initialized.")
         return self._reasoner
 
-    def _try_load_z_reasoner(self):
+    def _try_load_z_reasoner(self) -> Any:
         """Try to load ZReasoner (System Z) if available."""
         if self._z_reasoner is None:
             try:
@@ -88,15 +88,15 @@ class CLHandler:
 
     # ── Formula builders ─────────────────────────────────────────────
 
-    def proposition(self, name: str):
+    def proposition(self, name: str) -> Any:
         """Create a propositional atom."""
         return self._Proposition(name)
 
-    def negation(self, formula):
+    def negation(self, formula: Any) -> Any:
         """Negate a formula."""
         return self._Negation(formula)
 
-    def conjunction(self, *formulas):
+    def conjunction(self, *formulas: Any) -> Any:
         """Conjunction of formulas."""
         result = formulas[0]
         for f in formulas[1:]:
@@ -107,7 +107,7 @@ class CLHandler:
             )
         return result
 
-    def disjunction(self, *formulas):
+    def disjunction(self, *formulas: Any) -> Any:
         """Disjunction of formulas."""
         result = formulas[0]
         for f in formulas[1:]:
@@ -118,7 +118,7 @@ class CLHandler:
             )
         return result
 
-    def conditional(self, conclusion, premise=None):
+    def conditional(self, conclusion: Any, premise: Any = None) -> Any:
         """Create a conditional (conclusion | premise).
 
         If premise is None, creates a fact (unconditional).
@@ -157,7 +157,7 @@ class CLHandler:
 
         return kb
 
-    def _parse_simple_formula(self, formula_str: str):
+    def _parse_simple_formula(self, formula_str: str) -> Any:
         """Parse a simple PL formula string (supports !, &, |)."""
         formula_str = formula_str.strip()
         if formula_str.startswith("!"):
@@ -176,7 +176,7 @@ class CLHandler:
     # ── Reasoning ────────────────────────────────────────────────────
 
     def query(
-        self, kb, conclusion_str: str, premise_str: Optional[str] = None
+        self, kb: Any, conclusion_str: str, premise_str: Optional[str] = None
     ) -> Tuple[bool, str]:
         """Query a conditional from the knowledge base.
 
