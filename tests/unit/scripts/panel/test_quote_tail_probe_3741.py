@@ -109,6 +109,8 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
     assert descent
     assert all(r["function_choice_behavior"]["type_"] == "auto" for r in descent)
     assert all(r["kernel_functions"] for r in descent)
+    assert all(r["configured_settings"]["tools"] for r in descent)
+    assert requests[0]["configured_settings"]["tools"] is None
 
 
 async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():

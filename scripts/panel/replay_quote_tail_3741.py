@@ -66,6 +66,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import copy
 import importlib.util
 import json
 import logging
@@ -396,6 +397,21 @@ def _capture_chat_request(
         captured["function_choice_behavior"] = _request_value(
             settings.function_choice_behavior
         )
+        # Mirror the OpenAI connector's local function-choice configuration.
+        # This is still not the eventual HTTP payload or a live transport capture.
+        from semantic_kernel.connectors.ai.function_calling_utils import (
+            update_settings_from_function_call_configuration,
+        )
+
+        configured = copy.deepcopy(settings)
+        behavior = configured.function_choice_behavior
+        if behavior is not None:
+            behavior.configure(
+                kernel=kernel,
+                update_settings_callback=update_settings_from_function_call_configuration,
+                settings=configured,
+            )
+        captured["configured_settings"] = _request_value(configured)
     return captured
 
 
