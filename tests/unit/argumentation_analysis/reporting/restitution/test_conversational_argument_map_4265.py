@@ -123,14 +123,14 @@ async def test_remaining_limit_is_forwarded_to_shared_reader(monkeypatch):
 @pytest.mark.asyncio
 async def test_invalid_configuration_rejected_before_kernel(monkeypatch):
     monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "invalid")
-    kernel = Mock(side_effect=AssertionError("kernel must not be built"))
+    builder = Mock(side_effect=AssertionError("kernel must not be built"))
     monkeypatch.setattr(
         "argumentation_analysis.orchestration.conversational_orchestrator._build_conversational_kernel",
-        kernel,
+        builder,
     )
     with pytest.raises(ValueError):
         await run_conversational_analysis(DOCUMENT, render_restitution=True)
-    kernel.assert_not_called()
+    builder.assert_not_called()
 
 
 @pytest.mark.asyncio
