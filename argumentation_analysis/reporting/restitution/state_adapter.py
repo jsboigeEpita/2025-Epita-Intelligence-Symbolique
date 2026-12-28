@@ -13,7 +13,127 @@ leak keys defensively regardless; this adapter simply does not list them.
 
 from __future__ import annotations
 
-from typing import Any, Dict
+import re
+from typing import TYPE_CHECKING, Any, Dict
+
+if TYPE_CHECKING:
+    from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
+
+
+def _confront_vote(
+    value: Any, check: ArenaPlaceCheck | None, protected_players: set[str]
+) -> Any:
+    """Confront names without merging distinct ballot labels or their references."""
+    from argumentation_analysis.agents.core.context.arena_place import _place_pattern
+
+    strings: set[str] = set()
+    identities: set[str] = set()
+
+    def collect(item: Any) -> None:
+        if isinstance(item, str):
+            strings.add(item)
+        elif isinstance(item, list):
+            for child in item:
+                collect(child)
+        elif isinstance(item, dict):
+            for key, child in item.items():
+                collect(key)
+                if isinstance(key, str):
+                    identities.add(key)
+                collect(child)
+
+    collect(value)
+
+    def confront(text: str) -> str:
+        if not check or not check.contradicted or text.casefold() in protected_players:
+            return text
+        for place in check.places:
+            pattern = re.compile(_place_pattern(place).pattern, re.IGNORECASE)
+            protected_spans = [
+                match.span()
+                for name in protected_players
+                if name
+                for match in re.finditer(
+                    r"(?<!\w)" + re.escape(name) + r"(?!\w)", text, re.IGNORECASE
+                )
+            ]
+
+            def replace_place(match: re.Match[str]) -> str:
+                if any(
+                    match.start() < end and start < match.end()
+                    for start, end in protected_spans
+                ):
+                    return match.group()
+                return check.document_place
+
+            text = pattern.sub(replace_place, text)
+        return text
+
+    corrected = {text: confront(text) for text in strings}
+    # Dictionary keys and profile identities need disambiguation; ballot
+    # spellings and explanatory values are not additional identities.
+    if isinstance(value, dict):
+        preferences = value.get("preferences")
+        if isinstance(preferences, dict):
+            identities.update(key for key in preferences if isinstance(key, str))
+        game = value.get("game")
+        if isinstance(game, dict):
+            for field in ("players", "options"):
+                entries = game.get(field)
+                if isinstance(entries, list):
+                    identities.update(
+                        entry for entry in entries if isinstance(entry, str)
+                    )
+    groups: dict[str, list[str]] = {}
+    for original in identities:
+        groups.setdefault(corrected[original], []).append(original)
+    used = set(corrected.values())
+    labels = dict(corrected)
+    for label, originals in sorted(groups.items()):
+        if len(originals) > 1:
+            for original in sorted(originals):
+                number = 1
+                candidate = f"{label} [référence {number}]"
+                while candidate in used:
+                    number += 1
+                    candidate = f"{label} [référence {number}]"
+                used.add(candidate)
+                labels[original] = candidate
+
+    def replace(item: Any) -> Any:
+        if isinstance(item, str):
+            return labels[item]
+        if isinstance(item, list):
+            return [replace(child) for child in item]
+        if isinstance(item, dict):
+            out: dict[Any, Any] = {}
+            for key, child in item.items():
+                if key == "declared" and isinstance(child, str):
+                    # A spelling variant is not another calculated option.
+                    out[key] = confront(child)
+                elif key == "preferences" and isinstance(child, dict):
+                    out[key] = {
+                        replace(player): (
+                            [
+                                (
+                                    confront(entry)
+                                    if isinstance(entry, str)
+                                    else replace(entry)
+                                )
+                                for entry in ranking
+                            ]
+                            if isinstance(ranking, list)
+                            else replace(ranking)
+                        )
+                        for player, ranking in child.items()
+                    }
+                else:
+                    out[replace(key)] = replace(child)
+            return out
+        return item
+
+    return replace(value)
+
 
 # The spec §2 block→state-key mapping, as attribute names. Honest default is
 # "absent" (None) — the appendix renders an honest "indisponible" for any
@@ -109,6 +229,90 @@ def state_to_appendix_mapping(state: Any) -> Dict[str, Any]:
             value = getattr(state, key, None)
         if value is not None:
             out[key] = value
+    # The experimental arm relocates just the voting record, never the whole
+    # strategist response (which can carry document quotations).
+    from .act1_vote_setting import act1_vote_appendix_enabled
+
+    if act1_vote_appendix_enabled():
+        strategic = (
+            state.get("strategic_read")
+            if isinstance(state, dict)
+            else getattr(state, "strategic_read", None)
+        )
+        if isinstance(strategic, dict):
+            game = strategic.get("game")
+            # Never copy unknown model/state keys into the report.
+            game_keys = (
+                "players",
+                "options",
+                "capped",
+                "excluded_players",
+                "unmatched",
+                "completed",
+                "winner",
+                "single_player",
+                "coalitions",
+                "dropped_against_interest",
+                "status",
+                "engine",
+                "borda",
+            )
+            preferences = strategic.get("preferences", {})
+            # Keep the declared ballot and explicitly connect its entries to
+            # the options the engine matched before place names were corrected.
+            from argumentation_analysis.agents.core.context.strategist import _match_key
+
+            options = game.get("options", []) if isinstance(game, dict) else []
+            option_by_key = (
+                {_match_key(option): option for option in options}
+                if isinstance(options, list)
+                else {}
+            )
+            ballot_matches = (
+                {
+                    player: [
+                        {
+                            "declared": entry,
+                            "matched_option": option_by_key.get(_match_key(entry)),
+                        }
+                        for entry in ranking
+                    ]
+                    for player, ranking in preferences.items()
+                    if isinstance(ranking, list)
+                }
+                if isinstance(preferences, dict)
+                else {}
+            )
+            from argumentation_analysis.agents.core.context.arena_place import (
+                confront_state_places,
+                is_audience,
+            )
+
+            players = strategic.get("players")
+            protected_players = (
+                {
+                    player["name"].casefold()
+                    for player in players
+                    if isinstance(player, dict)
+                    and isinstance(player.get("name"), str)
+                    and not is_audience(player)
+                }
+                if isinstance(players, list)
+                else set()
+            )
+            out["strategic_vote"] = _confront_vote(
+                {
+                    "preferences": preferences,
+                    "ballot_matches": ballot_matches,
+                    "game": (
+                        {key: game[key] for key in game_keys if key in game}
+                        if isinstance(game, dict)
+                        else {}
+                    ),
+                },
+                confront_state_places(state),
+                protected_players,
+            )
     # Carry only the derived count: the appendix's opt-in full-state dump must
     # not receive raw_text or source quotes merely to compute a passage count.
     from argumentation_analysis.core.passage_groups import passage_groups
