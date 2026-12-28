@@ -11,6 +11,7 @@ from argumentation_analysis.agents.core.logic.bipolar_handler import BipolarHand
 from argumentation_analysis.agents.core.logic.cl_handler import CLHandler
 from argumentation_analysis.agents.core.logic.dl_handler import DLHandler
 from argumentation_analysis.agents.core.logic.delp_handler import DeLPHandler
+from argumentation_analysis.agents.core.logic.dialogue_handler import DialogueHandler
 from argumentation_analysis.agents.core.logic.belief_revision_handler import (
     BeliefRevisionHandler,
 )
@@ -37,6 +38,15 @@ pytestmark = [pytest.mark.jpype, pytest.mark.tweety]
 def real_jvm():
     assert jpype.isJVMStarted(), "This test requires the real session JVM"
     assert jpype.JClass("java.lang.String")("witness") == "witness"
+
+
+def test_dialogue_opponent_attack_changes_outcome():
+    handler = DialogueHandler(ready_initializer())
+    without = handler.execute_dialogue(["a"], [], ["b"], [], "a")
+    with_attack = handler.execute_dialogue(["a"], [], ["b"], [["b", "a"]], "a")
+    assert without["outcome"] == "accepted"
+    assert with_attack["outcome"] == "rejected"
+    assert with_attack["dialogue_trace"][1]["target"] == "a"
 
 
 @pytest.mark.timeout(30)
