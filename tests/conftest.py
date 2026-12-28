@@ -116,14 +116,20 @@ except (ImportError, AttributeError):
 # --- Mocking global pour les tests E2E ---
 # Si --disable-jvm-session est présent, on mocke jpype AVANT toute autre importation.
 # #2402 : la décision est exportée une fois dans l'environnement (cf.
-# _jvm_session_flag) — le propagateur argv ne couvre que le bootstrap
-# pré-configure du contrôleur ; les workers lisent l'env var héritée.
+# _jvm_session_flag) — le propagateur ne couvre que le bootstrap pré-configure
+# du contrôleur (argv et tokens de PYTEST_ADDOPTS, #4249) ; les workers lisent
+# l'env var héritée.
 _propagate_jvm_flag_argv_to_env()
 _disable_jvm_early_check = _jvm_session_disabled()
 if _disable_jvm_early_check:
     print("[INFO] Early check: --disable-jvm-session detected. Mocking jpype globally.")
     _mock_jpype = MagicMock()
-    _mock_jpype.__version__ = "1.6.0-mock"
+    # #4249: the stand-in is honest — no JVM was started. Its isJVMStarted()
+    # answered a truthy MagicMock, so jvm_setup.is_jvm_started() said
+    # "started" and initialize_jvm() returned True on its "already started"
+    # branch (11 JVM/clingo tests red on that lie, in workers only).
+    _mock_jpype.__version__ = "1.6.0-mock"  # jvm_setup._JPYPE_STAND_IN_VERSION
+    _mock_jpype.isJVMStarted.return_value = False
     sys.modules["jpype"] = _mock_jpype
     sys.modules["jpype.imports"] = MagicMock()
 
@@ -810,6 +816,17 @@ def tweety_bridge_fixture(jvm_session):
     from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
 
     logger.info("Création de l'instance TweetyBridge pour la fixture...")
+
+    if jvm_session is None:
+        # #4249: jvm_session yields None when the session runs without a JVM
+        # (--disable-jvm-session, an e2e session, a no_jvm_session test). The
+        # stand-in now answers isJVMStarted() -> False, so the assert below can
+        # no longer pass on a mock: this fixture needs a real JVM, and a session
+        # without one skips instead of building a bridge on mock classes.
+        pytest.skip(
+            "tweety_bridge_fixture needs a real JVM: this session has none "
+            "(--disable-jvm-session or an e2e session)"
+        )
 
     # Vérification explicite que la JVM est bien démarrée par la session
     assert (

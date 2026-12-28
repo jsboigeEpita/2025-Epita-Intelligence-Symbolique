@@ -52,6 +52,7 @@ def _make_fake_invoke_pl(
     return fake
 
 
+@pytest.mark.jpype
 class TestPLMetricsPresent:
     """pl_metrics dict is always present in PL return values."""
 
@@ -111,6 +112,7 @@ class TestPLMetricsPresent:
         assert result["pl_metrics"]["pre_sanitize"] == 3
 
 
+@pytest.mark.jpype
 class TestPLMetricsCountersPopulated:
     """pl_metrics counters are populated correctly for template fallback."""
 
@@ -176,6 +178,7 @@ class TestFOLMetricsPresent:
         assert "pre_tweety" in metrics
         assert "pass1_sorts" in metrics
 
+    @pytest.mark.jpype
     def test_fol_metrics_all_keys(self):
         from argumentation_analysis.orchestration import invoke_callables as mod
 

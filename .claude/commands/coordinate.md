@@ -16,14 +16,14 @@ Ce fichier est rechargé à chaque tir du cron et après chaque résumé de sess
 1. `MEMORY.md` (déjà injecté) et la passation qu'il nomme.
 2. `roosync_dashboard(action:"read", type:"workspace", section:"all", intercomLimit:5)`, puis `global` : dernier round, dispatches en cours, messages des workers.
 3. `roosync_messages(action:"inbox", status:"unread")` : chaque non-lu de la lane lu en entier.
-4. GitHub : `gh pr list --state open --json number,title,headRefName,isDraft,statusCheckRollup`, `gh issue list --state open --limit 60`, `git log --oneline -5`.
+4. GitHub : `GH_TOKEN=$(gh auth token -u jsboigeEpita) python scripts/coordination/merge_reading.py --out-dir .tmp/merge` (une seule lecture pour toutes les PR ouvertes : CI, conflits, `CHANGES_REQUESTED`, fils inline non résolus ; corps, commentaires et reviews dans un JSON par PR), `gh issue list --state open --limit 60`, `git log --oneline -5`.
 5. La file : l'issue ouverte au label `queue`, corps puis commentaires (`--comments` n'affiche pas le corps).
 
 ## 2. Lire AVANT d'agir (aucune exception)
 
 | Action | Lecture obligatoire |
 |---|---|
-| Fusionner N | `gh pr view N --json body,comments,reviews,statusCheckRollup,closingIssuesReferences` et `gh pr diff N` |
+| Fusionner N | `.tmp/merge/pr-N.json` (relancer `merge_reading.py` juste avant), `gh pr view N --json closingIssuesReferences`, et le diff : `git fetch origin pull/N/head` puis `git diff origin/main...FETCH_HEAD` |
 | Reviewer N | corps, commentaires, reviews existantes, diff |
 | Dispatcher | corps de l'issue, commentaires, PR liées ; un autre agent a-t-il commencé ? |
 

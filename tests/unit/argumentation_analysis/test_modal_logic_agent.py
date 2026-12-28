@@ -57,6 +57,7 @@ def mock_tweety_bridge():
     return bridge
 
 
+@pytest.mark.jpype
 class TestModalLogicAgent:
     """Classe de tests pour ModalLogicAgent."""
 
@@ -629,6 +630,7 @@ class TestModalLogicAgent:
         assert "Analyse modale initiée" in results[0]
 
 
+@pytest.mark.jpype
 class TestModalLogicAgentIntegration:
     """Tests d'intégration pour ModalLogicAgent."""
 

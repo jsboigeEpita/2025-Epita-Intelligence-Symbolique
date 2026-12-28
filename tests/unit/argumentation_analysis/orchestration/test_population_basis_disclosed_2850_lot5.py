@@ -41,6 +41,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from argumentation_analysis.core.reading_window import DEBATE_FALLBACK_WINDOW
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 
+import pytest
+
 INVOKE = "argumentation_analysis.orchestration.invoke_callables"
 COLLAB = "argumentation_analysis.orchestration.collaborative_debate"
 
@@ -236,6 +238,7 @@ class _LogicDriver:
             return asyncio.run(_invoke_fol_reasoning(LONG, context))
 
 
+@pytest.mark.jpype
 class TestPlStatelessBasis:
     """The PL arm's metrics name where the translated population came from
     when no state carries one (the only path where the helper's caps bite)."""

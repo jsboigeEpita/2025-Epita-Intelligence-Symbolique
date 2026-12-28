@@ -113,6 +113,7 @@ class TestAtomicPropositionsField:
 # ── Test 2-pass pipeline integration ────────────────────────────────────
 
 
+@pytest.mark.jpype
 class TestTwoPassPipeline:
 
     def test_pass1_atoms_stored_in_state(self):
@@ -277,6 +278,7 @@ class TestTwoPassPipeline:
         assert "formulas" in result
 
 
+@pytest.mark.jpype
 class TestBackwardCompat:
 
     def test_existing_translations_path_still_works(self):
@@ -371,6 +373,7 @@ class TestBackwardCompat:
         assert result is not None
 
 
+@pytest.mark.jpype
 class TestBatchedPass2:
     """Tests for batched Pass 2 (Track XX #729).
 

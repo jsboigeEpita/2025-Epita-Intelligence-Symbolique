@@ -21,6 +21,7 @@ relax:
 """
 
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -169,7 +170,13 @@ class TestInitializeJvmWiring:
         )
         monkeypatch.setattr(jvm_setup, "find_valid_java_home", lambda: None)
         monkeypatch.setattr(jvm_setup, "_JVM_WAS_SHUTDOWN", False)
-        monkeypatch.setattr(jvm_setup.jpype, "isJVMStarted", lambda: False)
+        # #4249: a real jpype (not the --disable-jvm-session stand-in, which
+        # initialize_jvm refuses before provisioning) reporting no started JVM.
+        monkeypatch.setattr(
+            jvm_setup,
+            "jpype",
+            SimpleNamespace(isJVMStarted=lambda: False, __version__="1.6.0"),
+        )
 
         jvm_setup.initialize_jvm()  # returns False (no java home) — irrelevant here
         assert recorded == ["1.32"]

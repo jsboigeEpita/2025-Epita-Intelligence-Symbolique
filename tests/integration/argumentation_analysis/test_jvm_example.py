@@ -7,6 +7,13 @@ import logging
 import pytest
 import jpype
 import jpype.imports
+import sys
+from unittest.mock import MagicMock
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # Configuration du logging
 logging.basicConfig(
@@ -21,6 +28,10 @@ logging.basicConfig(
 
 # Le test est réactivé et utilise maintenant la fixture de session `jvm_session`
 # définie dans le conftest.py principal pour garantir que la JVM est prête.
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 def test_jvm_is_actually_started(jvm_session):
     """
     Teste si la JVM est bien démarrée en utilisant la fixture de session partagée.

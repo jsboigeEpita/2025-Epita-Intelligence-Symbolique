@@ -9782,14 +9782,18 @@ async def _invoke_asp_reasoning(
         # path there is no honest JVM ASP path; fall through to the explicit
         # Python fallback rather than throwing-and-masking (anti-théâtre #1019).
         clingo_path = EXTERNAL_TOOL_PATHS.get("clingo")
-        if not clingo_path:
+        jvm_started = is_jvm_started()
+        if jvm_started and not clingo_path:
             # #2852: when only incompatible binaries were probed, the named
             # rejection is in the registry — carry it into the phase output so
             # the solver switch is counted, not silent.
+            # #4249: only after a JVM boot. The registry is process state; with
+            # no JVM started there is no JVM verdict to refuse, and a rejection
+            # left behind by another test was reaching this result.
             rejection = EXTERNAL_TOOL_REJECTIONS.get("clingo")
             if rejection:
                 jvm_refusal = f"no compatible clingo binary ({rejection})"
-        if is_jvm_started() and clingo_path:
+        if jvm_started and clingo_path:
             import jpype
 
             JString = jpype.JClass("java.lang.String")
@@ -17022,6 +17026,7 @@ async def _invoke_dung_arbitration(
             {
                 "id": cand.candidate_id,
                 "family": str(cand.family),
+                "fallacy_type": str(per_arg[i].get("fallacy_type") or "").strip(),
                 "target_argument": str(per_arg[i].get("target_argument") or "").strip(),
             }
             for i, cand in enumerate(candidates)

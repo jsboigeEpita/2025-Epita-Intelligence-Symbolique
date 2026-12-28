@@ -157,6 +157,7 @@ def test_lifecycle_is_sync_like_the_base_and_the_eight_siblings():
     )
 
 
+@pytest.mark.jpype
 def test_propositional_witness_passes_the_same_harness():
     """Non-vacuité A : le harnais est vert là où le contrat est déjà tenu.
 

@@ -7,7 +7,7 @@ import httpx
 import semantic_kernel as sk
 from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
 from argumentation_analysis.core.utils.network_utils import build_async_openai_client
-from semantic_kernel.connectors.ai.open_ai import AzureChatCompletion, OpenAIChatCompletion
+from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 from semantic_kernel.functions import KernelArguments
 from pathlib import Path
 from dotenv import load_dotenv
@@ -58,7 +58,7 @@ class NarrativeAgent:
         )
 
         self.kernel.add_service(
-            OpenAIChatCompletion(
+            AccountedOpenAIChatCompletion(
                 service_id="chat-gpt",
                 ai_model_id=DEFAULT_CHAT_MODEL_ID,
                 async_client=async_openai_client,

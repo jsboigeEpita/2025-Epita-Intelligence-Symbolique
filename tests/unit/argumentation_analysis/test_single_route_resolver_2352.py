@@ -1373,11 +1373,15 @@ class _StubPlugin:
 
 
 import semantic_kernel.kernel as _skk
-import semantic_kernel.connectors.ai.open_ai as _sko
 import argumentation_analysis.plugins.fallacy_workflow_plugin as _fwp
+import argumentation_analysis.services.llm_cache as _llm_cache
 
 _skk.Kernel = _StubKernel
-_sko.OpenAIChatCompletion = _StubChatCompletion
+# #4245 — the script builds the ACCOUNTED service, which it imports from
+# ``argumentation_analysis.services.llm_cache`` when it is called. The stub
+# sits on THAT name: the SK class the script no longer reads cannot be stood
+# in for (the accounted service subclasses it at import time).
+_llm_cache.AccountedOpenAIChatCompletion = _StubChatCompletion
 _fwp.FallacyWorkflowPlugin = _StubPlugin
 
 import openai

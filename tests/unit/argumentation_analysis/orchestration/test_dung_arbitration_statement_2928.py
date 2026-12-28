@@ -115,11 +115,13 @@ _DECIDED_FRAMEWORK = {
             {
                 "id": "per_argument_0",
                 "family": "ad_hominem",
+                "fallacy_type": "ad_hominem",
                 "target_argument": "arg_3",
             },
             {
                 "id": "per_argument_1",
                 "family": "appeal_to_authority",
+                "fallacy_type": "appeal_to_authority",
                 "target_argument": "arg_3",
             },
         ],
@@ -247,6 +249,8 @@ class TestTheStageCarriesProvenance:
         assert by_id["per_argument_1"]["family"] == "appeal_to_authority"
         assert by_id["per_argument_0"]["target_argument"] == "arg_3"
         assert by_id["per_argument_1"]["target_argument"] == "arg_3"
+        assert by_id["per_argument_0"]["fallacy_type"] == "ad_hominem"
+        assert by_id["per_argument_1"]["fallacy_type"] == "appeal_to_authority"
         # The rivalry fired on the shared unit — the stage had something to
         # arbitrate (the statement is not rendered over an honest-absent run).
         assert out["verdict"]["attacks"]
@@ -295,6 +299,7 @@ class TestTheWriterPersistsProvenance:
                 {
                     "id": "per_argument_0",
                     "family": "ad_hominem",
+                    "fallacy_type": "ad_hominem",
                     "target_argument": "arg_3",
                 },
                 {
@@ -310,6 +315,7 @@ class TestTheWriterPersistsProvenance:
         prov = captured["extensions"]["candidates_provenance"]
         assert {p["id"] for p in prov} == {"per_argument_0", "per_argument_1"}
         assert prov[0]["family"] == "ad_hominem"
+        assert prov[0]["fallacy_type"] == "ad_hominem"
         assert prov[0]["target_argument"] == "arg_3"
 
 
@@ -337,7 +343,7 @@ class TestTheNoteRendersTheStatement:
         # Decided: the grounded extension set the rival aside — and the
         # set-aside detection STAYS in the report (statement, not filter).
         assert "écarte appeal_to_authority" in note
-        assert "au bénéfice de ad_hominem" in note
+        assert "et maintient ad_hominem" in note
         assert "RESTE dans le rapport" in note
 
     def test_an_undecided_contest_is_named_as_undecided(self):

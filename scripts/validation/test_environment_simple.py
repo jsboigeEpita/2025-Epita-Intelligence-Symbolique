@@ -12,7 +12,10 @@ import asyncio
 from pathlib import Path
 from dotenv import load_dotenv
 from semantic_kernel import Kernel
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+
+# #4245 — the accounted service records one usage entry per MODEL REQUEST.
+# A plain SK service built outside the package reached no counter at all.
+from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 
 
 async def test_environment():
@@ -48,7 +51,7 @@ async def test_environment():
     # Test kernel
     try:
         kernel = Kernel()
-        chat_service = OpenAIChatCompletion(
+        chat_service = AccountedOpenAIChatCompletion(
             service_id="test",
             api_key=api_key,
             ai_model_id=model_id,

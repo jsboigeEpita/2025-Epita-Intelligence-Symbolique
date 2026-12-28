@@ -33,7 +33,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from argumentation_analysis.core.jvm_setup import initialize_jvm
+from argumentation_analysis.core.jvm_setup import initialize_jvm, is_jvm_started
 
 #: Hermetic stub for the no-program witnesses (#3546 rework): since the
 #: units come from the shared extractor, a context without a ``program``
@@ -58,8 +58,13 @@ def _empty_translator_outcome():
 def tweety_bridge():
     """Start the JVM (idempotent) once and build a ``TweetyBridge`` whose
     initializer has all Tweety components loaded (DLHandler/AFHandler require
-    ``is_jvm_ready()`` = JVM started AND classes loaded)."""
+    ``is_jvm_ready()`` = JVM started AND classes loaded).
+
+    #4249: a started JVM is the premise. Under ``--disable-jvm-session`` jpype
+    is a stand-in that reports no JVM, so the bridge is not built at all."""
     initialize_jvm()
+    if not is_jvm_started():
+        pytest.skip("the JVM is not started — the Tweety DL/Delp/CF2 bridge needs one")
     from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
 
     return TweetyBridge()

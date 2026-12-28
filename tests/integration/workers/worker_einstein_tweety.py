@@ -28,6 +28,11 @@ from unittest.mock import patch, AsyncMock, MagicMock
 from semantic_kernel import Kernel
 from tests.mocks.llm_service_mocks import MockChatCompletion
 
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
+
 # Configuration paths
 PROJECT_ROOT = Path(__file__).parent.parent.parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -71,6 +76,11 @@ def logique_complexe_orchestrator():
 @pytest.fixture
 def watson_logic_agent():
     """Fixture pour l'agent Watson avec logique TweetyProject."""
+    if _jpype_is_mocked:
+        # #4249: the assistant builds a TweetyBridge, which needs a real JVM.
+        pytest.skip(
+            "--disable-jvm-session: jpype is a mock, this test needs a real JVM"
+        )
     try:
         from argumentation_analysis.agents.core.logic.watson_logic_assistant import (
             WatsonLogicAssistant,

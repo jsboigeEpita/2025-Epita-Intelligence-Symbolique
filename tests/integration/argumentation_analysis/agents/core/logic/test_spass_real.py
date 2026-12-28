@@ -53,6 +53,13 @@ from argumentation_analysis.core.jvm_setup import EXTERNAL_TOOL_PATHS, initializ
 
 # The production path under test.
 from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
+import sys
+from unittest.mock import MagicMock
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # Valid Tweety MlParser syntax (firsthand-verified): predicates are declared with
 # ``type(Pred)`` (0-ary propositions here); modal operators are ``[]``/``<>``.
@@ -114,6 +121,10 @@ def modal_bridge():
     return TweetyBridge()
 
 
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestModalConsistencyDecidesViaDefault:
     """Real, non-mocked modal consistency via the DEFAULT reasoner
     (``SimpleMlReasoner``, pure-Java, query-based). No external binary → this
@@ -268,6 +279,10 @@ UNDERSCORED_CONSISTENT_KB = (
 UNDERSCORED_INCONSISTENT_KB = "type(heavy_rain)\n\nheavy_rain\n!heavy_rain\n"
 
 
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestUnderscoredKbDecidesViaDefault:
     """The #1326 fix, decided by the DEFAULT pure-Java reasoner (runs on CI
     everywhere — the anti-theater guard). Before #1326 these KBs returned

@@ -32,15 +32,21 @@ Privacy HARD: synthetic atoms only (``type(rain)``, ``type(wet)``), 0 corpus.
 import pytest
 
 from argumentation_analysis.core.config import ModalSolverChoice, settings
-from argumentation_analysis.core.jvm_setup import initialize_jvm
+from argumentation_analysis.core.jvm_setup import initialize_jvm, is_jvm_started
 from argumentation_analysis.orchestration.invoke_callables import _invoke_modal_logic
 
 
 @pytest.fixture(scope="module")
 def jvm():
-    """Start the JVM once (idempotent). The ``jvm_session`` autouse fixture in
-    conftest skips this module when the JVM cannot start."""
+    """Start the JVM once (idempotent) and require that it started.
+
+    The ``jvm_session`` autouse fixture in conftest skips a module whose JVM
+    failed to start, but under ``--disable-jvm-session`` it yields without
+    starting anything (jpype is then a stand-in, #4249): this fixture is the
+    one that skips."""
     initialize_jvm()
+    if not is_jvm_started():
+        pytest.skip("the JVM is not started — the modal pipeline needs a real one")
     return True
 
 

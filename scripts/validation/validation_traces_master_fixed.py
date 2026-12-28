@@ -39,7 +39,10 @@ from typing import Dict, List, Any, Optional
 
 from dotenv import load_dotenv
 from semantic_kernel import Kernel
-from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+
+# #4245 — the accounted service records one usage entry per MODEL REQUEST.
+# A plain SK service built outside the package reached no counter at all.
+from argumentation_analysis.services.llm_cache import AccountedOpenAIChatCompletion
 
 # Imports spécifiques au projet
 from argumentation_analysis.config.settings import DEFAULT_CHAT_MODEL_ID
@@ -129,7 +132,7 @@ class MasterTraceValidator:
             raise ValueError("OPENAI_API_KEY non définie dans l'environnement")
 
         kernel = Kernel()
-        chat_service = OpenAIChatCompletion(
+        chat_service = AccountedOpenAIChatCompletion(
             service_id="openai_chat", api_key=api_key, ai_model_id=model_name
         )
         kernel.add_service(chat_service)
