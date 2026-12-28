@@ -901,12 +901,8 @@ class Act3Evidence:
     # after Acte I). Empty when Acte I posed none — honest absence; the
     # prompt then forbids a retroactive question instead of fabricating one.
     interpretive_question: str = ""
-    # #3432 (ask 3) — the points the framing ANNOUNCED as needing to be
-    # settled, READ back from the state (written by both orchestration lanes
-    # after Acte I). Empty when the framing announced none — honest absence,
-    # and the prompt then forbids inventing a retroactive one. A non-empty
-    # list binds the conclusion: each announced point is either settled with
-    # its verdict, or explicitly reported as not reached.
+    # Historical #3432 state remains readable; since #4252 these points do
+    # not enter the writer's prompt or bind the conclusion.
     announced_checks: List[str] = field(default_factory=list)
     # #3432 (ask 2) — what the thesis LEAVES OUT, as the personas read it
     # (#3377): one named field per persona, labelled model knowledge by the
