@@ -95,6 +95,7 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
     from scripts.panel.replay_quote_tail_3741 import walk
 
     requests = []
+    sdk_requests = []
     prompts, error = await walk(
         FallacyWorkflowPlugin,
         "A synthetic argument.",
@@ -102,6 +103,7 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
         {},
         None,
         captured_requests=requests,
+        captured_sdk_requests=sdk_requests,
     )
     assert not error
     assert prompts and len(requests) == len(prompts)
@@ -112,6 +114,10 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
     assert all(r["kernel_functions"] for r in descent)
     assert all(r["configured_settings"]["tools"] for r in descent)
     assert requests[0]["configured_settings"]["tools"] is None
+    assert len(sdk_requests) == len(requests)
+    assert sdk_requests[0]["model"] == "synthetic"
+    assert sdk_requests[0]["messages"]
+    assert all(r.get("tools") for r in sdk_requests[1:])
 
 
 async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():
@@ -329,6 +335,7 @@ async def test_scripted_plan_handles_differences_and_failed_walk(monkeypatch):
     async def walk(cls, *args, **kwargs):
         if cls:
             kwargs["captured_requests"].append({"message": cls})
+            kwargs["captured_sdk_requests"].append({"model": cls})
             return [cls], ""
         return None, "failure"
 

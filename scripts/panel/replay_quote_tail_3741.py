@@ -425,6 +425,7 @@ async def walk(
     use_one_shot: bool = False,
     wide_net_answer: Optional[str] = None,
     captured_requests: Optional[List[Dict[str, Any]]] = None,
+    captured_sdk_requests: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[Optional[List[str]], str]:
     """The real entry once, on one path: the prompts it sent, or an error's type."""
     from semantic_kernel import Kernel
@@ -443,6 +444,82 @@ async def walk(
         def __init__(self) -> None:
             self.prompts: List[str] = []
             self._descent = _script()
+            self._sdk_service: Any = None
+            self._sdk_client: Any = None
+            if captured_sdk_requests is not None:
+                import httpx2
+                from openai import AsyncOpenAI
+                from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
+
+                def refuse_network(request: Any) -> Any:
+                    raise RuntimeError("network forbidden in scripted capture")
+
+                http = httpx2.AsyncClient(
+                    transport=httpx2.MockTransport(refuse_network)
+                )
+                self._sdk_client = AsyncOpenAI(
+                    api_key="synthetic", max_retries=0, http_client=http
+                )
+                self._sdk_client.chat.completions.create = self._sdk_create
+                self._sdk_service = OpenAIChatCompletion(
+                    ai_model_id="synthetic", async_client=self._sdk_client
+                )
+
+        async def _sdk_create(self, **kwargs: Any) -> Any:
+            from openai.types.chat import ChatCompletion
+
+            assert captured_sdk_requests is not None
+            captured_sdk_requests.append(_request_value(kwargs))
+            if kwargs.get("tools"):
+                call = (
+                    self._descent.pop(0)
+                    if self._descent
+                    else _call("conclude_no_fallacy", reason="script exhausted")
+                )
+                message: Dict[str, Any] = {
+                    "role": "assistant",
+                    "content": None,
+                    "tool_calls": [
+                        {
+                            "id": "synthetic-call",
+                            "type": "function",
+                            "function": {
+                                "name": call.name,
+                                "arguments": call.arguments,
+                            },
+                        }
+                    ],
+                }
+                reason = "tool_calls"
+            else:
+                messages = kwargs.get("messages", [])
+                prompt = "\n".join(
+                    str(m.get("content", ""))
+                    for m in messages
+                    if m.get("role") == "user"
+                )
+                content = (
+                    (_root_answer() if wide_net_answer is None else wide_net_answer)
+                    if prompt.startswith("Analyze this text exhaustively")
+                    else _one_shot_answer()
+                )
+                message = {"role": "assistant", "content": content}
+                reason = "stop"
+            return ChatCompletion.model_validate(
+                {
+                    "id": "synthetic",
+                    "object": "chat.completion",
+                    "created": 0,
+                    "model": "synthetic",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": reason,
+                            "message": message,
+                        }
+                    ],
+                }
+            )
 
         def _users(self, chat_history: Any) -> List[str]:
             messages = getattr(chat_history, "messages", None) or []
@@ -468,6 +545,13 @@ async def walk(
                     )
                 )
             self.prompts.append("\n".join(self._users(chat_history)))
+            if self._sdk_service is not None:
+                response = await self._sdk_service.get_chat_message_contents(
+                    chat_history=chat_history, settings=settings, kernel=kernel, **kw
+                )
+                if not isinstance(response, list):
+                    raise ValueError("SDK response is not a list")
+                return response
             reply = (
                 self._descent.pop(0)
                 if self._descent
@@ -492,6 +576,15 @@ async def walk(
                 )
             prompt = "\n".join(self._users(chat_history))
             self.prompts.append(prompt)
+            if self._sdk_service is not None:
+                return str(
+                    await self._sdk_service.get_chat_message_content(
+                        chat_history=chat_history,
+                        settings=settings,
+                        kernel=kernel,
+                        **kw,
+                    )
+                )
             if prompt.startswith("Analyze this text exhaustively"):
                 return _root_answer() if wide_net_answer is None else wide_net_answer
             return _one_shot_answer()
@@ -507,7 +600,7 @@ async def walk(
         llm_service=service,
         taxonomy_data=_taxonomy(),
     )
-    if captured_requests is None:
+    if captured_requests is None and captured_sdk_requests is None:
         plugin._create_one_shot_kernel = lambda: (MagicMock(), MagicMock())
         plugin._create_slave_kernel = lambda: (_slave_kernel(), MagicMock())
     try:
@@ -515,7 +608,7 @@ async def walk(
         # real kernel/settings factories, but prevent registration of that double.
         scope = (
             patch.object(Kernel, "add_service", return_value=None)
-            if captured_requests is not None
+            if captured_requests is not None or captured_sdk_requests is not None
             else contextlib.nullcontext()
         )
         with scope:
@@ -529,6 +622,9 @@ async def walk(
             )
     except Exception as error:  # noqa: BLE001 — counted by type, never printed
         return None, type(error).__name__
+    finally:
+        if service._sdk_client is not None:
+            await service._sdk_client.close()
     return service.prompts, ""
 
 

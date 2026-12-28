@@ -225,9 +225,10 @@ async def scripted_arm(
 ) -> List[Dict[str, Any]]:
     """Fingerprint one arm's real walk with scripted replies, without model calls.
 
-    Captures the service boundary including roles, settings, choice behavior and
-    registered function metadata, not the SDK HTTP payload or filtered tools.
-    A caller must isolate revision imports before invoking this for each arm.
+    Captures the service boundary and the OpenAI SDK create arguments produced
+    by a synthetic connector and scripted replies. The model and transport are
+    synthetic; live requests and other providers are not observed. A caller must
+    isolate revision imports before invoking this for each arm.
     """
     records: List[Dict[str, Any]] = []
     for unit in population:
@@ -242,6 +243,7 @@ async def scripted_arm(
             requests: List[Dict[str, Any]] = []
             for path, options in replay.paths_for(text).items():
                 captured: List[Dict[str, Any]] = []
+                sdk_requests: List[Dict[str, Any]] = []
                 with replay._quiet_plugin():
                     prompts, error = await replay.walk(
                         cls,
@@ -250,11 +252,23 @@ async def scripted_arm(
                         inputs["frame"],
                         inputs["author"],
                         captured_requests=captured,
+                        captured_sdk_requests=sdk_requests,
                         **options,
                     )
-                if error or not prompts or len(captured) != len(prompts):
+                if (
+                    error
+                    or not prompts
+                    or len(captured) != len(prompts)
+                    or not sdk_requests
+                ):
                     raise SelectionError("scripted walk failed or capture incomplete")
-                requests.append({"path": path, "service_requests": captured})
+                requests.append(
+                    {
+                        "path": path,
+                        "service_requests": captured,
+                        "sdk_requests": sdk_requests,
+                    }
+                )
             records.append(fingerprint_unit(key, inputs, requests))
         except (KeyError, TypeError) as exc:
             raise SelectionError("malformed scripted population") from exc
