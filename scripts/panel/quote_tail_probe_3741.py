@@ -238,12 +238,17 @@ class GuardedCompletions:
         self._spend = spend
         self.request_hashes: List[str] = []
         self.refused = False
+        self.failed = False
 
     async def create(self, **kwargs: Any) -> Any:
         try:
             return await self._create_checked(**kwargs)
         except SelectionError:
             self.refused = True
+            raise
+        except BaseException:
+            # Cancellation and transport failures may be swallowed by the walker.
+            self.failed = True
             raise
 
     async def _create_checked(self, **kwargs: Any) -> Any:
@@ -515,8 +520,17 @@ async def paid_arm(
                     endpoint.create = original
                 if guard.refused:
                     raise SelectionError("SDK guard refused a walk request")
+                if guard.failed:
+                    raise SelectionError("SDK request failed during the walk")
+                if not guard.request_hashes:
+                    raise SelectionError("walk produced no SDK request")
                 if not isinstance(result, dict):
                     raise SelectionError("walker returned an invalid result")
+                if any(
+                    result.get(key)
+                    for key in ("error", "timed_out", "timed_out_fallback")
+                ):
+                    raise SelectionError("walker reported an incomplete result")
                 findings = result.get("fallacies")
                 if not isinstance(findings, list):
                     raise SelectionError("walker returned no finding list")

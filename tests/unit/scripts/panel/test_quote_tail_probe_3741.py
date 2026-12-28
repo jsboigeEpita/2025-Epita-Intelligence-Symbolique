@@ -260,6 +260,48 @@ async def test_paid_arm_returns_measures_and_detects_swallowed_guard_refusal():
         )
     assert endpoint.create is create
 
+    async def failing_create(**kwargs):
+        raise RuntimeError("synthetic transport failure")
+
+    endpoint.create = failing_create
+
+    async def swallowing_transport_failure(text, unit_id, svc, taxonomy, **kwargs):
+        try:
+            await svc.client.chat.completions.create(model="synthetic", max_tokens=10)
+        except RuntimeError:
+            pass
+        return {"fallacies": []}
+
+    with pytest.raises(SelectionError, match="SDK request failed"):
+        await paid_arm(
+            swallowing_transport_failure,
+            service,
+            "synthetic",
+            population,
+            1,
+            CallBudget(1),
+            1,
+            spend,
+        )
+    assert endpoint.create is failing_create
+    endpoint.create = create
+
+    async def incomplete_walker(text, unit_id, svc, taxonomy, **kwargs):
+        await svc.client.chat.completions.create(model="synthetic", max_tokens=10)
+        return {"fallacies": [], "timed_out_fallback": True}
+
+    with pytest.raises(SelectionError, match="incomplete"):
+        await paid_arm(
+            incomplete_walker,
+            service,
+            "synthetic",
+            population,
+            1,
+            CallBudget(1),
+            1,
+            spend,
+        )
+
 
 async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():
     attempts = []
