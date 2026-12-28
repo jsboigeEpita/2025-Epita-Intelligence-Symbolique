@@ -243,6 +243,7 @@ _OPAQUE_FORMALISM_SPECIFIC = {
     "contraries": "mapping",
     "derived_contraries": "mapping",
     "epistemic_beliefs": "mapping",
+    "agent_extensions": "mapping",
     "set_attacks": ("dict_list", ("attackers", "target")),
     "attack_weights": ("dict_list", ("source", "target")),
     "delp_arguments": "atom_list",
