@@ -171,6 +171,18 @@ WRITTEN_BACK: Tuple[str, ...] = (
     "opening_checks",
 )
 
+#: #341 — the transverse synthesis, the phase the run that produced the
+#: record wrote ``narrative_synthesis`` from. It is NOT an act: the replay
+#: leaves it out by default, and the option below brings it back — by the
+#: same call the run made, so the judged text takes the new one.
+SYNTHESIS_PHASE = "deep_synthesis"
+SYNTHESIS_KEY = "narrative_synthesis"
+
+#: The synthesis's own bound: the DeepSynthesisAgent's four prompt sites
+#: (``deep_synthesis_agent.py``), each one at most one call. The bound is
+#: announced before the first call, like the acts'.
+SYNTHESIS_CALLS_PER_DOCUMENT = 4
+
 #: Keys the replay's own machinery moves — the run's bookkeeping, not the
 #: document's analysis. The record's value is restored and the key is named.
 BOOKKEEPING: Tuple[str, ...] = (
@@ -726,7 +738,7 @@ def hydrate(record: Mapping[str, Any], state_class: Any) -> Any:
     return obj
 
 
-def clear_acts(state: Any) -> None:
+def clear_acts(state: Any, synthesis: bool = False) -> None:
     """Empty the acts and what Act I carries, so a gap stays a gap.
 
     The writers run only on a COMPLETED phase and never write an empty text,
@@ -734,6 +746,9 @@ def clear_acts(state: Any) -> None:
     not produce one. ``restitution_acts_degraded`` is cleared too: the
     recorded motifs describe the recorded acts, and a live act that came out
     whole must not inherit a cut it no longer has.
+
+    ``synthesis`` (#341) empties the transverse synthesis as well: the option
+    rewrites it, and a synthesis left in place would be the recorded one.
     """
     state.act1_framing = ""
     state.act2_narrative = ""
@@ -747,6 +762,8 @@ def clear_acts(state: Any) -> None:
     state.opening_checks = {}
     if isinstance(getattr(state, "restitution_acts_degraded", None), dict):
         state.restitution_acts_degraded = {}
+    if synthesis:
+        state.narrative_synthesis = ""
 
 
 def snapshot(state: Any) -> Dict[str, Any]:
@@ -765,13 +782,14 @@ def mutations(
 
 def classify(
     census: Mapping[str, Sequence[str]],
+    written_back: Sequence[str] = WRITTEN_BACK,
 ) -> Tuple[List[str], List[str], List[str]]:
     """``(live keys, reverted bookkeeping, unexpected)`` — the census sorted."""
     moved = list(census.get("changed", [])) + list(census.get("gone", []))
-    written = [key for key in moved if key in WRITTEN_BACK]
+    written = [key for key in moved if key in written_back]
     reverted = [key for key in moved if key in BOOKKEEPING]
     unexpected = [
-        key for key in moved if key not in WRITTEN_BACK and key not in BOOKKEEPING
+        key for key in moved if key not in written_back and key not in BOOKKEEPING
     ]
     return written, reverted, unexpected
 
@@ -812,6 +830,16 @@ def recorded_payload(state: Mapping[str, Any], act: str) -> Dict[str, Any]:
         # #4090 — same reason: the record covers the three acts, the last one
         # carries it.
         payload["opening_checks"] = state["opening_checks"]
+    if act == SYNTHESIS_PHASE:
+        # #341 — the synthesis's writer reads ``grounded_synthesis``; the
+        # record's own synthesis is what the control must give back.
+        text = state.get(SYNTHESIS_KEY)
+        return {
+            "grounded_synthesis": text if isinstance(text, str) else "",
+            "status": "completed",
+            "degraded": False,
+            "degraded_reasons": {},
+        }
     return payload
 
 
@@ -899,10 +927,15 @@ def the_registry(runtime: Runtime) -> Any:
     return setup_registry()
 
 
-def oracle_registry(registry: Any, state: Mapping[str, Any]) -> OracleRegistry:
-    return OracleRegistry(
-        registry, {act: recorded_payload(state, act) for act in c.ACTS}
-    )
+def oracle_registry(
+    registry: Any, state: Mapping[str, Any], synthesis: bool = False
+) -> OracleRegistry:
+    payloads = {act: recorded_payload(state, act) for act in c.ACTS}
+    if synthesis:
+        # #341 — the identity control must give the record back, synthesis
+        # included: the stand-in answers with the record's own synthesis.
+        payloads[SYNTHESIS_PHASE] = recorded_payload(state, SYNTHESIS_PHASE)
+    return OracleRegistry(registry, payloads)
 
 
 # ---------------------------------------------------------------------------
@@ -910,24 +943,31 @@ def oracle_registry(registry: Any, state: Mapping[str, Any]) -> OracleRegistry:
 # ---------------------------------------------------------------------------
 
 
-def subset(full: Any, acts: Sequence[str] = c.ACTS) -> Tuple[Any, List[str]]:
+def subset(
+    full: Any, acts: Sequence[str] = c.ACTS, extra: Sequence[str] = ()
+) -> Tuple[Any, List[str]]:
     """``(the acts-only workflow, the phases left out)`` — asserted, not hoped.
 
     ``apply_skipped_phases`` is the pipeline's own switch, so the subset a
     replay runs is built by the code the production run uses. An empty skip
     list is refused: ``run_unified_analysis`` then falls back to
     ``ARGUMENTATION_SKIP_PHASES``, and the environment would choose the arm.
+
+    ``extra`` (#341) keeps a phase that is not an act — the transverse
+    synthesis — in the subset: the option rewrites it, by the same call the
+    run made.
     """
     from argumentation_analysis.orchestration.workflows import apply_skipped_phases
 
     names = [phase.name for phase in full.phases]
-    missing = [name for name in acts if name not in names]
+    kept_expected = list(acts) + [name for name in extra if name not in acts]
+    missing = [name for name in kept_expected if name not in names]
     if missing:
         raise Refused(
             f"the workflow {full.name!r} declares no phase {missing}: it is not "
             "the workflow the recorded run used"
         )
-    skips = [name for name in names if name not in acts]
+    skips = [name for name in names if name not in kept_expected]
     if not skips:
         raise Refused(
             "the workflow is the acts alone: the skip list would be empty and "
@@ -935,7 +975,7 @@ def subset(full: Any, acts: Sequence[str] = c.ACTS) -> Tuple[Any, List[str]]:
         )
     kept = apply_skipped_phases(full, skips)
     kept_names = [phase.name for phase in kept.phases]
-    if sorted(kept_names) != sorted(acts):
+    if sorted(kept_names) != sorted(kept_expected):
         raise Refused(f"the acts-only subset is not the acts: {sorted(kept_names)}")
     return kept, skips
 
@@ -1082,8 +1122,14 @@ async def run_acts(
     usage_reset: Optional[Callable[[], Any]] = None,
     usage_read: Optional[Callable[[], Dict[str, Any]]] = None,
     arms: Optional[Mapping[str, str]] = None,
+    synthesis: bool = False,
 ) -> Replayed:
-    """Hydrate, clear, run the acts, and report what the run did to the state."""
+    """Hydrate, clear, run the acts, and report what the run did to the state.
+
+    ``synthesis`` (#341) brings the transverse synthesis back: the phase runs
+    again, by the same call the recorded run made, and the judged text takes
+    the new one.
+    """
     # Deep, and the snapshot too: the census is only a census if the two sides
     # cannot share a container with the live object (see :func:`hydrate`).
     inner = copy.deepcopy(dict(_inner(state_file)))
@@ -1101,8 +1147,8 @@ async def run_acts(
         )
     obj = hydrate(state_file, runtime.state_class)
     before = copy.deepcopy(snapshot(obj))
-    clear_acts(obj)
-    _, skips = subset(runtime.workflow)
+    clear_acts(obj, synthesis=synthesis)
+    _, skips = subset(runtime.workflow, extra=(SYNTHESIS_PHASE,) if synthesis else ())
     rests_on = bool(inner.get("rests_on_armed", False))
     raw = inner.get("raw_text")
     text = raw if isinstance(raw, str) else ""
@@ -1141,7 +1187,9 @@ async def run_acts(
     if isinstance(result, Mapping):
         found = result.get("phases")
         if isinstance(found, Mapping):
-            for act in c.ACTS:
+            # #341 — the synthesis's own status is read when the option runs
+            # it: a phase that did not come back is named like an act's.
+            for act in list(c.ACTS) + ([SYNTHESIS_PHASE] if synthesis else []):
                 phase = found.get(act)
                 status = getattr(getattr(phase, "status", None), "value", None)
                 if status is None:
@@ -1294,6 +1342,7 @@ def assemble(
     pins: Optional[Mapping[str, Any]] = None,
     variants: Optional[Mapping[str, Optional[str]]] = None,
     arms: Optional[Mapping[str, str]] = None,
+    synthesis: bool = False,
 ) -> Assembled:
     """Write back the acts, restore the record's bookkeeping, build the pair.
 
@@ -1302,8 +1351,14 @@ def assemble(
     instrument itself does. ``pins`` (#3851) is the seat's ``act_pins`` block,
     written into the ``act_replay`` block of a live document: the value the
     acts were sampled under, beside the usage they cost.
+
+    ``synthesis`` (#341) writes the transverse synthesis back too: it is the
+    key the option rewrites, and the judged text reads it from the state.
     """
-    written, reverted, unexpected = classify(mutations(replayed.before, replayed.after))
+    written_back = WRITTEN_BACK + ((SYNTHESIS_KEY,) if synthesis else ())
+    written, reverted, unexpected = classify(
+        mutations(replayed.before, replayed.after), written_back
+    )
     row: Dict[str, Any] = {
         "doc": replayed.doc,
         "mode": LIVE if live else "control",
@@ -1323,7 +1378,7 @@ def assemble(
             + ", ".join(unexpected)
         )
     out = dict(replayed.inner)
-    for key in WRITTEN_BACK:
+    for key in written_back:
         # A key the record predates and the run left empty stays absent: the
         # tag must not differ from its record by a default.
         if key in replayed.inner or replayed.after.get(key):
@@ -1337,10 +1392,16 @@ def assemble(
     out["llm_usage"] = merged_usage(replayed.inner.get("llm_usage"), replayed.usage)
     codes: Dict[str, Dict[str, str]] = {}
     degraded: List[str] = []
+    # #341 — the synthesis is not an act, but the option that brings it back
+    # is what made it call: it is named, not counted as a stray.
+    allowed = tuple(c.ACTS) + ((SYNTHESIS_PHASE,) if synthesis else ())
     stray = sorted(
         key
         for key, value in replayed.usage.items()
-        if key not in c.ACTS and _is_phase_bucket(value)
+        if key not in allowed and _is_phase_bucket(value)
+        # A bucket without a call is not a phase that called the model: the
+        # guard names what was paid for.
+        and (_opt_int(value.get("calls")) or 0) > 0
     )
     if live and stray:
         failure = failure or (
@@ -1389,6 +1450,27 @@ def assemble(
             ),
             "changed": changed,
             "codes": sorted(codes.get(act, {})),
+        }
+    if synthesis:
+        # #341 — what the synthesis cost and what it changed, named like the
+        # acts': the judged text takes this one.
+        phase = replayed.phases.get(SYNTHESIS_PHASE, {})
+        # The synthesis is not an act: its bucket is not among the acts', so it
+        # is read from the usage map itself.
+        raw_bucket = replayed.usage.get(SYNTHESIS_PHASE)
+        synthesis_bucket: Mapping[str, Any] = (
+            raw_bucket if isinstance(raw_bucket, Mapping) else {}
+        )
+        after_text = out.get(SYNTHESIS_KEY)
+        before_text = replayed.before.get(SYNTHESIS_KEY)
+        row["synthesis"] = {
+            "status": phase.get("status"),
+            "calls": _opt_int(synthesis_bucket.get("calls")) or 0,
+            "chars": len(after_text) if isinstance(after_text, str) else None,
+            "recorded_chars": (
+                len(before_text) if isinstance(before_text, str) else None
+            ),
+            "changed": before_text != after_text,
         }
     if codes:
         rstd = out.get("restitution_acts_degraded")
@@ -1547,6 +1629,7 @@ def identity_control(
     runtime: Runtime,
     state_bytes: bytes,
     signature_bytes: bytes,
+    synthesis: bool = False,
 ) -> Dict[str, Any]:
     """Run the acts on the record's own payloads; the bytes must come back.
 
@@ -1554,10 +1637,13 @@ def identity_control(
     reader is the record's own act buckets. It measures the instrument — the
     executor's order, the real writers, the write-back, the signature builder
     — not the model.
+
+    ``synthesis`` (#341) puts the synthesis in the control too: the record's
+    own synthesis answers the phase, and the bytes must come back with it.
     """
     inner = _inner(state_file)
     try:
-        oracle = oracle_registry(the_registry(runtime), inner)
+        oracle = oracle_registry(the_registry(runtime), inner, synthesis=synthesis)
     except Refused as exc:
         return {
             "doc": doc,
@@ -1576,6 +1662,7 @@ def identity_control(
             registry=oracle,
             usage_reset=lambda: None,
             usage_read=lambda: buckets,
+            synthesis=synthesis,
         )
     )
     assembled = assemble(
@@ -1586,6 +1673,7 @@ def identity_control(
         facts=Facts.of(signature),
         source_cycle="",
         source_head=None,
+        synthesis=synthesis,
     )
     state_text = dumps(assembled.state)
     signature_text = dumps(assembled.signature)
@@ -1638,6 +1726,10 @@ def identity_control(
         "reverted": assembled.row["reverted"],
         "unexpected": assembled.row["unexpected"],
     }
+    if synthesis and "synthesis" in assembled.row:
+        # #341 — the control's own synthesis row: the record's synthesis came
+        # back unchanged, which is what the control is for.
+        row["synthesis"] = dict(assembled.row["synthesis"])
     if assembled.failure:
         row["failure"] = assembled.failure
     return row
@@ -1694,6 +1786,7 @@ def run(
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
     arms: Optional[Mapping[str, str]] = None,
+    synthesis: bool = False,
 ) -> Dict[str, Any]:
     """The whole live replay: preflight, gate, control, the paid acts, the tag.
 
@@ -1707,6 +1800,11 @@ def run(
     in ``report["probe"]`` and in the tag, and the tag carries one document, so
     a judges stage given the whole panel refuses it (``unharvested`` names the
     documents it is missing) instead of grading a probe as a panel.
+
+    ``synthesis`` (#341) rewrites the transverse synthesis too, by the same
+    call as the run: the phase is kept in the subset, the judged text takes
+    the new synthesis, and the phase's own calls join the announced bound.
+    Off by default: the acts alone are what the run replays.
     """
     cycle_dir, destination = Path(cycle_dir), Path(destination)
     report: Dict[str, Any] = {
@@ -1805,6 +1903,9 @@ def run(
         report["pin_variant"] = dict(variants)
     if arms:
         report["act_arms"] = dict(arms)
+    # #341 — the option is named in the report: a tag that rewrote the
+    # synthesis and a tag that did not are not the same measurement.
+    report["synthesis"] = bool(synthesis)
     # #3851 — what these acts are about to be sampled under, by value. The
     # gate's rows say only that a pin is set; the value lived nowhere a
     # later cycle could read it, so a cycle launched without the thinking
@@ -1894,6 +1995,7 @@ def run(
                 rt,
                 state_path.read_bytes(),
                 signature_path.read_bytes(),
+                synthesis=synthesis,
             )
         )
     control_ok = all(row["ok"] for row in control_rows)
@@ -1934,6 +2036,10 @@ def run(
     degraded_docs: List[str] = list(copied_degraded)
     calls_by_doc: Dict[str, int] = {}
     calls_per_document = ACT_CALLS_PER_DOCUMENT + check_call_bound(arms)
+    if synthesis:
+        # #341 — the synthesis's own calls are announced with the acts': a
+        # bound that hides them is not a bound.
+        calls_per_document += SYNTHESIS_CALLS_PER_DOCUMENT
     call_bound = len(live_docs) * calls_per_document
     # #3658 item 46g-3 (R1220 d) — a "call" is what the acts ask for; each one
     # is replayed by the transport on its own policy, so the spend is announced
@@ -1961,6 +2067,7 @@ def run(
                 signatures[doc],
                 rt,
                 arms=arms,
+                synthesis=synthesis,
             )
         )
         facts = Facts(
@@ -1987,6 +2094,7 @@ def run(
             pins=seat_pins,
             variants=variants,
             arms=arms,
+            synthesis=synthesis,
         )
         _write_pair(destination, doc, assembled.state, assembled.signature)
         assembled_rows.append(assembled.row)
@@ -2051,6 +2159,8 @@ def run(
             result["pin_variant"] = dict(variants)
         if arms:
             result["act_arms"] = dict(arms)
+        # #341 — the tag's record says whether the synthesis was rewritten.
+        result["synthesis"] = bool(synthesis)
         return result
 
     # Every pair is on disk, and the record still refuses: a run that dies here
@@ -2352,6 +2462,7 @@ def main(
     probe: bool = False,
     variants: Optional[Mapping[str, Optional[str]]] = None,
     arms: Optional[Mapping[str, str]] = None,
+    synthesis: bool = False,
 ) -> int:
     """Run the replay and print its summary; the report follows the tag.
 
@@ -2359,6 +2470,7 @@ def main(
     launcher passes the cycle's, and no production caller passes anything.
     ``probe`` says the named panel is a declared subset (:func:`run`), which the
     preflight has to know before it can let a partial panel through.
+    ``synthesis`` (#341) rewrites the transverse synthesis too.
     """
     invoked = list(sys.argv[1:] if argv is None else argv)
     report = run(
@@ -2370,6 +2482,7 @@ def main(
         probe=probe,
         variants=variants,
         arms=arms,
+        synthesis=synthesis,
     )
     tag = Path(destination)
     if tag.is_dir():
@@ -2437,6 +2550,16 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
+    parser.add_argument(
+        "--synthesis",
+        action="store_true",
+        help=(
+            "rewrite the transverse synthesis too, by the same call as the "
+            "run: the judged text takes the new synthesis, and the phase's "
+            "calls join the announced bound (off by default: the acts alone "
+            "are what the replay replays)"
+        ),
+    )
     act_arms.add_arm_arguments(parser)
     args = parser.parse_args(sys.argv[1:] if argv is None else list(argv))
     try:
@@ -2476,6 +2599,7 @@ def cli(argv: Optional[Sequence[str]] = None) -> int:
         probe=bool(args.probe),
         variants=variants or None,
         arms=act_arms.declared_arms(args),
+        synthesis=bool(args.synthesis),
     )
 
 

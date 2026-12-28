@@ -699,10 +699,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--pin-variant", action="append", default=[], metavar="NAME=VALUE"
     )
+    parser.add_argument(
+        "--synthesis",
+        action="store_true",
+        help=(
+            "#341: the live replay rewrites the transverse synthesis too, by "
+            "the same call as the run; the judged text takes the new one "
+            "(off by default)"
+        ),
+    )
     act_arms.add_arm_arguments(parser)
     args = parser.parse_args(invoked)
     if args.pin_variant and args.acts != LIVE:
         parser.error("--pin-variant requires --acts live")
+    if args.synthesis and args.acts != LIVE:
+        parser.error("--synthesis requires --acts live")
     arms = act_arms.declared_arms(args)
     if arms and args.acts != LIVE:
         named = ", ".join("--" + name.replace("_", "-") for name in arms)
@@ -779,7 +790,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             variants = parse_pin_variants(args.pin_variant)
         except ValueError as exc:
             parser.error(str(exc))
-        if variants or arms:
+        if variants or arms or args.synthesis:
             return live_main(
                 args.cycle_dir,
                 args.dest,
@@ -788,6 +799,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 probe=bool(args.probe),
                 variants=variants,
                 arms=arms,
+                synthesis=bool(args.synthesis),
             )
         return live_main(
             args.cycle_dir, args.dest, panel, invoked, probe=bool(args.probe)
