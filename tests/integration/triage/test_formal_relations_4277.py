@@ -4,6 +4,7 @@ import jpype
 import pytest
 
 from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
+from argumentation_analysis.agents.core.logic.eaf_handler import EAFHandler
 from argumentation_analysis.agents.core.logic.qbf_handler import QBFHandler
 from argumentation_analysis.agents.core.logic.tweety_initializer import (
     ready_initializer,
@@ -60,6 +61,44 @@ def test_qbf_quantifiers_affect_validity(quantifiers, formula, expected):
     )
     assert "FUNC_ERROR" not in message
     assert value is expected
+
+
+@pytest.mark.parametrize("semantics", EAFHandler.supported_semantics())
+def test_eaf_belief_filters_per_agent(semantics):
+    handler = EAFHandler(ready_initializer())
+    args = ["a", "b"]
+    attacks = [["a", "b"]]
+    result = handler.analyze_epistemic_framework(
+        args, attacks, {"alice": ["a"], "bob": ["b"]}, semantics
+    )
+    assert ["a"] in result["agent_extensions"]["alice"]
+    assert result["agent_extensions"]["bob"] == []
+
+
+def test_eaf_two_agents_keep_distinct_extensions():
+    handler = EAFHandler(ready_initializer())
+    args = ["a", "b"]
+    attacks = [["a", "b"], ["b", "a"]]
+    result = handler.analyze_epistemic_framework(
+        args, attacks, {"alice": ["a"], "bob": ["b"]}, "preferred"
+    )
+    assert result["agent_extensions"]["alice"] == [["a"]]
+    assert result["agent_extensions"]["bob"] == [["b"]]
+    assert result["extensions"] == [["a"], ["b"]]
+
+
+def test_eaf_unlisted_arguments_are_not_rejected():
+    handler = EAFHandler(ready_initializer())
+    result = handler.analyze_epistemic_framework(
+        ["a", "b"], [], {"alice": ["a"]}, "grounded"
+    )
+    assert result["agent_extensions"]["alice"] == [["a", "b"]]
+
+
+def test_eaf_rejects_unknown_belief():
+    handler = EAFHandler(ready_initializer())
+    with pytest.raises(ValueError, match="Unknown believed arguments"):
+        handler.analyze_epistemic_framework(["a"], [], {"alice": ["missing"]})
 
 
 def test_qbf_expansion_bound_reports_failure_not_invalidity():

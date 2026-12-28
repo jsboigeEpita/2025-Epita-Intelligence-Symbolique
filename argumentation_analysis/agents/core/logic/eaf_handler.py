@@ -86,6 +86,9 @@ class EAFHandler:
         self._Disjunction = jpype.JClass(
             "org.tweetyproject.logics.fol.syntax.Disjunction"
         )
+        self._Conjunction = jpype.JClass(
+            "org.tweetyproject.logics.fol.syntax.Conjunction"
+        )
 
         # Load reasoners
         self._reasoners = {}
@@ -119,12 +122,14 @@ class EAFHandler:
         Args:
             arguments: List of argument names.
             attacks: List of [source, target] attack pairs.
-            epistemic_beliefs: Dict mapping agent name to list of believed arguments.
-                             If None, all arguments are believed by all agents.
+            epistemic_beliefs: Dict mapping each agent to arguments required IN
+                by that agent's epistemic constraint. Unlisted arguments are
+                unconstrained. None means no agent-specific constraints.
             semantics: Semantics to compute (grounded, preferred, stable, etc.).
 
         Returns:
-            Dict with extensions and epistemic analysis.
+            Per-agent extensions and their union; with no beliefs, the
+            unconstrained extensions. The union is not a consensus.
         """
         try:
             framework = self._EpistemicAF()
@@ -146,20 +151,52 @@ class EAFHandler:
                 if src in arg_map and tgt in arg_map:
                     framework.add(self._Attack(arg_map[src], arg_map[tgt]))
 
-            # Compute extensions
-            extensions = []
-            if semantics in self._reasoners:
-                reasoner = self._reasoners[semantics]()
-                models = reasoner.getModels(framework)
-                for ext in models:
-                    ext_args = sorted([str(a) for a in ext])
-                    extensions.append(ext_args)
+            if semantics not in self._reasoners:
+                raise ValueError(f"Unsupported EAF semantics: {semantics}")
+            reasoner = self._reasoners[semantics]()
+
+            def models() -> List[List[str]]:
+                return sorted(
+                    sorted(str(a) for a in ext) for ext in reasoner.getModels(framework)
+                )
+
+            agent_extensions: Dict[str, List[List[str]]] = {}
+            if epistemic_beliefs:
+                from java.util import ArrayList
+
+                for agent, believed in epistemic_beliefs.items():
+                    unknown = set(believed) - set(arg_map)
+                    if unknown:
+                        raise ValueError(
+                            f"Unknown believed arguments: {sorted(unknown)}"
+                        )
+                    if believed:
+                        constraints = ArrayList()
+                        for name in believed:
+                            constraints.add(
+                                self._Possibility(
+                                    self._FolAtom(
+                                        self._Predicate("in", 1), self._Constant(name)
+                                    )
+                                )
+                            )
+                        framework.setConstraint(self._Conjunction(constraints))
+                    elif arguments:
+                        framework.setConstraint(_trivial_constraint(self, arguments[0]))
+                    agent_extensions[agent] = models()
+                extensions = sorted(
+                    {tuple(ext) for exts in agent_extensions.values() for ext in exts}
+                )
+                extensions = [list(ext) for ext in extensions]
+            else:
+                extensions = models()
 
             return {
                 "semantics": semantics,
                 "arguments": sorted(arguments),
                 "attacks": attacks,
                 "epistemic_beliefs": epistemic_beliefs or {},
+                "agent_extensions": agent_extensions,
                 "extensions": extensions,
                 "extensions_count": len(extensions),
                 "statistics": {
