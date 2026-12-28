@@ -1,14 +1,7 @@
-# Tracked text files that carry a carriage return in the index, as measured
-# on `main` `0e07e8359` (#3727 item 50c). The census only shrinks: a file
-# normalised to LF must leave this list in the same commit, or the guard
-# reddens on a stale entry. One path per line, sorted, '#' starts a comment.
+# Tracked text files that carry a carriage return in the index (#3727).
+# Two are left, and they are permanent: byte mirrors of an upstream file that
+# carries its own line endings (#1956), under `-text` in .gitattributes. Any
+# other file is committed with LF. One path per line, sorted, '#' starts a
+# comment.
 argumentation_analysis/data/argumentum_fallacies_taxonomy.csv
 argumentation_analysis/data/argumentum_virtues_taxonomy.csv
-docs/coursia_contrib/ai_shield.ipynb
-docs/coursia_contrib/belief_revision.ipynb
-docs/coursia_contrib/communication_channels.ipynb
-docs/coursia_contrib/dev_tools.ipynb
-docs/coursia_contrib/privacy_mining.ipynb
-docs/coursia_contrib/restitution_evidential_roles.ipynb
-docs/coursia_contrib/richness_journey_synthetic_example.ipynb
-examples/notebooks/spectacular_full_tour.ipynb

@@ -26,15 +26,15 @@ files that carry one today.**
   - a file that carries a CR and is not in the census reddens;
   - a census entry whose file no longer carries a CR reddens, until the entry
     is removed;
-  - the census holds at most ``CENSUS_CEILING`` paths, the count measured the
-    day it was written: a new carrier passes only by raising the ceiling, in a
-    reviewed commit.
+  - the census holds at most ``CENSUS_CEILING`` paths, the two permanent
+    carriers: a new carrier passes only by raising the ceiling, in a reviewed
+    commit.
 
 What this does not do
 ---------------------
-Normalising the 306 files, and any ``.gitattributes`` rule, are two decisions
-left open on #3727 (propositions 2 and 3 of #3723). A file of the census is
-reported, never rewritten.
+It reports a file, it never rewrites one. ``* text=auto`` in ``.gitattributes``
+(#3723) normalises at ``git add``; this guard sees what gets past it: a rule
+removed, a path taken out of it, a commit made without the clean filter.
 
 Exit codes: ``0`` clean, ``1`` violations found, ``2`` the guard could not run
 (not a git checkout, git unavailable, unreadable census).
@@ -61,9 +61,9 @@ CENSUS_FILE = Path(__file__).with_name("crlf_committed_census.txt")
 # The index classes of a text file that carries a carriage return somewhere.
 CARRIERS = frozenset({"crlf", "mixed"})
 
-# Measured on ``main`` ``0e07e8359``: 306 (301 ``i/crlf``, 5 ``i/mixed``).
-# The census never grows past this number.
-CENSUS_CEILING = 306
+# 306 on ``main`` ``0e07e8359`` when the census was written, 2 since 28/12: the
+# Argumentum taxonomy mirrors, kept byte for byte as their upstream (#1956).
+CENSUS_CEILING = 2
 
 # ``.gitattributes``: ``*.bat text eol=crlf`` -- a batch file's CRLF is wanted.
 EXCLUDED_SUFFIXES = (".bat",)

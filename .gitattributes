@@ -1,3 +1,12 @@
+# Text files are committed with LF, whatever the seat's core.autocrlf (#3723,
+# #3727). Must stay first: the last matching rule wins.
+* text=auto
+
+# Byte mirrors of an upstream file that carries its own line endings: never
+# converted, in either direction.
+argumentation_analysis/data/argumentum_fallacies_taxonomy.csv -text
+argumentation_analysis/data/argumentum_virtues_taxonomy.csv -text
+
 # Protect vendored solver binaries from line-ending conversion: autocrlf must
 # NEVER touch these, or a fresh Windows clone gets a corrupted binary that can't
 # decide (the silent-break class behind the #1204/#1241 solver regressions).

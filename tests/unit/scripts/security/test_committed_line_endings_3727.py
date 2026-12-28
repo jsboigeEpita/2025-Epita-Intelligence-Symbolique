@@ -218,3 +218,21 @@ def test_no_tracked_text_file_carries_a_cr_outside_the_census() -> None:
         f"the census holds {report.census_size} paths, more than the ceiling "
         f"{guard.CENSUS_CEILING}"
     )
+
+
+def test_the_text_rule_covers_every_file_but_the_permanent_carriers() -> None:
+    # #3723: the rule that normalises at ``git add``. The two mirrors must stay
+    # out of it, or the next commit that touches them changes their bytes.
+    def text_attribute(*paths: str) -> dict[str, str]:
+        out = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "check-attr", "-z", "text", "--", *paths],
+            capture_output=True,
+            check=True,
+        ).stdout.decode("utf-8")
+        fields = out.split("\0")
+        return dict(zip(fields[0::3], fields[2::3]))
+
+    census = guard.load_census()
+    assert text_attribute(*census) == dict.fromkeys(census, "unset")
+    others = ("pytest.ini", "docs/coursia_contrib/dev_tools.ipynb")
+    assert text_attribute(*others) == dict.fromkeys(others, "auto")
