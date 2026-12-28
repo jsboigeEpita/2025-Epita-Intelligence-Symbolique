@@ -19,7 +19,7 @@ L'`__init__.py` documente `embedding_utils` (:14) mais son export est commenté 
 
 ## Amont / aval
 
-- Amont : service d'embeddings (OpenAI ou Sentence Transformers local), chunks de textes.
+- Amont : service d'embeddings **local** (Sentence Transformers), chunks de textes ; la famille OpenAI (`text-embedding-*`) est **refusée** (#4258) — le service qui la sert aujourd'hui est `services/semantic_retrieval.embed_texts`, route déclarée et comptée.
 - Aval : personne en production ; fichiers d'embeddings si `save_embeddings_data` est appelé.
 
 ## Statut d'intégration
@@ -45,5 +45,6 @@ Parent : [`../README.md`](../README.md) — ne mentionne pas `nlp/`. Frères : [
 ## Limites connues
 
 - `__init__.py` : export commenté référençant un symbole inexistant (`generate_embeddings`) — fossile d'API renommée, trompeur à la lecture ;
+- branche OpenAI retirée (#4258) : un nom `text-embedding-*` lève une `NotImplementedError` qui nomme `semantic_retrieval.embed_texts` — refus, jamais repli silencieux sur le modèle local ;
 - chaîne morte résorbée (#2116 A1) : le maillon orphelin `embedding_pipeline` est retiré, le package est dormant-gardé (garde de capacité) ;
 - aucun export effectif : tout import doit cibler `argumentation_analysis.nlp.embedding_utils` explicitement.
