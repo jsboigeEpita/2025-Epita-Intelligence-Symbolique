@@ -116,6 +116,7 @@ from argumentation_analysis.orchestration.selection import (
     formal_pillar_record,
     merged_population_units,
     named_move_residue,
+    per_argument_selection,
     pillar_record_for_selection,
     pillar_seat_selection,
     rests_on_unit_ids,
@@ -2301,6 +2302,43 @@ async def _annotate_document_replies(
     return counts
 
 
+async def _annotate_objection_aims(
+    context: Dict[str, Any], counters: List[Any], unit_texts: Dict[str, str]
+) -> Dict[str, int]:
+    """#4176 — ask whom each counter-argument is aimed at.
+
+    Off unless the run was set to it (``objection_aim_armed``, resolved once at
+    pipeline setup). The answer is stamped on the counter itself.
+    """
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        OBJECTION_AIM_ON,
+        annotate_objection_aims,
+    )
+
+    state = context.get("_state_object")
+    if not counters or getattr(state, "objection_aim_armed", "") != OBJECTION_AIM_ON:
+        return {}
+    call, reason = _build_persona_callable("objection_aim")
+    if call is None:
+        logger.info("ObjectionAim: %s, no answer.", reason)
+        return {}
+    provenance = getattr(state, "argument_provenance", None) or {}
+    source_quotes = {
+        str(unit): str(entry.get("source_quote") or "")
+        for unit, entry in provenance.items()
+        if isinstance(entry, dict)
+    }
+    counts = await annotate_objection_aims(
+        counters,
+        unit_texts,
+        source_quotes,
+        str(getattr(state, "raw_text", "") or ""),
+        call,
+    )
+    logger.info("ObjectionAim: %s", counts)
+    return counts
+
+
 async def _invoke_counter_argument(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -2543,6 +2581,10 @@ async def _invoke_counter_argument(
     if llm_counters:
         llm_counters = _evaluate_counter_arguments(llm_counters, input_text)
 
+    # #4176 — before the reply question: an objection not aimed at the speaker
+    # is not printed, and is not asked whether the document replies to it.
+    aim_counts = await _annotate_objection_aims(context, llm_counters, unit_texts)
+
     # #4176 step 2 — after the scores: the best objections are asked about.
     reply_counts = await _annotate_document_replies(context, llm_counters, unit_texts)
 
@@ -2551,6 +2593,8 @@ async def _invoke_counter_argument(
         "suggested_strategy": strategy,
         "quality_context": context.get("phase_quality_output"),
     }
+    if aim_counts:
+        result["objection_aims"] = aim_counts
     if reply_counts:
         result["document_replies"] = reply_counts
     if llm_counters:
@@ -5500,9 +5544,11 @@ async def _invoke_camembert_fallacy(
             build_async_openai_client,
         )
         from semantic_kernel.kernel import Kernel
-        from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
         from argumentation_analysis.plugins.fallacy_workflow_plugin import (
             FallacyWorkflowPlugin,
+        )
+        from argumentation_analysis.services.llm_cache import (
+            AccountedOpenAIChatCompletion,
         )
 
         async_client = build_async_openai_client(api_key=api_key, base_url=endpoint)
@@ -5510,8 +5556,10 @@ async def _invoke_camembert_fallacy(
 
         # #2849 — a raw SK service would bypass the one accounting point; the
         # wrapper is an inert passthrough in off mode that still counts usage.
+        # #4239 — the service counts one MODEL REQUEST (the kernel call can
+        # hold several, and only the last one reaches the caller).
         llm_service = _wrap_with_llm_cache(
-            OpenAIChatCompletion(
+            AccountedOpenAIChatCompletion(
                 ai_model_id=model_id,
                 async_client=async_client,
             )
@@ -11876,17 +11924,13 @@ def _extract_arguments_for_parallel(
             # in selection.py — the selector's own overlap rule, shared
             # with the winner-reading writer (#3326) so a second coverage
             # write cannot erase it.
-            from argumentation_analysis.agents.core.reading import (
-                examined_unit_budget,
-            )
-
-            _doc_length = state_text_length(state_obj) or len(input_text)
-            _fr_budget = examined_unit_budget(state_obj)
-            _unit_budget = (
-                _fr_budget
-                if _fr_budget is not None
-                else per_argument_unit_budget(_doc_length)
-            )
+            #
+            # #4138 — ``per_argument_selection`` sizes and draws the pick: the
+            # passages of « À lire d'abord » are seated first and widen the
+            # budget by their number. The panel replay calls the same
+            # function. On the passages the lens had never examined, it found
+            # what holds on 14 of 30, against 6 of 30 on others.
+            #
             # #3511 (2n) — the rests-on variant, armed only through the
             # switch resolved ONCE at pipeline setup
             # (``_resolve_rests_on``, unified_pipeline): the resolved arm
@@ -11899,10 +11943,10 @@ def _extract_arguments_for_parallel(
             # rests on join the priority set — the same ids
             # ``scripts/panel/_common.py`` replays, so the paired draw
             # runs both arms through this one seam.
-            selection = select_for_budget(
+            selection = per_argument_selection(
+                state_obj,
                 population,
-                _unit_budget,
-                text_length=state_text_length(state_obj),
+                doc_length=state_text_length(state_obj) or len(input_text),
                 priority_spans=_selection_priority_spans(state_obj),
                 priority_unit_ids=(
                     rests_on_unit_ids(state_obj, population)
@@ -18215,7 +18259,8 @@ async def _invoke_read_first(
     Off unless the run was set to it (``read_first_armed``, resolved once at
     pipeline setup). Two turns of one conversation over the whole document: a
     free analysis with its own output cap, then at most six passages. Printed
-    before Act I by the renderers; no act and no lens reads it.
+    before Act I by the renderers; no act reads it, and the per-argument
+    fallacy lens seats its passages first.
     """
     from argumentation_analysis.agents.core.reading.read_first import (
         FREE_READING_MAX_TOKENS,

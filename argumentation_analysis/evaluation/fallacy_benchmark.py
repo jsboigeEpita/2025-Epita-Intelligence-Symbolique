@@ -648,7 +648,6 @@ class FallacyBenchmarkRunner:
             build_async_openai_client,
         )
         from semantic_kernel.kernel import Kernel
-        from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
         from argumentation_analysis.plugins.fallacy_workflow_plugin import (
             FallacyWorkflowPlugin,
         )
@@ -659,11 +658,19 @@ class FallacyBenchmarkRunner:
 
         async_client = build_async_openai_client(api_key=api_key, base_url=base_url)
         from argumentation_analysis.core.llm_service import _wrap_with_llm_cache
+        from argumentation_analysis.services.llm_cache import (
+            AccountedOpenAIChatCompletion,
+        )
 
         # #2849 — a raw SK service would bypass the one accounting point; the
         # wrapper is an inert passthrough in off mode that still counts usage.
+        # #4239 — the accounted service counts one MODEL REQUEST: SK runs the
+        # auto-invoke loop inside the connector, so one kernel call can hold
+        # several requests and only the last one reaches the caller.
         llm_service = _wrap_with_llm_cache(
-            OpenAIChatCompletion(ai_model_id=model_id, async_client=async_client)
+            AccountedOpenAIChatCompletion(
+                ai_model_id=model_id, async_client=async_client
+            )
         )
         kernel = Kernel()
         kernel.add_service(llm_service)

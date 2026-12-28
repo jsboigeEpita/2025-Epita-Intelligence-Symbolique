@@ -10,7 +10,7 @@ Usage:
 
     workflow = WorkflowBuilder("analysis") \\
         .add_phase("extract", capability="fact_extraction") \\
-        .add_phase("fallacy", capability="fallacy_detection") \\
+        .add_phase("fallacy", capability="hierarchical_fallacy_detection") \\
         .add_phase("synthesis", capability="synthesis") \\
         .build()
 
@@ -257,7 +257,7 @@ class WorkflowBuilder:
     Usage:
         workflow = WorkflowBuilder("my_analysis") \\
             .add_phase("extract", capability="fact_extraction") \\
-            .add_phase("fallacy", capability="fallacy_detection") \\
+            .add_phase("fallacy", capability="hierarchical_fallacy_detection") \\
             .add_phase("counter", capability="counter_argument_generation",
                        depends_on=["fallacy"]) \\
             .add_phase("synthesis", capability="synthesis") \\
@@ -1299,6 +1299,24 @@ class WorkflowExecutor:
                     logger.warning(
                         f"State writer for '{result.capability}' failed: {sw_err}"
                     )
+            elif state is not None and state_writers:
+                # #4237 — the phase completed and NO writer is keyed on its
+                # capability: the result stays in the context and never
+                # reaches the state the acts read. Measured on the bridge's
+                # fallacy phase (d6 of #3378): 795 s of 2 198 s, 85 % of the
+                # prompt tokens, "17 sophismes détectés" in the trace — and an
+                # empty axis in the report, with no line anywhere saying why.
+                # The caller asked for state writes (it passed a writer
+                # table), so the drop is said here: once per phase, named,
+                # and carried in the context the checkpoint callback receives.
+                logger.warning(
+                    f"Phase '{phase_name}' completed with no state writer for "
+                    f"capability '{result.capability}': its result was NOT "
+                    f"written to the state"
+                )
+                ctx.setdefault("phases_without_state_writer", []).append(
+                    {"phase": phase_name, "capability": result.capability}
+                )
 
             logger.info(
                 f"Phase '{phase_name}' completed "

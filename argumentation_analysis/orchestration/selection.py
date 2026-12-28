@@ -81,6 +81,7 @@ __all__ = [
     "FORMAL_PRIORITY_EVERY_TARGET",
     "FORMAL_PRIORITY_PILLARS",
     "named_move_residue",
+    "per_argument_selection",
     "named_moves_with_retained_finding",
     "state_text_length",
 ]
@@ -737,6 +738,55 @@ def select_for_budget(
         priority_spans=priority_spans,
         priority_unit_ids=priority_unit_ids,
     )
+
+
+def select_with_seats(
+    units: Sequence[SelectableUnit],
+    n: int,
+    seat_ids: Collection[str],
+    *,
+    text_length: Optional[int] = None,
+    priority_spans: Optional[Sequence[Tuple[int, int]]] = None,
+    priority_unit_ids: Optional[Collection[str]] = None,
+) -> SelectionResult:
+    """#4138 — :func:`select_for_budget`, with ``seat_ids`` seated first.
+
+    The priority hints only swap units inside a pick and can run out of seats;
+    these units are seated before the pick, which then fills what the budget
+    leaves. With no seat id the selection is ``select_for_budget``'s own.
+    """
+    wanted = set(seat_ids)
+    seated = [u for u in units if u.unit_id in wanted][: max(n, 0)]
+    if not seated:
+        return select_for_budget(
+            units,
+            n,
+            text_length=text_length,
+            priority_spans=priority_spans,
+            priority_unit_ids=priority_unit_ids,
+        )
+    held = {u.unit_id for u in seated}
+    rest = select_for_budget(
+        [u for u in units if u.unit_id not in held],
+        n - len(seated),
+        text_length=text_length,
+        priority_spans=priority_spans,
+        priority_unit_ids=priority_unit_ids,
+    )
+    selected = _selection_in_text_order(seated + list(rest.selected), units)
+    result = SelectionResult(tuple(selected), len(selected), len(units), 0, 0)
+    if text_length is not None:
+        bands_covered, bands_total, span, stretch = coverage_figure(
+            selected, text_length
+        )
+        result = replace(
+            result,
+            bands_covered=bands_covered,
+            bands_total=bands_total,
+            span=span,
+            largest_uncovered_stretch=stretch,
+        )
+    return replace(result, priority_taken=rest.priority_taken)
 
 
 @dataclass(frozen=True)
@@ -1614,6 +1664,10 @@ def formal_lens_selection(
 #: Cannot collide with the extraction's ``arg_N``/``paragraph_N`` namespaces;
 #: ``reading_{index}`` names a move by its index in ``defining_moves`` order.
 ANCHORED_UNIT_ID_PREFIX = "reading_"
+#: #4138 — the same producer supplies the passages « À lire d'abord » names;
+#: ``warned_{index}`` names one by its place in the section's items.
+WARNED_UNIT_ID_PREFIX = "warned_"
+SUPPLIED_UNIT_ID_PREFIXES = (ANCHORED_UNIT_ID_PREFIX, WARNED_UNIT_ID_PREFIX)
 
 
 def _positioned(units: Sequence[SelectableUnit]) -> List[SelectableUnit]:
@@ -1623,7 +1677,132 @@ def _positioned(units: Sequence[SelectableUnit]) -> List[SelectableUnit]:
     ]
 
 
+def _read_first_passages(state: Any) -> List[Tuple[int, int, str]]:
+    """``(index, offset, words)`` of each passage the section names.
+
+    The record keeps each quote with its spaces collapsed, so the words are
+    taken back from the document at the recorded offset.
+    """
+    from argumentation_analysis.agents.core.reading.read_first import locate_quote
+
+    if isinstance(state, dict):
+        record, raw = state.get("read_first"), state.get("raw_text")
+    else:
+        record = getattr(state, "read_first", None)
+        raw = getattr(state, "raw_text", None)
+    if not isinstance(record, dict):
+        return []
+    raw = str(raw or "")
+    passages: List[Tuple[int, int, str]] = []
+    for index, item in enumerate(record.get("items") or []):
+        if not isinstance(item, dict):
+            continue
+        offset = item.get("offset")
+        quote = str(item.get("quote") or "")
+        if not isinstance(offset, int) or isinstance(offset, bool) or not quote:
+            continue
+        found = locate_quote(raw[offset:], quote)
+        if found is None:
+            continue
+        start, end = offset + found[0], offset + found[1]
+        passages.append((index, start, raw[start:end]))
+    return passages
+
+
+def _is_the_passage(unit: SelectableUnit, start: int, end: int) -> bool:
+    """A unit stands for a passage when what they share covers at least half of
+    the longer of the two. A long unit that only holds the passage does not:
+    the lens reads what it is handed."""
+    if not isinstance(unit.offset, int) or not unit.source_quote:
+        return False
+    unit_end = unit.offset + len(unit.source_quote)
+    shared = min(unit_end, end) - max(unit.offset, start)
+    return shared > 0 and shared * 2 >= max(unit_end - unit.offset, end - start)
+
+
+def read_first_seats(
+    state: Any, population: Sequence[SelectableUnit]
+) -> Tuple[List[str], List[SelectableUnit]]:
+    """#4138 — the units that seat the section's passages: ``(ids, new units)``.
+
+    A passage takes the unit of ``population`` that is it, and otherwise
+    becomes a unit of its own. ``([], [])`` when the section did not run or
+    named nothing.
+    """
+    ids: List[str] = []
+    added: List[SelectableUnit] = []
+    for index, start, words in _read_first_passages(state):
+        end = start + len(words)
+        unit = next(
+            (u for u in [*population, *added] if _is_the_passage(u, start, end)), None
+        )
+        if unit is None:
+            unit = SelectableUnit(
+                unit_id=f"{WARNED_UNIT_ID_PREFIX}{index}",
+                text=words,
+                producer="read_first",
+                offset=start,
+                source_quote=words,
+            )
+            added.append(unit)
+        if unit.unit_id not in ids:
+            ids.append(unit.unit_id)
+    return ids, added
+
+
 def anchored_units_for_named_moves(
+    state: Any, population: Sequence[SelectableUnit]
+) -> List[SelectableUnit]:
+    """The units supplied where the extraction cut none: the first reading's
+    anchors (#3518), then the passages of « À lire d'abord » (#4138,
+    :func:`read_first_seats`). Deterministic from the state, and ``[]`` when
+    neither supplies one.
+
+    The section's units are built first: one of them shortens the extent of an
+    earlier unit that has no source quote, and the anchors have to see the
+    move that unit no longer covers.
+    """
+    warned = read_first_seats(state, population)[1]
+    return _move_anchored_units(state, [*population, *warned]) + warned
+
+
+def per_argument_selection(
+    state: Any,
+    population: Sequence[SelectableUnit],
+    *,
+    budget: Optional[int] = None,
+    doc_length: Optional[int] = None,
+    priority_spans: Optional[Sequence[Tuple[int, int]]] = None,
+    priority_unit_ids: Optional[Collection[str]] = None,
+) -> SelectionResult:
+    """The per-argument pass's selection, the one production and the panel
+    replay both call.
+
+    The passages of « À lire d'abord » are seated first (#4138), and the
+    budget grows by the number of seats so they take no named move's place
+    (``examined_unit_budget``). ``budget`` overrides it (a replay at another
+    size); ``doc_length`` sizes it when the state carries no text.
+    """
+    from argumentation_analysis.agents.core.reading import examined_unit_budget
+    from argumentation_analysis.core.reading_window import per_argument_unit_budget
+
+    seat_ids = read_first_seats(state, population)[0]
+    text_length = state_text_length(state)
+    if budget is None:
+        budget = examined_unit_budget(state, seats=len(seat_ids))
+    if budget is None:
+        budget = per_argument_unit_budget(text_length or doc_length or 0)
+    return select_with_seats(
+        population,
+        budget,
+        seat_ids,
+        text_length=text_length,
+        priority_spans=priority_spans,
+        priority_unit_ids=priority_unit_ids,
+    )
+
+
+def _move_anchored_units(
     state: Any, population: Sequence[SelectableUnit]
 ) -> List[SelectableUnit]:
     """#3518 — the units the first reading's anchors supply where the
@@ -1723,7 +1902,7 @@ def anchored_unit_record(state: Any, unit_id: str) -> Optional[Dict[str, Any]]:
     provenance entry of its own reads THAT first; this is the fallback for
     the ids provenance does not carry.
     """
-    if not str(unit_id or "").startswith(ANCHORED_UNIT_ID_PREFIX):
+    if not str(unit_id or "").startswith(SUPPLIED_UNIT_ID_PREFIXES):
         return None
     merged = merged_population_units(state)
     for unit in anchored_units_for_named_moves(state, merged):

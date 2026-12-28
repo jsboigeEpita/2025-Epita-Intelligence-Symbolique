@@ -59,6 +59,9 @@ from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
+from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+    printable_counters,
+)
 from argumentation_analysis.agents.core.counter_argument.document_reply import (
     reply_note,  # #4176 — does the document reply to the objection
 )
@@ -1493,7 +1496,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     args = getattr(state, "identified_arguments", {}) or {}
     fallacies = getattr(state, "identified_fallacies", {}) or {}
     quality = getattr(state, "argument_quality_scores", {}) or {}
-    counters = getattr(state, "counter_arguments", []) or []
+    # #4176 — see ``printable_counters``: not aimed at the speaker, not printed.
+    counters = printable_counters(getattr(state, "counter_arguments", []) or [])
     # #3590 — les déclarations d'indétermination vivent dans la provenance.
     provenance = getattr(state, "argument_provenance", {}) or {}
     if not isinstance(provenance, dict):

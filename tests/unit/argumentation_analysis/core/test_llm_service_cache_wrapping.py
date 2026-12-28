@@ -66,7 +66,10 @@ def _build(monkeypatch, tmp_path, mode):
     monkeypatch.setenv("LLM_CACHE_MODE", mode)
     monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path / "sk_cache"))
     with patch(
-        "argumentation_analysis.core.llm_service.OpenAIChatCompletion",
+        # #4239 — the factory builds the ACCOUNTED service (one usage entry
+        # per model request), which lives in llm_cache; the local import
+        # inside the factory reads it at call time.
+        "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion",
         _FakeOpenAIChatCompletion,
     ):
         from argumentation_analysis.core.llm_service import create_llm_service
