@@ -309,18 +309,9 @@ from argumentation_analysis.agents.core.logic.weighted_handler import (  # noqa:
     WeightedHandler,
 )
 
-# Base-measured whole-theory behaviour (2026-10-17): grounded renders one
-# EMPTY extension; preferred/stable/complete/admissible render none;
-# conflict_free raises TypeError (a PRE-EXISTING overload defect in the
-# weighted module, untouched by #3050 and asserted unchanged here). On the
-# 40/1 frame the base grounded call exhausted the heap after 112 s.
-_WEIGHTED_BASE_7_1 = {
-    "grounded": (1, [0]),
-    "preferred": (0, []),
-    "stable": (0, []),
-    "complete": (0, []),
-    "admissible": (0, []),
-}
+# The five prior base verdicts were degenerate, even without attacks (#4277).
+# Preserve their names to assert that no such result is exposed as a verdict.
+_WEIGHTED_UNAVAILABLE = ("grounded", "preferred", "stable", "complete", "admissible")
 
 
 def _weighted() -> WeightedHandler:
@@ -330,40 +321,29 @@ def _weighted() -> WeightedHandler:
 @_JVM
 @_TWEETY
 class TestWeightedSized:
-    def test_7_1_verdicts_match_base(self):
+    def test_broken_semantics_are_explicitly_unavailable(self):
         handler = _weighted()
-        args = [f"a{i}" for i in range(1, 8)]
-        attacks = [("a1", "a2", 0.8)]
-        for sem, (count, sizes) in _WEIGHTED_BASE_7_1.items():
-            out = handler.analyze_weighted_framework(args, attacks, sem)
-            assert out["extensions_count"] == count, f"{sem}: {out}"
-            assert sorted({len(e) for e in out["extensions"]}) == sizes, sem
+        for sem in _WEIGHTED_UNAVAILABLE:
+            assert sem not in handler.supported_semantics()
+            with pytest.raises(RuntimeError, match="gamma-defence"):
+                handler.analyze_weighted_framework(["a"], [], sem)
 
-    def test_conflict_free_overload_defect_unchanged(self):
-        # The pre-existing TypeError (no matching getModels overload for the
-        # weighted conflict_free reasoner) must stay VISIBLE — hiding it
-        # behind a refusal would dress an environment defect as a verdict.
+    def test_conflict_free_uses_real_overload(self):
         handler = _weighted()
-        with pytest.raises(TypeError):
-            handler.analyze_weighted_framework(
-                [f"a{i}" for i in range(1, 8)],
-                [("a1", "a2", 0.8)],
-                "conflict_free",
-            )
+        out = handler.analyze_weighted_framework(
+            ["a", "b"], [("a", "b", 0.8)], "conflict_free", 1.0
+        )
+        assert out["extensions"] == [[], ["a"], ["b"]]
 
     @pytest.mark.timeout(30)
     def test_40_nodes_completes_instead_of_oom(self):
-        # Base: grounded exhausted the JVM heap after 112 s on this frame.
-        # Branch: every loadable semantics returns in milliseconds with the
-        # same verdict shape as 7/1.
         handler = _weighted()
         args = [f"a{i}" for i in range(1, 41)]
-        attacks = [("a1", "a2", 0.8)]
-        for sem, (count, sizes) in _WEIGHTED_BASE_7_1.items():
-            out = handler.analyze_weighted_framework(args, attacks, sem)
-            assert out["extensions_count"] == count, f"{sem}: {out}"
-            assert sorted({len(e) for e in out["extensions"]}) == sizes, sem
-            assert not out.get("refused"), sem
+        out = handler.analyze_weighted_framework(
+            args, [("a1", "a2", 0.8)], "conflict_free", 1.0
+        )
+        assert out["refused"] is True
+        assert out["extensions_count"] == 3 * 2**38
 
 
 # --- ASPIC+ leg (#3050): the induced Dung theory goes through the sized path -

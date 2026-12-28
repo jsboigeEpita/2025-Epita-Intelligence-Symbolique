@@ -9156,10 +9156,7 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
         output.update(identity_payload)
         return output
     except Exception as e:
-        raise RuntimeError(
-            f"Weighted AF analysis unavailable: JVM/Tweety required ({e}). "
-            "Install JVM and ensure Tweety JARs are on the classpath."
-        )
+        raise RuntimeError(f"Weighted AF analysis unavailable: {e}") from e
 
 
 async def _invoke_social(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
