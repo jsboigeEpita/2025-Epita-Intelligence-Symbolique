@@ -248,7 +248,7 @@ class TestObjectivesToWorkflow:
 
     def test_fallacy_objective(self):
         registry = make_registry(
-            make_component("fallacy", ["fallacy_detection"]),
+            make_component("fallacy", ["hierarchical_fallacy_detection"]),
         )
         objectives = [
             {
@@ -259,7 +259,9 @@ class TestObjectivesToWorkflow:
         ]
         wf = objectives_to_workflow(objectives, registry)
         caps = [p.capability for p in wf.phases]
-        assert "fallacy_detection" in caps
+        # #4237 — the bridge names the producer whose output a state writer
+        # reads, not the ``fallacy_detection`` alias two providers answer.
+        assert "hierarchical_fallacy_detection" in caps
 
     def test_quality_objective(self):
         registry = make_registry(
@@ -281,7 +283,7 @@ class TestObjectivesToWorkflow:
     def test_multiple_objectives_create_ordered_phases(self):
         registry = make_registry(
             make_component("extract", ["fact_extraction"]),
-            make_component("fallacy", ["fallacy_detection"]),
+            make_component("fallacy", ["hierarchical_fallacy_detection"]),
             make_component("quality", ["argument_quality"]),
         )
         objectives = [
@@ -356,11 +358,12 @@ class TestMatchCapabilities:
     def test_deduplication(self):
         """Same capability shouldn't appear twice even if multiple keywords match."""
         registry = make_registry(
-            make_component("a", ["fallacy_detection"]),
+            make_component("a", ["hierarchical_fallacy_detection"]),
         )
-        # Both "détecter" and "sophisme" map to fallacy_detection
+        # Both "détecter" and "sophisme" map to hierarchical_fallacy_detection
         result = _match_capabilities("détecter les sophismes", registry)
-        assert result.count("fallacy_detection") == 1
+        assert result.count("hierarchical_fallacy_detection") == 1
+        assert result == ["hierarchical_fallacy_detection"]
 
     def test_only_available_capabilities(self):
         """Capabilities not in registry are filtered out."""
@@ -403,7 +406,9 @@ class TestHierarchicalTurnStrategy:
     async def test_failed_phase_sets_needs_refinement(self):
         invoke_fn = AsyncMock(side_effect=Exception("LLM error"))
         registry = make_registry(
-            make_component("fallacy", ["fallacy_detection"], invoke=invoke_fn),
+            make_component(
+                "fallacy", ["hierarchical_fallacy_detection"], invoke=invoke_fn
+            ),
         )
         objectives = [
             {"id": "o1", "description": "Détecter les sophismes", "priority": "high"},
@@ -451,7 +456,9 @@ class TestHierarchicalTurnStrategy:
 
         registry = make_registry(
             make_component("extract", ["fact_extraction"], invoke=counting_invoke),
-            make_component("fallacy", ["fallacy_detection"], invoke=counting_invoke),
+            make_component(
+                "fallacy", ["hierarchical_fallacy_detection"], invoke=counting_invoke
+            ),
         )
         objectives = [
             {"id": "o1", "description": "Identifier les arguments", "priority": "high"},
@@ -679,7 +686,7 @@ class TestEdgeCases:
         """All phases should form a linear dependency chain."""
         registry = make_registry(
             make_component("a", ["fact_extraction"]),
-            make_component("b", ["fallacy_detection"]),
+            make_component("b", ["hierarchical_fallacy_detection"]),
             make_component("c", ["argument_quality"]),
         )
         objectives = [
