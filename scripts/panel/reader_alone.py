@@ -211,7 +211,25 @@ def read_report(
 
 
 def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]]) -> Any:
-    """Each model has an explicit OpenAI-compatible endpoint and key variable."""
+    """Each model has an explicit OpenAI-compatible endpoint and key variable.
+
+    #4247 — the request goes through the accounting point, which counts it
+    and reads the LLM cassette when one is set. A reading taken from a
+    cassette is not a live reading: the experiment is refused here, never
+    answered from a recording.
+    """
+    from argumentation_analysis.services.llm_cache import (
+        cached_raw_chat_completion_sync,
+        get_cache_mode,
+    )
+
+    cache_mode = get_cache_mode()
+    if cache_mode != "off":
+        raise InvalidExperiment(
+            f"LLM_CACHE_MODE is {cache_mode!r}: a reading from a cassette is "
+            "not a live reading. Unset it."
+        )
+
     from openai import OpenAI
 
     url, key_env = routes[model]
@@ -225,11 +243,6 @@ def live_call(model: str, prompt: str, *, routes: Mapping[str, tuple[str, str]])
     # localhost also serves remote models, which were asked without it.
     if model.startswith(_LOCAL_MODEL_PREFIX):
         kwargs["temperature"] = 0.2
-    # #4247 — the accounting point: this call spends the cluster's
-    # key, and a raw call spends it with no counter and no cost.
-    from argumentation_analysis.services.llm_cache import (
-        cached_raw_chat_completion_sync,
-    )
 
     response = cached_raw_chat_completion_sync(client, **kwargs)
     if response.choices[0].finish_reason != "stop":

@@ -514,6 +514,8 @@ def test_live_call_extracts_outer_json_without_network(monkeypatch):
         sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda **kwargs: client)
     )
     monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    # #4247 — the routed call reads the cache mode; a live reading needs off.
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
     routes = {"test": ("https://example.invalid", "SYNTHETIC_KEY")}
     assert live_call("test", "prompt", routes=routes) == {"claims": [{"claim": "x"}]}
     content[0] = "not json"
@@ -806,6 +808,8 @@ def test_live_call_parameters_remote_and_local(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=factory))
     monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+    # #4247 — the routed call reads the cache mode; a live reading needs off.
+    monkeypatch.setenv("LLM_CACHE_MODE", "off")
     live_call(
         "remote",
         "p",

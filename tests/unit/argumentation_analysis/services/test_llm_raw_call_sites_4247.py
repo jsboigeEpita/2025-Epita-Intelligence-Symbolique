@@ -478,5 +478,63 @@ class TestARoutedRawCallIsCounted:
         llm_cache.reset_usage_stats()
 
 
+class TestTheRoutedReaderStaysLive:
+    """The routing sends the reader through the accounting point, which reads
+    the LLM cassette when one is set. A reading taken from a cassette is not
+    a live reading: the experiment is refused, never answered from a
+    recording."""
+
+    def test_a_set_cassette_refuses_the_reading(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from scripts.panel import reader_alone
+
+        monkeypatch.setenv("LLM_CACHE_MODE", "record")
+        routes = {"remote": ("https://example.invalid/v1", "SYNTHETIC_KEY")}
+        with pytest.raises(reader_alone.InvalidExperiment) as refusal:
+            reader_alone.live_call("remote", "p", routes=routes)
+        assert "cassette" in str(refusal.value), (
+            "the refusal does not say why: " f"{refusal.value}"
+        )
+
+    def test_an_unset_cassette_reads_live(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The control: with the mode off the reader asks its client."""
+        import sys
+        import types
+
+        from argumentation_analysis.services import llm_cache
+        from scripts.panel import reader_alone
+
+        class _Message:
+            content = '{"ok": true}'
+
+        class _Choice:
+            finish_reason = "stop"
+            message = _Message()
+
+        class _Response:
+            usage = None
+            choices = [_Choice()]
+
+        client = types.SimpleNamespace(
+            chat=types.SimpleNamespace(
+                completions=types.SimpleNamespace(create=lambda **_kw: _Response())
+            )
+        )
+        monkeypatch.setitem(
+            sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda **_kw: client)
+        )
+        monkeypatch.setenv("SYNTHETIC_KEY", "unused")
+        monkeypatch.setenv("LLM_CACHE_MODE", "off")
+        routes = {"remote": ("https://example.invalid/v1", "SYNTHETIC_KEY")}
+
+        llm_cache.reset_usage_stats()
+        answer = reader_alone.live_call("remote", "p", routes=routes)
+        assert answer == {"ok": True}
+        llm_cache.reset_usage_stats()
+
+
 if __name__ == "__main__":  # pragma: no cover
     pytest.main([__file__])
