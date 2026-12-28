@@ -5,7 +5,6 @@ asyncio.gather(), and that dependency ordering is preserved across levels.
 """
 
 import asyncio
-import time
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,6 +18,7 @@ from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowExecutor,
     PhaseStatus,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 def _make_slow_invoke(delay: float, result: str = "ok"):
@@ -35,15 +35,16 @@ class TestParallelPhasesExecuteConcurrently:
     """Verify that independent phases at the same DAG level run in parallel."""
 
     @pytest.mark.asyncio
-    async def test_parallel_phases_faster_than_sequential(self):
-        """Three independent phases (0.2s each) should complete in ~0.2s, not ~0.6s."""
+    async def test_independent_phases_run_together(self):
+        """Three independent phases are all started before any of them ends."""
+        meeting = Rendezvous(parties=3)
         registry = CapabilityRegistry()
         for cap in ["cap_a", "cap_b", "cap_c"]:
             registry.register(
                 name=f"comp_{cap}",
                 component_type=ComponentType.AGENT,
                 capabilities=[cap],
-                invoke=_make_slow_invoke(0.2, f"out_{cap}"),
+                invoke=meeting.invoke(f"out_{cap}"),
             )
 
         workflow = (
@@ -55,9 +56,7 @@ class TestParallelPhasesExecuteConcurrently:
         )
 
         executor = WorkflowExecutor(registry)
-        start = time.time()
         results = await executor.execute(workflow, "input")
-        elapsed = time.time() - start
 
         assert results["a"].status == PhaseStatus.COMPLETED
         assert results["b"].status == PhaseStatus.COMPLETED
@@ -65,12 +64,11 @@ class TestParallelPhasesExecuteConcurrently:
         assert results["a"].output == "out_cap_a"
         assert results["b"].output == "out_cap_b"
         assert results["c"].output == "out_cap_c"
-        # Parallel: 0.2s + overhead. Sequential would be > 0.5s.
-        assert elapsed < 0.5, f"Expected parallel (<0.5s), got {elapsed:.2f}s"
 
     @pytest.mark.asyncio
     async def test_parallel_execution_with_diamond_dag(self):
         """Diamond DAG: A -> (B, C) -> D. B and C should run in parallel."""
+        meeting = Rendezvous(parties=2)
         registry = CapabilityRegistry()
         registry.register(
             name="comp_a",
@@ -82,13 +80,13 @@ class TestParallelPhasesExecuteConcurrently:
             name="comp_b",
             component_type=ComponentType.AGENT,
             capabilities=["cap_b"],
-            invoke=_make_slow_invoke(0.2, "out_b"),
+            invoke=meeting.invoke("out_b"),
         )
         registry.register(
             name="comp_c",
             component_type=ComponentType.AGENT,
             capabilities=["cap_c"],
-            invoke=_make_slow_invoke(0.2, "out_c"),
+            invoke=meeting.invoke("out_c"),
         )
         registry.register(
             name="comp_d",
@@ -107,14 +105,9 @@ class TestParallelPhasesExecuteConcurrently:
         )
 
         executor = WorkflowExecutor(registry)
-        start = time.time()
         results = await executor.execute(workflow, "input")
-        elapsed = time.time() - start
 
         assert all(r.status == PhaseStatus.COMPLETED for r in results.values())
-        # A(0.1) + max(B,C)(0.2) + D(0.1) = ~0.4s parallel
-        # Sequential would be: 0.1 + 0.2 + 0.2 + 0.1 = 0.6s
-        assert elapsed < 0.55, f"Expected parallel diamond (<0.55s), got {elapsed:.2f}s"
 
     @pytest.mark.asyncio
     async def test_dependency_ordering_preserved(self):
@@ -260,13 +253,10 @@ class TestParallelPhasesExecuteConcurrently:
         )
 
         executor = WorkflowExecutor(registry)
-        start = time.time()
         results = await executor.execute(workflow, "input")
-        elapsed = time.time() - start
 
         assert results["present"].status == PhaseStatus.COMPLETED
         assert results["missing"].status == PhaseStatus.SKIPPED
-        assert elapsed < 0.25, f"Should complete quickly, got {elapsed:.2f}s"
 
     @pytest.mark.asyncio
     async def test_state_writers_called_for_parallel_phases(self):

@@ -5,7 +5,6 @@ within a DAG level concurrently. These tests verify this behavior.
 """
 
 import asyncio
-import time
 from unittest.mock import MagicMock, AsyncMock
 
 import pytest
@@ -14,6 +13,7 @@ from argumentation_analysis.orchestration.workflow_dsl import (
     WorkflowBuilder,
     WorkflowExecutor,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 @pytest.fixture
@@ -44,6 +44,8 @@ def parallel_registry():
         "cap_D": slow_invoke_D,
     }
 
+    registry.invokers = invokers
+
     def find_for_capability(cap):
         provider = MagicMock()
         provider.invoke = invokers.get(cap)
@@ -58,7 +60,10 @@ class TestDAGParallelism:
     """Verify phases at same DAG level execute concurrently."""
 
     async def test_parallel_phases_run_concurrently(self, parallel_registry):
-        """Two independent phases (A, B) should run in ~0.1s not ~0.2s."""
+        """Two independent phases (A, B) are both started before either ends."""
+        meeting = Rendezvous(parties=2)
+        for name in ("A", "B"):
+            parallel_registry.invokers[f"cap_{name}"] = meeting.invoke({"phase": name})
         wf = (
             WorkflowBuilder("test_parallel")
             .add_phase("A", capability="cap_A")
@@ -67,17 +72,16 @@ class TestDAGParallelism:
         )
 
         executor = WorkflowExecutor(parallel_registry)
-        start = time.perf_counter()
         results = await executor.execute(wf, "test input")
-        elapsed = time.perf_counter() - start
 
         assert results["A"].status.value == "completed"
         assert results["B"].status.value == "completed"
-        # Sequential would be ~0.2s; parallel should be ~0.1s + overhead
-        assert elapsed < 0.25, f"Phases did not run concurrently: {elapsed:.3f}s"
 
     async def test_diamond_dag_parallel(self, parallel_registry):
         """Diamond DAG: A → B,C → D. B and C should run concurrently."""
+        meeting = Rendezvous(parties=2)
+        for name in ("B", "C"):
+            parallel_registry.invokers[f"cap_{name}"] = meeting.invoke({"phase": name})
         wf = (
             WorkflowBuilder("test_diamond")
             .add_phase("A", capability="cap_A")
@@ -88,16 +92,10 @@ class TestDAGParallelism:
         )
 
         executor = WorkflowExecutor(parallel_registry)
-        start = time.perf_counter()
         results = await executor.execute(wf, "test input")
-        elapsed = time.perf_counter() - start
 
         for name in ["A", "B", "C", "D"]:
             assert results[name].status.value == "completed", f"{name} not completed"
-
-        # Sequential: 4 * 0.1 = 0.4s. Parallel: A(0.1) + B+C(0.1) + D(0.1) = 0.3s
-        # Allow overhead; must be less than sequential 0.4s
-        assert elapsed < 0.4, f"Diamond DAG not parallelized: {elapsed:.3f}s"
 
     async def test_execution_order_groups(self, parallel_registry):
         """Verify get_execution_order produces correct level groups."""
