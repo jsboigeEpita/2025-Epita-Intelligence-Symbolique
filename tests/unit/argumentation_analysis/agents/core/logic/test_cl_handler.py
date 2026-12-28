@@ -271,7 +271,7 @@ class TestQuery:
     def test_accepted(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -282,7 +282,7 @@ class TestQuery:
     def test_rejected(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = False
+        mock_reasoner.getModel.return_value.satisfies.return_value = False
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -307,7 +307,7 @@ class TestQuery:
         mock_reasoner = MagicMock()
         exc = jpype_mock.JException("CL error")
         exc.getMessage = MagicMock(return_value="CL error")
-        mock_reasoner.query.side_effect = exc
+        mock_reasoner.getModel.return_value.satisfies.side_effect = exc
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -318,7 +318,7 @@ class TestQuery:
     def test_unexpected_error(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.side_effect = ValueError("unexpected")
+        mock_reasoner.getModel.return_value.satisfies.side_effect = ValueError("unexpected")
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -336,7 +336,7 @@ class TestParseAndQuery:
         handler._ClParser.return_value = mock_parser
 
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         result, msg = handler.parse_and_query("kb_str", "query_str")
@@ -351,7 +351,7 @@ class TestParseAndQuery:
         handler._ClParser.return_value = mock_parser
 
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = False
+        mock_reasoner.getModel.return_value.satisfies.return_value = False
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         result, msg = handler.parse_and_query("kb", "q")

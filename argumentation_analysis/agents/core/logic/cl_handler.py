@@ -191,12 +191,12 @@ class CLHandler:
         reasoner = self._get_reasoner()
         try:
             conclusion = self._parse_simple_formula(conclusion_str)
-            # #1178: SimpleCReasoner.query(ClBeliefSet, PlFormula) answers
-            # whether the CONCLUSION is accepted given the KB. It takes the
-            # conclusion as a plain PlFormula — passing a Conditional raised a
-            # ClassCastException (Conditional is not a PlFormula). The premise
-            # is part of the KB's conditionals, not of the query.
-            result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
+            if premise_str:
+                premise = self._parse_simple_formula(premise_str)
+                conditional = self._Conditional(premise, conclusion)
+                result = reasoner.getModel(kb).satisfies(conditional)
+            else:
+                result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
             entailed = bool(result)
             query_repr = (
                 f"({conclusion_str} | {premise_str})" if premise_str else conclusion_str
@@ -216,9 +216,8 @@ class CLHandler:
 
         The Tweety ClParser requires every formula to be a conditional
         ``(conclusion | premise)``. A bare fact like ``flies`` is wrapped as
-        ``(flies | TRUE)``. SimpleCReasoner.query answers on the conclusion
-        (a PlFormula), so the conditional's conclusion is extracted before
-        querying (#1178).
+        ``(flies | TRUE)``. Evaluate the full parsed conditional against the
+        reasoner's ranking model, including its premise.
         """
         try:
             parser = self._ClParser()
@@ -232,10 +231,8 @@ class CLHandler:
                 else f"({query_string.strip()} | TRUE)"
             )
             parsed = parser.parseFormula(jpype.JString(normalized_query))
-            # query() answers on the conclusion (PlFormula), not the Conditional.
-            conclusion = parsed.getConclusion() if hasattr(parsed, "getConclusion") else parsed
             reasoner = self._get_reasoner()
-            result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
+            result = reasoner.getModel(kb).satisfies(parsed)
 
             if bool(result):
                 return True, f"CL query '{query_string}' is ACCEPTED."

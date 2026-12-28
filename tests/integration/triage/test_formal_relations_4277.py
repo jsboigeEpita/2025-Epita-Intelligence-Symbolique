@@ -45,6 +45,24 @@ def test_conditional_builder_preserves_premise_and_conclusion():
     assert {str(p) for p in stored.getPremise()} == {"bird"}
 
 
+def test_conditional_query_uses_the_premise():
+    handler = CLHandler(ready_initializer())
+    kb = handler.create_knowledge_base([("flies", "bird"), ("!flies", "fish")])
+    positive, positive_message = handler.query(kb, "flies", "bird")
+    negative, negative_message = handler.query(kb, "flies", "fish")
+    assert "FUNC_ERROR" not in positive_message
+    assert "FUNC_ERROR" not in negative_message
+    assert positive is True
+    assert negative is False
+    source = "(flies | bird)\n(!flies | fish)"
+    parsed_positive, positive_message = handler.parse_and_query(source, "(flies | bird)")
+    parsed_negative, negative_message = handler.parse_and_query(source, "(flies | fish)")
+    assert "FUNC_ERROR" not in positive_message
+    assert "FUNC_ERROR" not in negative_message
+    assert parsed_positive is True
+    assert parsed_negative is False
+
+
 @pytest.mark.parametrize("method", sorted(BeliefRevisionHandler.REVISION_METHODS))
 def test_revision_new_information_changes_beliefs(method):
     handler = BeliefRevisionHandler(ready_initializer())
