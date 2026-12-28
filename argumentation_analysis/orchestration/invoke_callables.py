@@ -9296,13 +9296,13 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     # EAF expects Dict[agent, List[arg]] beliefs, NOT float probabilities.
     # Shape/validate; None leaves agent-specific constraints absent. #3014:
     # the belief lists reference
-    # argument names — translate the resolvable ones to node ids; an agent
-    # whose list resolves to nothing joins nothing and is dropped. #3014
-    # follow-up: every name that resolved to nothing is counted.
+    # argument names — translate the resolvable ones to node ids. Preserve
+    # explicitly empty lists (an unconstrained agent), but drop an agent
+    # whose nonempty list contained only unresolved names. Count those names.
     beliefs = _eaf_beliefs_from_context(labels, context)
     if beliefs:
         dropped += sum(len(names) for names in beliefs.values())
-        beliefs = {
+        translated = {
             str(agent): [
                 node_id
                 for x in arg_names
@@ -9310,8 +9310,12 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
             ]
             for agent, arg_names in beliefs.items()
         }
-        dropped -= sum(len(lst) for lst in beliefs.values())
-        beliefs = {a: lst for a, lst in beliefs.items() if lst} or None
+        dropped -= sum(len(lst) for lst in translated.values())
+        beliefs = {
+            agent: lst
+            for agent, lst in translated.items()
+            if lst or not beliefs[agent]
+        } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
 

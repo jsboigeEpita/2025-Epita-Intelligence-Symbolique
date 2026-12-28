@@ -718,6 +718,34 @@ class TestEafNodesAreUnits:
         assert beliefs is None
         assert result.get("argument_labels") == _LABELS
 
+    async def test_explicit_empty_beliefs_keep_the_unconstrained_agent(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        state = _RecordingState(
+            identified_arguments={"arg_1": _UNIT_1, "arg_2": _UNIT_2}
+        )
+        context = _measured_context(state)
+        context["epistemic_beliefs"] = {
+            "agent_a": [_UNIT_1],
+            "agent_b": [],
+            "agent_c": ["Texte non membre"],
+        }
+        handler_seen: List[Dict[str, Any]] = []
+        _install_fake_derivation(monkeypatch, [[_UNIT_1, _UNIT_2]])
+        _install_fake_handler(
+            monkeypatch,
+            "eaf_handler",
+            "EAFHandler",
+            "analyze_epistemic_framework",
+            handler_seen,
+            lambda args, attacks, beliefs, semantics: {"extensions": []},
+        )
+
+        result = await ic._invoke_eaf(_UNIT_1, context)
+
+        assert handler_seen[0]["args"][2] == {"agent_a": ["arg_1"], "agent_b": []}
+        assert result["dropped_unresolved"] == 1
+
     async def test_the_writer_curates_labels(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
