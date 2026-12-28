@@ -238,7 +238,10 @@ async def test_scripted_plan_handles_differences_and_failed_walk(monkeypatch):
     from scripts.panel import replay_quote_tail_3741 as replay
 
     async def walk(cls, *args, **kwargs):
-        return ([cls], "") if cls else (None, "failure")
+        if cls:
+            kwargs["captured_requests"].append({"message": cls})
+            return [cls], ""
+        return None, "failure"
 
     monkeypatch.setattr(replay, "walk", walk)
     population = [

@@ -187,7 +187,8 @@ async def scripted_arm(
 ) -> List[Dict[str, Any]]:
     """Fingerprint one arm's real walk with scripted replies, without model calls.
 
-    This captures user-message text only, not settings, tools or other roles.
+    Captures the service boundary including roles, settings, choice behavior and
+    registered function metadata, not the SDK HTTP payload or filtered tools.
     A caller must isolate revision imports before invoking this for each arm.
     """
     records: List[Dict[str, Any]] = []
@@ -202,6 +203,7 @@ async def scripted_arm(
                 raise SelectionError("invalid unit text")
             requests: List[Dict[str, Any]] = []
             for path, options in replay.paths_for(text).items():
+                captured: List[Dict[str, Any]] = []
                 with replay._quiet_plugin():
                     prompts, error = await replay.walk(
                         cls,
@@ -209,11 +211,12 @@ async def scripted_arm(
                         inputs["statements"],
                         inputs["frame"],
                         inputs["author"],
+                        captured_requests=captured,
                         **options,
                     )
-                if error or not prompts:
-                    raise SelectionError("scripted walk failed or captured no prompts")
-                requests.append({"path": path, "user_prompts": prompts})
+                if error or not prompts or len(captured) != len(prompts):
+                    raise SelectionError("scripted walk failed or capture incomplete")
+                requests.append({"path": path, "service_requests": captured})
             records.append(fingerprint_unit(key, inputs, requests))
         except (KeyError, TypeError) as exc:
             raise SelectionError("malformed scripted population") from exc
