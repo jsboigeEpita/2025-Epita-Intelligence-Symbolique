@@ -986,6 +986,7 @@ def paid_from_states(
     ledger_path: Path,
     run_id: str,
     base_url: str,
+    context_window: int,
 ) -> Dict[str, Any]:
     """Preflight both arms before the first call, then execute sequentially.
 
@@ -1014,6 +1015,13 @@ def paid_from_states(
     ):
         raise SelectionError("invalid provider endpoint")
     policy = DeclaredSpendBudget(**pricing)
+    if (
+        isinstance(context_window, bool)
+        or not isinstance(context_window, int)
+        or context_window <= 0
+        or pricing["max_input_tokens"] < context_window
+    ):
+        raise SelectionError("input allowance must cover the declared context window")
     taxonomy = Path("argumentation_analysis/data/argumentum_fallacies_taxonomy.csv")
     try:
         hashes = [
@@ -1120,6 +1128,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--max-calls", type=int, required=True)
     parser.add_argument("--model")
     parser.add_argument("--max-input-tokens", type=int)
+    parser.add_argument("--context-window", type=int)
     parser.add_argument("--max-output-tokens", type=int)
     parser.add_argument("--input-per-million")
     parser.add_argument("--output-per-million")
@@ -1157,8 +1166,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             output: Dict[str, Any] = {"mode": "scripted_plan", **plan}
         else:
-            if args.ledger is None or args.run_id is None or args.base_url is None:
-                raise SelectionError("ledger, run identifier and endpoint required")
+            if (
+                args.ledger is None
+                or args.run_id is None
+                or args.base_url is None
+                or args.context_window is None
+            ):
+                raise SelectionError(
+                    "ledger, run identifier, endpoint and context required"
+                )
             pricing = {
                 "model": args.model,
                 "max_input_tokens": args.max_input_tokens,
@@ -1181,6 +1197,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                 args.ledger,
                 args.run_id,
                 args.base_url,
+                args.context_window,
             )
             output = {"mode": "paid", **result}
     except (OSError, ValueError, TypeError):

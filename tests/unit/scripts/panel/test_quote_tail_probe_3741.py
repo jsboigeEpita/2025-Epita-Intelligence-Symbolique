@@ -243,6 +243,23 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
             ledger,
             "1" * 32,
             "https://example.invalid/v1",
+            1000,
+        )
+    assert calls == []
+    with pytest.raises(SelectionError, match="context window"):
+        paid_from_states(
+            {},
+            {},
+            *trees,
+            1,
+            2,
+            4,
+            pricing,
+            60,
+            ledger,
+            "1" * 32,
+            "https://example.invalid/v1",
+            1001,
         )
     assert calls == []
     pricing["limit"] = "0.052"
@@ -258,6 +275,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
         ledger,
         "1" * 32,
         "https://example.invalid/v1",
+        1000,
     )
     assert len(calls) == 2
     assert all(call[1]["arm_max_calls"] == 2 for call in calls)
@@ -271,7 +289,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
     ):
         with pytest.raises(SelectionError, match="endpoint"):
             paid_from_states(
-                {}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "3" * 32, endpoint
+                {}, {}, *trees, 1, 2, 4, pricing, 60, ledger, "3" * 32, endpoint, 1000
             )
     calls.clear()
     with pytest.raises(SelectionError, match="already reserved"):
@@ -287,6 +305,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
             ledger,
             "1" * 32,
             "https://example.invalid/v1",
+            1000,
         )
     assert calls == []
 
@@ -309,6 +328,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
             ledger,
             "2" * 32,
             "https://example.invalid/v1",
+            1000,
         )
     with probe.sqlite3.connect(ledger) as db:
         assert db.execute(
@@ -337,6 +357,7 @@ def test_paid_preflight_refuses_before_launch_and_splits_budget(tmp_path, monkey
             ledger,
             "1" * 32,
             "https://example.invalid/v1",
+            1000,
         )
     assert calls == []
 
