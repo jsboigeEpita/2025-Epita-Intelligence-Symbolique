@@ -121,14 +121,37 @@ _CURRENT_ENTRY: "contextvars.ContextVar[Optional[Dict[str, Any]]]" = (
 )
 
 
+_LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+
+
+def _loopback_key(parsed: Any) -> Optional[str]:
+    """``loopback:<port>`` for a URL on this machine, else ``None``.
+
+    On loopback the host names nothing: a seat's local model and a test's own
+    server share ``127.0.0.1`` and differ by port only. Watching the bare host
+    flagged every loopback double as live egress on such a seat.
+    """
+    if (parsed.hostname or "").lower() not in _LOOPBACK_HOSTS:
+        return None
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:  # malformed port: the caller watches the bare host
+        return None
+    return f"loopback:{port}"
+
+
 def llm_hosts_from_env() -> frozenset:
-    """Default LLM hosts + hosts parsed from endpoint env vars (deduped)."""
+    """Default LLM hosts + hosts parsed from endpoint env vars (deduped).
+
+    A loopback endpoint is watched with its port (``_loopback_key``).
+    """
     hosts = set(DEFAULT_HOSTS)
     for var in _ENV_URL_VARS:
         raw = os.getenv(var, "").strip()
         if not raw:
             continue
-        candidate = urlparse(raw if "://" in raw else f"https://{raw}").hostname
+        parsed = urlparse(raw if "://" in raw else f"https://{raw}")
+        candidate = _loopback_key(parsed) or parsed.hostname
         if candidate:
             hosts.add(candidate.lower())
     return frozenset(hosts)
@@ -165,10 +188,14 @@ class LLMEgressCounter:
 
     # ── observation core ──────────────────────────────────────────────
 
-    def _classify(self, host: Optional[str]) -> Optional[str]:
+    def _classify(
+        self, host: Optional[str], loopback_key: Optional[str] = None
+    ) -> Optional[str]:
         """Return 'llm' | 'nonllm' | 'unknown', or None when host unparsable."""
         if not host:
             return None
+        if loopback_key is not None and loopback_key in self._hosts:
+            return CLASS_LLM
         host = host.lower()
         for known in self._hosts:
             if host == known or host.endswith("." + known):
@@ -187,7 +214,7 @@ class LLMEgressCounter:
             raw = str(url)
             parsed = urlparse(raw)
             host = parsed.hostname
-            klass = self._classify(host)
+            klass = self._classify(host, _loopback_key(parsed))
             if klass is None:
                 return None
             entry = {

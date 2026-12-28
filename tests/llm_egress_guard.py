@@ -40,12 +40,10 @@ Exemptions (each carries its reason):
 - non-``llm`` classes — the guard polices watched-LLM egress only; unknown
   hosts remain the counter's audit surface, not a per-test failure.
 
-Known edge, accepted: a seat whose endpoint env vars point at loopback (a
-local proxy) makes 127.0.0.1 a *watched* host, so the transport-liveness
-controls (``test_llm_egress_transport_2422.py``) would trip this guard on
-such a seat. Those controls exercise the real socket deliberately and never
-leave the machine; if that seat exists, mark them — measured first, not
-speculatively (#3049 recipe).
+Loopback: a seat whose endpoint env vars point at a local model watches that
+model's port, not the whole of 127.0.0.1. A test that opens its own server on
+another port is a double, on that seat as in CI. A test that reaches the
+seat's model is still flagged, whichever name of the loopback it uses.
 
 Census mode (#3074): ``LLM_EGRESS_GUARD_CENSUS=1`` turns the guard into a
 pure recorder — every offender of the run is listed, ``shouldstop`` is
