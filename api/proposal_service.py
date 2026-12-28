@@ -18,6 +18,7 @@ from .proposal_models import (
     Proposal,
     ProposalCreate,
     ProposalStatus,
+    ReportPayload,
     VoteCreate,
     VoteResponse,
 )
@@ -81,6 +82,38 @@ def sanitize_workflow_result(result: Any) -> Dict[str, Any]:
         return {"raw_result": _jsonable(result)}
     safe = {k: v for k, v in result.items() if k != "unified_state"}
     return cast(Dict[str, Any], _jsonable(safe))
+
+
+def report_payload(result: Any, engine: str) -> ReportPayload:
+    """#4265 — the report a run was asked for, or the named reason it is absent.
+
+    The engines carry the report under ``restitution_report`` (an object whose
+    ``markdown`` is the report) and, when the report could not be written, the
+    named cause under ``restitution_report_cause``. The argument map is read
+    for the report and never at its price: a failed reading leaves the report
+    in place and is named under ``argument_map_cause``.
+
+    A cause is a type and a status, never a passage: the exception that broke
+    a render may quote the text it was building.
+
+    ``engine`` names the mode whose run is being read — a run that wrote no
+    report and named no cause says so, rather than the caller reading an
+    empty report as a report with nothing to say.
+    """
+    payload = result if isinstance(result, dict) else {}
+    markdown = getattr(payload.get("restitution_report"), "markdown", None)
+    map_status = payload.get("argument_map_status")
+    map_cause = payload.get("argument_map_cause")
+    map_fields = {
+        "argument_map_status": map_status if isinstance(map_status, str) else None,
+        "argument_map_cause": map_cause if isinstance(map_cause, str) else None,
+    }
+    if isinstance(markdown, str) and markdown.strip():
+        return ReportPayload(status="written", text=markdown, **map_fields)
+    cause = payload.get("restitution_report_cause")
+    if not isinstance(cause, str) or not cause.strip():
+        cause = f"the {engine} mode wrote no report and named no cause"
+    return ReportPayload(status="not_written", cause=cause, **map_fields)
 
 
 class ProposalStore:

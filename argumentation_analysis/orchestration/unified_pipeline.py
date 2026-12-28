@@ -1087,11 +1087,20 @@ async def run_unified_analysis(
 
             result["restitution_report"] = render_spectacular_restitution(state)
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
+            from argumentation_analysis.reporting.restitution.reference_reading import (
+                failure_cause,
+            )
+
             logger.warning(
                 "Restitution report rendering failed (fail-loud, non-fatal): %s",
                 exc,
             )
             result["restitution_report"] = None
+            # #4265 — the cause travels with the result, named by type (the
+            # exception may quote the text it was building): a caller that was
+            # asked for the report can say why there is none, where the log
+            # alone used to carry it.
+            result["restitution_report_cause"] = failure_cause(exc)
     # #4203 (item 329) — the card, on the pipeline route. The arm is ``on`` by
     # default: the report carries the card. A failed reading leaves the whole
     # report and names its cause. A run that renders no report reads nothing
