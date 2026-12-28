@@ -181,9 +181,14 @@ def test_texts_at_or_under_the_bound_produce_a_byte_identical_prompt():
             '"register_test": "proportionate|disproportionate"}\n\n'
             f"--- TAXONOMY ---\n{plugin._build_compact_taxonomy(max_depth=6)}\n--- END ---"
         )
-        assert prompt == legacy, (
-            f"at length {length} (≤ bound) the prompt must be byte-identical "
-            "to the unbounded form — a difference would miss replay keys"
+        language_instruction = (
+            "Rédige explanation en français, en deux phrases au plus ; "
+            "conserve les noms de la taxonomie.\n"
+        )
+        assert prompt.count(language_instruction) == 1
+        assert prompt.replace(language_instruction, "", 1) == legacy, (
+            f"at length {length} (≤ bound), apart from the intentional #4271 "
+            "language instruction, the full unbounded prompt must be preserved"
         )
 
 
