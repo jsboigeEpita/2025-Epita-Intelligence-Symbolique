@@ -144,6 +144,44 @@ class BudgetedTransport:
         return await self._invoke("get_chat_message_contents", *args, **kwargs)
 
 
+class GuardedCompletions:
+    """Count non-streaming SDK attempts at the create boundary, not service calls.
+
+    This is only one part of a paid runner: it does not enforce a monetary cap.
+    The client must be dedicated to this guard and have SDK retries disabled.
+    The caller must not bypass the guard through another client or endpoint.
+    """
+
+    def __init__(self, client: Any, total: CallBudget, walk: CallBudget) -> None:
+        self._client = client
+        self._create = client.chat.completions.create
+        self._total = total
+        self._walk = walk
+        self.request_hashes: List[str] = []
+
+    async def create(self, **kwargs: Any) -> Any:
+        if self._client.max_retries != 0:
+            raise SelectionError("SDK retries must be disabled")
+        if kwargs.get("stream", False) is not False:
+            raise SelectionError("streaming is not supported")
+        try:
+            payload = json.dumps(
+                kwargs, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise SelectionError("SDK request is not JSON") from exc
+        digest = hashlib.sha256(payload).hexdigest()
+
+        async def reserve_total() -> Any:
+            async def send() -> Any:
+                self.request_hashes.append(digest)
+                return await self._create(**kwargs)
+
+            return await self._total.invoke(send)
+
+        return await self._walk.invoke(reserve_total)
+
+
 def _request_bound(units: int, draws: int, per_walk: int, maximum: int) -> int:
     if not units:
         raise SelectionError("empty comparison population")

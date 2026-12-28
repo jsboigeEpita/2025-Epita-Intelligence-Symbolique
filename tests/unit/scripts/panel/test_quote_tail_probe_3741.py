@@ -10,6 +10,7 @@ from scripts.panel import _common
 from scripts.panel.quote_tail_probe_3741 import (
     BudgetedTransport,
     CallBudget,
+    GuardedCompletions,
     SelectionError,
     build_plan,
     compare_arms,
@@ -111,6 +112,92 @@ async def test_capture_walk_uses_real_settings_and_registered_functions():
     assert all(r["kernel_functions"] for r in descent)
     assert all(r["configured_settings"]["tools"] for r in descent)
     assert requests[0]["configured_settings"]["tools"] is None
+
+
+async def test_sdk_guard_counts_attempts_and_refuses_unsafe_requests():
+    attempts = []
+
+    async def create(**kwargs):
+        attempts.append(kwargs)
+        raise RuntimeError("failed attempt")
+
+    client = SimpleNamespace(
+        max_retries=0,
+        chat=SimpleNamespace(completions=SimpleNamespace(create=create)),
+    )
+    total = CallBudget(2)
+    guard = GuardedCompletions(client, total, CallBudget(2))
+    for kwargs in ({"stream": True}, {"messages": [object()]}):
+        with pytest.raises(SelectionError):
+            await guard.create(**kwargs)
+    assert total.attempted == 0
+    client.max_retries = 1
+    with pytest.raises(SelectionError, match="retries"):
+        await guard.create(messages=[])
+    client.max_retries = 0
+    results = await asyncio.gather(
+        *(guard.create(messages=[{"content": "private"}]) for _ in range(3)),
+        return_exceptions=True,
+    )
+    assert sum(isinstance(result, RuntimeError) for result in results) == 2
+    assert sum(isinstance(result, SelectionError) for result in results) == 1
+    assert len(attempts) == total.attempted == len(guard.request_hashes) == 2
+    assert "private" not in repr(guard.request_hashes)
+
+
+async def test_sdk_guard_wraps_real_connector_without_network(monkeypatch):
+    import httpx2
+    from openai import AsyncOpenAI
+    from semantic_kernel.connectors.ai.open_ai import (
+        OpenAIChatCompletion,
+        OpenAIChatPromptExecutionSettings,
+    )
+    from semantic_kernel.contents import ChatHistory
+    from semantic_kernel.exceptions.service_exceptions import ServiceResponseException
+
+    received = []
+
+    async def respond(request):
+        received.append(request)
+        return httpx2.Response(
+            200,
+            json={
+                "id": "synthetic",
+                "object": "chat.completion",
+                "created": 0,
+                "model": "synthetic",
+                "choices": [
+                    {
+                        "index": 0,
+                        "finish_reason": "stop",
+                        "message": {"role": "assistant", "content": "ok"},
+                    }
+                ],
+            },
+        )
+
+    async with httpx2.AsyncClient(transport=httpx2.MockTransport(respond)) as http:
+        client = AsyncOpenAI(
+            api_key="synthetic",
+            base_url="https://example.invalid/v1",
+            max_retries=0,
+            http_client=http,
+        )
+        endpoint = client.chat.completions
+        guard = GuardedCompletions(client, CallBudget(1), CallBudget(1))
+        monkeypatch.setattr(endpoint, "create", guard.create)
+        service = OpenAIChatCompletion(ai_model_id="synthetic", async_client=client)
+        history = ChatHistory()
+        history.add_user_message("private synthetic message")
+        settings = OpenAIChatPromptExecutionSettings(max_tokens=10)
+        response = await service.get_chat_message_contents(history, settings)
+        assert str(response[0]) == "ok"
+        assert len(received) == len(guard.request_hashes) == 1
+        assert "private" not in repr(guard.request_hashes)
+        with pytest.raises(ServiceResponseException) as failure:
+            await service.get_chat_message_contents(history, settings)
+        assert isinstance(failure.value.__cause__, SelectionError)
+        assert len(received) == 1
 
 
 async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
