@@ -25,9 +25,9 @@ trace** d'une exécution. Frontière amont unique pour la branche export :
 `multi_format_exporter.py`) — le type n'est jamais importé.
 
 Frontière aval : le paquet **produit des chaînes ou des fichiers**, jamais de décision.
-La seule écriture disque de la chaîne export est faite par l'appelant
-(`scripts/analysis/generate_spectacular_bundle.py:381-547`,
-`scripts/analysis/export_scda_state.py:29-49`) ; `MultiFormatExporter.to_csv_bundle`
+L'écriture disque de la chaîne export est faite par les appelants
+(`generate_multi_format` dans `scripts/analysis/generate_spectacular_bundle.py`,
+`export_state` dans `scripts/analysis/export_scda_state.py`) ; `MultiFormatExporter.to_csv_bundle`
 reçoit un répertoire en paramètre (`multi_format_exporter.py`, méthode `to_csv_bundle`) et ne choisit rien.
 
 **Sous-paquet enfant** : `restitution/` (20 fichiers `.py`, ~9 100 lignes) — le rapport
@@ -59,8 +59,8 @@ paquet / fichiers de test) :
 | `models.py` | 38 | **vivant, consommé interne** (3 sites) | `data_collector.py:16`, `orchestrator.py:4`, `document_assembler.py:21` |
 | `document_assembler.py` | 939 | **scaffold** — 0 prod externe, 2 internes | `data_collector.py:17`, `orchestrator.py:38` |
 | `data_collector.py` | 353 | **scaffold** — 1 interne, données factices | `orchestrator.py:26`, `data_collector.py`, méthode `DataCollector.gather_all_data` |
-| `orchestrator.py` | 73 | **résiduel** — 0 prod, 1 test de garde | `tests/.../test_import_guard_2076.py:30` |
-| `reporting.py` | 25 | **résiduel** — 0 consommateur, 0 test | `reporting.py:5` |
+| `orchestrator.py` | 73 | **résiduel** — 0 prod, 1 test de garde | `test_import_guard_2076.py`, fonction `test_reporting_orchestrator_imports_cleanly` |
+| `reporting.py` | 25 | **résiduel** — 0 consommateur, 0 test | `reporting.py`, fonction `render_markdown_report` |
 | `graph_generator.py` | 37 | **coquille vide** — 100 % commentaires | `graph_generator.py:1-37` |
 | `trace_analyzer.py` | 1191 | **résiduel** — 0 prod, 3 tests ; **collision de nom** | `trace_analyzer.py`, classe `TraceAnalyzer` |
 | `enhanced_real_time_trace_analyzer.py` | 738 | **vivant** — 1 site prod | `analysis_runner_v2.py:68` |
@@ -80,17 +80,17 @@ Développement des porteurs de sens :
   (`document_assembler.py:21`). Il ne reste qu'une définition — c'était une duplication
   de définition, pas seulement de nom, et `is` les distinguait à tort.
 - **`multi_format_exporter.py` — le cœur de la chaîne d'export.** `MultiFormatExporter`
-  (`:62`) couvre les 6 formats : `to_json:90`, `to_xml:98`, `to_markdown:154`,
-  `to_csv_bundle:203`, `to_html:239`, `to_rich_terminal:319`. Il lit l'état par
-  `get_state_snapshot(summarize=False)` pour le détail et `summarize=True` pour la
-  synthèse (`:71-80`), avec cache (`:82-84`). `_DIMENSION_LABELS` (`:21-46`) fixe les
+  couvre les 6 formats : `to_json`, `to_xml`, `to_markdown`, `to_csv_bundle`,
+  `to_html`, `to_rich_terminal`. Il lit l'état par `get_state_snapshot(summarize=False)`
+  pour le détail (`snapshot`) et `summarize=True` pour la synthèse (`summary`),
+  avec cache (`_reset_cache`). `_DIMENSION_LABELS` fixe les
   24 libellés de dimensions — c'est la table de correspondance que tout le rendu partage.
 - **Les deux analyseurs de trace sont frères, pas doublons.** `real_time_trace_analyzer.py`
-  (`RealTimeTraceAnalyzer:165`, singleton `global_trace_analyzer:407`) et
-  `enhanced_real_time_trace_analyzer.py` (`EnhancedRealTimeTraceAnalyzer:285`, singleton
-  `enhanced_global_trace_analyzer:657`) exposent **chacun un singleton de module** et une
-  famille de fonctions libres parallèles (`tool_call_tracer:410` / `enhanced_tool_call_tracer:660`).
-  Vocabulaire distinct (`RealToolCall:25` vs `EnhancedToolCall:108`), pas d'héritage commun.
+  (`RealTimeTraceAnalyzer`, singleton `global_trace_analyzer`) et
+  `enhanced_real_time_trace_analyzer.py` (`EnhancedRealTimeTraceAnalyzer`, singleton
+  `enhanced_global_trace_analyzer`) exposent **chacun un singleton de module** et une
+  famille de fonctions libres parallèles (`tool_call_tracer` / `enhanced_tool_call_tracer`).
+  Vocabulaire distinct (`RealToolCall` vs `EnhancedToolCall`), pas d'héritage commun.
 
 ## Points d'entrée valides
 
@@ -98,8 +98,9 @@ Trois entrées réelles, toutes **hors du paquet** (le paquet ne porte aucun `__
 
 1. `scripts/analysis/generate_spectacular_bundle.py` — le producteur du bundle capstone.
    Lit `outputs/scda_audit/` (`:47-52`), écrit dans `docs/reports/spectacular` (`:54`).
-   Il appelle `MultiFormatExporter` (`:371`), `ConversationBalanceAnalyzer` (`:407`),
-   `CrossReferenceGraph` (`:419`), `RepromptTraceExtractor` (`:454`).
+   Il appelle `MultiFormatExporter` dans `generate_multi_format`,
+   `ConversationBalanceAnalyzer` dans `generate_balance_report`, `CrossReferenceGraph`
+   dans `generate_cross_ref_graph` et `RepromptTraceExtractor` dans `generate_reprompt_trace`.
 2. `scripts/analysis/export_scda_state.py` — export d'un état unique vers un format.
    `--format` ∈ {json,xml,md,csv,html,rich,all} (`:56-62`), `--out` **défaut
    `outputs/scda_export`** (`:25`, gitignoré) ; l'export passe par le scrub partagé
