@@ -163,7 +163,14 @@ def test_the_kernel_factory_builds_the_named_route(monkeypatch):
             captured["service_kwargs"] = kwargs
 
     monkeypatch.setattr(llm_service, "AsyncOpenAI", _FakeAsyncOpenAI)
-    monkeypatch.setattr(llm_service, "OpenAIChatCompletion", _FakeOpenAIChatCompletion)
+    # #4239 — the factory builds the ACCOUNTED SK service, imported from
+    # ``argumentation_analysis.services.llm_cache`` when it is called, so the
+    # stand-in sits on THAT name (the SK class the factory no longer reads
+    # cannot be stood in for).
+    monkeypatch.setattr(
+        "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion",
+        _FakeOpenAIChatCompletion,
+    )
     monkeypatch.setattr(
         llm_service, "get_sdk_facing_async_client", lambda: SimpleNamespace()
     )

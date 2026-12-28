@@ -133,7 +133,7 @@ class TestEnvSentinelThroughFactory:
             os.environ.pop("PYTEST_CURRENT_TEST", None)
             with patch("argumentation_analysis.core.llm_service.AsyncOpenAI"):
                 with patch(
-                    "argumentation_analysis.core.llm_service.OpenAIChatCompletion"
+                    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
                 ) as mock_oai:
                     mock_oai.return_value = MagicMock()
                     create_llm_service("logic_service", force_authentic=True)
