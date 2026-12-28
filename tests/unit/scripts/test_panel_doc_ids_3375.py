@@ -151,6 +151,8 @@ class TestBothArmsTakeTheSelection:
         seen = {}
         # #4111 — ``main()`` locks its knowledge base: never the checkout's own.
         monkeypatch.setattr(batch, "DEFAULT_KB", tmp_path / "kb")
+        # #4214 — ``main()`` starts Java in a child first; not this test's subject.
+        monkeypatch.setattr(batch, "_java_starts", lambda: True)
 
         def _spy(definitions, max_chars=0, doc_ids=None):
             seen["doc_ids"] = doc_ids

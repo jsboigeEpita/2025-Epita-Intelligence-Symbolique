@@ -53,6 +53,15 @@ def _patch_invokecallables_env_get(overrides):
 # configured). Empty overrides close the gate in every environment.
 _NOT_CONFIGURED = {"SELF_HOSTED_LLM_ENDPOINT": "", "SELF_HOSTED_LLM_MODEL": ""}
 
+# #4239 — the path builds the ACCOUNTED SK service, which it imports from
+# ``argumentation_analysis.services.llm_cache`` when it is called. The
+# stand-in therefore sits on THAT name: the SK class the path no longer
+# reads cannot be stood in for any more (the accounted service subclasses it
+# at import time, so a patched SK class is never consulted).
+_ACCOUNTED_SERVICE = (
+    "argumentation_analysis.services.llm_cache.AccountedOpenAIChatCompletion"
+)
+
 
 class TestInvokeCamemBERTFallacy:
     """Tests for _invoke_camembert_fallacy (now self-hosted LLM)."""
@@ -114,7 +123,7 @@ class TestInvokeCamemBERTFallacy:
         # the sys.modules entry below is the mock it runs against.
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
-        ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
+        ), patch(_ACCOUNTED_SERVICE):
             with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
@@ -216,7 +225,7 @@ class TestInvokeCamemBERTFallacy:
         # imports.
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
-        ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
+        ), patch(_ACCOUNTED_SERVICE):
             with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
@@ -288,7 +297,7 @@ class TestInvokeCamemBERTFallacy:
 
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
-        ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
+        ), patch(_ACCOUNTED_SERVICE):
             with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
@@ -351,7 +360,7 @@ class TestInvokeCamemBERTFallacy:
 
         with _patch_invokecallables_env_get(env), patch("openai.AsyncOpenAI"), patch(
             "semantic_kernel.kernel.Kernel", autospec=True
-        ), patch("semantic_kernel.connectors.ai.open_ai.OpenAIChatCompletion"):
+        ), patch(_ACCOUNTED_SERVICE):
             with mocked_sys_modules_window(
                 {
                     "openai": MagicMock(AsyncOpenAI=MagicMock()),
@@ -413,7 +422,9 @@ class TestTheRegimeChoosesThePath4040:
             "SELF_HOSTED_LLM_ENDPOINT": "http://localhost:5000/v1",
             "SELF_HOSTED_LLM_MODEL": "test-model",
         }
-        with _patch_invokecallables_env_get(env), mocked_sys_modules_window(
+        with _patch_invokecallables_env_get(env), patch(
+            _ACCOUNTED_SERVICE
+        ), mocked_sys_modules_window(
             {
                 "openai": MagicMock(AsyncOpenAI=MagicMock()),
                 "semantic_kernel.kernel": MagicMock(Kernel=create_autospec(Kernel)),

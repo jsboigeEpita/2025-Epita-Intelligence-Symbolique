@@ -879,6 +879,11 @@ def _write_counter_argument_to_state(
                     else {}
                 ),
                 **({"document_reply": reply} if reply else {}),
+                **(
+                    {"objection_aim": llm_ca["objection_aim"]}
+                    if isinstance(llm_ca.get("objection_aim"), str)
+                    else {}
+                ),
             )
         return
 

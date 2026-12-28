@@ -154,6 +154,9 @@ from .unit_labels import (  # #3296 — per-act label table + legend
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
+from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+    printable_counters,
+)
 from argumentation_analysis.agents.core.counter_argument.document_reply import (
     reply_note,  # #4176 — does the document reply to the objection
 )
@@ -3492,7 +3495,9 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     args = getattr(state, "identified_arguments", {}) or {}
     fallacies = getattr(state, "identified_fallacies", {}) or {}
     quality = getattr(state, "argument_quality_scores", {}) or {}
-    counters = getattr(state, "counter_arguments", []) or []
+    # #4176 — an objection the record says is not aimed at the speaker is not
+    # printed; without that record key every counter stays.
+    counters = printable_counters(getattr(state, "counter_arguments", []) or [])
 
     if not isinstance(args, dict):
         args = {}

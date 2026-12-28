@@ -420,18 +420,6 @@ def population_of(ns: Any, anchored: bool = True) -> List[Any]:
     return population
 
 
-def budget_of(ns: Any) -> int:
-    """The per-argument budget production would give this state."""
-    from argumentation_analysis.agents.core.reading import examined_unit_budget
-    from argumentation_analysis.core.reading_window import per_argument_unit_budget
-    from argumentation_analysis.orchestration import selection as sel
-
-    budget = examined_unit_budget(ns)
-    if budget is not None:
-        return budget
-    return per_argument_unit_budget(sel.state_text_length(ns) or 0)
-
-
 def select(
     ns: Any,
     population: Sequence[Any],
@@ -451,10 +439,10 @@ def select(
     )
 
     priority_unit_ids = sel.rests_on_unit_ids(ns, population) if rests_on else None
-    return sel.select_for_budget(
+    return sel.per_argument_selection(
+        ns,
         population,
-        budget_of(ns) if k is None else k,
-        text_length=sel.state_text_length(ns),
+        budget=k,
         priority_spans=_selection_priority_spans(ns),
         priority_unit_ids=priority_unit_ids,
     )

@@ -1049,11 +1049,14 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             # AFTER the index wrote them (or skipped, named). Before this,
             # the spans had no reader on any real run: the phase was absent
             # from the panel's workflow entirely.
+            # #4138 — the same for « À lire d'abord »: the per-argument pass
+            # seats its passages first, so they must be written before it.
             depends_on=[
                 "extract",
                 "text_to_kb",
                 "first_reading",
                 "semantic_indexing",
+                "read_first",
             ],
             optional=True,
         )
@@ -1465,8 +1468,9 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         )
         # #4138 — what a reader must be warned about first: a free analysis of
         # the whole document, then at most six passages. The renderers print it
-        # before Act I; no act reads it. Off by default: without the arm the
-        # phase answers ``off`` and calls nothing.
+        # before Act I; no act reads it, and the per-argument fallacy pass seats
+        # its passages first. Off by default: without the arm the phase answers
+        # ``off`` and calls nothing.
         .add_phase(
             "read_first",
             capability="read_first",

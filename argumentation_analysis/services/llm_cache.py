@@ -16,13 +16,36 @@ import json
 import logging
 import os
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, List, Optional, cast
+from typing import (
+    Any,
+    AsyncGenerator,
+    ClassVar,
+    Dict,
+    FrozenSet,
+    List,
+    Mapping,
+    Optional,
+    cast,
+)
 
 from semantic_kernel.contents.chat_history import ChatHistory
 from semantic_kernel.contents.chat_message_content import ChatMessageContent
 from semantic_kernel.contents.function_call_content import FunctionCallContent
+from semantic_kernel.contents.streaming_chat_message_content import (
+    StreamingChatMessageContent,
+)
 from semantic_kernel.connectors.ai.chat_completion_client_base import (
     ChatCompletionClientBase,
+)
+from semantic_kernel.connectors.ai.open_ai import (
+    AzureChatCompletion,
+    OpenAIChatCompletion,
+)
+from semantic_kernel.connectors.ai.open_ai.services.open_ai_chat_completion_base import (
+    OpenAIChatCompletionBase,
+)
+from semantic_kernel.connectors.ai.prompt_execution_settings import (
+    PromptExecutionSettings,
 )
 
 from argumentation_analysis.services.model_prices import (
@@ -514,6 +537,145 @@ def _account_raw_usage(response: Any, model: Optional[str] = None) -> None:
         _usage_stats.record(prompt, completion, cost, model=model, finish_reason=finish)
     except Exception as exc:  # noqa: BLE001 — instrument must not break the call
         logger.warning("Usage accounting (raw path) skipped: %r", exc)
+
+
+# ──── One entry per MODEL REQUEST (#4239) ─────────────────────────────────
+#
+# SK 1.44 runs the auto-invoke loop INSIDE the connector
+# (``ChatCompletionClientBase.get_chat_message_contents``): a kernel call that
+# lets the model ask for a tool issues SEVERAL model requests, and only the
+# LAST one's usage reaches the caller. Counting the kernel call therefore
+# under-counted the spend — measured on the #3378 conversational pass: 422
+# calls recorded for 799 model requests, 28 % of the prompt tokens never
+# reached the counter.
+#
+# The accounting moves DOWN to the request. SK's connector calls its inner
+# method once per model request, so the service below records one entry per
+# request; the wrapper — which only ever sees the kernel call — steps aside
+# when the service it wraps already accounted, so nothing is counted twice.
+
+
+def _model_of(settings: Any, fallback: Optional[str]) -> Optional[str]:
+    """The model id the request carries (the per-call setting, the service's
+    default second) — the same precedence SK applies."""
+    return getattr(settings, "ai_model_id", None) or fallback
+
+
+class AccountsEachModelRequest(OpenAIChatCompletionBase):
+    """The per-request accounting, shared by the OpenAI and Azure services.
+
+    ``_inner_get_chat_message_contents`` is SK's per-request seam: the
+    auto-invoke loop calls it once per model request, so one call of it is one
+    request on the wire.
+    """
+
+    accounts_each_model_request: ClassVar[bool] = True
+
+    async def _inner_get_chat_message_contents(
+        self,
+        chat_history: "ChatHistory",
+        settings: "PromptExecutionSettings",
+    ) -> List["ChatMessageContent"]:
+        response = cast(
+            List["ChatMessageContent"],
+            await super()._inner_get_chat_message_contents(chat_history, settings),
+        )
+        _account_sk_usage(response, _model_of(settings, self.ai_model_id))
+        return response
+
+    async def _inner_get_streaming_chat_message_contents(
+        self,
+        chat_history: "ChatHistory",
+        settings: "PromptExecutionSettings",
+        function_invoke_attempt: int = 0,
+    ) -> AsyncGenerator[List["StreamingChatMessageContent"], Any]:
+        # The chunks of ONE request: the usage rides the last chunk of that
+        # request, and the request is over when the generator ends.
+        chunks: List[Any] = []
+        async for group in super()._inner_get_streaming_chat_message_contents(
+            chat_history, settings, function_invoke_attempt
+        ):
+            chunks.extend(group)
+            yield group
+        _account_sk_usage(chunks, _model_of(settings, self.ai_model_id))
+
+
+class AccountedOpenAIChatCompletion(AccountsEachModelRequest, OpenAIChatCompletion):
+    """The OpenAI service, counting one usage entry per model request (#4239).
+
+    The constructor is spelled out here instead of inherited: the pydantic
+    plugin synthesises a constructor out of the FIELDS, and the fields know
+    nothing of ``async_client`` — the argument every production site passes.
+    """
+
+    def __init__(
+        self,
+        ai_model_id: Optional[str] = None,
+        service_id: Optional[str] = None,
+        api_key: Optional[str] = None,
+        org_id: Optional[str] = None,
+        default_headers: Optional[Mapping[str, str]] = None,
+        async_client: Optional[Any] = None,
+        env_file_path: Optional[str] = None,
+        env_file_encoding: Optional[str] = None,
+        instruction_role: Optional[str] = None,
+    ) -> None:
+        OpenAIChatCompletion.__init__(
+            self,
+            ai_model_id=ai_model_id,
+            service_id=service_id,
+            api_key=api_key,
+            org_id=org_id,
+            default_headers=default_headers,
+            async_client=async_client,
+            env_file_path=env_file_path,
+            env_file_encoding=env_file_encoding,
+            instruction_role=instruction_role,
+        )
+
+
+class AccountedAzureChatCompletion(AccountsEachModelRequest, AzureChatCompletion):
+    """The Azure service, counting one usage entry per model request (#4239).
+
+    Same constructor story as the OpenAI twin.
+    """
+
+    def __init__(
+        self,
+        service_id: Optional[str] = None,
+        api_key: Optional[str] = None,
+        deployment_name: Optional[str] = None,
+        endpoint: Optional[str] = None,
+        base_url: Optional[str] = None,
+        api_version: Optional[str] = None,
+        ad_token: Optional[str] = None,
+        ad_token_provider: Optional[Any] = None,
+        token_endpoint: Optional[str] = None,
+        default_headers: Optional[Mapping[str, str]] = None,
+        async_client: Optional[Any] = None,
+        env_file_path: Optional[str] = None,
+        env_file_encoding: Optional[str] = None,
+        instruction_role: Optional[str] = None,
+        credential: Optional[Any] = None,
+    ) -> None:
+        AzureChatCompletion.__init__(
+            self,
+            service_id=service_id,
+            api_key=api_key,
+            deployment_name=deployment_name,
+            endpoint=endpoint,
+            base_url=base_url,
+            api_version=api_version,
+            ad_token=ad_token,
+            ad_token_provider=ad_token_provider,
+            token_endpoint=token_endpoint,
+            default_headers=default_headers,
+            async_client=async_client,
+            env_file_path=env_file_path,
+            env_file_encoding=env_file_encoding,
+            instruction_role=instruction_role,
+            credential=credential,
+        )
 
 
 # ──── Reasoning-effort knob (#3096 item 5) ────
@@ -1164,6 +1326,17 @@ class CachedChatCompletion(ChatCompletionClientBase):
             self._inner, "ai_model_id", None
         )
 
+    def _accounts_each_request(self) -> bool:
+        """#4239 — does the service behind the wrapper already count requests?
+
+        The service counts one entry per MODEL REQUEST (SK runs the
+        auto-invoke loop inside the connector, so one kernel call can hold
+        several requests). Counting the kernel call here as well would count
+        the run twice — once per request, once per call — and the kernel call
+        is the one that hides the requests.
+        """
+        return getattr(self._inner, "accounts_each_model_request", False) is True
+
     async def get_chat_message_contents(
         self,
         chat_history: ChatHistory,
@@ -1183,9 +1356,10 @@ class CachedChatCompletion(ChatCompletionClientBase):
             response = await self._inner.get_chat_message_contents(
                 chat_history=chat_history, settings=settings, **kwargs
             )
-            _account_sk_usage(
-                response, self._call_model(settings)
-            )  # #2849 — live round-trip
+            if not self._accounts_each_request():
+                _account_sk_usage(
+                    response, self._call_model(settings)
+                )  # #2849 — live round-trip
             return response
 
         # #3096 item 5 (R1227 review): the effort is part of the request's
@@ -1229,9 +1403,10 @@ class CachedChatCompletion(ChatCompletionClientBase):
             chat_history=chat_history, settings=settings, **kwargs
         )
         _cache_stats.count("live")
-        _account_sk_usage(
-            response, self._call_model(settings)
-        )  # #2849 — live round-trip (record miss)
+        if not self._accounts_each_request():
+            _account_sk_usage(
+                response, self._call_model(settings)
+            )  # #2849 — live round-trip (record miss)
         # Record is an observer: it must never change the caller's outcome.
         # A response that cannot be serialized/pickled (mock responses in
         # unit tests) is passed through unrecorded rather than failing the
@@ -1308,9 +1483,10 @@ class CachedChatCompletion(ChatCompletionClientBase):
         ):
             chunks.extend(group)
             yield group
-        _account_sk_usage(
-            chunks, self._call_model(settings)
-        )  # usage often absent on streamed chunks — still counts as a call
+        if not self._accounts_each_request():
+            _account_sk_usage(
+                chunks, self._call_model(settings)
+            )  # usage often absent on streamed chunks — still counts as a call
 
     def close(self):
         """Close the diskcache and release resources."""

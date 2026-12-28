@@ -21,7 +21,7 @@ from .fallacy_attribution import (  # #3390 — one closed vocabulary
     MOVE_AUTHORS,
     move_author_guidance_fr,  # #3429 — one definition, read by both tools
 )
-from .shared_state import RhetoricalAnalysisState
+from .shared_state import PRODUCER_AGENT_EXTRACT, RhetoricalAnalysisState
 
 sm_logger = logging.getLogger("Orchestration.PhaseState")
 
@@ -110,12 +110,24 @@ class ExtractionPhaseState(_SharedStateBase):
     """
 
     @kernel_function(
-        description="Ajoute un argument identifié à l'état.",
+        description=(
+            "Ajoute un argument identifié à l'état. "
+            "source_quote : le passage VERBATIM du texte source dont "
+            "l'argument est tiré (c'est lui qui rend l'unité localisable "
+            "dans le texte) ; sans passage, l'unité porte une absence "
+            "nommée de position."
+        ),
         name="add_identified_argument",
     )
-    def add_identified_argument(self, description: str) -> str:
+    def add_identified_argument(self, description: str, source_quote: str = "") -> str:
         try:
-            arg_id = self._state.add_argument(description)
+            # #4236 — même contrat que StateManagerPlugin : l'unité porte son
+            # producteur et, quand l'agent donne le passage, sa position.
+            arg_id = self._state.add_argument(
+                description,
+                producer=PRODUCER_AGENT_EXTRACT,
+                source_quote=source_quote or None,
+            )
             return arg_id
         except Exception as e:
             return f"FUNC_ERROR: {e}"
@@ -124,12 +136,19 @@ class ExtractionPhaseState(_SharedStateBase):
     # ``KernelArguments`` object instead of the value the caller sent: the list
     # is ``descriptions`` (#3744).
     @kernel_function(
-        description="Ajoute une liste d'arguments identifiés à l'état.",
+        description=(
+            "Ajoute une liste d'arguments identifiés à l'état. "
+            "La forme de masse ne porte pas les passages : chaque unité "
+            "porte son producteur et une absence nommée de position "
+            "(#4236)."
+        ),
         name="add_identified_arguments",
     )
     def add_identified_arguments(self, descriptions: List[str]) -> str:
         try:
-            self._state.add_identified_arguments(descriptions)
+            self._state.add_identified_arguments(
+                descriptions, producer=PRODUCER_AGENT_EXTRACT
+            )
             return f"OK: {len(descriptions)} arguments ajoutés."
         except Exception as e:
             return f"FUNC_ERROR: {e}"

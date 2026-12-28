@@ -13,7 +13,9 @@ provider serves.
 Measured through ``objectives_to_workflow`` against ``setup_registry()``, the
 registry the hierarchical orchestrator builds, not by reading the map. The
 table-level guard (every name any capability table demands has a provider)
-lives in ``test_one_capability_surface_1842.py``.
+lives in ``test_one_capability_surface_1842.py``; the state guard (every name
+the map asks for has a state writer, #4237) in
+``test_bridge_map_has_state_writers_4237.py``.
 """
 
 import pytest
@@ -126,13 +128,13 @@ def test_an_unserved_capability_is_recorded_in_the_workflow():
         {"id": "o2", "description": "Organiser un débat", "priority": "medium"},
     ]
     workflow = objectives_to_workflow(
-        objectives, _registry_serving("fallacy_detection")
+        objectives, _registry_serving("hierarchical_fallacy_detection")
     )
     assert workflow.metadata["unresolved_capabilities"] == {
         "o1": ["fol_reasoning"],
         "o2": ["adversarial_debate"],
     }
-    assert _capabilities_of(workflow, "o1") == ["fallacy_detection"]
+    assert _capabilities_of(workflow, "o1") == ["hierarchical_fallacy_detection"]
     # o2 resolved nothing: it still becomes the optional placeholder phase.
     assert _capabilities_of(workflow, "o2") == ["objective_o2"]
 
@@ -140,7 +142,7 @@ def test_an_unserved_capability_is_recorded_in_the_workflow():
 async def test_the_orchestrator_result_carries_the_unserved_capabilities():
     """The metadata has a reader: the bridge-mode result exposes it."""
     orchestrator = HierarchicalOrchestrator(
-        capability_registry=_registry_serving("fallacy_detection")
+        capability_registry=_registry_serving("hierarchical_fallacy_detection")
     )
     result = await orchestrator.analyze("Un texte court. Donc il faut agir.")
     # No kernel: the manager falls back to its four default objectives.

@@ -447,7 +447,14 @@ def _create_azure_chat_completion(
 
     logger.info("Configuration Service: AzureChatCompletion...")
     try:
-        service = AzureChatCompletion(
+        # #4239 — the service counts one usage entry per MODEL REQUEST: SK
+        # runs the auto-invoke loop inside the connector, so one kernel call
+        # can hold several requests and only the last one reaches the caller.
+        from argumentation_analysis.services.llm_cache import (
+            AccountedAzureChatCompletion,
+        )
+
+        service = AccountedAzureChatCompletion(
             service_id=service_id,
             deployment_name=deployment,
             endpoint=str(azure.endpoint),
@@ -631,7 +638,15 @@ def create_llm_service(
 
             async_client = AsyncOpenAI(**client_kwargs)
 
-            llm_instance = OpenAIChatCompletion(
+            # #4239 — the service counts one usage entry per MODEL REQUEST: SK
+            # runs the auto-invoke loop inside the connector, so one kernel
+            # call can hold several requests and only the last one reaches
+            # the caller.
+            from argumentation_analysis.services.llm_cache import (
+                AccountedOpenAIChatCompletion,
+            )
+
+            llm_instance = AccountedOpenAIChatCompletion(
                 service_id=service_id, ai_model_id=model_id, async_client=async_client
             )
             logger.info(f"Service LLM OpenAI ({model_id}) créé avec succès.")

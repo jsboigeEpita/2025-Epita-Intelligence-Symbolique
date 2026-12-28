@@ -24,6 +24,7 @@ from pathlib import Path
 # Imports Semantic Kernel et architecture
 from argumentation_analysis.core.shared_state import RhetoricalAnalysisState
 from argumentation_analysis.core.llm_service import create_llm_service
+from argumentation_analysis.core.wall_clock import scaled
 
 logger = logging.getLogger("ConversationOrchestrator")
 
@@ -765,7 +766,7 @@ class ConversationOrchestrator:
         try:
             raw_result = await asyncio.wait_for(
                 self._invoke_real_agent(agent_key, agent, text),
-                timeout=timeout,
+                timeout=scaled(timeout),
             )
         except asyncio.TimeoutError:
             self.state.agent_invocation_errors[agent_key] = "timeout"

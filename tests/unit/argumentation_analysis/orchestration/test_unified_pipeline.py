@@ -2811,16 +2811,15 @@ class TestHierarchicalFallacyWorkflow:
         names = [p.name for p in providers]
         assert "hierarchical_fallacy_detector" in names
 
-    def test_registry_hierarchical_also_provides_fallacy_detection(self):
-        """Hierarchical detector also provides generic fallacy_detection capability."""
+    def test_no_service_provides_the_generic_fallacy_detection(self):
+        """Two services answered it with two output shapes, so no state writer
+        could be keyed on it (#4237, #4241): each is asked by its own name."""
         from argumentation_analysis.orchestration.unified_pipeline import (
             setup_registry,
         )
 
         registry = setup_registry(include_optional=True)
-        providers = registry.find_for_capability("fallacy_detection")
-        names = [p.name for p in providers]
-        assert "hierarchical_fallacy_detector" in names
+        assert registry.find_for_capability("fallacy_detection") == []
 
     async def test_invoke_hierarchical_fallacy_no_taxonomy(self):
         """_invoke_hierarchical_fallacy returns skipped when taxonomy not found."""

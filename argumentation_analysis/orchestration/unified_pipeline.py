@@ -16,6 +16,7 @@ This file is the public facade — all symbols are re-exported for
 backward compatibility.
 """
 
+import asyncio
 import logging
 from dataclasses import replace
 from typing import Dict, Any, List, Optional, Set, Tuple
@@ -260,6 +261,25 @@ def _resolve_read_first(context: Optional[Dict[str, Any]]) -> str:
     return read_first_from_env()
 
 
+def _resolve_argument_map(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run builds the argument map's reader itself (#4203).
+
+    Same convention: ``context["argument_map"]`` wins, otherwise the
+    environment is read, and an unknown value raises at setup. An explicit
+    ``context["argument_map_reader"]`` needs no setting.
+    """
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        argument_map_from_env,
+        parse_argument_map_value,
+    )
+
+    if context:
+        raw = context.get("argument_map")
+        if raw is not None:
+            return parse_argument_map_value(str(raw))
+    return argument_map_from_env()
+
+
 def _resolve_document_reply(context: Optional[Dict[str, Any]]) -> str:
     """Whether this run asks if the text replies to its objections (#4176).
 
@@ -276,6 +296,24 @@ def _resolve_document_reply(context: Optional[Dict[str, Any]]) -> str:
         if raw is not None:
             return parse_document_reply_value(str(raw))
     return document_reply_from_env()
+
+
+def _resolve_objection_aim(context: Optional[Dict[str, Any]]) -> str:
+    """Whether this run asks whom each counter-argument is aimed at (#4176).
+
+    Same convention: ``context["objection_aim"]`` wins, otherwise the
+    environment is read; an unknown value raises here, at setup.
+    """
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        objection_aim_from_env,
+        parse_objection_aim_value,
+    )
+
+    if context:
+        raw = context.get("objection_aim")
+        if raw is not None:
+            return parse_objection_aim_value(str(raw))
+    return objection_aim_from_env()
 
 
 def _resolve_blind_spot_check(context: Optional[Dict[str, Any]]) -> str:
@@ -768,6 +806,27 @@ async def run_unified_analysis(
     if state is not None:
         state.document_reply_armed = document_reply
 
+    # #4176 — the objection-aim check, resolved once, before the DAG.
+    from argumentation_analysis.agents.core.counter_argument.objection_aim import (
+        objection_aim_state_value,
+    )
+
+    objection_aim = objection_aim_state_value(_resolve_objection_aim(context))
+    if state is not None:
+        state.objection_aim_armed = objection_aim
+
+    # #4203 — read here so that an unknown value refuses before any spend; the
+    # map itself is read at render time, after the DAG.
+    argument_map = _resolve_argument_map(context)
+    # An explicit reader that cannot be used refuses here too, not after the run.
+    map_reader = context.get("argument_map_reader") if context else None
+    if map_reader is not None and (
+        not render_restitution or state is None or not callable(map_reader)
+    ):
+        raise ValueError(
+            "argument map requires restitution, state and a callable reader"
+        )
+
     # JPype warmup: eagerly initialise JVM + Tweety classes before DAG
     # execution to eliminate the race condition where multiple parallel
     # phases call asyncio.to_thread() → TweetyInitializer concurrently
@@ -925,13 +984,6 @@ async def run_unified_analysis(
     # from the completed state. Lazy import keeps the renderer decoupled from
     # the pipeline (file-disjoint lane). Honest on any state — missing acts are
     # named by the renderer, never fabricated (#1019/#369).
-    map_reader = context.get("argument_map_reader") if context else None
-    if map_reader is not None and (
-        not render_restitution or state is None or not callable(map_reader)
-    ):
-        raise ValueError(
-            "argument map requires restitution, state and a callable reader"
-        )
     if render_restitution and state is not None:
         try:
             from argumentation_analysis.reporting.restitution.pipeline_adapter import (
@@ -939,13 +991,26 @@ async def run_unified_analysis(
             )
 
             result["restitution_report"] = render_spectacular_restitution(state)
-            if map_reader is not None:
+            if map_reader is not None or argument_map == "on":
                 try:
                     from argumentation_analysis.reporting.restitution.reference_reading import (
                         read_reference,
                     )
 
-                    reading = read_reference(state.raw_text, map_reader)
+                    window_reader = None
+                    if map_reader is None:
+                        from argumentation_analysis.orchestration.invoke_callables import (
+                            _make_argument_map_readers,
+                        )
+
+                        readers = _make_argument_map_readers()
+                        if readers is None:
+                            raise RuntimeError("no LLM route is configured")
+                        map_reader, window_reader = readers
+                    # The calls are synchronous: keep the event loop free.
+                    reading = await asyncio.to_thread(
+                        read_reference, state.raw_text, map_reader, window_reader
+                    )
                     mapped = render_spectacular_restitution(
                         state, reference_reading=reading
                     )

@@ -1488,9 +1488,16 @@ def defining_move_spans(state: Any) -> List[Tuple[int, int]]:
     return spans
 
 
-def examined_unit_budget(state: Any, bound: Optional[int] = None) -> Optional[int]:
+def examined_unit_budget(
+    state: Any, bound: Optional[int] = None, seats: int = 0
+) -> Optional[int]:
     """#3511 (R1164 rework) — the per-argument budget once the reading has
     named its arguments: ``min(N, max(k(L), named))``.
+
+    ``seats`` (#4138) counts the units « À lire d'abord » seats before the
+    pick; they are added to the named, ``min(N, max(k(L), named + seats))``,
+    so a passage of the section does not take the place of a named move. 0,
+    the default, is the budget without the section.
 
     A function of the STATE deliberately, so the coordinator replays panel
     states through this one seam, free. The named never REDUCE the budget
@@ -1514,7 +1521,7 @@ def examined_unit_budget(state: Any, bound: Optional[int] = None) -> Optional[in
     inventory = bound if bound is not None else inventory_budget(len(raw))
     return min(
         inventory,
-        max(per_argument_unit_budget(len(raw)), len(speaker_moves(state))),
+        max(per_argument_unit_budget(len(raw)), len(speaker_moves(state)) + seats),
     )
 
 

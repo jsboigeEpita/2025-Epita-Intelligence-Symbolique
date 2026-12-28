@@ -40,6 +40,7 @@ PIPELINE_WAITS = (
     "plugins/fallacy_workflow_plugin.py",
     "reporting/**/*.py",
     "agents/core/**/*.py",
+    "orchestration/conversation_orchestrator.py",
 )
 #: A wait that surrounds no model call keeps its own limit.
 NO_MODEL_BEHIND = {("invoke_callables.py", "_DUNG_TIMEOUT_S")}
@@ -152,6 +153,36 @@ class TestWhatIsDerived:
         monkeypatch.setenv(WALL_CLOCK_SCALE_ENV, "4")
         for regime, seconds in before.items():
             assert _neural_reading_limit_s(200_000, regime) == seconds * 4
+
+
+def _run_slow_agent(limit: float, seconds: float):
+    """One real-mode agent of ``seconds`` under ``limit`` (#4238)."""
+    from argumentation_analysis.orchestration.conversation_orchestrator import (
+        AnalysisState,
+        ConversationLogger,
+        ConversationOrchestrator,
+    )
+
+    async def _slow(agent_key, agent, text):
+        await asyncio.sleep(seconds)
+        return {"fallacies": []}
+
+    orchestrator = ConversationOrchestrator.__new__(ConversationOrchestrator)
+    orchestrator.conv_logger = ConversationLogger()
+    orchestrator.state = AnalysisState()
+    orchestrator._invoke_real_agent = _slow
+    return asyncio.run(
+        orchestrator._run_real_agent("informal", object(), "text", timeout=limit)
+    )
+
+
+class TestTheRealConversationAgent:
+    def test_a_slow_agent_is_cut_without_the_setting(self):
+        assert _run_slow_agent(0.1, 0.4) == {"error": "timeout"}
+
+    def test_the_same_agent_completes_with_it(self, monkeypatch):
+        monkeypatch.setenv(WALL_CLOCK_SCALE_ENV, "30")
+        assert "error" not in _run_slow_agent(0.1, 0.4)
 
 
 def _unscaled_waits(name: str, source: str):
