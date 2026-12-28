@@ -2129,12 +2129,17 @@ async def _run_conversational_analysis_inner(
                 await generate_and_render_for_conversational_state(state, text)
             )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
+            from argumentation_analysis.reporting.restitution.reference_reading import (
+                failure_cause,
+            )
+
             logger.warning(
                 "Conversational restitution rendering failed (fail-loud, "
                 "non-fatal): %s",
                 exc,
             )
             result["restitution_report"] = None
+            result["restitution_report_cause"] = failure_cause(exc)
         if map_reader is not None or argument_map == "on":
             map_seconds = (
                 None

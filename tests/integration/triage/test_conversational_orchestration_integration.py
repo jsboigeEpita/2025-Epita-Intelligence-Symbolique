@@ -274,6 +274,31 @@ class TestConversationalPipelineIntegration:
         )
         assert "indisponible" in result["restitution_report"].markdown.lower()
 
+    async def test_failed_report_names_cause_and_keeps_conversation(self, monkeypatch):
+        from argumentation_analysis.reporting.restitution.reference_reading import (
+            ARGUMENT_MAP_ENV_VAR,
+        )
+
+        monkeypatch.setenv(ARGUMENT_MAP_ENV_VAR, "off")
+        mock_kernel, mock_service, make_fake_agent = _make_mock_pipeline()
+        with (
+            _pipeline_patches(mock_kernel, make_fake_agent) as mock_llm,
+            patch(
+                "argumentation_analysis.reporting.restitution.conversational_adapter.generate_and_render_for_conversational_state",
+                new=AsyncMock(side_effect=ValueError("private document text")),
+            ),
+            patch(
+                "socket.socket.connect", side_effect=AssertionError("network forbidden")
+            ),
+        ):
+            mock_llm.return_value = mock_service
+            result = await run_conversational_analysis(
+                text="A plant grows.", max_turns_per_phase=2, render_restitution=True
+            )
+        assert result["restitution_report"] is None
+        assert result["restitution_report_cause"] == "ValueError"
+        assert result["total_messages"] > 0
+
     async def test_no_restitution_does_not_read_argument_map(self, monkeypatch):
         """The default conversational run does not start the map reader."""
         from argumentation_analysis.orchestration import invoke_callables
