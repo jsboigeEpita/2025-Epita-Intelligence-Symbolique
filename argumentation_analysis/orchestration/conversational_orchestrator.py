@@ -25,7 +25,7 @@ import os
 import re
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import semantic_kernel as sk
 from semantic_kernel.agents import ChatCompletionAgent
@@ -931,6 +931,7 @@ async def run_conversational_analysis(
     room_policy: str = ROOM_POLICY_PHASE_CASTING,
     capability_registry: Optional[Any] = None,
     state_sink: Optional[List[Any]] = None,
+    argument_map_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run a full conversational analysis on the input text.
 
@@ -995,6 +996,11 @@ async def run_conversational_analysis(
             never reads it back; it exists so a caller whose coroutine is
             killed at a safety net (``asyncio.wait_for``) can still reach the
             partial state the internal wall-clock bound would have returned.
+        argument_map_context: Optional map settings, using the pipeline's
+            ``argument_map`` and ``argument_map_reader`` keys. A bounded run
+            gives the map only its remaining wall-clock time; on exhaustion the
+            ordinary report is retained and the map failure is named. Map calls
+            use the shared raw-SDK reader, not the conversational call counter.
 
     Returns dict with state snapshot, conversation history, and metrics.
     """
@@ -1032,6 +1038,7 @@ async def run_conversational_analysis(
             room_policy=room_policy,
             capability_registry=capability_registry,
             state_sink=state_sink,
+            argument_map_context=argument_map_context,
         )
 
 
@@ -1176,6 +1183,7 @@ async def _run_conversational_analysis_inner(
     room_policy: str = ROOM_POLICY_PHASE_CASTING,
     capability_registry: Optional[Any] = None,
     state_sink: Optional[List[Any]] = None,
+    argument_map_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Inner implementation of run_conversational_analysis, already inside llm_budget_scope."""
     start_time = time.time()
@@ -1238,6 +1246,20 @@ async def _run_conversational_analysis_inner(
         )
 
         reprompt_extractor = RepromptTraceExtractor()
+
+    # Match the pipeline: reject invalid map settings before any model calls.
+    from argumentation_analysis.orchestration.unified_pipeline import (
+        _resolve_argument_map,
+    )
+
+    argument_map = _resolve_argument_map(argument_map_context)
+    map_reader = (
+        argument_map_context.get("argument_map_reader")
+        if argument_map_context
+        else None
+    )
+    if map_reader is not None and (not render_restitution or not callable(map_reader)):
+        raise ValueError("argument map requires restitution and a callable reader")
 
     # 1. Setup kernel + LLM — one seam, one route (#2352/#2370)
     kernel = _build_conversational_kernel()
@@ -2107,14 +2129,60 @@ async def _run_conversational_analysis_inner(
                 await generate_and_render_for_conversational_state(state, text)
             )
         except Exception as exc:  # noqa: BLE001 — reporting must never fail the run
+            from argumentation_analysis.reporting.restitution.reference_reading import (
+                failure_cause,
+            )
+
             logger.warning(
                 "Conversational restitution rendering failed (fail-loud, "
                 "non-fatal): %s",
                 exc,
             )
             result["restitution_report"] = None
+            result["restitution_report_cause"] = failure_cause(exc)
+        if map_reader is not None or argument_map == "on":
+            map_seconds = (
+                None
+                if max_wall_seconds is None
+                else max(0.0, max_wall_seconds - (time.time() - start_time))
+            )
+            await _add_conversational_argument_map(
+                result, state, map_reader, map_seconds
+            )
 
     return result
+
+
+async def _add_conversational_argument_map(
+    result: Dict[str, Any],
+    state: Any,
+    map_reader: Optional[Callable[[str], Any]] = None,
+    limit: Optional[float] = None,
+) -> None:
+    """Use the pipeline's map reader while retaining the ordinary report on failure."""
+    from argumentation_analysis.orchestration.unified_pipeline import read_argument_map
+    from argumentation_analysis.reporting.restitution.reference_reading import (
+        failure_cause,
+    )
+
+    try:
+        if limit is not None and limit <= 0:
+            raise TimeoutError("conversational wall-clock budget exhausted")
+        result.update(await read_argument_map(state, map_reader, limit=limit))
+        reading = result.get("argument_map_reading")
+        if reading is not None:
+            from argumentation_analysis.reporting.restitution.pipeline_adapter import (
+                render_spectacular_restitution,
+            )
+
+            result["restitution_report"] = render_spectacular_restitution(
+                state, reference_reading=reading
+            )
+    except Exception as exc:  # noqa: BLE001 — preserve the existing report
+        cause = failure_cause(exc)
+        logger.warning("Conversational argument map not rendered: %s", cause)
+        result["argument_map_status"] = "failed"
+        result["argument_map_cause"] = cause
 
 
 def _should_add_reanalysis_phase(
