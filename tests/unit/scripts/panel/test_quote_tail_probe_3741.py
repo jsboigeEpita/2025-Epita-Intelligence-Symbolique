@@ -59,6 +59,34 @@ def test_request_fingerprints_are_order_sensitive_and_hide_text():
         fingerprint_unit("doc_A/unit1", {"x": object()}, requests)
 
 
+def test_service_capture_includes_roles_content_and_settings():
+    from semantic_kernel.connectors.ai.open_ai import OpenAIChatPromptExecutionSettings
+    from semantic_kernel.contents import ChatHistory
+
+    from scripts.panel.replay_quote_tail_3741 import _capture_chat_request
+
+    history = ChatHistory()
+    history.add_system_message("synthetic system")
+    history.add_user_message("synthetic user")
+    settings = OpenAIChatPromptExecutionSettings(max_tokens=32)
+    captured = _capture_chat_request("get_chat_message_content", history, settings, {})
+    assert [message["role"] for message in captured["messages"]] == ["system", "user"]
+    assert "synthetic system" in str(captured["messages"])
+    assert captured["settings"]["max_tokens"] == 32
+    altered = _capture_chat_request(
+        "get_chat_message_content",
+        history,
+        OpenAIChatPromptExecutionSettings(max_tokens=64),
+        {},
+    )
+    assert (
+        fingerprint_unit("u", {"x": 1}, [captured])["prompt_sha"]
+        != fingerprint_unit("u", {"x": 1}, [altered])["prompt_sha"]
+    )
+    with pytest.raises(ValueError, match="unsupported"):
+        _capture_chat_request("method", history, object(), {})
+
+
 async def test_call_budget_reserves_attempts_before_concurrent_transport_calls():
     budget = CallBudget(2)
     calls = []

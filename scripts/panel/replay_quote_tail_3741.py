@@ -351,6 +351,42 @@ def kind_of(prompt: str) -> str:
     return "other"
 
 
+def _request_value(value: Any) -> Any:
+    """Normalize transport inputs without silently discarding unknown objects."""
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, (list, tuple)):
+        return [_request_value(item) for item in value]
+    if isinstance(value, dict):
+        if not all(isinstance(key, str) for key in value):
+            raise ValueError("request mapping has non-string keys")
+        return {key: _request_value(item) for key, item in value.items()}
+    from pydantic import BaseModel
+
+    if isinstance(value, BaseModel):
+        return _request_value(value.model_dump(mode="json"))
+    raise ValueError("unsupported request input")
+
+
+def _capture_chat_request(
+    method: str, chat_history: Any, settings: Any, kwargs: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Capture message objects, settings and explicit transport kwargs in memory.
+
+    This is the service boundary, not the SDK HTTP payload. Kernel tool
+    definitions are not yet captured: a caller must not call this complete.
+    """
+    messages = getattr(chat_history, "messages", None)
+    if not isinstance(messages, list):
+        raise ValueError("chat history has no message list")
+    return {
+        "method": method,
+        "messages": _request_value(messages),
+        "settings": _request_value(settings),
+        "kwargs": _request_value(kwargs),
+    }
+
+
 async def walk(
     cls: Any,
     stored: str,
@@ -360,6 +396,7 @@ async def walk(
     *,
     use_one_shot: bool = False,
     wide_net_answer: Optional[str] = None,
+    captured_requests: Optional[List[Dict[str, Any]]] = None,
 ) -> Tuple[Optional[List[str]], str]:
     """The real entry once, on one path: the prompts it sent, or an error's type."""
     from semantic_kernel import Kernel
@@ -394,6 +431,12 @@ async def walk(
             kernel: Any = None,
             **kw: Any,
         ) -> List[Any]:
+            if captured_requests is not None:
+                captured_requests.append(
+                    _capture_chat_request(
+                        "get_chat_message_contents", chat_history, settings, kw
+                    )
+                )
             self.prompts.append("\n".join(self._users(chat_history)))
             reply = (
                 self._descent.pop(0)
@@ -409,6 +452,12 @@ async def walk(
             kernel: Any = None,
             **kw: Any,
         ) -> str:
+            if captured_requests is not None:
+                captured_requests.append(
+                    _capture_chat_request(
+                        "get_chat_message_content", chat_history, settings, kw
+                    )
+                )
             prompt = "\n".join(self._users(chat_history))
             self.prompts.append(prompt)
             if prompt.startswith("Analyze this text exhaustively"):
