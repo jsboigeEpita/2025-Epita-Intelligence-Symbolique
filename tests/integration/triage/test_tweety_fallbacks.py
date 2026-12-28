@@ -32,6 +32,9 @@ caller rules are never overridden), so the tests exercise only the chain they
 claim to test. TestNoTranslatorEgressGuard pins it born-red.
 """
 
+import sys
+from unittest.mock import MagicMock
+
 import pytest
 
 from argumentation_analysis.orchestration.unified_pipeline import (
@@ -56,6 +59,11 @@ from argumentation_analysis.orchestration.unified_pipeline import (
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 
 pytestmark = pytest.mark.integration
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which no
+# longer reports a started JVM; the tests guarded below build Tweety handlers
+# and need a real JVM (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -303,6 +311,10 @@ class TestInvokeRankingFallback:
             assert "arguments" not in result  # The mismatch
 
 
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestInvokeAspicFallback:
     async def test_returns_dict(self):
         result = await _invoke_aspic(SAMPLE_TEXT, dict(ASPIC_CTX))
@@ -627,6 +639,10 @@ class TestQualityToRankingChain:
 class TestStateSnapshotAfterFallbackChain:
     """Verify state snapshot keys after running multiple fallbacks."""
 
+    @pytest.mark.skipif(
+        _jpype_is_mocked,
+        reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+    )
     async def test_snapshot_contains_all_result_keys(self, fresh_state):
         # #1879: aspic in this chain would traverse the LLM translator on an
         # empty ctx — carry its short-circuit rules (only key aspic reads).
@@ -710,6 +726,10 @@ class TestNoTranslatorEgressGuard:
     invoke reaches its translator and the counter trips.
     """
 
+    @pytest.mark.skipif(
+        _jpype_is_mocked,
+        reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+    )
     async def test_fixed_contexts_never_reach_a_translator(self, monkeypatch):
         from argumentation_analysis.orchestration import (
             structured_arg_translator as sat,

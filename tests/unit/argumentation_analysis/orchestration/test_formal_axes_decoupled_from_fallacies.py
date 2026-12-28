@@ -60,6 +60,7 @@ def _context(args, *, fallacies, translations=None):
     return ctx
 
 
+@pytest.mark.jpype
 class TestPropositionalBeliefSetIgnoresFallacies:
     """#1637 — the PL belief set is built from the source arguments only."""
 

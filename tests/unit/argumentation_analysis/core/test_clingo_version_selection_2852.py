@@ -36,6 +36,10 @@ from argumentation_analysis.core import jvm_setup
 
 SATISFIABLE_PROGRAM = "a.\nb :- a."
 
+# The process-level rejection registry as imported — what a later test of the
+# worker inherits when the fixture below does not isolate it (#4249).
+_PROCESS_REJECTIONS = jvm_setup.EXTERNAL_TOOL_REJECTIONS
+
 
 def _fake_clingo(directory: Path, version: str) -> Path:
     """A probe-able clingo: a real executable printing a real version banner."""
@@ -136,7 +140,10 @@ def _jvm_or_skip():
 @pytest.fixture
 def isolated_registry(monkeypatch, tmp_path):
     """Re-run the production configuration against a stubbed ext_tools, a
-    controlled PATH and a stubbed downloader; restore the registry after."""
+    controlled PATH and a stubbed downloader; restore the registries after.
+
+    #4249: the rejections registry is process state too — left alone, the
+    rejection naming this fixture's temp path outlived the test."""
     _jvm_or_skip()
     ext = tmp_path / "ext_tools"
     (ext / "clingo").mkdir(parents=True)
@@ -144,6 +151,11 @@ def isolated_registry(monkeypatch, tmp_path):
     monkeypatch.setattr(jvm_setup, "download_clingo", lambda *a, **k: False)
     monkeypatch.setattr(
         jvm_setup, "EXTERNAL_TOOL_PATHS", dict(jvm_setup.EXTERNAL_TOOL_PATHS)
+    )
+    monkeypatch.setattr(
+        jvm_setup,
+        "EXTERNAL_TOOL_REJECTIONS",
+        dict(jvm_setup.EXTERNAL_TOOL_REJECTIONS),
     )
     yield ext
 
@@ -210,6 +222,28 @@ def test_say_so_when_only_incompatible_binaries_exist(
     assert any("clingo" in r.message.lower() for r in caplog.records), caplog.text
 
 
+def test_isolated_registry_keeps_its_rejections_out_of_the_process_registry(
+    isolated_registry: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#4249: the fixture copied ``EXTERNAL_TOOL_PATHS`` but wrote
+    ``EXTERNAL_TOOL_REJECTIONS['clingo']`` into the process registry.
+
+    Measured in the base sweep: ``test_asp_jvm_empty_models_2626`` then read a
+    rejection naming THIS test's temp path (``…\\mute_only\\clingo.bat -> no
+    version banner (wanted 5.4.0)``) that its own process never probed."""
+    mute = _mute_clingo(isolated_registry.parent / "mute_only")
+    monkeypatch.setattr(shutil, "which", _which_returning(mute))
+
+    jvm_setup._configure_external_tools()
+
+    written = jvm_setup.EXTERNAL_TOOL_REJECTIONS.get("clingo")
+    assert written, jvm_setup.EXTERNAL_TOOL_REJECTIONS
+    assert _PROCESS_REJECTIONS.get("clingo") != written, (
+        "#4249: the isolated registry wrote its rejection into the process "
+        "registry — every later test of the worker inherits it"
+    )
+
+
 # ── The leftover non-Windows sibling that broke the JVM run (error=193) ────
 
 
@@ -263,6 +297,9 @@ def test_missing_compatible_binary_is_counted_in_phase_output(monkeypatch):
         "EXTERNAL_TOOL_REJECTIONS",
         {"clingo": "wanted 5.4.0; X -> 5.8.0 (wanted 5.4.0)"},
     )
+    # #4249: the rejection registry is only filled after a JVM boot
+    # (_configure_external_tools): the "say so" happens on a started JVM.
+    monkeypatch.setattr(jvm_setup, "is_jvm_started", lambda: True)
 
     from argumentation_analysis.orchestration.invoke_callables import (
         _invoke_asp_reasoning,

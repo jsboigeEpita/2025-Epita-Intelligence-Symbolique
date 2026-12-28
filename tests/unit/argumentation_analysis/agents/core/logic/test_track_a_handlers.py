@@ -518,6 +518,7 @@ class TestADFHandler:
 # =====================================================================
 
 
+@pytest.mark.jpype
 class TestASPICHandler:
     """Test ASPICHandler with mocked JVM."""
 

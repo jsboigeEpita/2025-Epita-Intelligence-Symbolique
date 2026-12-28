@@ -600,6 +600,7 @@ class TestNlToLogicSite:
         ]
 
 
+@pytest.mark.jpype
 class TestPlAndFolSites:
     """The selection is computed once, before the arms: a no-formula Pass 2
     (fake client) reaches the NL fallback, which is asked about the HEAD of

@@ -29,6 +29,8 @@ from argumentation_analysis.reporting.restitution.reading_record import (
     format_reading_block,
 )
 
+import pytest
+
 _HEAD = 4000
 _SOURCE = 90_000
 
@@ -274,6 +276,7 @@ def _no_translations():
 
 
 class TestTheArmsRecordBothReads:
+    @pytest.mark.jpype
     def test_the_pl_arm_records_units_and_sends_an_excerpt_prompt(self):
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_propositional_logic,
@@ -306,6 +309,7 @@ class TestTheArmsRecordBothReads:
             "EXCERPT" in texts
         ), "the wide-net prompt must name what the model actually receives"
 
+    @pytest.mark.jpype
     def test_the_pl_head_records_the_wide_pass_formulas(self):
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_propositional_logic,

@@ -39,6 +39,13 @@ from argumentation_analysis.core.config import settings, ModalSolverChoice
 from argumentation_analysis.core.jvm_setup import initialize_jvm
 from argumentation_analysis.agents.core.logic.modal_logic_agent import ModalLogicAgent
 from argumentation_analysis.agents.core.logic.tweety_bridge import TweetyBridge
+import sys
+from unittest.mock import MagicMock
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # The DoD's canonical synthetic belief set: necessity implies wetness from rain.
 CONSISTENT_KB_JSON = {
@@ -94,6 +101,10 @@ def tweety_solver():
         settings.modal_prefer_spass_when_available = previous_prefer
 
 
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 class TestConstructModalKbRoundTripDecides:
     """The constructor's output must parse AND decide via SimpleMlReasoner — the
     FP-11 anti-theater guard: the verdict comes from a real reasoner, not a

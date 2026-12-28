@@ -70,6 +70,7 @@ def test_validation_rejected_request_releases_its_unit(
     assert auth._budget_used == 1
 
 
+@pytest.mark.jpype
 def test_local_route_validation_error_never_touches_the_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

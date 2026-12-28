@@ -15,6 +15,12 @@ from argumentation_analysis.agents.core.logic.propositional_logic_agent import (
 )
 from argumentation_analysis.agents.factory import AgentFactory
 from argumentation_analysis.config.settings import AppSettings
+import sys
+
+# #4249: under --disable-jvm-session jpype is the conftest stand-in, which
+# no longer reports a started JVM; the tests guarded below need a real one
+# (#2482 idiom).
+_jpype_is_mocked = isinstance(sys.modules.get("jpype"), MagicMock)
 
 # Définir un nom d'agent de test
 TEST_AGENT_NAME = "TestWatsonAssistant"
@@ -117,6 +123,10 @@ def test_watson_logic_assistant_default_name_and_prompt(
 
 @pytest.mark.asyncio
 @pytest.mark.llm_integration
+@pytest.mark.skipif(
+    _jpype_is_mocked,
+    reason="--disable-jvm-session: jpype is a mock, this test needs a real JVM",
+)
 async def test_get_agent_belief_set_content(
     mock_kernel_with_llm: Kernel, mock_tweety_bridge: MagicMock
 ) -> None:

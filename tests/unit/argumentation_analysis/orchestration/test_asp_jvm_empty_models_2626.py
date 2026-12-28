@@ -170,6 +170,32 @@ def test_python_binding_states_unsatisfiable(monkeypatch):
     assert "jvm_refused" not in res, res
 
 
+def test_python_binding_ignores_a_rejection_left_by_another_test(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#4249: the rejection registry is process state. With no JVM started
+    that state is not evidence: a rejection naming another test's temp path
+    must not reach ``jvm_refused`` (measured in the base sweep: this test read
+    ``no compatible clingo binary (…\\mute_only\\clingo.bat -> no version
+    banner (wanted 5.4.0))``, which its own process never probed)."""
+    if not _python_clingo_available():
+        pytest.skip("the clingo Python package is not installed")
+    monkeypatch.setattr(jvm_setup, "is_jvm_started", lambda: False)
+    paths = dict(jvm_setup.EXTERNAL_TOOL_PATHS)
+    paths.pop("clingo", None)
+    monkeypatch.setattr(jvm_setup, "EXTERNAL_TOOL_PATHS", paths)
+    monkeypatch.setattr(
+        jvm_setup,
+        "EXTERNAL_TOOL_REJECTIONS",
+        {"clingo": "no version banner (wanted 5.4.0) — left by another test"},
+    )
+
+    res = _run(UNSATISFIABLE_PROGRAM)
+
+    assert res["solver"] == "clingo_python", res
+    assert "jvm_refused" not in res, res
+
+
 def _real_clingo_registered():
     path = jvm_setup.EXTERNAL_TOOL_PATHS.get("clingo")
     return bool(path) and jvm_setup.is_jvm_started()

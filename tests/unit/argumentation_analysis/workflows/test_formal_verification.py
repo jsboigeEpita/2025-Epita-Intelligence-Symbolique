@@ -318,6 +318,7 @@ class TestInvokeCallables:
         assert result["extraction_method"] == "heuristic"
         assert result["claim_count"] == 0  # Too short (< 20 chars heuristic threshold)
 
+    @pytest.mark.jpype
     @pytest.mark.asyncio
     async def test_invoke_propositional_logic_error_fallback(self):
         from argumentation_analysis.orchestration.unified_pipeline import (
