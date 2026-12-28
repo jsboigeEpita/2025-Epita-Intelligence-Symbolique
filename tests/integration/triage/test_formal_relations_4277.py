@@ -132,8 +132,11 @@ def test_conditional_builder_preserves_premise_and_conclusion():
     assert {str(p) for p in stored.getPremise()} == {"bird"}
 
 
-def test_conditional_query_uses_the_premise():
+@pytest.mark.parametrize("reasoner", CLHandler.supported_reasoners())
+def test_conditional_query_uses_the_premise(reasoner, monkeypatch):
     handler = CLHandler(ready_initializer())
+    if reasoner == "z_reasoner":
+        monkeypatch.setattr(handler, "_get_reasoner", handler._try_load_z_reasoner)
     kb = handler.create_knowledge_base([("flies", "bird"), ("!flies", "fish")])
     positive, positive_message = handler.query(kb, "flies", "bird")
     negative, negative_message = handler.query(kb, "flies", "fish")
