@@ -42,7 +42,7 @@ Chaque colonne de la table vient d'une mesure, pas d'une impression :
 
 | projet | capacité offerte (README/code) | où elle vit dans le tronc | consumer de production | atteint le rendu ? | singulier vs zero-shot ? | verdict |
 |---|---|---|---|---|---|---|
-| **1.4.1-JTMS** | graphe de croyances à justifications, rétraction, chargement JSON (`README.md`) | `services/jtms/jtms_core.py` (JTMS), `services/jtms/atms_core.py` (ATMS) ; enregistrés `registry_setup.py:178-196` | `belief_maintenance` ×12 (`orchestration/workflows.py:261,351,541,680`…), `atms_reasoning` ×3 (`workflows.py:1044`, `workflows/formal_verification.py:167`) | **oui, comme signal dérivé** : `state.jtms_beliefs` lu par `compute_argument_convergence` (`plugins/narrative_synthesis_plugin.py:499`) → `global_projection.py:78` ; #3145 la classe DÉRIVÉE (l'écho JTMS d'un sophisme ne compte pas comme méthode indépendante, `narrative_synthesis_plugin.py:474-480`) ; l'ATMS atteint lui aussi le rendu, même forme dérivée : `narrative_synthesis_plugin.py:143-167` lit `state.atms_contexts` dans la convergence (**correction R1140** : la première version de cette cellule disait « aucun lecteur » — le census `getattr` initial ne couvrait que `reporting/restitution/` et un producteur d'acte vit dans `plugins/` ; le grep large `git grep -n atms_contexts` voit la lecture) | **oui** — la rétraction sous nouvelle information est instrumentale ; un zero-shot ne rejoue pas un JTMS | **kept and reaching the reader** (honnêtement : comme contenu cité, pas comme voix indépendante) |
+| **1.4.1-JTMS** | graphe de croyances à justifications, rétraction, chargement JSON (`README.md`) | `services/jtms/jtms_core.py` (JTMS), `services/jtms/atms_core.py` (ATMS) ; enregistrés `registry_setup.py:178-196` | `belief_maintenance` ×12 (`orchestration/workflows.py:261,351,541,680`…), `atms_reasoning` ×3 (`workflows.py:1044`, `workflows/formal_verification.py:167`) | **non dans les actes du panel** : la phase `narrative_synthesis` — dont la prose en f-string portait « Le système JTMS maintient N croyance(s) », et la ligne de l'ATMS — a quitté le workflow `spectacular` (#1115), que le panel exécute ; la dernière forme qui restait dans les actes était la plus petite rétraction, qui comptait les passages que le détecteur de sophismes avait déjà signalés (86 résultats sur 86), et #4225 l'a prise dehors le 27/12, à juste titre. L'annexe garde le chiffre et dit ce qu'il compte. Census du 29/12 (c28a, c28b, c29a, c29b ; `scripts/audit/reach_census.py`, table complète dans #3550) : champ rempli 9/10, **aucun projecteur Act III**, nommé dans les actes **0/10 sur c29b** (8/10 sur c28a et c28b, 4/10 sur c29a). **Ce que le census ne lit pas** : `state.jtms_beliefs` reste lu par la convergence (`plugins/narrative_synthesis_plugin.py:518` → `reporting/restitution/global_projection.py:78`), où la rétraction reste un signal **dérivé**, jamais un témoin (#3145) ; la colonne « nommé dans les actes » compte le vocabulaire du projet (`r[ée]tractation`), pas cette lecture — l'absence de projecteur Act III n'est pas un zéro mesuré | **la question est posée** : « quel passage n'a plus de raison si celui-ci est retiré ? » est une rétraction, et la ligne 352 de la file (#3533) la donne au module JTMS, pas à une fonction neuve ; la banque de #4272 la garde | **kept, à l'annexe avec sa mesure** (le troisième état de #3550) : le lecteur n'apprend rien de ce projet dans les actes aujourd'hui ; si la banque de #4272 ne garde pas la question, le projet y reste, avec sa mesure |
 | **1_2_7_argumentation_dialogique** | débat multi-agents, 6 personnalités argumentatives (`README.md`) | `agents/core/debate/debate_agent.py` (DebateAgent 8 personnalités) ; enregistré `registry_setup.py:134-139` ; le vocabulaire dialogique Walton-Krabbe vit dans `debate/protocols.py` (#2137, #1649) | `adversarial_debate` ×9, `dialogue_protocols` ×3 (`workflows.py:956,1289`, `workflows/formal_debate.py:67`) | **oui** : `state.debate_transcripts` lu par `act2_narrative_plugin.py:1344` et `act3_conclusion_plugin.py:2701` (échanges non vides seulement) | **partiellement** — les tours structurés + score + gagnant sont instrumentaux ; la prose d'un tour reste du modèle | **kept and reaching the reader** |
 | **2.1.6_multiagent_governance_prototype** | benchmark de gouvernance multi-agents : négociation, **apprentissage (Q-learning)**, **formation de coalitions**, simulation réseau, **analyse de manipulabilité** (`README.md`) | votes/scrutins : `agents/core/governance/governance_methods.py` + `social_choice.py`, plugin `plugins/governance_plugin.py` ; personnalités/coalitions/Q-learning : `agents/core/governance/governance_agent.py:38,68,83` — enregistré `registry_setup.py:151-161` | `governance_simulation` ×11. La phase de production (`_invoke_governance`, `invoke_callables.py:3024`) agrège des positions amont en un vote formel + délibération LLM. Les agents sont instanciés comme électeurs : un `Agent(elector_<vertu>, personality="stubborn", preferences=ordre)` par vertu (`_derive_governance_profile`, `:2683`, construction `:2747-2753`). **Re-lecture du 13/11** : la négociation tourne. `play_sensitivity` (`:3162`) rejoue le profil sous des postures de négociation (`coalition_play.py:89` appelle `negotiate`) et écrit `coalition` dans le verdict (`:3170`, #3418). La manipulabilité du profil déclaré est calculée par `compute_manipulability` (`:3182`, le moteur de #3385). Le Q-learning ne tourne pas : `git grep -n -e '\.update_q(' -e 'update_memory(' -- argumentation_analysis/ api/ scripts/` rend la définition `governance_agent.py:112` et l'appel interne `:133`, aucun appelant de `update_memory`. Le grep que cette cellule citait le 04/11 (« 0 hit » sous `orchestration/` et `plugins/`) rend 16 lignes le 13/11. **Re-scope du 13/11, câblé le 14/11 (#3386)** : les électeurs propres au document existent — `_derive_player_profile` (`:2768`) bâtit un électeur par joueur de la lecture stratège (`strategic_read.players`, postures ancrées par #3430) votant son classement enregistré des cadrages (`strategic_read.options`), et le verdict porte leur jeu sous `players_play` (`:3232-3254`), écrit sur l'état par le writer (`state_writers.py:995-997`,`:1060` → `add_governance_decision`, `shared_state.py:1898-1903`) | **votes : oui** : `state.governance_decisions` lu 4× (`act2_narrative_plugin.py`, `act3_conclusion_plugin.py`, `cited_units.py`, `reading_record.py`). **Coalitions et manipulabilité, cycle 6 du panel** (mesures 1 et 2 ci-dessous) : le jeu de coalitions tourne sur 9 documents sur 9. Il ne change le vainqueur sur aucun (`outcome_changed` 0 sur 9) et dépend de la posture sur 9 (`stance_dependent`), donc sa ligne (`coalition_note`, `coalition_play.py:269`) ne s'imprime sur aucun. La ligne de manipulabilité entre dans les prompts des actes II et III (`act2_narrative_plugin.py:2548`, `act3_conclusion_plugin.py:3796`) sur 5 documents ; aucun des 9 rendus ne contient le mot « manipulab » (le dixième état n'a pas d'acte rendu). Le cycle 6 précède #3524 ; #3530 a rouvert le champ sous la règle des points (Borda), où un déplacement profitable existe. Rejeu gratuit par le moteur livré sur les états enregistrés : c6, 2 des 9 profils portent un témoin (8 ont un gagnant de Borda) ; c7, 5 des 8 profils enregistrés. Le bloc Condorcet reste vide par structure (0 témoin sur 12 profils à gagnant, #3524/#3529) : c'est le bloc Borda qui produit `governance_verdict["manipulability"]`, et la ligne ne s'imprime que sur ces profils. **Jeu des joueurs, cycles 6 et 7** : le comptage à travers les seams de production (`scripts/panel/count_player_play_3386.py`) donne `outcome_changed` sur 0 de 9 documents exécutables au cycle 6 (1 non exécutable : moins de 2 cadrages) et 0 de 8 au cycle 7 (2 non exécutables), `stance_dependent` sur tous — annexe : la mesure vit sur l'état (`players_play`), aucune phrase ne la lit (`coalition_note` lit la clé `coalition` du jeu de vertus, inchangée) ; **re-compte du 25/11** : 0 sur 143 documents exécutables sur 17 cycles. Depuis #3692 le même producteur imprime la voix de première place du vainqueur déclaré (`declared_winner_firsts`, un compte) : 0 document à 0 sur 143 au 27/11, et c'est le signal atteignable que porte désormais le déclencheur de réouverture | votes : **oui** (le scrutin est instrumental) ; coalitions/Q-learning/manipulabilité : **oui, singulier** (nommé par l'utilisateur) — coalitions et manipulabilité calculées, pas rendues | **kept and reaching** (votes) **+ annexe mesurée** (le jeu des joueurs est câblé et enregistré, jamais rendu : 0 sur 9 au cycle 6, 0 sur 8 au cycle 7 ; coalitions de vertus jouées sans effet sur l'issue) ; manipulabilité : producteur rétabli par #3530 (au prompt sur 2 des 9 états c6 ; le rendu du prochain cycle la mesurera) ; **Q-learning : retiré du tronc le 29/12 (#3386)** — aucun appelant de production, non applicable à l'analyse mono-document (un épisode par document, pas de flux d'épisodes ; `update_memory` sans appelant) ; le dossier étudiant 2.1.6 n'est pas touché → issues #3386 (câblée, annexe), #3530 |
 | **2.3.2-detection-sophismes** | pipeline NLP hybride, explicable, de détection de sophismes en français (`README.md`) | `agents/core/informal/` + `plugins/french_fallacy_plugin.py` (3 niveaux) + `plugins/fallacy_workflow_plugin.py` (descente hiérarchique, `registry_setup.py:250-255`) ; détecteur auto-hébergé `:234` | `hierarchical_fallacy_detection` ×9, `neural_fallacy_detection` ×6, `fallacy_winner_reading` ×3 | **oui** : `state.identified_fallacies` lu 8× (`act2`, `act3`, `cited_units.py`, `conclusion_salience.py`) | **oui** — la descente de taxonomie calibrée est l'instrument que le zero-shot n'atteint pas (« the Cap », #3374) | **kept and reaching the reader** |
@@ -101,11 +101,24 @@ python -c "import glob,json;S=[json.load(open(f,encoding='utf-8')) for f in glob
 Les neuf autres lignes gardent leur verdict du 04/11 ; la re-lecture du 13/11 ne les a
 pas re-mesurées.
 
-## Ce que la table dit — la partition que la table porte (correction R1140, re-lecture du 13/11)
+## Ce que la table dit — la partition que la table porte (correction R1140, re-lecture du 13/11, census du 29/12)
 
-- **6 lignes sur 12 atteignent le lecteur**, dont une de manière dégradée : le JTMS
-  comme signal dérivé (jamais voix indépendante, #3145 — l'ATMS aussi, même forme,
-  cf. sa cellule). Ces six verdicts sont ceux du 04/11.
+- **5 lignes sur 12 atteignent le lecteur** : le dialogique, les sophismes, les
+  contre-arguments, la qualité argumentative et Dung. Le JTMS en est sorti le 29/12 :
+  sa prose a quitté le workflow `spectacular` avec #1115, et la dernière forme qui
+  restait dans les actes — la plus petite rétraction, un écho des passages que le
+  détecteur de sophismes avait déjà signalés — a été prise dehors par #4225 le 27/12 ;
+  le lecteur n'en apprend rien aujourd'hui dans les actes, et le projet passe à
+  l'annexe avec sa mesure — la question qui le rendrait à nouveau lisible (« quel
+  passage n'a plus de raison si celui-ci est retiré ? ») est celle de la ligne 352 de la
+  file (#3533), dans la banque de #4272 (cf. sa cellule). Ces cinq verdicts sont ceux du
+  04/11 ; le census du 29/12 (c28a, c28b, c29a, c29b — table complète dans #3550) est
+  la mesure qui les confirme.
+- **La carte est une surface que le census ne lit pas.** Imprimée par code avant les
+  actes, elle porte les sophismes, les objections et les notes de qualité sur les neuf
+  documents argumentatifs ; elle ne dit rien du débat, du vote ni du JTMS. Un projet
+  absent des actes peut donc y être présent : le census des actes ne conclut pas sur
+  la carte.
 - **1 ligne n'atteint le lecteur que comme statut de phase, et pas sur le panel** : le
   local LLM. Sa phase n'est que dans les workflows `standard` et `full` ; le panel
   exécute `spectacular`, et `local_llm_results` y est vide sur 10 documents sur 10. Le
@@ -162,6 +175,9 @@ pas re-mesurées.
       `main` et le cycle 6 du panel (mesures 1 à 3), suivies par #3386 et #3530 (2.1.6)
       et #3387 (index sémantique, dont la v1 oriente la sélection) ; `CLAUDE.md` reprend
       la nouvelle partition.
+- [x] Census du 29/12 (c28a, c28b, c29a, c29b) : la ligne JTMS quitte « atteint le
+      lecteur », la partition passe à **5 lignes sur 12**, la date du compte est celle du
+      29/12, et la carte est nommée comme une surface que le census ne lit pas.
 
 ## Addendum du 13/12 — census c26 (#3550, item 187)
 
@@ -272,5 +288,28 @@ portait sur une route d'embedding disponible ; sur ces deux cycles-là, il n'y e
 
 Les deux tableaux complets, la comparaison ligne à ligne et les limites de l'instrument ont
 été publiés sur #3550 (commentaire du 04/12).
+
+## Addendum du 29/12 — census c28a, c28b, c29a, c29b (#3550)
+
+La partition ci-dessus date du **29/12** : le census d'atteinte
+(`python -I scripts/audit/reach_census.py --cycle-dir <cycle-dir>`, hors ligne — ni LLM,
+ni JVM) a été rejoué sur quatre cycles, dix documents par cycle, code de `main` du jour.
+La table complète est publiée sur #3550 ; ce qui change la partition n'y est qu'une
+ligne :
+
+| projet | c28a | c28b | c29a | c29b |
+| --- | --- | --- | --- | --- |
+| 1.4.1-JTMS | 9 / aucun / 8 | 9 / aucun / 8 | 9 / aucun / 4 | 9 / aucun / **0** |
+
+Chaque cellule : champ rempli / projecteur Act III / nommé dans les actes. « aucun
+projecteur » n'est pas un zéro mesuré. Aucune ligne ne change de classe entre ces
+quatre cycles, sauf le JTMS, qui sort de « atteint le lecteur » : sa prose avait déjà
+quitté le workflow `spectacular` que le panel exécute (#1115), et son dernier écho dans
+les actes — la plus petite rétraction, qui comptait les passages que le détecteur de
+sophismes avait déjà signalés — a été pris dehors par #4225 le 27/12.
+
+La carte, imprimée par code avant les actes, est une surface que ce census ne lit pas :
+elle porte les sophismes, les objections et les notes de qualité sur les neuf documents
+argumentatifs, et ne dit rien du débat, du vote ni du JTMS.
 
 Épic : #3374. Issue : #3379.
