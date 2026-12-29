@@ -2178,6 +2178,9 @@ async def _add_conversational_argument_map(
             result["restitution_report"] = render_spectacular_restitution(
                 state, reference_reading=reading
             )
+            # #4267 question 4 — same rule as the pipeline: the map rewrote the
+            # report, so a cause left by the first rendering goes away with it.
+            result.pop("restitution_report_cause", None)
     except Exception as exc:  # noqa: BLE001 — preserve the existing report
         cause = failure_cause(exc)
         logger.warning("Conversational argument map not rendered: %s", cause)
