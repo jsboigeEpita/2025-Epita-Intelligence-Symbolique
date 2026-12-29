@@ -2,6 +2,9 @@
 
 Run with Python's isolated mode: python -I scripts/panel/weak_attack_counterfactual_4277.py ARCHIVE
 Only aggregate results and opaque positions are printed; no archive files are extracted.
+In the measured run the model proposed attacks it believed in: recorded weights
+were 0.70–0.90, so the 0.5 threshold could remove none. The records do not
+independently establish how each weight was proposed.
 """
 
 import argparse
