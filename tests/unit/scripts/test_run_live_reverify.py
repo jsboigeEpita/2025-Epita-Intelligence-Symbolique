@@ -64,7 +64,9 @@ class TestAggregateResults:
 
     def test_duration_summed(self):
         agg = aggregate_results(MOCK_RESULTS)
-        assert agg["total_duration_s"] > 0
+        # The durations are the mock data, not a clock (#4316, class F3): their
+        # sum is exact, so the floor it replaced was a promise about nothing.
+        assert agg["total_duration_s"] == pytest.approx(6569.4)
 
     def test_no_failed_phases_in_mock(self):
         agg = aggregate_results(MOCK_RESULTS)
