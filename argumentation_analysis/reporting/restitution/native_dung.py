@@ -625,6 +625,18 @@ def arbitration_note(state: Any) -> str:
         except ValueError:
             return (unit, 0)
 
+    from argumentation_analysis.utils.taxonomy_loader import taxonomy_definition
+
+    defined_names: Set[str] = set()
+
+    def _defined_name(name: str) -> str:
+        key = name.casefold()
+        if key in defined_names:
+            return name
+        defined_names.add(key)
+        definition = taxonomy_definition(name, None)
+        return f"{name} ({definition})" if definition else name
+
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
     lines: List[str] = []
@@ -647,7 +659,7 @@ def arbitration_note(state: Any) -> str:
             if key[0] != unit:
                 continue
             slot = contests[key]
-            fams = _fr_list(slot["families"])
+            fams = _fr_list([_defined_name(name) for name in slot["families"]])
             if slot["aside"]:
                 aside = _fr_list(slot["aside"])
                 if slot["kept"]:
