@@ -258,15 +258,18 @@ def iter_test_functions(
     """Every test function of the tree, with the file and its lines.
 
     ``tests/performance`` is skipped: a performance suite states its speed
-    expectation on purpose, and it is counted apart by the caller.
+    expectation on purpose, and it is counted apart by the caller. The
+    directory is the one **of the tree walked**, so the suite is counted
+    apart on another checkout as it is on the script's own.
     """
     found: List[Tuple[Path, ast.FunctionDef | ast.AsyncFunctionDef, List[str]]] = []
+    performance_dir = tests_root / "performance"
     for path in sorted(tests_root.rglob("*.py")):
         if any(part.startswith("_") for part in path.parts):
             continue
         if path.name == "conftest.py":
             continue
-        if not include_performance and PERFORMANCE_DIR in path.parents:
+        if not include_performance and performance_dir in path.parents:
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
