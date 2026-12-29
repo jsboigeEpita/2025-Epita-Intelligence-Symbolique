@@ -318,6 +318,7 @@ def test_the_printed_card_is_the_one_the_report_route_prints():
     is the one ``render_forms`` inserts between Act I and the first
     ``### Comment …`` heading of the very same text."""
     from argumentation_analysis.reporting.restitution.reference_map import (
+        map_budget,
         render_forms,
         report_boundaries,
     )
@@ -336,7 +337,7 @@ def test_the_printed_card_is_the_one_the_report_route_prints():
     card = inserted[a : len(inserted) - (len(acts_text) - a)]
     assert card.index(CARD_HEADING) == 0 and "Sophisme relevé" in card
     assert _card_of(st).rstrip() == card.rstrip()
-    assert len(card) <= b - a
+    assert len(card) <= map_budget(b - a)  # #4275: 1.5 times the acts
 
 
 # --- 3. a failed reading ----------------------------------------------------
