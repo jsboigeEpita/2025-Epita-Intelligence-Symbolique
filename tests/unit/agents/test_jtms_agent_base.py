@@ -320,8 +320,13 @@ class TestJTMSAgentBase:
 
 
 @pytest.mark.asyncio
-async def test_concurrent_belief_operations(test_agent):
-    """Test d'opérations concurrentes sur les croyances"""
+async def test_the_five_beliefs_added_in_sequence_are_all_present(test_agent):
+    """Ce que le test prouve : les cinq croyances ajoutées à la suite sont
+    toutes présentes dans l'état de l'agent.
+
+    Ce qu'il ne prouve pas : aucune simultanéité — la boucle est
+    séquentielle et ne simule rien.
+    """
 
     # Simuler des ajouts concurrent
     def add_belief_sync(belief_id: str, context: dict, confidence: float):

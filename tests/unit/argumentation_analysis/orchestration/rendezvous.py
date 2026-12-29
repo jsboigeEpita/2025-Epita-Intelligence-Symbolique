@@ -1,6 +1,7 @@
 """A meeting point that shows two phases ran together, without a clock."""
 
 import asyncio
+import threading
 from typing import Any, Awaitable, Callable
 
 
@@ -28,6 +29,20 @@ class Rendezvous:
             if self._started >= self._parties:
                 self._met.set()
             await asyncio.wait_for(self._met.wait(), timeout=self._timeout)
+            return result
+
+        return _invoke
+
+    def invoke_arrive(self, result: Any) -> Callable[[Any, Any], Awaitable[Any]]:
+        """An invoke that reaches the meeting before it answers.
+
+        Unlike :meth:`invoke`, the party announces itself at the meeting:
+        the witness is then :attr:`held`, and not the mere absence of a
+        timeout.
+        """
+
+        async def _invoke(text: Any, ctx: Any) -> Any:
+            await self.arrive()
             return result
 
         return _invoke
@@ -61,3 +76,37 @@ class Rendezvous:
         meeting itself can say whether the calls flew together.
         """
         return self._arrived_met.is_set() and not self._gave_up
+
+
+class ThreadRendezvous:
+    """The same meeting, for parties that are threads.
+
+    The executor gathers coroutines; a runner that fans out to a pool of
+    threads cannot await an asyncio event. The witness is the same — the
+    parties meet, or the meeting is not held — but the meeting is a
+    :class:`threading.Barrier` and a party that gave up breaks it for the
+    others too.
+    """
+
+    def __init__(self, parties: int, timeout: float = 10.0) -> None:
+        self._parties = parties
+        self._timeout = timeout
+        self._barrier = threading.Barrier(parties, timeout=timeout)
+        self._held = False
+        self._gave_up = False
+
+    def arrive(self) -> None:
+        """Count one arrival, and wait for the other parties."""
+        try:
+            self._barrier.wait()
+        except threading.BrokenBarrierError:
+            # A party that gave up breaks the meeting for the others: it was
+            # not held, and the sites under test swallow a failed call.
+            self._gave_up = True
+            raise
+        self._held = True
+
+    @property
+    def held(self) -> bool:
+        """The meeting was held, and no party ever gave up on it."""
+        return self._held and not self._gave_up

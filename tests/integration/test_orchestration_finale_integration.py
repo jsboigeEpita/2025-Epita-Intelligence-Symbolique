@@ -265,8 +265,15 @@ class TestOrchestrationFinaleIntegration:
         assert len(selected) > 0
         assert all(wf in simple_workflows + complex_workflows for wf in selected)
 
-    def test_parallel_orchestration_mode(self, engine_instance):
-        """Test mode orchestration parallèle"""
+    def test_the_workflow_batch_returns_workflow_results(self, engine_instance):
+        """Ce que le test prouve : l'appel par lot rend une liste de
+        WorkflowResult, au plus un par workflow configuré.
+
+        Ce qu'il ne prouve pas : que les workflows ont tourné en même
+        temps — le nom de la méthode est celui du mode, et le corps est
+        avalé par un ``pytest.skip`` sur toute exception : l'assertion
+        n'a peut-être même pas été exécutée.
+        """
 
         async def _async_test():
             workflows_config = [

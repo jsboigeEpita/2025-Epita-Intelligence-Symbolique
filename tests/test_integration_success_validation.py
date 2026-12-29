@@ -436,8 +436,13 @@ class TestIntegrationPerformance:
             assert response.get("processing_time", 0) >= 0.0
 
     @pytest.mark.asyncio
-    async def test_concurrent_analysis(self):
-        """Test d'analyses concurrentes."""
+    async def test_the_three_gathered_analyses_all_complete(self):
+        """Ce que le test prouve : les trois analyses attendues ensemble
+        finissent toutes, avec le statut « completed ».
+
+        Ce qu'il ne prouve pas : qu'elles se sont croisées — le test lit
+        les résultats, pas le vol des analyses.
+        """
         orchestrator = create_mock_orchestrator(IntegrationTestScenarios.SUCCESS)
 
         texts = [
