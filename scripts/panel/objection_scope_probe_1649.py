@@ -198,11 +198,16 @@ def main() -> None:
         build_async_openai_client,
     )
 
+    from argumentation_analysis.services.llm_cache import cached_raw_chat_completion
+
+    # Two independent draws: never replay or record a cache entry.
+    os.environ["LLM_CACHE_MODE"] = "off"
+
     async def request(requested: str, prompt: str) -> tuple[str, str]:
         client = build_async_openai_client(api_key=key, base_url=endpoint)
         try:
-            response = await client.chat.completions.create(
-                model=requested, messages=[{"role": "user", "content": prompt}]
+            response = await cached_raw_chat_completion(
+                client, model=requested, messages=[{"role": "user", "content": prompt}]
             )
             return str(response.model), response.choices[0].message.content or ""
         finally:
