@@ -14192,6 +14192,14 @@ async def _invoke_fol_reasoning(
         "pre_tweety": 0,
         "post_tweety": 0,
         "isolation_survivors": 0,
+        # #4290: the rejected formulas are named on EVERY path that returns a
+        # result — empty when nothing was rejected. The net was the only
+        # writer, and it runs only when the combined check fails: a formula
+        # the sanitizer now leaves out before the net left the field ABSENT
+        # on the paths the net never reaches. Absent is not "nothing was
+        # rejected"; the two are different readings of the same artefact.
+        "isolation_rejected_count": 0,
+        "rejected_formulas": [],
     }
     # #2850 lot 5 — same stateless disclosure as the PL arm (see there).
     if not _fol_merged and _fol_basis:
@@ -15050,12 +15058,60 @@ async def _invoke_fol_reasoning(
         formulas = meta["formulas"]
         fol_metrics["post_sanitize"] = len(formulas)
 
+        # #4290 — the #1278 gate above reads the formulas BEFORE the
+        # sanitizer. A formula the sanitizer cannot read is left out, never
+        # silently: a set whose EVERY formula was left out arrives here
+        # empty. Handed to the prover, the empty theory reads as "trivially
+        # consistent" — a confident FOL verdict on a set that holds no
+        # formula at all (#1278/#1019). The gate runs a second time, on what
+        # survived the sanitizer.
+        if not formulas:
+            _skipped = meta.get("sanitization", {}).get("skipped_formulas", [])
+            logger.warning(
+                "FOL reasoning: every formula was left out by the FOL "
+                "sanitizer (%d skipped) — marking axis unavailable:parse-fail "
+                "(not 'trivially consistent sur vide', #4290/#1278/#1019).",
+                len(_skipped),
+            )
+            return {
+                "formulas": [],
+                # The signature of a theory that holds no formula is not a
+                # finding: nothing is declared for an empty belief set.
+                "fol_signature": [],
+                "fol_metadata": meta,
+                "consistent": None,
+                "inferences": inferences,
+                "conclusion_query": conclusion_census,
+                "confidence": 0.0,
+                "message": (
+                    "unavailable:parse-fail — every formula the FOL phase "
+                    "produced was left out by the FOL sanitizer "
+                    f"({len(_skipped)} skipped); no formula could be read "
+                    "into a verifiable belief set, so no consistency verdict "
+                    "(#4290/#1278/#1019)."
+                ),
+                "fol_status": "unavailable:parse-fail",
+                "logic_type": "first_order",
+                "argument_count": len(args),
+                "fol_metrics": fol_metrics,
+                **(
+                    {"strategic_objective_ids": _strat_ids_fol}
+                    if _strat_ids_fol
+                    else {}
+                ),
+            }
+
         belief_set_str = "\n".join(str(f) for f in fol_signature + [""] + formulas)
         fol_metrics["pre_tweety"] = len(formulas)
         is_consistent, msg = await asyncio.to_thread(
             bridge.check_consistency, belief_set_str, "first_order"
         )
         fol_metrics["post_tweety"] = len(formulas)
+        # #4290: the reason names what the FOL sanitizer repaired, so a state
+        # never carries the parser's abort alone.
+        _fol_sanitize_note = FOLLogicAgent._sanitization_note(meta)
+        if _fol_sanitize_note:
+            msg = f"{msg} ({_fol_sanitize_note})"
         # #1630: the handler returns (None, "Degraded ...") on parse failure since
         # FP-3 #1192 — the combined check completes WITHOUT raising, so the except
         # below never arms on this failure mode. Trigger the per-formula net here
