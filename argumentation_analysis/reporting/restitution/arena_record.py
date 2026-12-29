@@ -226,6 +226,21 @@ def build_arena_record(state: Any) -> ArenaRecord:
     return ArenaRecord()
 
 
+def arena_naming_clause(record: ArenaRecord) -> str:
+    """What Act I is told to do with the arena line, for THIS record (#3556).
+
+    The caution belongs to an inferred arena. Given to every record, it made
+    the opening call « inferred » an occasion the line above it quoted from the
+    document: on five panel documents of six the act said both at once.
+    """
+    if record.document_quote:
+        return (
+            "une arène « dite par le document lui-même »\n"
+            "  s'énonce comme un fait du document, sans réserve."
+        )
+    return "une arène INFÉRÉE du texte ne s'annonce\n  jamais comme vérifiée."
+
+
 def format_arena_line(record: ArenaRecord) -> str:
     """The ONE line both acts render — same value, same tag, by construction."""
     if not record.value:

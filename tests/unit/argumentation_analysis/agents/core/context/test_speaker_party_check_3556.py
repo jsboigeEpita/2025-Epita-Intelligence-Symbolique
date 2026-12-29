@@ -1,5 +1,6 @@
 """Synthetic passage-validation witnesses for the optional #3556 check."""
 
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -391,6 +392,105 @@ async def test_act1_invoker_runs_check_only_when_armed(monkeypatch, armed, bad_r
         )
     else:
         assert state.speaker_party_check == {}
+
+
+async def test_sections_that_start_together_wait_for_one_answer(monkeypatch):
+    """The replay starts the synthesis beside Act I: both read the same check."""
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+
+    state = UnifiedAnalysisState("The council convenes.")
+    state.speaker_party_check_armed = "on"
+    state.stakes_and_stakeholders = {"stakeholders": [{"name": "council"}]}
+    calls = []
+    release = asyncio.Event()
+
+    async def ask(prompt):
+        calls.append(prompt)
+        await release.wait()
+        return json.dumps(
+            {
+                "parties": [
+                    {"n": 1, "quote": "The council convenes.", "words": "council"}
+                ]
+            }
+        )
+
+    monkeypatch.setattr(invoker, "_build_persona_callable", lambda *a, **k: (ask, ""))
+    first = asyncio.create_task(invoker._speaker_party_checked(state))
+    others = [
+        asyncio.create_task(invoker._speaker_party_checked(state)) for _ in range(3)
+    ]
+    while not calls:
+        await asyncio.sleep(0)
+    assert state.speaker_party_check == {"status": "in_progress"}
+    # The section that asked is stopped by its own limit: the answer stays.
+    first.cancel()
+    release.set()
+    answers = await asyncio.gather(*others)
+    assert len(calls) == 1
+    assert all(a["status"] == "ok" for a in answers)
+    assert answers[0]["parties"][0]["words"] == "council"
+    assert state.speaker_party_check == answers[0]
+    await asyncio.sleep(0)
+    assert invoker._SPEAKER_PARTY_RUNNING == {}
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "_invoke_act1_framing",
+        "_invoke_act2_narrative",
+        "_invoke_act3_conclusion",
+        "_invoke_deep_synthesis",
+    ],
+)
+async def test_every_section_waits_for_the_check(monkeypatch, section):
+    from argumentation_analysis.agents.core.synthesis.deep_synthesis_agent import (
+        DeepSynthesisAgent,
+    )
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+
+    class Asked(Exception):
+        """The section reached the check before it wrote anything."""
+
+    async def stop(_state):
+        raise Asked
+
+    monkeypatch.setattr(invoker, "_speaker_party_checked", stop)
+    monkeypatch.setattr(
+        DeepSynthesisAgent, "count_populated_artifact_fields", lambda _state: 3
+    )
+    with pytest.raises(Asked):
+        await getattr(invoker, section)(
+            "", {"_state_object": UnifiedAnalysisState("The council convenes.")}
+        )
+
+
+async def test_the_unarmed_state_asks_nothing():
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import invoke_callables as invoker
+
+    state = UnifiedAnalysisState("The council convenes.")
+    assert await invoker._speaker_party_checked(state) is None
+    assert state.speaker_party_check == {}
+
+
+@pytest.mark.parametrize("located", [True, False])
+def test_act1_is_told_the_caution_only_for_an_inferred_place(located):
+    """The heading and the rule used to say « inferred » over a quoted line."""
+    quote = "The council convenes."
+    found = [{"name": "council meeting", "quote": quote}] if located else []
+    prompt = _section_prompts(_armed_state(occasion=found))["act1"]
+    caution = "une arène INFÉRÉE du texte ne s'annonce\n  jamais comme vérifiée."
+    plain_heading = (
+        "[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)]\n"
+    )
+    assert (caution in prompt) is not located
+    assert (plain_heading in prompt) is not located
+    assert ("s'énonce comme un fait du document, sans réserve." in prompt) is located
+    assert ("est un fait du document]" in prompt) is located
 
 
 async def test_bad_reply_is_not_retried():
