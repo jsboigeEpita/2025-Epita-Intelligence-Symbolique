@@ -166,6 +166,7 @@ ROUTED_SITES: Dict[str, int] = {
     "scripts/baseline_0shot.py": 1,
     "scripts/compare_fallacy_detection_modes.py": 2,
     "scripts/panel/reader_alone.py": 1,
+    "scripts/panel/run_reason_witness_4272.py": 2,
     "scripts/probe_anthropic_thinking.py": 1,
     "scripts/run_capstone_c1.py": 1,
     "scripts/run_fb28_quality_headtohead.py": 1,

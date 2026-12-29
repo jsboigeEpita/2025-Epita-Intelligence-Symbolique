@@ -14,6 +14,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, TextIO
 
 ROOT = Path.cwd()
@@ -21,6 +22,11 @@ if not (ROOT / "argumentation_analysis").is_dir():
     raise RuntimeError("Run this probe from the repository root")
 sys.path.insert(0, str(ROOT))
 
+from argumentation_analysis.core.utils.network_utils import build_async_openai_client
+from argumentation_analysis.services.llm_cache import (
+    cached_raw_chat_completion,
+    get_cache_mode,
+)
 from scripts.panel.reason_witness_4272 import parse_reply, prompt
 
 ENDPOINT = "http://192.168.0.47:5002/v1"
@@ -37,6 +43,8 @@ async def run(model: str, output: TextIO, client: Any) -> dict[str, Any]:
     require_daytime()
     if not model.strip():
         raise ValueError("An explicitly verified local model ID is required")
+    if get_cache_mode() != "off":
+        raise RuntimeError("The paired witness requires LLM_CACHE_MODE=off")
     manifest: dict[str, Any] = {
         "endpoint": ENDPOINT,
         "requested_model": model,
@@ -59,17 +67,26 @@ async def run(model: str, output: TextIO, client: Any) -> dict[str, Any]:
         output.flush()
 
     persist()
+
+    async def checked_health(**kwargs: Any) -> Any:
+        response = await client.chat.completions.with_raw_response.create(**kwargs)
+        if response.status_code != 200:
+            raise RuntimeError(f"HTTP {response.status_code}")
+        return response.parse()
+
+    health_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=SimpleNamespace(create=checked_health))
+    )
     try:
-        health = await asyncio.wait_for(
-            client.chat.completions.with_raw_response.create(
+        await asyncio.wait_for(
+            cached_raw_chat_completion(
+                health_client,
                 model=model,
                 messages=[{"role": "user", "content": "Reply with OK."}],
                 max_tokens=16,
             ),
             timeout=180,
         )
-        if health.status_code != 200:
-            raise RuntimeError(f"HTTP {health.status_code}")
     except Exception as exc:
         status = getattr(exc, "status_code", None)
         cause = type(exc).__name__ + (
@@ -88,7 +105,8 @@ async def run(model: str, output: TextIO, client: Any) -> dict[str, Any]:
             require_daytime()
             try:
                 response = await asyncio.wait_for(
-                    client.chat.completions.create(
+                    cached_raw_chat_completion(
+                        client,
                         model=model,
                         messages=[{"role": "user", "content": prompt(arm == "twin")}],
                         temperature=0.7,
@@ -132,23 +150,20 @@ def main() -> int:
     target = args.output.resolve()
     if not target.is_relative_to((ROOT / ".tmp").resolve()) or target.exists():
         raise SystemExit("Output must be a new file under .tmp")
-    import httpx2
     from dotenv import dotenv_values
-    from openai import AsyncOpenAI
 
     api_key = dotenv_values(ROOT / ".env").get("OPENAI_API_KEY")
     if not api_key or not api_key.strip():
         raise SystemExit("The checkout .env must contain a local model API key")
 
     async def execute(output: TextIO) -> dict[str, Any]:
-        async with httpx2.AsyncClient(trust_env=False) as transport:
-            client = AsyncOpenAI(
-                api_key=api_key, base_url=ENDPOINT, http_client=transport, max_retries=0
-            )
-            try:
-                return await run(args.model, output, client)
-            finally:
-                await client.close()
+        client = build_async_openai_client(
+            api_key=api_key, base_url=ENDPOINT, max_retries=0
+        )
+        try:
+            return await run(args.model, output, client)
+        finally:
+            await client.close()
 
     with target.open("x", encoding="utf-8") as output:
         result = asyncio.run(execute(output))

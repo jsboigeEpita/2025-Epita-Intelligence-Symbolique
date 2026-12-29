@@ -63,7 +63,7 @@ async def test_five_sequential_pairs_preserve_seeds_and_failures(monkeypatch):
     async def create(**kwargs):
         nonlocal active, peak
         if kwargs["messages"][0]["content"] == "Reply with OK.":
-            return SimpleNamespace(status_code=200)
+            return SimpleNamespace(status_code=200, parse=lambda: SimpleNamespace())
         active += 1
         peak = max(peak, active)
         calls.append(kwargs)
@@ -113,7 +113,7 @@ async def test_manifest_provenance_rejects_repeated_ids_and_changed_prompts(
     async def create(**kwargs):
         nonlocal count
         if kwargs["messages"][0]["content"] == "Reply with OK.":
-            return SimpleNamespace(status_code=200)
+            return SimpleNamespace(status_code=200, parse=lambda: SimpleNamespace())
         count += 1
         twin = kwargs["messages"][0]["content"] == witness.prompt(True)
         answer = {
