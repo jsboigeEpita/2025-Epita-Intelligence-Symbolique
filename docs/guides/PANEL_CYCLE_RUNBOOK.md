@@ -591,6 +591,17 @@ credited by no pass is **latent**: its finding reaches the reader in a form the
 judge does not credit. That is an orchestration defect (#3882), not a lens one.
 A lens that is latent under both families is not one judge's blind spot.
 
+**What filing a cycle changes in a report.** Little, and it is worth a check before
+the next draw. `credit_routes` gives a route to every lens, but a route is read in
+two places only: a "consistent" finding of the three logics (propositional, first
+order, modal) leaves the findings when its lens has no credit, and a passage enters
+the named convergence only through lenses that discriminate, credited or not. Read
+on the ten c29a states: the tables of c28b, c29a and c29b give the same Act II
+evidence, although five routes of 22 differ between c28b and either of the others;
+with every credit set to zero, nine documents of ten change. A credit is also not always a
+credit for the finding: the 12 credits of the SETAF lens on c29b are all S4, for the
+sentence that says it found no attack.
+
 **Could a lens have answered otherwise?** (#3883) Before reading a lens's
 credits, check that its line can differ from one document to the next:
 

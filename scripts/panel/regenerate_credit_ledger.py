@@ -73,6 +73,10 @@ RUNS: Tuple[Run, ...] = (
     Run("c28a", ("l6", "mf")),
     Run("c28b", ("g5",), first_pass=2),
     Run("c28b", ("l6", "mf")),
+    Run("c29a", ("l6", "mf")),
+    # c29a's states, with the acts and the synthesis written again by the code of
+    # 29/12: the last tag is the last text the judges read.
+    Run("c29b_b", ("l6", "mf")),
 )
 
 
