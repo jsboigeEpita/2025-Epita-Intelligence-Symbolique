@@ -383,7 +383,9 @@ def _arbitrated(surviving, eliminated, attacks):
 def test_a_contest_reaches_the_writer_when_one_reading_wins():
     won = _arbitrated(["a"], {"b": "x"}, [["a", "b"], ["b", "a"], ["a", "z"]])
     note = arbitration_note(won, decided_only=True)
-    assert note.count("« Bromure » résiste à « Flatterie »") == 1
+    # Told once, and a name the taxonomy knows comes with its definition (#4309).
+    assert note.count("» résiste à « Flatterie") == 1
+    assert "« Bromure (" in note and "« Flatterie (" in note
     assert "sans noms résolus" in arbitration_note(won)
     assert "sans noms résolus" not in note
     neither = _arbitrated([], {"a": "x", "b": "x"}, [["a", "b"]])

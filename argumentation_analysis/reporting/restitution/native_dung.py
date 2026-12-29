@@ -678,14 +678,21 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         if decided_only and not text:
             continue
         if decided_only:
+            told: Set[Tuple[str, str]] = set()
             for key in ordered_pairs:
-                if key[0] == unit and key in won:
-                    detail = (
-                        f"« {_fr_list(won[key]['kept'])} » résiste à "
-                        f"« {_fr_list(won[key]['aside'])} »"
-                    )
-                    if detail not in details:
-                        details.append(detail)
+                if key[0] != unit or key not in won:
+                    continue
+                slot = won[key]
+                names_told = (_fr_list(slot["kept"]), _fr_list(slot["aside"]))
+                if names_told in told:
+                    continue
+                told.add(names_told)
+                paths = dict(zip(slot["families"], slot["paths"]))
+                kept, aside = (
+                    _fr_list([_defined_name(n, paths.get(n, "")) for n in side])
+                    for side in (slot["kept"], slot["aside"])
+                )
+                details.append(f"« {kept} » résiste à « {aside} »")
             lines.append(f"  • {where} : {' ; '.join(details)}.")
             continue
         for key in ordered_pairs:
