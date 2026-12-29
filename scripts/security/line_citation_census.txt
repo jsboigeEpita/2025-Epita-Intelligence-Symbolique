@@ -54,7 +54,6 @@ argumentation_analysis/agents/utils/README.md	4
 argumentation_analysis/analytics/README.md	5
 argumentation_analysis/api/README.md	5
 argumentation_analysis/cli/README.md	3
-argumentation_analysis/core/interfaces/README.md	4
 argumentation_analysis/core/utils/README.md	33
 argumentation_analysis/data/README.md	5
 argumentation_analysis/data/datasets/legacy_fixtures/README.md	1
