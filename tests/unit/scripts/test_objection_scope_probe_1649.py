@@ -63,6 +63,37 @@ def test_resume_and_model_refusal(tmp_path, monkeypatch):
         probe.run_records({"other": "Texte"}, output, "expected", fake)
 
 
+def test_route_prefix_is_accepted_for_the_requested_model(tmp_path, monkeypatch):
+    monkeypatch.setattr(probe, "RESULTS", tmp_path)
+    out = tmp_path / "run"
+    probe.run_records(
+        {"control": "Texte"},
+        out,
+        "vllm-myia@swift-1.5-27b",
+        lambda m, p: ("swift-1.5-27b", '{"objections": []}'),
+    )
+    assert (
+        json.loads((out / "control_1.json").read_text(encoding="utf-8"))["status"]
+        == "complete"
+    )
+
+
+def test_other_served_model_is_refused_even_without_route_prefix(tmp_path, monkeypatch):
+    monkeypatch.setattr(probe, "RESULTS", tmp_path)
+    out = tmp_path / "run"
+    with pytest.raises(ValueError, match="substituted"):
+        probe.run_records(
+            {"control": "Texte"},
+            out,
+            "vllm-myia@swift-1.5-27b",
+            lambda m, p: ("other-model", '{"objections": []}'),
+        )
+    assert (
+        json.loads((out / "control_1.json").read_text(encoding="utf-8"))["status"]
+        == "substituted_model"
+    )
+
+
 def test_invalid_response_is_saved_and_not_silently_counted(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, "RESULTS", tmp_path)
     out = tmp_path / "run"

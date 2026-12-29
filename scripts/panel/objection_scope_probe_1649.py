@@ -23,6 +23,8 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.dataset.judge_failover import strict_refusal  # noqa: E402
+
 RESULTS = ROOT / "argumentation_analysis/evaluation/results"
 CONTROLS = {
     "planted": (
@@ -127,7 +129,9 @@ def run_records(
                 "prompt_sha256": fingerprint,
                 "raw": raw,
             }
-            if returned_model != model:
+            if strict_refusal(
+                record, [returned_model] if returned_model else [], model
+            ):
                 record["status"] = "substituted_model"
             else:
                 try:
