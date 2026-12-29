@@ -150,7 +150,7 @@ def join(
             fallacies=[],
             counters=[],
             quality=[],
-            quality_words={},
+            quality_passage={},
             review=[],
         )
     for a in prov:
@@ -209,7 +209,7 @@ def join(
             lost["quality"] += 1
             continue
         mv[k]["quality"].append((a, q.get("overall")))
-        mv[k]["quality_words"][a] = unit_words(state, a)
+        mv[k]["quality_passage"][a] = unit_passage(state, a)
     for it in (state.get("coverage_review") or {}).get("items") or []:
         off = it.get("offset")
         k = (
@@ -265,29 +265,52 @@ def component_fr(value: Any) -> str:
     return ATTACKED_COMPONENT_FR.get(key, key)
 
 
-def unit_words(state: Record, arg_id: str) -> str:
-    """The first words of the passage a scored unit rests on (#4271 point 3).
+def in_document(state: Record, text: Any) -> bool:
+    """Whether the document carries these words (#4271 point 3).
 
-    The extracted argument when the state carries one, its recorded source
-    quotation otherwise; empty when the state names neither.
+    The normalized words (letters and digits only, case folded) of the text
+    must appear in the normalized document; the first sixty are enough.
     """
-    text = one_line((state.get("identified_arguments") or {}).get(arg_id))
-    if not text:
-        prov = (state.get("argument_provenance") or {}).get(arg_id)
-        if isinstance(prov, dict):
-            text = one_line(prov.get("source_quote"))
-    return first_words(text, 8) if text else ""
+    doc = norm_map(str(state.get("raw_text") or ""))[0]
+    words = norm_map(one_line(text))[0]
+    if len(words) < 12 or not doc:
+        return False
+    return words[:60] in doc
 
 
-def unit_label(movement: Record, unit: str, words: Any) -> str:
+def unit_passage(state: Record, arg_id: str) -> str:
+    """The passage a scored unit rests on, as a reader can find it (#4271 point 3).
+
+    The recorded source quotation first, then the extracted argument — but
+    only when the document carries its words: an argument written by the
+    extractor is not a quotation of the document. Empty when the state names
+    none that the document carries: the map then names the passage by its rank.
+    """
+    prov = (state.get("argument_provenance") or {}).get(arg_id)
+    if isinstance(prov, dict):
+        quote = one_line(prov.get("source_quote"))
+        if quote and in_document(state, quote):
+            return quote
+    argument = one_line((state.get("identified_arguments") or {}).get(arg_id))
+    if argument and in_document(state, argument):
+        return argument
+    return ""
+
+
+def unit_label(movement: Record, unit: str, passage: Any) -> str:
     """How the map names a scored passage — the passage or its rank, never arg_N.
 
-    A short quotation when the state carries the passage's words, its rank
-    among the movement's passages when it does not, a named absence otherwise.
+    The passage's first eight words when it is longer than that (the ellipsis
+    says the quotation is cut), the whole passage when it is shorter, its rank
+    among the movement's passages when the state names none, a named absence
+    otherwise.
     """
-    text = one_line(words)
-    if text:
-        return f"le passage « {text} […] »"
+    opening = one_line(passage)
+    if opening:
+        words = opening.split(" ")
+        if len(words) <= 8:
+            return f"le passage « {opening} »"
+        return f"le passage « {' '.join(words[:8])} […] »"
     units = movement.get("units") or []
     if len(units) > 1 and unit in units:
         return f"le passage {units.index(unit) + 1} de ce mouvement"
@@ -561,11 +584,11 @@ def render_map(
         if rest:
             lines.append("- Non détaillés ici : " + " ; ".join(rest) + ".")
         if ("qual", k, 0) in chosen:
-            words = m.get("quality_words") or {}
+            passages = m.get("quality_passage") or {}
             lines.append(
                 "- Note de qualité d'ensemble : "
                 + " ; ".join(
-                    f"{fr(v)} pour {unit_label(m, a, words.get(a))}"
+                    f"{fr(v)} pour {unit_label(m, a, passages.get(a))}"
                     for a, v in m["quality"]
                 )
                 + "."

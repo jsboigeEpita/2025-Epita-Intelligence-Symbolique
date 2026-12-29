@@ -119,3 +119,52 @@ def test_a_passage_without_words_is_named_by_its_rank_in_the_movement():
     text, _, _ = fill(reading, movements, unplaced, 10000)
     assert not INTERNAL_ID.search(text), INTERNAL_ID.findall(text)
     assert "un passage de ce mouvement" in text
+
+
+def test_a_written_argument_is_never_printed_as_a_quotation():
+    """An argument written by the extractor is not in the document.
+
+    Its recorded source quotation is; the map prints that one, and the written
+    sentence never reaches a printed line.
+    """
+    state, reading = _state_and_reading()
+    written = (
+        "Cette phrase a été écrite par l'extracteur et n'est pas dans le document."
+    )
+    state["identified_arguments"]["arg_2"] = written
+    movements, _, _, unplaced = join(state, reading)
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    assert "écrite par l'extracteur" not in text
+    assert (
+        "0,7 pour le passage « Le second passage répond que le coût retombe […] »"
+        in text
+    )
+
+
+def test_a_written_argument_without_a_quotation_is_named_by_its_rank():
+    """Written by the extractor, and no source quotation recorded: the map
+    names the passage without quoting anything it could not find."""
+    state, reading = _state_and_reading()
+    written = (
+        "Cette phrase a été écrite par l'extracteur et n'est pas dans le document."
+    )
+    state["identified_arguments"]["arg_2"] = written
+    state["argument_provenance"]["arg_2"].pop("source_quote", None)
+    movements, _, _, unplaced = join(state, reading)
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    assert "écrite par l'extracteur" not in text
+    assert "0,7 pour un passage de ce mouvement" in text
+
+
+def test_a_passage_shorter_than_nine_words_is_printed_whole():
+    """A short passage is quoted whole; the ellipsis would say it was cut."""
+    state, reading = _state_and_reading()
+    short = "Le passage tient en quatre mots."
+    state["raw_text"] = f"{state['raw_text']} {short}"
+    state["identified_arguments"]["arg_3"] = short
+    state["argument_provenance"]["arg_3"]["source_quote"] = short
+    state["argument_quality_scores"]["arg_3"] = {"overall": 0.9}
+    movements, _, _, unplaced = join(state, reading)
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    assert "le passage « Le passage tient en quatre mots. »" in text
+    assert "quatre mots. […]" not in text
