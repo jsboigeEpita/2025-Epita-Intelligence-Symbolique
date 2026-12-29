@@ -1,0 +1,36 @@
+{
+  "key": "ef37389f0cdbd9ea7392a65a99d9c4cc47060d767679d480dbef488467572701",
+  "value": {
+    "id": "msg_011CiWJMeGmjyu5iByhPR13C",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection directly challenges the speaker's own assertion that DNA advances considerably reduce the risk of judicial error, arguing the reduction applies only to some cases.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560219,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 174,
+      "prompt_tokens": 643,
+      "total_tokens": 817,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

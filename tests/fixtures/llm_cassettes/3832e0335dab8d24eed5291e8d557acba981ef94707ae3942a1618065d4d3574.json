@@ -1,0 +1,36 @@
+{
+  "key": "3832e0335dab8d24eed5291e8d557acba981ef94707ae3942a1618065d4d3574",
+  "value": {
+    "id": "msg_011CiWJNzbfqSETLocWHbKzL",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the passage's own claim that the tournament will raise visibility and recruit members, which the speech asserts in its own voice rather than attributing to anyone else.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560237,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 262,
+      "prompt_tokens": 675,
+      "total_tokens": 937,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

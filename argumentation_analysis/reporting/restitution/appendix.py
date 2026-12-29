@@ -1060,8 +1060,9 @@ def render_appendix(
     if set_aside:
         lines.append(
             f"{set_aside} objection(s) préparée(s) par l'analyse ne visaient pas le "
-            "locuteur (elles le défendaient, ou visaient une position qu'il ne fait "
-            "que rapporter) : les actes ne les reprennent pas."
+            "locuteur (elles le défendaient, visaient une position qu'il ne fait que "
+            "rapporter, ou visaient autre chose que son discours) : les actes ne les "
+            "reprennent pas."
         )
         lines.append("")
     if gate_block:

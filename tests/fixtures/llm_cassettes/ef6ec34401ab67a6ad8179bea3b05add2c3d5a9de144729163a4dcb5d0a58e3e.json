@@ -1,0 +1,36 @@
+{
+  "key": "ef6ec34401ab67a6ad8179bea3b05add2c3d5a9de144729163a4dcb5d0a58e3e",
+  "value": {
+    "id": "msg_011CiWJNnhZc8KFYiRFnitr5",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own unsupported assertion, in the passage's own voice, that the 1.8% growth assumption is 'optimistic', arguing that no reference point is given to justify the label.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560236,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 403,
+      "prompt_tokens": 802,
+      "total_tokens": 1205,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

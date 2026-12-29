@@ -1,0 +1,36 @@
+{
+  "key": "965f595d69453ca6224d106d1df74d5b5518af2e0662eb0ef2e250a2b4975a25",
+  "value": {
+    "id": "msg_011CiWJMCVjQmTbL9qzt7oZq",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection targets the speaker's own claim that high vaccination rates protect the unvaccinable through herd immunity, arguing that this claim's scope is limited.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560213,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 251,
+      "prompt_tokens": 614,
+      "total_tokens": 865,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

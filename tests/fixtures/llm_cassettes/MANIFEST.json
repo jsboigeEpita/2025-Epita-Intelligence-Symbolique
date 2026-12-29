@@ -3,8 +3,8 @@
   "record_run_id": "51543119085",
   "record_sha": "2f2a4ef7cb488487b724d0a7f086f098d791d68f",
   "recorded_at": "",
-  "cassette_count": 598,
-  "keys_sha256": "872adeafc1c2aa25ed5c4a108d3e281d59be33e553818021f91d3b6b63dcf399",
+  "cassette_count": 633,
+  "keys_sha256": "19fc8c5f772e9dc0cad9670ea748c29df483a51166d9974428854d3722f6d936",
   "env_signature": {
     "spacy": "3.8.14",
     "thinc": "8.3.13",
@@ -46,6 +46,20 @@
       },
       "cassette_count": 598,
       "keys_sha256": "872adeafc1c2aa25ed5c4a108d3e281d59be33e553818021f91d3b6b63dcf399"
+    },
+    {
+      "note": "#4176 item 365: the question 'whom is the objection aimed at?' is asked by default; the 35 answers the band lacked, recorded from the coordinator seat with REPLAY_GATE=1",
+      "at": "2026-12-29T16:04:58Z",
+      "recorded_env": {
+        "spacy": "3.8.14",
+        "thinc": "8.3.13",
+        "srsly": "2.5.3",
+        "fr-core-news-sm": "3.8.0",
+        "openai": "3.3.0",
+        "numpy": "1.25.0"
+      },
+      "cassette_count": 633,
+      "keys_sha256": "19fc8c5f772e9dc0cad9670ea748c29df483a51166d9974428854d3722f6d936"
     }
   ]
 }

@@ -1,0 +1,36 @@
+{
+  "key": "8eb0f5e8a63d61311822d20944b1a9cfbba93b0ee7b5d6b865c796f20229a7df",
+  "value": {
+    "id": "msg_011CiWJPeZwFFY6gZbLHYc3R",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The speech presents Option A neutrally as one of three competing options, so the claim that it boosts visibility is a position reported rather than endorsed by the speaker, and the objection attacks that reported proposal.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560247,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 369,
+      "prompt_tokens": 583,
+      "total_tokens": 952,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

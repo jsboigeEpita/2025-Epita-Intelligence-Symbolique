@@ -1,0 +1,36 @@
+{
+  "key": "6e17ea106d6ee6975ec403e131ed989dd676923d632dd0ac594901a6746977f7",
+  "value": {
+    "id": "msg_011CiWJMkKfMsHdPixkPM5QY",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own assertion in the bracketed passage that climate change is an 'incontestable' reality, arguing that it is stated as absolute certainty without proof.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560221,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 185,
+      "prompt_tokens": 639,
+      "total_tokens": 824,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

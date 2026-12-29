@@ -1,0 +1,36 @@
+{
+  "key": "412ec4389dc56fcfc0a1c9b323b7e81fe2869d0de0f86fa6c0180ce3f05c409a",
+  "value": {
+    "id": "msg_011CiWJMCWEFQb13n1hX4oXZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own inference from the cited evidence (efficacy) to the claim that vaccines are indispensable, which the speaker asserts in their own name.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560213,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 206,
+      "prompt_tokens": 623,
+      "total_tokens": 829,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

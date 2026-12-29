@@ -1,0 +1,36 @@
+{
+  "key": "586271d6188792b87e8640909fb307a94a1e5f7768a7f3a0f833297d53110376",
+  "value": {
+    "id": "msg_011CiWJNdA5hcurFbcznBP4P",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection rebuts the criticism that the passage makes in the speech's own voice (that the argument ignores structural differences), so it objects to something the speaker asserts in their own name.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560234,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 696,
+      "prompt_tokens": 787,
+      "total_tokens": 1483,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

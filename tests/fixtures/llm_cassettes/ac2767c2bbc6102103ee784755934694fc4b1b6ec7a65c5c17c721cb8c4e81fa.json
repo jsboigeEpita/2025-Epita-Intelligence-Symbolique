@@ -1,0 +1,36 @@
+{
+  "key": "ac2767c2bbc6102103ee784755934694fc4b1b6ec7a65c5c17c721cb8c4e81fa",
+  "value": {
+    "id": "msg_011CiWJNaFi25nZhgSee8bXX",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection targets the speaker's own claim that the 'pensez à vos enfants' argument is an emotional appeal, arguing that this qualification wrongly dismisses a technical consideration.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560233,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 585,
+      "prompt_tokens": 798,
+      "total_tokens": 1383,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
