@@ -361,7 +361,7 @@ def render_spectacular_restitution(
     map_builder = None
     if reference_reading is not None:
         import copy
-        from .reference_map import fill, join
+        from .reference_map import fill, join, map_budget
 
         raw_state = state if isinstance(state, dict) else vars(state)
         reading = copy.deepcopy(dict(reference_reading))
@@ -369,7 +369,7 @@ def render_spectacular_restitution(
 
         def map_builder(budget: int) -> str:
             # The engine heading has one fewer character than the panel heading.
-            part, _, _ = fill(reading, movements, unplaced, budget + 1)
+            part, _, _ = fill(reading, movements, unplaced, map_budget(budget + 1))
             return part.replace(
                 "### Le document, mouvement par mouvement",
                 "## Le document, mouvement par mouvement",
