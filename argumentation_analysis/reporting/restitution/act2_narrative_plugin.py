@@ -78,6 +78,10 @@ from argumentation_analysis.core.fallacy_attribution import (  # #3180
 from argumentation_analysis.utils.taxonomy_loader import (  # #3224
     fallacy_taxonomy_label,
 )
+from argumentation_analysis.core.detection_placement import (  # #4284
+    place_from_justification,
+    unattached_reason_label_fr,
+)
 from .quality_ranking_base import BASE_EXAMPLE, LEGACY_BASE_LABEL, PASSAGE_BASE_LABEL
 from .dung_reader import (  # #1908: one shared meaning for act2 and act3
     ACCEPTED_MEANS,
@@ -202,6 +206,11 @@ _JUSTIFICATION_CAP = 200
 # cut re-appends: a detector states its hedge at the end of its justification,
 # and the qualifier must survive the cap (same order of magnitude as the head).
 _JUSTIFICATION_TAIL_CAP = 200
+# #4284 — the named unattached detections: how many the prompt carries and
+# how long a passage may be. Bounded like every other block the writer
+# receives — a list without a cap would grow with the corpus.
+_UNATTACHED_MAX_FINDINGS = 6
+_UNATTACHED_PASSAGE_CAP = 220
 _COUNTER_CAP = 200
 # SV (#1182): truncation + count caps for governance/debate evidence (privacy
 # + prompt-budget discipline; the LLM paraphrases, never echoes).
@@ -333,6 +342,30 @@ class FallacyEvidence:
     # #3748 — where the record lists what the quoted passage counts,
     # appended to the Procédé line. Empty when nothing links.
     detail_link: str = ""
+
+
+@dataclass
+class UnattachedFinding:
+    """One detection the state could not attach to an argument.
+
+    #4284 — the count alone left the writer unable to say WHAT was found:
+    the block handed it a number, so the report could only say « n
+    sophismes sans argument cible ». This record carries the type, the
+    family, the passage when one was located, and the reason the record
+    keeps no target.
+    """
+
+    fallacy_id: str
+    family: str
+    type: str
+    justification: str
+    # The passage of the document the detection relies on: the detector's
+    # own citation, or the one its justification quotes. Empty when none
+    # could be located — the reason then says so.
+    passage: str = ""
+    # The closed vocabulary of ``core.detection_placement`` (a reason
+    # travels as a key, never as prose: the sentence is printed here).
+    reason: str = ""
 
 
 @dataclass
@@ -650,6 +683,11 @@ class Act2Evidence:
     # LLM/rapport surfaces them honestly as "non rattaché(s) à un argument
     # identifié". ``fallacies_total`` counts only the speaker's attributed ones.
     unattributed_fallacies: int = 0
+    # #4284 — the same detections, NAMED: type, family, the passage when
+    # one was located, and the reason the record keeps no target. The
+    # count above stays (it is the figure the report prints); the writer
+    # is now given what was found, not only how many.
+    unattached_findings: List[UnattachedFinding] = field(default_factory=list)
     # #3180 — the fallacies the text REPORTS or denounces (a move by another
     # party), rather than commits. They form no movement and count in no
     # speaker tally; the prompt surfaces them with the party's label, and the
@@ -1476,6 +1514,33 @@ def _coerce_state_input(state: Any) -> Any:
     return state
 
 
+def _unattached_finding(
+    state: Any, fid: str, fdata: Dict[str, Any]
+) -> UnattachedFinding:
+    """The named form of a detection the state could not attach (#4284).
+
+    The passage is the record's own when the detector gave one, else the
+    passage its justification quotes — located by the rule the two writers
+    share (``core.detection_placement``), so the report and the state
+    never disagree about where a detection stands. Nothing is located when
+    the state carries no document: the reason then names the absence.
+    """
+    justification = str(fdata.get("justification", "") or "")
+    given_quote = str(fdata.get("problematic_quote", "") or "")
+    placement = place_from_justification(state, justification, given_quote=given_quote)
+    passage = given_quote or placement.passage
+    return UnattachedFinding(
+        fallacy_id=fid,
+        family=_reconcile_family(fdata),
+        type=str(fdata.get("type", "inconnu")),
+        justification=truncate_head_and_tail(
+            justification, _JUSTIFICATION_CAP, _JUSTIFICATION_TAIL_CAP
+        ),
+        passage=truncate_at_boundary(passage, _UNATTACHED_PASSAGE_CAP),
+        reason=placement.reason,
+    )
+
+
 def build_act2_evidence(state: Any) -> Act2Evidence:
     """Build the deterministic Acte II evidence bundle from a shared state.
 
@@ -1518,6 +1583,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     fallacy_by_arg: Dict[str, List[FallacyEvidence]] = {}
     fallacies_total = 0
     unattributed_fallacies = 0  # Note (a) (#1153): traced, not dropped (#1019)
+    # #4284 — the same detections, named: the writer is told WHAT was
+    # found, not only how many.
+    unattached_findings: List[UnattachedFinding] = []
     # #3180 — a fallacy the text REPORTS (a move by another party) is not one
     # of the speaker's dérapages. It is indexed apart so it builds no movement
     # and enters no speaker tally; the prompt names it in its own block.
@@ -1535,6 +1603,9 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             # Note (a): no resolved target — count it apart so the report can
             # surface it honestly instead of silently losing the detection.
             unattributed_fallacies += 1
+            # #4284 — and NAME it: the type, the family, the passage when
+            # one was located, and the reason the record keeps no target.
+            unattached_findings.append(_unattached_finding(state, str(_fid), fdata))
             continue
         # #3919 — the pair is read on the document's own fact, not on the
         # stored token alone: a record filed ``editorial`` on a unit lying
@@ -1821,6 +1892,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             else 0
         ),
         unattributed_fallacies=unattributed_fallacies,
+        unattached_findings=unattached_findings,
         reported_fallacies=reported_fallacies,
         other_voice_fallacies=other_voice_fallacies,
         virtuous_mode=virtuous_mode,
@@ -2648,12 +2720,42 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         n_unattr = evidence.unattributed_fallacies
         il_fig = "Il ne figure" if n_unattr == 1 else "Ils ne figurent"
         est_compte = "n'est pas compté" if n_unattr == 1 else "ne sont pas comptés"
+        # #4284 — the findings themselves, named: the writer used to receive
+        # the count alone, so it could not say what was found whatever its
+        # goodwill. Type, family, the passage when one was located, and the
+        # detector's own reason on one line — bounded, like every block.
+        named_lines: List[str] = []
+        for finding in evidence.unattached_findings[:_UNATTACHED_MAX_FINDINGS]:
+            line = f"- {finding.type}"
+            if finding.family:
+                line += f" (famille : {finding.family})"
+            if finding.passage:
+                line += f" — passage du texte : « {finding.passage} »"
+            else:
+                # no passage: say why, in the vocabulary's own sentence.
+                line += f" — {unattached_reason_label_fr(finding.reason)}"
+            if finding.justification:
+                line += (
+                    " — raison du détecteur : "
+                    f"{truncate_at_boundary(finding.justification, _JUSTIFICATION_CAP)}"
+                )
+            named_lines.append(line)
+        unnamed = n_unattr - len(named_lines)
+        if unnamed > 0:
+            named_lines.append(
+                f"- … et {accord(unnamed, 'autre détection', 'autres détections')} "
+                "non nommée ici (liste bornée)."
+            )
+        named_block = "\n".join(named_lines)
         unattributed_block = (
             f"DÉTECTIONS NON RATTACHÉES : "
             f"{accord(n_unattr, 'sophisme détecté', 'sophismes détectés')} "
             f"sans argument cible résolvable. {il_fig} "
             f"dans AUCUN mouvement ci-dessus et {est_compte} "
-            f"dans les dérapages localisés. Si tu les évoques, dis-le "
+            f"dans les dérapages localisés. Les voici, nommés — type, "
+            f"passage du texte quand il a pu être localisé, raison du "
+            f"détecteur :\n{named_block}\n"
+            f"Si tu les évoques, dis-le "
             f"honnêtement — sans argument cible identifié — et "
             f"ne leur invente NI cible NI mouvement d'accueil.\n\n"
         )

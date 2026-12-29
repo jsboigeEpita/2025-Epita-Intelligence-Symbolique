@@ -16,6 +16,10 @@ from .fallacy_attribution import (
     normalize_register_test,
 )
 
+# #4284 — the closed vocabulary of a passage's origin, in the place the
+# rule lives; the gate below stores only a value it names.
+from .detection_placement import PASSAGE_ORIGINS
+
 # Logger spécifique pour l'état
 state_logger = logging.getLogger("RhetoricalAnalysisState")
 # Assurer qu'un handler de base est présent si non configuré globalement tôt
@@ -1031,6 +1035,7 @@ class RhetoricalAnalysisState:
         taxonomy_path: str = "",
         confidence: Optional[float] = None,
         problematic_quote: Optional[str] = None,
+        passage_origin: str = "",
         confidence_note: str = "",
         detection_paths: Optional[List[str]] = None,
         move_author: Optional[str] = None,
@@ -1120,6 +1125,15 @@ class RhetoricalAnalysisState:
             entry["confidence"] = float(confidence)
         if problematic_quote:
             entry["problematic_quote"] = str(problematic_quote)
+        # #4284 — l'origine de la citation : ``justification`` quand le
+        # passage a été LOCALISÉ dans le document à partir des fragments
+        # que la justification cite, et non donné par le détecteur. Seule
+        # une valeur du vocabulaire fermé est stockée : une valeur
+        # inconnue est une absence, jamais une mesure (#3029). Vide = le
+        # détecteur a donné la citation lui-même — l'absence se lit comme
+        # telle.
+        if passage_origin in PASSAGE_ORIGINS:
+            entry["passage_origin"] = passage_origin
         if confidence_note:
             entry["confidence_note"] = str(confidence_note)
         # #3105 — la provenance du sophisme voyage jusqu'à l'état : le

@@ -81,12 +81,15 @@ def _whole_text(detections):
 
 
 def _no_target():
-    """Pin the target-resolution ladder to None — the witnesses measure what
-    the registration passes, not #1633's resolution."""
+    """Pin the placement ladder to no target — the witnesses measure what
+    the registration passes, not #1633's resolution. #4284: the lane now
+    reads the PLACEMENT (target, passage, reason), not the target alone."""
+    from argumentation_analysis.core.detection_placement import JustifiedPlacement
+
     return patch(
         "argumentation_analysis.orchestration.state_writers."
-        "resolve_fallacy_target_arg_id",
-        return_value=None,
+        "resolve_fallacy_placement",
+        return_value=JustifiedPlacement(target_arg_id=None),
     )
 
 

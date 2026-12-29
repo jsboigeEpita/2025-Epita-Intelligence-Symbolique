@@ -19,6 +19,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from argumentation_analysis.core.detection_placement import PASSAGE_ORIGINS
 from argumentation_analysis.orchestration.state_writers import (
     _write_hierarchical_fallacy_to_state,
 )
@@ -68,6 +69,9 @@ class _FakeState:
         # #3917 — the rank in the phase's list, like the real door: stored
         # only when the producer declared one.
         phase_index=None,
+        # #4284 — where the passage came from, like the real door: stored
+        # only when it is in the closed vocabulary.
+        passage_origin="",
     ) -> str:
         self._counter += 1
         fid = f"fallacy_{self._counter}"
@@ -82,6 +86,8 @@ class _FakeState:
             entry["confidence"] = float(confidence)
         if problematic_quote:
             entry["problematic_quote"] = str(problematic_quote)
+        if passage_origin in PASSAGE_ORIGINS:
+            entry["passage_origin"] = str(passage_origin)
         if confidence_note:
             entry["confidence_note"] = str(confidence_note)
         if detection_paths:
