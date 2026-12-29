@@ -4,10 +4,10 @@ parser, and a name in TERM position is read as a functor.
 
 Measured on this seat's JVM (2026-12-29):
 
-* ``type(thing=closegap(thing))`` declares a functor — with NO space around
+* ``type(thing=mendbridge(thing))`` declares a functor — with NO space around
   ``=`` (a space is an illegal character of the functor definition);
 * a name in TERM position is refused without that declaration
-  (``Functor 'CloseGap' has not been declared``) — the defect the night-337
+  (``Functor 'MendBridge' has not been declared``) — the defect the night-337
   run died on;
 * a predicate declaration does not serve there.
 
@@ -30,7 +30,7 @@ pytestmark = [
 
 # A name in TERM position — an application that is the ARGUMENT of another
 # application.
-NESTED = "Hope(french_high_command, CloseGap(armies_north))"
+NESTED = "Hope(town_council, MendBridge(night_crew))"
 
 
 @pytest.fixture(scope="module")
@@ -75,7 +75,7 @@ def test_the_operators_the_parser_reads_are_the_double_ones(handler):
         FOLLogicAgent,
     )
 
-    formulas = ["RapidRetreatTo(armies_north, amiens) && Saved(armies_north)"]
+    formulas = ["QuickReturnTo(night_crew, riverside) && Rested(night_crew)"]
     belief_set = "\n".join(FOLLogicAgent.build_signature_prefixed_formulas(formulas))
     belief = handler.create_belief_set_from_string(belief_set)
     assert belief.size() == 1
@@ -86,7 +86,7 @@ def test_the_single_operators_are_mapped_onto_the_double_ones(handler):
         FOLLogicAgent,
     )
 
-    formulas = ["RapidRetreatTo(armies_north, amiens) & Saved(armies_north)"]
+    formulas = ["QuickReturnTo(night_crew, riverside) & Rested(night_crew)"]
     belief_set = "\n".join(FOLLogicAgent.build_signature_prefixed_formulas(formulas))
     belief = handler.create_belief_set_from_string(belief_set)
     assert belief.size() == 1
@@ -104,10 +104,10 @@ def test_the_consistency_check_decides_where_it_used_to_abort(handler):
         pytest.skip("the EProver binary is not wired on this seat")
 
     formulas = [
-        "Broken(defences_french, sedan)",
-        "RapidRetreatTo(armies_north, amiens) && RapidRetreatTo(armies_north, south) => Saved(armies_north)",
-        "!(ImmediatelyRealised(french_high_command, strategic_fact))",
-        "Hope(french_high_command, CloseGap(armies_north))",
+        "Broken(fences_old, orchard)",
+        "QuickReturnTo(night_crew, riverside) && QuickReturnTo(night_crew, hillside) => Rested(night_crew)",
+        "!(ImmediatelyNoticed(town_council, budget_fact))",
+        "Hope(town_council, MendBridge(night_crew))",
     ]
     content_str, _formulas, _meta = FOLLogicAgent.signature_and_formulas(formulas)
     # The external prover decides a signature with functors; the in-JVM

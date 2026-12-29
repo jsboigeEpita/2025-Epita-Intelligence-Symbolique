@@ -12,15 +12,15 @@ What the parser reads, measured on this seat's JVM (2026-12-29, the probes
   that writes ``&``/``|``/``->`` must be mapped ONTO the double forms — not the
   other way round.
 * **TERM position.** A name used as an ARGUMENT of another application is read
-  as a FUNCTOR and must be declared: ``Functor 'CloseGap' has not been
-  declared``. The declaration is ``type(thing=closegap(thing))`` — with NO
+  as a FUNCTOR and must be declared: ``Functor 'MendBridge' has not been
+  declared``. The declaration is ``type(thing=mendbridge(thing))`` — with NO
   space around ``=`` (a space is an illegal character of the functor
-  definition: ``Illegal characters in functor definition ' closegap'``).
+  definition: ``Illegal characters in functor definition ' mendbridge'``).
 * **A predicate is not a functor.** Declaring the name as a predicate does not
-  make it serve in TERM position (``Functor 'closegap' has not been
+  make it serve in TERM position (``Functor 'mendbridge' has not been
   declared``): the declaration must be a functor declaration.
 * **The name is not the defect.** A capitalised functor name is accepted as
-  such (``type(thing=CloseGap(thing))`` parses); what was missing was the
+  such (``type(thing=MendBridge(thing))`` parses); what was missing was the
   declaration.
 
 What the sanitizer does, therefore:
@@ -35,8 +35,8 @@ What the sanitizer does, therefore:
    cannot be read is reported, not swallowed.
 
 The scan is nesting-aware: the formulas of the night-337 run nest an
-application inside another (``Hope(french_high_command,
-CloseGap(armies_north))``), and the flat regex the metadata builder used
+application inside another (``Hope(town_council,
+MendBridge(night_crew))``), and the flat regex the metadata builder used
 saw neither the inner application nor the constant it carries.
 
 One limit measured on the same JVM: Tweety's IN-JVM reasoner
@@ -303,7 +303,7 @@ def legalize_functor_name(name: str, taken: Set[str]) -> str:
     """A legal functor name for ``name``, distinct from the names in ``taken``.
 
     The functor grammar is ``[A-Za-z][A-Za-z0-9]*`` (measured on the JVM): an
-    underscore or an accent is refused, so ``Close_Gap`` becomes ``CloseGap``
+    underscore or an accent is refused, so ``Mend_Bridge`` becomes ``MendBridge``
     and ``Écart`` becomes ``Ecart``. A name already taken gets a digit
     suffix, and the result never depends on the iteration order.
     """
@@ -341,7 +341,7 @@ class FolSanitizationResult:
     def declaration_lines(self, sort: str = "thing") -> List[str]:
         """The declarations the functors need, in the parser's syntax.
 
-        ``type(thing=closegap(thing))`` — no space around ``=``: the space is
+        ``type(thing=mendbridge(thing))`` — no space around ``=``: the space is
         an illegal character of the functor definition.
         """
         lines: List[str] = []

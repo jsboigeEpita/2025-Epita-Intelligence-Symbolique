@@ -10,8 +10,8 @@ Measured on the real JVM (2026-12-29, the probes of ``.tmp/p4290/``):
   double forms, not the other way round;
 * a name used in TERM position — an application that is the ARGUMENT of
   another application — is read as a FUNCTOR and must be declared
-  (``Functor 'CloseGap' has not been declared``);
-* the declaration is ``type(thing=closegap(thing))``: **no space around
+  (``Functor 'MendBridge' has not been declared``);
+* the declaration is ``type(thing=mendbridge(thing))``: **no space around
   ``=``** (a space is an illegal character of the functor definition), and a
   predicate declaration does not serve there;
 * the name is not the defect — a capitalised functor name is accepted.
@@ -34,11 +34,11 @@ from argumentation_analysis.agents.core.logic.fol_formula_sanitizer import (
 )
 from argumentation_analysis.agents.core.logic.fol_logic_agent import FOLLogicAgent
 
-# A name in TERM position, of the shape the recorded run used.
-NESTED = "Hope(french_high_command, CloseGap(armies_north))"
+# A name in TERM position, of the shape the recorded run used (invented names).
+NESTED = "Hope(town_council, MendBridge(night_crew))"
 # The two-argument shape, and the single one.
-NESTED_TWO = "Impossible(ReopenCommunications(armies_north, amiens)) => OnlyChoice(armies_north, retreat)"
-SINGLE = "Frustrated(german_air_force, PreventEvacuation(dunkirk))"
+NESTED_TWO = "Impossible(ReopenFootpath(night_crew, riverside)) => OnlyChoice(night_crew, detour)"
+SINGLE = "Delayed(weather_service, PostponeFestival(lakeside))"
 
 
 class TestTheOperatorsTheParserReads:
@@ -58,8 +58,8 @@ class TestTheOperatorsTheParserReads:
     def test_a_name_is_never_touched(self):
         # A name may hold a dash: ``jean-paul`` must survive the mapping.
         assert map_operators("P(jean-paul)") == "P(jean-paul)"
-        assert map_operators("RapidRetreatTo(armies_north, amiens)") == (
-            "RapidRetreatTo(armies_north, amiens)"
+        assert map_operators("QuickReturnTo(night_crew, riverside)") == (
+            "QuickReturnTo(night_crew, riverside)"
         )
 
 
@@ -67,11 +67,11 @@ class TestTheScan:
     def test_an_application_in_term_position_is_told_from_a_predicate(self):
         scan = scan_formula(NESTED)
         assert scan.predicates == {"Hope": 2}
-        assert scan.functors == {"CloseGap": 1}
+        assert scan.functors == {"MendBridge": 1}
 
     def test_the_constant_of_a_nested_application_is_found(self):
         # The flat scan never saw it: the constant lives inside the argument.
-        assert "armies_north" in scan_formula(NESTED).constants
+        assert "night_crew" in scan_formula(NESTED).constants
 
     def test_a_variable_is_not_a_constant(self):
         scan = scan_formula("forall X: (Soldier(X) => WillFight(X))")
@@ -79,15 +79,15 @@ class TestTheScan:
         assert "X" in scan.variables
 
     def test_a_number_is_a_constant(self):
-        assert "400" in scan_formula("HasVehicles(X, 400)").constants
+        assert "400" in scan_formula("HasWheels(X, 400)").constants
 
 
 class TestTheSanitizer:
     def test_the_name_in_term_position_is_kept_and_declared(self):
         result = FOLFormulaSanitizer().sanitize_batch([NESTED])
         assert result.sanitized_formulas == [NESTED]
-        assert result.functors == {"CloseGap": 1}
-        assert result.declaration_lines() == ["type(thing=CloseGap(thing))"]
+        assert result.functors == {"MendBridge": 1}
+        assert result.declaration_lines() == ["type(thing=MendBridge(thing))"]
 
     def test_the_declaration_carries_no_space_around_the_equal_sign(self):
         # Measured: a space is an illegal character of the functor definition.
@@ -98,9 +98,9 @@ class TestTheSanitizer:
 
     def test_a_two_argument_functor_is_declared_with_two_sorts(self):
         result = FOLFormulaSanitizer().sanitize_batch([NESTED_TWO])
-        assert result.functors == {"ReopenCommunications": 2}
+        assert result.functors == {"ReopenFootpath": 2}
         assert result.declaration_lines() == [
-            "type(thing=ReopenCommunications(thing, thing))"
+            "type(thing=ReopenFootpath(thing, thing))"
         ]
 
     def test_the_count_is_reported_the_way_the_pl_lane_reports_it(self):
@@ -111,7 +111,7 @@ class TestTheSanitizer:
         assert "2/2" in result.report()
 
     def test_a_formula_that_cannot_be_read_is_named_not_swallowed(self):
-        broken = "Hope(french_high_command, CloseGap(armies_north)"
+        broken = "Hope(town_council, MendBridge(night_crew)"
         result = FOLFormulaSanitizer().sanitize_batch([broken, NESTED])
         assert result.sanitized_formulas == [NESTED]
         assert len(result.skipped_formulas) == 1
@@ -122,22 +122,22 @@ class TestTheSanitizer:
 class TestTheBeliefSet:
     def test_the_signature_declares_the_functor(self):
         meta = FOLLogicAgent.extract_fol_metadata([NESTED])
-        assert "type(thing=CloseGap(thing))" in meta["signature_lines"]
+        assert "type(thing=MendBridge(thing))" in meta["signature_lines"]
 
     def test_a_functor_is_not_declared_as_a_predicate(self):
         meta = FOLLogicAgent.extract_fol_metadata([NESTED])
-        assert "CloseGap" not in meta["predicates"]
-        assert meta["functors"] == {"CloseGap": 1}
+        assert "MendBridge" not in meta["predicates"]
+        assert meta["functors"] == {"MendBridge": 1}
 
     def test_the_constant_of_the_nested_application_is_declared(self):
         meta = FOLLogicAgent.extract_fol_metadata([NESTED])
-        assert "armies_north" in meta["constants"]
+        assert "night_crew" in meta["constants"]
         assert meta["signature_lines"][0].startswith("thing = {")
 
     def test_a_numeric_constant_is_renamed(self):
-        meta = FOLLogicAgent.extract_fol_metadata(["HasVehicles(tank, 400)"])
+        meta = FOLLogicAgent.extract_fol_metadata(["HasWheels(van, 400)"])
         assert meta["constant_map"]["400"] == "c_400"
-        assert meta["formulas"] == ["HasVehicles(tank, c_400)"]
+        assert meta["formulas"] == ["HasWheels(van, c_400)"]
 
     def test_the_formulas_keep_the_name_the_signature_declares(self):
         meta = FOLLogicAgent.extract_fol_metadata([NESTED])
@@ -146,7 +146,9 @@ class TestTheBeliefSet:
     def test_a_functor_may_not_carry_the_name_of_a_predicate(self):
         # Both fold the same way, so the legaliser may land on the functor's
         # name: the collision is settled, not declared twice.
-        meta = FOLLogicAgent.extract_fol_metadata(["P(Close_Gap(x))", "Q(CloseGap(x))"])
+        meta = FOLLogicAgent.extract_fol_metadata(
+            ["P(Mend_Bridge(x))", "Q(MendBridge(x))"]
+        )
         assert len(set(meta["predicates"]) & set(meta["functors"])) == 0
 
     def test_the_renaming_is_idempotent(self):
@@ -158,14 +160,14 @@ class TestTheBeliefSet:
     def test_the_belief_set_the_agent_builds_declares_what_it_uses(self):
         belief_set = FOLLogicAgent.build_signature_prefixed_formulas([NESTED])
         assert belief_set[0].startswith("thing = {")
-        assert "type(thing=CloseGap(thing))" in belief_set
+        assert "type(thing=MendBridge(thing))" in belief_set
         assert NESTED in belief_set
 
     def test_the_signature_and_the_formulas_come_from_one_pass(self):
         text, formulas, meta = FOLLogicAgent.signature_and_formulas([NESTED])
         assert formulas == [NESTED]
-        assert "type(thing=CloseGap(thing))" in text
-        assert meta["functors"] == {"CloseGap": 1}
+        assert "type(thing=MendBridge(thing))" in text
+        assert meta["functors"] == {"MendBridge": 1}
 
 
 class TestTheReasonTheStateCarries:
@@ -205,7 +207,9 @@ class TestTheReasonTheStateCarries:
         asyncio.run(agent._analyze_with_tweety([NESTED]))
         read = bridge.derive_inferences.call_args[0][0]
         assert read == [NESTED]
-        assert "type(thing=CloseGap(thing))" in bridge.check_consistency.call_args[0][0]
+        assert (
+            "type(thing=MendBridge(thing))" in bridge.check_consistency.call_args[0][0]
+        )
 
 
 class TestTheGrammarOfTheBeliefSet:
@@ -222,7 +226,7 @@ class TestTheGrammarOfTheBeliefSet:
             FOLLogicAgent.build_signature_prefixed_formulas(
                 [
                     NESTED,
-                    "Saved(armies_north)",
+                    "Rested(night_crew)",
                     "forall X: (Soldier(X) => WillFight(X))",
                 ]
             )

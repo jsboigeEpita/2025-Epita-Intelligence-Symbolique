@@ -636,7 +636,7 @@ RÉPONDS EN FORMAT JSON :
         # operators are mapped onto the forms the parser reads, and the names
         # used in TERM position are legalised and declared. The scan below is
         # then nesting-aware: a flat regex never saw the application nested in
-        # another one (``Hope(french_high_command, CloseGap(armies_north))``),
+        # another one (``Hope(town_council, MendBridge(night_crew))``),
         # so it declared neither the functor nor the constant it carries.
         sanitized = FOLFormulaSanitizer().sanitize_batch(list(formulas))
         formulas = list(sanitized.sanitized_formulas)
