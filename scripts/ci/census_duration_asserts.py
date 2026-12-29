@@ -34,6 +34,7 @@ Usage::
 
     python scripts/ci/census_duration_asserts.py            # the table
     python scripts/ci/census_duration_asserts.py --locations  # every row
+    python scripts/ci/census_duration_asserts.py --class-f3   # the class F3 left
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ import ast
 import json
 import sys
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
 
 #: The root of the test tree the census walks.
 TESTS_ROOT = Path("tests")
@@ -467,6 +468,83 @@ CEILING_OPS = frozenset({"Lt", "LtE", "assertLess", "assertLessEqual"})
 FLOOR_OPS = frozenset({"Gt", "GtE", "assertGreater", "assertGreaterEqual"})
 
 
+#: The class F3 — the floors that a fast machine can undercut.
+#:
+#: A floor on a duration the **platform clock** produces is a promise about
+#: the machine, not about the code: the clock's resolution is coarse, so a
+#: sub-millisecond operation reads ``0.0``, and the floor fails while the
+#: code keeps what it promised.  It is the mirror of a ceiling, which fails
+#: on a slow seat.
+#:
+#: #4316 names twelve such rows and repairs them one by one, each with the
+#: instrument that replaces the clock (a scripted clock, or a counter that
+#: states the path instead of the duration).  The class is **declared** here,
+#: file by file and source by source, so that "the class is empty" is a
+#: measurement and not a claim: a row of the class is *still counted* while
+#: the population holds it, and *repaired* when the population does not.
+#:
+#: Nine of the twelve read a duration the platform clock produces; three read
+#: a value the test supplies itself (a mock's constant, a synthetic average,
+#: a mock total) — for those the floor says nothing about the code either,
+#: and the repair states the value exactly.
+F3_ROWS: Tuple[Tuple[str, str], ...] = (
+    (
+        "tests/integration/test_orchestration_finale_integration.py",
+        "assert session_result.total_duration > 0.0",
+    ),
+    (
+        "tests/test_integration_success_validation.py",
+        "assert response.processing_time > 0.0",
+    ),
+    (
+        "tests/unit/argumentation_analysis/evaluation/test_benchmark_runner_advanced.py",
+        "assert result.duration_seconds >= 0.025",
+    ),
+    (
+        "tests/unit/argumentation_analysis/evaluation/test_synergy_analyzer_advanced.py",
+        "assert light_metric.avg_duration > 0",
+    ),
+    (
+        "tests/unit/argumentation_analysis/orchestration/test_conversation_orchestrator.py",
+        "assert orch.state.processing_time > 0",
+    ),
+    (
+        "tests/unit/argumentation_analysis/orchestration/test_conversational_orchestrator.py",
+        'assert results["duration_seconds"] > 0',
+    ),
+    (
+        "tests/unit/argumentation_analysis/reporting/test_real_time_trace_analyzer.py",
+        "assert duration > 0",
+    ),
+    (
+        "tests/unit/argumentation_analysis/test_plugin_framework.py",
+        "assert result.average_duration_ms > 0",
+    ),
+    (
+        "tests/unit/argumentation_analysis/test_plugin_framework.py",
+        "assert result.min_duration_ms > 0",
+    ),
+    (
+        "tests/unit/authentication/test_mock_elimination_advanced.py",
+        "assert auth_duration > 0.05  # Authentique plus lent mais acceptable",
+    ),
+    (
+        "tests/unit/scripts/test_run_live_reverify.py",
+        'assert agg["total_duration_s"] > 0',
+    ),
+    (
+        "tests/unit/utils/test_unified_pipeline.py",
+        "assert result.execution_time > 0",
+    ),
+)
+
+
+def class_f3(rows: Iterable[Row]) -> List[Tuple[str, str]]:
+    """The rows of the class F3 that the population still counts."""
+    counted = {(row.path, row.source) for row in rows}
+    return [(path, source) for path, source in F3_ROWS if (path, source) in counted]
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -480,6 +558,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         help="print every located row, not only the table",
     )
     parser.add_argument("--json", action="store_true", help="print the table as JSON")
+    parser.add_argument(
+        "--class-f3",
+        action="store_true",
+        help="print the rows of the class F3 that the population still counts",
+    )
     args = parser.parse_args(argv)
 
     root = Path(args.root).resolve()
@@ -517,14 +600,24 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             "outside tests/performance": len(union_out),
         },
     }
-    summary = {
+    f3_remaining = class_f3(union_out)
+    summary: Dict[str, Any] = {
         "ceilings": len(ceilings(union_out)),
         "floors": len(floors(union_out)),
+        "class F3": {
+            "declared": len(F3_ROWS),
+            "still counted": len(f3_remaining),
+        },
     }
 
     if args.locations:
         for row in sorted(union, key=lambda r: (r.path, r.line)):
             print(f"{row.path}:{row.line}: {row.source}")
+        return 0
+
+    if args.class_f3:
+        for path, source in f3_remaining:
+            print(f"{path}: {source}")
         return 0
 
     if args.json:
@@ -545,6 +638,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print(
         f"outside tests/performance: {summary['ceilings']} ceilings, "
         f"{summary['floors']} floors"
+    )
+    print(
+        f"class F3 (the floors #4316 named): {summary['class F3']['declared']} "
+        f"declared, {summary['class F3']['still counted']} still counted"
     )
     return 0
 
