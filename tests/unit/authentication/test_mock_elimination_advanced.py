@@ -406,18 +406,28 @@ class TestAuthenticityMetrics:
 class TestPerformanceAuthenticity:
     """Tests de performance avec composants authentiques."""
 
-    def test_authentic_vs_mock_performance_comparison(self):
-        """Test de comparaison de performance authentique vs mock."""
+    def test_authentic_vs_mock_performance_comparison(self, monkeypatch):
+        """Test de comparaison de performance authentique vs mock.
+
+        Les deux durées sont lues sur une **horloge scriptée** (#4316, classe
+        F3) : elles sont exactes, et les seuils qu'elles remplaçaient
+        promettaient la vitesse de la machine — un siège rapide pouvait les
+        enfreindre.
+        """
+        import sys as _sys
+
+        from tests.support.scripted_clock import ScriptedClock
+
+        clock = ScriptedClock(readings=[1000.0, 1000.001, 1000.101, 1000.201])
+        monkeypatch.setattr(_sys.modules[__name__], "time", clock)
 
         # Simulation de temps de réponse
         def mock_operation():
             """Opération mock (instantanée)."""
-            time.sleep(0.001)  # 1ms
             return "mock_result"
 
         def authentic_operation():
             """Opération authentique (plus lente mais réelle)."""
-            time.sleep(0.1)  # 100ms (simulation API réelle)
             return "authentic_result"
 
         # Mesure des performances
@@ -432,8 +442,15 @@ class TestPerformanceAuthenticity:
         # Validations
         assert mock_result == "mock_result"
         assert auth_result == "authentic_result"
+        # Binary floats: the difference carries the representation error of the
+        # subtraction, hence `approx` (#4316).
+        assert mock_duration == pytest.approx(0.001)  # Mock très rapide
+        # Authentique plus lent mais acceptable.
+        assert auth_duration == pytest.approx(0.1)
+        # The two ceilings the row stated before the repair are kept: they
+        # still hold on the scripted clock, and the repair replaces the
+        # platform clock, not the property.
         assert mock_duration < 0.05  # Mock très rapide
-        assert auth_duration > 0.05  # Authentique plus lent mais acceptable
         assert auth_duration < 1.0  # Mais pas trop lent
 
     def test_taxonomy_loading_performance(self):

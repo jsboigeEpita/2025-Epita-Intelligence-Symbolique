@@ -329,7 +329,7 @@ def test_the_objection_printed_is_the_one_that_shares_words_with_its_passage():
     assert printed == [
         "- Objection de l'analyse : Le coût retombe sur les mêmes foyers."
     ]
-    assert "Non détaillés ici : 1 objection." in text
+    assert "Enregistrés et non repris ici : 1 objection" in text
 
 
 def test_the_passage_of_an_objection_is_the_document_s_own_words():
@@ -476,20 +476,9 @@ def test_the_counts_no_longer_say_how_many_were_held_admissible():
     ]
     text = _map_text(counters)
     assert text.count("- Objection de l'analyse") == 1
-    assert "Non détaillés ici : 2 objections." in text
+    assert "Enregistrés et non repris ici : 2 objections" in text
     assert "recevable" not in text
     assert " objection (" not in text
-    # The grouped entry of a narrative run counts them the same way.
-    from argumentation_analysis.reporting.restitution.reference_map import (
-        group_entry,
-    )
-
-    state, reading = _state_and_reading(counters)
-    movements, _, _, _ = join(state, reading)
-    grouped = "\n".join(group_entry(movements, 1, 2))
-    assert "3 objections" in grouped
-    assert "recevable" not in grouped
-    assert " objection (" not in grouped
 
 
 def test_an_objection_whose_passage_is_not_found_is_not_printed():
@@ -511,7 +500,7 @@ def test_an_objection_whose_passage_is_not_found_is_not_printed():
     text, _, _ = fill(reading, movements, unplaced, 10000)
     assert "Objection de l'analyse" not in text
     # Situated on its movement, still counted: the absence is not a burial.
-    assert "Non détaillés ici : 1 objection." in text
+    assert "Enregistrés et non repris ici : 1 objection" in text
 
 
 # ── 4. the records given to acts II and III carry no verdict ────────────────

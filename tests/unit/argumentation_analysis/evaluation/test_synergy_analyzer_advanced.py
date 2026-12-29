@@ -68,7 +68,10 @@ class TestWorkflowMetrics:
         assert light_metric.workflow_name == "light"
         assert light_metric.total_runs == 5
         assert light_metric.success_rate == 0.8  # 4/5
-        assert light_metric.avg_duration > 0
+        # The durations are the recorded data, not a clock (#4316, class F3):
+        # the average of the four successful runs is exactly 6.5 s, and a floor
+        # on it would have been a promise about the machine.
+        assert light_metric.avg_duration == 6.5  # (5+6+7+8)/4
         assert light_metric.avg_phases_completed == 3.0
         assert light_metric.completion_ratio == 1.0  # 3/3
 

@@ -740,7 +740,20 @@ class TestBenchmarkService:
         bench._clear_metrics()
         assert bench.custom_metrics == {}
 
-    def test_run_suite_all_success(self):
+    def test_run_suite_all_success(self, monkeypatch):
+        # The suite measures its runs on a **scripted clock** (#4316, class F3):
+        # the two durations are exact, and the floors they replaced were
+        # promises about the speed of the seat.
+        from argumentation_analysis.plugin_framework.benchmarking import (
+            benchmark_service as service_module,
+        )
+        from tests.support.scripted_clock import ScriptedClock, install_clock
+
+        install_clock(
+            monkeypatch,
+            service_module,
+            ScriptedClock(readings=[1000.0, 1000.01, 1000.02, 1000.05]),
+        )
         orch = self._make_orchestration_service()
         orch.handle_request.return_value = OrchestrationResponse(
             status="success", result={"val": 42}
@@ -762,8 +775,13 @@ class TestBenchmarkService:
         assert result.total_runs == 2
         assert result.successful_runs == 2
         assert result.failed_runs == 0
-        assert result.average_duration_ms > 0
-        assert result.min_duration_ms > 0
+        # The scripted clock reads binary floats: the differences carry the
+        # representation error of the subtraction, hence `approx` (#4316).
+        assert result.average_duration_ms == pytest.approx(20.0)  # (10 + 30) / 2
+        assert result.min_duration_ms == pytest.approx(10.0)
+        assert result.max_duration_ms == pytest.approx(30.0)
+        # The relational invariant the row stated before the repair is kept:
+        # the repair replaces the platform clock, not the property.
         assert result.max_duration_ms >= result.min_duration_ms
         assert len(result.results) == 2
 
