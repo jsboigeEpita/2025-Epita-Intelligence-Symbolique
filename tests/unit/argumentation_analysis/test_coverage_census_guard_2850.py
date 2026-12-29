@@ -298,6 +298,18 @@ REGISTRY = {
         "display only",
     ),
     (
+        "argumentation_analysis/agents/core/counter_argument/outside_fact.py",
+        "text",
+        "OUTSIDE_FACT_CAP",
+        1,
+    ): (
+        "display",
+        "the tail of a declared outside fact beyond 400 characters — the fact "
+        "the objection names, not a part of the document",
+        "display only — the report names that the objection rests on an "
+        "outside fact, it never states the fact itself",
+    ),
+    (
         "argumentation_analysis/agents/core/counter_argument/parser.py",
         "text",
         "expr",
@@ -373,6 +385,20 @@ REGISTRY = {
         "100",
         2,
     ): ("display", "first 100 chars of an already-produced string", "display only"),
+    # #4290 — a skipped formula is named in full in the sanitization report
+    # (``skipped_formulas``); the cap is the log line's.
+    (
+        "argumentation_analysis/agents/core/logic/fol_formula_sanitizer.py",
+        "text",
+        "80",
+        1,
+    ): ("display", "first 80 chars of an already-produced string", "display only"),
+    (
+        "argumentation_analysis/agents/core/logic/fol_formula_sanitizer.py",
+        "text",
+        "80",
+        2,
+    ): ("display", "first 80 chars of an already-produced string", "display only"),
     (
         "argumentation_analysis/agents/core/logic/tweety_bridge_sk.py",
         "text",

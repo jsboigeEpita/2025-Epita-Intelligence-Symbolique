@@ -98,7 +98,13 @@ KIND_STRENGTH = "force"
 # put first. Neither a strength nor a vulnerability — the only DISCOURSE
 # property in the list, kept apart from what the solvers established.
 KIND_PREFERENCE = "preference"
-_PREFERENCE_CITE = "deliberation"
+PREFERENCE_CITE = "deliberation"
+#: What an item that already cites the winner is annotated with.
+PREFERENCE_SUFFIX = (
+    " — aussi le coup que la délibération a placé en tête par "
+    "son vote (préférence de délibération, pas une force établie "
+    "par un solveur)."
+)
 
 # #2298 — the established-surplus natures (the aggregation key of the
 # persisted projection): how each item was established, not what it says.
@@ -367,7 +373,7 @@ def _deliberation_preference(
             "par un solveur.",
             _STATEMENT_CAP,
         ),
-        cites=(wid, _PREFERENCE_CITE),
+        cites=(wid, PREFERENCE_CITE),
     )
 
 
@@ -390,17 +396,13 @@ def _apply_deliberation_preference(
     wid = pref.cites[0]
     for idx, item in enumerate(ranked):
         if wid in item.cites:
-            suffix = (
-                " — aussi le coup que la délibération a placé en tête par "
-                "son vote (préférence de délibération, pas une force établie "
-                "par un solveur)."
-            )
-            budget = max(0, _STATEMENT_CAP - len(suffix))
+            budget = max(0, _STATEMENT_CAP - len(PREFERENCE_SUFFIX))
             ranked[idx] = SalienceItem(
                 weight=item.weight,
                 kind=item.kind,
-                statement=_truncate(item.statement, budget).rstrip() + suffix,
-                cites=tuple(item.cites) + (_PREFERENCE_CITE,),
+                statement=_truncate(item.statement, budget).rstrip()
+                + PREFERENCE_SUFFIX,
+                cites=tuple(item.cites) + (PREFERENCE_CITE,),
             )
             return ranked
     pos = sum(1 for i in ranked if i.weight == _WEIGHT_DECISIVE)

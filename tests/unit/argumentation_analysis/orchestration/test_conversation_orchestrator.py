@@ -227,7 +227,10 @@ class TestConversationOrchestrator:
         assert isinstance(report, str)
         assert "TRACE ANALYTIQUE" in report
         assert orch.state.completed is True
-        assert orch.state.processing_time > 0
+        # The run is proved by the phase the state records, not by a duration
+        # read from a platform clock (#4316, class F3): a floor on that
+        # duration is a promise about the speed of the seat.
+        assert orch.state.phase == "completed"
 
     @patch("builtins.print")
     def test_run_orchestration_micro(self, mock_print):

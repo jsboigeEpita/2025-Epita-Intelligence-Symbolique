@@ -1758,6 +1758,12 @@ async def _generate_counters_for_targets(
     (:func:`_fallacy_reading_target`). They are batched apart, under the
     instruction to answer the passage and not the reading; the other batches
     keep the prompt they had.
+
+    #4288 — the prompt asks for one more field, ``outside_fact``: the fact the
+    objection relies on that the passage does not state, in one short
+    sentence, or an empty string; and it says to argue from the passage first
+    when both are possible. The stamper keeps the field; a reply that carries
+    none is recorded as not said, never as "none".
     """
     counters: List[Dict[str, Any]] = []
     det_params = _get_determinism_params()
@@ -1791,18 +1797,28 @@ async def _generate_counters_for_targets(
     # unify the two branches.
     # #1649 — the reply says WHICH part of the target it attacks; the ASPIC
     # consumer turns an "inference" counter into one undercut rule.
+    # #4288 — the reply also says which fact outside the passage the objection
+    # relies on, if any: the report states it as unverified, and never in its
+    # own name.
     system_prompt = (
         "You are an expert in argumentation and counter-argument generation. "
         + prompt_count_clause
-        + " Each listed item starts with its [key] — answer with that key "
+        + " Rédige counter_argument en français, en deux phrases au plus. "
+        " Each listed item starts with its [key] — answer with that key "
         "verbatim in target_argument. For each counter, attacked_component "
         "names WHICH part of the target it attacks: premise (one of its "
         "stated premises), inference (the step from premises to conclusion), "
-        "or conclusion (the claim itself). Respond with ONLY a JSON array:\n"
+        "or conclusion (the claim itself). Argue from the passage first when "
+        "both are possible. outside_fact names the fact the objection relies "
+        "on that the passage does not state, in one short sentence, or an "
+        "empty string when it relies on none. Respond with ONLY a JSON "
+        "array:\n"
         '[{"counter_argument": "text", "strategy_used": "name", '
         '"target_argument": "[key of the item you counter]", '
         f'"strength": "{strength_scale}", '
         '"attacked_component": "premise|inference|conclusion", '
+        '"outside_fact": "the fact it relies on that the passage does not '
+        'state, or an empty string", '
         '"reasoning": "why this works"}, ...]\n' + DECISIVE_CRITERION
     )
     passage_prompt = f"{system_prompt}\n\n{_PASSAGE_REPLY_INSTRUCTION}"
@@ -1934,8 +1950,29 @@ def _stamp_counter_targets(
             ca["attacked_component"] = component
         else:
             ca.pop("attacked_component", None)
+        # #4288 — the fact the objection says it relies on, kept as the model
+        # wrote it, on one line. An empty string says it relies on none, and
+        # is kept as such; no field, or one that is not a string, is not said
+        # and stays absent — never read as "none".
+        outside = ca.get("outside_fact")
+        if isinstance(outside, str):
+            ca["outside_fact"] = " ".join(outside.split())
+        else:
+            ca.pop("outside_fact", None)
         stamped.append(ca)
     return stamped
+
+
+def _outside_fact_field(ca: Dict[str, Any]) -> Dict[str, str]:
+    """#4288 — ``outside_fact`` for the state, as the stamper kept it.
+
+    The field itself when the counter carries a string — an empty one says
+    the objection relies on no outside fact, and is kept as such; nothing
+    when it carries none, so the state records "not said" by the key's
+    absence.
+    """
+    outside = ca.get("outside_fact")
+    return {"outside_fact": outside} if isinstance(outside, str) else {}
 
 
 def _evaluator_mark(ca: Dict[str, Any]) -> Optional[float]:
@@ -2057,6 +2094,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
                 strategy=str(ca.get("strategy_used", "")),
                 score=score,
                 target_arg_id=tid,
+                **_outside_fact_field(ca),
             )
             added += 1
         except Exception as e:
@@ -2118,6 +2156,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
                             strategy=str(ca.get("strategy_used", "")),
                             score=score,
                             target_arg_id=tid,
+                            **_outside_fact_field(ca),
                         )
                         added += 1
                     except Exception as e:
@@ -14192,6 +14231,14 @@ async def _invoke_fol_reasoning(
         "pre_tweety": 0,
         "post_tweety": 0,
         "isolation_survivors": 0,
+        # #4290: the rejected formulas are named on EVERY path that returns a
+        # result — empty when nothing was rejected. The net was the only
+        # writer, and it runs only when the combined check fails: a formula
+        # the sanitizer now leaves out before the net left the field ABSENT
+        # on the paths the net never reaches. Absent is not "nothing was
+        # rejected"; the two are different readings of the same artefact.
+        "isolation_rejected_count": 0,
+        "rejected_formulas": [],
     }
     # #2850 lot 5 — same stateless disclosure as the PL arm (see there).
     if not _fol_merged and _fol_basis:
@@ -15050,12 +15097,60 @@ async def _invoke_fol_reasoning(
         formulas = meta["formulas"]
         fol_metrics["post_sanitize"] = len(formulas)
 
+        # #4290 — the #1278 gate above reads the formulas BEFORE the
+        # sanitizer. A formula the sanitizer cannot read is left out, never
+        # silently: a set whose EVERY formula was left out arrives here
+        # empty. Handed to the prover, the empty theory reads as "trivially
+        # consistent" — a confident FOL verdict on a set that holds no
+        # formula at all (#1278/#1019). The gate runs a second time, on what
+        # survived the sanitizer.
+        if not formulas:
+            _skipped = meta.get("sanitization", {}).get("skipped_formulas", [])
+            logger.warning(
+                "FOL reasoning: every formula was left out by the FOL "
+                "sanitizer (%d skipped) — marking axis unavailable:parse-fail "
+                "(not 'trivially consistent sur vide', #4290/#1278/#1019).",
+                len(_skipped),
+            )
+            return {
+                "formulas": [],
+                # The signature of a theory that holds no formula is not a
+                # finding: nothing is declared for an empty belief set.
+                "fol_signature": [],
+                "fol_metadata": meta,
+                "consistent": None,
+                "inferences": inferences,
+                "conclusion_query": conclusion_census,
+                "confidence": 0.0,
+                "message": (
+                    "unavailable:parse-fail — every formula the FOL phase "
+                    "produced was left out by the FOL sanitizer "
+                    f"({len(_skipped)} skipped); no formula could be read "
+                    "into a verifiable belief set, so no consistency verdict "
+                    "(#4290/#1278/#1019)."
+                ),
+                "fol_status": "unavailable:parse-fail",
+                "logic_type": "first_order",
+                "argument_count": len(args),
+                "fol_metrics": fol_metrics,
+                **(
+                    {"strategic_objective_ids": _strat_ids_fol}
+                    if _strat_ids_fol
+                    else {}
+                ),
+            }
+
         belief_set_str = "\n".join(str(f) for f in fol_signature + [""] + formulas)
         fol_metrics["pre_tweety"] = len(formulas)
         is_consistent, msg = await asyncio.to_thread(
             bridge.check_consistency, belief_set_str, "first_order"
         )
         fol_metrics["post_tweety"] = len(formulas)
+        # #4290: the reason names what the FOL sanitizer repaired, so a state
+        # never carries the parser's abort alone.
+        _fol_sanitize_note = FOLLogicAgent._sanitization_note(meta)
+        if _fol_sanitize_note:
+            msg = f"{msg} ({_fol_sanitize_note})"
         # #1630: the handler returns (None, "Degraded ...") on parse failure since
         # FP-3 #1192 — the combined check completes WITHOUT raising, so the except
         # below never arms on this failure mode. Trigger the per-formula net here

@@ -104,8 +104,19 @@ class TestUnifiedAnalysisPipeline:
         assert len(pipeline.results_cache) == 0
 
     @pytest.mark.asyncio
-    async def test_analyze_text_mock_mode(self):
-        """Test analyse de texte en mode mock."""
+    async def test_analyze_text_mock_mode(self, monkeypatch):
+        """Test analyse de texte en mode mock.
+
+        Le temps d'exécution est lu sur une **horloge scriptée** (#4316,
+        classe F3) : il est exact, et un plancher sur une horloge plateforme
+        promettait la vitesse de la machine.
+        """
+        from argumentation_analysis.utils import analysis_config as config_module
+        from tests.support.scripted_clock import ScriptedClock, install_clock
+
+        install_clock(
+            monkeypatch, config_module, ScriptedClock(start=1000.0, elapsed=0.25)
+        )
         config = AnalysisConfig(
             require_real_llm=False, analysis_modes=[AnalysisMode.UNIFIED]
         )
@@ -117,7 +128,7 @@ class TestUnifiedAnalysisPipeline:
         assert result.source_type == SourceType.TEXT
         assert "unified" in result.results
         assert result.results["unified"]["authentic"] is False
-        assert result.execution_time > 0
+        assert result.execution_time == 0.25
         assert len(pipeline.results_cache) == 1
 
     @pytest.mark.asyncio

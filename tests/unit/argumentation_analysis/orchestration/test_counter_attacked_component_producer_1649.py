@@ -153,6 +153,7 @@ class TestThePromptAsksForTheComponent:
         )
         asyncio.run(_invoke_counter_argument(state.raw_text, _context_for(state)))
         system = captured.get("system", "")
+        assert "Rédige counter_argument en français, en deux phrases au plus" in system
         assert (
             '"attacked_component"' in system
         ), "the prompt must offer the field the ASPIC consumer reads"

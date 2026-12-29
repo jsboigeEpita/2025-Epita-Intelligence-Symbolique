@@ -4,6 +4,60 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 from argumentation_analysis.reporting.restitution.native_dung import arbitration_note
+from argumentation_analysis.utils import taxonomy_loader
+
+
+def test_contests_define_each_fault_once_and_leave_unknown_bare(monkeypatch):
+    definitions = {
+        "appel à la peur": "Définition de la peur.",
+        "faux dilemme": "Définition du dilemme.",
+    }
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: definitions.get(name, ""),
+    )
+    state = _state()
+    framework = state.dung_frameworks["f"]
+    ext = framework["extensions"]
+    ext["candidates_provenance"].append(
+        {"id": "c", "target_argument": "arg_1", "fallacy_type": "faute inconnue"}
+    )
+    ext["surviving_ids"].append("c")
+    framework["attacks"].append(["a", "c"])
+    note = arbitration_note(state)
+    assert note.count("Définition de la peur.") == 1
+    assert note.count("Définition du dilemme.") == 1
+    assert "appel à la peur (Définition de la peur.)" in note
+    assert "faux dilemme (Définition du dilemme.)" in note
+    assert "appel à la peur et faute inconnue se contestent" in note
+
+
+def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: {"1.2": "Définition A.", "2.3": "Définition B."}.get(
+            path, ""
+        ),
+    )
+    state = _state()
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    provenance[0]["taxonomy_path"] = "1.2"
+    provenance[1].pop("fallacy_type")
+    state.identified_fallacies = {
+        "f": {
+            "family": "Obstruction",
+            "target_argument_id": "arg_1",
+            "type": "faux dilemme",
+            "taxonomy_path": "2.3",
+        }
+    }
+    note = arbitration_note(state)
+    assert "appel à la peur (Définition A.)" in note
+    assert "faux dilemme (Définition B.)" in note
+    state.identified_fallacies["other"] = deepcopy(state.identified_fallacies["f"])
+    assert "Définition B." not in arbitration_note(state)
 
 
 def _state():

@@ -131,16 +131,55 @@ class TestFolUnavailableParseFail:
             _invoke_fol_reasoning,
         )
 
-        context = _ctx_with_fol_formula("garbage ((( not a formula")
+        # #4290: balanced, so the sanitizer keeps it — it is the solver that
+        # rejects it, combined and alone. An unbalanced formula never gets
+        # that far (next test).
+        context = _ctx_with_fol_formula("garbage =>")
         mock_bridge = MagicMock()
         # The combined check AND every per-formula isolation check reject.
         mock_bridge.check_consistency.side_effect = Exception("Tweety parse error")
         with patch(TWEETY_BRIDGE_PATH, return_value=mock_bridge):
             result = _run(_invoke_fol_reasoning("text", context))
 
+        assert mock_bridge.check_consistency.called
         assert result["fol_status"] == "unavailable:parse-fail"
         assert result["consistent"] is None
         assert result["confidence"] == 0.0
+        assert result["fol_metrics"]["rejected_formulas"] == ["garbage =>"]
+
+    def test_a_formula_the_sanitizer_cannot_read_gets_no_verdict(self):
+        """#4290. A formula whose parentheses do not close is not a formula:
+        the sanitizer leaves it out before the prover is asked. When it was
+        the only one, the belief set that reached the prover was EMPTY — and
+        an empty theory is "trivially consistent", a confident verdict on
+        nothing (#1278/#1019). The axis is unavailable, and the prover is
+        not asked."""
+        from argumentation_analysis.orchestration.unified_pipeline import (
+            _invoke_fol_reasoning,
+        )
+
+        context = _ctx_with_fol_formula("garbage ((( not a formula")
+        mock_bridge = MagicMock()
+        # What the real prover answers an empty theory.
+        mock_bridge.check_consistency.return_value = (
+            True,
+            "FOL consistency check: consistent.",
+        )
+        with patch(TWEETY_BRIDGE_PATH, return_value=mock_bridge):
+            result = _run(_invoke_fol_reasoning("text", context))
+
+        mock_bridge.check_consistency.assert_not_called()
+        assert result["fol_status"] == "unavailable:parse-fail"
+        assert result["consistent"] is None
+        assert result["formulas"] == []
+        assert result["confidence"] == 0.0
+        assert result["message"].startswith("unavailable:parse-fail")
+        assert "sanitizer" in result["message"]
+        skipped = result["fol_metadata"]["sanitization"]["skipped_formulas"]
+        assert [text for text, _reason in skipped] == ["garbage ((( not a formula"]
+        metrics = result["fol_metrics"]
+        assert metrics["rejected_formulas"] == []
+        assert metrics["isolation_rejected_count"] == 0
 
 
 # ---------------------------------------------------------------------------

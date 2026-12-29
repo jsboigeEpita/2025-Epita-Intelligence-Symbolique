@@ -266,6 +266,9 @@ _TEXT_STRIP_LISTS = {
         "generated_text",
         "original_argument",
         "document_reply_quote",
+        # #4288 — the fact the objection says it relies on, written by the
+        # model like the objection itself: nominative text, dropped with it.
+        "outside_fact",
     },
     # #3242 — ``source_quote`` is the verbatim source span the fact-extraction
     # writer attaches to each claim (``_write_fact_extraction_to_state``,

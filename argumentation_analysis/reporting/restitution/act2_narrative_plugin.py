@@ -55,7 +55,10 @@ from .unit_labels import (  # #3296 — per-act label table + legend
     RAW_UNIT_ID_RE,
     label_writer_prompt,
 )
-from argumentation_analysis.agents.core.context import ABSENCE_SCOPE_RULE
+from argumentation_analysis.agents.core.context import (
+    ABSENCE_IN_THE_TEXT_RULE,
+    ABSENCE_SCOPE_RULE,
+)
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,  # #3328 leg 2: enum value -> FR name, free text -> ""
 )
@@ -64,6 +67,9 @@ from argumentation_analysis.agents.core.counter_argument.objection_aim import (
 )
 from argumentation_analysis.agents.core.counter_argument.document_reply import (
     reply_note,  # #4176 — does the document reply to the objection
+)
+from argumentation_analysis.agents.core.counter_argument.outside_fact import (
+    outside_fact_note,  # #4288 — does the objection rest on an outside fact
 )
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     author_pair_on_document,  # #3919
@@ -151,6 +157,7 @@ from .global_projection import GlobalFinding, project_global_findings
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
 from .act_refusal import is_act_refusal
 from .movement_render_contract import (  # #3560
+    MOVEMENT_BEAT_RULE,
     MOVEMENT_COUNT_RULE,
     apply_render_contract,
 )
@@ -170,6 +177,11 @@ from argumentation_analysis.orchestration.selection import (
 
 from .text_sequence import MOVE_LABELS_FR, TextSequence, collect_text_sequence
 from .virtuous_identification import VirtuousModeAssessment, detect_virtuous_mode
+from .writer_record import (  # #4322 — what the writer receives of the record
+    SCOPE_IS_SAID_ELSEWHERE,
+    act2_document_record,
+    writers_document_only_enabled,
+)
 from argumentation_analysis.agents.core.governance.coalition_play import (
     coalition_note,  # #3386
 )
@@ -386,6 +398,9 @@ class CounterEvidence:
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
+    # #4288 — that the objection rests on a fact from outside the text, in one
+    # fixed form; empty when it declares none or says nothing.
+    outside_note: str = ""
 
 
 # Total number of argumentative virtues the evaluator knows about. Used only
@@ -474,6 +489,10 @@ class FormalFinding:
     # counters) ; the weaving line then says so honestly instead of letting a
     # bare count read as a proof.
     tested: Optional[str] = None
+    # #4322 — the finding tells one passage of the document from another (the
+    # graph sets some aside or leaves a conflict open). « Consistent », or a
+    # graph where nothing falls, separates nothing.
+    separates: bool = False
 
 
 def _formal_finding_line(finding: FormalFinding) -> str:
@@ -761,6 +780,9 @@ class Act2Evidence:
     # no enabled ``dung_arbitration`` framework: the prompt omits the section
     # and stays byte-identical to the stage-free one (the issue's control).
     dung_arbitration: str = ""
+    # #4322 — the same contests, the won ones only: what a writer receives that
+    # is handed only what says something about the document.
+    rival_readings: str = ""
     # #3492 — the coverage review's block, rendered by its ONE producer
     # (``coverage_review_note``): the supports or qualifiers of the thesis no
     # lens examined, each with its quote, its position and what its lens
@@ -1667,6 +1689,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 target_arg_id=str(tid),
                 snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
                 reply_note=reply_note(ca),
+                outside_note=outside_fact_note(ca),
             )
         )
 
@@ -1868,6 +1891,8 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
     vote_winner_for_ranking = (
         governance_verdict.winner
         if governance_verdict is not None and governance_verdict.winner in args
+        # #4322 — the vote is not handed to the writer under this setting.
+        and not writers_document_only_enabled()
         else None
     )
     quality_ranking = quality_ranking_line(
@@ -1921,6 +1946,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         first_reading=first_reading_note(state),
         cross_passage=cross_passage_note(state),
         dung_arbitration=arbitration_note(state),
+        rival_readings=arbitration_note(state, decided_only=True),
         # #3492 — same single-producer rule: the act never re-words the review.
         # #3505 — the findings bound to a movement are excluded from the
         # block: one home per finding (the movement's beat), the block keeps
@@ -2400,7 +2426,9 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         detail = _dung_detail_with_citable_ref(
             dung_trace.semantics_label, _citable, _gloss
         )
-        findings.append(FormalFinding(kind="dung", verdict=verdict, detail=detail))
+        findings.append(
+            FormalFinding(kind="dung", verdict=verdict, detail=detail, separates=True)
+        )
     elif dung_trace.available and (
         dung_trace.accepted_members or dung_trace.undecided_args
     ):
@@ -2432,7 +2460,14 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         detail = _dung_detail_with_citable_ref(
             dung_trace.semantics_label, _citable, _gloss
         )
-        findings.append(FormalFinding(kind="dung", verdict=verdict, detail=detail))
+        findings.append(
+            FormalFinding(
+                kind="dung",
+                verdict=verdict,
+                detail=detail,
+                separates=bool(dung_trace.undecided_args),
+            )
+        )
 
     return findings
 
@@ -2499,7 +2534,15 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     The prompt varies with the evidence (hence with the corpus) — it is not a
     static template (#1108/#405). It instructs the LLM to weave each movement
     and to cite only the verified formal verdicts provided.
+
+    #4322 — under ``ARGUMENTATION_WRITERS_DOCUMENT_ONLY=on`` the evidence is
+    first reduced to what says something about the document, and a block with
+    nothing left takes its heading and its consigne with it. Off, the prompt is
+    byte-identical to the one before the setting.
     """
+    document_only = writers_document_only_enabled()
+    if document_only:
+        evidence = act2_document_record(evidence)
     # --- Mode vertueux (spec §5) — le récit mène avec pourquoi ça tient ---
     vm = evidence.virtuous_mode
     carrying = evidence.carrying_fallacies
@@ -2530,6 +2573,21 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             header = (
                 f"MOUVEMENT « {mvt.theme} » — les soutiens qui tiennent "
                 "(sophismes cherchés sur chacune, aucun localisé)"
+                if not document_only
+                else f"MOUVEMENT « {mvt.theme} » — les arguments sur lesquels "
+                "aucun procédé n'est relevé"
+            )
+        elif document_only and mvt.theme in (
+            _NON_EXAMINE_THEME,
+            _ECHANTILLON_NON_ENREGISTRE,
+        ):
+            # #4322 — the passages stay (they are the text), the story of what
+            # our detector reached goes: the code tells it once, after the
+            # writer. What the writer must not do with them is said here.
+            header = (
+                "AUTRES PASSAGES DU TEXTE — dis ce qu'ils avancent quand le fil "
+                "du récit les demande ; n'écris d'eux ni qu'ils tiennent ni "
+                "qu'ils dérapent"
             )
         elif mvt.theme == _NON_EXAMINE_THEME:
             unexamined_total += len(mvt.arguments)
@@ -2551,7 +2609,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 f"les arguments attaqués par la famille « {mvt.theme} »"
             )
         lines: List[str] = [header]
-        if is_soutiens:
+        if is_soutiens and not document_only:
             # #3558 ask 3 — le mouvement DIT ce qu'il tient, dans la forme
             # comptée de la note de lecture première (« N gestes nommés, M
             # montrés ici ») : un soutien que la prose ne traite pas est un
@@ -2586,7 +2644,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 lines.append(indeterminate_beat_line(a.arg_id, a.indeterminate))
             else:
                 lines.append(f"  • {a.arg_id} : {a.description}")
-            if is_soutiens and a.per_argument_retained == 0:
+            if is_soutiens and a.per_argument_retained == 0 and not document_only:
                 # #3558 ask 2 — le verdict enregistré CHEVAUCHE la ligne qui
                 # nomme l'argument : un lecteur ne peut plus prendre un
                 # passage examiné pour un passage jamais examiné (la note du
@@ -2612,7 +2670,15 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 # 8 scored units (the instrument's reach, not the unit's
                 # character). The observation line below carries the evaluated
                 # set together with what holds and what fails.
-                if evaluated:
+                if document_only:
+                    verdicts = []
+                    if tiennent:
+                        verdicts.append(f"tiennent : {', '.join(tiennent)}")
+                    if faiblissent:
+                        verdicts.append(f"ne tiennent pas : {', '.join(faiblissent)}")
+                    if verdicts:
+                        lines.append(f"      Qualités — {' ; '.join(verdicts)}")
+                elif evaluated:
                     n_eval = len(evaluated)
                     observation = (
                         f"      {accord(n_eval, 'dimension', 'dimensions')} sur "
@@ -2630,7 +2696,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                         "l'argument."
                     )
                     lines.append(observation)
-            else:
+            elif not document_only:
                 lines.append(f"      Axe qualité : {_quality_scope_note(a, evidence)}")
             claim_note = (
                 claim_suffix(carrying.claims_by_unit.get(a.arg_id, ()))
@@ -2690,6 +2756,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 )
                 if ca.reply_note:
                     lines.append(f"        {ca.reply_note}")
+                # #4288 — the writer is told that the objection rests on a fact
+                # the text does not state, so that it does not present that
+                # fact as established.
+                if ca.outside_note:
+                    lines.append(f"        {ca.outside_note}")
             if a.dung_rejected and a.dung_attacker_quote and a.dung_target_quote:
                 lines.append(
                     "      Graphe de Dung : l'analyse met ces deux passages en opposition : "
@@ -2743,7 +2814,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 )
             named_lines.append(line)
         unnamed = n_unattr - len(named_lines)
-        if unnamed > 0:
+        if unnamed > 0 and not document_only:
             named_lines.append(
                 f"- … et {accord(unnamed, 'autre détection', 'autres détections')} "
                 "non nommée ici (liste bornée)."
@@ -2761,6 +2832,13 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             f"honnêtement — sans argument cible identifié — et "
             f"ne leur invente NI cible NI mouvement d'accueil.\n\n"
         )
+        if document_only:
+            unattributed_block = (
+                "PROCÉDÉS RELEVÉS SUR UN PASSAGE QU'AUCUN MOUVEMENT CI-DESSUS "
+                f"NE PORTE :\n{named_block}\n"
+                "Si tu les évoques, cite leur passage ; ne leur invente ni cible "
+                "ni mouvement.\n\n"
+            )
 
     # --- #3180: the moves the text REPORTS, not the ones the speaker commits ---
     # A text that denounces a sophism commits no sophism by denouncing it. The
@@ -2904,7 +2982,15 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # stub — or a reader — scans).
     annex_ref_rule = ""
     _formal_refs = appendix_refs_in(formal_block + "\n" + "\n".join(blocks))
-    if _formal_refs:
+    if _formal_refs and document_only:
+        annex_ref_rule = (
+            "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ligne ci-dessus "
+            "porte une référence d'annexe Dung (entre crochets), tu PEUX la citer "
+            "TELLE QUELLE, entre parenthèses, sur le battement qui mobilise cette "
+            f"ligne : « … (voir {_formal_refs[0]}) ». Jamais ailleurs, jamais "
+            "inventée ni modifiée.\n\n"
+        )
+    elif _formal_refs:
         annex_ref_rule = (
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ancre TENUE "
             "FORMELLE porte une référence d'annexe Dung (entre crochets) :\n"
@@ -3002,6 +3088,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         else "L'axe qualité est INDISPONIBLE dans cette analyse : note-le honnêtement, "
         "ne fabrique jamais de profil de vertus."
     )
+    if document_only and not evidence.quality_axis_available:
+        quality_note = ""
     if evidence.quality_ranking:
         # #3159 — the ranking and its base travel with the note, so the writer
         # never has to derive « le mieux tenu » from a vote verdict.
@@ -3141,6 +3229,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             seq_verdict = "  L'ordre d'analyse suit ici l'ordre du texte."
         else:
             seq_verdict = "  Un seul coup ancré — pas d'ordre à comparer."
+        if document_only:
+            seq_verdict = "  Le récit suit l'ordre du texte."
     sequence_block = ""
     if seq_lines:
         sequence_block = (
@@ -3156,7 +3246,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     coverage_note = ""
     if evidence.passage_groups is not None and evidence.fallacy_sample_recorded:
         unexamined_total = evidence.args_total - evidence.fallacy_sample_size
-    if unexamined_total:
+    if unexamined_total and not document_only:
         if evidence.fallacy_sample_recorded:
             seen = accord(
                 evidence.fallacy_sample_size, "passage examiné", "passages examinés"
@@ -3254,6 +3344,135 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         else ""
     )
 
+    # --- #4322: the sections and consignes the setting reduces ---
+    # Off, each one is the text the prompt has always carried. On, a section
+    # with nothing left goes with its heading and its consigne: an empty
+    # heading was itself matter for a sentence about our instruments.
+    formal_section = (
+        "TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
+        f"{formal_block}\n\n"
+    )
+    formal_consigne = (
+        "- Le verdict formel (Tweety/Dung) appuie le battement. Le MOT du "
+        "verdict se cite EXACTEMENT tel que fourni (si le verdict dit "
+        "'consistantes', écris 'cohérent/consistant', JAMAIS 'inconsistant' ; "
+        "INTERDIT de prétendre que Tweety confirme une 'inconsistance' si "
+        "TENUE FORMELLE ne contient pas le mot 'inconsistant') — mais la "
+        "LIGNE d'ancrage ne se recopie JAMAIS telle quelle dans le récit : "
+        "pas de guillemets-recopie de « … — ancrage : solveur … », la preuve "
+        "se tisse en prose.\n"
+        "- Un verdict formel cité dans le récit est une DÉRIVATION, pas un "
+        "badge : le lecteur doit recevoir CE QUI A ÉTÉ TESTÉ (le fragment "
+        "« testé : … » de TENUE FORMELLE, traduit dans tes mots en français "
+        "courant — jamais la formule brute ni les prédicats recopiés), "
+        "CE QUI A ÉTÉ ÉTABLI (la tenue ou l'échec), et CE QUE ÇA CHANGE "
+        "pour le jugement du mouvement concerné. "
+        "Si l'ancrage porte « contenu testé non disponible », dis-le tel quel : "
+        "un compteur sans contenu est une preuve procédurale, pas une "
+        "dérivation — INTERDIT de lui inventer une formule ou un contenu. "
+        "Si l'ancrage dit au contraire que le contenu est PRÉSENT mais que le "
+        "conflit n'est pas localisé, dis le nombre de formules testées et "
+        "l'absence de conflit localisé — et ne désigne AUCUNE inférence "
+        "précise : le verdict porte sur la théorie entière.\n"
+        "  Pour Dung : le graphe est BÂTI à partir des arguments retenus "
+        "pour le graphe (pas un oracle externe) — cadre-le comme une "
+        "réorganisation du matériau extrait, pas comme une vérification "
+        "indépendante. Si tu cites la volumétrie du graphe, reprends le pont "
+        "fourni dans TENUE FORMELLE (« N retenus sur M unités "
+        "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
+        "extraits » pour la population du graphe — ce syntagme désigne "
+        "l'inventaire complet de l'Acte I.\n"
+    )
+    deliberation_section = (
+        "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
+        "le verdict de gouvernance ou un échange de débat peut appuyer un "
+        "battement, jamais une sous-section isolée) :\n"
+        f"{deliberation_block}\n\n"
+    )
+    roles_section = (
+        "RÔLES DES RÉSULTATS DE SPÉCIALISTES (hiérarchie de preuve dérivée de "
+        "l'état — ce que chaque résultat peut changer dans le jugement) :\n"
+        f"{roles_block}\n\n"
+    )
+    roles_consigne = (
+        "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
+        "spécialiste : un résultat décisif doit changer ce que le récit "
+        "conclut sur sa cible ; un résultat corroborant appuie sans rien "
+        "changer à lui seul ; un résultat contradictoire se dit comme une "
+        "tension non résolue, jamais tranchée en silence ; un résultat non "
+        "discriminant ne peut JAMAIS être cité comme une force ni une "
+        "faiblesse — il a tourné sans rien distinguer.\n"
+    )
+    global_section = (
+        "CONVERGENCES GLOBALES (synthèse inter-axes, ancrées — à tisser comme "
+        "DEGRÉ DE CONFIANCE d'un battement : quand plusieurs méthodes "
+        "indépendantes s'accordent sur un même argument, le récit le pèse en "
+        "français courant, sans énumérer les méthodes par leur nom technique) :\n"
+        f"{global_block}\n\n"
+    )
+    quality_section = f"{quality_note}\n\n"
+    first_consigne = (
+        "- Raconte les lectures comme provisoires, attribue les objections non "
+        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+    )
+    beat_consigne = (
+        "- Pour chaque mouvement, écris un paragraphe qui tisse en UN battement : "
+        "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
+        "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
+        "formelle citée comme preuve.\n"
+    )
+    movement_rule = MOVEMENT_COUNT_RULE
+    reading_rule = f"{READING_BASIS_RULE}\n"
+    held_consigne = (
+        "- Si un mouvement n'a ni sophisme ni verdict formel (les soutiens), "
+        "dis ce qui le tient (le caractère, la cohérence).\n"
+    )
+    role_examples = "(« l'argument arrivé en tête », « la méthode de vote employée »). "
+    absence_rule = ABSENCE_SCOPE_RULE
+    if document_only:
+        if not writer_findings:
+            formal_section = formal_consigne = ""
+        deliberation_section = (
+            "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
+            "un échange peut appuyer un battement, jamais une sous-section "
+            "isolée) :\n"
+            f"{deliberation_block}\n\n"
+            if deliberation_lines
+            else ""
+        )
+        roles_consigne = (
+            "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
+            "spécialiste : un résultat décisif doit changer ce que le récit "
+            "conclut sur sa cible ; un résultat corroborant appuie sans rien "
+            "changer à lui seul ; un résultat contradictoire se dit comme une "
+            "tension non résolue, jamais tranchée en silence.\n"
+        )
+        if not role_lines:
+            roles_section = roles_consigne = ""
+        if not evidence.global_findings:
+            global_section = ""
+        if not quality_note:
+            quality_section = ""
+        first_consigne = (
+            "- Raconte les lectures comme provisoires et attribue les objections "
+            f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
+        )
+        if not writer_findings:
+            beat_consigne = (
+                "- Pour chaque mouvement, écris un paragraphe qui tisse en UN "
+                "battement : l'argument, son caractère (vertus) s'il est donné, et "
+                "ses procédés relevés (procédé + examen approfondi + "
+                "contre-argument).\n"
+            )
+        movement_rule = MOVEMENT_BEAT_RULE
+        reading_rule = ""
+        held_consigne = (
+            "- Si un mouvement n'a pas de sophisme (les soutiens), dis ce qui le "
+            "tient.\n"
+        )
+        role_examples = "(« l'objection opposée à ce passage »). "
+        absence_rule = ABSENCE_IN_THE_TEXT_RULE
+
     prompt = (
         "Tu es l'auteur de l'ACTE II d'un rapport de restitution argumentative.\n"
         "Le récit suit le FIL ARGUMENTATIF (thèse → soutiens → dérapages), découpé\n"
@@ -3301,36 +3520,22 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         f"{other_voice_block}"
         f"{carrying_block}"
         f"{arbitration_block}"
-        f"TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un battement) :\n"
-        f"{formal_block}\n\n"
+        f"{formal_section}"
         f"{annex_ref_rule}"
-        f"DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
-        f"le verdict de gouvernance ou un échange de débat peut appuyer un "
-        f"battement, jamais une sous-section isolée) :\n"
-        f"{deliberation_block}\n\n"
+        f"{deliberation_section}"
         f"{sequence_block}"
-        f"RÔLES DES RÉSULTATS DE SPÉCIALISTES (hiérarchie de preuve dérivée de "
-        f"l'état — ce que chaque résultat peut changer dans le jugement) :\n"
-        f"{roles_block}\n\n"
-        f"CONVERGENCES GLOBALES (synthèse inter-axes, ancrées — à tisser comme "
-        f"DEGRÉ DE CONFIANCE d'un battement : quand plusieurs méthodes "
-        f"indépendantes s'accordent sur un même argument, le récit le pèse en "
-        f"français courant, sans énumérer les méthodes par leur nom technique) :\n"
-        f"{global_block}\n\n"
-        f"{quality_note}\n\n"
+        f"{roles_section}"
+        f"{global_section}"
+        f"{quality_section}"
         "CONSIGNE DE RÉDACTION :\n"
-        "- Raconte les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées de l'analyse.\n"
-        "- Pour chaque mouvement, écris un paragraphe qui tisse en UN battement : "
-        "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
-        "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
-        "formelle citée comme preuve.\n"
+        f"{first_consigne}"
+        f"{beat_consigne}"
         # #3560 — le contrat de rendu : ce que le récit ne traite pas se
         # compte, dans la forme dénombrée que la lecture première utilise
         # déjà. La relance ne s'ouvre pas ici : le compte manquant est
         # énoncé par le producteur après le tissage (le compte EST le
         # contrat), et le contrôle ne fait que mesurer.
-        f"{MOVEMENT_COUNT_RULE}"
+        f"{movement_rule}"
         # #3082 — la règle de nommage que l'Acte III porte déjà, mot pour mot :
         # un seul contrat, une seule constante. L'Acte II récitait « le
         # locuteur » sans jamais lire la donnée qui dit qui il est.
@@ -3338,9 +3543,9 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         # constante : un locuteur documenté ne reçoit jamais la phrase du cas
         # absent, et une ligne à deux noms a la branche du conflit.
         f"{speaker_naming_rule(evidence.speaker)}\n"
-        f"{READING_BASIS_RULE}\n"
+        f"{reading_rule}"
         # #3748 — an analysis gap is not proof of absence from the text.
-        f"{ABSENCE_SCOPE_RULE}"
+        f"{absence_rule}"
         # #3231 — le standing du verdict pèse ce que le détecteur a pesé : sa
         # confiance est imprimée sur chaque ligne Procédé et sa justification
         # va jusqu'à sa dernière phrase (c'est là qu'un détecteur écrit sa
@@ -3369,45 +3574,10 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "N'invente JAMAIS une "
         "fonction que la justification ne porte pas : si elle ne dit que la "
         "faute, dis la faute.\n"
-        "- Le verdict formel (Tweety/Dung) appuie le battement. Le MOT du "
-        "verdict se cite EXACTEMENT tel que fourni (si le verdict dit "
-        "'consistantes', écris 'cohérent/consistant', JAMAIS 'inconsistant' ; "
-        "INTERDIT de prétendre que Tweety confirme une 'inconsistance' si "
-        "TENUE FORMELLE ne contient pas le mot 'inconsistant') — mais la "
-        "LIGNE d'ancrage ne se recopie JAMAIS telle quelle dans le récit : "
-        "pas de guillemets-recopie de « … — ancrage : solveur … », la preuve "
-        "se tisse en prose.\n"
-        "- Un verdict formel cité dans le récit est une DÉRIVATION, pas un "
-        "badge : le lecteur doit recevoir CE QUI A ÉTÉ TESTÉ (le fragment "
-        "« testé : … » de TENUE FORMELLE, traduit dans tes mots en français "
-        "courant — jamais la formule brute ni les prédicats recopiés), "
-        "CE QUI A ÉTÉ ÉTABLI (la tenue ou l'échec), et CE QUE ÇA CHANGE "
-        "pour le jugement du mouvement concerné. "
-        "Si l'ancrage porte « contenu testé non disponible », dis-le tel quel : "
-        "un compteur sans contenu est une preuve procédurale, pas une "
-        "dérivation — INTERDIT de lui inventer une formule ou un contenu. "
-        "Si l'ancrage dit au contraire que le contenu est PRÉSENT mais que le "
-        "conflit n'est pas localisé, dis le nombre de formules testées et "
-        "l'absence de conflit localisé — et ne désigne AUCUNE inférence "
-        "précise : le verdict porte sur la théorie entière.\n"
-        "  Pour Dung : le graphe est BÂTI à partir des arguments retenus "
-        "pour le graphe (pas un oracle externe) — cadre-le comme une "
-        "réorganisation du matériau extrait, pas comme une vérification "
-        "indépendante. Si tu cites la volumétrie du graphe, reprends le pont "
-        "fourni dans TENUE FORMELLE (« N retenus sur M unités "
-        "argumentatives identifiées ») ; n'écris JAMAIS « N arguments "
-        "extraits » pour la population du graphe — ce syntagme désigne "
-        "l'inventaire complet de l'Acte I.\n"
+        f"{formal_consigne}"
         f"{lens_coverage_consigne}"
-        "- La hiérarchie RÔLES gouverne la citation d'un résultat de "
-        "spécialiste : un résultat décisif doit changer ce que le récit "
-        "conclut sur sa cible ; un résultat corroborant appuie sans rien "
-        "changer à lui seul ; un résultat contradictoire se dit comme une "
-        "tension non résolue, jamais tranchée en silence ; un résultat non "
-        "discriminant ne peut JAMAIS être cité comme une force ni une "
-        "faiblesse — il a tourné sans rien distinguer.\n"
-        "- Si un mouvement n'a ni sophisme ni verdict formel (les soutiens), "
-        "dis ce qui le tient (le caractère, la cohérence).\n"
+        f"{roles_consigne}"
+        f"{held_consigne}"
         f"{coverage_consigne}"
         # #3158 — le contre-argument est le canal de l'objection ; CHAQUE
         # ligne en porte la provenance (option (b), R1109).
@@ -3422,7 +3592,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "modal_kb…), nom d'agent numéroté, ou nom de méthode/modèle interne. "
         "Ils sont opaques et illisibles pour le lecteur non-technicien à qui ce "
         "récit s'adresse. Décris-les par leur RÔLE en français courant "
-        "(« l'argument arrivé en tête », « la méthode de vote employée »). "
+        f"{role_examples}"
         "L'opacité des sources (FB-34) reste préservée : décrire par rôle ne "
         "déanonymise aucune source.\n"
         "- Le récit doit VARIER selon le contenu réel ci-dessus : pas de prose\n"
@@ -3789,8 +3959,13 @@ async def build_act2_narrative(
     # uses), and the motif is filed below. No retry opens here: the contract
     # is repaired deterministically — a counted drop is a measured choice,
     # only the silent one is the defect.
+    # #4322 — under the setting the writer was asked for no count and received
+    # no review item: the drop is filed in the motif, nothing is printed.
     narrative, _render_contract_motif = apply_render_contract(
-        narrative, evidence, state
+        narrative,
+        evidence,
+        state,
+        counts_in_the_act=not writers_document_only_enabled(),
     )
     # #3884 — the named convergence is WRITTEN BY THE CODE, after the writer.
     # Measured on the panel (c23b, d0): the convergence block reached the

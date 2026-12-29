@@ -931,6 +931,15 @@ def _write_counter_argument_to_state(
                     if isinstance(llm_ca.get("objection_aim"), str)
                     else {}
                 ),
+                **(
+                    # #4288 — the fact the objection says it relies on, outside
+                    # the text it answers. A string is kept as it was written
+                    # (an empty one says it relies on none); anything else is
+                    # not said, and the state records no key at all.
+                    {"outside_fact": llm_ca["outside_fact"]}
+                    if isinstance(llm_ca.get("outside_fact"), str)
+                    else {}
+                ),
             )
         return
 

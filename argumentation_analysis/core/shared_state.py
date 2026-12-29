@@ -2274,6 +2274,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         source_fallacy_id: Optional[str] = None,
         document_reply: Optional[Dict[str, Any]] = None,
         objection_aim: Optional[str] = None,
+        outside_fact: Optional[str] = None,
     ) -> str:
         """Add a counter-argument result.
 
@@ -2298,6 +2299,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         #4279: ``score`` is the evaluator's mark, given with the passage the
         objection answers. ``None`` when the evaluator gave none — the key
         designated no passage. It is stored as ``None`` and never replaced.
+
+        #4288: ``outside_fact`` is the fact the objection says it relies on,
+        outside the text it answers. ``None`` when nothing was said (the key
+        is then absent), an empty string when the objection says it relies on
+        none. The two are never read as one another.
 
         #3275 — ``counter_content`` est un fragment du texte : un nom de champ
         de l'état y est refusé par la porte partagée de #3268. ``original_arg``
@@ -2331,6 +2337,12 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         # #4176 — whom the objection is aimed at, only when it was asked.
         if objection_aim:
             entry["objection_aim"] = objection_aim
+        # #4288 — the fact the objection says it relies on, outside the text it
+        # answers. Stored as given: an empty string says the objection relies
+        # on none, and the key's absence says nothing was said — the two are
+        # never read as one another.
+        if outside_fact is not None:
+            entry["outside_fact"] = outside_fact
         self.counter_arguments.append(entry)
         state_logger.info(f"Counter-argument added: {ca_id} (strategy: {strategy})")
         return ca_id

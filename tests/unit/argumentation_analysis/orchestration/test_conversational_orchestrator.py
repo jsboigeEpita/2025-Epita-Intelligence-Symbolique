@@ -567,7 +567,10 @@ class TestRunConversationalAnalysis:
         assert isinstance(results["phases"], list)
         assert len(results["phases"]) == 3
         assert results["total_messages"] > 0
-        assert results["duration_seconds"] > 0
+        # The duration is read from a platform clock (#4316, class F3): the run
+        # is proved by what it produced, and the field is only checked for
+        # presence — a floor on it promised the speed of the seat.
+        assert "duration_seconds" in results
         assert "state_snapshot" in results
         assert "unified_state" in results
         assert isinstance(results["conversation_log"], list)

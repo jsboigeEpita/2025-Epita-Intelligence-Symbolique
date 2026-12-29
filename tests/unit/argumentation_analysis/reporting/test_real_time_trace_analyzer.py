@@ -360,12 +360,18 @@ class TestRealTimeTraceAnalyzer:
     def test_duration_before_stop(self, analyzer):
         assert analyzer._get_total_duration_ms() == 0.0
 
-    def test_duration_after_capture(self, analyzer):
+    def test_duration_after_capture(self, analyzer, monkeypatch):
+        # The capture reads a **scripted clock** (#4316, class F3): the elapsed
+        # time is exact, and a floor on a platform clock was a promise about
+        # the speed of the seat, which a fast seat can undercut.
+        from argumentation_analysis.reporting import real_time_trace_analyzer as module
+        from tests.support.scripted_clock import ScriptedClock, install_clock
+
+        install_clock(monkeypatch, module, ScriptedClock(start=1000.0, elapsed=0.25))
         analyzer.start_capture()
-        time.sleep(0.01)
         analyzer.stop_capture()
         duration = analyzer._get_total_duration_ms()
-        assert duration > 0
+        assert duration == 250.0
 
     # --- generate_complete_conversation_report ---
 

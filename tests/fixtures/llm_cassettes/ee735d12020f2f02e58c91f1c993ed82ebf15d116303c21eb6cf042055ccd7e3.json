@@ -1,0 +1,23 @@
+{
+  "key": "ee735d12020f2f02e58c91f1c993ed82ebf15d116303c21eb6cf042055ccd7e3",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "{\"fallacy_name\": \"Lapalissade\", \"taxonomy_pk\": \"31\", \"explanation\": \"Le texte n'avance aucun argument : il énonce deux constats météorologiques évidents. Le seul rapprochement avec la Lapalissade tient à la trivialité de la phrase, sans véritable sophisme.\", \"confidence\": 0.1, \"move_author\": \"speaker\"}",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiVzq7BvvvZxGD5AzKfTk",
+        "created": 1798546431,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29760,
+          "prompt_tokens_details": null,
+          "completion_tokens": 628,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

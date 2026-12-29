@@ -1,0 +1,30 @@
+{
+  "key": "841ffbe2141523d3f1bc813bff46afadff3c8d200c35d50192d121de9ca67999",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_01MCnCrKS5jjAgkuCLDkpdtA",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"322\", \"matches\": true, \"justification\": \"Le texte discr\\u00e9dite les partisans d'une fermeture nocturne en les accusant de m\\u00e9priser le bien commun, au lieu d'examiner rationnellement leur position sur le repos nocturne. Il s'agit d'une parole rapport\\u00e9e par le document (\\u00ab Il ajoute que\\u2026 \\u00bb), attribu\\u00e9e \\u00e0 l'un des protagonistes, et non d'une assertion du narrateur.\", \"confidence\": \"medium\", \"move_author\": \"reported\", \"register_test\": \"disproportionate\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiVzecN46pBYXyZYBV6ip",
+        "created": 1798546290,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5556,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1062,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

@@ -516,12 +516,25 @@ class TestRunCell:
         assert os.environ["OPENAI_CHAT_MODEL_ID"] == "before"
 
     @pytest.mark.asyncio
-    async def test_run_cell_analysis_error_is_a_failed_result(self, tmp_path):
-        """An error raised by the analysis stays a result, with the time spent."""
+    async def test_run_cell_analysis_error_is_a_failed_result(
+        self, tmp_path, monkeypatch
+    ):
+        """An error raised by the analysis stays a result, with the time spent.
+
+        The time spent is read from a **scripted clock** (#4316, class F3): the
+        verdict is the runner's arithmetic, not the speed of the machine. A
+        floor on a platform clock is a promise about the seat, and a fast seat
+        can undercut it.
+        """
+        from argumentation_analysis.evaluation import benchmark_runner as runner_module
+        from tests.support.scripted_clock import ScriptedClock, install_clock
+
+        install_clock(
+            monkeypatch, runner_module, ScriptedClock(start=1000.0, elapsed=0.25)
+        )
         runner = self._runner_with_real_registry(tmp_path)
 
         async def failing_analysis(*args, **kwargs):
-            await asyncio.sleep(0.05)
             raise RuntimeError("analysis broke")
 
         with patch(
@@ -532,7 +545,7 @@ class TestRunCell:
 
         assert result.success is False
         assert result.error == "analysis broke"
-        assert result.duration_seconds >= 0.025
+        assert result.duration_seconds == 0.25
 
 
 @pytest.mark.unit
