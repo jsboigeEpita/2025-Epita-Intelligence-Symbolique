@@ -236,6 +236,20 @@ _FALLACY_FAMILIES_PATH = os.path.join(
 # full taxonomy (general watch-list), reported honestly.
 _GENRE_UNKNOWN = "__unknown__"
 
+# #3556 — the register is a closed list the stakes prompt gives in English, and
+# the writer copied the English word into a French report. A value outside the
+# list is printed as recorded: this table names, it does not guess.
+_REGISTER_LABELS_FR = {
+    "mobilization": "mobilisation",
+    "legitimation": "légitimation",
+    "delegitimization": "délégitimation",
+    "polarization": "polarisation",
+    "anesthesia": "anesthésie de la vigilance",
+    "technocratic": "technocratique",
+    "deliberative": "délibératif",
+    "protest": "protestation",
+}
+
 
 # --- evidence dataclasses ----------------------------------------------------
 
@@ -1328,7 +1342,11 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         ]
         stakes_block = "\n".join(stakes_lines)
         if evidence.rhetorical_register:
-            stakes_block += f"\n  Registre rhétorique : {evidence.rhetorical_register}"
+            register = evidence.rhetorical_register
+            stakes_block += (
+                "\n  Registre rhétorique : "
+                f"{_REGISTER_LABELS_FR.get(register.lower(), register)}"
+            )
     else:
         stakes_block = "  (enjeux non extraits — cadrage limité au microscope interne)"
     # #3073 — l'arène est l'enregistrement partagé des deux actes : elle se
@@ -1514,7 +1532,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"[SITUATION HISTORIQUE — SAVOIR DU MODÈLE : lectures non vérifiées "
         f"contre le texte, à ne jamais présenter comme son contenu (#3377, "
         f"#3461)]\n{historical_block}\n\n"
-        f"[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)"
+        f"[LES ENJEUX — inférés du texte (jamais « vérifiés »)"
         f"{stated}]\n{stakes_block}\n\n"
         f"[SPECTRE ATTENDU — dérivation taxonomie]\n{spectrum_note}{spectrum_coda}\n"
         f"{spectrum_block}\n\n"

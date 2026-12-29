@@ -80,7 +80,8 @@ _TWO_VOICE_CAUTION = (
 )
 
 _LABEL_METADATA = "métadonnée enregistrée"
-_LABEL_INFERRED = "INFÉRÉE du texte par l'extracteur d'enjeux"
+# #3556 — copied into the report by the writers: no stage of ours is named.
+_LABEL_INFERRED = "INFÉRÉE du texte"
 
 # #3572 — what the line says when the producers do not name the same
 # speaker. NOT the #2845 « deux voix » (a document where two parties speak):
@@ -367,7 +368,7 @@ def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
             )
         else:
             clauses.append(
-                "la lecture du texte par l'extracteur d'enjeux en nomme "
+                "la lecture du texte en nomme "
                 f"{'un autre' if len(names) == 1 else 'd’autres'} : {shown} "
                 "(provenance : INFÉRÉE du texte — jamais une donnée vérifiée)"
             )
@@ -382,10 +383,7 @@ def format_speaker_line(record: SpeakerRecord) -> str:
     binds to.
     """
     if not record.value:
-        return (
-            "Locuteur : (non documenté — ni en métadonnée, ni inféré du "
-            "texte par l'extracteur d'enjeux)"
-        )
+        return "Locuteur : (non documenté — ni en métadonnée, ni inféré du texte)"
     if record.document_quote:
         head = (
             f"Locuteur : {record.value} (nommé par le document lui-même : "

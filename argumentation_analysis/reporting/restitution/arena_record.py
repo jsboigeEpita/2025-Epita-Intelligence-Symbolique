@@ -67,9 +67,9 @@ _NOT_DOCUMENTED = frozenset(
 ARENA_CAP = 160
 
 _LABEL_METADATA = "métadonnée enregistrée"
-_LABEL_INFERRED = (
-    "INFÉRÉE du texte par l'extracteur d'enjeux — jamais une donnée vérifiée"
-)
+# #3556 — the writers copy this label into the report, so it names no stage of
+# ours: seven texts of ten told the reader about « l'extracteur d'enjeux ».
+_LABEL_INFERRED = "INFÉRÉE du texte — jamais une donnée vérifiée"
 
 
 @dataclass
@@ -246,7 +246,7 @@ def format_arena_line(record: ArenaRecord) -> str:
     if not record.value:
         return (
             "Arène discursive : (non renseignée — ni en métadonnée, ni inférée "
-            "du texte par l'extracteur d'enjeux)"
+            "du texte)"
         )
     if record.provenance == PROVENANCE_METADATA:
         # #3311 — the writer reads the provenance CLASS (enregistrée vs

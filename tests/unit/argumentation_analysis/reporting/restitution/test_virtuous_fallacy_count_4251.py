@@ -393,13 +393,13 @@ def _act3_prompt(state: SimpleNamespace) -> str:
 
 
 def _before_4252(prompt: str) -> str:
-    """Restore only the later #4252 wording for the #4251 digest witnesses."""
+    """Restore only the later #3556 and #4252 wordings for the digest witnesses."""
     from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
         REWORDED,
     )
 
     assert "[POINTS À TRANCHER —" not in prompt
-    for entry in (item for item in REWORDED if item.issue == "#4252"):
+    for entry in (item for item in REWORDED if item.issue in ("#3556", "#4252")):
         assert prompt.count(entry.now) == entry.count
         prompt = prompt.replace(entry.now, entry.former)
     return prompt

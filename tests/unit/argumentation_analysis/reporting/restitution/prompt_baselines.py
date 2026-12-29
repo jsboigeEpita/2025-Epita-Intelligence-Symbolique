@@ -100,6 +100,19 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #3556: the two shared records no longer name the stage that read them.
+    Reworded(
+        "#3556",
+        _BOTH,
+        "ni inféré du texte)",
+        "ni inféré du texte par l'extracteur d'enjeux)",
+    ),
+    Reworded(
+        "#3556",
+        _BOTH,
+        "ni inférée du texte)",
+        "ni inférée du texte par l'extracteur d'enjeux)",
+    ),
     # #4252: these historical witnesses have no announced points. Restore
     # their former empty block and instruction before comparing their digests.
     Reworded(

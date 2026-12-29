@@ -288,7 +288,7 @@ def test_several_read_names_are_listed_once_each():
         for index in range(4):
             assert f"Voix_{index}" in line, f"Act {act}: a read name was dropped"
         assert (
-            line.count("l'extracteur d'enjeux en nomme") == 1
+            line.count("la lecture du texte en nomme") == 1
         ), f"Act {act}: the clause repeats itself per name"
 
 
