@@ -15277,27 +15277,14 @@ async def _invoke_modal_logic(
 
     if nl_formulas:
         # Real-pipeline path (#1224): the modal KB comes from nl_to_logic.
-        # Sanitize to clean propositional atoms, then declare type(prop) per
-        # atom so MlParser accepts the KB. Fail-loud: if the sanitized KB still
-        # does not parse, ``is_modal_kb_consistent`` honestly returns
-        # ``(None, "parse error")`` → degraded, never a fabricated verdict
-        # (#1019). nl_to_logic formulas never carry ``type(...)`` so there is
-        # no duplicate-declaration risk here.
+        # The propositional sanitiser does not run here: it turned the modal
+        # operator into a piece of an atom (``[]heavy_rain`` became
+        # ``__heavy_rain``, #4307), and a base without an operator is recorded
+        # "not asked" below (#4301). Fail-loud: if the KB does not parse,
+        # ``is_modal_kb_consistent`` returns ``(None, "parse error")``, never a
+        # fabricated verdict (#1019). nl_to_logic formulas never carry
+        # ``type(...)`` so there is no duplicate-declaration risk here.
         formulas = nl_formulas
-        kb_formulas: List[str] = list(nl_formulas)
-        try:
-            from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
-                PLFormulaSanitizer,
-            )
-
-            sanitizer = PLFormulaSanitizer()
-            san_result = sanitizer.sanitize_batch(nl_formulas)
-            if san_result.sanitized_formulas:
-                kb_formulas = san_result.sanitized_formulas
-        except Exception as san_err:
-            logger.debug(
-                f"Modal sanitizer unavailable ({san_err}), using raw nl formulas"
-            )
         # FP-11 #1214: declare type(prop) for each atom the modal parser will
         # reference. #1227: MlParser identifiers must match ``[a-zA-Z][a-zA-Z0-9]*``
         # (no underscores, stricter than Tweety PL), and ``nl_to_logic`` emits
@@ -15310,7 +15297,7 @@ async def _invoke_modal_logic(
             build_modal_kb,
         )
 
-        _declarations, kb_formulas = build_modal_kb(kb_formulas)
+        _declarations, kb_formulas = build_modal_kb(nl_formulas)
         belief_set_str = "\n".join(_declarations + kb_formulas)
     else:
         # Direct-formulas / hand-written-KB path (tests, pre-typed KBs like

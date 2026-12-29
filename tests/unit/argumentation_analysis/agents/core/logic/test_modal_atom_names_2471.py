@@ -18,14 +18,6 @@ the accent and the parser refused it: consistency undetermined.
 
 One builder, ``build_modal_kb``, now serves the modal paths. No JVM, no LLM: the
 tests read the belief set each site hands to the parser or to the handler.
-
-#4301 changed the vehicle of the nl-path witness, not its subject. The modal
-phase now refuses a base that holds no modal operator (no modal question was
-asked, so no solver is driven), and the nl path's PL sanitiser turns a modal
-operator into part of an atom's name (``[]heavy_rain`` → ``__heavy_rain``,
-#4307). Neither is the legalisation's business: the legalisation is the
-builder's, and the builder is what the witness now calls — the same builder
-every modal path calls, which the last test of the file pins.
 """
 
 import ast
@@ -97,75 +89,46 @@ def test_the_query_keeps_its_legal_atom():
 @pytest.mark.parametrize(
     "formulas, expected",
     [
-        (["heavy_rain", "!heavy__rain"], 2),
-        (["heavy_rain", "!HeavyRain"], 2),
-        (["heavy_rain", "!heavy_rain"], 1),
+        (["[](heavy_rain)", "<>(!heavy__rain)"], 2),
+        (["[](heavy_rain)", "<>(!HeavyRain)"], 2),
+        (["[](heavy_rain)", "<>(!heavy_rain)"], 1),
     ],
     ids=["two-renamed", "renamed-and-legal", "control-one-atom"],
 )
-def test_the_builder_declares_distinct_atoms(formulas, expected):
-    """The legalisation under test — a renamed atom merging neither into a
-    real atom nor into another renamed one — is the builder's.
-
-    #4301 — the phase no longer answers a propositional base (no modal
-    operator, no modal question, no solver), so the phase cannot carry this
-    witness any more; and the nl path's PL sanitiser would rename a modal
-    atom into a different one (#4307). The legalisation is unchanged by
-    either: it is the builder's, and every modal path calls it.
-    """
-    from argumentation_analysis.agents.core.logic.modal_kb_identifier_normalizer import (
-        build_modal_kb,
-    )
-
-    declarations, kb_formulas = build_modal_kb(list(formulas))
-    belief_set = "\n".join(list(declarations) + list(kb_formulas))
-    atoms = declared_atoms(belief_set)
-    assert len(atoms) == len(set(atoms)) == expected, belief_set
-    assert all(_LEGAL.match(a) for a in atoms), atoms
-
-
-async def test_the_nl_path_builds_its_kb_with_the_shared_builder():
-    """The pipeline's modal phase builds the KB of the ``nl_to_logic``
-    translations with the one legaliser of the modal paths — the builder the
-    witness above calls.
-
-    #4301 — the phase no longer drives a solver on a base with no modal
-    operator, but the KB it builds is still the builder's: the legalisation
-    is not what #4301 changed.
-    """
-    from argumentation_analysis.agents.core.logic import (
-        modal_kb_identifier_normalizer as normalizer,
-    )
+async def test_the_nl_path_declares_distinct_atoms(formulas, expected):
+    """The pipeline's modal phase builds the KB from ``nl_to_logic``
+    translations. The handler double records the belief set it receives.
+    The bases carry a modal operator: without one the phase asks no solver
+    (#4301)."""
     from argumentation_analysis.orchestration.invoke_callables import (
         _invoke_modal_logic,
     )
 
-    calls = []
-    real_builder = normalizer.build_modal_kb
+    seen = []
 
-    def _recording_builder(formulas):
-        calls.append(list(formulas))
-        return real_builder(formulas)
+    class _Handler:
+        def __init__(self, initializer_instance):
+            pass
+
+        def is_modal_kb_consistent(self, belief_set):
+            seen.append(belief_set)
+            return True, "handler double"
 
     context = {
         "phase_nl_to_logic_output": {
-            "translations": [
-                {"is_valid": True, "formula": "heavy_rain"},
-                {"is_valid": True, "formula": "!heavy__rain"},
-            ]
+            "translations": [{"is_valid": True, "formula": f} for f in formulas]
         }
     }
-    with patch.object(normalizer, "build_modal_kb", _recording_builder), patch.object(
-        mh,
-        "ModalHandler",
-        MagicMock(side_effect=AssertionError("the modal solver was driven")),
+    with patch.object(mh, "ModalHandler", _Handler), patch(
+        "argumentation_analysis.agents.core.logic.tweety_initializer.TweetyInitializer",
+        MagicMock(),
     ):
         await _invoke_modal_logic("ignored", context)
 
-    assert len(calls) == 1, calls
-    declarations, _kb = real_builder(calls[0])
-    atoms = declared_atoms("\n".join(list(declarations)))
-    assert len(atoms) == len(set(atoms)) == 2, declarations
+    assert len(seen) == 1
+    atoms = declared_atoms(seen[0])
+    assert len(atoms) == len(set(atoms)) == expected, seen[0]
+    assert all(_LEGAL.match(a) for a in atoms), atoms
 
 
 def test_one_legaliser_on_the_modal_paths():

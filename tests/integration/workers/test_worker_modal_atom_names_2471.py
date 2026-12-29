@@ -5,7 +5,9 @@ need renaming, and decides it right, with either modal solver.
 Measured on ``main`` with the TWEETY solver: the three ``renamed-*`` sets were
 decided ``False`` (two atoms merged into one) and the ``accented`` set was left
 undetermined (``Illegal characters in predicate definition``). The controls
-were ``False`` then and stay ``False``. Synthetic atoms only.
+were ``False`` then and stay ``False``. Synthetic atoms only. Every base carries
+a modal operator: since #4301 a base with none is recorded "not asked" and
+drives no solver.
 
 The SPASS cases run where the vendored SPASS binary is wired (CI, and seats
 with ``ext_tools/spass``): the modal phase routes to it by default there.
@@ -76,8 +78,8 @@ CASES = {
             "formulas": [
                 "type(heavy_rain)",
                 "type(HeavyRain)",
-                "heavy_rain",
-                "!HeavyRain",
+                "[](heavy_rain)",
+                "<>(!HeavyRain)",
             ]
         },
         True,
@@ -87,22 +89,22 @@ CASES = {
             "formulas": [
                 "type(HeavyRain)",
                 "type(heavy_rain)",
-                "!HeavyRain",
-                "heavy_rain",
+                "<>(!HeavyRain)",
+                "[](heavy_rain)",
             ]
         },
         True,
     ),
-    "renamed-same-stem-nl": (_nl("heavy_rain", "!heavy__rain"), True),
+    "renamed-same-stem-nl": (_nl("[](heavy_rain)", "<>(!heavy__rain)"), True),
     "accented-next-to-plain": (
-        {"formulas": ["type(été)", "type(ete)", "été", "!ete"]},
+        {"formulas": ["type(été)", "type(ete)", "[](été)", "<>(!ete)"]},
         True,
     ),
     "control-direct": (
-        {"formulas": ["type(heavy_rain)", "heavy_rain", "!heavy_rain"]},
+        {"formulas": ["type(heavy_rain)", "[](heavy_rain)", "<>(!heavy_rain)"]},
         False,
     ),
-    "control-nl": (_nl("heavy_rain", "!heavy_rain"), False),
+    "control-nl": (_nl("[](heavy_rain)", "<>(!heavy_rain)"), False),
 }
 
 
