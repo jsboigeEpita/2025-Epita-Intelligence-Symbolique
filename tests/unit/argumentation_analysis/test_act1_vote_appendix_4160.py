@@ -16,6 +16,9 @@ from argumentation_analysis.reporting.restitution.state_adapter import (
 from argumentation_analysis.reporting.restitution.act1_vote_setting import (
     ACT1_VOTE_APPENDIX_ENV,
 )
+from tests.unit.argumentation_analysis.reporting.restitution.prompt_baselines import (
+    restore_former_wording,
+)
 
 
 def _read():
@@ -204,6 +207,7 @@ def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
 
 def test_default_prompt_matches_post_4252_fingerprint(monkeypatch):
     # Updated for #4252: the old prompt deliberately lost the announced points.
+    # Later changes of wording are declared in ``prompt_baselines`` and undone.
     monkeypatch.delenv(ACT1_VOTE_APPENDIX_ENV, raising=False)
     read = {
         "reading": "A",
@@ -211,6 +215,7 @@ def test_default_prompt_matches_post_4252_fingerprint(monkeypatch):
         "game": {"status": "ok", "winner": "A", "borda": {"winner": "A"}},
     }
     prompt = build_act1_prompt(Act1Evidence(strategic_read=read))
+    prompt = restore_former_wording(prompt, "act1")
     assert hashlib.sha256(prompt.encode()).hexdigest() == (
         "80a7c55c71c2e1bac541573eff9312212c2743e1c12090bcbd888ca06bd5b3bf"
     )

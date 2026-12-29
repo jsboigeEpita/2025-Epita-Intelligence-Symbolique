@@ -399,7 +399,11 @@ def _before_4252(prompt: str) -> str:
     )
 
     assert "[POINTS À TRANCHER —" not in prompt
-    for entry in (item for item in REWORDED if item.issue in ("#3556", "#4252")):
+    for entry in (
+        item
+        for item in REWORDED
+        if item.issue in ("#3556", "#4252") and "act3" in item.acts
+    ):
         assert prompt.count(entry.now) == entry.count
         prompt = prompt.replace(entry.now, entry.former)
     return prompt
