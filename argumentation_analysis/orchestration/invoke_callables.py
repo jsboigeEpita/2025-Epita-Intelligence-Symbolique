@@ -18394,10 +18394,9 @@ async def _speaker_party_checked(state: Any) -> Optional[Dict[str, Any]]:
 
         state.speaker_party_check = {"status": "in_progress"}
         running = asyncio.create_task(_ask())
-        _SPEAKER_PARTY_RUNNING[id(state)] = running
-        running.add_done_callback(
-            lambda _task, key=id(state): _SPEAKER_PARTY_RUNNING.pop(key, None)
-        )
+        key = id(state)
+        _SPEAKER_PARTY_RUNNING[key] = running
+        running.add_done_callback(lambda _task: _SPEAKER_PARTY_RUNNING.pop(key, None))
     return await asyncio.shield(running)
 
 
