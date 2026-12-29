@@ -18,9 +18,9 @@ N'est **pas** (quatre autres familles « models » dans le dépôt, à ne pas co
 
 ## Points d'entrée valides
 
-- `api/endpoints.py:19` — importé comme `response_model` du POST `/api/v1/informal/analyze` : **le contrat est la forme de la réponse API publique** ;
+- `api/endpoints.py` — `analyze_informal_fallacy` utilise le contrat comme `response_model` du POST `/api/v1/informal/analyze` : **le contrat est la forme de la réponse API publique** ;
 - `agents/tools/analysis/new/semantic_argument_analyzer.py` — type de retour de `SemanticArgumentAnalyzer.run` ;
-- `plugins/toulmin_plugin.py:14` — import **sous `TYPE_CHECKING` seulement** (évite la dépendance circulaire).
+- `plugins/toulmin_plugin.py` — import de `ToulminAnalysisResult` **sous `TYPE_CHECKING` seulement** (évite la dépendance circulaire).
 
 ## Amont / aval
 
@@ -32,7 +32,7 @@ N'est **pas** (quatre autres familles « models » dans le dépôt, à ne pas co
 Deux familles distinctes :
 
 - **le contrat de données : `actif`** — il façonne la réponse d'une route API réelle (`response_model`) et le retour de l'analyseur sémantique ;
-- **le moteur d'analyse Toulmin : `expérimental` (squelette)** — `toulmin_plugin.py:43-45` lève `NotImplementedError` (« The core logic of Toulmin analysis is not yet implemented »), et `SemanticArgumentAnalyzer` cible par défaut un LLM **local** (`api_base_url="http://localhost:8000/v1"`, `model_name="Qwen3-1.7B-Toulmin-Analyzer"`, `semantic_argument_analyzer.py`).
+- **le moteur d'analyse Toulmin : `expérimental` (squelette)** — `ToulminPlugin.analyze_argument` dans `toulmin_plugin.py` lève `NotImplementedError` (« The core logic of Toulmin analysis is not yet implemented »), et `SemanticArgumentAnalyzer` cible par défaut un LLM **local** (`api_base_url="http://localhost:8000/v1"`, `model_name="Qwen3-1.7B-Toulmin-Analyzer"`, `semantic_argument_analyzer.py`).
 
 ## Artefacts et lecteurs
 
