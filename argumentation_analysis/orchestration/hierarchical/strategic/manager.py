@@ -662,10 +662,15 @@ class StrategicManager:
 
         # Nothing measured → honest (zero objectives, not zero findings).
         if not objectives_eval:
-            return (
+            honest = (
                 "Analyse terminée : aucun objectif n'a été mesuré ; "
                 "aucune conclusion sur l'argumentation n'est émise."
             )
+            # #346 — this one is reader-usable (it says the analysis measured
+            # nothing, it does not rate the run), so it is not only in the
+            # record.
+            evaluation["reader_conclusion"] = honest
+            return honest
 
         produced = sum(
             1 for v in objectives_eval.values() if v.get("success_rate", 0.0) > 0.0
@@ -676,10 +681,15 @@ class StrategicManager:
             f"{produced}/{total} objectif(s) opérationnel(s) productif(s)"
         ]
         # Cite the real objective descriptions that crossed a threshold.
+        reader_parts: List[str] = []
         if weaknesses:
-            parts.append("faiblesses : " + " ; ".join(weaknesses[:3]))
+            clause = "faiblesses : " + " ; ".join(weaknesses[:3])
+            parts.append(clause)
+            reader_parts.append(clause)
         if strengths:
-            parts.append("points forts : " + " ; ".join(strengths[:3]))
+            clause = "points forts : " + " ; ".join(strengths[:3])
+            parts.append(clause)
+            reader_parts.append(clause)
 
         # Qualify the overall rate, anchored in the production count above
         # (not a detached adjective a starved-on-success run could earn).
@@ -689,6 +699,20 @@ class StrategicManager:
             parts.append("performance globale satisfaisante avec marges")
         else:
             parts.append("difficultés significatives")
+
+        # #346 — the conclusion above rates the RUN: « 2/2 objectif(s)
+        # opérationnel(s) productif(s) », « performance globale élevée ». A
+        # reader of the analysis cannot use a self-rating, and a judge credited
+        # one. The measured strengths/weaknesses — which objective failed,
+        # which succeeded — are content and stay in the reader's text; the
+        # self-rating leaves it and stays in the run's record (this
+        # ``conclusion``, the ``evaluation`` it is written next to, and the
+        # state the run keeps). The empty string is a real answer, not a gap:
+        # a run whose objectives all sit between the thresholds has nothing
+        # about the document to tell the reader.
+        evaluation["reader_conclusion"] = (
+            "Analyse : " + ". ".join(reader_parts) + "." if reader_parts else ""
+        )
 
         return "Analyse : " + ". ".join(parts) + "."
 
