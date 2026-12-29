@@ -178,7 +178,6 @@ def join(
             counters=[],
             counter_passages=[],
             quality=[],
-            quality_passage={},
             review=[],
             objection=None,
         )
@@ -242,7 +241,6 @@ def join(
             lost["quality"] += 1
             continue
         mv[k]["quality"].append((a, q.get("overall")))
-        mv[k]["quality_passage"][a] = unit_passage(state, a)
     for it in (state.get("coverage_review") or {}).get("items") or []:
         off = it.get("offset")
         k = (
@@ -254,6 +252,11 @@ def join(
             lost["review"] += 1
             continue
         mv[k]["review"].append(it)
+        named = {one_line(f.get("type")).casefold() for f in mv[k]["fallacies"]}
+        for f in review_fallacies(it):
+            if one_line(f["type"]).casefold() not in named:
+                named.add(one_line(f["type"]).casefold())
+                mv[k]["fallacies"].append(f)
     totals = dict(
         fallacy=len(fal),
         counter=len(counters),
@@ -262,6 +265,47 @@ def join(
     )
     unplaced["via"] = via
     return mv, lost, totals, unplaced
+
+
+def review_fallacies(item: Record) -> list[Record]:
+    """The fallacies the descent found on a passage of the coverage review.
+
+    #4320 — they live in the review's own answer (``finding.fallacies``) and nowhere
+    else in the state. The map read ``finding.message``, a field this lens does
+    not write, and printed that the lens had found nothing (4 passages of 4
+    with a finding on the ten recorded states of c29b). They are returned in
+    the shape of the main record, so one line prints both.
+    """
+    finding = (item.get("routed") or {}).get("finding") or {}
+    found = finding.get("fallacies")
+    out: list[Record] = []
+    for f in found if isinstance(found, list) else []:
+        if not isinstance(f, dict) or not one_line(f.get("fallacy_type")):
+            continue
+        said = str(f.get("explanation") or "").split("| Reasoning path")[0]
+        out.append(
+            dict(
+                type=f.get("fallacy_type"),
+                family=f.get("family"),
+                confidence=f.get("confidence"),
+                justification=one_line(said),
+                move_author=f.get("move_author") or "speaker",
+                taxonomy_path=f.get("taxonomy_path"),
+            )
+        )
+    return out
+
+
+def contradicts_record(item: Record) -> bool:
+    """Whether a logic lens found the passage contradicts what was recorded.
+
+    #4320 — the one verdict of that lens a reader can use. "Consistent" is not
+    printed: a passage set beside the few formulas of the analysis almost
+    never contradicts them (21 answers of 21 on c29b), so the word tells the
+    reader nothing about the document.
+    """
+    finding = (item.get("routed") or {}).get("finding") or {}
+    return finding.get("verdict") == "contradicts_run_kb"
 
 
 def posed(f: Record) -> bool:
@@ -357,7 +401,7 @@ def in_document(state: Record, text: Any) -> bool:
 
 
 def unit_passage(state: Record, arg_id: str) -> str:
-    """The passage a scored unit rests on, as a reader can find it (#4271 point 3).
+    """The passage a unit rests on, as a reader can find it (#4271 point 3).
 
     The recorded source quotation first, then the extracted argument — but
     only when the document carries its words: an argument written by the
@@ -373,26 +417,6 @@ def unit_passage(state: Record, arg_id: str) -> str:
     if argument and in_document(state, argument):
         return argument
     return ""
-
-
-def unit_label(movement: Record, unit: str, passage: Any) -> str:
-    """How the map names a scored passage — the passage or its rank, never arg_N.
-
-    The passage's first eight words when it is longer than that (the ellipsis
-    says the quotation is cut), the whole passage when it is shorter, its rank
-    among the movement's passages when the state names none, a named absence
-    otherwise.
-    """
-    opening = one_line(passage)
-    if opening:
-        words = opening.split(" ")
-        if len(words) <= 8:
-            return f"le passage « {opening} »"
-        return f"le passage « {' '.join(words[:8])} […] »"
-    units = movement.get("units") or []
-    if len(units) > 1 and unit in units:
-        return f"le passage {units.index(unit) + 1} de ce mouvement"
-    return "un passage de ce mouvement"
 
 
 def _today_candidates(mv: list[Record]) -> list[Candidate]:
@@ -417,7 +441,6 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
         if mv[i]["fallacies"] and posed(sorted(mv[i]["fallacies"], key=conf_key)[0])
     ]
     c += [("fal", i, 0) for _, i in sorted(tops)]
-    c += [("rev", i, j) for i in idx for j in range(len(mv[i]["review"]))]
     c += [("fait", i, 0) for i in nar if mv[i].get("fait")]
     c += [("types", i, 0) for i in idx if mv[i]["fallacies"]]
     c += [("these", i, 0) for i in idx if mv[i].get("these")]
@@ -431,13 +454,17 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
         if r >= 1 and posed(f)
     ]
     c += [("fal", i, r) for _, i, r in sorted(more)]
+    # #4320 — "read this closely" names a passage and no reason to doubt it: it
+    # comes after the objections and the fallacies, which say what is wrong.
+    c += [("rev", i, j) for i in idx for j in range(len(mv[i]["review"]))]
     c += [
         ("cite", i, 0)
         for i in idx
         if mv[i].get("citation") and mv[i].get("quote_at") is not None
     ]
     c += [("raisons", i, 0) for i in idx if mv[i].get("raisons")]
-    c += [("qual", i, 0) for i in idx if mv[i]["quality"]]
+    # #4320 — a quality score has no scale the reader knows, and says nothing of what
+    # the movement argues: it stays in the state and is counted at the end.
     return c
 
 
@@ -467,6 +494,10 @@ def candidates(mv: list[Record]) -> list[Candidate]:
         + [x for x in c if x[0] == "repond"]
         + [x for x in c if x[0] == "fal" and x[2] == 0]
         + said(narrative=True)
+        # #4320 — the sentence that carries the movement, in the document's words:
+        # what lets a reader check the line above it. It came last, and the
+        # long documents printed none (0 to 2 of 16 to 44 on c29b).
+        + [x for x in c if x[0] == "cite" and not is_narr(mv[x[1]])]
     )
     kept = set(first)
     rest = [x for x in c if x not in kept]
@@ -486,39 +517,68 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
         f"**{k + 1} à {e + 1}. « {first_words(mv[k].get('debut'), 6)} […] » … "
         f"« {first_words(mv[e].get('debut'), 6)} […] »** — {len(run)} mouvements {what}"
     )
-    u = sum(len(m["units"]) for m in run)
-    x = sum(int(m["examined"] or 0) for m in run)
-    nf = sum(len(m["fallacies"]) for m in run)
-    nc = sum(len(m["counters"]) for m in run)
-    nr = sum(len(m["review"]) for m in run)
-    nq = sum(len(m["quality"]) for m in run)
-    if not u:
-        line = "- Aucun passage extrait ici : mouvements non examinés."
-    else:
-        line = (
-            f"- {u} passage{'s' if u > 1 else ''} extrait{'s' if u > 1 else ''}, "
+    return [head, ""]
+
+
+def _numbers(ranks: list[int]) -> str:
+    return ", ".join(map(str, ranks))
+
+
+def examined_note(mv: list[Record], chosen: set[Candidate]) -> list[str]:
+    """What the map leaves out, said once, after the last movement.
+
+    #4320 — it used to be said under each movement: on nine texts of c29b, 174 of
+    the 353 lines of findings told the reader about our instruments (nothing
+    examined, nothing found, no answer, not detailed) and not about the
+    document.
+    """
+    unread = [i for i, m in enumerate(mv, 1) if not m["examined"]]
+    clear = [i for i, m in enumerate(mv, 1) if m["examined"] and not m["fallacies"]]
+    said = [f"Le texte compte {len(mv)} mouvements."]
+    if unread:
+        said.append(
+            "Aucun passage n'a été examiné un par un pour les sophismes dans "
             + (
-                f"{x} examiné{'s' if x > 1 else ''} un par un pour les sophismes."
-                if x
-                else "aucun examiné un par un pour les sophismes."
+                f"les mouvements {_numbers(unread)}."
+                if len(unread) > 1
+                else f"le mouvement {unread[0]}."
             )
         )
-    rest = []
-    if nf:
-        rest.append(f"{nf} sophisme{'s' if nf > 1 else ''}")
-    if nc:
-        rest.append(f"{nc} objection{'s' if nc > 1 else ''}")
-    if nr:
-        rest.append(f"{nr} passage{'s' if nr > 1 else ''} de la revue de couverture")
-    # Said only where nothing else is recorded: beside other findings the count
-    # costs a report under budget about as much as the note, and takes the room.
-    if nq and not (nf or nc or nr):
-        rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
+    if clear:
+        said.append(
+            "Des passages ont été examinés sans que rien soit relevé dans "
+            + (
+                f"les mouvements {_numbers(clear)}."
+                if len(clear) > 1
+                else f"le mouvement {clear[0]}."
+            )
+        )
+    if unread or clear:
+        said.append("Cela ne vaut pas approbation de ces passages.")
+    printed_fal = {(x[1], x[2]) for x in chosen if x[0] == "fal"}
+    named = {x[1] for x in chosen if x[0] == "types"}
+    nf = sum(
+        1
+        for i, m in enumerate(mv)
+        for r in range(len(m["fallacies"]))
+        if (i, r) not in printed_fal and i not in named
+    )
+    nc = sum(len(m["counters"]) for m in mv) - sum(1 for x in chosen if x[0] == "obj")
+    nr = sum(len(m["review"]) for m in mv) - sum(1 for x in chosen if x[0] == "rev")
+    nq = sum(len(m["quality"]) for m in mv)
+    rest = [
+        f"{n} {one if n == 1 else many}"
+        for n, one, many in (
+            (nf, "sophisme", "sophismes"),
+            (nc, "objection", "objections"),
+            (nr, "passage à lire de près", "passages à lire de près"),
+            (nq, "note de qualité", "notes de qualité"),
+        )
+        if n
+    ]
     if rest:
-        line += " Non détaillés ici : " + " ; ".join(rest) + "."
-    elif u and x:
-        line += " Rien relevé."
-    return [head, "", line, ""]
+        said.append("Enregistrés et non repris ici : " + " ; ".join(rest) + ".")
+    return ["**Ce que cette carte ne dit pas.** " + " ".join(said), ""]
 
 
 def render_map(
@@ -531,17 +591,10 @@ def render_map(
     n = len(mv)
     touched = {c[1] for c in chosen}
     grouped_until = -1
-    with_units = sum(1 for m in mv if m["units"])
-    with_exam = sum(1 for m in mv if m["examined"])
-    bare = [
-        i
-        for i, m in enumerate(mv, 1)
-        if not (m["fallacies"] or m["counters"] or m["review"] or m["quality"])
-    ]
     out = ["### Le document, mouvement par mouvement", ""]
     out.append(
-        "Cette partie suit l'ordre du texte. Une lecture du document entier en a tracé les mouvements ; le code a "
-        "rangé sous chacun les constats enregistrés sur ses passages, recopiés tels quels, dans leur langue."
+        "Cette partie suit l'ordre du texte : ce que dit chaque mouvement, les raisons qu'il donne, puis ce que "
+        "l'analyse y relève."
     )
     out.append("")
     if sp.get("these_d_ensemble"):
@@ -553,16 +606,6 @@ def render_map(
         out += [f"**Comment il s'ouvre.** {one_line(sp['ouverture'])}", ""]
     if sp.get("cloture"):
         out += [f"**Comment il se ferme.** {one_line(sp['cloture'])}", ""]
-    cov = (
-        f"**Ce qui a été examiné.** Le texte compte {n} mouvements. Les instruments ont extrait au moins un "
-        f"passage dans {with_units} d'entre eux, et en ont examiné au moins un pour les sophismes dans {with_exam}."
-    )
-    if bare:
-        cov += (
-            f" {len(bare)} mouvement{'s' if len(bare) > 1 else ''} ne porte{'nt' if len(bare) > 1 else ''} "
-            f"aucun constat (n° {', '.join(map(str, bare))}) : cela ne vaut pas approbation du passage."
-        )
-    out += [cov, ""]
     for k, m in enumerate(mv):
         if k <= grouped_until:
             continue
@@ -627,76 +670,31 @@ def render_map(
                 f"- Objection de l'analyse{paren} : {one_line(c.get('counter_content'))}"
             )
         for j, it in enumerate(m["review"]):
-            routed = it.get("routed") or {}
-            finding = routed.get("finding") or {}
-            if routed.get("status") == "answered" and finding.get("message"):
-                res = f"Réponse de la lentille « {one_line(it.get('lens'))} » : {one_line(finding.get('message'))}"
-                if finding.get("formula"):
-                    res += f" — formule : `{one_line(finding['formula'])}`"
-            elif routed.get("status"):
-                res = f"La lentille « {one_line(it.get('lens'))} » n'a rendu aucun constat"
-            else:
-                res = f"Lentille désignée : « {one_line(it.get('lens'))} »"
-            if ("rev", k, j) in chosen:
-                lines.append(
-                    f"- Passage retenu par la revue de couverture ({one_line(it.get('class'))}) : "
-                    f"{one_line(it.get('reason'))} {res}."
+            if ("rev", k, j) not in chosen:
+                continue
+            quote = one_line(it.get("quote"))
+            cited = ("cite", k, 0) in chosen and quote in one_line(m["citation"])
+            why = one_line(it.get("reason"))
+            if contradicts_record(it):
+                why += (
+                    " Traduit en logique, ce passage contredit ce que l'analyse a "
+                    "enregistré du reste du texte."
                 )
-        rev_hidden = sum(
-            1 for j in range(len(m["review"])) if ("rev", k, j) not in chosen
-        )
-        rest = []
-        if rest_f:
-            t = f"{len(rest_f)} sophisme{'s' if len(rest_f) > 1 else ''}"
-            if ("types", k, 0) in chosen:
-                t += (
-                    " ("
-                    + " ; ".join(
-                        f"{one_line(f.get('type'))}, {detector_confidence_note(confidence_of(f))}"
-                        for f in rest_f
-                    )
-                    + ")"
-                )
-            rest.append(t)
-        other = len(cs) - shown
-        if other:
-            rest.append(f"{other} objection{'s' if other > 1 else ''}")
-        if rev_hidden:
-            rest.append(
-                f"{rev_hidden} passage{'s' if rev_hidden > 1 else ''} de la revue de couverture"
-            )
-        only_quality = m["quality"] and not (
-            m["fallacies"] or m["counters"] or m["review"]
-        )
-        if only_quality and ("qual", k, 0) not in chosen:
-            nq = len(m["quality"])
-            rest.append(f"{nq} évaluation{'s' if nq > 1 else ''} de qualité")
-        if rest:
-            lines.append("- Non détaillés ici : " + " ; ".join(rest) + ".")
-        if ("qual", k, 0) in chosen:
-            passages = m.get("quality_passage") or {}
+            said = [f"« {quote} »" if quote and not cited else "", why.strip()]
+            if any(said):
+                lines.append("- À lire de près : " + " — ".join(x for x in said if x))
+        if rest_f and ("types", k, 0) in chosen:
             lines.append(
-                "- Note de qualité d'ensemble : "
+                "- Relevé aussi, sans détail : "
                 + " ; ".join(
-                    f"{fr(v)} pour {unit_label(m, a, passages.get(a))}"
-                    for a, v in m["quality"]
+                    f"{one_line(f.get('type'))}, {detector_confidence_note(confidence_of(f))}"
+                    for f in rest_f
                 )
                 + "."
             )
-        if not (m["fallacies"] or m["counters"] or m["review"] or m["quality"]):
-            if not m["units"]:
-                lines.append("- Aucun passage extrait ici : mouvement non examiné.")
-            elif not m["examined"]:
-                u = len(m["units"])
-                lines.append(
-                    f"- {u} passage{'s' if u > 1 else ''} extrait{'s' if u > 1 else ''}, aucun examiné pour les sophismes."
-                )
-            else:
-                e = m["examined"]
-                lines.append(
-                    f"- {e} passage{'s' if e > 1 else ''} examiné{'s' if e > 1 else ''} pour les sophismes : rien relevé."
-                )
-        out += lines + [""]
+        if lines:
+            out += lines + [""]
+    out += examined_note(mv, chosen)
     uf, uc = outcomes["fallacy"], outcomes["counter"]
     if uf or uc:
         bits = []

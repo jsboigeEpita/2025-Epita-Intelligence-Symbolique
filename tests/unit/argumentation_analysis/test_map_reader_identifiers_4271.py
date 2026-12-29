@@ -5,7 +5,8 @@ note of each scored unit as its state key (``arg_4 1,6``, 18 times on three
 documents of c29a) and the part an objection aims at in the producer's English
 keys (``premise`` / ``inference`` / ``conclusion``). This witness fails if a
 printed line of the map carries an internal identifier again, or if the target
-of an objection goes back to the producer's words.
+of an objection goes back to the producer's words. The quality note itself is
+no longer printed: a mark without a scale said nothing of the movement.
 """
 
 import re
@@ -89,18 +90,6 @@ def test_no_printed_line_of_the_map_carries_an_internal_identifier():
     assert not INTERNAL_ID.search(text), INTERNAL_ID.findall(text)
 
 
-def test_a_quality_note_names_its_passage_by_what_it_says():
-    text = _map_text()
-    assert (
-        "0,7 pour le passage « Le second passage répond que le coût retombe […] »"
-        in text
-    )
-    assert (
-        "1,6 pour le passage « Le premier passage affirme que la mesure protège […] »"
-        in text
-    )
-
-
 def test_the_target_of_an_objection_is_said_in_french():
     text = _map_text()
     # #4279 — the line names the aim and carries no mark.
@@ -112,62 +101,17 @@ def test_the_target_of_an_objection_is_said_in_french():
     assert "recevable" not in text
 
 
-def test_a_passage_without_words_is_named_by_its_rank_in_the_movement():
-    """A state that carries no passage words still never prints the key."""
+def test_a_quality_mark_is_counted_and_never_printed():
+    text = _map_text()
+    assert "1,6" not in text and "0,7" not in text
+    assert "Enregistrés et non repris ici : 2 notes de qualité." in text
+
+
+def test_a_state_without_the_words_of_its_passages_prints_no_key():
     state, reading = _state_and_reading()
-    state = {k: v for k, v in state.items() if k != "identified_arguments"}
+    del state["identified_arguments"]
     for entry in state["argument_provenance"].values():
         entry.pop("source_quote", None)
     movements, _, _, unplaced = join(state, reading)
     text, _, _ = fill(reading, movements, unplaced, 10000)
     assert not INTERNAL_ID.search(text), INTERNAL_ID.findall(text)
-    assert "un passage de ce mouvement" in text
-
-
-def test_a_written_argument_is_never_printed_as_a_quotation():
-    """An argument written by the extractor is not in the document.
-
-    Its recorded source quotation is; the map prints that one, and the written
-    sentence never reaches a printed line.
-    """
-    state, reading = _state_and_reading()
-    written = (
-        "Cette phrase a été écrite par l'extracteur et n'est pas dans le document."
-    )
-    state["identified_arguments"]["arg_2"] = written
-    movements, _, _, unplaced = join(state, reading)
-    text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert "écrite par l'extracteur" not in text
-    assert (
-        "0,7 pour le passage « Le second passage répond que le coût retombe […] »"
-        in text
-    )
-
-
-def test_a_written_argument_without_a_quotation_is_named_by_its_rank():
-    """Written by the extractor, and no source quotation recorded: the map
-    names the passage without quoting anything it could not find."""
-    state, reading = _state_and_reading()
-    written = (
-        "Cette phrase a été écrite par l'extracteur et n'est pas dans le document."
-    )
-    state["identified_arguments"]["arg_2"] = written
-    state["argument_provenance"]["arg_2"].pop("source_quote", None)
-    movements, _, _, unplaced = join(state, reading)
-    text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert "écrite par l'extracteur" not in text
-    assert "0,7 pour un passage de ce mouvement" in text
-
-
-def test_a_passage_shorter_than_nine_words_is_printed_whole():
-    """A short passage is quoted whole; the ellipsis would say it was cut."""
-    state, reading = _state_and_reading()
-    short = "Le passage tient en quatre mots."
-    state["raw_text"] = f"{state['raw_text']} {short}"
-    state["identified_arguments"]["arg_3"] = short
-    state["argument_provenance"]["arg_3"]["source_quote"] = short
-    state["argument_quality_scores"]["arg_3"] = {"overall": 0.9}
-    movements, _, _, unplaced = join(state, reading)
-    text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert "le passage « Le passage tient en quatre mots. »" in text
-    assert "quatre mots. […]" not in text

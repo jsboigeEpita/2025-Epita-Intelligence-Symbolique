@@ -84,8 +84,8 @@ def test_the_map_may_run_to_one_and_a_half_times_the_length_of_the_acts():
 
 
 def test_a_tight_budget_prints_what_the_text_says_before_our_own_findings():
-    """The arguing movement's content first; the narrative's and the quality
-    note wait."""
+    """The arguing movement's content first; the narrative's and our own
+    findings wait."""
     state, reading = _state_and_reading()
     movements, _, _, unplaced = join(state, reading)
     c = candidates(movements)
@@ -103,7 +103,7 @@ def test_a_tight_budget_prints_what_the_text_says_before_our_own_findings():
     )
     assert "Le récit veut faire admettre" not in text
     assert "Raconte l'histoire de la mesure." not in text
-    assert kinds["qual"] == [0, 1]
+    assert kinds["fal"] == [0, 1]
 
 
 def test_the_order_of_candidates_is_the_one_kept():
@@ -127,7 +127,8 @@ def test_the_order_of_candidates_is_the_one_kept():
     assert c[3] == ("repond", 1, 0)
     assert c[4] == ("fal", 1, 0)
     assert c[5:8] == [("fait", 0, 0), ("these", 0, 0), ("raisons", 0, 0)]
-    assert kinds.index("qual") > 7
+    assert kinds.index("obj") > 7
+    assert "qual" not in kinds
 
 
 def test_the_unsaid_premise_stays_in_the_state_and_is_not_printed():
