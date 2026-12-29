@@ -22,7 +22,7 @@ N'est **pas** l'initialisation système du pipeline (`core/bootstrap.py`) ni le 
 
 - `python -m argumentation_analysis.core.setup.manage_portable_tools --install-prover9` — **seul point d'entrée réel** pour Prover9 (`Prover9Manager` n'est importé que par le CLI de son frère, :454) ;
 - `project_core/environment/tool_installer.py` (`setup_tools`, avec repli sys.path) — mais son `ensure_tools_are_installed` n'est appelé que par son propre `__main__` de démo ;
-- `scripts/utils/provision_tools.py:22,30` (`setup_tools`).
+- `scripts/utils/provision_tools.py` (`provision`, qui appelle `setup_tools`).
 
 ## Amont / aval
 
@@ -53,7 +53,7 @@ Parent : [`../README.md`](../README.md) — documente `jvm_setup.py`, ignore `se
 
 ## Limites connues
 
-- **double racine d'installation** : `provision_tools.py:24` cible `argumentation_analysis/libs/` quand le canonique est `libs/` racine — les deux existent sur disque avec doublons ;
+- ~~**double racine d'installation**~~ — corrigée dans #2106 : `provision_tools.tools_target_dir` cible désormais `libs/` à la racine du dépôt, au lieu de `argumentation_analysis/libs/` ;
 - `TOOLS_TO_MANAGE` (:67) constant mort (jamais lu ; `setup_tools` reconstruit sa liste) ; `subprocess` importé jamais utilisé (:10) ;
 - Octave téléchargé en async fire-and-forget qui retourne `None` (:315-318) ;
 - zéro test direct ; téléchargements depuis miroirs externes non épinglés par checksum au-delà de la reprise Range.
