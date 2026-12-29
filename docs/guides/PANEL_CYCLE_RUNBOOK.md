@@ -395,6 +395,7 @@ value of an environment variable, with the same code on both sides:
 | `ARGUMENTATION_BUDGET_PRIORITY` | `off`, `central_claims` | at every budgeted selection, the passages stating the central claims take their seats first, at the same budget (#4081) |
 | `ARGUMENTATION_BLIND_SPOT_CHECK` | `withdraw` (unset), `named`, `off` | what the historian and the strategist list as left out is searched for in the whole document before Act III prints it; a thing the document speaks of is taken off the list (#3748). `named` also asks, in one more call, whether the document names the actor of each thing still listed, and writes it on the record; no act reads it |
 | `ARGUMENTATION_OPENING_CHECK` | `withdraw` (unset), `off` | a sentence of an act that places something at the opening is confronted with the first tenth of the document; when it sits elsewhere, « opens on » becomes « presents » (#4090) |
+| `ARGUMENTATION_SPEAKER_PARTY_CHECK` | `off`, `on` | one call asks the whole document who speaks, which parties it names, and whether a listed name is a character; Act I receives the passages found, instead of calling an unverified speaker what the document states (#3556) |
 | `ARGUMENTATION_READ_FIRST` | `off`, `on` | the report opens, before Act I, on at most six passages that act on the audience: a free analysis of the whole document, then a list drawn from it; no act reads it (#4138) |
 | `ARGUMENTATION_OBJECTION_AIM` | `off`, `on` | one call per counter-argument asks whom it is aimed at; those that defend the speaker or answer a position the speaker only reports stay on the record, the acts do not receive them and the appendix counts them (#4176) |
 | `ARGUMENTATION_DOCUMENT_REPLY` | `off`, `on` | one call per objection asks whether the document replies to each of the six best-scored ones; Acts II and III receive « something in the text replies » with its quote, or « no reply in the text » (#4176) |
@@ -407,7 +408,8 @@ at setup, before any call. Each switch is read once per run, and the state names
 the arm that ran (`phases_left_out`, `rests_on_armed`, `formal_priority_armed`,
 `widenet_occurrences_armed`, `unit_cut_armed`, `carrying_fallacies_armed`,
 `budget_priority_armed`, `blind_spot_check_armed`, `acts_read_armed`,
-`opening_check_armed`, `read_first_armed`, `document_reply_armed`): read it
+`opening_check_armed`, `speaker_party_check_armed`, `read_first_armed`,
+`document_reply_armed`): read it
 before comparing two draws. The argument map is the exception: the state does not
 name it, the run's result does (`argument_map_status`). The unit cut changes every unit, so its two arms share no record: compare
 the panel's figures, never one unit with another.
