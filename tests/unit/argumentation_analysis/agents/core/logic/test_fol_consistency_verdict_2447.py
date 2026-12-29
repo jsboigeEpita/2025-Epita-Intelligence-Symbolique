@@ -119,7 +119,10 @@ async def test_an_undecided_solver_is_no_inconsistency():
     assert bridge.calls, "the bridge double was never asked"
     assert result.consistency_check is None
     assert "Formules incohérentes détectées" not in result.validation_errors
-    assert result.consistency_message == "Degraded: timeout"
+    # #4290: the solver's message is the head of the reason; the repair the
+    # FOL sanitizer made is named after it.
+    assert result.consistency_message.startswith("Degraded: timeout")
+    assert "FOL sanitizer" in result.consistency_message
 
 
 @pytest.mark.parametrize("verdict", [True, False])
@@ -129,7 +132,7 @@ async def test_a_decided_verdict_is_kept(verdict):
     result = await _agent_with(_Bridge((verdict, message))).analyze(TEXT)
 
     assert result.consistency_check is verdict
-    assert result.consistency_message == message
+    assert result.consistency_message.startswith(message)
     incoherent = "Formules incohérentes détectées" in result.validation_errors
     assert incoherent is (not verdict)
 

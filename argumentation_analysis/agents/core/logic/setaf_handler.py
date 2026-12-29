@@ -44,7 +44,7 @@ class SetAFHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         pkg = "org.tweetyproject.arg.setaf"
         self._SetAf = jpype.JClass(f"{pkg}.syntax.SetAf")
@@ -110,7 +110,32 @@ class SetAFHandler:
 
             # Compute extensions
             extensions = []
-            if semantics in self._reasoners:
+            if semantics == "eager":
+                # Eager is the greatest admissible set contained in every
+                # semi-stable extension. Tweety 1.31's eager reasoner treats
+                # extensions as labelings and throws even on small frameworks.
+                semi = self._reasoners["semi_stable"]().getModels(framework)
+                admissible = self._reasoners["admissible"]().getModels(framework)
+                semi_sets = [frozenset(str(a) for a in ext) for ext in semi]
+                if not semi_sets:
+                    raise RuntimeError("SetAF eager: no semi-stable extensions")
+                common = set.intersection(*(set(ext) for ext in semi_sets))
+                candidates = [
+                    frozenset(str(a) for a in ext)
+                    for ext in admissible
+                    if all(str(a) in common for a in ext)
+                ]
+                maximal = [
+                    ext
+                    for ext in candidates
+                    if not any(ext < other for other in candidates)
+                ]
+                if len(maximal) != 1:
+                    raise RuntimeError(
+                        "SetAF eager: expected one maximal admissible set"
+                    )
+                extensions = [sorted(maximal[0])]
+            elif semantics in self._reasoners:
                 reasoner = self._reasoners[semantics]()
                 models = reasoner.getModels(framework)
                 for ext in models:

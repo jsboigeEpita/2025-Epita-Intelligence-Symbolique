@@ -11,9 +11,8 @@ three behaviours the fix introduces, on the real JVM:
    filtered at construction, so the framework counts (``getAttacks`` /
    ``getSupports``) diverge from the input-list lengths -- the falsifiable
    control that the handler consults the framework, not its inputs.
-3. Semantic distinction: necessity and evidential reductions of the same
-   framework produce different grounded models (in EAF semantics an attack
-   from an unevidenced attacker is inoperative; in NAF it is not).
+3. The unsupported evidential reduction is explicitly rejected; the enum
+   exists but Tweety 1.31's associated-theory switch does not implement it.
 4. Graceful empties: a contradictory framework yields ``model_size == 0``
    without raising, and an unknown ``framework_type`` yields ``None``
    (nothing computed) -- three states, never two.
@@ -39,7 +38,7 @@ def _jvm():
 def test_handler_returns_nonempty_grounded_model():
     handler = BipolarHandler()
     result = handler.analyze_bipolar_framework(
-        ["a", "b", "c"], [["a", "b"]], [["c", "b"]], framework_type="evidential"
+        ["a", "b", "c"], [["a", "b"]], [["c", "b"]], framework_type="necessity"
     )
     assert result["semantic"] == "grounded"
     assert result["model_size"] >= 1, (
@@ -61,7 +60,7 @@ def test_framework_counts_diverge_from_input_lists_on_absent_argument():
         arguments=["a", "b"],
         attacks=[["x", "b"], ["a", "b"]],  # x absent from arguments
         supports=[["c", "b"]],  # c absent from arguments
-        framework_type="evidential",
+        framework_type="necessity",
     )
     # Input echo is unchanged (consumers rely on it).
     assert result["attacks"] == [["x", "b"], ["a", "b"]]
@@ -72,19 +71,12 @@ def test_framework_counts_diverge_from_input_lists_on_absent_argument():
     assert result["statistics"]["supports_count"] == 0
 
 
-def test_necessity_and_evidential_produce_distinct_models():
+def test_evidential_reduction_is_explicitly_unavailable():
     handler = BipolarHandler()
-    common = dict(arguments=["a", "b"], attacks=[["a", "b"]], supports=[])
-    necessity = handler.analyze_bipolar_framework(framework_type="necessity", **common)
-    evidential = handler.analyze_bipolar_framework(
-        framework_type="evidential", **common
-    )
-    # NAF: the plain Dung reading -- a attacks b, b is out.
-    assert necessity["extensions"] == [["a"]]
-    # EAF: an attack from an unevidenced attacker is inoperative, so nothing
-    # is defeated. Pre-fix both dicts were identical except framework_type.
-    assert evidential["extensions"] == [["a", "b"]]
-    assert necessity["model_size"] != evidential["model_size"]
+    with pytest.raises(NotImplementedError, match="evidential support"):
+        handler.analyze_bipolar_framework(
+            ["a", "b"], [["a", "b"]], [], framework_type="evidential"
+        )
 
 
 def test_contradictory_framework_yields_empty_model_without_raising():

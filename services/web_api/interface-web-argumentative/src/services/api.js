@@ -65,6 +65,34 @@ export const analyzeText = async (text, options = {}) => {
   };
 };
 
+// Rapport lisible (#4265, item 360) : les trois actes et la carte des arguments,
+// écrits par la route des workflows sur le workflow `spectacular` (le seul qui
+// porte les phases des trois actes). L'option `render_report` de l'API est
+// demandée explicitement — les actes et la carte coûtent des appels modèle, donc
+// elle reste le choix de l'appelant, jamais le défaut. La route répond
+// `{ workflow, status, error, report }` : `report.status` vaut `written` (avec
+// `text`) ou `not_written` (avec la `cause`), et dit aussi où en est la carte.
+// La borne se lit sur une course enregistrée (29/12, modèle local, document
+// le plus court du panel) : 2 985 s pour le workflow `spectacular`, 3 188 s
+// avec la lecture de la carte. La page attend donc ce que le panel accorde à
+// un document (3 600 s) ; le relais web attend plus longtemps qu'elle
+// (`PROXY_READ_TIMEOUT_SECONDS`, interface_web/app.py).
+const REPORT_TIMEOUT_MS = 3600000;
+
+export const renderReport = async (text) => {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/api/workflow/custom`, {
+    method: 'POST',
+    headers: defaultHeaders,
+    body: JSON.stringify({
+      text,
+      workflow: 'spectacular',
+      render_report: true
+    })
+  }, REPORT_TIMEOUT_MS);
+
+  return handleResponse(response);
+};
+
 // Validation d'un argument structuré
 export const validateArgument = async (premises, conclusion, argumentType = 'deductive') => {
   const requestBody = {

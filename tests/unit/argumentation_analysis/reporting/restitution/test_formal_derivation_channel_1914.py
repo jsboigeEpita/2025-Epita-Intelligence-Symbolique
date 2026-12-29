@@ -98,7 +98,9 @@ def test_contradictory_record_never_selects_a_formula():
     ],
 )
 def test_modal_contradiction_is_only_in_reading_bounds(formulas):
-    state = _state([{"valid": False, "formulas": formulas}])
+    # #4301 — a modal result is only a modal result when its base holds a
+    # modal operator; the contradiction is then read in the modal register.
+    state = _state([{"valid": False, "formulas": ["<>(device_is_broken)", *formulas]}])
     assert not [f for f in _collect_formal_findings(state) if f.kind == "modal"]
     assert not [r for r in classify_specialist_roles(state) if r.role == ROLE_DECISIF]
     bounds = format_reader_bounds_passage(build_reading_record(state))
@@ -110,7 +112,14 @@ def test_verified_modal_finding_carries_tested_content():
     finding = next(
         f
         for f in _collect_formal_findings(
-            _state([{"valid": True, "formulas": ["device_is_broken"]}])
+            _state(
+                [
+                    {
+                        "valid": True,
+                        "formulas": ["device_is_broken", "<>(device_is_broken)"],
+                    }
+                ]
+            )
         )
         if f.kind == "modal"
     )
@@ -118,10 +127,13 @@ def test_verified_modal_finding_carries_tested_content():
 
 
 def test_verified_placeholder_finding_has_no_tested_content():
+    # #4301 — a modal base must hold a modal operator to be a modal result at
+    # all; the placeholder keeps its « KB » shape, which the placeholder
+    # detector recognises, and still carries the operator.
     finding = next(
         f
         for f in _collect_formal_findings(
-            _state([{"valid": True, "formulas": ["DL: Knowledge base is consistent."]}])
+            _state([{"valid": True, "formulas": ["KB []p"]}])
         )
         if f.kind == "modal"
     )
@@ -129,7 +141,9 @@ def test_verified_placeholder_finding_has_no_tested_content():
 
 
 def test_prompt_carries_tested_fragment_and_absence_and_contract():
-    state = _state([{"valid": True, "formulas": ["device_is_broken"]}])
+    state = _state(
+        [{"valid": True, "formulas": ["device_is_broken", "<>(device_is_broken)"]}]
+    )
     state.fol_analysis_results = [
         {"formulas": ["DL: Knowledge base is consistent."], "consistent": True}
     ]

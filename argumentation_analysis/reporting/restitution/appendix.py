@@ -19,6 +19,10 @@ import html
 import json
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from argumentation_analysis.core.modal_axis import (  # #4301
+    modal_axis_asked,
+    modal_results_readable,
+)
 from argumentation_analysis.plugins.identification_models import (
     confidence_note_reason,
     unreadable_reply_fields,  # #3789
@@ -119,6 +123,19 @@ _MOBILISATION_LABEL = {
 }
 
 
+def _dimension_held(state: Mapping[str, Any], key: str) -> bool:
+    """#4301 — does this dimension hold anything a reader may open?
+
+    For the modal axis the answer comes from the ONE shared predicate: an entry
+    whose base holds no modal operator was never asked a modal question, so the
+    axis is as absent as an empty key — never « mobilisée ».
+    """
+    value = state.get(key)
+    if key == "modal_analysis_results":
+        return bool(modal_results_readable(value))
+    return bool(value)
+
+
 def _mobilisation_notes(state: Mapping[str, Any]) -> Dict[str, str]:
     """Per-dimension mobilisation cell for the appendix table (#1624).
 
@@ -132,7 +149,7 @@ def _mobilisation_notes(state: Mapping[str, Any]) -> Dict[str, str]:
     """
     notes: Dict[str, str] = {}
     for dimension, (keys, kind, site) in _MOBILISATION.items():
-        present = any(state.get(key) for key in keys)
+        present = any(_dimension_held(state, key) for key in keys)
         if not present:
             notes[dimension] = "—"
             continue
@@ -280,8 +297,12 @@ def _fol_axis_status(fol: Any) -> Any:
 
 def _modal_verdict_of(result: Any) -> Optional[bool]:
     """Strict modal verdict, or ``None`` when unverified (#1019) — the strict
-    form of the shape :func:`_modal_axis_status` reads (``valid``)."""
-    if not isinstance(result, dict):
+    form of the shape :func:`_modal_axis_status` reads (``valid``).
+
+    #4301: an entry whose base holds no modal operator carries no verdict at
+    all, whatever ``valid`` says — the lens was never asked a modal question.
+    """
+    if not isinstance(result, dict) or not modal_axis_asked(result):
         return None
     valid = result.get("valid")
     return valid if isinstance(valid, bool) else None
@@ -303,11 +324,14 @@ def _modal_axis_status(modal: Any) -> Any:
     the external modal-solver writer now appends the same canonical list entries
     every other reader consumes.
     """
+    # #4301 — the population is the one a reader may speak of: a verdict over
+    # a base with no modal operator leaves the axis as empty as if nothing had
+    # been filed, so no consistency is told from it. An honest unavailability
+    # (the lens ran and could not answer, #1279) is still read as degraded.
+    modal = modal_results_readable(modal)
     if isinstance(modal, list) and modal:
-        decided = [
-            r for r in modal if isinstance(r, dict) and r.get("valid") in (True, False)
-        ]
-        degraded = [r for r in modal if isinstance(r, dict) and r.get("valid") is None]
+        decided = [r for r in modal if r.get("valid") in (True, False)]
+        degraded = [r for r in modal if r.get("valid") is None]
         if decided:
             status: Dict[str, Any] = {
                 "verdict": "décidé",
@@ -760,7 +784,9 @@ def _formal_derivation_section(
         scan_tested_content,
     )
 
-    present = [(family, key) for family, key in _FORMAL_AXES if state.get(key)]
+    present = [
+        (family, key) for family, key in _FORMAL_AXES if _dimension_held(state, key)
+    ]
     if not present:
         return []
 

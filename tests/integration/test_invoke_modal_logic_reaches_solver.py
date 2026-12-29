@@ -72,8 +72,10 @@ def tweety_solver():
 
 
 # Parseable modal KBs (FP-11 grammar: type(prop) declarations, MlParser).
+# Every base of this file carries a modal operator: since #4301 a base with
+# none is recorded "not asked" and drives no solver.
 CONSISTENT_KB = ["type(rain)", "type(wet)", "[](rain => wet)", "rain"]
-INCONSISTENT_KB = ["type(rain)", "rain", "!rain"]
+INCONSISTENT_KB = ["type(rain)", "[](rain)", "<>(!rain)"]
 
 
 class TestInvokeModalLogicReachesSolver:
@@ -189,15 +191,15 @@ class TestInvokeModalLogicReachesSolver:
 # fed MlParser the raw corpus and got valid=None (degraded) on every corpus.
 NL_CONSISTENT_OUT = {
     "translations": [
-        {"formula": "rain => wet", "is_valid": True, "logic_type": "propositional"},
+        {"formula": "[](rain => wet)", "is_valid": True, "logic_type": "modal"},
         {"formula": "rain", "is_valid": True, "logic_type": "propositional"},
     ],
     "valid_count": 2,
 }
 NL_INCONSISTENT_OUT = {
     "translations": [
-        {"formula": "rain", "is_valid": True, "logic_type": "propositional"},
-        {"formula": "!rain", "is_valid": True, "logic_type": "propositional"},
+        {"formula": "[](rain)", "is_valid": True, "logic_type": "modal"},
+        {"formula": "<>(!rain)", "is_valid": True, "logic_type": "modal"},
     ],
     "valid_count": 2,
 }
@@ -210,9 +212,9 @@ NL_INCONSISTENT_OUT = {
 NL_COMPOUND_CONSISTENT_OUT = {
     "translations": [
         {
-            "formula": "heavy_rain => wet_ground",
+            "formula": "[](heavy_rain => wet_ground)",
             "is_valid": True,
-            "logic_type": "propositional",
+            "logic_type": "modal",
         },
         {"formula": "heavy_rain", "is_valid": True, "logic_type": "propositional"},
     ],
@@ -220,8 +222,8 @@ NL_COMPOUND_CONSISTENT_OUT = {
 }
 NL_COMPOUND_INCONSISTENT_OUT = {
     "translations": [
-        {"formula": "heavy_rain", "is_valid": True, "logic_type": "propositional"},
-        {"formula": "!heavy_rain", "is_valid": True, "logic_type": "propositional"},
+        {"formula": "[](heavy_rain)", "is_valid": True, "logic_type": "modal"},
+        {"formula": "<>(!heavy_rain)", "is_valid": True, "logic_type": "modal"},
     ],
     "valid_count": 2,
 }

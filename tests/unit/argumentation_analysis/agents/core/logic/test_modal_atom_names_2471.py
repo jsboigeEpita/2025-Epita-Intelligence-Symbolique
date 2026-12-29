@@ -89,15 +89,17 @@ def test_the_query_keeps_its_legal_atom():
 @pytest.mark.parametrize(
     "formulas, expected",
     [
-        (["heavy_rain", "!heavy__rain"], 2),
-        (["heavy_rain", "!HeavyRain"], 2),
-        (["heavy_rain", "!heavy_rain"], 1),
+        (["[](heavy_rain)", "<>(!heavy__rain)"], 2),
+        (["[](heavy_rain)", "<>(!HeavyRain)"], 2),
+        (["[](heavy_rain)", "<>(!heavy_rain)"], 1),
     ],
     ids=["two-renamed", "renamed-and-legal", "control-one-atom"],
 )
 async def test_the_nl_path_declares_distinct_atoms(formulas, expected):
     """The pipeline's modal phase builds the KB from ``nl_to_logic``
-    translations. The handler double records the belief set it receives."""
+    translations. The handler double records the belief set it receives.
+    The bases carry a modal operator: without one the phase asks no solver
+    (#4301)."""
     from argumentation_analysis.orchestration.invoke_callables import (
         _invoke_modal_logic,
     )

@@ -385,6 +385,20 @@ REGISTRY = {
         "100",
         2,
     ): ("display", "first 100 chars of an already-produced string", "display only"),
+    # #4290 — a skipped formula is named in full in the sanitization report
+    # (``skipped_formulas``); the cap is the log line's.
+    (
+        "argumentation_analysis/agents/core/logic/fol_formula_sanitizer.py",
+        "text",
+        "80",
+        1,
+    ): ("display", "first 80 chars of an already-produced string", "display only"),
+    (
+        "argumentation_analysis/agents/core/logic/fol_formula_sanitizer.py",
+        "text",
+        "80",
+        2,
+    ): ("display", "first 80 chars of an already-produced string", "display only"),
     (
         "argumentation_analysis/agents/core/logic/tweety_bridge_sk.py",
         "text",

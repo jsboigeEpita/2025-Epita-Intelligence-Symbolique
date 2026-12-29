@@ -2,6 +2,7 @@
 
 import ast
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -223,19 +224,17 @@ def test_declared_package_switches_are_recorded():
     declared = set()
     for name in files:
         tree = ast.parse((root / name).read_bytes(), filename=name)
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant):
-                value = node.value.value
-                if (
-                    isinstance(value, str)
-                    and value.startswith("ARGUMENTATION_")
-                    and any(
-                        isinstance(t, ast.Name) and t.id.endswith("_ENV_VAR")
-                        for t in node.targets
-                    )
-                ):
-                    declared.add(value)
-    assert declared
+        # The value decides, not the constant's own name: a setting declared as
+        # ``*_ENV`` was missed when only ``*_ENV_VAR`` targets were read, and a
+        # cycle that switched it on would have been refused at setup.
+        declared |= {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and re.fullmatch(r"ARGUMENTATION_[A-Z0-9_]+", node.value)
+        }
+    assert "ARGUMENTATION_ACT1_VOTE_APPENDIX" in declared
     assert declared <= run_cycle._PIPELINE_ARM_SWITCHES
 
 

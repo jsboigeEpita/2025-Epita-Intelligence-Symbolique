@@ -28,11 +28,15 @@ class ASPICPlugin:
 
         data = json.loads(framework_json)
         handler = ASPICHandler()
+        options = {}
+        if "query" in data:
+            options["query"] = data["query"]
         result = handler.analyze_aspic_framework(
             strict_rules=data.get("strict_rules", []),
             defeasible_rules=data.get("defeasible_rules", []),
             axioms=data.get("axioms"),
             reasoner_type=data.get("reasoner_type", "simple"),
+            **options,
         )
         return json.dumps(result, ensure_ascii=False)
 

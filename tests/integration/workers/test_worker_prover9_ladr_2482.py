@@ -377,7 +377,9 @@ def test_the_fol_phase_under_prover9(fol, monkeypatch, refused):
 # each formula over the set's constants, so the rule survives.
 _SURVIVORS = ["forall X: (Man(X) => Mortal(X))", "Man(socrates)", "Mortal(plato)"]
 # Tweety refuses this one, so the combined check degrades and isolation runs.
-_UNPARSABLE = "Man(socrates"
+# Balanced: since #4290 the sanitizer keeps it, so the combined set still does
+# not parse and isolation still runs — the #2489 path under test.
+_UNPARSABLE = "Man(socrates) =>"
 
 
 def _run_fol_phase(fol, formulas):

@@ -11,7 +11,8 @@ Uses Tweety's CL module: org.tweetyproject.logics.cl
 
 import jpype
 import logging
-from typing import Dict, List, Optional, Tuple
+import re
+from typing import Any, Dict, List, Optional, Tuple
 
 from .tweety_initializer import TweetyInitializer
 
@@ -35,7 +36,7 @@ class CLHandler:
         self._z_reasoner = None  # Lazy-loaded
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load all required CL Java classes."""
         try:
             cl_pkg = "org.tweetyproject.logics.cl.syntax"
@@ -43,6 +44,7 @@ class CLHandler:
             self._ClBeliefSet = jpype.JClass(f"{cl_pkg}.ClBeliefSet")
 
             self._ClParser = jpype.JClass("org.tweetyproject.logics.cl.parser.ClParser")
+            self._PlParser = jpype.JClass("org.tweetyproject.logics.pl.parser.PlParser")
             self._SimpleCReasoner = jpype.JClass(
                 "org.tweetyproject.logics.cl.reasoner.SimpleCReasoner"
             )
@@ -65,14 +67,12 @@ class CLHandler:
             logger.error(f"Failed to load CL classes: {e}")
             raise RuntimeError(f"CL classes not available in Tweety: {e}") from e
 
-    def _get_reasoner(self):
-        """Lazy-load the SimpleCReasoner."""
-        if self._reasoner is None:
-            self._reasoner = self._SimpleCReasoner()
-            logger.info("SimpleCReasoner initialized.")
+    def _get_reasoner(self) -> Any:
+        """Create a fresh reasoner: Tweety retains kappa across belief bases."""
+        self._reasoner = self._SimpleCReasoner()
         return self._reasoner
 
-    def _try_load_z_reasoner(self):
+    def _try_load_z_reasoner(self) -> Any:
         """Try to load ZReasoner (System Z) if available."""
         if self._z_reasoner is None:
             try:
@@ -88,15 +88,15 @@ class CLHandler:
 
     # ── Formula builders ─────────────────────────────────────────────
 
-    def proposition(self, name: str):
+    def proposition(self, name: str) -> Any:
         """Create a propositional atom."""
         return self._Proposition(name)
 
-    def negation(self, formula):
+    def negation(self, formula: Any) -> Any:
         """Negate a formula."""
         return self._Negation(formula)
 
-    def conjunction(self, *formulas):
+    def conjunction(self, *formulas: Any) -> Any:
         """Conjunction of formulas."""
         result = formulas[0]
         for f in formulas[1:]:
@@ -107,7 +107,7 @@ class CLHandler:
             )
         return result
 
-    def disjunction(self, *formulas):
+    def disjunction(self, *formulas: Any) -> Any:
         """Disjunction of formulas."""
         result = formulas[0]
         for f in formulas[1:]:
@@ -118,14 +118,14 @@ class CLHandler:
             )
         return result
 
-    def conditional(self, conclusion, premise=None):
+    def conditional(self, conclusion: Any, premise: Any = None) -> Any:
         """Create a conditional (conclusion | premise).
 
         If premise is None, creates a fact (unconditional).
         """
         if premise is None:
             return self._Conditional(conclusion)
-        return self._Conditional(conclusion, premise)
+        return self._Conditional(premise, conclusion)
 
     # ── KB construction ──────────────────────────────────────────────
 
@@ -150,33 +150,61 @@ class CLHandler:
                 conclusion = self._parse_simple_formula(conclusion_str)
                 if premise_str:
                     premise = self._parse_simple_formula(premise_str)
-                    cond = self._Conditional(conclusion, premise)
+                    cond = self._Conditional(premise, conclusion)
                 else:
                     cond = self._Conditional(conclusion)
                 kb.add(cond)
 
         return kb
 
-    def _parse_simple_formula(self, formula_str: str):
-        """Parse a simple PL formula string (supports !, &, |)."""
-        formula_str = formula_str.strip()
-        if formula_str.startswith("!"):
-            inner = self._parse_simple_formula(formula_str[1:])
-            return self._Negation(inner)
-        if "&" in formula_str:
-            parts = formula_str.split("&")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            return self.conjunction(*formulas)
-        if "|" in formula_str:
-            parts = formula_str.split("|")
-            formulas = [self._parse_simple_formula(p) for p in parts]
-            return self.disjunction(*formulas)
-        return self._Proposition(formula_str.strip())
+    def _parse_simple_formula(self, formula_str: str) -> Any:
+        """Parse PL syntax with Tweety, accepting single or doubled connectives."""
+        normalized = re.sub(r"(?<!&)&(?!&)", "&&", formula_str.strip())
+        normalized = re.sub(r"(?<!\|)\|(?!\|)", "||", normalized)
+        return self._PlParser().parseFormula(
+            jpype.JClass("java.io.StringReader")(normalized)
+        )
 
     # ── Reasoning ────────────────────────────────────────────────────
 
+    def _select_reasoner(self, name: str) -> Any:
+        if name == "simple":
+            return self._get_reasoner()
+        if name == "z_reasoner":
+            return self._try_load_z_reasoner()
+        raise ValueError(f"Unsupported CL reasoner: {name}")
+
+    def _model_for_query(self, reasoner: Any, kb: Any, formula: Any) -> Any:
+        """Lift the ranking to query atoms without changing the belief base."""
+        # Tweety's SimpleCReasoner may rewrite its input during filtering.
+        model = reasoner.getModel(kb.clone())
+        original = model.getSignature()
+        missing = [atom for atom in formula.getAtoms() if not original.contains(atom)]
+        if not missing:
+            return model
+        if len(missing) > 10:
+            raise ValueError("CL query introduces more than 10 new atoms")
+        signature = jpype.JClass("org.tweetyproject.logics.pl.syntax.PlSignature")(
+            original
+        )
+        for atom in missing:
+            signature.add(atom)
+        ranking = jpype.JClass("org.tweetyproject.logics.cl.semantics.RankingFunction")(
+            signature
+        )
+        world_type = jpype.JClass("org.tweetyproject.logics.pl.semantics.PossibleWorld")
+        for world in ranking.getPossibleWorlds():
+            projection = world_type(world)
+            projection.retainAll(original.toCollection())
+            ranking.setRank(world, model.rank(projection))
+        return ranking
+
     def query(
-        self, kb, conclusion_str: str, premise_str: Optional[str] = None
+        self,
+        kb: Any,
+        conclusion_str: str,
+        premise_str: Optional[str] = None,
+        reasoner: str = "simple",
     ) -> Tuple[bool, str]:
         """Query a conditional from the knowledge base.
 
@@ -184,19 +212,22 @@ class CLHandler:
             kb: ClBeliefSet
             conclusion_str: The conclusion to check
             premise_str: The premise (None for unconditional)
+            reasoner: Either "simple" or "z_reasoner".
 
         Returns:
             (entailed, message)
         """
-        reasoner = self._get_reasoner()
+        selected = self._select_reasoner(reasoner)
         try:
             conclusion = self._parse_simple_formula(conclusion_str)
-            # #1178: SimpleCReasoner.query(ClBeliefSet, PlFormula) answers
-            # whether the CONCLUSION is accepted given the KB. It takes the
-            # conclusion as a plain PlFormula — passing a Conditional raised a
-            # ClassCastException (Conditional is not a PlFormula). The premise
-            # is part of the KB's conditionals, not of the query.
-            result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
+            if premise_str:
+                premise = self._parse_simple_formula(premise_str)
+                conditional = self._Conditional(premise, conclusion)
+                model = self._model_for_query(selected, kb, conditional)
+                result = model.satisfies(conditional)
+            else:
+                model = self._model_for_query(selected, kb, conclusion)
+                result = model.satisfies(self._Conditional(conclusion))
             entailed = bool(result)
             query_repr = (
                 f"({conclusion_str} | {premise_str})" if premise_str else conclusion_str
@@ -211,15 +242,17 @@ class CLHandler:
             logger.error(f"Unexpected CL error: {e}")
             return False, f"FUNC_ERROR: {e}"
 
-    def parse_and_query(self, kb_string: str, query_string: str) -> Tuple[bool, str]:
+    def parse_and_query(
+        self, kb_string: str, query_string: str, reasoner: str = "simple"
+    ) -> Tuple[bool, str]:
         """Parse a CL knowledge base and query from strings.
 
         The Tweety ClParser requires every formula to be a conditional
         ``(conclusion | premise)``. A bare fact like ``flies`` is wrapped as
-        ``(flies | TRUE)``. SimpleCReasoner.query answers on the conclusion
-        (a PlFormula), so the conditional's conclusion is extracted before
-        querying (#1178).
+        ``(flies | TRUE)``. Evaluate the full parsed conditional against the
+        reasoner's ranking model, including its premise.
         """
+        selected = self._select_reasoner(reasoner)
         try:
             parser = self._ClParser()
             StringReader = jpype.JClass("java.io.StringReader")
@@ -232,10 +265,8 @@ class CLHandler:
                 else f"({query_string.strip()} | TRUE)"
             )
             parsed = parser.parseFormula(jpype.JString(normalized_query))
-            # query() answers on the conclusion (PlFormula), not the Conditional.
-            conclusion = parsed.getConclusion() if hasattr(parsed, "getConclusion") else parsed
-            reasoner = self._get_reasoner()
-            result = reasoner.query(kb, jpype.JObject(conclusion, self._PlFormula))
+            model = self._model_for_query(selected, kb, parsed)
+            result = model.satisfies(parsed)
 
             if bool(result):
                 return True, f"CL query '{query_string}' is ACCEPTED."

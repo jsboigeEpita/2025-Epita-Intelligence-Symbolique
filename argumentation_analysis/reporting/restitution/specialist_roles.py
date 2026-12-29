@@ -46,6 +46,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from .fr_accord import accord
 from argumentation_analysis.core.fallacy_attribution import is_speaker_move  # #3180
+from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
 
 ROLE_DECISIF = "decisif"
 ROLE_CORROBORANT = "corroborant"
@@ -183,7 +184,9 @@ def classify_specialist_roles(state: Any) -> List[RoleAssignment]:
     def _modal_verdict(r: Dict[str, Any]) -> Optional[bool]:
         return r.get("valid") if isinstance(r.get("valid"), bool) else None
 
-    modal_records = getattr(state, "modal_analysis_results", None)
+    modal_records = modal_results_readable(
+        getattr(state, "modal_analysis_results", None)
+    )  # #4301: only what the lens was asked about, or could not answer
     modal_counts = _settled_counts(modal_records, _modal_verdict)
 
     # --- decisif: the Dung graph excludes an argument ------------------------

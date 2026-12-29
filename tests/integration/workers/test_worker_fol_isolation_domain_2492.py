@@ -28,7 +28,12 @@ pytestmark = [
 
 RULE = "forall X: (Man(X) => Mortal(X))"
 # Tweety refuses this one, so the combined check degrades and isolation runs.
-UNPARSABLE = "Man(socrates"
+# Its parentheses are balanced: since #4290 the sanitizer keeps it, and the
+# net is what rejects it. An unbalanced formula never reaches the net (see
+# ``test_an_unreadable_formula_never_reaches_the_net``).
+UNPARSABLE = "Man(socrates) =>"
+# Not a formula: its parentheses do not close.
+UNREADABLE = "Man(socrates"
 
 
 @pytest.fixture(params=["tweety", "eprover", "prover9"])
@@ -91,8 +96,32 @@ def test_a_rule_without_constants_survives_isolation(solver, poisoned):
     metrics = result["fol_metrics"]
     if poisoned:
         assert metrics["rejected_formulas"] == [UNPARSABLE]
+        assert metrics["isolation_rejected_count"] == 1
     else:
-        assert "rejected_formulas" not in metrics
+        # #4290: the net never ran, and the list says so — empty, not absent.
+        assert metrics["rejected_formulas"] == []
+        assert metrics["isolation_rejected_count"] == 0
+
+
+def test_an_unreadable_formula_never_reaches_the_net(solver):
+    """#4290. ``Man(socrates`` is not a formula: the sanitizer leaves it out
+    of the belief set before the prover is asked, and names it in the
+    sanitization report. The readable set decides on its own — the net does
+    not run — and nothing is ``rejected``: a formula left out and a formula
+    the net rejected are two different facts, in two different fields."""
+    formulas = [RULE, "Man(socrates)", "!Mortal(socrates)", UNREADABLE]
+
+    result = _run_fol_phase(formulas)
+
+    assert result["consistent"] is False, result.get("message")
+    assert result["fol_status"] == "decided"
+    assert not result.get("isolation_retry"), "the net ran on a readable set"
+    assert UNREADABLE not in result["formulas"]
+    metrics = result["fol_metrics"]
+    assert metrics["rejected_formulas"] == []
+    assert metrics["isolation_rejected_count"] == 0
+    skipped = result["fol_metadata"]["sanitization"]["skipped_formulas"]
+    assert [text for text, _reason in skipped] == [UNREADABLE]
 
 
 def test_quantified_formulas_without_constants_survive_isolation(solver):

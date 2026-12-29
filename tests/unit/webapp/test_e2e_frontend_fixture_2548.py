@@ -12,6 +12,8 @@ import os
 import re
 import sys
 from pathlib import Path
+from types import ModuleType
+from typing import Dict
 
 import pytest
 
@@ -122,16 +124,7 @@ def test_a_frontend_that_never_answers_times_out_with_its_log(tmp_path):
     assert "listening nowhere" in str(raised.value)
 
 
-def _ui_fallacy_timeout_ms():
-    api_js = (
-        _REPO / root_conftest._E2E_FRONTEND_DIR / "src" / "services" / "api.js"
-    ).read_text(encoding="utf-8")
-    match = re.search(r"FALLACY_TIMEOUT_MS\s*=\s*(\d+)", api_js)
-    assert match, "FALLACY_TIMEOUT_MS is no longer declared in services/api.js"
-    return int(match.group(1))
-
-
-def _relay_module():
+def _relay_module() -> ModuleType:
     """``interface_web.app``, which mounts the React build when imported.
 
     Without ``build/`` the import raises. The gate builds the app (ci.yml,
@@ -155,18 +148,106 @@ def _relay_module():
     return relay
 
 
-def test_the_relay_outwaits_the_app_it_serves():
+_TIMEOUT_CONSTANT = re.compile(r"\b([A-Z][A-Z0-9_]*_TIMEOUT_MS)\s*=\s*(\d+)")
+_PAGE_SOURCE_SUFFIXES = (".js", ".jsx", ".mjs", ".ts", ".tsx")
+_SERVICES_DIR = _REPO / root_conftest._E2E_FRONTEND_DIR / "src" / "services"
+
+
+def _page_waits(services_dir: Path = _SERVICES_DIR) -> Dict[str, int]:
+    """Every ``*_TIMEOUT_MS`` constant under ``src/services/``: where it is
+    declared, and the milliseconds the page waits before it gives up on its own.
+
+    Read from the source, never from a name kept here. The guard used to read
+    one constant, ``FALLACY_TIMEOUT_MS``: it stayed green when a second one,
+    twenty times longer, was declared beside it.
+    """
+    sources = sorted(
+        path
+        for path in services_dir.rglob("*")
+        if path.is_file() and path.suffix in _PAGE_SOURCE_SUFFIXES
+    )
+    found: Dict[str, int] = {}
+    for path in sources:
+        text = path.read_text(encoding="utf-8")
+        where = path.relative_to(services_dir).as_posix()
+        for name, value in _TIMEOUT_CONSTANT.findall(text):
+            found[f"{where}:{name}"] = int(value)
+    return found
+
+
+def _assert_relay_outwaits(relay_seconds: float, page_waits: Dict[str, int]) -> None:
+    """Red when the relay answers 504 while the page is still waiting."""
+    assert page_waits, (
+        "src/services/ declares no *_TIMEOUT_MS constant: " "this guard reads nothing"
+    )
+    cut = {
+        where: milliseconds
+        for where, milliseconds in page_waits.items()
+        if milliseconds >= relay_seconds * 1000
+    }
+    assert not cut, (
+        f"the relay gives up at {relay_seconds} s while the page still waits: "
+        + ", ".join(
+            f"{where} = {milliseconds} ms"
+            for where, milliseconds in sorted(cut.items())
+        )
+        + ". The page's limit decides; the relay waits longer than all of them."
+    )
+
+
+def test_the_relay_outwaits_every_wait_of_the_app_it_serves(
+    services_dir: Path = _SERVICES_DIR,
+) -> None:
     """The relay must not answer 504 while the React app is still waiting.
 
     Measured on #2548's branch: fallacy detection on the stress text took
-    37 s, and the relay answered 504 at 30 s.
+    37 s, and the relay answered 504 at 30 s. Measured again on #4296: the
+    report run takes minutes, and the relay cut it at 185 s.
     """
     relay = _relay_module()
 
-    assert relay.PROXY_READ_TIMEOUT_SECONDS * 1000 > _ui_fallacy_timeout_ms()
+    _assert_relay_outwaits(relay.PROXY_READ_TIMEOUT_SECONDS, _page_waits(services_dir))
 
 
-async def test_the_relay_client_uses_that_timeout():
+def test_a_wait_above_the_relay_limit_reddens_the_guard(tmp_path: Path) -> None:
+    """The witness: a constant the relay does not outwait, planted in a
+    services directory of its own, is named by the guard. The limit is strict:
+    one millisecond above it, and the limit itself, are cut; one millisecond
+    below it, the guard passes."""
+    relay = _relay_module()
+    services = tmp_path / "services"
+    services.mkdir()
+    planted = services / "planted.js"
+    relay_ms = int(relay.PROXY_READ_TIMEOUT_SECONDS * 1000)
+
+    for milliseconds in (relay_ms + 1, relay_ms):
+        planted.write_text(
+            f"const PLANTED_TIMEOUT_MS = {milliseconds};\n", encoding="utf-8"
+        )
+        with pytest.raises(AssertionError) as raised:
+            test_the_relay_outwaits_every_wait_of_the_app_it_serves(
+                services_dir=services
+            )
+
+        assert f"planted.js:PLANTED_TIMEOUT_MS = {milliseconds} ms" in str(raised.value)
+
+    planted.write_text(
+        f"const PLANTED_TIMEOUT_MS = {relay_ms - 1};\n", encoding="utf-8"
+    )
+    test_the_relay_outwaits_every_wait_of_the_app_it_serves(services_dir=services)
+
+
+def test_a_services_dir_without_a_wait_reddens_the_guard(tmp_path: Path) -> None:
+    """A census that finds nothing proves nothing: the guard says so."""
+    services = tmp_path / "services"
+    services.mkdir()
+    (services / "none.js").write_text("export const x = 1;\n", encoding="utf-8")
+
+    with pytest.raises(AssertionError, match="reads nothing"):
+        test_the_relay_outwaits_every_wait_of_the_app_it_serves(services_dir=services)
+
+
+async def test_the_relay_client_uses_that_timeout() -> None:
     relay = _relay_module()
 
     async with relay.lifespan(relay.app):

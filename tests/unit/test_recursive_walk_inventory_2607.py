@@ -84,6 +84,9 @@ ROOTS_BY_WALK = {
     ],
     "unit/scripts/test_extract_promising_versions_3827.py": ["out (tmp_path output)"],
     "unit/test_probe_walk_race_2607.py": ["tmp_path (stable synthetic tree)"],
+    "unit/webapp/test_e2e_frontend_fixture_2548.py": [
+        "services_dir (the page's src/services, or tmp_path)"
+    ],
 }
 
 
