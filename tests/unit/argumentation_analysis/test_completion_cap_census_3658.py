@@ -69,7 +69,6 @@ CAP_PHASES: Dict[str, Tuple[str, ...]] = {
         "aba",  # formal_extended; spectacular has no ABA phase (#4183)
         "aspic_analysis",
         "setaf_reasoning",
-        "weighted_reasoning",
         "delp_reasoning",
         "probabilistic",
         "social_reasoning",

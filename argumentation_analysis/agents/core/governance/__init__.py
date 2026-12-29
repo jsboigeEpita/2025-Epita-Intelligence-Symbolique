@@ -6,7 +6,9 @@ are *protocols*, not scrutins — see ``governance_methods.py`` for the
 distinction), plus 8 social-choice functions (``social_choice.py``: approval,
 STV, Copeland, Kemeny-Young + safe, Schulze, Condorcet winner, pairwise
 matrix). 3 agent archetypes (base, BDI, reactive — ``governance_agent``)
-with Q-learning, conflict resolution, and distributed consensus.
+with personalities, preferences and negotiation, conflict resolution, and
+distributed consensus. The prototype's Q-learning was retired in #3386 (no
+production caller; not applicable to single-document analysis).
 
 The wording "7 voting methods" was the category error #1981. Total surface:
 **5 scrutins + 2 protocoles + 8 fonctions de choix social = 15**.
