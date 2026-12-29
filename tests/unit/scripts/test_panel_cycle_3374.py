@@ -39,6 +39,7 @@ import os
 import random
 import re
 import sys
+import threading
 import time
 import urllib.error
 from pathlib import Path
@@ -57,6 +58,9 @@ from scripts.panel import openrouter_credit  # noqa: E402
 from scripts.panel import replay_selection  # noqa: E402
 from scripts.panel import run_cycle  # noqa: E402
 from scripts.panel import trace_items  # noqa: E402
+from tests.unit.argumentation_analysis.orchestration.rendezvous import (  # noqa: E402
+    ThreadRendezvous,
+)
 
 # ---------------------------------------------------------------------------
 # A synthetic recorded state
@@ -1495,9 +1499,31 @@ class TestCycle:
         assert "trace" not in world.calls
 
     def test_a_batch_family_submits_its_passes_together(self, tmp_path):
+        """The passes of a batch family are submitted in one group.
+
+        The witness is the meeting the three passes reach before they
+        answer: the runner fans a group out to a pool of threads, so a
+        runner that submitted the passes one after the other would leave the
+        first pass waiting for a pass that cannot come.
+        """
         world = World(tmp_path, judges=(BATCH,))
         world.rc["s.p1"] = 2
-        summary = world.run()
+        meeting = ThreadRendezvous(parties=3, timeout=5.0)
+        played = world.runner
+
+        def runner(step: run_cycle.Step) -> int:
+            if re.fullmatch(r"s\.p\d+", step.name):
+                try:
+                    meeting.arrive()
+                except threading.BrokenBarrierError:
+                    # The meeting did not hold: the assertion below says so.
+                    pass
+            return played(step)
+
+        summary = run_cycle.run_cycle(
+            world.cfg, runner=runner, credit=world.credit, head=world.head
+        )
+        assert meeting.held
         assert sorted(world.paid()) == ["pipeline", "s.p1", "s.p2", "s.p3"]
         assert summary["exit_code"] == run_cycle.EXIT_JUDGES
         assert not any(".cons" in name for name in world.calls)
