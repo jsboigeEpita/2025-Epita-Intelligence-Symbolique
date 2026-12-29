@@ -2,13 +2,19 @@
 Governance agents — base, BDI, and reactive agent archetypes.
 
 Agents have personalities (stubborn, flexible, strategic, random),
-preferences, trust networks, coalitions, argumentation, and Q-learning.
+preferences, trust networks, coalitions, and argumentation.
+
+The Q-learning of the 2.1.6 prototype (``q_table``, ``update_q``,
+``update_memory``, the satisfaction-driven personality flip) was retired in
+#3386: it had no production caller, and a single-document run has no episode
+stream to learn from (the audit records it as not applicable to
+single-document analysis). The student's directory is untouched.
 
 Adapted from 2.1.6_multiagent_governance_prototype/agents/.
 """
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import numpy as np
 
@@ -18,8 +24,8 @@ PERSONALITIES = ["stubborn", "flexible", "strategic", "random"]
 
 
 class Agent:
-    """Agent with personality, preferences, trust, memory, coalition logic,
-    argumentation, and Q-learning adaptation."""
+    """Agent with personality, preferences, trust, coalition logic, and
+    argumentation."""
 
     def __init__(
         self,
@@ -33,15 +39,9 @@ class Agent:
         self.personality = personality
         self.preferences = list(preferences)
         self.strategy = strategy
-        self.memory: List[Dict[str, Any]] = []
         self.trust: Dict[str, float] = {}
         self.coalition: Optional[str] = None
-        self.satisfaction_history: List[float] = []
         self.argument_history: List[Dict[str, Any]] = []
-        self.q_table: Dict[Tuple, float] = {}
-        self.epsilon = 0.1
-        self.alpha = 0.5
-        self.gamma = 0.9
         if n_agents:
             self.trust = {
                 f"Agent{i+1}": 0.5
@@ -49,45 +49,10 @@ class Agent:
                 if f"Agent{i+1}" != self.name
             }
 
-    def get_state(self, options, context):
-        coalition = self.coalition if self.coalition else "none"
-        top_pref = self.preferences[0] if self.preferences else "none"
-        return (top_pref, coalition)
-
-    def choose_action(self, options, context):
-        """Epsilon-greedy policy from Q-table."""
-        state = self.get_state(options, context)
-        if np.random.rand() < self.epsilon:
-            return np.random.choice(options)
-        q_values = [self.q_table.get((state, o), 0.0) for o in options]
-        max_q = max(q_values)
-        best_options = [o for o, q in zip(options, q_values) if q == max_q]
-        return np.random.choice(best_options)
-
-    def update_q(self, options, context, action, reward, next_options, next_context):
-        """Q-learning update rule."""
-        state = self.get_state(options, context)
-        next_state = self.get_state(next_options, next_context)
-        max_next_q = (
-            max([self.q_table.get((next_state, o), 0.0) for o in next_options])
-            if next_options
-            else 0.0
-        )
-        old_q = self.q_table.get((state, action), 0.0)
-        self.q_table[(state, action)] = old_q + self.alpha * (
-            reward + self.gamma * max_next_q - old_q
-        )
-
     def decide(self, options, context=None):
         """Main decision logic based on personality."""
         if context and self.coalition and "coalition_leader" in context:
             return context["coalition_leader"]
-        if (
-            len(self.satisfaction_history) >= 3
-            and np.mean(self.satisfaction_history[-3:]) < 0.3
-        ):
-            if self.personality == "stubborn":
-                self.personality = "flexible"
         if self.personality == "stubborn":
             return self.preferences[0]
         elif self.personality == "flexible":
@@ -106,37 +71,10 @@ class Agent:
                 if len(self.preferences) > 1
                 else self.preferences[0]
             )
-        else:
-            return self.choose_action(options, context)
-
-    def update_memory(self, decision, outcome, context=None):
-        """Store decision history, update satisfaction, apply Q-learning."""
-        self.memory.append(
-            {"decision": decision, "outcome": outcome, "context": context}
-        )
-        if outcome in self.preferences:
-            sat = 1.0 - self.preferences.index(outcome) / max(
-                1, len(self.preferences) - 1
-            )
-        else:
-            sat = 0
-        self.satisfaction_history.append(sat)
-        if len(self.memory) > 1:
-            prev = self.memory[-2]
-            prev_options = (
-                prev["context"]["options"]
-                if prev["context"] and "options" in prev["context"]
-                else []
-            )
-            prev_context = prev["context"]
-            if prev_options:
-                self.update_q(
-                    prev_options, prev_context, prev["decision"], sat, [], context
-                )
-        if context and "proposed_by" in context:
-            proposer = context["proposed_by"]
-            if proposer != self.name:
-                self.trust[proposer] = min(1.0, self.trust.get(proposer, 0.5) + 0.1)
+        # The "random" personality draws uniformly. It used to go through
+        # the Q-table's epsilon-greedy policy; with the table never written
+        # (no production caller) that policy already drew uniformly (#3386).
+        return np.random.choice(options)
 
     def negotiate(self, options, context=None):
         """Negotiate: form_coalition, propose, accept, or argue."""
