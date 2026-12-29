@@ -465,6 +465,21 @@ def test_eaf_belief_filters_per_agent(semantics):
     assert result["agent_extensions"]["bob"] == []
 
 
+def test_eaf_possibility_differs_from_necessity_on_mixed_epistemic_state():
+    handler = EAFHandler(ready_initializer())
+    framework = handler._EpistemicAF()
+    atom_in = handler._FolAtom(handler._Predicate("in", 1), handler._Constant("a"))
+    atom_out = handler._FolAtom(handler._Predicate("out", 1), handler._Constant("a"))
+    knowledge = jpype.JClass("org.tweetyproject.logics.ml.syntax.MlBeliefSet")()
+    knowledge.add(atom_in)
+    knowledge.add(atom_out)
+    framework.setConstraint(handler._Possibility(atom_in))
+    assert bool(framework.satisfiesConstraint(knowledge)) is True
+    necessity = jpype.JClass("org.tweetyproject.logics.ml.syntax.Necessity")
+    framework.setConstraint(necessity(atom_in))
+    assert bool(framework.satisfiesConstraint(knowledge)) is False
+
+
 def test_eaf_two_agents_keep_distinct_extensions():
     handler = EAFHandler(ready_initializer())
     args = ["a", "b"]

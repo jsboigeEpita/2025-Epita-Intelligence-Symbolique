@@ -122,9 +122,10 @@ class EAFHandler:
         Args:
             arguments: List of argument names.
             attacks: List of [source, target] attack pairs.
-            epistemic_beliefs: Dict mapping each agent to arguments required IN
-                by that agent's epistemic constraint. Unlisted arguments are
-                unconstrained. None means no agent-specific constraints.
+            epistemic_beliefs: Dict mapping agents to arguments whose IN status
+                is possible (not necessarily certain): the input does not
+                establish certainty, so constraints use Possibility, not Necessity.
+                Unlisted arguments are unconstrained; None adds no agent constraint.
             semantics: Semantics to compute (grounded, preferred, stable, etc.).
 
         Returns:
