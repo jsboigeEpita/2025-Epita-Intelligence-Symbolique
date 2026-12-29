@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
@@ -71,7 +71,12 @@ from argumentation_analysis.agents.core.reading import (
 
 from .act1_vote_setting import act1_vote_appendix_enabled
 from .act_refusal import is_act_refusal
-from .arena_record import ArenaRecord, build_arena_record, format_arena_line
+from .arena_record import (
+    ArenaRecord,
+    arena_naming_clause,
+    build_arena_record,
+    format_arena_line,
+)
 from .figure_scales import score_with_scale  # #3394 — scales ride the figures
 from .fr_accord import accord
 from .speaker_record import (
@@ -1279,33 +1284,11 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "players": {},
         "stakeholders": {},
     }
-    speaker_quote = ""
     if check.get("status") == "ok":
         for entry in check.get("parties", []):
             source, name = entry.get("source"), entry.get("name")
             if source in checked_parties and name and entry.get("quote"):
                 checked_parties[source][name] = entry
-        for entry in check.get("speaker", []):
-            if entry.get("name") == evidence.speaker.value and entry.get("quote"):
-                speaker_quote = entry["quote"]
-                break
-        characters = {
-            entry["name"]
-            for entry in check.get("names", [])
-            if entry.get("is") == "character" and entry.get("name")
-        }
-        if characters:
-            evidence = replace(
-                evidence,
-                speaker=replace(
-                    evidence.speaker,
-                    other_voices=tuple(
-                        voice
-                        for voice in evidence.speaker.other_voices
-                        if voice.value not in characters
-                    ),
-                ),
-            )
 
     # --- Mode vertueux (spec §5) — anticipation qui ne se concrétise pas ---
     vm = evidence.virtuous_mode
@@ -1356,7 +1339,14 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # #3082 — le locuteur, même partage : la même ligne que celle des Actes
     # II et III, rendue hors du conditionnel `has_stakes` pour les mêmes
     # raisons (un locuteur documenté n'est pas un enjeu extrait).
-    stakes_block += f"\n  {format_speaker_line(evidence.speaker, speaker_quote)}"
+    stakes_block += f"\n  {format_speaker_line(evidence.speaker)}"
+    # #3556 — the two lines above sit under a heading that calls the whole
+    # block inferred: it makes the exception the lines carry.
+    stated = (
+        " ; une ligne qui dit « par le document lui-même » est un fait du document"
+        if evidence.arena.document_quote or evidence.speaker.document_quote
+        else ""
+    )
     reactions = evidence.audience_reactions
     if isinstance(reactions, dict):
         count = reactions.get("count")
@@ -1524,7 +1514,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         f"[SITUATION HISTORIQUE — SAVOIR DU MODÈLE : lectures non vérifiées "
         f"contre le texte, à ne jamais présenter comme son contenu (#3377, "
         f"#3461)]\n{historical_block}\n\n"
-        f"[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)]\n{stakes_block}\n\n"
+        f"[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)"
+        f"{stated}]\n{stakes_block}\n\n"
         f"[SPECTRE ATTENDU — dérivation taxonomie]\n{spectrum_note}{spectrum_coda}\n"
         f"{spectrum_block}\n\n"
         f"[{strategic_heading} ; chaque "
@@ -1538,14 +1529,14 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "  pas une liste de champs.\n"
         "- OUVRE le premier battement (« Le texte ») en nommant le locuteur,\n"
         "  l'arène et l'époque réels — d'après les blocs ci-dessus, chacun avec\n"
-        "  sa provenance étiquetée : une arène INFÉRÉE du texte ne s'annonce\n"
-        "  jamais comme vérifiée. Un lecteur doit situer immédiatement QUI\n"
+        f"  sa provenance étiquetée : {arena_naming_clause(evidence.arena)}"
+        " Un lecteur doit situer immédiatement QUI\n"
         "  parle, OÙ et dans quel CONTEXTE avant toute analyse. Ne reporte pas\n"
         "  l'identification aux actes suivants.\n"
         # #3572 — the rule of the record quoted above, not the constant: a
         # documented speaker never receives the absent case's sentence, and
         # a line carrying two names gets the conflict's branch.
-        f"{speaker_naming_rule(evidence.speaker, speaker_quote)}\n"
+        f"{speaker_naming_rule(evidence.speaker)}\n"
         "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
         "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
         "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
