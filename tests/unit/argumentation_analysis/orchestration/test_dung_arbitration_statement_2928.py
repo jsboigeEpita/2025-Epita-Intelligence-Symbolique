@@ -504,7 +504,9 @@ class TestActTwoCarriesTheStatement:
         with_stage = build_act2_evidence(_act2_state({"dung_1": _DECIDED_FRAMEWORK}))
 
         for f in fields(without):
-            if f.name == "dung_arbitration":
+            # #4322: ``rival_readings`` is the same statement, in the form of a
+            # writer that receives only what says something about the document.
+            if f.name in ("dung_arbitration", "rival_readings"):
                 assert getattr(without, f.name) == ""
                 assert getattr(with_stage, f.name) != ""
                 continue

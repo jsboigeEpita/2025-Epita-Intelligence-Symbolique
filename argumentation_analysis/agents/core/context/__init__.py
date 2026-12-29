@@ -76,6 +76,16 @@ ABSENCE_SCOPE_RULE = (
     "  dans le texte.\n"
 )
 
+# #4322: the same guard for a writer that receives only what speaks of the
+# document. The rule above tells the writer to say what « the analysis » or
+# « the analysed units » did not carry, which is a sentence about our run.
+ABSENCE_IN_THE_TEXT_RULE = (
+    "- N'AFFIRME AUCUNE ABSENCE DANS LE TEXTE : tu n'en as reçu que les\n"
+    "  passages ci-dessus. D'un passage cité, tu peux dire ce qu'il ne donne\n"
+    "  pas ; du texte entier, n'écris jamais qu'il ne dit pas, ne montre pas\n"
+    "  ou ne prouve pas quelque chose.\n"
+)
+
 
 def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BASIS):
     """Stamp ``basis`` on every item produced by a persona.
@@ -100,6 +110,7 @@ def stamp_basis(items: Iterable[Dict[str, Any]], basis: str = MODEL_KNOWLEDGE_BA
 
 __all__ = [
     "ABSENCE_CLAIM_RULE",
+    "ABSENCE_IN_THE_TEXT_RULE",
     "ABSENCE_SCOPE_RULE",
     "MODEL_KNOWLEDGE_BASIS",
     "MODEL_KNOWLEDGE_LABEL_FR",
