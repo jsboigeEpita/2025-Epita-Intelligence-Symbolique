@@ -128,7 +128,7 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # gives way to the definition that held the line when the citation was written.
 # 362 once the numbers on import lines and module comments leave too.
 # 2026-12-27 (item 302): 282 after plugin README corrections.
-CENSUS_CEILING = 270
+CENSUS_CEILING = 268
 
 
 class GuardError(RuntimeError):

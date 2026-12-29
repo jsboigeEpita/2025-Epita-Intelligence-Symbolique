@@ -46,7 +46,7 @@ Aucun (ABC purs).
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentation_analysis/adapters/test_french_fallacy_adapter.py tests/unit/argumentation_analysis/adapters/test_contextual_fallacy_detector_adapter.py -v
 ```
 
-`test_contextual_fallacy_detector_adapter.py:13` importe le contrat ; le test :32 asserte l'`isinstance` directement sur `AbstractFallacyDetector`.
+Dans `test_contextual_fallacy_detector_adapter.py`, `TestContextualFallacyDetectorAdapter.test_is_abstract_fallacy_detector` asserte l'`isinstance` directement sur `AbstractFallacyDetector`.
 
 ## Frères et parent
 
@@ -55,5 +55,5 @@ Parent : [`../README.md`](../README.md) — ne mentionne pas `interfaces/`. Frè
 ## Limites connues
 
 - `AbstractFallacyDetector.detect` documenté « returns a dictionary containing the detected fallacies » sans schéma défini — chaque implémentation fixe le sien (l'adapter français documente sa conversion) ;
-- `analysis_service.py:30` méthode async dans un ABC jamais implémenté ;
+- `AbstractAnalysisService.analyze_text` dans `analysis_service.py` : méthode async dans un ABC jamais implémenté ;
 - déplacer `fallacy_detector.py` casserait 5 imports production — le contrat ne vit que par ses implémentations côté `adapters/`.
