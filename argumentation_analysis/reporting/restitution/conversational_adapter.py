@@ -239,9 +239,10 @@ def _persist_act(
     the two orchestration modes.
 
     **Twin**: ``state_writers._persist_act_degraded_reasons``. The semantics MUST
-    stay identical (same target field, same "only when non-empty" rule); the
-    agreement is pinned by ``test_both_lanes_agree_on_degraded`` rather than by
-    shared code, so it survives a refactor of either lane.
+    stay identical (same target field, same "only when non-empty" rule, and the
+    same removal of a stale entry when a woven act records no motif — #4289);
+    the agreement is pinned by ``test_both_lanes_agree_on_degraded`` rather than
+    by shared code, so it survives a refactor of either lane.
     """
     if not hasattr(state, key):
         logger.warning(
@@ -260,9 +261,24 @@ def _persist_act(
 
     # Anti-pendule: an act that recorded no motif is never marked degraded by
     # default — absence from the mapping is the honest state, not a gap to fill.
-    if not degraded:
-        return
     rstd = getattr(state, "restitution_acts_degraded", None)
+    if not degraded:
+        # #4289 — the entry of an act IS that act's motifs: an act rewritten
+        # without a motif leaves no entry behind. The motif of a failed
+        # earlier pass would otherwise say the act is degraded while its
+        # text is there (night of 28/12, engine ``conversational``: the three
+        # acts were woven again at 00:57Z, the state kept the "unavailable"
+        # motif of the first pass). Only a woven act removes the entry: an
+        # act that failed keeps what it said — the reader is told the act is
+        # degraded. Same rule as the pipeline lane
+        # (``state_writers._persist_act_degraded_reasons``).
+        if isinstance(rstd, dict) and status == "woven" and narrative:
+            if rstd.pop(key, None) is not None:
+                logger.info(
+                    "Restitution %s degradation motifs removed (the act was rewritten)",
+                    key,
+                )
+        return
     if not isinstance(rstd, dict):
         logger.warning(
             "State has no usable 'restitution_acts_degraded' mapping — %d "
