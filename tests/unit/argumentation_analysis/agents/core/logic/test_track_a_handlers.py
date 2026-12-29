@@ -607,34 +607,20 @@ class TestBeliefRevisionHandler:
         # The fabricated DalalRevision / revops package must NOT be loaded.
         assert "org.tweetyproject.beliefdynamics.revops.DalalRevision" not in registry
 
-    def test_revise_dalal(self):
+    def test_revise_refuses_the_withdrawn_distance_name(self):
         handler, _, registry = self._make_handler()
-        # Mock revision operator
-        mock_revised = MagicMock()
-        mock_revised.__iter__ = MagicMock(
-            return_value=iter(
-                [MagicMock(__str__=lambda s: "a"), MagicMock(__str__=lambda s: "b")]
+        # #4303: the distance-based revision has no operator in Tweety 1.31
+        # (the metric ships, no operator uses it), and this name used to
+        # answer here while the Levi pattern ran — the reader was told the
+        # operator it did not run. The request is refused by name, with the
+        # reason, instead of being answered under that name.
+        with pytest.raises(ValueError) as excinfo:
+            handler.revise(
+                belief_set=["a", "b"],
+                new_belief="c",
+                method="dalal",
             )
-        )
-
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
-        # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
-        # DalalRevision class is gone; we mock the Levi operator's revise().
-        levi = registry.get(
-            "org.tweetyproject.beliefdynamics.LeviMultipleBaseRevisionOperator"
-        )
-        if levi:
-            levi.return_value.revise.return_value = mock_revised
-
-        result = handler.revise(
-            belief_set=["a", "b"],
-            new_belief="c",
-            method="dalal",
-        )
-        assert result["method"] == "dalal"
-        assert result["original"] == ["a", "b"]
-        assert result["new_belief"] == "c"
+        assert "levi" in str(excinfo.value)
 
     def test_revise_levi(self):
         handler, _, _ = self._make_handler()
@@ -675,8 +661,8 @@ class TestBeliefRevisionHandler:
                 [MagicMock(__str__=lambda s: "a"), MagicMock(__str__=lambda s: "b")]
             )
         )
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
+        # Contract (corrected #1168 E1b, then #4303): the offered method runs
+        # the Levi pattern (RandomKernelContractionOperator +
         # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
         # DalalRevision class is gone; we mock the Levi operator's revise().
         levi = registry.get(
@@ -685,7 +671,7 @@ class TestBeliefRevisionHandler:
         if levi:
             levi.return_value.revise.return_value = mock_revised
 
-        result = handler.revise(["a"], "b", method="dalal")
+        result = handler.revise(["a"], "b", method="levi")
         assert "statistics" in result
         assert result["statistics"]["original_size"] == 1
         assert result["statistics"]["revised_size"] == 2
@@ -713,8 +699,8 @@ class TestBeliefRevisionHandler:
         mock_revised.__iter__ = MagicMock(
             return_value=iter([MagicMock(__str__=lambda s: "!a")])
         )
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
+        # Contract (corrected #1168 E1b, then #4303): the offered method runs
+        # the Levi pattern (RandomKernelContractionOperator +
         # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
         # DalalRevision class is gone; we mock the Levi operator's revise().
         levi = registry.get(
@@ -723,7 +709,7 @@ class TestBeliefRevisionHandler:
         if levi:
             levi.return_value.revise.return_value = mock_revised
 
-        result = handler.revise(["a"], "!a", method="dalal")
+        result = handler.revise(["a"], "!a", method="levi")
         assert result["new_belief"] == "!a"
 
     def test_revise_empty_belief_set(self):
@@ -732,8 +718,8 @@ class TestBeliefRevisionHandler:
         mock_revised.__iter__ = MagicMock(
             return_value=iter([MagicMock(__str__=lambda s: "p")])
         )
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
+        # Contract (corrected #1168 E1b, then #4303): the offered method runs
+        # the Levi pattern (RandomKernelContractionOperator +
         # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
         # DalalRevision class is gone; we mock the Levi operator's revise().
         levi = registry.get(
@@ -742,7 +728,7 @@ class TestBeliefRevisionHandler:
         if levi:
             levi.return_value.revise.return_value = mock_revised
 
-        result = handler.revise([], "p", method="dalal")
+        result = handler.revise([], "p", method="levi")
         assert result["statistics"]["original_size"] == 0
         assert result["statistics"]["revised_size"] == 1
 
@@ -763,28 +749,27 @@ class TestBeliefRevisionHandler:
         assert result["removed"] == "x"
         assert result["statistics"]["contracted_size"] == 0
 
-    def test_revise_dalal_vs_levi_different_results(self):
-        """Both methods should work on the same input without errors."""
+    def test_the_withdrawn_name_and_the_offered_one_are_not_interchangeable(self):
+        """One name, one operator: the withdrawn name is refused, not aliased."""
         handler, _, registry = self._make_handler()
-        mock_revised_dalal = MagicMock()
-        mock_revised_dalal.__iter__ = MagicMock(
+        mock_revised_levi = MagicMock()
+        mock_revised_levi.__iter__ = MagicMock(
             return_value=iter([MagicMock(__str__=lambda s: "a")])
         )
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
+        # Contract (corrected #1168 E1b, then #4303): the offered method runs
+        # the Levi pattern (RandomKernelContractionOperator +
         # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
         # DalalRevision class is gone; we mock the Levi operator's revise().
         levi = registry.get(
             "org.tweetyproject.beliefdynamics.LeviMultipleBaseRevisionOperator"
         )
         if levi:
-            levi.return_value.revise.return_value = mock_revised_dalal
+            levi.return_value.revise.return_value = mock_revised_levi
 
-        result_d = handler.revise(["a", "b"], "c", method="dalal")
         result_l = handler.revise(["a", "b"], "c", method="levi")
-        assert result_d["method"] == "dalal"
         assert result_l["method"] == "levi"
-        assert result_d["original"] == result_l["original"]
+        with pytest.raises(ValueError, match="is not offered"):
+            handler.revise(["a", "b"], "c", method="dalal")
 
     def test_revised_formulas_are_sorted(self):
         handler, _, registry = self._make_handler()
@@ -798,8 +783,8 @@ class TestBeliefRevisionHandler:
                 ]
             )
         )
-        # Contract (corrected #1168 E1b): both ``dalal`` and ``levi`` methods
-        # now use the Levi pattern (RandomKernelContractionOperator +
+        # Contract (corrected #1168 E1b, then #4303): the offered method runs
+        # the Levi pattern (RandomKernelContractionOperator +
         # DefaultExpansion + LeviMultipleBaseRevisionOperator). The fabricated
         # DalalRevision class is gone; we mock the Levi operator's revise().
         levi = registry.get(
@@ -808,7 +793,7 @@ class TestBeliefRevisionHandler:
         if levi:
             levi.return_value.revise.return_value = mock_revised
 
-        result = handler.revise(["a"], "b", method="dalal")
+        result = handler.revise(["a"], "b", method="levi")
         assert result["revised"] == sorted(result["revised"])
 
 

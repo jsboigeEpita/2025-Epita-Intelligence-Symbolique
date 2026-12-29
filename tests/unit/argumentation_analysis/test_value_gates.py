@@ -2018,7 +2018,7 @@ class TestBeliefRevisionValueGate:
         context = {
             "belief_set": ["a", "b"],
             "new_belief": "c",
-            "revision_method": "dalal",
+            "revision_method": "levi",
         }
         with patch(
             "argumentation_analysis.orchestration.invoke_callables.asyncio.to_thread",
@@ -2048,7 +2048,7 @@ class TestBeliefRevisionValueGate:
         context = {
             "belief_set": ["a", "b"],
             "new_belief": "c",
-            "revision_method": "dalal",
+            "revision_method": "levi",
         }
         with patch(
             "argumentation_analysis.orchestration.invoke_callables.asyncio.to_thread",

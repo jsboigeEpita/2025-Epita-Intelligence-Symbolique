@@ -1961,7 +1961,9 @@ def _write_belief_revision_to_state(
                 recorder("belief_revision", "unavailable", True, detail, 0)
     if not output or not isinstance(output, dict):
         return
-    method = str(output.get("method", "dalal"))
+    # #4303: the default names the operator that runs. A recorded entry keeps
+    # the label it was written with — the writer passes the method through.
+    method = str(output.get("method", "levi"))
     original = output.get("original", [])
     revised = output.get("revised", [])
     if not isinstance(original, list):
