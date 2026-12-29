@@ -13,7 +13,7 @@ N'est **pas** l'intégration JVM (`core/jvm_setup.py` — qui n'importe rien de 
 
 ## Points d'entrée valides
 
-**Aucun** — grep `tweety_clingo_utils` / `core.integration` sur tout le dépôt : 0 importeur .py (production, tests, scripts). La survie sans importeur est **documentée dans le module lui-même** (`tweety_clingo_utils.py:1-4`) : `docs/reports/EXTERNAL_SOLVER_AUDIT_FP9.md` cite ces helpers comme le bypass Python préexistant du chemin Java bogué ; la suppression n'a de sens qu'après que FP-9 a absorbé la technique (arbitrage #1960).
+**Aucun** — grep `tweety_clingo_utils` / `core.integration` sur tout le dépôt : 0 importeur .py (production, tests, scripts). La survie sans importeur est **documentée dans la docstring du module** `tweety_clingo_utils.py` : `docs/reports/EXTERNAL_SOLVER_AUDIT_FP9.md` cite ces helpers comme le bypass Python préexistant du chemin Java bogué ; la suppression n'a de sens qu'après que FP-9 a absorbé la technique (arbitrage #1960).
 
 ## Amont / aval
 

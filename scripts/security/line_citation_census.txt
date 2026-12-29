@@ -55,7 +55,6 @@ argumentation_analysis/analytics/README.md	5
 argumentation_analysis/api/README.md	5
 argumentation_analysis/cli/README.md	3
 argumentation_analysis/core/communication/tests/README.md	1
-argumentation_analysis/core/integration/README.md	1
 argumentation_analysis/core/interfaces/README.md	6
 argumentation_analysis/core/models/README.md	3
 argumentation_analysis/core/utils/README.md	33
