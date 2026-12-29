@@ -77,14 +77,20 @@ FASTAPI_HOST = os.environ.get("FASTAPI_HOST", "127.0.0.1")
 FASTAPI_PORT = int(os.environ.get("FASTAPI_PORT", "8095"))
 FASTAPI_BASE_URL = f"http://{FASTAPI_HOST}:{FASTAPI_PORT}"
 
-# Attente maximale du relais sur la reponse du backend. L'app React attend
-# jusqu'a FALLACY_TIMEOUT_MS (180 s, src/services/api.js) un appel qui detecte
-# les sophismes : le detecteur LLM depuis #2542, 53 s sur deux paragraphes
-# (#2526). A 30 s, le relais repondait 504 pendant que le backend travaillait
-# encore (#2548). Il attend desormais plus longtemps que l'app, et c'est le
-# delai de l'app qui decide.
-# Garde : tests/unit/webapp/test_e2e_frontend_fixture_2548.py
-PROXY_READ_TIMEOUT_SECONDS = 185.0
+# Attente maximale du relais sur la reponse du backend. Le relais attend plus
+# longtemps que l'app React, et c'est le delai de l'app qui decide : a 30 s, il
+# repondait 504 pendant que le backend travaillait encore (#2548).
+# La plus longue attente de l'app est aujourd'hui REPORT_TIMEOUT_MS (src/
+# services/api.js), pour le rapport lisible du workflow `spectacular` avec la
+# carte des arguments. Course enregistree (29/12, modele local, document le
+# plus court du panel) : 2 985 s pour le workflow, 3 188 s avec la lecture de
+# la carte. A 185 s, borne pensee pour la seule detection de sophismes, le
+# relais repondait 504 bien avant la fin d'un tel rapport, et l'API continuait
+# de travailler.
+# Garde : tests/unit/webapp/test_e2e_frontend_fixture_2548.py, qui lit toutes
+# les constantes *_TIMEOUT_MS de src/services/ et redevient rouge si le relais
+# ne les depasse pas toutes.
+PROXY_READ_TIMEOUT_SECONDS = 3660.0
 
 
 # ==============================================================================
