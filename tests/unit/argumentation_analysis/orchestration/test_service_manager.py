@@ -31,7 +31,6 @@ import time
 import json
 from unittest.mock import patch, MagicMock, AsyncMock, PropertyMock, create_autospec
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from semantic_kernel import Kernel
 
@@ -1215,17 +1214,23 @@ class TestSaveResults:
             saved = json.load(f)
         assert saved["analysis_id"] == "test-id-123"
 
-    async def test_save_results_error_does_not_crash(self, manager):
+    async def test_save_results_error_does_not_crash(self, manager, tmp_path):
+        # A file as parent: mkdir fails on every system. An invented absolute
+        # path is created without an error on Windows, at the drive's root.
+        blocker = tmp_path / "blocker"
+        blocker.write_text("x", encoding="utf-8")
         mock_settings = MagicMock()
-        mock_settings.service_manager.results_dir = Path(
-            "/nonexistent/path/that/wont/work"
-        )
+        mock_settings.service_manager.results_dir = blocker / "sub"
+        manager.logger = MagicMock()
 
         results = {"analysis_id": "bad-id", "data": "test"}
 
         with patch(f"{SM_MODULE}.settings", mock_settings):
             # Should not raise
             await manager._save_results(results)
+
+        manager.logger.warning.assert_called_once()
+        assert not (blocker / "sub").exists()
 
 
 # ========================================================================
