@@ -30,7 +30,7 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
     build_act3_prompt,
 )
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
-from argumentation_analysis.reporting.restitution.reference_map import join
+from argumentation_analysis.reporting.restitution.reference_map import join, render_card
 
 _FAKE_KEY = "sk-fake-witness-zero-bill-4176"
 _PASSAGE = "Unit 1 claims a 15 percent improvement."
@@ -60,9 +60,9 @@ def _ask(*payloads):
     return aim, asked
 
 
-def test_the_arm_is_off_unless_named():
-    assert oa.parse_objection_aim_value("") == "off"
-    assert oa.parse_objection_aim_value(" ON ") == "on"
+def test_the_arm_is_on_unless_off_is_named():
+    assert oa.parse_objection_aim_value("") == "on"
+    assert oa.parse_objection_aim_value(" OFF ") == "off"
     assert oa.objection_aim_state_value("off") == ""
     with pytest.raises(ValueError):
         oa.parse_objection_aim_value("yes")
@@ -70,10 +70,10 @@ def test_the_arm_is_off_unless_named():
 
 def test_the_pipeline_reads_the_context_before_the_environment(monkeypatch):
     monkeypatch.delenv(oa.OBJECTION_AIM_ENV_VAR, raising=False)
-    assert unified_pipeline._resolve_objection_aim({}) == "off"
-    monkeypatch.setenv(oa.OBJECTION_AIM_ENV_VAR, "on")
     assert unified_pipeline._resolve_objection_aim({}) == "on"
-    assert unified_pipeline._resolve_objection_aim({"objection_aim": "off"}) == "off"
+    monkeypatch.setenv(oa.OBJECTION_AIM_ENV_VAR, "off")
+    assert unified_pipeline._resolve_objection_aim({}) == "off"
+    assert unified_pipeline._resolve_objection_aim({"objection_aim": "on"}) == "on"
 
 
 @pytest.mark.parametrize(
@@ -188,6 +188,34 @@ def test_on_the_answer_reaches_the_record(monkeypatch):
     assert state.get_state_snapshot(summarize=True)["objection_aim_armed"] == "on"
 
 
+async def test_each_answer_stays_with_its_own_objection():
+    """The calls overlap; the first asked answers last."""
+    letters = {"first": "B", "second": "A", "third": "D"}
+    in_flight, most = 0, 0
+
+    async def call(prompt):
+        nonlocal in_flight, most
+        in_flight += 1
+        most = max(most, in_flight)
+        name = prompt.rsplit("OBJECTION\n", 1)[1].split()[0]
+        for _ in range({"first": 9, "second": 6, "third": 3}[name]):
+            await asyncio.sleep(0)
+        in_flight -= 1
+        return json.dumps({"verdict": letters[name], "reason": "r"})
+
+    counters = [{"counter_argument": f"{n} objection"} for n in letters]
+    counters.insert(1, {"counter_argument": ""})
+    counts = await oa.annotate_objection_aims(counters, {}, {}, _DOCUMENT, call)
+    assert [c.get("objection_aim") for c in counters] == [
+        oa.DEFENCE,
+        None,
+        oa.SPEAKER,
+        oa.OTHER,
+    ]
+    assert counts == {oa.DEFENCE: 1, oa.SPEAKER: 1, oa.OTHER: 1}
+    assert most > 1
+
+
 def test_a_set_aside_objection_is_not_asked_for_a_reply(monkeypatch):
     # One answer queued: a second call would raise on an empty queue.
     call, asked = _replying({"verdict": "C"})
@@ -268,22 +296,53 @@ def test_the_appendix_counts_what_the_acts_leave_out():
     assert _SET_ASIDE_LINE not in render_appendix({"counter_arguments": [_counter(2)]})
 
 
-def test_the_map_does_not_draw_a_set_aside_objection():
+def _map_case(counters):
     sentence = "The speaker states an invented claim about the harbour. " * 4
     state = {
         "raw_text": sentence,
         "argument_provenance": {"arg_1": {"offset": 0, "source_quote": sentence[:60]}},
-        "counter_arguments": [
+        "counter_arguments": counters,
+    }
+    reading = {"mouvements": [{"start": 0, "debut": sentence[:60], "role": "pilier"}]}
+    return state, reading
+
+
+def test_the_map_does_not_draw_a_set_aside_objection():
+    state, reading = _map_case(
+        [
             _counter(1, objection_aim=oa.DEFENCE),
             _counter(2, objection_aim=oa.SPEAKER),
             # Nothing places this one: it must not reach the unplaced line either.
             _counter(3, objection_aim=oa.REPORTED, target_arg_id="arg_9"),
-        ],
-    }
-    reading = {"mouvements": [{"start": 0, "debut": sentence[:60], "role": "pilier"}]}
+        ]
+    )
 
     movements, lost, totals, unplaced = join(state, reading)
 
     assert [c["id"] for c in movements[0]["counters"]] == ["ca_2"]
     assert totals["counter"] == 1
     assert lost["counter"] == 0 and unplaced["counter"] == []
+
+
+@pytest.mark.parametrize(
+    "aims, said",
+    [
+        ([oa.DEFENCE], "L'objection que nous avions préparée ne visait pas"),
+        ([oa.DEFENCE, oa.OTHER], "Les 2 objections que nous avions préparées"),
+        # One is left to print, none was prepared, or nobody asked: no line.
+        ([oa.DEFENCE, oa.SPEAKER], None),
+        ([], None),
+        ([None], None),
+    ],
+)
+def test_the_map_says_so_when_no_objection_is_left(aims, said):
+    counters = [
+        _counter(i, **({"objection_aim": aim} if aim else {}))
+        for i, aim in enumerate(aims, 1)
+    ]
+    card = render_card(*_map_case(counters), 9000)
+    if said is None:
+        assert "aucune n'est donc reprise" not in card
+    else:
+        assert said in card
+        assert "aucune n'est donc reprise" in card

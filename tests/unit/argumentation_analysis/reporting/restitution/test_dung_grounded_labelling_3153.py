@@ -296,10 +296,6 @@ class TestAct2SaysTheStandOff:
             "#3153: the three undecided arguments must be counted in the "
             f"reading — hiding the stand-off is the pendulum; got {verdict!r}"
         )
-        assert "sans fragiliser aucun argument" not in verdict, (
-            "#3153: 'no argument is weakened' is false when the graph leaves "
-            f"three poles in conflict; got {verdict!r}"
-        )
         assert "acceptés par crédulité" in detail, (
             "#3153: an undecided argument an accepted extension contains is "
             f"credulously accepted — the reading must say so; got {detail!r}"

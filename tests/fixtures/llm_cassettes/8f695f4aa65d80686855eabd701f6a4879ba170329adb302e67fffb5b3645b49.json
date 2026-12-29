@@ -1,0 +1,36 @@
+{
+  "key": "8f695f4aa65d80686855eabd701f6a4879ba170329adb302e67fffb5b3645b49",
+  "value": {
+    "id": "msg_011CiWJPvDXi4CvnRo5JQFR3",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"Option B is presented neutrally as one of three competing uses, without the speaker endorsing it, so the objection targets a position the speaker only reports.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560252,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 593,
+      "prompt_tokens": 610,
+      "total_tokens": 1203,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

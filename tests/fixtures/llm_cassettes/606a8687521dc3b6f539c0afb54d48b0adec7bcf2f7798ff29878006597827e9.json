@@ -1,0 +1,36 @@
+{
+  "key": "606a8687521dc3b6f539c0afb54d48b0adec7bcf2f7798ff29878006597827e9",
+  "value": {
+    "id": "msg_011CiWJPeXTWukE21zjDaFES",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The speaker only presents Option C as one of three competing options without endorsing it, so the objection targets a reported position rather than the speaker's own assertion.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560247,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 375,
+      "prompt_tokens": 566,
+      "total_tokens": 941,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -193,7 +193,9 @@ class TestDefectABracketTags:
         prompt = build_act2_prompt(build_act2_evidence(st))
         assert not _BRACKET_TAG.search(prompt)
         assert "convergence inter-axes" in prompt
-        assert "gate de synthèse" in prompt
+        # #4322 — a check of our own page is no finding of the document.
+        assert "gate de synthèse" not in prompt
+        assert "VG1" not in prompt
 
 
 # --- Défaut B : l'accord singulier/pluriel se calcule depuis le compte ----------

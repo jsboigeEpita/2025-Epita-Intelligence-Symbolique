@@ -78,9 +78,8 @@ _STATEMENT_CAP = 160
 # convergence and stays in the CONVERGENCES GLOBALES block, but it is NOT
 # zero-shot surplus: the reader-chair acceptance criterion rejects a report
 # whose claimed surplus is only counters and labels. Deep-synthesis value
-# gates are excluded for the same reason the issue condemns gate
-# self-assessment in the acts — a gate is the pipeline grading itself, not
-# evidence it beat a reading.
+# gates reach neither the ranking nor the writers (#4322) — a gate is the
+# pipeline grading itself, not evidence it beat a reading.
 _NON_LLM_SIGNALS = ("rejet dung", "jtms retracte")
 
 # Evidential weights — P1 carries the verdict, P3 accompanies it. The

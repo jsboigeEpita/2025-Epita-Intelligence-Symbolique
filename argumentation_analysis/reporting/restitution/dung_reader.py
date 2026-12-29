@@ -78,11 +78,12 @@ def reader_consequence(
     the bridge is the fix, not the convergence.
 
     #3153: ``n_undecided`` counts the arguments the graph does NOT settle.
-    They are neither accepted nor rejected, so the two pre-#3153 sentences
-    were both false whenever it was non-zero: « sans fragiliser aucun
-    argument » and « en fragilisant N » both describe a graph that decided.
-    The stand-off gets its own wording, and it never hides the conflict —
-    dropping it is the pendulum the issue forbids.
+    They are neither accepted nor rejected: the stand-off gets its own
+    wording, and it never hides the conflict — dropping it is the pendulum
+    the issue forbids.
+
+    #4322: called only when at least one argument is rejected or left open. A
+    graph where neither happens holds no attack: there is nothing to tell.
     """
     if n_identified is not None and 0 < n_arguments < n_identified:
         frame = (
@@ -99,12 +100,7 @@ def reader_consequence(
             f"{semantics_label}) réorganise le matériau"
         )
         node_syntagme = "extraits"
-    if n_rejected == 0 and n_undecided == 0:
-        consequence = (
-            f"{frame} sans fragiliser aucun argument : chaque position "
-            "conserve son assise face aux attaques reçues"
-        )
-    elif n_rejected == 0:
+    if n_rejected == 0:
         # Nothing is settled against anyone, but the graph does not settle
         # the dispute either — the stand-off is the finding.
         consequence = (

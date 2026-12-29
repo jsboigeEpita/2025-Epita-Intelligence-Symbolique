@@ -14,8 +14,9 @@ produces:
 - the Tweety-bound ``BeliefRevisionHandler`` runs the **Levi pattern**
   (contraction of ``¬new`` + expansion of ``new``), which is an *expansion* when
   the base does not contain ``¬new`` — it never computes a distance-based
-  minimal retraction (Tweety 1.28 exposes no ``DalalRevision`` operator; the
-  handler docstring says so).
+  minimal retraction (Tweety 1.31 ships no revision operator using its
+  ``DalalDistance`` metric, and the handler refuses that name by name since
+  #4303; the handler docstring says so).
 
 So the insight lives HERE, as a pure function, not in the JVM-bound handler —
 the same architectural lesson as ``bipolar_insight.py`` (#1645): a structural

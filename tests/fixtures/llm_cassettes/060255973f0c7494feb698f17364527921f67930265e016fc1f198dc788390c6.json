@@ -1,0 +1,36 @@
+{
+  "key": "060255973f0c7494feb698f17364527921f67930265e016fc1f198dc788390c6",
+  "value": {
+    "id": "msg_011CiWJMCUVdi8oKdyXupVfb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own assertion that the claim is a baseless conspiracy theory, arguing the speaker offers no evidence for that dismissal.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560214,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 366,
+      "prompt_tokens": 641,
+      "total_tokens": 1007,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

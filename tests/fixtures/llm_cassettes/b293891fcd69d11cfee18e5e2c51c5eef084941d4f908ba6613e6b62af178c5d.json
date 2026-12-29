@@ -1,0 +1,36 @@
+{
+  "key": "b293891fcd69d11cfee18e5e2c51c5eef084941d4f908ba6613e6b62af178c5d",
+  "value": {
+    "id": "msg_011CiWJNCFsgYy8XmFKFSyTy",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"B\", \"reason\": \"The objection argues that the unions' charge of a naturalistic fallacy against the government's words does not hold, since it does not show the measure is unjust.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560231,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 1081,
+      "prompt_tokens": 810,
+      "total_tokens": 1891,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

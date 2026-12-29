@@ -70,7 +70,6 @@ from argumentation_analysis.reporting.restitution.writer_record import (
     writers_document_only_enabled,
 )
 
-GATE = GlobalFinding("gate", "Contrôle témoin vg9 : {'passed': True}", ("vg9",))
 AGREEMENT = GlobalFinding(
     "convergence", "Deux méthodes affaiblissent arg_1", ("arg_1", "sophisme")
 )
@@ -113,7 +112,7 @@ def _act2() -> Act2Evidence:
         ],
         formal_findings=[CONSISTENT, REJECTED],
         lens_coverage=[CONSISTENT],
-        global_findings=[GATE, AGREEMENT],
+        global_findings=[AGREEMENT],
         role_assignments=[
             RoleAssignment(ROLE_NON_DISCRIMINANT, "rien distingué témoin", ("fol",)),
             RoleAssignment(ROLE_CORROBORANT, "appui témoin", ("arg_1",)),
@@ -142,7 +141,7 @@ def _act3() -> Act3Evidence:
         claim_excerpts_total=1,
         governance_verdict=GovernanceVerdict("copeland", "arg_2"),
         governance_winner_text="Le budget est voté.",
-        global_findings=[GATE, AGREEMENT],
+        global_findings=[AGREEMENT],
         structured_findings=[
             StructuredArgFinding("aspic", "ASPIC+", "ligne de règle 10, témoin", ""),
             StructuredArgFinding(
@@ -168,7 +167,6 @@ def _act3() -> Act3Evidence:
 
 
 OUR_INSTRUMENTS = (
-    "vg9",
     "solveur témoin",
     "rien distingué témoin",
     "COUVERTURE TÉMOIN",
@@ -192,7 +190,7 @@ def test_unset_and_off_are_the_same_prompts(monkeypatch):
         assert value in unset[0], value
     assert MOVEMENT_COUNT_RULE in unset[0]
     assert all(ABSENCE_SCOPE_RULE in prompt for prompt in unset)
-    for value in ("vg9", "ligne de règle 10", "Vote témoin.", "SURPLUS MULTI-AGENTS"):
+    for value in ("ligne de règle 10", "Vote témoin.", "SURPLUS MULTI-AGENTS"):
         assert value in unset[1], value
 
 
@@ -233,7 +231,6 @@ def test_act3_writer_receives_the_document_only(monkeypatch):
     before = copy.deepcopy(evidence)
     prompt = build_act3_prompt(evidence)
     for value in (
-        "vg9",
         "ligne de règle 10",
         "forme longue témoin",
         "Vote témoin.",
@@ -262,7 +259,7 @@ def test_a_heading_goes_with_its_last_line(monkeypatch):
     """An empty section asks for a sentence about our instruments."""
     monkeypatch.setenv(WRITERS_DOCUMENT_ONLY_ENV, "on")
     act2, act3 = _act2(), _act3()
-    act2.formal_findings, act2.global_findings = [CONSISTENT], [GATE]
+    act2.formal_findings, act2.global_findings = [CONSISTENT], []
     act2.role_assignments = act2.role_assignments[:1]
     act3.structured_findings, act3.global_findings = act3.structured_findings[:1], []
     act3.salience = ConclusionSalience(

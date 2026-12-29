@@ -493,8 +493,15 @@ class TestCluedoDatasetIntegration:
         assert dataset.get_moriarty_cards() == initial_moriarty_cards
 
     @pytest.mark.asyncio
-    async def test_concurrent_query_handling(self, full_cluedo_setup):
-        """Test la gestion de requêtes concurrentes."""
+    async def test_the_three_gathered_queries_each_return_a_result(
+        self, full_cluedo_setup
+    ):
+        """Ce que le test prouve : les trois requêtes attendues ensemble
+        renvoient chacune un QueryResult.
+
+        Ce qu'il ne prouve pas : qu'elles se sont croisées — le test lit
+        les résultats, pas le vol des requêtes.
+        """
         dataset = full_cluedo_setup
 
         # Simulation de requêtes concurrentes

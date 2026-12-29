@@ -151,17 +151,23 @@ class TestParallelPhasesExecuteConcurrently:
 
     @pytest.mark.asyncio
     async def test_parallel_mixed_success_failure(self):
-        """One phase failing at a level should not affect others at same level."""
+        """One phase failing at a level should not affect others at same level.
+
+        The three phases of the level meet before any of them ends — the
+        witness is the meeting, not a duration. A sequential executor would
+        leave the first phase waiting for a phase that cannot come.
+        """
+        meeting = Rendezvous(parties=3, timeout=5.0)
         registry = CapabilityRegistry()
         registry.register(
             name="comp_ok",
             component_type=ComponentType.AGENT,
             capabilities=["cap_ok"],
-            invoke=_make_slow_invoke(0.1, "out_ok"),
+            invoke=meeting.invoke_arrive("out_ok"),
         )
 
         async def failing_invoke(text, ctx):
-            await asyncio.sleep(0.05)
+            await meeting.arrive()
             raise RuntimeError("intentional failure")
 
         registry.register(
@@ -174,7 +180,7 @@ class TestParallelPhasesExecuteConcurrently:
             name="comp_also_ok",
             component_type=ComponentType.AGENT,
             capabilities=["cap_also_ok"],
-            invoke=_make_slow_invoke(0.1, "out_also_ok"),
+            invoke=meeting.invoke_arrive("out_also_ok"),
         )
 
         workflow = (
@@ -188,6 +194,7 @@ class TestParallelPhasesExecuteConcurrently:
         executor = WorkflowExecutor(registry)
         results = await executor.execute(workflow, "input")
 
+        assert meeting.held
         assert results["ok"].status == PhaseStatus.COMPLETED
         assert results["fail"].status == PhaseStatus.FAILED
         assert "intentional failure" in results["fail"].error
@@ -195,8 +202,14 @@ class TestParallelPhasesExecuteConcurrently:
 
     @pytest.mark.asyncio
     async def test_parallel_context_propagation(self):
-        """Results from parallel phases should all be available to downstream phases."""
+        """Results from parallel phases should all be available to downstream phases.
+
+        The two phases of the level meet before either ends — the witness is
+        the meeting. A sequential executor would leave the first phase
+        waiting for a phase that cannot come.
+        """
         downstream_ctx = {}
+        meeting = Rendezvous(parties=2, timeout=5.0)
 
         async def downstream_invoke(text, ctx):
             downstream_ctx.update(ctx)
@@ -208,7 +221,7 @@ class TestParallelPhasesExecuteConcurrently:
                 name=f"comp_{cap}",
                 component_type=ComponentType.AGENT,
                 capabilities=[cap],
-                invoke=_make_slow_invoke(0.05, f"out_{cap}"),
+                invoke=meeting.invoke_arrive(f"out_{cap}"),
             )
         registry.register(
             name="comp_downstream",
@@ -228,6 +241,7 @@ class TestParallelPhasesExecuteConcurrently:
         executor = WorkflowExecutor(registry)
         results = await executor.execute(workflow, "input")
 
+        assert meeting.held
         assert results["downstream"].status == PhaseStatus.COMPLETED
         assert "phase_a_output" in downstream_ctx
         assert "phase_b_output" in downstream_ctx
@@ -235,8 +249,14 @@ class TestParallelPhasesExecuteConcurrently:
         assert downstream_ctx["phase_b_output"] == "out_cap_b"
 
     @pytest.mark.asyncio
-    async def test_parallel_with_optional_skipped(self):
-        """Skipped optional phases in parallel don't block other phases."""
+    async def test_an_optional_phase_without_a_provider_is_skipped(self):
+        """An optional phase whose capability has no provider is skipped.
+
+        What it proves: the phase that has a provider completes, and the one
+        that has none is SKIPPED instead of failing the level. It does NOT
+        claim a simultaneity — only one phase of the level ever runs, so
+        there is nothing to meet.
+        """
         registry = CapabilityRegistry()
         registry.register(
             name="comp_present",
@@ -260,7 +280,14 @@ class TestParallelPhasesExecuteConcurrently:
 
     @pytest.mark.asyncio
     async def test_state_writers_called_for_parallel_phases(self):
-        """State writers should be called for each completed parallel phase."""
+        """State writers should be called for each completed parallel phase.
+
+        The two phases of the level meet before either ends — the witness is
+        the meeting. The writers themselves are called one after the other,
+        once the level is over: what this proves is that each phase reaches
+        its own writer.
+        """
+        meeting = Rendezvous(parties=2, timeout=5.0)
         registry = CapabilityRegistry()
         writer_calls = []
 
@@ -269,7 +296,7 @@ class TestParallelPhasesExecuteConcurrently:
                 name=f"comp_{cap}",
                 component_type=ComponentType.AGENT,
                 capabilities=[cap],
-                invoke=_make_slow_invoke(0.05, f"out_{cap}"),
+                invoke=meeting.invoke_arrive(f"out_{cap}"),
             )
 
         workflow = (
@@ -294,6 +321,7 @@ class TestParallelPhasesExecuteConcurrently:
             workflow, "input", state=state, state_writers=state_writers
         )
 
+        assert meeting.held
         assert results["a"].status == PhaseStatus.COMPLETED
         assert results["b"].status == PhaseStatus.COMPLETED
         assert len(writer_calls) == 2

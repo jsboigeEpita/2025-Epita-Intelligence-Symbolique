@@ -1,0 +1,36 @@
+{
+  "key": "7f56f7caa7ea08fff5ab69e1eee941c37f20b6a50fff84a1d7f33beb6ebf6d9a",
+  "value": {
+    "id": "msg_011CiWJMkDTUCaAZWkeUcWmG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection targets the speaker's own unsupported generalization that opponents use selective data, faulting the speaker for asserting it without evidence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560220,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 231,
+      "prompt_tokens": 614,
+      "total_tokens": 845,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

@@ -87,7 +87,7 @@ _CTX = {
     "probabilities": {"arg1": 0.7, "arg2": 0.3},
     "beliefs": ["belief1", "belief2"],
     "new_belief": "NOT(belief1)",
-    "revision_method": "dalal",
+    "revision_method": "levi",
 }
 
 

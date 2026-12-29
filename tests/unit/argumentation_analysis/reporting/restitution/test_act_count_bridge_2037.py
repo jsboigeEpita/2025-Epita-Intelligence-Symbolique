@@ -160,7 +160,7 @@ class TestReaderConsequenceBridgesTheReduction:
         text = reader_consequence(
             n_arguments=9,
             n_attacks=3,
-            n_rejected=0,
+            n_rejected=1,
             semantics_label="preferred",
             n_identified=9,
         )

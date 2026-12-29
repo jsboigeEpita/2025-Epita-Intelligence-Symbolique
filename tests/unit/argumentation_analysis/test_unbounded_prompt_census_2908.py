@@ -38,7 +38,6 @@ from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import 
 )
 from argumentation_analysis.reporting.restitution.global_projection import (
     _MAX_CONVERGENCE_FINDINGS,
-    _MAX_GATE_FINDINGS,
 )
 from tests.support.tree_walk import iter_tracked_files
 
@@ -443,8 +442,8 @@ ALLOWED = {
         "(#3156/#3193); bounded upstream, BOTH bounds enforced in code: each "
         "text is capped at CITED_UNIT_TEXT_CAP where anchor_excerpts is built, "
         "and the COUNT stops at _MAX_ANCHOR_EXCERPTS "
-        f"({_MAX_CONVERGENCE_FINDINGS + _MAX_GATE_FINDINGS} = the projection's "
-        "own _MAX_CONVERGENCE_FINDINGS + _MAX_GATE_FINDINGS), with dropped "
+        f"({_MAX_CONVERGENCE_FINDINGS} = the projection's own "
+        "_MAX_CONVERGENCE_FINDINGS), with dropped "
         "anchors stated on the rendered block (anchors_dropped), never silent"
     ),
     (

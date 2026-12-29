@@ -3,13 +3,16 @@
 The report prints counter-arguments as objections to the speaker. On c28a and
 c28b, 29 of 100 printed objections were not aimed at them: they defended the
 speaker against one of our own labels, or they answered a position the speaker
-only reports. With the setting on, each counter-argument is asked about once,
-after it is generated, and the ones not aimed at the speaker are not printed.
+only reports. Each counter-argument is asked about once, after it is generated,
+and the ones not aimed at the speaker are not printed.
 
 The question is the one measured on #4176: the objection, and the speech around
 the passage it answers. The record keeps the answer; nothing is deleted.
 
-Off by default: ``ARGUMENTATION_OBJECTION_AIM=on`` runs it.
+On by default since 2026-12-29 (item 365): on the nine recorded states of c29 it
+set 23 of 230 objections aside, and a reading blind to the answers found 3 of the
+23 set aside wrongly, for 4 allowed. ``ARGUMENTATION_OBJECTION_AIM=off`` is the
+control.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from typing import (
 
 from argumentation_analysis.agents.core.context._json_reply import request_json_reply
 from argumentation_analysis.agents.core.quality.passage import locate_quote
+from argumentation_analysis.core.reading_window import gather_k_calls
 from argumentation_analysis.services.llm_cache import LLMCacheMiss
 
 OBJECTION_AIM_ENV_VAR = "ARGUMENTATION_OBJECTION_AIM"
@@ -69,10 +73,10 @@ Answer with only a JSON object: {"verdict": "A" or "B" or "C" or "D" or "E", "re
 
 
 def parse_objection_aim_value(raw: str, *, env_var: str = OBJECTION_AIM_ENV_VAR) -> str:
-    """The arm a raw value names; empty is the control, unknown raises."""
+    """The arm a raw value names; empty is the default (on), unknown raises."""
     value = (raw or "").strip().lower()
     if not value:
-        return OBJECTION_AIM_OFF
+        return OBJECTION_AIM_ON
     if value not in OBJECTION_AIM_VALUES:
         raise ValueError(
             f"{env_var}={raw!r}: expected one of {', '.join(OBJECTION_AIM_VALUES)}"
@@ -164,10 +168,13 @@ async def annotate_objection_aims(
     """Stamp ``objection_aim`` on each counter with a text; return them counted."""
     if not document.strip():
         return {}
-    counts: Dict[str, int] = {}
-    for counter in counters:
-        if not isinstance(counter, dict) or not counter.get("counter_argument"):
-            continue
+    asked = [
+        counter
+        for counter in counters
+        if isinstance(counter, dict) and counter.get("counter_argument")
+    ]
+
+    async def _aim(counter: Dict[str, Any]) -> str:
         unit = str(counter.get("target_unit_id") or "")
         span = passage_span(
             document,
@@ -175,9 +182,13 @@ async def annotate_objection_aims(
             unit_texts.get(unit, ""),
             str(counter.get("target_text") or counter.get("target_argument") or ""),
         )
-        aim = await ask_objection_aim(
+        return await ask_objection_aim(
             document, span, str(counter["counter_argument"]), call
         )
+
+    counts: Dict[str, int] = {}
+    # A long document has up to sixty of them: a few at a time, in their order.
+    for counter, aim in zip(asked, await gather_k_calls([_aim(c) for c in asked])):
         counter["objection_aim"] = aim
         counts[aim] = counts.get(aim, 0) + 1
     return counts

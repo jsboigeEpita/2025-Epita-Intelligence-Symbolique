@@ -1,0 +1,36 @@
+{
+  "key": "76746a9795aae9a49d4e1e90a04b816b0ec4159cca71bed7192457da42120099",
+  "value": {
+    "id": "msg_011CiWJPfBu3E4QGak4BaXQb",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The objection rejects Option B, a position the speech only presents as one of three options without endorsing it, and it attributes to B a visibility goal the speech never states.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560248,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 579,
+      "prompt_tokens": 568,
+      "total_tokens": 1147,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

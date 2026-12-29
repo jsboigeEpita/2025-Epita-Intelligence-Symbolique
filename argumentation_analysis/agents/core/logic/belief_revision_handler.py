@@ -1,12 +1,23 @@
 """Handler for Belief Revision via TweetyProject.
 
 Implements AGM-style belief revision operators:
-- Dalal revision (distance-based)
 - Levi revision (contraction + expansion)
 - Kernel contraction
 - Credibility-based multi-agent revision (CrMas)
 
 All operators work on propositional logic belief sets.
+
+#4303 — the distance-based revision is NOT among them, and its name is
+withdrawn rather than advertised. Tweety 1.31 ships the metric
+(``org.tweetyproject.logics.pl.analysis.DalalDistance``) but no revision
+operator that uses it: ``DalalRevisionOperator``,
+``DalalBaseRevisionOperator`` and the old ``beliefdynamics.revops`` package
+are all absent from the jars. This handler used to answer under that name
+while running the Levi pattern, so a state carried ``method=dalal`` for what
+was a contraction — the reader was told the operator it did not run. The
+queue's rule for the row (implement it only if a question of row 352 of
+#3533 needs it; none does) is applied: the name is refused by name (see
+:meth:`revise`) and the pipeline asks for the operator that actually runs.
 """
 
 import jpype
@@ -19,7 +30,12 @@ logger = logging.getLogger(__name__)
 class BeliefRevisionHandler:
     """AGM belief revision using Tweety's beliefdynamics module."""
 
-    REVISION_METHODS = {"dalal", "levi"}
+    #: The revision operators this handler runs, by the name they answer
+    #: under — one name, one operator (#4303). The distance-based revision
+    #: is not among them: Tweety 1.31 ships the metric
+    #: (``logics.pl.analysis.DalalDistance``) but no operator that uses it,
+    #: and the name used to answer here while the Levi pattern ran.
+    REVISION_METHODS = {"levi"}
 
     def __init__(self, initializer_instance=None):
         if initializer_instance and not initializer_instance.is_jvm_ready():
@@ -48,9 +64,10 @@ class BeliefRevisionHandler:
         # The self-contained ctor is
         # ``org.tweetyproject.beliefdynamics.operators.RandomKernelContractionOperator``
         # (no-arg: wires its own incision + kernel provider), so we use that.
-        # Tweety exposes no distance-based ``DalalRevision`` operator class;
-        # the ``dalal`` method maps to the same Levi pattern as ``levi``. See
-        # ``revise()`` below.
+        # Tweety exposes no distance-based revision operator class: the metric
+        # exists (``logics.pl.analysis.DalalDistance``) but no operator uses
+        # it, so there is nothing to load under that name. The name was
+        # withdrawn rather than advertised (#4303); see ``revise()`` below.
         self.KernelContraction = jpype.JClass(
             "org.tweetyproject.beliefdynamics.operators.RandomKernelContractionOperator"
         )
@@ -74,26 +91,43 @@ class BeliefRevisionHandler:
         self,
         belief_set: List[str],
         new_belief: str,
-        method: str = "dalal",
+        method: str = "levi",
     ) -> Dict[str, Any]:
         """Revise a belief set with new information.
 
         Args:
             belief_set: List of PL formula strings (current beliefs).
             new_belief: Formula to incorporate.
-            method: Revision method ("dalal", "levi").
+            method: Revision method — one of :attr:`REVISION_METHODS`.
 
         Returns:
             Dict with revised belief set and statistics.
+
+        Raises:
+            ValueError: the method is not offered here. The refusal names
+                the reason — the distance-based revision has no operator in
+                Tweety 1.31, and the withdrawn name used to answer here
+                while the Levi pattern ran — instead of answering under a
+                name it does not implement (#4303).
         """
+        if method not in self.REVISION_METHODS:
+            raise ValueError(
+                f"revision method {method!r} is not offered: "
+                f"{', '.join(sorted(self.REVISION_METHODS))} is. "
+                "The distance-based revision has no operator in Tweety 1.31 "
+                "(DalalDistance is a metric, not an operator), and this name "
+                "used to answer here while the Levi pattern ran — it is "
+                "refused, not answered under a name it does not implement."
+            )
         try:
             bs = self._parse_belief_set(belief_set)
             parser = self.PlParser()
             new_formula = parser.parseFormula(new_belief)
 
-            # Both advertised methods currently use the Levi pattern; see the
-            # class-loading note above. Cast PL formulas to disambiguate JPype
-            # overloads for compound formulas, which also implement Collection.
+            # The one offered method runs the Levi pattern (see the
+            # class-loading note above). Cast PL formulas to disambiguate
+            # JPype overloads for compound formulas, which also implement
+            # Collection.
             contraction = self.KernelContraction()
             expansion = self.DefaultExpansion()
             operator = self.LeviRevision(contraction, expansion)

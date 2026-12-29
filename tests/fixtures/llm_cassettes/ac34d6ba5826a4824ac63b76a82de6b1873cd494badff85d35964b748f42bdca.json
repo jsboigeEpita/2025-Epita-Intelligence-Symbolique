@@ -1,0 +1,36 @@
+{
+  "key": "ac34d6ba5826a4824ac63b76a82de6b1873cd494badff85d35964b748f42bdca",
+  "value": {
+    "id": "msg_011CiWJPvKEBTXq8ruuQwiMT",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The passage presents Option C as one of three competing options without endorsing it, so the objection attacks a reported position rather than something the speaker asserts in their own name.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560252,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 651,
+      "prompt_tokens": 625,
+      "total_tokens": 1276,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

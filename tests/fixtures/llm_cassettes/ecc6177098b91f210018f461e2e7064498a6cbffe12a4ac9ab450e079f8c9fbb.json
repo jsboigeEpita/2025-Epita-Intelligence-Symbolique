@@ -1,0 +1,36 @@
+{
+  "key": "ecc6177098b91f210018f461e2e7064498a6cbffe12a4ac9ab450e079f8c9fbb",
+  "value": {
+    "id": "msg_011CiWJNWi8s4WPpX7pKGR8a",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The objection attacks the 2.3% deficit projection and its 1.8% growth assumption, which the speaker reports from the finance minister's figures and does not itself endorse.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560233,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 725,
+      "prompt_tokens": 807,
+      "total_tokens": 1532,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
