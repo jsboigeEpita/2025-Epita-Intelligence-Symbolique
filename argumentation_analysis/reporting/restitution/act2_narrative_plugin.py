@@ -2277,9 +2277,7 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         # unavailability (no-translation / no-solver OOM) instead of silence —
         # mirroring the FOL block (#1278). ``valid`` is tri-state: True/False =
         # SPASS/SimpleMlReasoner decided; None = degraded.
-        modal_decided = [
-            r for r in modal_entries if r.get("valid") in (True, False)
-        ]
+        modal_decided = [r for r in modal_entries if r.get("valid") in (True, False)]
         modal_consistent = [r for r in modal_decided if r.get("valid") is True]
         if modal_consistent:
             modal_tested = read_tested_content(
@@ -2299,9 +2297,7 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
                 )
             )
         elif not modal_decided:
-            unavailable_modal = [
-                r for r in modal_entries if modal_axis_unavailable(r)
-            ]
+            unavailable_modal = [r for r in modal_entries if modal_axis_unavailable(r)]
             if unavailable_modal:
                 findings.append(
                     FormalFinding(
