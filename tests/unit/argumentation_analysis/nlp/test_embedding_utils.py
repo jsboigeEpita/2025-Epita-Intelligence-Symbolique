@@ -9,16 +9,11 @@ import pytest
 import json
 from pathlib import Path
 
-import httpx  # Ajout de l'import
 from unittest.mock import patch, MagicMock, mock_open
 
 # Chemins pour le patching
-OPENAI_CLIENT_PATH = "argumentation_analysis.nlp.embedding_utils.OpenAI"
 SENTENCE_TRANSFORMER_PATH = (
     "argumentation_analysis.nlp.embedding_utils.SentenceTransformer"
-)
-OPENAI_API_ERROR_PATH = (
-    "argumentation_analysis.nlp.embedding_utils.APIError"  # Ajout pour APIError
 )
 MKDIR_PATH = "pathlib.Path.mkdir"  # Patching de la méthode mkdir de l'instance Path
 OPEN_BUILTIN_PATH = "builtins.open"  # Pour mocker l'ouverture de fichier
@@ -37,18 +32,6 @@ def sample_text_chunks():
 
 
 @pytest.fixture
-def mock_openai_response():
-    """Simule une réponse de l'API OpenAI embeddings."""
-    response_mock = MagicMock()
-    embedding_data1 = MagicMock()
-    embedding_data1.embedding = [0.1, 0.2, 0.3]
-    embedding_data2 = MagicMock()
-    embedding_data2.embedding = [0.4, 0.5, 0.6]
-    response_mock.data = [embedding_data1, embedding_data2]
-    return response_mock
-
-
-@pytest.fixture
 def mock_sentence_transformer_model():
     """Simule un modèle SentenceTransformer."""
     model_mock = MagicMock(spec=SENTENCE_TRANSFORMER_PATH)
@@ -60,24 +43,16 @@ def mock_sentence_transformer_model():
 # Tests pour get_embeddings_for_chunks
 
 
-def test_get_embeddings_openai_model(sample_text_chunks, mock_openai_response):
-    """Teste la génération d'embeddings avec un modèle OpenAI."""
-    model_name = "text-embedding-3-small"
+def test_openai_model_name_is_refused_with_its_replacement(sample_text_chunks):
+    """#4258 — la branche OpenAI est retirée : l'appelant est renvoyé ailleurs.
 
-    # Mock du client OpenAI et de sa méthode create
-    mock_client_instance = MagicMock()
-    mock_client_instance.embeddings.create.return_value = mock_openai_response
+    Refusé, et non servi en silence par le modèle local : une demande adressée
+    à un autre service ne doit pas recevoir la réponse de celui-ci.
+    """
+    with pytest.raises(NotImplementedError) as excinfo:
+        get_embeddings_for_chunks(sample_text_chunks, "text-embedding-3-small")
 
-    with patch(
-        OPENAI_CLIENT_PATH, return_value=mock_client_instance
-    ) as mock_openai_constructor:
-        embeddings = get_embeddings_for_chunks(sample_text_chunks, model_name)
-
-        mock_openai_constructor.assert_called_once()  # Vérifie que le client OpenAI a été initialisé
-        mock_client_instance.embeddings.create.assert_called_once_with(
-            input=sample_text_chunks, model=model_name
-        )
-        assert embeddings == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
+    assert "semantic_retrieval.embed_texts" in str(excinfo.value)
 
 
 def test_get_embeddings_sentence_transformer_model(
@@ -98,13 +73,6 @@ def test_get_embeddings_sentence_transformer_model(
         assert embeddings == [[0.7, 0.8, 0.9], [1.0, 1.1, 1.2]]
 
 
-def test_get_embeddings_openai_import_error(sample_text_chunks):
-    """Teste ImportError si OpenAI n'est pas installé et qu'un modèle OpenAI est demandé."""
-    with patch(OPENAI_CLIENT_PATH, None):  # Simule l'échec de l'import d'OpenAI
-        with pytest.raises(ImportError, match="La bibliothèque OpenAI est requise"):
-            get_embeddings_for_chunks(sample_text_chunks, "text-embedding-ada-002")
-
-
 def test_get_embeddings_sentence_transformer_import_error(sample_text_chunks):
     """Teste ImportError si SentenceTransformer n'est pas installé."""
     with patch(SENTENCE_TRANSFORMER_PATH, None):  # Simule l'échec de l'import
@@ -112,70 +80,6 @@ def test_get_embeddings_sentence_transformer_import_error(sample_text_chunks):
             ImportError, match="La bibliothèque 'sentence-transformers' est requise"
         ):
             get_embeddings_for_chunks(sample_text_chunks, "some-st-model")
-
-
-def test_get_embeddings_openai_api_error(sample_text_chunks):
-    """Teste la gestion d'une APIError d'OpenAI."""
-
-    # Définir la classe d'erreur à utiliser pour ce test.
-    # Elle doit avoir une signature __init__(self, message, request, body)
-    # pour être compatible avec la façon dont elle est instanciée pour side_effect.
-    ErrorToUseInTest = None
-    try:
-        from openai import APIError as RealOpenAIAPIError
-
-        # Vérifier si la vraie APIError peut être instanciée comme nous le souhaitons
-        # (cela suppose que httpx est disponible si openai est installé)
-        import httpx as check_httpx
-
-        dummy_request_for_check = check_httpx.Request(
-            method="POST", url="https://api.openai.com/v1/embeddings"
-        )
-        RealOpenAIAPIError("check", request=dummy_request_for_check, body=None)
-        ErrorToUseInTest = RealOpenAIAPIError
-    except (
-        ImportError
-    ):  # Si openai ou httpx ne sont pas là, ou si l'instanciation échoue
-        pass  # ErrorToUseInTest reste None
-
-    if ErrorToUseInTest is None:  # Fallback sur une classe factice
-        import httpx as fallback_httpx  # Assurer que httpx est disponible pour dummy_request
-
-        class FakeAPIError(Exception):
-            def __init__(self, message, request=None, body=None):
-                super().__init__(message)
-                self.request = request
-                self.body = body
-                self.message = message  # Pour le match de pytest.raises
-                # Attributs que openai.APIError pourrait avoir
-                self.status_code = 400
-                self.code = "test_error_code"
-
-        ErrorToUseInTest = FakeAPIError
-
-    mock_openai_constructor = MagicMock(name="MockOpenAIConstructor")
-    mock_client_instance = MagicMock(name="MockClientInstance")
-
-    # httpx est nécessaire pour créer dummy_request
-    # Si nous sommes ici, httpx a été importé soit par le try, soit par le fallback
-    # (ou il était déjà importé au niveau du module par une correction précédente)
-    # Pour être sûr, on peut l'importer ici s'il n'est pas déjà dans le scope global du test.
-    # Mais il a été ajouté à la ligne 12.
-
-    dummy_request = httpx.Request(
-        method="POST", url="https://api.openai.com/v1/embeddings"
-    )
-    error_instance_to_raise = ErrorToUseInTest(
-        "Test API Error", request=dummy_request, body=None
-    )
-    mock_client_instance.embeddings.create.side_effect = error_instance_to_raise
-    mock_openai_constructor.return_value = mock_client_instance
-
-    with patch(OPENAI_CLIENT_PATH, new=mock_openai_constructor), patch(
-        OPENAI_API_ERROR_PATH, new=ErrorToUseInTest
-    ):  # Assure que embedding_utils.APIError est notre ErrorToUseInTest
-        with pytest.raises(ErrorToUseInTest, match="Test API Error"):
-            get_embeddings_for_chunks(sample_text_chunks, "text-embedding-3-small")
 
 
 # Tests pour save_embeddings_data

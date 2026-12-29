@@ -27,15 +27,33 @@
         "summary": "Analyze Text Endpoint",
         "description": "Analyse un texte donné pour en extraire la structure argumentative.\n\nDT-1 #1499: replaces the prior silent `try/except: pass` with a\nlegible error surface. Real upstream errors are now raised as\n``UpstreamError`` (HTTP 502 with machine-parseable envelope).\n\n#2526: with ``options.detect_fallacies``, the fallacies come from the\ndetector ``POST /api/fallacies`` serves (``api/fallacy_detection``); when\nit cannot run, the request fails with its reason (503 or 502).",
         "operationId": "analyze_text_endpoint_api_analyze_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnalysisRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -89,15 +107,33 @@
         "summary": "Start Deliberation",
         "description": "Launch a deliberation workflow on a proposal (runs in background).",
         "operationId": "start_deliberation_api_deliberate_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DeliberationRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "202": {
@@ -212,15 +248,33 @@
         "summary": "Fallacies",
         "description": "The fallacies of a text, by the detector the pipeline's fallacy phase uses.\n\n503 when the tier has no detector (for ``llm``: no LLM key), 502 when it ran\nand failed; an empty list only when it ran and found nothing. The ``llm``\ntier took 18 s on one sentence and 53 s on two paragraphs (#2526).",
         "operationId": "fallacies_api_fallacies_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FallacyDetectionRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -273,15 +327,33 @@
         "summary": "Logic Belief Set",
         "description": "A text converted into a belief set of ``logic_type``, by the logic agent.\n\nA malformed request is a 422 before the service runs. A failed conversion is\na 500: the service wraps every error, its own included, in ``ValueError``\nwith the traceback, which is not the caller's input and not for the client.",
         "operationId": "logic_belief_set_api_logic_belief_set_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/LogicBeliefSetRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -315,15 +387,33 @@
         "summary": "Mobile Analyze",
         "description": "Analyze argumentative text — returns structured arguments.\n\n#2541: the arguments are the ones the ``light`` workflow writes to its\nstate (``identified_arguments``), each as the extraction describes it: the\npipeline does not split them into premises and a conclusion.\n``overall_quality`` is the mean ``quality_fraction`` of the arguments the\nquality phase measured, ``None`` when it measured none.\n\nA run that did not happen fails with its reason: 503 when the extraction\nhas no LLM client, 502 when the pipeline or the extraction failed, 422 when\nthe pipeline classified the text as non-argumentative (an extraction that\nfound no argument is one, #1909).",
         "operationId": "mobile_analyze_api_mobile_analyze_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__mobile_endpoints__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -357,15 +447,33 @@
         "summary": "Mobile Chat",
         "description": "Chat with AI assistant specialized in argument analysis.\n\n#2688: the answer is the chat model's reply, asked through the Semantic\nKernel service ``create_llm_service`` builds. 503 when no chat model can be\nconfigured (no API key), 502 when the call fails or the reply is empty.\nThere is no pipeline fallback: the analysis pipeline produces no reply to a\nmessage.",
         "operationId": "mobile_chat_api_mobile_chat_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ChatRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -399,15 +507,33 @@
         "summary": "Mobile Fallacies",
         "description": "Detect logical fallacies in text.\n\n#2541: served by ``detect_fallacies``, the detector ``POST /api/fallacies``\nserves (the pipeline's own ``_invoke_hierarchical_fallacy``, ``llm`` tier),\nwith the confidence it gives each detection. When it cannot run, the\nrequest fails with its reason (503 or 502); an empty list means it ran and\nfound nothing. ``span`` locates the detector's quote in the text, and is\n``[0, 0]`` when the quote cannot be located: the client highlights nothing.",
         "operationId": "mobile_fallacies_api_mobile_fallacies_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__mobile_endpoints__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -472,7 +598,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local-model"
       }
     },
     "/api/proposals": {
@@ -647,7 +774,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local"
       }
     },
     "/api/propose": {
@@ -689,7 +817,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local"
       }
     },
     "/api/shield/validate": {
@@ -779,15 +908,33 @@
         "summary": "Generate Counter Arguments",
         "description": "Generate counter-arguments for the text's main claims.\n\nUses 5 rhetorical strategies: reductio ad absurdum, counter-example,\ndistinction, reformulation, and concession+pivot.",
         "operationId": "generate_counter_arguments_api_v1_agents_counter_arguments_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__agent_routes__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -821,15 +968,33 @@
         "summary": "Run Debate",
         "description": "Run an adversarial debate on the text.\n\nAgent A defends the strongest arguments, Agent B attacks using\nidentified fallacies and counter-arguments. A judge evaluates exchanges.",
         "operationId": "run_debate_api_v1_agents_debate_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__agent_routes__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -863,15 +1028,33 @@
         "summary": "Run Full Analysis",
         "description": "Run the full unified pipeline on the text.\n\nExecutes all 15 capabilities (fact extraction, fallacy detection,\nquality evaluation, counter-arguments, debate, governance,\nformal logic, etc.) and returns a consolidated result.",
         "operationId": "run_full_analysis_api_v1_agents_full_analysis_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__agent_routes__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -905,15 +1088,33 @@
         "summary": "Run Governance",
         "description": "Run governance simulation on the text.\n\nApplies 5 voting rules (majority, plurality, Borda, Condorcet, quadratic)\n+ 2 distributed-consensus protocols (Byzantine, Raft — *protocols*, not\nscrutins) + 8 social-choice functions (approval, STV, Copeland,\nKemeny-Young + safe, Schulze, Condorcet winner, pairwise matrix) to\nevaluate competing arguments and reach a decision. Byzantine and Raft\nare fault-tolerance protocols, not voting rules; approval is a\nsocial-choice function, not a governance voting rule (#1981).",
         "operationId": "run_governance_api_v1_agents_governance_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__agent_routes__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -947,15 +1148,33 @@
         "summary": "Evaluate Quality",
         "description": "Evaluate argument quality using the 9-virtue evaluator.\n\nExtracts arguments from the text, then scores each on 9 dimensions:\nclarity, coherence, relevance, sufficiency, accuracy, depth,\noriginality, fairness, and persuasiveness.",
         "operationId": "evaluate_quality_api_v1_agents_quality_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/api__agent_routes__TextRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -1020,7 +1239,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local"
       }
     },
     "/api/v1/informal/analyze": {
@@ -1062,7 +1282,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local-model"
       }
     },
     "/api/v1/jtms/beliefs": {
@@ -2077,7 +2298,8 @@
               }
             }
           }
-        }
+        },
+        "x-cost-class": "local"
       }
     },
     "/api/workflow/custom": {
@@ -2086,17 +2308,35 @@
           "Proposals & Deliberation"
         ],
         "summary": "Run Custom Workflow",
-        "description": "Run a custom analysis workflow on arbitrary text.\n\nDispatches to the correct orchestrator based on orchestration_mode:\n- pipeline (default): run_unified_analysis (sequential DAG)\n- conversational: run_conversational_analysis (multi-agent dialogue)\n- hierarchical: run_hierarchical_analysis (strategic planning → Lego)\n- sherlock_modern: SherlockModernOrchestrator (investigation)\n\nSelector context forwarding per mode (#920):\n- pipeline: all selectors consumed (fallacy_tier, shield_preset,\n  vote_method, consensus_threshold)\n- hierarchical: all selectors consumed via WorkflowExecutor\n- conversational: only fallacy_tier consumed (via parent harness\n  on texts >5000 chars); shield/vote/consensus forwarded but N/A\n- sherlock_modern: all selectors N/A (investigation ≠ rhetoric)",
+        "description": "Run a custom analysis workflow on arbitrary text.\n\nDispatches to the correct orchestrator based on orchestration_mode:\n- pipeline (default): run_unified_analysis (sequential DAG)\n- conversational: run_conversational_analysis (multi-agent dialogue)\n- hierarchical: run_hierarchical_analysis (strategic planning → Lego)\n- sherlock_modern: SherlockModernOrchestrator (investigation)\n\nSelector context forwarding per mode (#920):\n- pipeline: all selectors consumed (fallacy_tier, shield_preset,\n  vote_method, consensus_threshold)\n- hierarchical: all selectors consumed via WorkflowExecutor\n- conversational: only fallacy_tier consumed (via parent harness\n  on texts >5000 chars); shield/vote/consensus forwarded but N/A\n- sherlock_modern: all selectors N/A (investigation ≠ rhetoric)\n\nThe readable report (#4265): ``render_report`` asks for the three-act\nreport, off by default because the acts and the argument map cost model\ncalls. The request model refuses the option by name on the modes whose\nengine writes no report, so nothing runs on a request that cannot be\nhonoured.",
         "operationId": "run_custom_workflow_api_workflow_custom_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CustomWorkflowRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -3001,6 +3241,12 @@
             "title": "Orchestration Mode",
             "description": "Orchestration mode: pipeline (sequential DAG, default), conversational (multi-agent dialogue), hierarchical (strategic planning), sherlock_modern (investigation multi-agent)",
             "default": "pipeline"
+          },
+          "render_report": {
+            "type": "boolean",
+            "title": "Render Report",
+            "description": "Return the readable three-act report and the argument map it carries. Off by default (the acts and the map cost model calls). Honoured by orchestration_mode 'pipeline' and 'conversational'; refused by name on the others.",
+            "default": false
           }
         },
         "type": "object",
@@ -5105,6 +5351,72 @@
         "title": "QueryBeliefsResponse",
         "description": "Réponse d'interrogation de croyances."
       },
+      "ReportPayload": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "written",
+              "not_written"
+            ],
+            "title": "Status"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "The readable three-act report (Markdown), when written"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause",
+            "description": "Why the report was not written, named"
+          },
+          "argument_map_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Argument Map Status",
+            "description": "The argument map the report carries: completed, degraded or failed. Absent when the engine read no map."
+          },
+          "argument_map_cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Argument Map Cause",
+            "description": "Why the argument map was not read, named"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "ReportPayload",
+        "description": "#4265 — the readable report a run was asked for, or why it is absent.\n\n``text`` is the report's Markdown. ``status`` says whether it was written.\n``cause`` names why it was not — a type and a status, never a passage. The\nargument map is read for the report and never costs it: a failed reading\nleaves the report and is named by ``argument_map_cause``."
+      },
       "RestoreCheckpointRequest": {
         "properties": {
           "session_id": {
@@ -5949,6 +6261,16 @@
               }
             ],
             "title": "Error"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

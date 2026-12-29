@@ -2044,6 +2044,18 @@ def delegation_panel_state(
     planned_total = planned if planned is not None else res.get("tasks_created")
     if not isinstance(planned_total, int) or isinstance(planned_total, bool):
         planned_total = len(tasks)
+    # #346 — the record keeps the whole conclusion (it rates the run: how many
+    # objectives were productive, how the overall performance came out). The
+    # reader's text carries the part a reader can use — the measured
+    # strengths/weaknesses — which the strategic tier writes next to the
+    # conclusion it keeps. ``None`` when the run never reached that tier
+    # (degraded, or cut at the wall-clock budget).
+    evaluation = res.get("evaluation")
+    reader_conclusion = (
+        evaluation.get("reader_conclusion") if isinstance(evaluation, dict) else None
+    )
+    if not isinstance(reader_conclusion, str) or not reader_conclusion.strip():
+        reader_conclusion = None
     return {
         "engine": "hierarchical_delegation",
         "objectives": objectives,
@@ -2052,6 +2064,7 @@ def delegation_panel_state(
         ],
         "tasks": tasks,
         "conclusion": res.get("conclusion"),
+        "reader_conclusion": reader_conclusion,
         "degraded": bool(res.get("degraded")),
         "degradation_reasons": list(res.get("degradation_reasons") or []),
         "task_counts": {

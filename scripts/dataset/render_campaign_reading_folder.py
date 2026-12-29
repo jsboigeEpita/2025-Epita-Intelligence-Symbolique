@@ -760,10 +760,11 @@ def argument_map_card(st: Dict[str, Any], acts_text: str) -> str:
         return ""
     try:
         from argumentation_analysis.reporting.restitution.reference_map import (
+            map_budget,
             render_card,
         )
 
-        return render_card(st, reading, _acts_length(acts_text))
+        return render_card(st, reading, map_budget(_acts_length(acts_text)))
     except Exception as exc:  # noqa: BLE001 — the card never breaks the text
         logger.warning("argument map card not rendered: %s", type(exc).__name__)
         return ""
@@ -1125,7 +1126,22 @@ def hierarchical_delegation_full_text(
                     "**Manques signalés :** "
                     + " ; ".join(reasons[:_DELEGATION_ARM_CAP])
                 )
+        elif "reader_conclusion" in st:
+            # #346 — the strategic conclusion rates the RUN (« 2/2 objectif(s)
+            # opérationnel(s) productif(s) », « performance globale élevée »):
+            # a reader of the analysis cannot use it, and a judge credited it.
+            # The adapter splits the two — ``reader_conclusion`` is the part a
+            # reader can use (the measured strengths/weaknesses), the whole
+            # conclusion stays in the run's record. A record that carries no
+            # reader conclusion has nothing to say here: nothing is invented
+            # in its place.
+            reader_conclusion = st.get("reader_conclusion")
+            if isinstance(reader_conclusion, str) and reader_conclusion.strip():
+                body.append("**Conclusion stratégique :** " + reader_conclusion.strip())
         else:
+            # A record that does not come from the #346 adapter carries no
+            # split: its conclusion is rendered as it stands (the #3472 arm's
+            # own document-level verdict).
             body.append("**Conclusion stratégique :** " + conclusion.strip())
     elif st.get("partial"):
         body.append(

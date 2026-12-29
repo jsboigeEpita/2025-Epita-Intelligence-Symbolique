@@ -527,6 +527,7 @@ class TestG6CounterArgumentValidation:
                         "counter_argument": "contredit la thèse par un exemple.",
                         "strategy_used": "counter-example",
                         "target_argument": "la thèse X",
+                        "target_passage": "la thèse X",
                         "strength": "strong",
                     }
                 ],

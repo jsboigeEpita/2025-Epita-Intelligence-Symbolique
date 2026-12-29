@@ -169,6 +169,9 @@ WRITTEN_BACK: Tuple[str, ...] = (
     "blind_spot_checks",
     # #4090 — what the check on the openings found, written by each act.
     "opening_checks",
+    # #3556 — what the document says of the speaker and the parties, written on
+    # the state by Act I's invoker when its arm runs.
+    "speaker_party_check",
 )
 
 #: #341 — the transverse synthesis, the phase the run that produced the
@@ -200,6 +203,8 @@ BOOKKEEPING: Tuple[str, ...] = (
     "blind_spot_check_armed",
     # #4090 — the check on the openings, resolved at pipeline setup too.
     "opening_check_armed",
+    # #3556 — the speaker and party check's arm, resolved at pipeline setup too.
+    "speaker_party_check_armed",
     # #4138 — the pass on what to read first, resolved at pipeline setup too.
     "read_first_armed",
     # #4176 — the reply to the best objections, resolved at pipeline setup too.
@@ -251,6 +256,9 @@ USAGE_NOTE = (
 #: The per-document wall budget, production's own default
 #: (``run_corpus_batch`` ``timeout=900``): the acts carry 180 s each and two
 #: calls at most, so this only catches a provider that ignores cancellation.
+#: Like every limit around a model call it follows ``LLM_WALL_CLOCK_SCALE``
+#: (:func:`wall_budget`): at 23 tokens a second one document's acts, checks and
+#: synthesis pass 900 s, and the replay would file the document as failed.
 WALL_BUDGET_S = 900.0
 
 #: #3658 item 46g, #4036 — each of the three acts makes at most a primary
@@ -580,12 +588,13 @@ VARIANT_PINS = frozenset(
 
 
 def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
-    """The calls the two checks may add to one document (#3748, #4090).
+    """The calls the checks may add to one document (#3748, #4090, #3556).
 
     Each arm is read where the pipeline reads it: the arm the command line
     names, else the environment, whose blank is the check.
     """
     from argumentation_analysis.agents.core.context import blind_spot_check as blind
+    from argumentation_analysis.agents.core.context import speaker_party_check as party
     from argumentation_analysis.reporting.restitution import opening_check as opening
 
     asked = arms or {}
@@ -601,8 +610,14 @@ def check_call_bound(arms: Optional[Mapping[str, str]]) -> int:
         if named is None
         else opening.parse_opening_check_value(named)
     )
-    return blind.blind_spot_check_calls(blind_arm) + (
-        opening.MAX_CALLS if opening_arm == opening.OPENING_CHECK_WITHDRAW else 0
+    named = asked.get("speaker_party_check")
+    party_arm = (
+        party.check_from_env() if named is None else party.parse_check_value(named)
+    )
+    return (
+        blind.blind_spot_check_calls(blind_arm)
+        + (opening.MAX_CALLS if opening_arm == opening.OPENING_CHECK_WITHDRAW else 0)
+        + (party.MAX_CALLS if party_arm == "on" else 0)
     )
 
 
@@ -760,6 +775,9 @@ def clear_acts(state: Any, synthesis: bool = False) -> None:
     state.blind_spot_checks = {}
     # #4090 — same reason: the sentences of a recorded act are not the live one's.
     state.opening_checks = {}
+    # #3556 — Act I's invoker asks only when the state holds no answer: a check
+    # left in place would be the recorded act's.
+    state.speaker_party_check = {}
     if isinstance(getattr(state, "restitution_acts_degraded", None), dict):
         state.restitution_acts_degraded = {}
     if synthesis:
@@ -822,6 +840,11 @@ def recorded_payload(state: Mapping[str, Any], act: str) -> Dict[str, Any]:
         payload["announced_checks"] = (
             list(announced) if isinstance(announced, list) else []
         )
+        if state.get("speaker_party_check"):
+            # #3556 — an armed record's act was framed from this. Act I's
+            # invoker writes it on the state itself, and so does the stand-in
+            # (:class:`OracleProvider`): no writer reads it from the payload.
+            payload["speaker_party_check"] = state["speaker_party_check"]
     if act == "act3_conclusion" and state.get("blind_spot_checks"):
         # #3748 — an armed record's act was printed from this: without it the
         # identity control could not give such a record back.
@@ -852,7 +875,11 @@ class OracleProvider:
 
     async def invoke(self, input_text: Any, context: Any = None) -> Any:
         self.calls += 1
-        return dict(self._payload)
+        answer = dict(self._payload)
+        check = answer.pop("speaker_party_check", None)
+        if check:
+            context["_state_object"].speaker_party_check = copy.deepcopy(check)
+        return answer
 
 
 class StandIn:
@@ -1069,6 +1096,13 @@ class Replayed:
     error: Optional[str] = None
 
 
+def wall_budget() -> float:
+    """The per-document budget under the seat's declared factor (#4211)."""
+    from argumentation_analysis.core.wall_clock import scaled
+
+    return scaled(WALL_BUDGET_S)
+
+
 async def _drive(
     runtime: Runtime,
     state: Any,
@@ -1108,7 +1142,7 @@ async def _drive(
             render_restitution=False,
             deanonymized=True,
         ),
-        timeout=WALL_BUDGET_S,
+        timeout=wall_budget(),
     )
 
 
@@ -1175,7 +1209,7 @@ async def run_acts(
             arms,
         )
     except asyncio.TimeoutError:
-        error = f"wall_budget({WALL_BUDGET_S:g}s)"
+        error = f"wall_budget({wall_budget():g}s)"
         result = None
     except Exception as exc:  # noqa: BLE001 — named, and the census still runs
         # The type and a short head of the message: an exception raised inside
@@ -2077,7 +2111,7 @@ def run(
             environment=_recorded_environment(signatures[doc]),
             params={
                 "workflow": str(signatures[doc].get("workflow") or ""),
-                "timeout_s": WALL_BUDGET_S,
+                "timeout_s": wall_budget(),
                 "acts": list(c.ACTS),
                 "phases_left_out": len(phases_left_out),
             },

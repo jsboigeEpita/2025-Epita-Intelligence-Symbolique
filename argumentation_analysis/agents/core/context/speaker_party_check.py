@@ -32,17 +32,23 @@ def check_from_env() -> str:
 
 
 CHECK_MAX_TOKENS = 12000
-CHECK_PROMPT = """You have just read a whole document. Search it again to answer three questions. Every passage you give is copied character for character from the document, in its own language, one sentence at most, at least three words unless it is a heading.
+#: The calls one document costs when the check runs: :func:`check_document` asks once.
+MAX_CALLS = 1
+CHECK_PROMPT = """You have just read a whole document. Search it again to answer four questions. Every passage you give is copied character for character from the document, in its own language, one sentence at most, at least three words unless it is a heading.
 
 1. speaker. For each PERSON listed below, does the document itself show that this person is the one who speaks? Only four things show it: a heading that gives the speech to this person, this person's name in front of the words, the speaker giving their own name, or someone introducing or addressing the speaker by name. Give the passage, or null.
 2. parties. For each PARTY listed below, does the document itself name or designate this very party, in any language or wording? Give the passage, and in 'words' the exact words of this passage that name or designate the party. A passage where the party only speaks or acts without being named does not count: choose another passage, or answer null. Do not judge the position or the interests of the party.
 3. names. For each NAME listed below: is it, in this document, 'character' (a character of a play, a film or a story, whose author is someone else), 'speaker' (the person who speaks in their own name), or 'other'? Give the passage that shows it best: the cast list, the name in front of the words, a stage direction.
+4. occasion. For each OCCASION listed below (where or in what setting the words are given), does the document itself say it, in any language or wording: a title, a stage direction, an introduction, the speaker naming the assembly, the meeting or the medium? Give the passage, or null when it can only be guessed from the content.
 
-Answer with only a JSON object: {"names": [{"n": 1, "is": "character|speaker|other", "quote": "..."}], "speaker": [{"n": 1, "quote": "..."}], "parties": [{"n": 1, "quote": "...", "words": "..."}]}"""
+Answer with only a JSON object: {"occasion": [{"n": 1, "quote": "..."}], "names": [{"n": 1, "is": "character|speaker|other", "quote": "..."}], "speaker": [{"n": 1, "quote": "..."}], "parties": [{"n": 1, "quote": "...", "words": "..."}]}"""
 
 
 def verified_entries(
-    document: str, payload: Any, key: str, count: int,
+    document: str,
+    payload: Any,
+    key: str,
+    count: int,
     locator: Optional[_Document] = None,
 ) -> List[Dict[str, Any]]:
     """Keep uniquely numbered entries with passages located in the document.
@@ -74,7 +80,7 @@ def verified_entries(
         quote = (
             offered_quote
             if isinstance(offered_quote, str) and offered_quote in document
-            else document[span[0]:span[1]]
+            else document[span[0] : span[1]]
         )
         if key == "parties":
             words = entry.get("words")
@@ -95,6 +101,7 @@ def candidates(state: Any) -> Dict[str, List[Dict[str, str]]]:
     """Gather both producer lists without merging their identities."""
     from argumentation_analysis.reporting.restitution.arena_record import (
         PROVENANCE_INFERRED,
+        build_arena_record,
     )
     from argumentation_analysis.reporting.restitution.speaker_record import (
         build_speaker_record,
@@ -107,6 +114,12 @@ def candidates(state: Any) -> Dict[str, List[Dict[str, str]]]:
         else []
     )
     names = [{"name": voice.value} for voice in speaker.other_voices]
+    arena = build_arena_record(state)
+    occasion = (
+        [{"name": arena.value}]
+        if arena.value and arena.provenance == PROVENANCE_INFERRED
+        else []
+    )
     parties: List[Dict[str, str]] = []
     for source, field in (
         ("stakeholders", "stakes_and_stakeholders"),
@@ -127,7 +140,12 @@ def candidates(state: Any) -> Dict[str, List[Dict[str, str]]]:
                     "role": str(value.get("role") or ""),
                 }
             )
-    return {"speaker": persons, "names": names, "parties": parties}
+    return {
+        "speaker": persons,
+        "names": names,
+        "parties": parties,
+        "occasion": occasion,
+    }
 
 
 async def check_document(

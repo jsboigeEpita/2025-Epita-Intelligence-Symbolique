@@ -2,10 +2,16 @@
 
 Fetches /openapi.json from the served app and compares it with the committed
 snapshot. Fails on removed paths or changed required params.
+
+The last tests of the class are exact: the committed snapshot must be the
+document the served app gives, additions included (#3533, row 364).
 """
 
+import copy
+import importlib
 import json
 import os
+from typing import Any, Dict
 
 import pytest
 from fastapi.testclient import TestClient
@@ -114,6 +120,40 @@ class TestOpenAPIContract:
                             f"Removed required body fields {missing} in {method.upper()} {path} ({content_type})"
                         )
         assert not errors, f"Breaking body changes: {errors}"
+
+    def test_snapshot_is_what_the_code_gives(
+        self, live_spec: Dict[str, Any], snapshot_spec: Dict[str, Any]
+    ) -> None:
+        """The whole file, not only what was removed (#3533, row 364).
+
+        The four tests above let a description drift: a changed type, a new
+        required field, a renamed schema all pass them. This one fails on any
+        difference between the committed snapshot and the schema the served
+        app gives, and its message names the command that writes the snapshot
+        again. An addition that is wanted comes with the snapshot rewritten.
+        """
+        writer = importlib.import_module("scripts.api.regenerate_openapi_snapshot")
+
+        writer.assert_snapshot_is_current(snapshot_spec, writer.normalise(live_spec))
+
+    def test_the_same_comparison_reddens_on_one_planted_difference(
+        self, live_spec: Dict[str, Any], snapshot_spec: Dict[str, Any]
+    ) -> None:
+        """Non-vacuity of the test above, on the real documents.
+
+        The real snapshot is green against the real schema today, and a green
+        nobody has seen red says nothing. Here the same comparison reads the
+        real snapshot with one field changed, and must name that field.
+        """
+        writer = importlib.import_module("scripts.api.regenerate_openapi_snapshot")
+        planted = copy.deepcopy(snapshot_spec)
+        planted["info"]["title"] = planted["info"]["title"] + " (planted)"
+
+        with pytest.raises(AssertionError) as caught:
+            writer.assert_snapshot_is_current(planted, writer.normalise(live_spec))
+
+        assert "/info/title:" in str(caught.value)
+        assert "(1 difference(s))" in str(caught.value)
 
     def test_additions_allowed(self, live_spec, snapshot_spec):
         """New paths, methods, and optional params are allowed (non-breaking)."""

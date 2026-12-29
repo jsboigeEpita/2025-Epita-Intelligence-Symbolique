@@ -54,12 +54,7 @@ argumentation_analysis/agents/utils/README.md	4
 argumentation_analysis/analytics/README.md	5
 argumentation_analysis/api/README.md	5
 argumentation_analysis/cli/README.md	3
-argumentation_analysis/core/communication/tests/README.md	1
-argumentation_analysis/core/integration/README.md	1
-argumentation_analysis/core/interfaces/README.md	6
-argumentation_analysis/core/models/README.md	3
-argumentation_analysis/core/setup/README.md	2
-argumentation_analysis/core/utils/README.md	41
+argumentation_analysis/core/utils/README.md	20
 argumentation_analysis/data/README.md	5
 argumentation_analysis/data/datasets/legacy_fixtures/README.md	1
 argumentation_analysis/evaluation/README.md	6
@@ -73,7 +68,7 @@ argumentation_analysis/plugin_framework/core/plugins/standard/README.md	2
 argumentation_analysis/plugin_framework/core/plugins/standard/external_verification/README.md	1
 argumentation_analysis/plugin_framework/core/plugins/standard/taxonomy_explorer/README.md	6
 argumentation_analysis/plugin_framework/core/services/README.md	4
-argumentation_analysis/reporting/README.md	40
+argumentation_analysis/reporting/README.md	27
 argumentation_analysis/reporting/restitution/README.md	4
 argumentation_analysis/service_setup/README.md	1
 argumentation_analysis/services/ai_shield/README.md	4

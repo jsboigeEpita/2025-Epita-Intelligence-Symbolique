@@ -61,7 +61,8 @@ class TestSpectacularWorkflowDAG:
         # #4040 removes neural_detect: its output reached the state but no
         # line of the three acts. 48 → 47.
         # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
-        assert len(wf.phases) == 46
+        # #4277 removes weighted_reasoning from this workflow. 46 → 45.
+        assert len(wf.phases) == 45
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -122,8 +123,7 @@ class TestSpectacularWorkflowDAG:
             "act1_framing",
             "act2_narrative",
             "act3_conclusion",
-            # Extended reasoners (#1178): weighted/social/qbf/cl wired into spectacular.
-            "weighted_reasoning",
+            # Extended reasoners retained in spectacular (#4277 removes weighted).
             "social_reasoning",
             "qbf_reasoning",
             "cl_reasoning",

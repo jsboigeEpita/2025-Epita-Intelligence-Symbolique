@@ -1938,6 +1938,24 @@ def _stamp_counter_targets(
     return stamped
 
 
+def _evaluator_mark(ca: Dict[str, Any]) -> Optional[float]:
+    """#4279 — the mark an objection carries when the conversational sweep
+    writes it.
+
+    No evaluator runs on this path: the mark is the one the evaluator gave
+    (``evaluation_score``) when the record carries one, and ``None``
+    otherwise. The sweep used to write ``0.0`` in place of a mark nobody
+    gave — 43 of the 48 objections of the recorded conversational state.
+    """
+    raw = ca.get("evaluation_score")
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
     """Ensure >=k counter-arguments per identified argument (GG #696 + YY #730).
 
@@ -1946,7 +1964,8 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
     the zero-shot baseline on volume. This deterministic post-processor mirrors
     the Dung/modal/ASPIC post-processors: after the dialogue, it sweeps every
     identified argument and generates targeted counter-arguments, written back
-    via ``state.add_counter_argument``.
+    via ``state.add_counter_argument`` — #4279: with no mark unless an
+    evaluator gave one.
 
     YY #730: defaults to ``k_per_target=2`` so total CA = ``2 × args`` beats the
     zero-shot baseline on the observed A/B/C corpora (max 0-shot=18, min
@@ -2029,7 +2048,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
         content = ca.get("counter_argument", "")
         if not content:
             continue
-        score = float(ca.get("evaluation_score", ca.get("score", 0.0)) or 0.0)
+        score = _evaluator_mark(ca)
         original_arg, tid = _ca_target(ca)
         try:
             state.add_counter_argument(
@@ -2090,9 +2109,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
                     content = ca.get("counter_argument", "")
                     if not content:
                         continue
-                    score = float(
-                        ca.get("evaluation_score", ca.get("score", 0.0)) or 0.0
-                    )
+                    score = _evaluator_mark(ca)
                     original_arg, tid = _ca_target(ca)
                     try:
                         state.add_counter_argument(
@@ -2478,6 +2495,11 @@ async def _invoke_counter_argument(
             target_ids: List[Optional[str]] = []
             # offered text -> the stored id of each finding offered with it
             fallacy_ids_by_target: Dict[str, List[Optional[str]]] = {}
+            # #4279 — offered text -> the passage of the document it carries,
+            # alone. The offered text wraps that passage: our reading of the
+            # finding follows it, a quality band precedes it. The evaluator
+            # reads the passage, never the wrapper.
+            passage_by_target: Dict[str, str] = {}
             for phase_index, f in enumerate(fallacies):
                 if isinstance(f, dict):
                     fallacy_type = f.get("type", f.get("fallacy_type", "unknown"))
@@ -2508,6 +2530,10 @@ async def _invoke_counter_argument(
                         )
                     )
                     fallacy_ids_by_target.setdefault(targets[-1], []).append(fallacy_id)
+                    # Empty when no unit text is known for the finding.
+                    passage_by_target.setdefault(
+                        targets[-1], unit_texts.get(unit_id, "")
+                    )
                     target_ids.append(unit_id or None)
             fallacy_count = len(targets)
 
@@ -2531,6 +2557,7 @@ async def _invoke_counter_argument(
                         else f"quality={frac:.0%} des dimensions applicables"
                     )
                     targets.append(f"[{label}] {text}")
+                    passage_by_target.setdefault(targets[-1], text)
                     # #2968: the unit's own id travels as the opaque key —
                     # the writer accepts the echoed key only if the batch
                     # offered it.
@@ -2582,6 +2609,12 @@ async def _invoke_counter_argument(
                 )
                 if len(behind) == 1 and behind[0]:
                     counter["source_fallacy_id"] = behind[0]
+                # #4279 — the passage behind the key the counter answered. An
+                # echo that matched no offered key has none; so has the text
+                # window offered when nothing else could be (no unit behind).
+                offered = str(counter.get("target_text") or "")
+                if offered in passage_by_target:
+                    counter["target_passage"] = passage_by_target[offered]
     except LLMCacheMiss:
         raise
     except Exception as e:
@@ -2624,28 +2657,25 @@ async def _invoke_counter_argument(
         # #2850 lot 4 — when no unit could be targeted, the counter reads the
         # document through a 500-char window; the trace says so (counts only,
         # no source text — #2908).
-        # #2850 lot 5 — two tightenings: the clause fires only when the
-        # window actually TRUNCATED (k < n — a short text is fully read and
-        # must not be dressed as a window), and a second clause counts the
-        # counters the evaluator scored against the document's 200-char
-        # opening (dicts with no target_argument echo — #2850 :1971).
+        # #4279 — a second clause counts the objections that carry no mark
+        # because their key designated no passage (counts only).
         _ca_window_note = (
             f" Lecture de repli : {_ca_fallback_k} de {_ca_fallback_n} "
             "caractères. (#2850)"
             if _ca_fallback_k and _ca_fallback_k < _ca_fallback_n
             else ""
         )
-        _ca_default_k = sum(
+        _ca_unmarked_k = sum(
             1
             for c in llm_counters
             if isinstance(c, dict)
             and isinstance(c.get("evaluation"), dict)
-            and c["evaluation"].get("target_basis") == "default_opening"
+            and bool(c["evaluation"].get("not_scored"))
         )
         _ca_default_note = (
-            f" Évaluation contre l'ouverture du document (200 caractères) : "
-            f"{_ca_default_k} de {_n_ca}. (#2850)"
-            if _ca_default_k
+            f" Objections sans note (la clé ne désigne aucun passage) : "
+            f"{_ca_unmarked_k} de {_n_ca}. (#4279)"
+            if _ca_unmarked_k
             else ""
         )
         _state.add_trace_entry(
@@ -2711,6 +2741,17 @@ def _build_counter_argument_validation(
     }
 
 
+def _unmarked_cause(ca_dict: Dict[str, Any]) -> str:
+    """Why an objection carries no mark (#4279).
+
+    The stamper's own reason first (#2968: an echo that matched no offered
+    key, a target that carried no id); a record that designates no passage
+    and says nothing else says that.
+    """
+    reason = str(ca_dict.get("target_unresolved_reason") or "").strip()
+    return reason or "the key designates no passage of the document"
+
+
 def _evaluate_counter_arguments(
     llm_counters: List[Dict[str, Any]], input_text: str
 ) -> List[Dict[str, Any]]:
@@ -2724,6 +2765,17 @@ def _evaluate_counter_arguments(
     verdict reaches the state and the restitution report can cite it — not
     just that counter-arguments exist. Surface-only (no fabricated formal
     signal); see ``_build_counter_argument_validation``.
+
+    #4279 — the evaluator reads the passage the key designates
+    (``target_passage``, stamped by the counter phase: the unit's text,
+    without the label or the reading the offered text wraps it in), never the
+    echoed key. An objection whose key designates no passage — a reading
+    offered alone, an echo that matched no offered key, a record that carries
+    no passage — gets no mark and no verdict, and the cause is recorded in
+    ``evaluation["not_scored"]``. Nothing is scored against the document's
+    opening any more (the #2850 lot 5 fallback): a text the objection was not
+    written against is not its passage. ``input_text`` is kept for the
+    callers and is not read.
     """
     try:
         from argumentation_analysis.agents.core.counter_argument.evaluator import (
@@ -2751,12 +2803,19 @@ def _evaluate_counter_arguments(
     for ca_dict in llm_counters:
         if not isinstance(ca_dict, dict) or not ca_dict.get("counter_argument"):
             continue
+        # #4279 — no passage, no mark. The evaluator used to read the echoed
+        # key (``[arg_3]``) in place of the passage: every stored mark of c29a
+        # is rebuilt from the key alone, and 220 of 230 relevances were zero.
+        passage = ca_dict.get("target_passage")
+        if not isinstance(passage, str) or not passage.strip():
+            ca_dict["evaluation"] = {"not_scored": _unmarked_cause(ca_dict)}
+            ca_dict.pop("validation", None)
+            continue
         try:
-            target_text = ca_dict.get("target_argument", input_text[:200])
             original = Argument(
-                content=str(target_text),
-                premises=[str(target_text)],
-                conclusion=str(target_text)[:100],
+                content=passage,
+                premises=[passage],
+                conclusion=passage[:100],
                 argument_type="claim",
                 confidence=0.5,
             )
@@ -2780,10 +2839,10 @@ def _evaluate_counter_arguments(
                 rhetorical_strategy=strategy_used,
             )
             evaluation = evaluator.evaluate(original, ca_obj)
-            # #2850 lot 5 — name what the scores were computed against: the
-            # echoed target, or (dict without a target_argument echo) the
-            # document's 200-char opening — a real read the payload must not
-            # hide. Counts-only downstream; the text never leaves the state.
+            # #4279 — the scores were computed against the designated passage,
+            # and nothing else: there is no second basis left to disclose (the
+            # #2850 lot 5 ``target_basis`` named a fallback this function no
+            # longer runs).
             ca_dict["evaluation"] = {
                 "overall_score": round(evaluation.overall_score, 3),
                 "relevance": round(evaluation.relevance, 3),
@@ -2792,11 +2851,6 @@ def _evaluate_counter_arguments(
                 "originality": round(evaluation.originality, 3),
                 "clarity": round(evaluation.clarity, 3),
                 "recommendations": evaluation.recommendations,
-                "target_basis": (
-                    "default_opening"
-                    if "target_argument" not in ca_dict
-                    else "named_target"
-                ),
             }
             if strength is None:
                 # #2344: the model's strength is off the scale or missing. The
@@ -17466,6 +17520,7 @@ async def _invoke_act2_narrative(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
+    await _speaker_party_checked(state)
     result: Act2Result = await build_act2_narrative(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -18347,6 +18402,59 @@ async def _invoke_strategic_read(
     return payload
 
 
+#: #3556 — the check of a state that is being asked right now, by ``id(state)``.
+_SPEAKER_PARTY_RUNNING: Dict[int, "asyncio.Task[Dict[str, Any]]"] = {}
+
+
+async def _speaker_party_checked(state: Any) -> Optional[Dict[str, Any]]:
+    """#3556 — the document check, asked once and awaited by every reader.
+
+    ``None`` when the arm is off. Act I used to be the only section that ran
+    it, and the others read what it left on the state. In the main workflow Act
+    I is several levels upstream; in the replay of the acts the synthesis starts
+    beside Act I, and wrote « inferred, never verified » on a name the check
+    was still locating. The first section that needs the answer asks for it,
+    the others wait for the same answer: one call per document, one text.
+
+    The call is a task of its own: a section cancelled by its time limit does
+    not take away the answer the others are waiting for.
+    """
+    if getattr(state, "speaker_party_check_armed", "") != "on":
+        return None
+    checked = getattr(state, "speaker_party_check", None)
+    if isinstance(checked, dict) and checked:
+        if checked.get("status") != "in_progress":
+            return checked
+    running = _SPEAKER_PARTY_RUNNING.get(id(state))
+    if running is None:
+
+        async def _ask() -> Dict[str, Any]:
+            from argumentation_analysis.agents.core.context.speaker_party_check import (
+                CHECK_MAX_TOKENS,
+                check_document,
+            )
+
+            check_llm, _reason = _build_persona_callable(
+                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+            )
+            try:
+                answer = await asyncio.wait_for(
+                    check_document(state, check_llm), timeout=scaled(180.0)
+                )
+            except asyncio.TimeoutError:
+                answer = {"status": "timeout"}
+            state.speaker_party_check = answer
+            logger.info("Speaker/party check status=%s", answer.get("status"))
+            return answer
+
+        state.speaker_party_check = {"status": "in_progress"}
+        running = asyncio.create_task(_ask())
+        key = id(state)
+        _SPEAKER_PARTY_RUNNING[key] = running
+        running.add_done_callback(lambda _task: _SPEAKER_PARTY_RUNNING.pop(key, None))
+    return await asyncio.shield(running)
+
+
 async def _invoke_act1_framing(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -18459,40 +18567,14 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    speaker_party_status = ""
-    if getattr(state, "speaker_party_check_armed", "") == "on":
-        from argumentation_analysis.agents.core.context.speaker_party_check import (
-            CHECK_MAX_TOKENS,
-            check_document,
-        )
-
-        checked = getattr(state, "speaker_party_check", {})
-        if not checked:
-            # Record the attempt before awaiting so concurrent invocations do
-            # not issue another request for the same document state.
-            state.speaker_party_check = {"status": "in_progress"}
-            check_llm, _reason = _build_persona_callable(
-                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
-            )
-            try:
-                checked = await asyncio.wait_for(
-                    check_document(state, check_llm), timeout=scaled(180.0)
-                )
-            except asyncio.TimeoutError:
-                checked = {"status": "timeout"}
-            state.speaker_party_check = checked
-        # The check and its source passages are retained for cycle audit.
-        speaker_party_status = str(checked.get("status") or "unknown")
-        logger.info("Speaker/party check status=%s", speaker_party_status)
-        result: Act1Result = await build_act1_framing(
-            state,
-            llm_callable=_llm if llm_service_id else None,
-            speaker_party_check=checked,
-        )
-    else:
-        result = await build_act1_framing(
-            state, llm_callable=_llm if llm_service_id else None
-        )
+    # The check and its source passages are retained for cycle audit.
+    checked = await _speaker_party_checked(state)
+    speaker_party_status = str(checked.get("status") or "unknown") if checked else ""
+    result: Act1Result = await build_act1_framing(
+        state,
+        llm_callable=_llm if llm_service_id else None,
+        **({"speaker_party_check": checked} if checked else {}),
+    )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
@@ -18656,6 +18738,7 @@ async def _invoke_act3_conclusion(
     else:
         checked = {}
 
+    await _speaker_party_checked(state)
     result: Act3Result = await build_act3_conclusion(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -19432,6 +19515,8 @@ async def _invoke_deep_synthesis(
     # FB-18 VG-2 — state-empty guard: a near-empty state can only yield
     # boilerplate, so fail explicitly instead (#1019 fail-loud).
     populated = DeepSynthesisAgent.count_populated_artifact_fields(state)
+    if populated >= 3:
+        await _speaker_party_checked(state)
     if populated < 3:
         return {
             "error": (

@@ -33,6 +33,7 @@ nothing is written under the repository's results tree.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import dataclasses
 import hashlib
@@ -46,6 +47,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
 import pytest
 
 from argumentation_analysis.agents.core.context import blind_spot_check
+from argumentation_analysis.agents.core.context import speaker_party_check
 from argumentation_analysis.reporting.restitution import opening_check
 from scripts.panel import _common as c
 from scripts.panel import act_replay_fidelity as fidelity
@@ -770,6 +772,37 @@ def test_the_control_gives_back_a_record_the_blind_spot_check_ran_on(
     assert row["state"]["equal"] is True, row
 
 
+def test_the_control_reverts_the_speaker_check_arm_a_seat_environment_sets(
+    tmp_path: Path, base: live.Runtime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#3556: pipeline setup writes the arm on the state. Before the key was
+    known here, the control refused every document of an armed replay."""
+    cycle = build_cycle(tmp_path)
+    monkeypatch.setenv(speaker_party_check.CHECK_ENV_VAR, "on")
+
+    row = _control(cycle, DOCS[0], base)
+
+    assert row["ok"] is True, row
+    assert row["unexpected"] == []
+    assert "speaker_party_check_armed" in row["reverted"]
+
+
+def test_the_control_gives_back_a_record_the_speaker_check_ran_on(
+    tmp_path: Path, base: live.Runtime
+) -> None:
+    """#3556: Act I's invoker leaves the check on the state; so must the control."""
+    cycle = build_cycle(tmp_path)
+    doc = DOCS[0]
+    record = _record(cycle, doc)
+    record["speaker_party_check"] = {"status": "ok", "speaker": [], "parties": []}
+    _path(cycle, doc).write_bytes(live.writer_bytes(_dump(record)))
+
+    row = _control(cycle, doc, base)
+
+    assert row["unexpected"] == []
+    assert row["state"]["equal"] is True, row
+
+
 def test_a_live_act_never_reads_the_check_of_the_act_it_replaces(
     base: live.Runtime,
 ) -> None:
@@ -777,10 +810,12 @@ def test_a_live_act_never_reads_the_check_of_the_act_it_replaces(
     control re-draw prints, though the control never ran one."""
     state = base.state_class("")
     state.blind_spot_checks = {"status": {"historian": "ok"}, "things": [{}]}
+    state.speaker_party_check = {"status": "ok"}
 
     live.clear_acts(state)
 
     assert state.blind_spot_checks == {}
+    assert state.speaker_party_check == {}
 
 
 def test_a_state_byte_moved_by_hand_fails_the_control(
@@ -1567,6 +1602,102 @@ def test_the_call_bound_counts_the_check_the_pipeline_will_run(
 
     assert live.check_call_bound(arms) == (blind_spot_check.MAX_CALLS if checked else 0)
     assert (up._resolve_blind_spot_check(dict(arms or {})) == "withdraw") is checked
+
+
+@pytest.mark.parametrize(
+    "environment, arms, checked",
+    [
+        (None, None, False),
+        ("on", None, True),
+        ("on", {"speaker_party_check": "off"}, False),
+        (None, {"speaker_party_check": "on"}, True),
+    ],
+)
+def test_the_call_bound_counts_the_speaker_check_the_pipeline_will_run(
+    monkeypatch: pytest.MonkeyPatch,
+    environment: Optional[str],
+    arms: Optional[Dict[str, str]],
+    checked: bool,
+) -> None:
+    """#3556: same rule for the check that is off when left out."""
+    from argumentation_analysis.orchestration import unified_pipeline as up
+
+    monkeypatch.setenv(opening_check.OPENING_CHECK_ENV_VAR, "off")
+    monkeypatch.setenv(blind_spot_check.BLIND_SPOT_CHECK_ENV_VAR, "off")
+    if environment is None:
+        monkeypatch.delenv(speaker_party_check.CHECK_ENV_VAR, raising=False)
+    else:
+        monkeypatch.setenv(speaker_party_check.CHECK_ENV_VAR, environment)
+
+    assert live.check_call_bound(arms) == (
+        speaker_party_check.MAX_CALLS if checked else 0
+    )
+    assert (up._resolve_speaker_party_check(dict(arms or {})) == "on") is checked
+
+
+def test_the_speaker_check_arm_reaches_the_act_and_the_tag(
+    tmp_path: Path, rig: tuple
+) -> None:
+    """#3556: on a live re-draw Act I is asked with the arm set, and what the
+    check found stays on the tag's state, never in its signature."""
+    runtime, harness = rig
+    cycle = build_cycle(tmp_path)
+    tag = tmp_path / "panel_cycles" / "speaker"
+    found = {"status": "ok", "speaker": [{"n": 1, "quote": "INVENTED"}]}
+    armed: List[str] = []
+    act1 = harness.providers["act1_framing"]
+    plain = act1.invoke
+
+    async def invoke(input_text: Any, context: Any = None) -> Any:
+        state = context["_state_object"]
+        armed.append(state.speaker_party_check_armed)
+        assert state.speaker_party_check == {}
+        state.speaker_party_check = dict(found)
+        return await plain(input_text, context)
+
+    act1.invoke = invoke
+
+    report = live.run(
+        cycle,
+        tag,
+        list(DOCS),
+        observed=seat(),
+        runtime=runtime,
+        results_root=tmp_path,
+        arms={"speaker_party_check": "on"},
+    )
+
+    assert report["ok"] is True, report
+    assert armed == ["on"] * len(DOCS)
+    assert report["act_arms"] == {"speaker_party_check": "on"}
+    assert _record(tag, DOCS[0])["speaker_party_check"] == found
+    signature = _record(tag, DOCS[0], "signature")
+    assert signature["act_replay"]["act_arms"] == {"speaker_party_check": "on"}
+    assert "speaker_party_check" not in signature["state"]
+
+
+@pytest.mark.parametrize("scale, ends", [("", False), ("100", True)])
+async def test_the_document_budget_follows_the_seats_wall_clock_scale(
+    monkeypatch: pytest.MonkeyPatch, scale: str, ends: bool
+) -> None:
+    """#4211: a model served on the seat writes slower, and the limit around
+    the acts moves with the limits inside them."""
+    monkeypatch.setenv("LLM_WALL_CLOCK_SCALE", scale)
+    monkeypatch.setattr(live, "WALL_BUDGET_S", 0.05)
+
+    async def runner(_text: str, **_kwargs: Any) -> str:
+        await asyncio.sleep(0.5)
+        return "done"
+
+    runtime = types.SimpleNamespace(registry=None, workflow=None, runner=runner)
+    drive = live._drive(
+        runtime, object(), "invented", DOCS[0], WORKFLOW, (), False, None  # type: ignore[arg-type]
+    )
+    if ends:
+        assert await drive == "done"
+    else:
+        with pytest.raises(asyncio.TimeoutError):
+            await drive
 
 
 def test_the_run_announces_its_call_bound_before_the_first_call(

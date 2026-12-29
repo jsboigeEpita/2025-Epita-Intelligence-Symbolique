@@ -2,7 +2,7 @@
 
 ## Rôle et frontière
 
-6 modules (970 l. avec `__init__` ; 7 modules / 1 266 l. avant le retrait de `simulation.py`, #2137) — le paquet qui **agrège des préférences** et **simule des collectifs** : scrutins d'agrégation, protocoles de consensus distribué, fonctions de choix social classiques, archétypes d'agents électeurs, détection/médiation de conflits, métriques de consensus. C'est la couche « décider ensemble » ; elle ne produit pas d'analyse du texte, elle consomme des **scores d'arguments** (les 9 vertus qualité) comme électeurs et rend un verdict de vote.
+6 modules (925 l. avec `__init__`, mesuré `wc -l` ; 7 modules / 1 266 l. avant le retrait de `simulation.py`, #2137) — le paquet qui **agrège des préférences** et **simule des collectifs** : scrutins d'agrégation, protocoles de consensus distribué, fonctions de choix social classiques, archétypes d'agents électeurs, détection/médiation de conflits, métriques de consensus. C'est la couche « décider ensemble » ; elle ne produit pas d'analyse du texte, elle consomme des **scores d'arguments** (les 9 vertus qualité) comme électeurs et rend un verdict de vote.
 
 Le paquet vient du projet étudiant `2.1.6_multiagent_governance_prototype` (GitHub #43), intégré sous architecture BaseAgent/SK (#35) : il est **exposé via un plugin** (`argumentation_analysis/plugins/governance_plugin.py`), pas via `BaseAgent` — voir « Limites connues ».
 
@@ -20,9 +20,9 @@ Le registre des catégories a été corrigé en #1981 : `byzantine` et `raft` so
 
 `approval_voting`, `stv`, `copeland`, `kemeny_young`, `kemeny_young_safe`, `schulze`, `condorcet_winner`, `pairwise_matrix` — **8 `def` de module**. `SOCIAL_CHOICE_METHODS` n'en **énumère que 5** : le dict est le dispatcher du plugin, pas le recensement.
 
-**Archétypes d'agents** — `governance_agent.py` (270 l.)
+**Archétypes d'agents** — `governance_agent.py` (208 l.)
 
-`Agent` (personnalité, préférences, réseau de confiance, mémoire, coalitions, Q-learning), `BDIAgent`, `ReactiveAgent`, `AgentFactory` (`create_agents`, `PERSONALITIES`). Ce sont des **objets Python simples** (pas de `BaseAgent`, pas de kernel).
+`Agent` (personnalité, préférences, réseau de confiance, coalitions, argumentation), `BDIAgent`, `ReactiveAgent`, `AgentFactory` (`create_agents`, `PERSONALITIES`). Ce sont des **objets Python simples** (pas de `BaseAgent`, pas de kernel). **Q-learning retiré (#3386)** : zéro appelant de production, aucun flux d'épisodes en analyse mono-document (voir « Limites connues »).
 
 **Simulation** — `simulation.py` **retiré (#2137)** : 257 lignes (coalitions/Shapley, gossip, `simulate_governance`, `manipulability_analysis`), zéro appelant de production — seuls `__init__` (ré-export) et ses tests l'exerçaient. Parti avec `test_governance_simulation.py`.
 
@@ -77,7 +77,7 @@ conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentati
 conda run -n projet-is-roo-new --no-capture-output pytest tests/unit/argumentation_analysis/orchestration/test_one_capability_surface_1842.py -v
 ```
 
-**200 `def test_`** sur **9 fichiers** (235/10 avant les retraits #2137) — 169 sur les 6 fichiers de `tests/unit/argumentation_analysis/agents/core/governance/` (`test_social_choice.py` 37, `test_governance.py` 38, `test_governance_metrics.py` 36, `test_governance_methods.py` 27, `test_conflict_resolution.py` 25, `test_governance_category_register_1981.py` 6) + 31 croisés (`test_governance_plugin.py` 15, `test_auto_evaluate_governance.py` 9, `test_governance_ge4_1462.py` 7). Compté par `grep -c "def test_"` sur le chemin, pas par collecte pytest.
+**208 `def test_`** sur **10 fichiers** (235/10 avant les retraits #2137) — 173 sur les 7 fichiers de `tests/unit/argumentation_analysis/agents/core/governance/` (`test_social_choice.py` 37, `test_governance.py` 37, `test_governance_metrics.py` 36, `test_governance_methods.py` 27, `test_conflict_resolution.py` 25, `test_governance_category_register_1981.py` 6, `test_qlearning_retirement_3386.py` 5) + 35 croisés (`test_governance_plugin.py` 17, `test_auto_evaluate_governance.py` 9, `test_governance_ge4_1462.py` 9). Compté par `grep -c "def test_"` sur le chemin, pas par collecte pytest.
 
 ## Frères et parent
 
@@ -85,6 +85,17 @@ Parent : `agents/core/` ([`../README.md`](../README.md)). Plugin hôte : [`../..
 
 ## Limites connues
 
+- **Q-learning retiré du tronc (#3386)** : le bloc d'apprentissage du prototype 2.1.6
+  (`q_table`, `epsilon`/`alpha`/`gamma`, `get_state`, `choose_action`, `update_q`,
+  `update_memory`, l'historique de satisfaction et le basculement de personnalité qu'il
+  nourrissait) n'avait aucun appelant de production : la phase construit des électeurs
+  `stubborn` (`_derive_governance_profile`, `_derive_player_profile`) et le jeu de
+  coalitions n'appelle que `negotiate`/`receive_argument` ; une analyse mono-document
+  n'a qu'un épisode, sans flux d'épisodes pour apprendre. La personnalité `random` tire
+  désormais uniformément parmi les options (c'était déjà ce que faisait la politique
+  epsilon-greedy sur une table jamais écrite). Le dossier étudiant
+  `2.1.6_multiagent_governance_prototype/` n'est pas touché. Témoin :
+  `tests/unit/argumentation_analysis/agents/core/governance/test_qlearning_retirement_3386.py`.
 - **`simulation.py` retiré (#2137)** : 257 lignes, 5 fonctions, zéro appelant de production — ni `invoke_callables`, ni le plugin, ni une route. Seuls les tests l'exerçaient. Parti avec son fichier de tests et les ré-exports `__init__` (`simulate_governance`, `manipulability_analysis`).
 - **Ce n'est pas un `BaseAgent`** : `governance_agent.py` ne contient que des objets Python (`Agent`/`BDIAgent`/`ReactiveAgent` + une factory). L'intégration SK passe entièrement par le plugin. Le registre enregistre néanmoins `agent_class=Agent` dans un slot `ComponentType.AGENT` (`registry_setup.py`) — le slot reçoit ici une classe non-SK, ce qui n'est vérifié par aucun contrat explicite.
 - **Ré-exports retirés (#2137)** : `BDIAgent`, `ReactiveAgent`, `AgentFactory` ne sont plus exportés par `__init__` (seul `Agent` est consommé en production). Les classes restent dans `governance_agent.py` — hors périmètre du triage #2137, qui ne retirait que les re-exports morts du paquet.

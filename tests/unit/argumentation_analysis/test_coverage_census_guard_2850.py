@@ -999,22 +999,10 @@ REGISTRY = {
     ),
     # #2850 lot 6: the four reconstruction-path ballast entries that sat at
     # ordinals 3-6 here are GONE — the sites were un-seeded (the state no
-    # longer claims a head it never had). Census ordinals renumber, so this
-    # #3 is the counter-argument target default that used to be #7: the key
-    # is semantic in name only, verify the line (invoke_callables.py:2026)
-    # before trusting any row.
-    (
-        "argumentation_analysis/orchestration/invoke_callables.py",
-        "input_text",
-        "200",
-        3,
-    ): (
-        "window",
-        "the counter-argument target defaults to the first 200 chars",
-        "recorded — each evaluation dict carries target_basis "
-        "(default_opening/named_target) and the counter trace counts k de n "
-        "evaluations against the opening (#2850 lot 5)",
-    ),
+    # longer claims a head it never had). The counter-argument target default
+    # that was ordinal 3 here (`input_text[:200]` in the evaluator) is GONE
+    # too — #4279: the evaluator reads the passage the key designates and
+    # scores nothing without one.
     (
         "argumentation_analysis/orchestration/invoke_callables.py",
         "input_text",

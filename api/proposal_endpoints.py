@@ -28,6 +28,7 @@ from .proposal_models import (
     Proposal,
     ProposalCreate,
     ProposalStatus,
+    ReportPayload,
     VoteCreate,
     VoteResponse,
     WorkflowResult,
@@ -35,6 +36,7 @@ from .proposal_models import (
 from .proposal_service import (
     ProposalStore,
     get_proposal_store,
+    report_payload,
     run_deliberation_workflow,
     sanitize_workflow_result,
 )
@@ -217,6 +219,12 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
     - conversational: only fallacy_tier consumed (via parent harness
       on texts >5000 chars); shield/vote/consensus forwarded but N/A
     - sherlock_modern: all selectors N/A (investigation ≠ rhetoric)
+
+    The readable report (#4265): ``render_report`` asks for the three-act
+    report, off by default because the acts and the argument map cost model
+    calls. The request model refuses the option by name on the modes whose
+    engine writes no report, so nothing runs on a request that cannot be
+    honoured.
     """
     try:
         # Build context from parametric selectors (#903, #910)
@@ -238,6 +246,8 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
             result = await run_conversational_analysis(
                 text=request.text,
                 selector_context=context or None,
+                # #4265 — the report is asked for; the engine renders it.
+                render_restitution=request.render_report,
             )
         elif request.orchestration_mode == "hierarchical":
             from argumentation_analysis.orchestration.hierarchical.orchestrator import (
@@ -279,6 +289,9 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
                 request.text,
                 workflow_name=request.workflow,
                 context=context or None,
+                # #4265 — the report is asked for; the pipeline renders it and
+                # reads the argument map it carries.
+                render_restitution=request.render_report,
             )
 
         # Coerce to a JSON-safe dict: pipeline/orchestrator results carry the
@@ -289,7 +302,28 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
             workflow=request.workflow,
             status="completed",
             results=sanitize_workflow_result(result),
+            # #4265 — the report, or the named reason it is absent. Absent
+            # entirely when the request asked for none.
+            report=(
+                report_payload(result, request.orchestration_mode)
+                if request.render_report
+                else None
+            ),
         )
     except Exception as e:
         logger.error(f"Custom workflow failed: {e}")
-        return WorkflowResult(workflow=request.workflow, status="failed", error=str(e))
+        # #4265 — a run that was asked for its report and failed says why
+        # there is none, by type: the exception may quote the text.
+        failed_report = (
+            ReportPayload(
+                status="not_written", cause=f"the run failed ({type(e).__name__})"
+            )
+            if request.render_report
+            else None
+        )
+        return WorkflowResult(
+            workflow=request.workflow,
+            status="failed",
+            error=str(e),
+            report=failed_report,
+        )
