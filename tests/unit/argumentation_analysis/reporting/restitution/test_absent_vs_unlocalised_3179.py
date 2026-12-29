@@ -62,7 +62,11 @@ class TestContradictoryTranslation:
             format_reader_bounds_passage,
         )
 
-        state = _state([{"valid": False, "formulas": list(_COMPOUND)}])
+        # #4301 — a modal base holds a modal operator: the contradiction is
+        # then read in the modal register.
+        state = _state(
+            [{"valid": False, "formulas": ["<>[](p => q)", *list(_COMPOUND)]}]
+        )
         evidence = build_act2_evidence(state)
         assert not [f for f in evidence.formal_findings if f.kind == "modal"]
         assert "  - logique modale :" not in build_act2_prompt(evidence)
@@ -72,7 +76,14 @@ class TestContradictoryTranslation:
 
     def test_placeholder_conflict_has_no_anchor_or_fabricated_content(self):
         state = _state(
-            [{"valid": False, "formulas": ["CL(0 conditionals): no clause recorded"]}]
+            [
+                {
+                    "valid": False,
+                    # #4301 — a modal base holds a modal operator; the
+                    # placeholder keeps its « CL( » shape.
+                    "formulas": ["CL(0 conditionals): [] no clause recorded"],
+                }
+            ]
         )
         evidence = build_act2_evidence(state)
         assert not [f for f in evidence.formal_findings if f.kind == "modal"]

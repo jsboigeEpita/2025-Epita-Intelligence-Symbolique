@@ -117,11 +117,15 @@ class TestTheCappedFieldStatesItsPopulation:
 
     def test_every_other_capped_field_states_its_population(self):
         entries = [{"whatever": i} for i in range(16)]
+        # #4301 — a modal entry holds a modal base: an entry whose formulas
+        # carry no modal operator was never asked, and the population the
+        # notice counts is the one the lens was asked about.
+        modal_entries = [{"whatever": i, "formulas": ["<>p"]} for i in range(16)]
         briefing = _briefing(
             _state(
                 propositional_analysis_results=list(entries),
                 fol_analysis_results=list(entries),
-                modal_analysis_results=list(entries),
+                modal_analysis_results=modal_entries,
                 jtms_retraction_chain=list(entries),
                 belief_revision_results=list(entries),
                 dung_frameworks={

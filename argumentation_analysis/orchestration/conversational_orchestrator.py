@@ -37,6 +37,7 @@ from argumentation_analysis.core.reading_window import (
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     is_speaker_move,
 )
+from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
 from argumentation_analysis.agents.core.text_scoring import (  # #3425
     UNKNOWN_LANGUAGE,
     UNLISTED_LANGUAGE,
@@ -1104,7 +1105,13 @@ def _classify_formal_capabilities(
     theory is never reported as a genuine decision.
     """
     fol_res = list(getattr(state, "fol_analysis_results", []) or [])
-    modal_res = list(getattr(state, "modal_analysis_results", []) or [])
+    # #4301 — the modal axis is « used » only for the entries the lens was
+    # asked about: an entry whose base holds no modal operator is not a modal
+    # result. An honest unavailability is still read as a degraded axis. The
+    # translation census below keeps every entry, since the formulas exist
+    # whatever their logic.
+    modal_all = list(getattr(state, "modal_analysis_results", []) or [])
+    modal_res = modal_results_readable(modal_all)
     pl_res = list(getattr(state, "propositional_analysis_results", []) or [])
     used: Set[str] = set()
     degraded: Set[str] = set()
@@ -1124,9 +1131,9 @@ def _classify_formal_capabilities(
     # ANY axis (distinct from the solver later degrading). If FormalAgent
     # participated but produced no formulas anywhere, it degraded; if it left
     # no formal entries at all, it is missing.
-    if any(_axis_produced_formulas(r) for r in (fol_res, modal_res, pl_res)):
+    if any(_axis_produced_formulas(r) for r in (fol_res, modal_all, pl_res)):
         used.add("nl_to_logic_translation")
-    elif fol_res or modal_res or pl_res:
+    elif fol_res or modal_all or pl_res:
         degraded.add("nl_to_logic_translation")
     else:
         missing.add("nl_to_logic_translation")

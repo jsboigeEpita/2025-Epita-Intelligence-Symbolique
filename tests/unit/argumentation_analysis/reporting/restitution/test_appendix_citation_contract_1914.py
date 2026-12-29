@@ -271,7 +271,9 @@ def _formal_state(**overrides) -> SimpleNamespace:
             {"consistent": False, "message": "unsat", "formulas": ["a -> b"]}
         ],
         modal_analysis_results=[
-            {"valid": True, "message": "ok", "formulas": ["box(p)"]}
+            # #4301 — a modal base holds a modal operator: the canonical
+            # notation is ``[]`` / ``<>`` (the one the modal KB builds).
+            {"valid": True, "message": "ok", "formulas": ["<>p"]}
         ],
     )
     fields.update(overrides)
@@ -354,7 +356,7 @@ class TestFormalDerivationAppendix1914:
         appendix = _appendix_of_formal(_formal_state(), full=True)
         assert "pred_alpha(cst_x)" in _axis_slice(appendix, "Annexe FOL[dérivations]")
         assert "a -> b" in _axis_slice(appendix, "Annexe PL[dérivations]")
-        assert "box(p)" in _axis_slice(appendix, "Annexe modale[dérivations]")
+        assert "<>p" in _axis_slice(appendix, "Annexe modale[dérivations]")
 
     def test_placeholders_are_counted_but_never_listed(self):
         """A writer status message is not a derivation — the same guard the

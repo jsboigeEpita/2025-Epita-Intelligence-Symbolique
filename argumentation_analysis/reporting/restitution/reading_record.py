@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Set, Tuple
 
+from argumentation_analysis.core.modal_axis import modal_axis_asked  # #4301
 from argumentation_analysis.core.shared_state import unit_extent
 
 from .formal_derivation import is_guest_formal_entry, is_real_formula
@@ -339,7 +340,12 @@ def _incompatible_translations(state: Any) -> Tuple[int, bool]:
         for result in getattr(state, attribute, None) or []:
             if not isinstance(result, dict):
                 continue
-            if attribute != "modal_analysis_results" and is_guest_formal_entry(result):
+            if attribute == "modal_analysis_results":
+                # #4301 — an entry whose base holds no modal operator was never
+                # asked a modal question: it is no incompatible translation.
+                if not modal_axis_asked(result):
+                    continue
+            elif is_guest_formal_entry(result):
                 continue
             verdict = result.get(verdict_key)
             if verdict is None and verdict_key == "satisfiable":

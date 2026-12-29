@@ -29,6 +29,7 @@ constants travel with it.
 
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
 from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
 
 from argumentation_analysis.reporting.restitution.native_dung import (
@@ -210,7 +211,9 @@ def build_narrative(state: Any) -> str:
     # the count — the same per-axis verdict rule reading_record (#3190) holds.
     fol = getattr(state, "fol_analysis_results", [])
     pl = getattr(state, "propositional_analysis_results", [])
-    modal = getattr(state, "modal_analysis_results", [])
+    # #4301 — a modal entry whose base holds no modal operator was never asked
+    # a modal question: it is neither a result nor an « analysis non évaluée ».
+    modal = modal_results_readable(getattr(state, "modal_analysis_results", []))
     formal_legs = (
         (fol, "consistent", "logique du premier ordre"),
         (pl, "satisfiable", "logique propositionnelle"),

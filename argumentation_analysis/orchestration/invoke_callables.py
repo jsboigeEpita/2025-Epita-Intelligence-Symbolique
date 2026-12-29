@@ -135,6 +135,7 @@ from argumentation_analysis.services.argument_ids import (
     read_fallacy_target as _read_fallacy_target,
     resolve_target_argument_index as _resolve_target_argument_index,
 )
+from argumentation_analysis.core.modal_axis import has_modal_operator  # #4301
 from argumentation_analysis.core.prover9_runner import SolverInputDefect
 
 logger = logging.getLogger("UnifiedPipeline")
@@ -15355,6 +15356,35 @@ async def _invoke_modal_logic(
         if "<>" in f_str or "possibly" in f_str.lower():
             modalities.append("possibility")
     modalities = list(set(modalities)) or ["none_detected"]
+
+    # #4301: a lens that is given a base with no modal operator has not been
+    # asked a modal question. ``nl_to_logic`` translates propositionally in the
+    # main workflow (nothing sets its ``logic_type``), so this phase re-checked
+    # up to six propositional sentences a second time: on the recorded panel
+    # states the lens answered 297 times and never once about a modal base,
+    # and the report told the reader that the document carries no modal
+    # operator. The question is recorded as NOT ASKED, with the reason — never
+    # as a verdict, a consistency or an absence. The predicate is the one
+    # every reader uses (``core.modal_axis``).
+    if not has_modal_operator(formulas):
+        logger.warning(
+            "Modal reasoning: the base holds no modal operator ([] / <>) — no "
+            "modal question was asked; recorded as not asked, never as a "
+            "modal verdict (#4301)."
+        )
+        return {
+            "formulas": formulas,
+            "valid": None,
+            "modalities": ["none_detected"],
+            "logic_type": "modal",
+            "solver": "not-asked",
+            "message": (
+                "not-asked:no-modal-operator — the base holds no modal "
+                "operator ([] / <>), so no modal question was asked and no "
+                "verdict was decided (#4301)."
+            ),
+            "modal_status": "not-asked:no-modal-operator",
+        }
 
     # Track C #1279: prefer the vendored SPASS binary when detected — the solver
     # that DÉCIDE without OOM. SimpleMlReasoner (TWEETY default) OOMs on real
