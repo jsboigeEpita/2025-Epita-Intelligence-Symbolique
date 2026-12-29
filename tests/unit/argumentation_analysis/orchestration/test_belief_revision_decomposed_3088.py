@@ -79,7 +79,7 @@ def _issue_shape_context() -> Dict[str, object]:
                 for t in targets
             ]
         },
-        "revision_method": "dalal",
+        "revision_method": "levi",
     }
 
 
@@ -147,7 +147,7 @@ class TestIssueShapeThroughTheProductionCallable:
 
         mock_handler = MagicMock()
         mock_handler.revise.return_value = {
-            "method": "dalal",
+            "method": "levi",
             "original": [],
             "revised": [],
         }
@@ -204,7 +204,7 @@ class TestIssueShapeThroughTheProductionCallable:
 
         mock_handler = MagicMock()
         mock_handler.revise.return_value = {
-            "method": "dalal",
+            "method": "levi",
             "original": [],
             "revised": [],
         }

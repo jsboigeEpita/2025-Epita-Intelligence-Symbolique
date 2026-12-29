@@ -111,8 +111,21 @@ class TestDAGParallelism:
         levels = wf.get_execution_order()
         assert levels == [["A"], ["B", "C"], ["D"]]
 
-    async def test_state_writers_no_race(self, parallel_registry):
-        """Parallel phases writing to different state fields should not conflict."""
+    async def test_each_phase_writer_fills_its_own_field(self, parallel_registry):
+        """Each phase of the level writes its own field.
+
+        The two phases of the level meet before either ends — the witness is
+        the meeting. What this does NOT prove: that the writers are free of
+        a race. The executor calls them one after the other, once the level
+        is over, so no race can be observed here; the claim would need a
+        writer that runs while the other one writes.
+        """
+        meeting = Rendezvous(parties=2, timeout=5.0)
+        for name in ("A", "B"):
+            parallel_registry.invokers[f"cap_{name}"] = meeting.invoke_arrive(
+                {"phase": name}
+            )
+
         state = MagicMock()
         state.field_A = None
         state.field_B = None
@@ -138,5 +151,6 @@ class TestDAGParallelism:
             state_writers={"cap_A": writer_A, "cap_B": writer_B},
         )
 
+        assert meeting.held
         assert state.field_A == "A"
         assert state.field_B == "B"

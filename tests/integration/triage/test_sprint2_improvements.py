@@ -340,8 +340,13 @@ class TestSprint2Improvements(unittest.TestCase):
         cleaned = async_manager.cleanup_completed_tasks(max_age_hours=0)
         self.assertGreaterEqual(cleaned, 0)
 
-    def test_concurrent_operations(self):
-        """Test que les opérations concurrentes fonctionnent correctement."""
+    def test_the_coordinated_analysis_reports_every_agent(self):
+        """Ce que le test prouve : l'analyse coordonnée nomme les trois
+        agents, rend un résultat par agent, et consolide leur compte.
+
+        Ce qu'il ne prouve pas : que les agents ont tourné en même temps —
+        le test compte les parties, il ne les regarde pas se croiser.
+        """
         orchestration = GroupChatOrchestration()
 
         # Initialiser avec plusieurs agents authentiques

@@ -1,0 +1,36 @@
+{
+  "key": "16fc4e9ca93257d4daa0e175472907165b0538557df630d14231ef0775698f7c",
+  "value": {
+    "id": "msg_011CiWJMCWioUSE8PBBY9waJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection challenges the speaker's own reasoning in the bracketed passage, arguing that citing decades of research does not prove vaccines are safe because rare effects can escape trials.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560213,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 219,
+      "prompt_tokens": 642,
+      "total_tokens": 861,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

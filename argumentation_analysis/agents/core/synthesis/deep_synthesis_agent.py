@@ -94,7 +94,8 @@ logger = logging.getLogger("DeepSynthesisAgent")
 # #3184 — the ONE belief-revision method whose producer always runs: the
 # conversational `_run_belief_revision_from_state` is pure Python (no JVM, no
 # size bound), so it has no not-computed state, and an empty `revised` from it
-# is a real total contraction. The pipeline handler (`dalal`, `levi`) always
+# is a real total contraction. The pipeline handler (`levi`; states recorded
+# before #4303 carry the withdrawn name, which ran the same pattern) always
 # returns at least the incoming belief, so ITS unmarked empty `revised` still
 # reads as not computed (the R1108 dumps).
 _ALWAYS_RUNS_REVISION_METHOD = "fallacy_contraction"

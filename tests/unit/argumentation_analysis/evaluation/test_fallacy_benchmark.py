@@ -27,6 +27,7 @@ from argumentation_analysis.evaluation.fallacy_benchmark import (
     BenchmarkReport,
     FallacyBenchmarkRunner,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 @pytest.mark.unit
@@ -850,16 +851,23 @@ class TestBenchmarkExecution:
 
     @pytest.mark.asyncio
     async def test_run_benchmark_parallel(self, tmp_path):
-        """Test parallel benchmark execution."""
+        """Test parallel benchmark execution.
+
+        The modes are asked to run at the same time — the witness is the
+        meeting the mocked modes reach before they answer. A runner that
+        asked for a concurrency and executed its cases one after the other
+        would leave the first mode waiting for a mode that cannot come.
+        """
         taxonomy_path = tmp_path / "taxonomy.csv"
         taxonomy_path.write_text(
             "PK,nom_vulgarisé,text_fr,depth,path\n", encoding="utf-8"
         )
 
         runner = FallacyBenchmarkRunner(taxonomy_path=str(taxonomy_path))
+        meeting = Rendezvous(parties=2, timeout=5.0)
 
         async def mock_mode(text):
-            await asyncio.sleep(0.01)  # Simulate work
+            await meeting.arrive()  # the witness: the modes meet
             return {"taxonomy_pk": "4", "confidence": 0.8}
 
         with patch.object(
@@ -878,6 +886,7 @@ class TestBenchmarkExecution:
 
             # Should have 4 results (2 cases x 2 modes)
             assert len(report.results) == 4
+            assert meeting.held
 
     @pytest.mark.asyncio
     async def test_run_benchmark_with_errors(self, tmp_path):

@@ -1,0 +1,36 @@
+{
+  "key": "a3264545665d56003561d8a07019a52b50b791902de85fe27b3f232555f3ffad",
+  "value": {
+    "id": "msg_011CiWJMJvCA15KdJYrUGKnW",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection targets the bracketed claim that vaccines are indispensable, which is the speaker's own assertion, and argues it overgeneralizes beyond the evidence.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560214,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 141,
+      "prompt_tokens": 627,
+      "total_tokens": 768,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

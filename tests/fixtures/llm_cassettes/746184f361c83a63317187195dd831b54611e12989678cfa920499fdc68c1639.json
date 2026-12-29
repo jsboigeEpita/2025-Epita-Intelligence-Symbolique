@@ -1,0 +1,36 @@
+{
+  "key": "746184f361c83a63317187195dd831b54611e12989678cfa920499fdc68c1639",
+  "value": {
+    "id": "msg_011CiWJMZ2WW4umvjuLZQzsA",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection disputes the claim the speaker makes in their own name (\\\"il faut reconnaître\\\") that every error is fatal, arguing that appeal and pardon procedures can correct errors.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560218,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 245,
+      "prompt_tokens": 633,
+      "total_tokens": 878,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

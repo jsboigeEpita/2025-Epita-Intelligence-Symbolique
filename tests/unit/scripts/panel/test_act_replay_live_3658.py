@@ -720,12 +720,13 @@ def test_the_control_runs_the_real_writers_and_reverts_the_bookkeeping(
     # it. The tag keeps the record's (its absence), like ``rests_on_armed``.
     # ``blind_spot_check_armed`` joined it when the check became the default
     # (#3748): a control's own setup now names it. Same for
-    # ``opening_check_armed`` (#4090).
+    # ``opening_check_armed`` (#4090) and ``objection_aim_armed`` (#4176).
     assert row["reverted"] == [
         "workflow_results",
         "phases_left_out",
         "formal_priority_armed",
         "blind_spot_check_armed",
+        "objection_aim_armed",
         "opening_check_armed",
     ]
     assert set(row["reverted"]) <= set(live.BOOKKEEPING)

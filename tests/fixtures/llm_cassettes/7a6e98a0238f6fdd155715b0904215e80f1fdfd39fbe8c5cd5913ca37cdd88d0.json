@@ -1,0 +1,36 @@
+{
+  "key": "7a6e98a0238f6fdd155715b0904215e80f1fdfd39fbe8c5cd5913ca37cdd88d0",
+  "value": {
+    "id": "msg_011CiWJPvKELSeHFR9KEUSAG",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the reasoning the speech itself gives for Option A (many young readers, so the youth fund is a priority), a claim the speaker presents in their own voice rather than quoting anyone else.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560251,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 289,
+      "prompt_tokens": 641,
+      "total_tokens": 930,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

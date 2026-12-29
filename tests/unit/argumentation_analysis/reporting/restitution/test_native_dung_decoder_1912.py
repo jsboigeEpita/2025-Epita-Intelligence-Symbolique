@@ -38,9 +38,13 @@ from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
     _collect_dung_trace,
     _collect_formal_findings,
     build_act2_evidence,
+    build_act2_prompt,
 )
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
+)
+from argumentation_analysis.reporting.restitution.appendix import (
+    _dung_machinery_section,
 )
 
 
@@ -225,6 +229,26 @@ class TestWitnessZeroAttackPlusAba:
                     "#1912: argument beat carries a Dung rejection fabricated "
                     f"by the ABA sidecar: {a.arg_id} -> {a.dung_rejected!r}"
                 )
+
+    def test_a_graph_without_attack_is_no_evidence_for_the_writer(self):
+        """#4322 — « chaque position conserve son assise face aux attaques
+        reçues » reached Act II for texts on which no attack was recorded.
+        The same graph with one attack still reaches it, and the appendix
+        keeps the empty one."""
+        state = _witness_state()
+        evidence = build_act2_evidence(state)
+        graph = "graphe de Dung (argumentation abstraite)"
+        assert "dung" not in {
+            f.kind for f in evidence.formal_findings + evidence.lens_coverage
+        }
+        assert graph not in build_act2_prompt(evidence)
+        appendix = "\n".join(_dung_machinery_section(vars(state), include_full=False))
+        assert "2 arguments, 0 relations d'attaque" in appendix
+
+        native = state.dung_frameworks["fw_native"]
+        native["attacks"] = [["arg_1", "arg_2"], ["arg_2", "arg_1"]]
+        native["extensions"] = {"all_members": []}
+        assert graph in build_act2_prompt(build_act2_evidence(state))
 
     def test_act3_no_dung_weak_point(self):
         ev = build_act3_evidence(_witness_state())

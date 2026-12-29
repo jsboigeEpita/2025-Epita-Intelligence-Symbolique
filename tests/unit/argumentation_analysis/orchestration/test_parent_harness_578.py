@@ -14,6 +14,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
+
 
 class TestExtractArgumentsForParallel:
     """Test argument extraction from various context sources."""
@@ -173,7 +175,13 @@ class TestInvokeHierarchicalFallacyPerArgument:
 
     @pytest.mark.asyncio
     async def test_parallel_execution_with_mocked_plugin(self):
-        """Simulate 3 arguments analyzed in parallel, verify aggregation."""
+        """Simulate 3 arguments analyzed in parallel, verify aggregation.
+
+        The three per-argument walks meet before any of them answers — the
+        witness is the meeting. A harness that asked for a parallelism and
+        ran its arguments one after the other would leave the first walk
+        waiting for a walk that cannot come.
+        """
         from argumentation_analysis.orchestration.invoke_callables import (
             _invoke_hierarchical_fallacy_per_argument,
         )
@@ -183,6 +191,7 @@ class TestInvokeHierarchicalFallacyPerArgument:
             ("arg_2", "Second argument text is long enough for the test"),
             ("arg_3", "Third argument text is long enough for the test"),
         ]
+        meeting = Rendezvous(parties=3, timeout=5.0)
 
         # Each arg returns 1 fallacy — must be async coroutines
         def make_async_plugin_result(arg_id):
@@ -202,6 +211,7 @@ class TestInvokeHierarchicalFallacyPerArgument:
             )
 
             async def _mock_run(*args, **kwargs):
+                await meeting.arrive()  # the witness: the three walks meet
                 return result_json
 
             return _mock_run
@@ -249,6 +259,7 @@ class TestInvokeHierarchicalFallacyPerArgument:
         ):
             result = await _invoke_hierarchical_fallacy_per_argument("full text", {})
 
+        assert meeting.held
         assert result["parallel_executed"] is True
         assert result["per_argument_count"] == 3
         assert len(result["fallacies"]) == 3

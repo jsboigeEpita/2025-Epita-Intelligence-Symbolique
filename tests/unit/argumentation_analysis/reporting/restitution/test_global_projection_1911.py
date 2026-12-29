@@ -1,8 +1,7 @@
 """#1911 — the global synthesis's structured findings reach Acts II/III.
 
 The projection channel: ``global_projection.project_global_findings`` derives
-bounded, cited findings (cross-axis convergences + deep-synthesis value gates)
-from lower-level state; both acts carry them into their conducted prompts.
+bounded, cited findings (the cross-axis convergences) from lower-level state; both acts carry them into their conducted prompts.
 
 What these tests pin (#1911 DoD):
 
@@ -19,6 +18,8 @@ from __future__ import annotations
 
 import re
 from types import SimpleNamespace
+
+import pytest
 
 from argumentation_analysis.reporting.restitution import global_projection as gp
 from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
@@ -91,7 +92,7 @@ class TestSchema:
         findings = gp.project_global_findings(_flagged_state())
         assert findings, "fixture must produce findings"
         for f in findings:
-            assert f.kind in ("convergence", "gate")
+            assert f.kind == "convergence"
             assert f.cites, f"a {f.kind} finding without anchors is untraceable"
             assert f.statement
 
@@ -114,18 +115,23 @@ class TestTraceability:
         assert len(methods) >= 2
         assert "arg_1" not in f.cites, "a clean argument must not be cited"
 
-    def test_gates_come_from_the_deep_synthesis_ledger(self):
-        findings = gp.project_global_findings(_flagged_state())
-        gates = {f.cites[0]: f for f in findings if f.kind == "gate"}
-        assert set(gates) == {"VG1", "VG2"}
-        assert "True" in gates["VG1"].statement
-        assert "False" in gates["VG2"].statement
-
-    def test_no_workflow_bag_no_gates(self):
-        state = _flagged_state()
-        state.workflow_results = {}
-        kinds = {f.kind for f in gp.project_global_findings(state)}
-        assert "gate" not in kinds
+    @pytest.mark.parametrize("make_state", (_flagged_state, _clean_state))
+    def test_our_own_checks_reach_no_writer(self, make_state):
+        """#4322 — the deep synthesis grades its own page with four checks.
+        Handed to both writers as evidence, they fed sentences about us."""
+        without, with_checks = make_state(), make_state()
+        without.workflow_results = {}
+        with_checks.workflow_results = {
+            "deep_synthesis_value_gates": {"VG1": True, "VG2": {"passed": False}}
+        }
+        assert gp.project_global_findings(with_checks) == gp.project_global_findings(
+            without
+        )
+        for evidence, prompt in (
+            (build_act2_evidence, build_act2_prompt),
+            (build_act3_evidence, build_act3_prompt),
+        ):
+            assert prompt(evidence(with_checks)) == prompt(evidence(without))
 
 
 class TestHonestAbsence:

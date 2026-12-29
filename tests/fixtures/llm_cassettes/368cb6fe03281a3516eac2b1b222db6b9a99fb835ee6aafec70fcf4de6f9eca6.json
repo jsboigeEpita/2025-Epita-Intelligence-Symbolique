@@ -1,0 +1,36 @@
+{
+  "key": "368cb6fe03281a3516eac2b1b222db6b9a99fb835ee6aafec70fcf4de6f9eca6",
+  "value": {
+    "id": "msg_011CiWJNCRYVEbwuJSbAV87U",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The quoted claim about the system collapsing in five years is the government's, which the speech reports in order to reject it as an appeal to fear, and the objection faults that quoted claim's lack of support.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560229,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 779,
+      "prompt_tokens": 810,
+      "total_tokens": 1589,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

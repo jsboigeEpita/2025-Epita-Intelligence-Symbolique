@@ -218,6 +218,7 @@ def join(
     # stack, and this module is loaded when a map is asked for.
     from argumentation_analysis.agents.core.counter_argument.objection_aim import (
         printable_counters,
+        set_aside_count,
     )
 
     counters = printable_counters(state.get("counter_arguments") or [])
@@ -264,6 +265,10 @@ def join(
         review=len((state.get("coverage_review") or {}).get("items") or []),
     )
     unplaced["via"] = via
+    # #4176 — how many were prepared, when none of them is left to print.
+    unplaced["all_set_aside"] = (
+        0 if counters else set_aside_count(state.get("counter_arguments"))
+    )
     return mv, lost, totals, unplaced
 
 
@@ -548,7 +553,23 @@ def _numbers(ranks: list[int]) -> str:
     return ", ".join(map(str, ranks))
 
 
-def examined_note(mv: list[Record], chosen: set[Candidate]) -> list[str]:
+def _all_set_aside_note(count: int) -> str:
+    """#4176 — a report that prints no objection because none was aimed at the
+    speech says so; silence would read as "nothing to object"."""
+    lead = (
+        "L'objection que nous avions préparée ne visait"
+        if count == 1
+        else f"Les {count} objections que nous avions préparées ne visaient"
+    )
+    return (
+        f"{lead} pas le discours lui-même : aucune n'est donc reprise. Cela ne "
+        "veut pas dire qu'il n'y a rien à objecter."
+    )
+
+
+def examined_note(
+    mv: list[Record], chosen: set[Candidate], all_set_aside: int = 0
+) -> list[str]:
     """What the map leaves out, said once, after the last movement.
 
     #4320 — it used to be said under each movement: on nine texts of c29b, 174 of
@@ -602,6 +623,8 @@ def examined_note(mv: list[Record], chosen: set[Candidate]) -> list[str]:
     ]
     if rest:
         said.append("Enregistrés et non repris ici : " + " ; ".join(rest) + ".")
+    if all_set_aside:
+        said.append(_all_set_aside_note(all_set_aside))
     return ["**Ce que cette carte ne dit pas.** " + " ".join(said), ""]
 
 
@@ -731,7 +754,7 @@ def render_map(
             )
         if lines:
             out += lines + [""]
-    out += examined_note(mv, chosen)
+    out += examined_note(mv, chosen, outcomes.get("all_set_aside") or 0)
     uf, uc = outcomes["fallacy"], outcomes["counter"]
     if uf or uc:
         bits = []

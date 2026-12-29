@@ -1,0 +1,36 @@
+{
+  "key": "e315db8b3b30c4ce1e9dee4a10dd1dd1be5ae4cd51a42c01805099202db54b47",
+  "value": {
+    "id": "msg_011CiWJNzbRhktLmcX1MhMj6",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own justification for Option B, arguing that the claim that worn boards justify the purchase is unsupported, which is an argument the speaker makes in their own name.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560238,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 205,
+      "prompt_tokens": 654,
+      "total_tokens": 859,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

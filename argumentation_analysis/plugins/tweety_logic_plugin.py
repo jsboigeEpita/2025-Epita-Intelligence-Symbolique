@@ -438,7 +438,8 @@ class TweetyLogicPlugin:
         description=(
             "Revise a belief set with new evidence using AGM operators. "
             "Input: JSON with 'belief_set' (list of formulas), 'new_belief' (string), "
-            "optional 'method' (dalal/levi). Returns revised belief set."
+            "optional 'method' ('levi': the default, and the only revision operator "
+            "this backend implements). Returns revised belief set."
         ),
     )
     @_jvm_required
@@ -456,10 +457,12 @@ class TweetyLogicPlugin:
         )
 
         handler = BeliefRevisionHandler()
+        # #4303: the default asks for the operator that runs. A name the
+        # handler does not offer is refused there, by name, with the reason.
         result = handler.revise(
             params.get("belief_set", []),
             params["new_belief"],
-            params.get("method", "dalal"),
+            params.get("method", "levi"),
         )
         return json.dumps(result, default=str)
 

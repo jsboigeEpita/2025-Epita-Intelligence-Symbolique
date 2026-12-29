@@ -1,0 +1,36 @@
+{
+  "key": "f19b1fede41a3824a370190fb97837bf25505a2a4cda3691d9631356ca3b8608",
+  "value": {
+    "id": "msg_011CiWJNhLbaRu3ytngna8h4",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection challenges the speaker's own claim that the bracketed formula is a fear appeal, arguing that such a label does not show the claim is false.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560234,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 453,
+      "prompt_tokens": 821,
+      "total_tokens": 1274,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

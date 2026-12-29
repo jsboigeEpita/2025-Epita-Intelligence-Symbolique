@@ -210,7 +210,6 @@ _KIND_READABLE = {
     "modal": "logique modale",
     "dung": "graphe de Dung (argumentation abstraite)",
     "convergence": "convergence inter-axes",
-    "gate": "gate de synthèse",
 }
 
 
@@ -732,8 +731,8 @@ class Act2Evidence:
     # opaque-ID directive so the readable restitution names the real argument.
     deanonymized: bool = True
     # #1911 — the global synthesis channel: bounded structured findings
-    # (cross-axis convergences + deep-synthesis value gates), each citing its
-    # anchors. The narrative weighs them as confidence, never as inventory.
+    # (cross-axis convergences), each citing its anchors. The narrative weighs
+    # them as confidence, never as inventory.
     global_findings: List[GlobalFinding] = field(default_factory=list)
     # #1914 (Acte II slice) — the evidential-role classification of specialist
     # results (decisif / corroborant / contradictoire / non-discriminant),
@@ -2429,17 +2428,14 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
         findings.append(
             FormalFinding(kind="dung", verdict=verdict, detail=detail, separates=True)
         )
-    elif dung_trace.available and (
-        dung_trace.accepted_members or dung_trace.undecided_args
-    ):
-        # #1908: a decodable graph with zero rejections still deserves its
-        # digested sentence — « every support survives » is a finding, not a
-        # silence (the pre-fix code only spoke when something was rejected).
+    elif dung_trace.available and dung_trace.undecided_args:
+        # #3153: an ALL-undecided frame (empty extension, self-attack) has no
+        # accepted member and no rejection — the stand-off is its finding.
+        # #4322: a graph that neither rejects nor leaves open holds no attack.
+        # It establishes nothing about the text, so the writer never hears of
+        # it; the appendix prints it with its count of attacks.
         # #2037: same inventory bridge as the rejection branch — entry total
         # first (#3014), state inventory as the pre-repair fallback.
-        # #3153: an ALL-undecided frame (empty extension, self-attack) has no
-        # accepted member and no rejection — it used to fall through with no
-        # finding at all, silently erasing the stand-off.
         _inv = getattr(state, "identified_arguments", {}) or {}
         n_identified = (
             dung_trace.population_total
@@ -2452,21 +2448,16 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
             f"{reader_consequence(dung_trace.n_arguments, dung_trace.n_attacks, 0, dung_trace.semantics_label, n_identified=n_identified, n_undecided=_undec_id)}. "
             f"{EPISTEMIC_CAVEAT}."
         )
-        _gloss = ACCEPTED_MEANS if dung_trace.accepted_members else UNDECIDED_MEANS
-        if _undec_id:
-            _gloss = f"{_gloss}. {UNDECIDED_MEANS}"
-            if dung_trace.credulously_accepted:
-                _gloss = f"{_gloss}. {CREDULOUS_MEANS}"
+        _gloss = UNDECIDED_MEANS
+        if dung_trace.accepted_members:
+            _gloss = f"{ACCEPTED_MEANS}. {_gloss}"
+        if dung_trace.credulously_accepted:
+            _gloss = f"{_gloss}. {CREDULOUS_MEANS}"
         detail = _dung_detail_with_citable_ref(
             dung_trace.semantics_label, _citable, _gloss
         )
         findings.append(
-            FormalFinding(
-                kind="dung",
-                verdict=verdict,
-                detail=detail,
-                separates=bool(dung_trace.undecided_args),
-            )
+            FormalFinding(kind="dung", verdict=verdict, detail=detail, separates=True)
         )
 
     return findings
@@ -3126,10 +3117,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             for f in evidence.global_findings
         )
         if evidence.global_findings
-        else (
-            "  (aucune convergence inter-axes ni gate de synthèse ne se dégage "
-            "— n'en fabrique aucune)"
-        )
+        else ("  (aucune convergence inter-axes ne se dégage — n'en fabrique aucune)")
     )
 
     # #3884 — the axes that discriminate nothing are a coverage, and the

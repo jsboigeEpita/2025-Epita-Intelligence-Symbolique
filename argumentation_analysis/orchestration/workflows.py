@@ -1418,7 +1418,7 @@ def build_spectacular_workflow() -> WorkflowDefinition:
             depends_on=["fol", "modal", "dung_extensions", "aspic_analysis", "ranking"],
             optional=True,
         )
-        # L6b — Belief revision (Dalal/Levi distance under contradictions) (#507)
+        # L6b — Belief revision (Levi contraction + expansion under contradictions) (#507)
         .add_phase(
             "belief_revision",
             capability="belief_revision",

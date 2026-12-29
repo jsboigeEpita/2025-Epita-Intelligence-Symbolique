@@ -522,8 +522,15 @@ class TestCluedoOracleStateIntegration:
             pytest.fail("Les statistiques Oracle ne sont pas sérialisables en JSON")
 
     @pytest.mark.asyncio
-    async def test_concurrent_operations(self, full_oracle_state):
-        """Test d'opérations concurrentes sur l'état Oracle."""
+    async def test_the_three_gathered_operations_each_return_a_response(
+        self, full_oracle_state
+    ):
+        """Ce que le test prouve : les trois opérations attendues ensemble
+        renvoient chacune une OracleResponse, et l'état compte trois tours.
+
+        Ce qu'il ne prouve pas : qu'elles se sont croisées — le test lit
+        les résultats, pas le vol des opérations.
+        """
         state = full_oracle_state
 
         async def concurrent_operation(agent_name, operation_id):

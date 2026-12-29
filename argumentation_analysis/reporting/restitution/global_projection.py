@@ -8,19 +8,21 @@ II/III never receive their content — the appendix honestly labels both
 
 This module is the mobilisation channel the #1620 comment anticipated ("a
 different gesture — passing the text, not a boolean"): the acts consume a
-BOUNDED, STRUCTURED projection of genuinely global findings — cross-axis
-convergences and the deep-synthesis value gates — never the multi-thousand-
-character prose, never a boolean.
+BOUNDED, STRUCTURED projection of genuinely global findings — the cross-axis
+convergences — never the multi-thousand-character prose, never a boolean.
 
 Traceability is by construction, not by parsing: every finding is derived
 from lower-level state (the same convergence machinery the synthesis phase
-used: fallacies, quality, counters, JTMS, Dung) or from the synthesis's own
-structured verdicts (``workflow_results["deep_synthesis_value_gates"]``).
-No claim enters because "the synthesis text said it".
+used: fallacies, quality, counters, JTMS, Dung). No claim enters because
+"the synthesis text said it".
+
+#4322 — the four pass/fail checks the deep synthesis runs on its own text
+(``workflow_results["deep_synthesis_value_gates"]``) no longer enter. They
+reached both writers under « convergences globales, à tisser comme un degré de
+confiance », and say nothing about the document: they grade our own page.
 
 This module is part of the PROSE reading surface: the 1624 AST guard sweeps
-it alongside the act plugins, so its ``getattr(state, ...)`` calls are what
-makes the ``synthese_globale`` appendix row answerable.
+it alongside the act plugins.
 """
 
 from __future__ import annotations
@@ -32,7 +34,6 @@ from typing import Any, Dict, List, Tuple
 # conducted prompts. Each finding renders as ONE line; these caps bound the
 # section to a few hundred characters whatever the corpus size.
 _MAX_CONVERGENCE_FINDINGS = 4
-_MAX_GATE_FINDINGS = 4
 _STATEMENT_CAP = 160
 
 # Two independent methods agreeing on the same argument is the smallest
@@ -45,12 +46,11 @@ _MIN_CONVERGENCE_SCORE = 2
 class GlobalFinding:
     """One global finding eligible for propagation into the acts.
 
-    ``kind`` — "convergence" (N independent methods agree on one argument)
-    or "gate" (a deep-synthesis value gate verdict).
+    ``kind`` — "convergence" (N independent methods agree on one argument).
 
     ``cites`` — the opaque anchors a reader can follow back to lower-level
-    state: the argument id + method names for a convergence, the gate id for
-    a gate. Never empty (schema-level traceability, #1911 DoD).
+    state: the argument id + method names. Never empty (schema-level
+    traceability, #1911 DoD).
     """
 
     kind: str
@@ -106,24 +106,5 @@ def project_global_findings(state: Any) -> List[GlobalFinding]:
                 cites=(arg_id, *methods),
             )
         )
-
-    # --- gates: the deep synthesis's own structured verdicts (VG1-4) ---
-    workflow_results = getattr(state, "workflow_results", None)
-    gates = (
-        workflow_results.get("deep_synthesis_value_gates")
-        if isinstance(workflow_results, dict)
-        else None
-    )
-    if isinstance(gates, dict) and gates:
-        for gate_id, verdict in list(gates.items())[:_MAX_GATE_FINDINGS]:
-            if not isinstance(verdict, (bool, str, int, float)):
-                verdict = str(verdict)
-            findings.append(
-                GlobalFinding(
-                    kind="gate",
-                    statement=f"{gate_id} : {verdict}"[:_STATEMENT_CAP],
-                    cites=(str(gate_id),),
-                )
-            )
 
     return findings

@@ -1,0 +1,36 @@
+{
+  "key": "abb227b7c6933095361d4585c2fae7a26591a7227c13d17c7d84ff0f0c673d81",
+  "value": {
+    "id": "msg_011CiWJMs8vk3Ljhg9YSNQzJ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The objection rejects the sceptics' claim that the climate has always changed, which the speaker reports in order to dismiss it, rather than criticising the speaker's own assertions or defending them.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560223,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 419,
+      "prompt_tokens": 644,
+      "total_tokens": 1063,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
