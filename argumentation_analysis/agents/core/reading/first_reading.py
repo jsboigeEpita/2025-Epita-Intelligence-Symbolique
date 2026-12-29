@@ -2114,6 +2114,56 @@ def _finding_move_indices(state: Any) -> frozenset:
     return named_moves_with_retained_finding(state)
 
 
+#: The label of a note that carries moves.
+_NOTE_HEADER_FR = (
+    "LECTURE PREMIÈRE — un seul lecteur, sur le texte entier, avant les "
+    "instruments. Ce sont des GESTES DU TEXTE, pas un verdict d'instrument : "
+    "ne les présente jamais comme un sophisme ni comme une note."
+)
+
+#: The same label for a writer that receives only what speaks of the document
+#: (#4322): what the lines are, without who read them nor before what.
+_MOVES_HEADER_FR = (
+    "GESTES DU TEXTE — ce que le discours fait, relevé dans ses mots. Ne les "
+    "présente jamais comme un sophisme ni comme une note."
+)
+
+#: The lines of the note that count or order OUR reading, never the text. A
+#: reading bounded to a window keeps its scope line: there, the lines below
+#: cover a part of the document only.
+_READING_COUNT_LINE = re.compile(
+    r"^  (?:"
+    r"Portée : document entier lu une fois\.$"
+    r"|Ordre : celui du document, "
+    r"|\d+ gestes nommés, "
+    r"|\d+ geste\(s\) écarté\(s\) : "
+    r"|\d+ objet\(s\) illisible\(s\) : "
+    r"|- [^:]+ : aucun geste retenu \("
+    r")"
+)
+
+
+def first_reading_moves(note: str) -> str:
+    """:func:`first_reading_note` without its counts of our own reading (#4322).
+
+    Empty for a note that carries no move: a failed or empty reading says
+    nothing about the document, and the scope note says it to the reader.
+    """
+    if not note.startswith(_NOTE_HEADER_FR):
+        return ""
+    lines = [_MOVES_HEADER_FR]
+    for line in note[len(_NOTE_HEADER_FR) :].split("\n")[1:]:
+        if _READING_COUNT_LINE.match(line):
+            continue
+        if line.startswith("  Ordre : "):
+            line = (
+                "  Ordre : thèse, mécanisme et piliers d'abord ; la position de "
+                "chaque geste est dans sa ligne."
+            )
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def first_reading_note(state: Any) -> str:
     """The labelled block a writer prepends to its own prompt (#3395 ask 3).
 
@@ -2226,9 +2276,7 @@ def first_reading_note(state: Any) -> str:
         # cycle 2: a thesis at 94 % read as the speech's opening call).
         order_line = "  Ordre : celui du document, du premier geste au dernier."
     lines = [
-        "LECTURE PREMIÈRE — un seul lecteur, sur le texte entier, avant les "
-        "instruments. Ce sont des GESTES DU TEXTE, pas un verdict d'instrument : "
-        "ne les présente jamais comme un sophisme ni comme une note.",
+        _NOTE_HEADER_FR,
         f"  Portée : {extent}.",
         order_line,
     ]

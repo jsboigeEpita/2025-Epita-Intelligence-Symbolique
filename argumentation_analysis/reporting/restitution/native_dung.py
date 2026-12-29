@@ -477,7 +477,7 @@ def dung_reading(
 _ARBITRATION_UNIT_CAP = 8
 
 
-def arbitration_note(state: Any) -> str:
+def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
     """#2928 — the Dung-arbitration statement, rendered by its one reader.
 
     Reads the ``dung_arbitration`` framework the state writer files
@@ -501,6 +501,12 @@ def arbitration_note(state: Any) -> str:
     Fault names come from candidate provenance or a unique historical match.
     A contest without resolvable names is counted rather than invented; the
     associated passage is included when available.
+
+    ``decided_only`` (#4322) is the form for a writer that receives only what
+    says something about the document: the contests one reading wins, once
+    each. A contest that sets both readings aside, or leaves both open, tells
+    the passage's two readings apart in nothing; the counts of what the note
+    leaves out speak of the stage. Empty when no contest is won.
     """
     frameworks = getattr(state, "dung_frameworks", {}) or {}
     if not isinstance(frameworks, dict):
@@ -603,6 +609,8 @@ def arbitration_note(state: Any) -> str:
                 slot["kept"].append(name)
 
     if not attacks:
+        if decided_only:
+            return ""
         return (
             "ARBITRAGE DUNG ENTRE FAMILLES RIVALES — l'étage a tourné : aucune "
             "famille rivale ne conteste une détection sur la même unité, et "
@@ -629,6 +637,13 @@ def arbitration_note(state: Any) -> str:
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
     lines: List[str] = []
     arguments = getattr(state, "identified_arguments", {}) or {}
+    if decided_only:
+        won = {
+            key: slot
+            for key, slot in contests.items()
+            if slot["aside"] and slot["kept"]
+        }
+        ordered_units = [u for u in ordered_units if any(k[0] == u for k in won)]
     for unit in ordered_units[:_ARBITRATION_UNIT_CAP]:
         argument = arguments.get(unit, {}) if isinstance(arguments, dict) else {}
         raw_text = (
@@ -643,6 +658,19 @@ def arbitration_note(state: Any) -> str:
             else (f"unité {unit}" if unit else "une même unité")
         )
         details: List[str] = []
+        if decided_only and not text:
+            continue
+        if decided_only:
+            for key in ordered_pairs:
+                if key[0] == unit and key in won:
+                    detail = (
+                        f"« {_fr_list(won[key]['kept'])} » résiste à "
+                        f"« {_fr_list(won[key]['aside'])} »"
+                    )
+                    if detail not in details:
+                        details.append(detail)
+            lines.append(f"  • {where} : {' ; '.join(details)}.")
+            continue
         for key in ordered_pairs:
             if key[0] != unit:
                 continue
@@ -660,6 +688,16 @@ def arbitration_note(state: Any) -> str:
                 outcome = "concours INDÉCIDÉ"
             details.append(f"{fams} se contestent sur la même unité : {outcome}")
         lines.append(f"  • {where} : {' ; '.join(details)}.")
+    if decided_only:
+        if not lines:
+            return ""
+        return (
+            "LECTURES RIVALES D'UN MÊME PASSAGE (deux procédés se disputent le "
+            "passage, l'un résiste à l'autre ; aucun n'est retiré) :\n"
+            + "\n".join(lines)
+            + "\nDis-le dans le battement du passage, comme deux lectures possibles "
+            "dont l'une est la mieux appuyée."
+        )
     overflow = max(0, len(ordered_units) - _ARBITRATION_UNIT_CAP)
     overflow_parts = []
     if overflow:

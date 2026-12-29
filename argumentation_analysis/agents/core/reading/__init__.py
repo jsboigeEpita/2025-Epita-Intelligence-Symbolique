@@ -50,6 +50,7 @@ from argumentation_analysis.agents.core.reading.first_reading import (
     document_statements_for_unit,  # #3416
     examined_unit_budget,  # #3511
     extract_first_reading,
+    first_reading_moves,  # #4322
     first_reading_note,
     is_editorial_move,  # #4037
     move_kind,
@@ -83,6 +84,7 @@ __all__ = [
     "document_statements_for_unit",
     "examined_unit_budget",
     "extract_first_reading",
+    "first_reading_moves",
     "first_reading_note",
     "is_editorial_move",
     "move_kind",

@@ -135,6 +135,10 @@ MOVEMENT_COUNT_RULE = (
     "couverture non repris sur M ».\n"
 )
 
+#: #4322 — the same right to a beat, without the count: the writer that
+#: receives only what says something about the document is asked for no tally.
+MOVEMENT_BEAT_RULE = "- CHAQUE mouvement remis ci-dessus a droit à un battement.\n"
+
 #: #3560, coordinator finding 14/11 — is the REVIEW-ITEM channel's treatment
 #: measure PROVEN on the recorded panel states? No, and the replay measured
 #: why, twice. First, the quote's 4-word run is language-bound (an English
@@ -863,7 +867,9 @@ def render_contract_motif(
     return "Acte II : " + " ; ".join(parts) + " (#3560)"
 
 
-def apply_render_contract(narrative: str, evidence: Any, state: Any) -> Tuple[str, str]:
+def apply_render_contract(
+    narrative: str, evidence: Any, state: Any, *, counts_in_the_act: bool = True
+) -> Tuple[str, str]:
     """Apply the contract to one woven act: the narrative, and the motif.
 
     The one entry point the act's builder calls, on the FINAL prose (after
@@ -872,7 +878,15 @@ def apply_render_contract(narrative: str, evidence: Any, state: Any) -> Tuple[st
     rewritten, the producer's count line appended when a channel was left
     uncounted — and the motif for the ``degraded`` map (empty when the
     contract already held).
+
+    ``counts_in_the_act=False`` (#4322): the writer received no review item and
+    was asked for no count, so nothing is rewritten or appended — a movement
+    the act left aside is recorded in the motif only.
     """
+    if not counts_in_the_act:
+        return narrative, render_contract_motif(
+            read_render_contract(narrative, evidence, None)
+        )
     reading = read_render_contract(narrative, evidence, state)
     narrative, rewritten = correct_stated_counts(narrative, reading)
     motif = render_contract_motif(reading, rewritten)

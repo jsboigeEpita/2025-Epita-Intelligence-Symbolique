@@ -836,6 +836,13 @@ def coverage_item_line(
     return head + " ; " + " ; ".join(clauses) + "."
 
 
+#: The attribution every line of :func:`coverage_procede_lines` opens on.
+COVERAGE_PROCEDE_LEAD = (
+    "Procédé relevé par la revue de couverture (lecture du document "
+    "entier après les phases profondes), pas par les phases profondes : "
+)
+
+
 def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
     """One procédé line per fallacy the coverage walk retained (#3505 part 2).
 
@@ -885,8 +892,7 @@ def coverage_procede_lines(item: Dict[str, Any]) -> List[str]:
         )
         explanation = _one_line(str(data.get("explanation") or ""))
         lines.append(
-            "Procédé relevé par la revue de couverture (lecture du document "
-            "entier après les phases profondes), pas par les phases profondes : "
+            f"{COVERAGE_PROCEDE_LEAD}"
             f"{label} — {detector_confidence_note(confidence)}. "
             f"Justification : {explanation}"
         )

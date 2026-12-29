@@ -605,6 +605,11 @@ def _reason_clause(reason: Any) -> str:
     return _REASON_CLAUSES.get(prefix, "")
 
 
+#: How the block announces a located pair — the only case that says something
+#: about the document rather than about the check.
+LOCATED_CONTRADICTION_LEAD = "Le solveur établit une contradiction entre deux passages "
+
+
 def cross_passage_note(state: Any) -> str:
     """The one reader-facing block of the check (#3432 ask 6b, #1941).
 
@@ -683,10 +688,7 @@ def cross_passage_note(state: Any) -> str:
             left = finding["left"]
             right = finding["right"]
             gap = finding.get("gap")
-            lines.append(
-                "Le solveur établit une contradiction entre deux passages "
-                f"à {gap} caractères d'écart :"
-            )
+            lines.append(f"{LOCATED_CONTRADICTION_LEAD}à {gap} caractères d'écart :")
             for entry in (left, right):
                 quote = str(entry.get("quote") or "")
                 offset = entry.get("offset")
