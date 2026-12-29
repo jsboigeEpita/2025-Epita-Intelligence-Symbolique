@@ -1,0 +1,36 @@
+{
+  "key": "df22425ee5cc43a46eab5807735d89cdab29637b09a1bef1b4f629c8ea9b5c37",
+  "value": {
+    "id": "msg_011CiWJNPvbYUAZiVFqnooXg",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The objection attacks the quoted phrase \\\"dans l'ordre des choses\\\", which the speaker only reports as the unions' charge against the government rather than asserting it themselves.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560232,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 778,
+      "prompt_tokens": 799,
+      "total_tokens": 1577,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

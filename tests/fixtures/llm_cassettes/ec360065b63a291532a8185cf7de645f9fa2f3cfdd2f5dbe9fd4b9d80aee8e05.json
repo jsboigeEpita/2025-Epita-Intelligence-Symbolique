@@ -1,0 +1,36 @@
+{
+  "key": "ec360065b63a291532a8185cf7de645f9fa2f3cfdd2f5dbe9fd4b9d80aee8e05",
+  "value": {
+    "id": "msg_011CiWJMZ21fwMajAeWTgwDZ",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection attacks the speaker's own claim that the death penalty is necessary, arguing that the speaker fails to show that no alternative such as incompressible life imprisonment would suffice.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560218,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 167,
+      "prompt_tokens": 639,
+      "total_tokens": 806,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

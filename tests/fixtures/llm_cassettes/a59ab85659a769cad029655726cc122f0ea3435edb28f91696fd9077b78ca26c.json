@@ -1,0 +1,36 @@
+{
+  "key": "a59ab85659a769cad029655726cc122f0ea3435edb28f91696fd9077b78ca26c",
+  "value": {
+    "id": "msg_011CiWJMkNsvzJhi1a63rUfK",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"A\", \"reason\": \"The objection criticizes the speaker's own vague characterization of the minimizers' position, conflating two distinct theses, so it targets something the speaker asserts in their own name rather than merely reporting a view to reject it.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560223,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 856,
+      "prompt_tokens": 635,
+      "total_tokens": 1491,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}

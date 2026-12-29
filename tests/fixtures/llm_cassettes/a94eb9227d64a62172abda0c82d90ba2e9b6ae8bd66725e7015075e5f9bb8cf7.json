@@ -1,0 +1,36 @@
+{
+  "key": "a94eb9227d64a62172abda0c82d90ba2e9b6ae8bd66725e7015075e5f9bb8cf7",
+  "value": {
+    "id": "msg_011CiWJNCDeR2rQNrMZwhMWR",
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "content": "{\"verdict\": \"C\", \"reason\": \"The objection attacks the Prime Minister's argument that reform is necessary because all European countries have reformed, a position the speech only reports in indirect speech in order to reject it.\"}",
+          "refusal": null,
+          "role": "assistant",
+          "annotations": null,
+          "audio": null,
+          "function_call": null,
+          "tool_calls": null
+        }
+      }
+    ],
+    "created": 1798560228,
+    "model": "claude-haiku-5-5",
+    "object": "chat.completion",
+    "metadata": null,
+    "moderation": null,
+    "service_tier": null,
+    "system_fingerprint": null,
+    "usage": {
+      "completion_tokens": 445,
+      "prompt_tokens": 812,
+      "total_tokens": 1257,
+      "completion_tokens_details": null,
+      "prompt_tokens_details": null
+    }
+  }
+}
