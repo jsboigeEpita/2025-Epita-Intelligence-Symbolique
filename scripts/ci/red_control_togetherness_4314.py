@@ -29,6 +29,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import argumentation_analysis.core.reading_window as reading_window  # noqa: E402
+from argumentation_analysis.core.cluedo_oracle_state import (  # noqa: E402
+    CluedoOracleState,
+)
 from tests.integration.workers import (
     worker_oracle_integration as oracle_file,
 )  # noqa: E402
@@ -124,20 +127,26 @@ def _pipeline_witness() -> None:
 
 
 def _oracle_witness() -> None:
-    """The oracle site — the queries are gathered one after the other."""
-    original_gather = asyncio.gather
+    """The oracle site — the Oracle serialises its dataset calls.
 
-    async def _one_at_a_time(*awaitables, **kwargs):  # type: ignore[no-untyped-def]
-        return [await _awaitable for _awaitable in awaitables]
+    The control acts on the **Oracle**, not on the test: a lock around the
+    dataset call makes the Oracle answer one query at a time, and the
+    meeting — which stands inside that call — can no longer be held.
+    """
+    lock = asyncio.Lock()
+    real_query_oracle = CluedoOracleState.query_oracle
 
-    with mock.patch.object(asyncio, "gather", _one_at_a_time), mock.patch.object(
-        oracle_file, "Rendezvous", _short_meeting
-    ):
+    async def _serialised_query_oracle(self, *args, **kwargs):  # type: ignore[no-untyped-def]
+        async with lock:
+            return await real_query_oracle(self, *args, **kwargs)
+
+    with mock.patch.object(
+        CluedoOracleState, "query_oracle", _serialised_query_oracle
+    ), mock.patch.object(oracle_file, "Rendezvous", _short_meeting):
         witness = (
             oracle_file.TestOraclePerformanceIntegration().test_concurrent_oracle_operations
         )
         _run(lambda: witness(None))
-    asyncio.gather = original_gather
 
 
 WITNESSES: Tuple[Tuple[str, Callable[[], None]], ...] = (
