@@ -1757,6 +1757,12 @@ async def _generate_counters_for_targets(
     (:func:`_fallacy_reading_target`). They are batched apart, under the
     instruction to answer the passage and not the reading; the other batches
     keep the prompt they had.
+
+    #4288 — the prompt asks for one more field, ``outside_fact``: the fact the
+    objection relies on that the passage does not state, in one short
+    sentence, or an empty string; and it says to argue from the passage first
+    when both are possible. The stamper keeps the field; a reply that carries
+    none is recorded as not said, never as "none".
     """
     counters: List[Dict[str, Any]] = []
     det_params = _get_determinism_params()
@@ -1790,6 +1796,9 @@ async def _generate_counters_for_targets(
     # unify the two branches.
     # #1649 — the reply says WHICH part of the target it attacks; the ASPIC
     # consumer turns an "inference" counter into one undercut rule.
+    # #4288 — the reply also says which fact outside the passage the objection
+    # relies on, if any: the report states it as unverified, and never in its
+    # own name.
     system_prompt = (
         "You are an expert in argumentation and counter-argument generation. "
         + prompt_count_clause
@@ -1797,11 +1806,17 @@ async def _generate_counters_for_targets(
         "verbatim in target_argument. For each counter, attacked_component "
         "names WHICH part of the target it attacks: premise (one of its "
         "stated premises), inference (the step from premises to conclusion), "
-        "or conclusion (the claim itself). Respond with ONLY a JSON array:\n"
+        "or conclusion (the claim itself). Argue from the passage first when "
+        "both are possible. outside_fact names the fact the objection relies "
+        "on that the passage does not state, in one short sentence, or an "
+        "empty string when it relies on none. Respond with ONLY a JSON "
+        "array:\n"
         '[{"counter_argument": "text", "strategy_used": "name", '
         '"target_argument": "[key of the item you counter]", '
         f'"strength": "{strength_scale}", '
         '"attacked_component": "premise|inference|conclusion", '
+        '"outside_fact": "the fact it relies on that the passage does not '
+        'state, or an empty string", '
         '"reasoning": "why this works"}, ...]\n' + DECISIVE_CRITERION
     )
     passage_prompt = f"{system_prompt}\n\n{_PASSAGE_REPLY_INSTRUCTION}"
@@ -1933,8 +1948,29 @@ def _stamp_counter_targets(
             ca["attacked_component"] = component
         else:
             ca.pop("attacked_component", None)
+        # #4288 — the fact the objection says it relies on, kept as the model
+        # wrote it, on one line. An empty string says it relies on none, and
+        # is kept as such; no field, or one that is not a string, is not said
+        # and stays absent — never read as "none".
+        outside = ca.get("outside_fact")
+        if isinstance(outside, str):
+            ca["outside_fact"] = " ".join(outside.split())
+        else:
+            ca.pop("outside_fact", None)
         stamped.append(ca)
     return stamped
+
+
+def _outside_fact_field(ca: Dict[str, Any]) -> Dict[str, str]:
+    """#4288 — ``outside_fact`` for the state, as the stamper kept it.
+
+    The field itself when the counter carries a string — an empty one says
+    the objection relies on no outside fact, and is kept as such; nothing
+    when it carries none, so the state records "not said" by the key's
+    absence.
+    """
+    outside = ca.get("outside_fact")
+    return {"outside_fact": outside} if isinstance(outside, str) else {}
 
 
 def _evaluator_mark(ca: Dict[str, Any]) -> Optional[float]:
@@ -2056,6 +2092,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
                 strategy=str(ca.get("strategy_used", "")),
                 score=score,
                 target_arg_id=tid,
+                **_outside_fact_field(ca),
             )
             added += 1
         except Exception as e:
@@ -2117,6 +2154,7 @@ async def _generate_counter_arguments_from_state(state: Any) -> Dict[str, Any]:
                             strategy=str(ca.get("strategy_used", "")),
                             score=score,
                             target_arg_id=tid,
+                            **_outside_fact_field(ca),
                         )
                         added += 1
                     except Exception as e:

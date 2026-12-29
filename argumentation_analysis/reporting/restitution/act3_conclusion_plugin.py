@@ -163,6 +163,9 @@ from argumentation_analysis.agents.core.counter_argument.objection_aim import (
 from argumentation_analysis.agents.core.counter_argument.document_reply import (
     reply_note,  # #4176 — does the document reply to the objection
 )
+from argumentation_analysis.agents.core.counter_argument.outside_fact import (
+    outside_fact_note,  # #4288 — does the objection rest on an outside fact
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     confidence_of,  # #3231
     detector_confidence_note,  # #3231
@@ -607,6 +610,9 @@ class CounterStrategy:
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
+    # #4288 — that the objection rests on a fact from outside the text, in one
+    # fixed form; empty when it declares none or says nothing.
+    outside_note: str = ""
 
 
 @dataclass
@@ -3683,6 +3689,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
                 target_arg_id=str(tid),
                 snippet=_truncate(content, _COUNTER_CAP),
                 reply_note=reply_note(ca),
+                outside_note=outside_fact_note(ca),
             )
         )
 
@@ -4362,6 +4369,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         counters_lines = "\n".join(
             f"  - Pour contrer {cs.target_arg_id}{_strategy_suffix(cs.strategy)} : {cs.snippet}"
             + (f"\n    {cs.reply_note}" if cs.reply_note else "")
+            # #4288 — the reader is told that the objection rests on a fact the
+            # text does not state, so that it is not taken as established.
+            + (f"\n    {cs.outside_note}" if cs.outside_note else "")
             for cs in shown_counters
         )
     else:

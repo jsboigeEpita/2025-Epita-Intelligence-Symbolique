@@ -527,6 +527,9 @@ def test_the_record_act_ii_is_given_carries_no_verdict():
         "target_arg_id",
         "snippet",
         "reply_note",
+        # #4288 — the note saying the objection rests on a fact from outside
+        # the text: a note, not a verdict.
+        "outside_note",
     }
     with pytest.raises(TypeError):
         CounterEvidence(
@@ -563,6 +566,9 @@ def test_act_ii_evidence_carries_the_objection_without_any_verdict():
         "target_arg_id",
         "snippet",
         "reply_note",
+        # #4288 — the note saying the objection rests on a fact from outside
+        # the text: a note, not a verdict.
+        "outside_note",
     }
     assert not hasattr(seen[0], "is_valid_attack")
     assert not hasattr(seen[0], "counter_succeeds")
