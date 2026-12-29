@@ -76,7 +76,7 @@ async def run(model: str, output: TextIO) -> dict[str, Any]:
     from argumentation_analysis.orchestration.invoke_callables import (
         _generate_counters_for_targets,
     )
-    from openai import AsyncOpenAI
+    from argumentation_analysis.core.utils.network_utils import build_async_openai_client
 
     # Imports may load dotenv files. Reassert the local-only route afterwards.
     configure_local_route(model)
@@ -105,7 +105,9 @@ async def run(model: str, output: TextIO) -> dict[str, Any]:
             return await original_call(call, settings, label)
 
     setattr(plugin, "_llm_call_with_cap_refusal", serial_call)
-    client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"], base_url=endpoint)
+    client = build_async_openai_client(
+        api_key=os.environ["OPENAI_API_KEY"], base_url=endpoint
+    )
     result: dict[str, Any] = {
         "model": model,
         "endpoint": endpoint,
