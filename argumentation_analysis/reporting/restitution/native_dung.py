@@ -545,10 +545,13 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         p = prov.get(cid)
         return str(p.get("target_argument") or "").strip() if p else ""
 
+    candidate_paths: Dict[str, str] = {}
+
     def _fault(cid: str) -> str:
         p = prov.get(cid) or {}
         name = str(p.get("fallacy_type") or "").strip()
         if name:
+            candidate_paths[cid] = str(p.get("taxonomy_path") or "")
             return name
         # Old candidate ids are positions, not finding ids. Only a unique
         # family/unit match permits joining them to a recorded finding.
@@ -568,6 +571,7 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         ]
         if len(matches) != 1:
             return ""
+        candidate_paths[cid] = str(matches[0].get("taxonomy_path") or "")
         return str(
             matches[0].get("type") or matches[0].get("fallacy_type") or ""
         ).strip()
@@ -598,11 +602,12 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             identical += 1
             continue
         slot = contests.setdefault(
-            (unit, a, b), {"families": [], "aside": [], "kept": []}
+            (unit, a, b), {"families": [], "paths": [], "aside": [], "kept": []}
         )
         for cid, name in zip((a, b), names):
             if name not in slot["families"]:
                 slot["families"].append(name)
+                slot["paths"].append(candidate_paths.get(cid, ""))
             if cid in eliminated and name not in slot["aside"]:
                 slot["aside"].append(name)
             elif cid in surviving and name not in slot["kept"]:
@@ -632,6 +637,18 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             return (head or unit, int(tail))
         except ValueError:
             return (unit, 0)
+
+    from argumentation_analysis.utils.taxonomy_loader import taxonomy_definition
+
+    defined_names: Set[str] = set()
+
+    def _defined_name(name: str, path: str) -> str:
+        key = name.casefold()
+        if key in defined_names:
+            return name
+        defined_names.add(key)
+        definition = taxonomy_definition(name, path or None)
+        return f"{name} ({definition})" if definition else name
 
     ordered_pairs = sorted(contests, key=lambda key: (_unit_sort_key(key[0]), key[1:]))
     ordered_units = list(dict.fromkeys(key[0] for key in ordered_pairs))
@@ -675,7 +692,12 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
             if key[0] != unit:
                 continue
             slot = contests[key]
-            fams = _fr_list(slot["families"])
+            fams = _fr_list(
+                [
+                    _defined_name(name, path)
+                    for name, path in zip(slot["families"], slot["paths"])
+                ]
+            )
             if slot["aside"]:
                 aside = _fr_list(slot["aside"])
                 if slot["kept"]:
