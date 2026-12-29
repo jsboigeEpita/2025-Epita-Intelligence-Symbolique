@@ -16,9 +16,9 @@ N'est **pas** la famille principale de plugins SK (celle-ci est [`plugins/`](../
 
 Chaînes production mesurées :
 
-- `FrenchFallacyAdapter` → [`plugins/french_fallacy_plugin.py`](../plugins/french_fallacy_plugin.py) `:15` → lazy-load [`agents/factory.py:74-75`](../agents/factory.py) ; import direct [`orchestration/invoke_callables.py:5589`](../orchestration/invoke_callables.py) (hybride) ; `justify_fallacy` en fallback d'explication [`orchestration/state_writers.py:720-724`](../orchestration/state_writers.py).
-- `DungStudentProvider` (classe) → [`orchestration/invoke_callables.py:7877`](../orchestration/invoke_callables.py) (hint `dung_provider_hint == "abs_arg_dung_student"`, #908) et `:8188` (backend de comparaison Dung).
-- `ContextualFallacyDetectorAdapter` → [`core/bootstrap.py:9-10,166`](../core/bootstrap.py) (bootstrap importé par `api/main.py:25`, `orchestration/service_manager.py:53`, `pipelines/unified_text_analysis.py:84`).
+- `FrenchFallacyAdapter` → [`plugins/french_fallacy_plugin.py`](../plugins/french_fallacy_plugin.py) `:15` → lazy-load [`agents/factory.py`](../agents/factory.py) ; import direct dans `_invoke_hybrid_fallacy` de [`orchestration/invoke_callables.py`](../orchestration/invoke_callables.py) ; `justify_fallacy` en fallback d'explication dans `_write_hierarchical_fallacy_to_state` de [`orchestration/state_writers.py`](../orchestration/state_writers.py).
+- `DungStudentProvider` (classe) → `_invoke_dung_extensions` dans [`orchestration/invoke_callables.py`](../orchestration/invoke_callables.py) (hint `dung_provider_hint == "abs_arg_dung_student"`, #908) et `_default_student_dung_backend` (comparaison Dung).
+- `ContextualFallacyDetectorAdapter` → `ProjectContext.get_fallacy_detector` dans [`core/bootstrap.py`](../core/bootstrap.py) (bootstrap importé par `api/main.py:25`, `orchestration/service_manager.py:53`, `pipelines/unified_text_analysis.py:84`).
 - **Retirés (#2116 A2)** : `register_dung_student_provider` et `invoke_dung_student` — 0 appelant production (grep plein dépôt) ; l'accès réel instancie la classe directement. La classe reste active.
 
 ## Amont / aval
