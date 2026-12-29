@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 if TYPE_CHECKING:
     from argumentation_analysis.agents.core.context.arena_place import ArenaPlaceCheck
@@ -87,6 +87,26 @@ class ArenaRecord:
     # check is the state's, and a documented arena (#3073) is not confronted:
     # the corpus record is stated as recorded.
     place_check: Optional[ArenaPlaceCheck] = None
+    # #3556 — the document's own words for this arena, when the check located
+    # them: the value is then the document's, no longer an inference.
+    document_quote: str = ""
+
+
+def checked_quotes(state: Any, key: str) -> List[Dict[str, Any]]:
+    """#3556 — the entries of the document check that carry a located passage.
+
+    Act I runs the check and leaves it on the state; both shared records read
+    it here, so every section that quotes a record quotes the same answer.
+    Before, Act I alone read it: on one panel document the other three sections
+    went on calling « never verified » a name the document prints.
+    """
+    check = getattr(state, "speaker_party_check", None)
+    if not isinstance(check, dict) or check.get("status") != "ok":
+        return []
+    entries = check.get(key)
+    if not isinstance(entries, list):
+        return []
+    return [e for e in entries if isinstance(e, dict) and e.get("quote")]
 
 
 def _cap(text: str) -> str:
@@ -173,7 +193,9 @@ def build_arena_record(state: Any) -> ArenaRecord:
     stakes = getattr(state, "stakes_and_stakeholders", {}) or {}
     if isinstance(stakes, dict):
         value = str(stakes.get("discursive_arena", "") or "").strip()
-        if value:
+        # The extractor writes « unknown » when it reads none: that documents
+        # nothing, on this side as on the metadata's.
+        if _documents(value):
             # #3989 — the extractor's reading is confronted with the document
             # before it is stated: a place the document does not contain is
             # replaced by the one the document states. The record carries the
@@ -186,11 +208,20 @@ def build_arena_record(state: Any) -> ArenaRecord:
             )
 
             check = confront_state_places(state)
+            arena = _cap(apply_place_check(value, check))
             return ArenaRecord(
-                value=_cap(apply_place_check(value, check)),
+                value=arena,
                 provenance=PROVENANCE_INFERRED,
                 source_key="discursive_arena",
                 place_check=check,
+                document_quote=next(
+                    (
+                        entry["quote"]
+                        for entry in checked_quotes(state, "occasion")
+                        if entry.get("name") == arena
+                    ),
+                    "",
+                ),
             )
     return ArenaRecord()
 
@@ -207,7 +238,13 @@ def format_arena_line(record: ArenaRecord) -> str:
         # inférée), never the internal dotted path that carried it;
         # ``source_key`` stays on the record for tests and debugging.
         return f"Arène discursive : {record.value} " f"(provenance : {_LABEL_METADATA})"
-    line = f"Arène discursive : {record.value} " f"(provenance : {_LABEL_INFERRED})"
+    if record.document_quote:
+        line = (
+            f"Arène discursive : {record.value} "
+            f"(dite par le document lui-même : « {record.document_quote} »)"
+        )
+    else:
+        line = f"Arène discursive : {record.value} (provenance : {_LABEL_INFERRED})"
     check = record.place_check
     if check is not None and check.contradicted:
         # #3989 — the confrontation is stated, and the place the document does

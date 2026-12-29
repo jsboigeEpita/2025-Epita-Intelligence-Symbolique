@@ -40,7 +40,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
 import yaml
@@ -1279,33 +1279,11 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         "players": {},
         "stakeholders": {},
     }
-    speaker_quote = ""
     if check.get("status") == "ok":
         for entry in check.get("parties", []):
             source, name = entry.get("source"), entry.get("name")
             if source in checked_parties and name and entry.get("quote"):
                 checked_parties[source][name] = entry
-        for entry in check.get("speaker", []):
-            if entry.get("name") == evidence.speaker.value and entry.get("quote"):
-                speaker_quote = entry["quote"]
-                break
-        characters = {
-            entry["name"]
-            for entry in check.get("names", [])
-            if entry.get("is") == "character" and entry.get("name")
-        }
-        if characters:
-            evidence = replace(
-                evidence,
-                speaker=replace(
-                    evidence.speaker,
-                    other_voices=tuple(
-                        voice
-                        for voice in evidence.speaker.other_voices
-                        if voice.value not in characters
-                    ),
-                ),
-            )
 
     # --- Mode vertueux (spec §5) — anticipation qui ne se concrétise pas ---
     vm = evidence.virtuous_mode
@@ -1356,7 +1334,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
     # #3082 — le locuteur, même partage : la même ligne que celle des Actes
     # II et III, rendue hors du conditionnel `has_stakes` pour les mêmes
     # raisons (un locuteur documenté n'est pas un enjeu extrait).
-    stakes_block += f"\n  {format_speaker_line(evidence.speaker, speaker_quote)}"
+    stakes_block += f"\n  {format_speaker_line(evidence.speaker)}"
     reactions = evidence.audience_reactions
     if isinstance(reactions, dict):
         count = reactions.get("count")
@@ -1545,7 +1523,7 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         # #3572 — the rule of the record quoted above, not the constant: a
         # documented speaker never receives the absent case's sentence, and
         # a line carrying two names gets the conflict's branch.
-        f"{speaker_naming_rule(evidence.speaker, speaker_quote)}\n"
+        f"{speaker_naming_rule(evidence.speaker)}\n"
         "- Pour le spectre, ancre chaque famille sur le contexte qui la rend\n"
         "  probable pour ce genre (ex. « dans un discours politique, l'appel à\n"
         "  l'autorité et l'attaque personnelle sont à guetter car… »).\n"
