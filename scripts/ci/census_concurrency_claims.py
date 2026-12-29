@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """#4317 — the census of tests that claim a concurrency and prove none.
 
-A test function **claims a concurrency** when its name or its docstring names
-one (``concurrent``, ``parallel``, ``simultaneous``, ``together``, ``wave``) in
-the sense of parties running at the same time. Such a claim must be backed by
+A test function **claims a concurrency** when its name names one
+(``concurrent``, ``parallel``, ``simultaneous``, ``together``, ``wave``), or
+when its docstring names one of the first three, in the sense of parties
+running at the same time. Such a claim must be backed by
 a **witness**: something only a concurrent execution can produce — a count of
 parties in flight, a maximum observed in flight, an event or a barrier, a
 lock, a budget whose subject *is* the concurrency. Without a witness the test
 passes **identically** on a strictly sequential implementation: the name then
 promises something the assertion never checks.
 
-**The rule.** A test function enters the population when its name or its
-docstring holds a concurrency word AND its own source holds no in-flight
-witness. The witness is looked for with a **letter** boundary (``\\b``): a
-substring boundary matches ``blocking`` as ``lock`` and hides whole rows.
+**The rule.** A test function enters the population when it claims a
+concurrency — see ``_claims_concurrency`` for where each word is read — AND
+its own source holds no in-flight witness. The witness is looked for with a
+**letter** boundary (``\\b``): a substring boundary matches ``blocking`` as
+``lock`` and hides whole rows.
 
 **The population is not the verdict.** A row can carry a concurrency word in
 another sense (``overlap`` of two spans, ``together`` as *in the same report
@@ -52,10 +54,13 @@ TESTS_ROOT = ROOT / "tests"
 PERFORMANCE_DIR = ROOT / "tests" / "performance"
 
 #: The words that name a concurrency, in the sense of parties running at once.
-CONCURRENCY_WORDS = ("concurrent", "parallel", "simultaneous", "together", "wave")
+#: They are read in the **name and the docstring**.
+CONCURRENCY_WORDS = ("concurrent", "parallel", "simultaneous")
 
-#: The words the census reads before it restricts the sense.
-ALL_SENSE_WORDS = CONCURRENCY_WORDS + ("overlap",)
+#: The words read in the **name only**. Their usual sense is not a
+#: concurrency — ``together`` in one report line, ``wave`` as the name of a
+#: script — so a docstring that holds them does not carry a claim.
+NAME_ONLY_WORDS = ("together", "wave")
 
 #: The in-flight witnesses, looked for with a letter boundary.
 WITNESS = re.compile(
@@ -71,21 +76,6 @@ WITNESS = re.compile(
 #: Each entry is (path, function, reason). The path is relative to the root.
 JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
     (
-        "tests/integration/argumentation_analysis/agents/core/logic/test_eprover_real.py",
-        "test_inconsistent_kb_reports_inconsistent_via_eprover",
-        "'together' names the two formulas of the same KB, not parties in flight",
-    ),
-    (
-        "tests/integration/workers/test_worker_ladr_from_structure_2504.py",
-        "test_isolation_does_not_degrade_an_unwritable_combined_set",
-        "'together' names the input of the survivors — one set, written one survivor at a time",
-    ),
-    (
-        "tests/integration/workers/test_worker_prover9_ladr_2482.py",
-        "test_isolation_does_not_degrade_a_refused_combined_set",
-        "'together' names the set of formulas, not a simultaneity",
-    ),
-    (
         "tests/orchestration/hierarchical/test_delegation_decides_firsthand_1471_R648.py",
         "test_delegation_mode_decides_end_to_end_with_real_agents",
         "'parallel' names the Phase 2 of the descent; the test states the descent runs SEQUENTIALLY",
@@ -96,41 +86,6 @@ JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
         "the reserve of three is the subject: eight threads, exactly three accepted",
     ),
     (
-        "tests/unit/api/test_parametric_api.py",
-        "test_all_selectors_propagated",
-        "'together' means the selectors reach the same context",
-    ),
-    (
-        "tests/unit/api/test_parametric_api.py",
-        "test_endpoint_all_selectors_consumer",
-        "'together' means the selectors reach the same context",
-    ),
-    (
-        "tests/unit/argumentation_analysis/agents/core/context/test_borda_condorcet_independent_3530b.py",
-        "test_a_points_witness_on_a_cycled_profile_reaches_the_block",
-        "'together' names two voters whose points are added",
-    ),
-    (
-        "tests/unit/argumentation_analysis/agents/core/context/test_personas_3377.py",
-        "test_a_pair_that_can_move_but_prefers_the_baseline_is_dropped",
-        "'together' names two players whose votes are added",
-    ),
-    (
-        "tests/unit/argumentation_analysis/agents/core/reading/test_descent_frame_window_reach_3741.py",
-        "test_the_stop_is_whole_not_a_cut_of_the_sentence_that_overflows",
-        "'together' means the two nearest sentences fit in one window",
-    ),
-    (
-        "tests/unit/argumentation_analysis/agents/test_plugins_active_in_kernel.py",
-        "test_minimum_total_kernel_functions",
-        "'together' means the plugins of the same kernel",
-    ),
-    (
-        "tests/unit/argumentation_analysis/orchestration/test_cb1528_intra_invocation_item5.py",
-        "test_mutation_without_the_bound_the_turn_is_not_cut",
-        "'together' means the two tests read one after the other",
-    ),
-    (
         "tests/unit/argumentation_analysis/orchestration/test_corpus_kb_build_failure_3548.py",
         "test_simultaneous_readers_build_corpus_only_once",
         "the count of builds is the subject: two readers, one build",
@@ -139,16 +94,6 @@ JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
         "tests/unit/argumentation_analysis/orchestration/test_degraded_ledger_1749.py",
         "test_report_shows_the_three_states_together",
         "'together' means the three lists rendered beside each other",
-    ),
-    (
-        "tests/unit/argumentation_analysis/orchestration/test_orchestration_strategies.py",
-        "test_custom_all_parameters",
-        "'together' means the parameters of the same call",
-    ),
-    (
-        "tests/unit/argumentation_analysis/orchestration/test_player_play_positive_control_3386.py",
-        "test_without_the_condorcet_tier_no_flip",
-        "'together' means the casts of the same aggregate",
     ),
     (
         "tests/unit/argumentation_analysis/orchestration/test_spectacular_regression_suite.py",
@@ -171,11 +116,6 @@ JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
         "'together' means the same report line",
     ),
     (
-        "tests/unit/argumentation_analysis/reporting/restitution/test_factual_consistency_check.py",
-        "test_fol_incompatible_translation_does_not_support_inconsistance_claim",
-        "'hold together' is the consistency of statements, not a simultaneity",
-    ),
-    (
         "tests/unit/argumentation_analysis/reporting/restitution/test_lens_convergence_3884.py",
         "test_the_cycle_s_families_are_read_together",
         "'together' means the families read one after the other",
@@ -184,16 +124,6 @@ JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
         "tests/unit/argumentation_analysis/reporting/restitution/test_native_dung_decoder_1912.py",
         "test_no_argument_is_simultaneously_accepted_and_rejected",
         "'simultaneously' names the mutual exclusion of two verdicts, not parties in flight",
-    ),
-    (
-        "tests/unit/argumentation_analysis/reporting/restitution/test_whole_scope_superlative_3297.py",
-        "test_ranked_id_with_a_ranking_word_is_licensed",
-        "'together' means the unit and the word in the same sentence",
-    ),
-    (
-        "tests/unit/argumentation_analysis/services/test_dung_integration.py",
-        "test_register_all_phase1_no_conflict",
-        "'together' means the components of the same registration",
     ),
     (
         "tests/unit/argumentation_analysis/test_cross_text_parallels_status_2344.py",
@@ -219,11 +149,6 @@ JUDGED_EXCLUSIONS: Tuple[Tuple[str, str, str], ...] = (
         "tests/unit/docs/test_argumentation_readmes_cover_dirs_2088.py",
         "test_the_waves_script_classifies_as_this_module_does",
         "'waves' is the name of the script under comparison",
-    ),
-    (
-        "tests/unit/docs/test_argumentation_readmes_cover_dirs_2088.py",
-        "test_the_comparison_detects_a_drifted_threshold",
-        "'waves' is the name of the copied script",
     ),
     (
         "tests/unit/examples/test_spectacular_notebook.py",
@@ -269,10 +194,16 @@ def _source_lines(path: Path) -> List[str]:
     return path.read_text(encoding="utf-8", errors="replace").splitlines()
 
 
-def _relative(path: Path) -> str:
-    """The path of a file, relative to the repository root."""
+def _relative(path: Path, root: Path = ROOT) -> str:
+    """The path of a file, relative to the root of the tree it belongs to.
+
+    The root is the one of the tree the census walks: the instrument is
+    meant to be run on another checkout — the commit the issue names — and
+    the paths must then be the ones of that tree, not of the tree the
+    script is read from.
+    """
     try:
-        return str(path.resolve().relative_to(ROOT)).replace("\\", "/")
+        return str(path.resolve().relative_to(root.resolve())).replace("\\", "/")
     except ValueError:
         return str(path).replace("\\", "/")
 
@@ -302,6 +233,22 @@ def _holds_word(text: str, words: Sequence[str]) -> bool:
 
 def _has_witness(source: str) -> bool:
     return WITNESS.search(source) is not None
+
+
+def _claims_concurrency(row: Row) -> bool:
+    """True when the row claims a concurrency.
+
+    ``concurrent``, ``parallel`` and ``simultaneous`` are read in the name
+    **and** in the docstring: they name the concurrency wherever they sit.
+    ``together`` and ``wave`` are read in the **name only** — in a docstring
+    they are too weak to carry a claim (``together`` as *in the same report
+    line*, ``wave`` as the name of a script).
+    """
+    if _holds_word(row.name, CONCURRENCY_WORDS):
+        return True
+    if _holds_word(row.name, NAME_ONLY_WORDS):
+        return True
+    return _holds_word(row.docstring, CONCURRENCY_WORDS)
 
 
 def iter_test_functions(
@@ -334,6 +281,21 @@ def iter_test_functions(
     return found
 
 
+def _tree_root(tests_root: Path) -> Path:
+    """The root the paths of the tree are relative to.
+
+    It is the repository root when the tree is the ``tests`` directory of the
+    script's checkout or one of its sub-trees (the performance suite lives
+    under ``tests/``), and the parent of the tree when the census is run on
+    another checkout.
+    """
+    resolved = tests_root.resolve()
+    own = TESTS_ROOT.resolve()
+    if resolved == own or own in resolved.parents:
+        return ROOT
+    return resolved.parent
+
+
 def collect(
     tests_root: Path = TESTS_ROOT,
     include_performance: bool = False,
@@ -349,17 +311,16 @@ def collect(
         return _COLLECTED[key]
     candidates: List[Row] = []
     proved: List[Row] = []
+    tree_root = _tree_root(tests_root)
     for path, node, lines in iter_test_functions(tests_root, include_performance):
         source = "\n".join(lines[node.lineno - 1 : node.end_lineno or node.lineno])
         row = Row(
-            path=_relative(path),
+            path=_relative(path, tree_root),
             name=node.name,
             lineno=node.lineno,
             docstring=_docstring_of(node),
         )
-        if not _holds_word(row.name + " " + row.docstring, ALL_SENSE_WORDS):
-            continue
-        if not _holds_word(row.name + " " + row.docstring, CONCURRENCY_WORDS):
+        if not _claims_concurrency(row):
             continue
         if _has_witness(source):
             proved.append(row)

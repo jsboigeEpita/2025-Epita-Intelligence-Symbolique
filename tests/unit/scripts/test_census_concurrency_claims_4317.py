@@ -50,9 +50,14 @@ def test_every_declared_exclusion_is_a_row_of_the_population() -> None:
     census = _census()
     rows = census.collect()
     population = {(row.path, row.name) for row in rows["judged"]}
-    assert len(rows["judged"]) == len(census.JUDGED_EXCLUSIONS)
-    for path, name, _reason in census.JUDGED_EXCLUSIONS:
-        assert (path, name) in population, (
-            f"the declared exclusion {path}::{name} is not a row of the population "
-            "any more: its reason must be read again"
-        )
+    declared = {(path, name) for path, name, _reason in census.JUDGED_EXCLUSIONS}
+    stale = declared - population
+    assert stale == set(), (
+        "a declared exclusion judges no row of the population any more "
+        "— the rule no longer reads the word it was written for: "
+        + "; ".join(f"{path}::{name}" for path, name in sorted(stale))
+    )
+    assert len(rows["judged"]) == len(census.JUDGED_EXCLUSIONS), (
+        "a row of the population is judged without a declared reason, "
+        "or by two declared reasons"
+    )
