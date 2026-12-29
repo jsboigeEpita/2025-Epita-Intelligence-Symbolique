@@ -137,9 +137,17 @@ class TestGPTConfigValidation:
     """Tests de validation de configuration GPT-4o-mini."""
 
     def test_openai_api_key_validation(self, gpt_config_validator):
-        """Test la validation de la clé API OpenAI."""
-        # Test avec la vraie clé API
-        validation = gpt_config_validator.validate_api_key_format(OPENAI_API_KEY)
+        """Test la validation d'une clé API de la forme du fournisseur public.
+
+        #4334: la clé du siège n'est pas le sujet. Sur un siège auto-hébergé
+        elle est une clé de passerelle — ni le préfixe ``sk-`` ni la longueur
+        des clés du fournisseur public — et le contrôle la lisait pour
+        signaler un siège où il n'y a pas de clé publique. Le sujet du
+        validateur est la forme d'une clé : celle ci-dessous l'a. L'appel que
+        ce test ne faisait pas n'est toujours pas fait.
+        """
+        public_shape_key = "sk-" + "synthetic" * 4
+        validation = gpt_config_validator.validate_api_key_format(public_shape_key)
 
         assert validation[
             "valid_format"
@@ -149,6 +157,14 @@ class TestGPTConfigValidation:
         assert (
             len(validation["issues"]) == 0
         ), f"Problèmes détectés: {validation['issues']}"
+        # Le témoin : la même forme, vérifiée dans les deux sens. Un validateur
+        # qui cesserait de vérifier le préfixe, ou la longueur, rougirait ici.
+        other_prefix = gpt_config_validator.validate_api_key_format(
+            "pk-" + "synthetic" * 4
+        )
+        assert not other_prefix["proper_prefix"], "Clé d'un autre préfixe acceptée"
+        too_short = gpt_config_validator.validate_api_key_format("sk-" + "x" * 5)
+        assert not too_short["sufficient_length"], "Clé trop courte acceptée"
 
     def test_invalid_api_key_detection(self, gpt_config_validator):
         """Test la détection de clés API invalides."""
