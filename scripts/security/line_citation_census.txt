@@ -59,7 +59,7 @@ argumentation_analysis/core/integration/README.md	1
 argumentation_analysis/core/interfaces/README.md	6
 argumentation_analysis/core/models/README.md	3
 argumentation_analysis/core/setup/README.md	2
-argumentation_analysis/core/utils/README.md	41
+argumentation_analysis/core/utils/README.md	40
 argumentation_analysis/data/README.md	5
 argumentation_analysis/data/datasets/legacy_fixtures/README.md	1
 argumentation_analysis/evaluation/README.md	6
