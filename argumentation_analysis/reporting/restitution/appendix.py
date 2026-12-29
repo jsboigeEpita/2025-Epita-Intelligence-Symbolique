@@ -103,17 +103,11 @@ _MOBILISATION: Dict[str, Tuple[Tuple[str, ...], str, str]] = {
         "prose",
         "acte III, la dérivation défaisable enregistrée, pas le résumé",
     ),
-    # #1911 — the synthesis axis's STRUCTURED channel. The acts consume a
-    # bounded projection (cross-axis convergences + deep-synthesis value
-    # gates) built by ``global_projection.py`` from lower-level state and
-    # ``workflow_results``; the synthesis PROSE stays unmobilised
-    # (``synthese_narrative`` above remains honest). Presence keys on the bag
-    # that carries the gates when the deep-synthesis phase ran.
-    "synthese_globale": (
-        ("workflow_results",),
-        "prose",
-        "actes II–III (convergences + gates structurées, pas la prose)",
-    ),
+    # The four checks the deep synthesis runs on its own text. #1911 handed
+    # them to both acts; #4322 took them out: they grade our page and say
+    # nothing about the document. The convergences the acts still weigh come
+    # from the axes above, not from this bag.
+    "synthese_globale": (("workflow_results",), "none", ""),
 }
 
 _MOBILISATION_LABEL = {
