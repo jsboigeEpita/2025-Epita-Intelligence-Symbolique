@@ -175,12 +175,12 @@ class TestBeliefRevisionPlugin:
 
         plugin = BeliefRevisionPlugin()
         result = json.loads(plugin.list_revision_methods())
-        assert result == ["dalal", "levi"]
+        assert result == ["levi"]
 
     def test_revise_beliefs_returns_json(self):
         mock_handler = MagicMock()
         mock_handler.return_value.revise.return_value = {
-            "method": "dalal",
+            "method": "levi",
             "original": ["p", "q"],
             "new_belief": "!p",
             "revised": ["!p", "q"],
@@ -199,11 +199,11 @@ class TestBeliefRevisionPlugin:
                 {
                     "belief_set": ["p", "q"],
                     "new_belief": "!p",
-                    "method": "dalal",
+                    "method": "levi",
                 }
             )
             result = json.loads(plugin.revise_beliefs(input_json))
-            assert result["method"] == "dalal"
+            assert result["method"] == "levi"
             assert "revised" in result
 
     def test_contract_beliefs_returns_json(self):

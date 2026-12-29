@@ -8439,7 +8439,10 @@ async def _invoke_belief_revision(
         (_node_id_for(node_by_label, b) or b) if isinstance(b, str) else b
         for b in raw_beliefs
     ]
-    method = context.get("revision_method", "dalal")
+    # #4303: the distance-based revision is withdrawn — the handler refuses
+    # that name by name, with the reason. The default asks for the operator
+    # that actually runs, so the state names it truthfully.
+    method = context.get("revision_method", "levi")
 
     # Upstream fallacies — read once: they drive both the Levi ``new_belief`` and
     # the belief-base construction (a fallacy negates its target, #1646 incr 2).

@@ -1,6 +1,6 @@
 """Semantic Kernel plugin for AGM belief revision via Tweety.
 
-Wraps BeliefRevisionHandler to expose Dalal and Levi revision,
+Wraps BeliefRevisionHandler to expose the Levi revision,
 plus kernel contraction, as @kernel_function methods.
 """
 
@@ -19,7 +19,8 @@ class BeliefRevisionPlugin:
         description="Revise a propositional belief set with new information. "
         "Input: JSON with 'belief_set' (list of PL formula strings), "
         "'new_belief' (PL formula string), "
-        "optional 'method' ('dalal' or 'levi', default: 'dalal').",
+        "optional 'method' ('levi': the default, and the only revision operator "
+        "this backend implements).",
     )
     def revise_beliefs(self, revision_json: str) -> str:
         """Revise belief set and return updated beliefs."""
@@ -29,10 +30,12 @@ class BeliefRevisionPlugin:
 
         data = json.loads(revision_json)
         handler = BeliefRevisionHandler()
+        # #4303: the default asks for the operator that runs; a name the
+        # handler does not offer is refused there, by name, with the reason.
         result = handler.revise(
             belief_set=data["belief_set"],
             new_belief=data["new_belief"],
-            method=data.get("method", "dalal"),
+            method=data.get("method", "levi"),
         )
         return json.dumps(result, ensure_ascii=False)
 
