@@ -28,6 +28,11 @@ ACT_ARMS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         "document, and withdraw the place when it is elsewhere (#4090); on when "
         "left out, one short call per such sentence, counted in the bound",
     ),
+    "speaker_party_check": (
+        ("off", "on"),
+        "ask the whole document who speaks and which parties it names before "
+        "Act I calls them unverified (#3556); off when left out, one call",
+    ),
 }
 
 

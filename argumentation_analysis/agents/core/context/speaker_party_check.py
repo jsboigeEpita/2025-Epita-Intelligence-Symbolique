@@ -32,6 +32,8 @@ def check_from_env() -> str:
 
 
 CHECK_MAX_TOKENS = 12000
+#: The calls one document costs when the check runs: :func:`check_document` asks once.
+MAX_CALLS = 1
 CHECK_PROMPT = """You have just read a whole document. Search it again to answer three questions. Every passage you give is copied character for character from the document, in its own language, one sentence at most, at least three words unless it is a heading.
 
 1. speaker. For each PERSON listed below, does the document itself show that this person is the one who speaks? Only four things show it: a heading that gives the speech to this person, this person's name in front of the words, the speaker giving their own name, or someone introducing or addressing the speaker by name. Give the passage, or null.
@@ -42,7 +44,10 @@ Answer with only a JSON object: {"names": [{"n": 1, "is": "character|speaker|oth
 
 
 def verified_entries(
-    document: str, payload: Any, key: str, count: int,
+    document: str,
+    payload: Any,
+    key: str,
+    count: int,
     locator: Optional[_Document] = None,
 ) -> List[Dict[str, Any]]:
     """Keep uniquely numbered entries with passages located in the document.
@@ -74,7 +79,7 @@ def verified_entries(
         quote = (
             offered_quote
             if isinstance(offered_quote, str) and offered_quote in document
-            else document[span[0]:span[1]]
+            else document[span[0] : span[1]]
         )
         if key == "parties":
             words = entry.get("words")
