@@ -833,9 +833,15 @@ def _write_counter_argument_to_state(
             counter_text = str(llm_ca.get("counter_argument", ""))
             strategy_name = str(llm_ca.get("strategy_used", "unknown"))
             # (#294) Use evaluation score if available, else fallback to strength map
+            score: Optional[float]
             evaluation = llm_ca.get("evaluation", {})
             if isinstance(evaluation, dict) and "overall_score" in evaluation:
                 score = float(evaluation["overall_score"])
+            elif isinstance(evaluation, dict) and evaluation.get("not_scored"):
+                # #4279 — the evaluator ran and gave no mark: the key
+                # designated no passage. None is stored; the model's own
+                # declared strength does not stand in for a mark.
+                score = None
             else:
                 score = strength_map.get(str(llm_ca.get("strength", "")).lower(), 0.5)
             # G6 (#1180): persist the validation verdict (ValidationResult shape)

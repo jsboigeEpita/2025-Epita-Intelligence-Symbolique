@@ -337,15 +337,15 @@ class FallacyEvidence:
 
 @dataclass
 class CounterEvidence:
-    """One counter-argument generated against an argument."""
+    """One counter-argument generated against an argument.
+
+    #4279 — the record carries no verdict of the evaluator: the two it used
+    to carry were computed without the passage the objection answers.
+    """
 
     strategy: str
     target_arg_id: str
     snippet: str
-    # G6 (#1180): validation verdict (ValidationResult shape) so the narrative
-    # can cite counter-argument *validity*. None when the evaluator did not run.
-    is_valid_attack: Optional[bool] = None
-    counter_succeeds: Optional[bool] = None
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
@@ -1584,23 +1584,13 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
         tid = ca.get("target_arg_id") or ""
         if not tid:
             continue
-        validation = ca.get("validation")
-        is_valid_attack = None
-        counter_succeeds = None
-        if isinstance(validation, dict):
-            iva = validation.get("is_valid_attack")
-            if isinstance(iva, bool):
-                is_valid_attack = iva
-            cs = validation.get("counter_succeeds")
-            if isinstance(cs, bool):
-                counter_succeeds = cs
+        # #4279 — no verdict is read: the evaluator's was computed without
+        # the passage the objection answers, and no other exists.
         counter_by_arg.setdefault(tid, []).append(
             CounterEvidence(
                 strategy=str(ca.get("strategy", "")),
                 target_arg_id=str(tid),
                 snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
-                is_valid_attack=is_valid_attack,
-                counter_succeeds=counter_succeeds,
                 reply_note=reply_note(ca),
             )
         )

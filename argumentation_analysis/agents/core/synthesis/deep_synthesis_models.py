@@ -125,13 +125,17 @@ class BeliefRetraction:
 
 @dataclass
 class CounterArgumentEntry:
-    """Section 7: a scored counter-argument."""
+    """Section 7: a counter-argument and the mark its evaluator gave, if any.
+
+    #4279 — ``score`` is ``None`` when the evaluator gave no mark: the key the
+    objection answered designates no passage of the document.
+    """
 
     counter_id: str
     original_arg: str
     counter_content: str
     strategy: str
-    score: float
+    score: Optional[float]
     criteria_scores: Dict[str, float] = field(default_factory=dict)
     targets_weakest: bool = False
 

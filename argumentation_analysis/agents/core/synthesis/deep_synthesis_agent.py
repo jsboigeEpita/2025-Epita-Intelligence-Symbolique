@@ -139,6 +139,18 @@ def _six_section_naming_line(deanonymized: bool) -> str:
     )
 
 
+def _stored_mark(value: Any) -> Optional[float]:
+    """The mark a stored counter-argument carries, or ``None`` (#4279).
+
+    The state stores ``None`` when the evaluator gave no mark (the key the
+    objection answered designates no passage); anything that is not a number
+    reads the same. Nothing is invented in its place.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
 class DeepSynthesisAgent(BaseAgent):
     """Aggregates spectacular-run state into a multi-page grounded markdown report."""
 
@@ -1207,7 +1219,7 @@ class DeepSynthesisAgent(BaseAgent):
                     original_arg=ca.get("original_argument", ""),
                     counter_content=ca.get("counter_content", ""),
                     strategy=ca.get("strategy", ""),
-                    score=ca.get("score", 0.0),
+                    score=_stored_mark(ca.get("score")),
                     criteria_scores=ca.get("criteria_scores", {}),
                     targets_weakest=any(
                         a in weak_args for a in ca.get("target_arg_ids", [])
@@ -1432,8 +1444,10 @@ class DeepSynthesisAgent(BaseAgent):
                     "..." if len(ca.counter_content) > 80 else ""
                 )
                 weakest = "Yes" if ca.targets_weakest else "No"
+                # #4279 — no mark is printed as none; no number stands in.
+                mark = f"{ca.score:.2f}" if ca.score is not None else "no mark"
                 sections.append(
-                    f"| `{ca.counter_id}` | {ca.strategy} | {ca.score:.2f} | {weakest} | {content} |"
+                    f"| `{ca.counter_id}` | {ca.strategy} | {mark} | {weakest} | {content} |"
                 )
             sections.append("")
         else:
@@ -2559,6 +2573,7 @@ class DeepSynthesisAgent(BaseAgent):
             # unanchored, with the producer's own reason — never a fabricated
             # one. ``score=`` below stays the record's stored score: a band
             # the writer would derive is exactly what this line must not carry.
+            # #4279 — a record the evaluator did not mark reads ``score=none``.
             _target = ca.get("target_arg_id") or ""
             _reason = ca.get("target_unresolved_reason") or ""
             if _target:
@@ -2583,11 +2598,12 @@ class DeepSynthesisAgent(BaseAgent):
             # never reaches the writer's input.
             _label = strategy_label_fr(ca.get("strategy", ""))
             _strategy_seg = f"strategy={_label} " if _label else ""
+            _mark = ca.get("score")
             _add(
                 "counter_arguments",
                 ca_id,
                 f"{_strategy_seg}"
-                f"score={ca.get('score', 0.0)} "
+                f"score={_mark if _mark is not None else 'none'} "
                 f"{_target_text}"
                 f" — {ca.get('counter_content', '')}",
             )
@@ -2748,7 +2764,8 @@ class DeepSynthesisAgent(BaseAgent):
         lines.append(
             "- counter_arguments score= is the producer's raw score with no "
             "scale attached: quote it as given or omit it, never as a strength "
-            'band (« faible », « modérée », « forte », "moderate to high").'
+            'band (« faible », « modérée », « forte », "moderate to high"). '
+            "score=none means no mark was given: print no figure for it."
         )
         # #3329 — the tie is stated on the line, and the rule says what a
         # superlative may do with it. #3155 named both holders already; the
@@ -3163,8 +3180,11 @@ class DeepSynthesisAgent(BaseAgent):
                     f"  Reported fallacy [{_party}]: {f.family} "
                     f"({f.taxonomy_path}): {f.commentary[:150]}\n"
                 )
-            if report.counter_arguments:
-                best = max(report.counter_arguments, key=lambda c: c.score)
+            # #4279 — the strongest is taken among the marked objections
+            # only: an objection without a mark holds no rank.
+            _marked = [c for c in report.counter_arguments if c.score is not None]
+            if _marked:
+                best = max(_marked, key=lambda c: c.score or 0.0)
                 rhetoric_section += (
                     f"  Strongest counter-argument (score {best.score:.2f}): "
                     f"{best.counter_content[:150]}\n"

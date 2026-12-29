@@ -20,6 +20,7 @@ the prompt, and the prompt carries the opaque-ID directive.
 from __future__ import annotations
 
 import asyncio
+from dataclasses import fields
 from types import SimpleNamespace
 from typing import List
 
@@ -257,8 +258,11 @@ class TestBuildEvidence:
         assert len(ev.counter_strategies) == 1
         assert ev.counter_strategies[0].strategy == "contre-exemple"
 
-    def test_counter_validation_surfaced_g6(self):
-        """G6 (#1180): validation verdict (from 5-criteria eval) reaches Acte III."""
+    def test_a_counter_strategy_carries_no_verdict_4279(self):
+        """#4279 — the record given to the writer carries neither verdict,
+        even when the stored counter does: both were computed without the
+        passage the objection answers. This supersedes the two G6 (#1180)
+        tests that pinned them on the record."""
         state = _state(
             counter_arguments=[
                 {
@@ -277,24 +281,14 @@ class TestBuildEvidence:
         ev = build_act3_evidence(state)
         assert len(ev.counter_strategies) == 1
         cs = ev.counter_strategies[0]
-        assert cs.is_valid_attack is True
-        assert cs.counter_succeeds is True
-
-    def test_counter_validation_absent_is_none_g6(self):
-        """When the evaluator did not run, validation stays None (no #1019 fabrication)."""
-        state = _state(
-            counter_arguments=[
-                {
-                    "target_arg_id": "arg_1",
-                    "strategy": "contre-exemple",
-                    "counter_content": "Attaque la thèse.",
-                }
-            ]
-        )
-        ev = build_act3_evidence(state)
-        cs = ev.counter_strategies[0]
-        assert cs.is_valid_attack is None
-        assert cs.counter_succeeds is None
+        assert {f.name for f in fields(cs)} == {
+            "strategy",
+            "target_arg_id",
+            "snippet",
+            "reply_note",
+        }
+        assert cs.strategy == "contre-exemple"
+        assert cs.snippet == "Attaque la thèse, pas la personne."
 
     def test_governance_and_debate_surfaced_sv(self):
         """SV (#1182): governance verdict + debate exchange reach Acte III."""

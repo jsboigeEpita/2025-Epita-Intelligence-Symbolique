@@ -20,17 +20,21 @@ class TestCounterArgumentAutoEvaluation:
             _evaluate_counter_arguments,
         )
 
+        # #4279 — the passage each objection answers rides ``target_passage``;
+        # the echoed ``target_argument`` is a key, not a text to read.
         counters = [
             {
                 "counter_argument": "Cet argument repose sur une fausse prémisse car les données montrent le contraire.",
                 "strategy_used": "counter-example",
                 "target_argument": "Le PIB croît grâce aux baisses d'impôts.",
+                "target_passage": "Le PIB croît grâce aux baisses d'impôts.",
                 "strength": "strong",
             },
             {
                 "counter_argument": "Court.",
                 "strategy_used": "distinction",
                 "target_argument": "Test argument.",
+                "target_passage": "Test argument.",
                 "strength": "weak",
             },
         ]
@@ -62,6 +66,7 @@ class TestCounterArgumentAutoEvaluation:
             {
                 "counter_argument": "Un bon contre-argument avec des preuves solides.",
                 "strategy_used": "reductio ad absurdum",
+                "target_passage": "Test",
                 "strength": "moderate",
             },
         ]
@@ -90,6 +95,7 @@ class TestCounterArgumentAutoEvaluation:
                 {
                     "counter_argument": f"Contre-argument utilisant {strategy} avec des preuves.",
                     "strategy_used": strategy,
+                    "target_passage": f"Argument attaqué par {strategy}.",
                     "strength": "moderate",
                 }
             ]
@@ -106,26 +112,31 @@ class TestCounterArgumentAutoEvaluation:
         mock_plugin.parse_argument.return_value = '{"premise": "test"}'
         mock_plugin.suggest_strategy.return_value = '{"strategy_name": "test"}'
 
-        llm_response = json.dumps(
-            [
-                {
-                    "counter_argument": "Bon contre-argument avec des preuves solides.",
-                    "strategy_used": "counter-example",
-                    "target_argument": "Test argument",
-                    "strength": "strong",
-                }
-            ]
-        )
-
-        mock_message = MagicMock()
-        mock_message.content = llm_response
-        mock_choice = MagicMock()
-        mock_choice.message = mock_message
-        mock_response = MagicMock()
-        mock_response.choices = [mock_choice]
+        # #4279 — a faithful model echoes the KEY the batch offered. The test
+        # used to echo the argument's text, which matches no offered key: it
+        # stayed green only because the evaluator scored against the echo
+        # itself (the defect this issue repairs).
+        def _complete(model, messages, **_kwargs):
+            key = messages[1]["content"].split("]", 1)[0].lstrip("[")
+            mock_message = MagicMock()
+            mock_message.content = json.dumps(
+                [
+                    {
+                        "counter_argument": "Bon contre-argument avec des preuves solides.",
+                        "strategy_used": "counter-example",
+                        "target_argument": key,
+                        "strength": "strong",
+                    }
+                ]
+            )
+            mock_choice = MagicMock()
+            mock_choice.message = mock_message
+            mock_response = MagicMock()
+            mock_response.choices = [mock_choice]
+            return mock_response
 
         mock_client = AsyncMock()
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
+        mock_client.chat.completions.create = AsyncMock(side_effect=_complete)
 
         # #1742: patch the namespace the callee RESOLVES from, not the facade.
         # ``_invoke_counter_argument`` is defined in ``invoke_callables``;
@@ -151,6 +162,8 @@ class TestCounterArgumentAutoEvaluation:
         mock_client.chat.completions.create.assert_awaited()
         assert "llm_counter_arguments" in result
         ca = result["llm_counter_arguments"][0]
+        # #4279 — the mark was given against the passage the key designates.
+        assert isinstance(ca.get("target_passage"), str) and ca["target_passage"]
         assert "evaluation" in ca
         assert 0.0 <= ca["evaluation"]["overall_score"] <= 1.0
 

@@ -115,8 +115,14 @@ class TestTheStrengthScale:
     def test_each_mark_moves_the_evaluation(self):
         # A short counter keeps the logical score below its 1.0 ceiling, so
         # every step of the scale is visible, decisive above strong included.
+        # #4279 — the passage the objection answers rides ``target_passage``.
         counters = [
-            {"counter_argument": "Non.", "strength": s.value} for s in ArgumentStrength
+            {
+                "counter_argument": "Non.",
+                "strength": s.value,
+                "target_passage": "Tous les X sont Y.",
+            }
+            for s in ArgumentStrength
         ]
 
         invoke_mod._evaluate_counter_arguments(counters, "Tous les X sont Y.")
@@ -127,8 +133,15 @@ class TestTheStrengthScale:
 
     def test_an_unknown_strength_is_recorded_as_assumed(self):
         counters = [
-            {"counter_argument": "Un contre-exemple.", "strength": "overwhelming"},
-            {"counter_argument": "Un contre-exemple."},
+            {
+                "counter_argument": "Un contre-exemple.",
+                "strength": "overwhelming",
+                "target_passage": "Tous les X sont Y.",
+            },
+            {
+                "counter_argument": "Un contre-exemple.",
+                "target_passage": "Tous les X sont Y.",
+            },
         ]
 
         invoke_mod._evaluate_counter_arguments(counters, "Tous les X sont Y.")
