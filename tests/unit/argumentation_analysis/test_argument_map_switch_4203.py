@@ -286,7 +286,9 @@ def test_a_bounded_reading_gives_each_call_the_time_it_has_left(route):
     assert len(times) >= 2
     # The seat's monotonic clock may stand still between two calls.
     assert times == sorted(times, reverse=True)
-    assert all(0 < left <= 120 for left in times)
+    # ``(now + 120) - now`` is not 120 on a float clock: the gate read
+    # 120.00000000000023 when the clock stood still.
+    assert all(0 < left <= 120 + 1e-6 for left in times)
 
 
 def test_a_spent_deadline_refuses_before_sending(route, monkeypatch):

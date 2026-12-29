@@ -34,6 +34,20 @@ ROLE_ORDER = [
     "autre",
 ]
 
+# #4275: the map may run to 1.5 times the length of the acts it precedes.
+# Measured on the six long documents where the map of today printed none of
+# the reasons the text gives (0 of 29 to 82): with the order of ``candidates``
+# below and this limit, a reader finds 77 % (gpt-6-luna) and 71 % (local
+# model) of what the document argues, against 66 % and 44 % today, and one
+# reason in sixty read by hand is false (bar: 5 %). The unsaid premise stays
+# in the state and is not printed.
+MAP_LIMIT_FACTOR = 1.5
+
+
+def map_budget(acts_length: int) -> int:
+    """The length a map may take in front of ``acts_length`` characters of acts."""
+    return int(MAP_LIMIT_FACTOR * acts_length)
+
 
 def one_line(s: Any) -> str:
     return re.sub(r"\s+", " ", str(s or "")).strip()
@@ -405,7 +419,7 @@ def unit_label(movement: Record, unit: str, passage: Any) -> str:
     return "un passage de ce mouvement"
 
 
-def candidates(mv: list[Record]) -> list[Candidate]:
+def _today_candidates(mv: list[Record]) -> list[Candidate]:
     def role_rank(i: int) -> tuple[int, int]:
         r = str(mv[i].get("role") or "autre")
         return (ROLE_ORDER.index(r) if r in ROLE_ORDER else len(ROLE_ORDER), i)
@@ -432,7 +446,8 @@ def candidates(mv: list[Record]) -> list[Candidate]:
     c += [("types", i, 0) for i in idx if mv[i]["fallacies"]]
     c += [("these", i, 0) for i in idx if mv[i].get("these")]
     c += [("obj", i, 0) for i in idx if objection_index(mv[i]) is not None]
-    c += [("nondit", i, 0) for i in idx if mv[i].get("non_dit")]
+    # #4275 (merged as #4294) took the "nondit" candidate out: the unsaid
+    # premise stays in the state and is no longer printed.
     more = [
         (conf_key(f), i, r)
         for i in range(len(mv))
@@ -448,6 +463,38 @@ def candidates(mv: list[Record]) -> list[Candidate]:
     c += [("raisons", i, 0) for i in idx if mv[i].get("raisons")]
     c += [("qual", i, 0) for i in idx if mv[i]["quality"]]
     return c
+
+
+def candidates(mv: list[Record]) -> list[Candidate]:
+    """The order the map fills in (#4275): the text's own content first.
+
+    What the arguing movements say, want admitted and give as reasons; then
+    what they answer; then the first fallacy of each movement; then the same
+    content for the narrative movements; then everything else in today's
+    order. The unsaid premise stays in the state and is not a candidate.
+    """
+    c = _today_candidates(mv)
+    has = set(c)
+    seen = list(dict.fromkeys(x[1] for x in c))
+
+    def said(narrative: bool) -> list[Candidate]:
+        return [
+            x
+            for i in seen
+            if is_narr(mv[i]) == narrative
+            for x in (("fait", i, 0), ("these", i, 0), ("raisons", i, 0))
+            if x in has
+        ]
+
+    first = (
+        said(narrative=False)
+        + [x for x in c if x[0] == "repond"]
+        + [x for x in c if x[0] == "fal" and x[2] == 0]
+        + said(narrative=True)
+    )
+    kept = set(first)
+    rest = [x for x in c if x not in kept]
+    return first + rest
 
 
 def is_narr(m: Record) -> bool:
@@ -570,8 +617,6 @@ def render_map(
             rs = [one_line(r).rstrip(".") for r in m["raisons"] if one_line(r)]
             if rs:
                 body.append("Raisons que le texte donne : " + " ; ".join(rs) + ".")
-        if ("nondit", k, 0) in chosen:
-            body.append(f"Ce qu'il suppose sans le dire : {one_line(m['non_dit'])}")
         if any(body):
             out += [" ".join(b for b in body if b), ""]
         if ("cite", k, 0) in chosen:
@@ -780,15 +825,16 @@ def render_card(state: Record, reading: Record, budget: int) -> str:
 def render_forms(report: str, state: Record, reading: Record) -> dict[str, str]:
     """Apply the measured replacement and a map-before-acts variant to a frozen report.
 
-    The report boundaries and replacement budget are exactly those of the measured
-    replacement arm. The long form retains the original acts after the same map.
+    The report boundaries are those of the measured replacement arm; the map
+    is allowed ``map_budget`` of the acts' length (#4275). The long form
+    retains the original acts after the same map.
     """
     import copy
 
     a, b = report_boundaries(report)
     reading = copy.deepcopy(reading)
     movements, _, _, unplaced = join(state, reading)
-    part, _, _ = fill(reading, movements, unplaced, b - a)
+    part, _, _ = fill(reading, movements, unplaced, map_budget(b - a))
     return {
         "short": (report[:a] + part + report[b:]).replace("\r\n", "\n"),
         "long": (report[:a] + part + report[a:]).replace("\r\n", "\n"),
