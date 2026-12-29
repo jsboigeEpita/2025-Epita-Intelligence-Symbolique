@@ -4,8 +4,15 @@ Bipolar frameworks extend Dung's abstract argumentation with support relations
 in addition to attack relations. Supports:
 - Necessity Argumentation Frameworks (NAF)
 
-Evidential support is unavailable in the Tweety 1.31 associated-theory
-reduction and is rejected rather than silently ignored.
+Evidential support is refused (#4304). Tweety 1.31 exposes the enum member
+``Support.Type.EVIDENTIAL`` but the library holds no evidential class: of the
+5244 classes of the 74 jars, none carries "evidential" in its name, and the
+bipolar reasoner package holds no evidential reasoner. The associated theory
+of that type is the empty one -- on a framework holding the attack ``a -> b``
+and the support ``c -> b`` it carries neither the support relations nor the
+direct attacks, so a verdict read from it would not read the support at all.
+Nothing in production asks for the name, so it is not offered; a caller that
+sends it gets the refusal below, with the measurement attached.
 """
 
 import jpype
@@ -65,15 +72,22 @@ class BipolarHandler:
             arguments: List of argument names.
             attacks: List of [source, target] attack pairs.
             supports: List of [source, target] support pairs.
-            framework_type: "necessity" or "evidential".
+            framework_type: "necessity" -- the only support type this backend
+                reads. The evidential name is refused (see below).
 
         Returns:
             Dict with analysis results.
         """
         if framework_type == "evidential":
             raise NotImplementedError(
-                "Tweety 1.31 does not implement evidential support in "
-                "getAssociatedTheory; refusing to ignore support relations"
+                "Tweety 1.31 implements no evidential support: the jars hold no "
+                "evidential class, and the associated theory of that type "
+                "carries neither the support relations nor the direct attacks "
+                "(measured on the real JVM: a framework holding the attack "
+                "a -> b and the support c -> b yields a theory with no attack "
+                "and no support). A verdict read from it would not read the "
+                "support at all, so the name is refused rather than answered "
+                "with a verdict that ignores it (#4304)."
             )
         try:
             # #1959 (1.31 migration, R896 rework): single BipolarArgumentationFramework
@@ -123,9 +137,11 @@ class BipolarHandler:
             semantic: Optional[str] = None
             if assoc_type is not None:
                 dung_theory = framework.getAssociatedTheory(assoc_type)
-                # Tweety's evidential reduction can omit direct attacks when
-                # no support path exists. Direct attacks remain attacks in the
-                # associated framework regardless of support type.
+                # The direct attacks are re-added so the verdict never depends
+                # on whether the reduction kept them. Measured (#4304): the
+                # necessity reduction keeps them (one attack on the witness
+                # framework), and the evidential one keeps none -- one of the
+                # reasons that type is refused above.
                 dung_theory.addAllAttacks(framework.getAttacks())
                 grounded = self.SimpleGroundedReasoner()
                 model = grounded.getModel(dung_theory)

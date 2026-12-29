@@ -25,6 +25,9 @@ ROOTS_BY_WALK = {
     "unit/argumentation_analysis/agents/core/context/test_absence_claim_rule_3748.py": [
         "package (argumentation_analysis production)"
     ],
+    "unit/argumentation_analysis/agents/core/logic/test_bipolar_evidential_name_4304.py": [
+        "package (argumentation_analysis production)"
+    ],
     "unit/argumentation_analysis/agents/core/logic/test_modal_atom_names_2471.py": [
         "REPO/root (argumentation_analysis, scripts)"
     ],

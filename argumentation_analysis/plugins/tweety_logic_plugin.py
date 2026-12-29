@@ -310,7 +310,8 @@ class TweetyLogicPlugin:
         description=(
             "Analyze bipolar argumentation framework (attacks + supports). "
             "Input: JSON with 'arguments', 'attacks', 'supports' (lists), "
-            "optional 'framework_type' (necessity/evidential). "
+            "optional 'framework_type' ('necessity': the default, and the only "
+            "support type this backend reads). "
             "Returns bipolar analysis results."
         ),
     )
