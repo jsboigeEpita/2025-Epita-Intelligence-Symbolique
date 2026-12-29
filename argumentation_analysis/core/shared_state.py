@@ -2266,7 +2266,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         original_arg: str,
         counter_content: str,
         strategy: str,
-        score: float,
+        score: Optional[float],
         target_arg_id: Optional[str] = None,
         validation: Optional[Dict[str, Any]] = None,
         target_unresolved_reason: Optional[str] = None,
@@ -2279,9 +2279,11 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
 
         G6 (#1180): ``validation`` carries the populated ``ValidationResult``
         verdict (is_valid_attack / original_survives / counter_succeeds /
-        logical_consistency / formal_representation) so the restitution report
-        (Acte II/III) can cite counter-argument *validity*, not just existence.
-        Stored only when non-empty (honest — never fabricated).
+        logical_consistency / formal_representation). Stored only when
+        non-empty (honest — never fabricated). Its reader is the ASPIC+ undercut
+        gate; the records the acts of the report are given carry none of it
+        since #4279 (the verdict is computed by the same evaluator as the
+        mark).
 
         #2968: ``target_unresolved_reason`` records WHY a counter carries no
         ``target_arg_id`` (the echoed target matched no offered id) — an
@@ -2293,6 +2295,10 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         consumer reads it to emit one undercut rule for an ``inference``
         counter. Stored only when non-empty, same honest-absence rule.
 
+        #4279: ``score`` is the evaluator's mark, given with the passage the
+        objection answers. ``None`` when the evaluator gave none — the key
+        designated no passage. It is stored as ``None`` and never replaced.
+
         #3275 — ``counter_content`` est un fragment du texte : un nom de champ
         de l'état y est refusé par la porte partagée de #3268. ``original_arg``
         est laissé hors porte, faute de mesure : aucun littéral du recensement
@@ -2301,7 +2307,7 @@ class UnifiedAnalysisState(RhetoricalAnalysisState):
         """
         self._refuse_field_name_as_content("add_counter_argument", counter_content)
         ca_id = self._generate_id("ca", self.counter_arguments)
-        entry = {
+        entry: Dict[str, Any] = {
             "id": ca_id,
             "original_argument": original_arg,
             "counter_content": counter_content,

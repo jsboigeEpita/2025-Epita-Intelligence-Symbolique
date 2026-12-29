@@ -136,6 +136,19 @@ def join(
         span = str(p.get("source_quote") or "") or str(args.get(arg) or "")
         return int(p["offset"]) + len(span) // 2
 
+    def passage_of(c: Record) -> str:
+        """#4279 — the passage an objection answers: the document's own words
+        for its target (``unit_passage``, #4271 point 3 — only words the
+        document carries; a sentence written by the extractor is not a
+        quotation of it), the record's own quotation in the last resort;
+        empty when the state names none."""
+        arg = c.get("target_arg_id")
+        if isinstance(arg, str):
+            passage = unit_passage(state, arg)
+            if passage:
+                return passage
+        return one_line(c.get("original_argument"))
+
     def by_inner_quotes(text: Any) -> int | None:
         votes: dict[int, int] = {}
         for q in re.findall(r"[\"“«'‘]([^\"”»’']{12,300})[\"”»’']", str(text or "")):
@@ -163,9 +176,11 @@ def join(
             examined=0,
             fallacies=[],
             counters=[],
+            counter_passages=[],
             quality=[],
             quality_passage={},
             review=[],
+            objection=None,
         )
     for a in prov:
         k = movement_of(mid(a))
@@ -217,6 +232,10 @@ def join(
             unplaced["counter"].append(c)
             continue
         mv[k]["counters"].append(c)
+        mv[k]["counter_passages"].append(passage_of(c))
+    # #4279 — chosen once, here: which objection each movement prints.
+    for m in mv:
+        m["objection"] = printed_objection(m)
     for a, q in (state.get("argument_quality_scores") or {}).items():
         k = movement_of(mid(a))
         if k is None or not isinstance(q, dict):
@@ -261,22 +280,67 @@ def first_words(s: Any, n: int = 8) -> str:
     return " ".join(one_line(s).split(" ")[:n])
 
 
-#: #4271 point 3 — the part of the target an objection aims at is recorded as
-#: an English key (``premise`` / ``inference`` / ``conclusion``, stamped
-#: lower-case by ``_stamp_counter_targets``); the reader reads French.
+#: The part of the target an objection aims at is recorded as an English key
+#: (``premise`` / ``inference`` / ``conclusion``, stamped lower-case by
+#: ``_stamp_counter_targets``). #4271 point 3 — the reader reads French.
+#: #4279 — the line names that aim and nothing else: no mark, no verdict.
 ATTACKED_COMPONENT_FR = {
-    "premise": "prémisse",
-    "inference": "inférence",
-    "conclusion": "conclusion",
+    "premise": "vise la prémisse",
+    "inference": "vise l'inférence",
+    "conclusion": "vise la conclusion",
 }
 
 
 def component_fr(value: Any) -> str:
-    """The targeted part of an argument, said in the report's language."""
+    """What the map says of the part of the target an objection aims at.
+
+    ``vise …`` in the report's language for a recorded key, the key itself
+    when it is none of the three, and nothing when none is recorded: the
+    line then carries no parenthesis.
+    """
     key = one_line(value).lower()
     if not key:
-        return "non renseigné"
+        return ""
     return ATTACKED_COMPONENT_FR.get(key, key)
+
+
+_WORD = re.compile(r"[^\W\d_]{3,}")
+
+
+def _words(text: Any) -> set[str]:
+    """The words of a text that can be shared: three letters or more."""
+    return {w.lower() for w in _WORD.findall(str(text or ""))}
+
+
+def printed_objection(m: Record) -> int | None:
+    """#4279 — the objection a movement prints, as its index among its
+    objections; ``None`` when it prints none.
+
+    Among the movement's objections whose passage is known, the one sharing
+    the most words with that passage; the first of equals. The evaluator's
+    verdict is not read: an objection the map can situate is printed whether
+    or not it was held admissible.
+    """
+    passages = m.get("counter_passages") or []
+    best: int | None = None
+    most = 0
+    for j, c in enumerate(m["counters"]):
+        passage = _words(passages[j] if j < len(passages) else None)
+        if not passage:
+            continue
+        shared = len(_words(c.get("counter_content")) & passage)
+        if best is None or shared > most:
+            best, most = j, shared
+    return best
+
+
+def objection_index(m: Record) -> int | None:
+    """The objection a movement prints. ``join`` has chosen it; a movement
+    built without ``join`` chooses it here."""
+    if "objection" not in m:
+        return printed_objection(m)
+    chosen = m["objection"]
+    return chosen if isinstance(chosen, int) else None
 
 
 def in_document(state: Record, text: Any) -> bool:
@@ -357,14 +421,9 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
     c += [("fait", i, 0) for i in nar if mv[i].get("fait")]
     c += [("types", i, 0) for i in idx if mv[i]["fallacies"]]
     c += [("these", i, 0) for i in idx if mv[i].get("these")]
-    c += [
-        ("obj", i, 0)
-        for i in idx
-        if any(
-            (x.get("validation") or {}).get("is_valid_attack")
-            for x in mv[i]["counters"]
-        )
-    ]
+    c += [("obj", i, 0) for i in idx if objection_index(mv[i]) is not None]
+    # #4275 (merged as #4294) took the "nondit" candidate out: the unsaid
+    # premise stays in the state and is no longer printed.
     more = [
         (conf_key(f), i, r)
         for i in range(len(mv))
@@ -431,12 +490,6 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
     x = sum(int(m["examined"] or 0) for m in run)
     nf = sum(len(m["fallacies"]) for m in run)
     nc = sum(len(m["counters"]) for m in run)
-    nv = sum(
-        1
-        for m in run
-        for c in m["counters"]
-        if (c.get("validation") or {}).get("is_valid_attack")
-    )
     nr = sum(len(m["review"]) for m in run)
     nq = sum(len(m["quality"]) for m in run)
     if not u:
@@ -454,9 +507,7 @@ def group_entry(mv: list[Record], k: int, e: int) -> list[str]:
     if nf:
         rest.append(f"{nf} sophisme{'s' if nf > 1 else ''}")
     if nc:
-        rest.append(
-            f"{nc} objection{'s' if nc > 1 else ''} ({nv} recevable{'s' if nv > 1 else ''})"
-        )
+        rest.append(f"{nc} objection{'s' if nc > 1 else ''}")
     if nr:
         rest.append(f"{nr} passage{'s' if nr > 1 else ''} de la revue de couverture")
     # Said only where nothing else is recorded: beside other findings the count
@@ -563,18 +614,17 @@ def render_map(
                 f"{detector_confidence_note(confidence_of(f))}{who}) : {head_sentences(f.get('justification'))}"
             )
         cs = m["counters"]
-        valid = sorted(
-            [c for c in cs if (c.get("validation") or {}).get("is_valid_attack")],
-            key=lambda c: -(c.get("score") or 0),
-        )
         shown = 0
-        if ("obj", k, 0) in chosen and valid:
-            c = valid[0]
+        j = objection_index(m)
+        if ("obj", k, 0) in chosen and j is not None:
+            c = cs[j]
             shown = 1
+            # #4279 — the aim and the objection; the mark and the verdict
+            # computed without the passage are no longer printed.
+            aim = component_fr(c.get("attacked_component"))
+            paren = f" ({aim})" if aim else ""
             lines.append(
-                f"- Objection de l'analyse, tenue pour recevable par son évaluateur (vise : "
-                f"{component_fr(c.get('attacked_component'))} ; note {fr(c.get('score'))} sur 1) : "
-                f"{one_line(c.get('counter_content'))}"
+                f"- Objection de l'analyse{paren} : {one_line(c.get('counter_content'))}"
             )
         for j, it in enumerate(m["review"]):
             routed = it.get("routed") or {}
@@ -610,10 +660,7 @@ def render_map(
             rest.append(t)
         other = len(cs) - shown
         if other:
-            nv = len(valid) - shown
-            rest.append(
-                f"{other} objection{'s' if other > 1 else ''} ({nv} recevable{'s' if nv > 1 else ''})"
-            )
+            rest.append(f"{other} objection{'s' if other > 1 else ''}")
         if rev_hidden:
             rest.append(
                 f"{rev_hidden} passage{'s' if rev_hidden > 1 else ''} de la revue de couverture"
@@ -656,12 +703,7 @@ def render_map(
         if uf:
             bits.append(f"{len(uf)} sophisme{'s' if len(uf) > 1 else ''}")
         if uc:
-            nv = sum(
-                1 for c in uc if (c.get("validation") or {}).get("is_valid_attack")
-            )
-            bits.append(
-                f"{len(uc)} objection{'s' if len(uc) > 1 else ''}, dont {nv} recevable{'s' if nv > 1 else ''}"
-            )
+            bits.append(f"{len(uc)} objection{'s' if len(uc) > 1 else ''}")
         out += [
             "**Constats que le code n'a pas su situer dans le texte.** "
             + " ; ".join(bits)

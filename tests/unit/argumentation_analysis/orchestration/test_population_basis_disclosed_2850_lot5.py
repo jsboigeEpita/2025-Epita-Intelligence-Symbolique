@@ -520,14 +520,14 @@ class TestAbaAssumptionsBasis:
         assert result["assumptions_basis"] == {"tested": 3, "of": 8}
 
 
-# ── 7. The counter evaluator's default target is named per evaluation ────
+# ── 7. No mark without a passage (#4279 supersedes #2850 lot 5) ──────────
 
 
-class TestCounterDefaultTargetBasis:
-    """Row ``input_text[…:200]#7`` (:1971): a counter dict without a
-    ``target_argument`` echo is evaluated against the document's 200-char
-    opening — a REAL read (the scores ride the payload) that each evaluation
-    now names, with the k-of-N in the trace."""
+class TestNoMarkWithoutPassage:
+    """#4279 — the evaluator scored against the document's 200-char opening
+    when the counter dict carried no target echo (#2850 lot 5). The fallback
+    is gone: a counter whose key designates no passage gets no mark and no
+    verdict, the cause is recorded, and the trace counts them."""
 
     @staticmethod
     def _run(counters: List[Dict[str, Any]], text: str) -> Any:
@@ -546,7 +546,7 @@ class TestCounterDefaultTargetBasis:
             out = asyncio.run(_invoke_counter_argument(text, {"_state_object": state}))
         return out, state
 
-    def test_evaluations_name_the_default_opening(self) -> None:
+    def test_a_counter_without_a_passage_gets_no_mark(self) -> None:
         counters = [
             {
                 "counter_argument": f"Réfutation synthétique {i}.",
@@ -556,26 +556,33 @@ class TestCounterDefaultTargetBasis:
         ]
         out, state = self._run(counters, LONG)
         evals = [c["evaluation"] for c in out["llm_counter_arguments"]]
-        assert all(e["target_basis"] == "default_opening" for e in evals)
+        assert all("overall_score" not in e for e in evals)
+        assert all(
+            e["not_scored"] == "the key designates no passage of the document"
+            for e in evals
+        )
+        assert all("validation" not in c for c in out["llm_counter_arguments"])
         summary = state.entry_for("counter")["summary"]
         assert "2 de 2" in summary, summary
-        assert "ouverture du document" in summary, summary
+        assert "sans note" in summary, summary
 
-    def test_control_named_targets_carry_no_default_clause(self) -> None:
+    def test_control_a_counter_with_its_passage_is_scored(self) -> None:
         counters = [
             {
                 "counter_argument": "Réfutation synthétique.",
                 "strategy_used": "reformulation",
                 "target_argument": "Cible explicite fournie.",
+                "target_text": "Cible explicite fournie.",
+                "target_passage": "Cible explicite fournie.",
+                "target_unit_id": "arg_1",
             }
         ]
         out, state = self._run(counters, LONG)
-        assert (
-            out["llm_counter_arguments"][0]["evaluation"]["target_basis"]
-            == "named_target"
-        )
+        evaluated = out["llm_counter_arguments"][0]["evaluation"]
+        assert "overall_score" in evaluated
+        assert "not_scored" not in evaluated
         summary = state.entry_for("counter")["summary"]
-        assert "ouverture du document" not in summary, summary
+        assert "sans note" not in summary, summary
 
 
 # ── 8. collaborative_debate: the fallback chains say what they selected ──
@@ -719,17 +726,23 @@ class TestBallastSeedReclassified:
             f"may still carry a ballast render: {ballast}"
         )
 
-    def test_the_renumbered_ordinal_three_is_not_the_old_ballast(self) -> None:
+    def test_the_counter_target_default_left_with_its_site_4279(self) -> None:
         """Census ordinals renumber after a deletion: #3 carried the first
-        ballast row before lot 6 and carries the counter-argument target
-        default after it. A stale render riding the new ordinal is the
-        silent failure this pin exists for."""
+        ballast row, then the counter-argument target default this lot
+        treated (#7 before lot 6). #4279 removed that site too — the
+        evaluator reads the passage the key designates, never the document's
+        opening — so no row may carry its render: a render outliving its site
+        is the silent failure this pin exists for."""
         registry = _guard_registry()
         invoke_rel = "argumentation_analysis/orchestration/invoke_callables.py"
-        kind, drops, render = registry[(invoke_rel, "input_text", "200", 3)]
-        assert kind == "window", kind
-        assert "counter-argument target" in drops, drops
-        assert "ballast" not in render, render
+        assert (invoke_rel, "input_text", "200", 3) not in registry
+        stale = [
+            key
+            for key, value in registry.items()
+            if key[0] == invoke_rel
+            and "defaults to the first 200 chars" in " ".join(value[1:])
+        ]
+        assert stale == [], stale
 
 
 class TestSilentRowsGraduated:
@@ -748,8 +761,8 @@ class TestSilentRowsGraduated:
                 ("input_text", "200", 1),
                 # Lot 6 un-seeded the four ballast sites; the census
                 # renumbered, so the counter-argument target this lot
-                # treated at #7 now sits at #3.
-                ("input_text", "200", 3),
+                # treated at #7 then sat at #3 — until #4279 removed that
+                # site, and its row with it.
                 ("sentences", "expr", 1),
             ],
         ),

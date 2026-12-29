@@ -103,10 +103,13 @@ def test_a_quality_note_names_its_passage_by_what_it_says():
 
 def test_the_target_of_an_objection_is_said_in_french():
     text = _map_text()
-    assert "vise : prémisse" in text
-    assert "vise : inférence" in text
+    # #4279 — the line names the aim and carries no mark.
+    assert "Objection de l'analyse (vise la prémisse) : " in text
+    assert "Objection de l'analyse (vise l'inférence) : " in text
     assert "premise" not in text
     assert "inference" not in text
+    assert "note " not in text
+    assert "recevable" not in text
 
 
 def test_a_passage_without_words_is_named_by_its_rank_in_the_movement():
