@@ -130,7 +130,8 @@ DATED_PREFIXES = ("docs/reports/", "docs/archives/")
 # 2026-12-27 (item 302): 282 after plugin README corrections.
 # 2026-12-28 (item 344): 276 after the first reporting anchors.
 # 2026-12-29 (item 344): 235 after reporting and core README slices.
-CENSUS_CEILING = 235
+# Adapter entry-point anchors: 235 -> 233 cited lines.
+CENSUS_CEILING = 233
 
 
 class GuardError(RuntimeError):
