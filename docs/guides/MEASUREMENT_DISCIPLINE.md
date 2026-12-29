@@ -81,7 +81,25 @@ in the same number and with the same lengths.
   measure with production's own locator — a bar calibrated on a probe's lenient locator (98 %)
   failed on production's (83 %, #3517).
 
-### 1.6 Also measured
+### 1.6 The model that answered is part of the reading
+
+A judge or a reader reached through a gateway is not always the one the request names. When a
+plan is used up, the gateway answers under the requested name with another model, and the text of
+the answer says nothing about it.
+
+- **Measured (#4322, 29/12).** The second judge's plan was used up at 12:29Z. At 13:39Z the same
+  name was answered by the first judge, and minutes later by the local model that had written the
+  texts to be judged. A script that only saved the `model` field would have filed the first judge
+  twice, or the writer judging itself, under the second family's name.
+- **Instrument.** Send `x-claudish-no-failover: 1` (the gateway then refuses instead of
+  replacing) and compare the `model` of every answer with the one requested, by the rule the panel
+  judge applies (`strict_refusal`, `scripts/dataset/judge_failover.py`). `judge_panel.py
+  --strict-judge` does both; a script written for one reading does neither unless it is told to.
+- **A replacement judge is named before its first call**, on the issue that holds the rule. Two
+  candidates asked together need a rule that leaves no choice: the first to finish counts, the
+  other is not read.
+
+### 1.7 Also measured
 
 - **Count a loss hop by hop.** "12 phases lost" was 8: four reached the conclusion through an
   indirect channel (#1605, #1626). At each hop ask "is there a direct reader?" and "is there
