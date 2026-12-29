@@ -41,6 +41,7 @@ from argumentation_analysis.agents.core.logic.watson_logic_assistant import (
 from argumentation_analysis.agents.core.oracle.moriarty_interrogator_agent import (
     MoriartyInterrogatorAgent,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 async def _create_test_kernel():
@@ -299,7 +300,13 @@ class TestOraclePerformanceIntegration:
 
     @pytest.mark.asyncio
     async def test_concurrent_oracle_operations(self, performance_kernel):
-        """Test les opérations Oracle concurrentes."""
+        """Test les opérations Oracle concurrentes.
+
+        #4314 — la concurrence se prouve par le POINT DE RENDEZ-VOUS, pas
+        par une horloge : un mur dit « la machine était rapide », le
+        rendez-vous dit « les requêtes ont volé ensemble ». Le mur était un
+        plafond de 2 s qu'un run séquentiel passait aussi.
+        """
         elements_jeu = {
             "suspects": ["Colonel Moutarde", "Professeur Violet"],
             "armes": ["Poignard", "Chandelier"],
@@ -314,9 +321,29 @@ class TestOraclePerformanceIntegration:
             oracle_strategy="balanced",
         )
 
+        # La promesse du test, c'est le nombre de requêtes lancées ensemble :
+        # la rencontre en réclame exactement autant.
+        parties = 3
+        assert parties >= 2, (
+            "une rencontre à une seule partie ne prouve rien — "
+            "dites-le fort au lieu de passer"
+        )
+        meeting = Rendezvous(parties=parties, timeout=5.0)
+        _query_oracle = oracle_state.query_oracle
+
+        async def _query_at_the_meeting(*args: Any, **kwargs: Any) -> Any:
+            try:
+                await meeting.arrive()
+            except asyncio.TimeoutError:
+                # Une partie qui a abandonné, c'est le ROUGE, pas une
+                # exception : le site avale un appel en échec, donc seul le
+                # témoin peut dire si les requêtes volaient ensemble.
+                pass
+            return await _query_oracle(*args, **kwargs)
+
         # Lancement de requêtes concurrentes
         async def concurrent_query(agent_name, query_id):
-            return await oracle_state.query_oracle(
+            return await _query_at_the_meeting(
                 agent_name=agent_name,
                 query_type="card_inquiry",
                 query_params={"card_name": f"TestCard{query_id}"},
@@ -329,17 +356,19 @@ class TestOraclePerformanceIntegration:
             concurrent_query("Moriarty", 3),
         ]
 
-        start_time = time.time()
         results = await asyncio.gather(*tasks)
-        execution_time = time.time() - start_time
 
         # Vérifications
         assert len(results) == 3
         for result in results:
             assert result is not None
 
-        # Vérification que l'exécution concurrente est efficace
-        assert execution_time < 2.0  # Moins de 2 secondes pour 3 requêtes concurrentes
+        # Vérification que les requêtes ont bien volé ensemble
+        assert meeting.held, (
+            f"{parties} requêtes lancées ensemble doivent tenir une rencontre "
+            "de 3 parties — elle n'a pas été tenue (une partie a abandonné), "
+            "donc l'Oracle répond encore à la suite (#4314)"
+        )
 
         # Vérification de la cohérence de l'état
         stats = oracle_state.get_oracle_statistics()
