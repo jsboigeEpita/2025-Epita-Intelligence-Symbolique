@@ -484,9 +484,7 @@ def test_act1_is_told_the_caution_only_for_an_inferred_place(located):
     found = [{"name": "council meeting", "quote": quote}] if located else []
     prompt = _section_prompts(_armed_state(occasion=found))["act1"]
     caution = "une arène INFÉRÉE du texte ne s'annonce\n  jamais comme vérifiée."
-    plain_heading = (
-        "[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)]\n"
-    )
+    plain_heading = "[LES ENJEUX — inférés du texte (jamais « vérifiés »)]\n"
     assert (caution in prompt) is not located
     assert (plain_heading in prompt) is not located
     assert ("s'énonce comme un fait du document, sans réserve." in prompt) is located

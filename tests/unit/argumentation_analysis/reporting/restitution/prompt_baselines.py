@@ -1,6 +1,6 @@
 """Undo the deliberate wording changes of the act prompts, one entry per issue.
 
-Two tests compare a prompt with a digest measured before their feature existed.
+Several tests compare a prompt with a digest measured before their feature existed.
 A later change of wording breaks that digest although the feature is still
 inert. Each such change is declared here once: ``now`` is the text the act
 builds today, ``former`` the text it replaced. ``restore_former_wording`` puts
@@ -29,6 +29,7 @@ class Reworded(NamedTuple):
 
 
 _BOTH = ("act2", "act3")
+_ALL = ("act1", "act2", "act3")
 
 #: #4127: the prompts say « cette analyse » where they said « ce run ».
 _WITHOUT_RUN_4127: List[Reworded] = [
@@ -100,6 +101,26 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #3556: the two shared records no longer name the stage that read them.
+    Reworded(
+        "#3556",
+        _ALL,
+        "ni inféré du texte)",
+        "ni inféré du texte par l'extracteur d'enjeux)",
+    ),
+    Reworded(
+        "#3556",
+        _ALL,
+        "ni inférée du texte)",
+        "ni inférée du texte par l'extracteur d'enjeux)",
+    ),
+    # #3556: nor does the heading of the stakes, which only Act I carries.
+    Reworded(
+        "#3556",
+        ("act1",),
+        "[LES ENJEUX — inférés du texte (jamais « vérifiés »)",
+        "[LES ENJEUX — inférés du texte par l'extracteur (jamais « vérifiés »)",
+    ),
     # #4252: these historical witnesses have no announced points. Restore
     # their former empty block and instruction before comparing their digests.
     Reworded(
