@@ -354,8 +354,7 @@ class TestSpectacularWorkflowGolden:
         "act1_framing",
         "act2_narrative",
         "act3_conclusion",
-        # Extended reasoners (#1178): weighted/social/qbf/cl wired into spectacular.
-        "weighted_reasoning",
+        # Extended reasoners retained in spectacular (#4277 removes weighted).
         "social_reasoning",
         "qbf_reasoning",
         "cl_reasoning",
@@ -398,7 +397,8 @@ class TestSpectacularWorkflowGolden:
         # line of the three acts. 48 → 47.
         # #4183 removes aba_reasoning: its frames record no attack. 47 → 46.
         wf = build_spectacular_workflow()
-        assert len(wf.phases) == 46
+        # #4277 removes weighted_reasoning. 46 → 45.
+        assert len(wf.phases) == 45
 
     def test_all_expected_phases_present(self):
         wf = build_spectacular_workflow()
@@ -882,7 +882,8 @@ class TestWorkflowCatalogGolden:
         # #4138 adds read_first (the passages a reader must be warned about
         # first; off by default). 47 → 48. #4040 removes neural_detect.
         # 48 → 47. #4183 removes aba_reasoning. 47 → 46.
-        assert len(catalog["spectacular"].phases) == 46
+        # #4277 removes weighted_reasoning. 46 → 45.
+        assert len(catalog["spectacular"].phases) == 45
 
     def test_catalog_includes_sherlock_modern(self):
         catalog = get_workflow_catalog()
