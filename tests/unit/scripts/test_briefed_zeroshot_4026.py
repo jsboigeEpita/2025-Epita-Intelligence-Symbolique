@@ -84,6 +84,27 @@ def _fields(template: str) -> List[Any]:
 # ---------------------------------------------------------------------------
 
 
+class TestTheMappedPrompt:
+    def test_exact_template_and_unchanged_default(self):
+        mapped = zp.ZEROSHOT_PROMPTS["mapped"]
+        assert len(mapped) == 1571
+        assert (
+            _sha(mapped)
+            == "8f7033909fb3acbb0a95808cf0249fea39620ee2d25dbf76fedb13a2bcce14b7"
+        )
+        assert not mapped.endswith("\n")
+        assert _fields(mapped) == [("text", "", None)]
+        assert zp.DEFAULT_PROMPT_NAME == "generic"
+        assert (
+            _sha(zp.ZEROSHOT_PROMPTS[zp.DEFAULT_PROMPT_NAME]) == GENERIC_PROMPT_SHA256
+        )
+        assert arm.build_prompt("invented", prompt_name="mapped") == mapped.format(
+            text="invented"
+        )
+        assert arm.prompt_stamp("mapped")["prompt_sha256"] == _sha(mapped)
+        assert not zp.same_comparator("mapped", "generic")
+
+
 class TestTheTwoPrompts:
     def test_the_generic_prompt_is_byte_identical_to_origin_main(self):
         assert _sha(zp.ZEROSHOT_PROMPT) == GENERIC_PROMPT_SHA256
