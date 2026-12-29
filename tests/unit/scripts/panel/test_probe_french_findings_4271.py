@@ -12,7 +12,12 @@ from scripts.panel import probe_french_findings_4271 as probe
 
 @pytest.fixture(autouse=True)
 def isolated_environment(monkeypatch):
+    import dotenv
+
     monkeypatch.setattr(probe.os, "environ", dict(probe.os.environ))
+    monkeypatch.setattr(
+        dotenv, "dotenv_values", lambda _: {"OPENAI_API_KEY": "test-local-key"}
+    )
 
 
 class Daytime(datetime):
@@ -48,7 +53,19 @@ def test_local_route_clears_external_routes_and_cache(monkeypatch):
     assert "OPENAI_ORG_ID" not in probe.os.environ
     assert "HTTPS_PROXY" not in probe.os.environ
     assert probe.os.environ["OPENAI_BASE_URL"] == "http://192.168.0.47:5002/v1"
+    assert probe.os.environ["OPENAI_API_KEY"] == "test-local-key"
     assert probe.os.environ["LLM_CACHE_MODE"] == "off"
+
+
+def test_missing_local_key_fails_before_mutating_environment(monkeypatch):
+    import dotenv
+
+    monkeypatch.setattr(probe, "datetime", Daytime)
+    monkeypatch.setattr(dotenv, "dotenv_values", lambda _: {})
+    monkeypatch.setenv("OPENAI_BASE_URL", "original")
+    with pytest.raises(RuntimeError, match="local model API key"):
+        probe.configure_local_route("local-model")
+    assert probe.os.environ["OPENAI_BASE_URL"] == "original"
 
 
 @pytest.mark.asyncio

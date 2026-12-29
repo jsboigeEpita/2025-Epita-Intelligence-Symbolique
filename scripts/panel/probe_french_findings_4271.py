@@ -46,13 +46,18 @@ def configure_local_route(model: str) -> None:
         raise RuntimeError("Outside the authorized local-model day window")
     if not model.strip():
         raise ValueError("An explicitly verified local model ID is required")
+    from dotenv import dotenv_values
+
+    api_key = dotenv_values(ROOT / ".env").get("OPENAI_API_KEY")
+    if not api_key or not api_key.strip():
+        raise RuntimeError("The checkout .env must contain a local model API key")
     for key in list(os.environ):
         if key.startswith(
             ("ANTHROPIC_", "OPENROUTER_", "AZURE_OPENAI_", "OPENAI_")
         ) or key.lower() in {"http_proxy", "https_proxy", "all_proxy"}:
             os.environ.pop(key)
     os.environ["NO_PROXY"] = "192.168.0.47"
-    os.environ["OPENAI_API_KEY"] = "local"
+    os.environ["OPENAI_API_KEY"] = api_key
     os.environ["OPENAI_BASE_URL"] = "http://192.168.0.47:5002/v1"
     os.environ["OPENAI_CHAT_MODEL_ID"] = model
     os.environ["LLM_CACHE_MODE"] = "off"
@@ -100,7 +105,7 @@ async def run(model: str, output: TextIO) -> dict[str, Any]:
             return await original_call(call, settings, label)
 
     setattr(plugin, "_llm_call_with_cap_refusal", serial_call)
-    client = AsyncOpenAI(api_key="local", base_url=endpoint)
+    client = AsyncOpenAI(api_key=os.environ["OPENAI_API_KEY"], base_url=endpoint)
     result: dict[str, Any] = {
         "model": model,
         "endpoint": endpoint,
