@@ -33,6 +33,33 @@ def test_contests_define_each_fault_once_and_leave_unknown_bare(monkeypatch):
     assert "appel à la peur et faute inconnue se contestent" in note
 
 
+def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: {"1.2": "Définition A.", "2.3": "Définition B."}.get(
+            path, ""
+        ),
+    )
+    state = _state()
+    provenance = state.dung_frameworks["f"]["extensions"]["candidates_provenance"]
+    provenance[0]["taxonomy_path"] = "1.2"
+    provenance[1].pop("fallacy_type")
+    state.identified_fallacies = {
+        "f": {
+            "family": "Obstruction",
+            "target_argument_id": "arg_1",
+            "type": "faux dilemme",
+            "taxonomy_path": "2.3",
+        }
+    }
+    note = arbitration_note(state)
+    assert "appel à la peur (Définition A.)" in note
+    assert "faux dilemme (Définition B.)" in note
+    state.identified_fallacies["other"] = deepcopy(state.identified_fallacies["f"])
+    assert "Définition B." not in arbitration_note(state)
+
+
 def _state():
     provenance = [
         {
