@@ -3,17 +3,22 @@ Utilitaires pour la génération et la sauvegarde d'embeddings de texte.
 
 Ce module fournit des fonctions pour :
     1.  `get_embeddings_for_chunks`: Générer des embeddings pour une liste de
-        morceaux de texte en utilisant soit les modèles d'OpenAI (par exemple,
-        "text-embedding-3-small"), soit des modèles de la bibliothèque
+        morceaux de texte en utilisant les modèles de la bibliothèque
         Sentence Transformers (par exemple, "all-MiniLM-L6-v2").
     2.  `save_embeddings_data`: Sauvegarder les données d'embeddings obtenues
         (incluant potentiellement les textes originaux et d'autres métadonnées)
         dans un fichier au format JSON.
 
-Il gère les importations conditionnelles pour OpenAI et Sentence Transformers,
-permettant une utilisation flexible même si l'une des bibliothèques n'est pas
-installée (bien que cela lèvera une `ImportError` si le modèle correspondant
-est sollicité).
+La branche OpenAI a été retirée (#4258) : elle demandait le point d'accès
+`embeddings` par un client SDK nu, que **aucun compteur ne voyait** (le point
+de comptage ne sert que les complétions de chat) et qu'aucun appelant de
+production n'atteignait. Un appelant qui demande un modèle OpenAI par son nom
+reçoit une erreur qui nomme le remplaçant déclaré et compté,
+`services/semantic_retrieval.embed_texts` — jamais un repli silencieux sur le
+modèle local, qui répondrait à une question posée à un autre service.
+
+L'import de Sentence Transformers est conditionnel : son absence lève une
+`ImportError` au moment de l'appel, pas au moment de l'import.
 """
 
 import json
@@ -21,17 +26,6 @@ from pathlib import Path
 from typing import Dict, Any
 from typing import List
 import logging
-
-# Importation conditionnelle ou gestion d'erreur si openai n'est pas installé.
-# Pour l'instant, on suppose qu'il est disponible.
-try:
-    from openai import OpenAI, APIError
-except ImportError:
-    # Gérer le cas où la bibliothèque openai n'est pas installée.
-    # Pour cette tâche, nous allons supposer qu'elle le sera.
-    # Dans un cas réel, on pourrait logger un avertissement ou lever une exception.
-    OpenAI = None
-    APIError = None
 
 try:
     from sentence_transformers import SentenceTransformer
@@ -51,62 +45,47 @@ def get_embeddings_for_chunks(
     d'un modèle d'embedding, puis retourne une liste d'embeddings (chaque embedding
     étant une liste de flottants).
 
-    Supporte les modèles d'embedding OpenAI (par exemple, "text-embedding-3-small")
-    et les modèles Sentence Transformers (par exemple, "all-MiniLM-L6-v2").
+    Supporte les modèles Sentence Transformers (par exemple, "all-MiniLM-L6-v2").
+    La famille OpenAI (par exemple, "text-embedding-3-small") a été retirée
+    (#4258) : elle est **refusée**, et l'erreur nomme le service qui la sert
+    aujourd'hui (`semantic_retrieval.embed_texts`).
 
     :param text_chunks: Une liste de chaînes de caractères, où chaque chaîne est un morceau
                         de texte pour lequel un embedding doit être généré.
     :type text_chunks: List[str]
     :param embedding_model_name: Le nom du modèle d'embedding à utiliser.
-                                 Peut être un modèle OpenAI (commençant par "text-embedding-")
-                                 ou un modèle Sentence Transformer (par exemple, "all-MiniLM-L6-v2").
+                                 Un modèle Sentence Transformer (par exemple, "all-MiniLM-L6-v2").
+                                 Un nom de modèle OpenAI ("text-embedding-*") est refusé.
     :type embedding_model_name: str
 
     :return: Une liste d'embeddings, où chaque embedding est une liste de flottants.
              L'ordre des embeddings correspond à l'ordre des morceaux de texte en entrée.
     :rtype: List[List[float]]
 
-    :raises ImportError: Si la bibliothèque requise (OpenAI ou Sentence Transformers)
-                         n'est pas installée lors de la tentative d'utilisation du modèle correspondant.
-    :raises NotImplementedError: Si le `embedding_model_name` ne correspond pas à un type de modèle supporté
-                                 (bien que la logique actuelle tente de traiter tout ce qui n'est pas OpenAI
-                                 comme un Sentence Transformer, ce qui pourrait être affiné).
-    :raises openai.APIError: Si une erreur se produit lors de l'appel à l'API OpenAI.
+    :raises ImportError: Si la bibliothèque 'sentence-transformers' n'est pas installée
+                         lors de la tentative d'utilisation du modèle correspondant.
+    :raises NotImplementedError: Si le `embedding_model_name` est celui d'un modèle OpenAI
+                                 ("text-embedding-*") : la branche a été retirée (#4258) et
+                                 l'erreur nomme `semantic_retrieval.embed_texts`, le
+                                 remplaçant déclaré et compté.
     :raises ValueError: Si le modèle Sentence Transformer ne peut pas être chargé ou si une
                         erreur survient pendant la génération des embeddings avec Sentence Transformers.
     :raises RuntimeError: Pour des erreurs d'exécution inattendues avec Sentence Transformers.
     :raises Exception: Pour d'autres erreurs inattendues non explicitement gérées.
     """
-    # Choix de la méthode de génération d'embeddings en fonction du nom du modèle
+    # La famille OpenAI n'est plus servie ici (#4258) : la branche partait par un
+    # client SDK nu, hors du point de comptage, et aucun appelant de production
+    # ne l'atteignait. On dit où aller, plutôt que de répondre silencieusement
+    # par le modèle local à une question posée à un autre service.
     if embedding_model_name.startswith("text-embedding-"):
-        # Utilisation des modèles OpenAI
-        if OpenAI is None or APIError is None:
-            # Commentaire : Vérification critique pour s'assurer que la dépendance OpenAI est disponible.
-            # Si elle ne l'est pas, une ImportError est levée pour informer l'utilisateur.
-            raise ImportError(
-                "La bibliothèque OpenAI est requise pour les modèles 'text-embedding-*' mais n'a pas pu être importée. "
-                "Veuillez l'installer pour utiliser les modèles d'embedding OpenAI."
-            )
-        try:
-            client = OpenAI()  # Initialisation du client OpenAI
-            response = client.embeddings.create(
-                input=text_chunks, model=embedding_model_name
-            )
-            # Extraction des embeddings de la réponse de l'API
-            embeddings = [item.embedding for item in response.data]
-            return embeddings
-        except APIError as e:
-            logger.error(
-                f"Erreur de l'API OpenAI lors de la génération des embeddings avec le modèle {embedding_model_name}: {e}"
-            )
-            # Relance l'exception APIError pour que l'appelant puisse la gérer spécifiquement.
-            raise
-        except Exception as e:
-            logger.error(
-                f"Erreur inattendue lors de la génération des embeddings OpenAI avec le modèle {embedding_model_name}: {e}"
-            )
-            # Relance une exception générique pour les autres erreurs.
-            raise
+        raise NotImplementedError(
+            f"Le modèle d'embedding '{embedding_model_name}' (famille OpenAI) n'est "
+            "plus servi par argumentation_analysis.nlp.embedding_utils : cette "
+            "branche a été retirée (#4258) parce qu'aucun appelant de production "
+            "ne l'utilisait et que sa requête n'était vue par aucun compteur. "
+            "Utilisez argumentation_analysis.services.semantic_retrieval.embed_texts, "
+            "qui passe par la route d'embeddings déclarée et comptée."
+        )
     else:
         # Supposition : les autres modèles sont des Sentence Transformers.
         # Ce bloc gère la génération d'embeddings en utilisant la bibliothèque sentence-transformers.
@@ -130,6 +109,7 @@ def get_embeddings_for_chunks(
 
             # Conversion en liste de listes de flottants Python standard
             # Commentaire : Assure un format de sortie cohérent, quel que soit le type de retour de model.encode().
+            embeddings: List[List[float]]
             if hasattr(embeddings_np, "tolist"):
                 embeddings = (
                     embeddings_np.tolist()
@@ -225,8 +205,11 @@ def save_embeddings_data(embeddings_data: Dict[str, Any], output_path: Path) -> 
 
 
 if __name__ == "__main__":
-    # Exemple d'utilisation (nécessite une clé API OpenAI configurée)
-    # Pour tester, décommentez et assurez-vous que votre clé OPENAI_API_KEY est définie.
+    # Exemple d'utilisation (modèle local ; la famille OpenAI est refusée,
+    # #4258 — le remplaçant déclaré et compté est
+    # `services.semantic_retrieval.embed_texts`).
+    # Pour tester, décommentez et assurez-vous que le modèle local est
+    # disponible (il se télécharge au premier usage).
     # logging.basicConfig(level=logging.INFO)
     # try:
     #     sample_chunks = [
@@ -234,7 +217,7 @@ if __name__ == "__main__":
     #         "Voici un autre exemple de texte pour l'embedding.",
     #         "Les modèles d'intelligence artificielle transforment le monde."
     #     ]
-    #     model_name = "text-embedding-3-small" # ou "text-embedding-ada-002"
+    #     model_name = "all-MiniLM-L6-v2"
     #
     #     print(f"Génération des embeddings pour {len(sample_chunks)} morceaux avec le modèle {model_name}...")
     #     embeddings_result = get_embeddings_for_chunks(sample_chunks, model_name)
@@ -245,8 +228,6 @@ if __name__ == "__main__":
     #
     # except NotImplementedError as e:
     #     logger.error(f"Erreur d'implémentation: {e}")
-    # except APIError as e:
-    #     logger.error(f"Erreur API OpenAI: {e}. Assurez-vous que votre clé API est correcte et que le modèle est accessible.")
     # except Exception as e:
     #     logger.error(f"Une erreur inattendue est survenue: {e}")
     pass

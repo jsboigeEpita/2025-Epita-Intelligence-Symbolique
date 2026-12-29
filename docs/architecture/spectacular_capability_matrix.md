@@ -105,7 +105,7 @@
 | 65 | WorkflowExecutor | Executes WorkflowDefinition with DAG-level parallelism | All workflows | asyncio.gather within levels not yet implemented | P1 |
 | 66 | PhaseLogger | Structured logging with correlation_id + phase_name | WorkflowExecutor, all phases | None | P0 |
 | 67 | Checkpoint/Resume | Per-document checkpoint for long batch runs | WorkflowExecutor (checkpoint_callback) | None | P0 |
-| 68 | OpenAPI Contract | Snapshot-based CI protection (41 paths, 78 schemas) | CI pipeline (6 contract tests) | None | P1 |
+| 68 | OpenAPI Contract | Snapshot-based CI protection (48 paths, 93 schemas on 29/12) | CI pipeline (8 contract tests, 2 of them exact since #3533 row 364) | None | P1 |
 | 69 | Multi-Model Benchmark | Spectacular workflow comparison across LLM models | scripts/benchmark/ | None | P1 |
 | 70 | UnifiedAnalysisState | 34-field shared state (RhetoricalAnalysisState + 10 dimensions) | All workflows via state_writers | narrative_synthesis field not populated in pipeline mode | P0 |
 | 71 | TweetyBridge | Python-Tweety (JPype) integration layer | All Tweety-dependent plugins | DLL load order sensitivity on Windows | P1 |

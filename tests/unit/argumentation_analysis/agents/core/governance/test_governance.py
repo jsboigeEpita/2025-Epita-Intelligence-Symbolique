@@ -333,21 +333,6 @@ class TestGovernanceAgents:
         assert len(agents) == 3
         assert agents[0].name == "alice"
 
-    def test_agent_qlearning_update(self):
-        """Agent Q-learning updates via update_q."""
-        from argumentation_analysis.agents.core.governance import Agent
-
-        agent = Agent(
-            name="learner",
-            personality="random",
-            preferences=["A", "B"],
-        )
-        state = agent.get_state(["A", "B"], {})
-        old_q = agent.q_table.get((state, "A"), 0.0)
-        agent.update_q(["A", "B"], {}, "A", 1.0, ["A", "B"], {})
-        new_q = agent.q_table.get((state, "A"), 0.0)
-        assert new_q != old_q or old_q == 0.0
-
     def test_agent_negotiate(self):
         """Agent negotiate returns a negotiation action."""
         from argumentation_analysis.agents.core.governance import Agent

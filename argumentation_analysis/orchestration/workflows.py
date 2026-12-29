@@ -1237,14 +1237,8 @@ def build_spectacular_workflow() -> WorkflowDefinition:
         # (file-disjoint from W1's setaf/aba/delp/dl/dialogue wiring).
         # Each optional=True so a per-reasoner gap cannot break the run; the
         # state-writers already exist for these capabilities.
-        # Weighted AF (FuzzySemiring-typed framework + grounded extensions).
-        .add_phase(
-            "weighted_reasoning",
-            capability="weighted_argumentation",
-            depends_on=["dung_extensions"],
-            optional=True,
-            timeout_seconds=180,
-        )
+        # #4277: recorded attack weights did not distinguish weak attacks;
+        # keep the capability registered for workflows that still request it.
         # Social AF (ISS reasoner over (pos,neg) votes — social strength ranking).
         .add_phase(
             "social_reasoning",

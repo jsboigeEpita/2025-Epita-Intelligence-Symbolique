@@ -978,6 +978,16 @@ class TestAbsentDimensionsCollected:
         ev = build_act3_evidence(_rich_state())
         assert ev.absent_dimensions == []
 
+    def test_unrequested_weighted_phase_is_not_reported_absent(self):
+        state = _rich_state()
+        state.structured_arg_status = _ledger("setaf_reasoning")
+        evidence = build_act3_evidence(state)
+        prompt = build_act3_prompt(evidence)
+        assert all(
+            d.capability != "weighted_argumentation" for d in evidence.absent_dimensions
+        )
+        assert "la force pondérée des attaques" not in prompt
+
     def test_evaluated_capability_is_not_an_absence(self):
         state = _rich_state()
         state.structured_arg_status = {
