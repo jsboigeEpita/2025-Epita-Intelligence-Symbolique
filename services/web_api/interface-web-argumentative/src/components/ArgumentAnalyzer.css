@@ -957,4 +957,72 @@
 @keyframes progressSlide {
   0% { background-position: -200% 0; }
   100% { background-position: 200% 0; }
+}
+
+/* Rapport lisible (#4265, item 360) — les trois actes et la carte */
+.report-text h3 {
+  margin: 1.5rem 0 0.75rem 0;
+  color: var(--text-primary);
+  font-size: 1.4rem;
+}
+
+.report-text h4 {
+  margin: 1.25rem 0 0.5rem 0;
+  color: var(--text-primary);
+  font-size: 1.15rem;
+}
+
+.report-text h5 {
+  margin: 1rem 0 0.5rem 0;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.report-text p {
+  margin: 0.5rem 0;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.report-text .report-bullet {
+  margin: 0.35rem 0;
+  padding-left: 0.5rem;
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.report-text .report-quote {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.9rem;
+  border-left: 3px solid var(--accent-purple);
+  color: var(--text-secondary);
+  line-height: 1.7;
+}
+
+.report-text .report-gap {
+  height: 0.5rem;
+}
+
+.report-map-status {
+  margin-top: 1rem;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+}
+
+.report-cause {
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+}
+
+.report-cause h4 {
+  margin: 0 0 0.5rem 0;
+  color: var(--text-primary);
+}
+
+.report-cause p {
+  margin: 0;
+  color: var(--text-secondary);
 } 

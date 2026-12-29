@@ -1,7 +1,17 @@
 import React, { useRef, useState } from 'react';
-import { analyzeText } from '../services/api';
+import { analyzeText, renderReport } from '../services/api';
 import { useAppContext } from '../context/AppContext';
+import ReportText from './ReportText';
 import './ArgumentAnalyzer.css';
+
+// Où en est la carte des arguments du rapport (#4265, item 360) : l'API la
+// nomme `completed`, `degraded` ou `failed`, le rapport est écrit dans les trois
+// cas — une lecture ratée coûte la carte, jamais le rapport.
+const ARGUMENT_MAP_LABELS = {
+  completed: 'lue',
+  degraded: 'lue partiellement',
+  failed: 'non lue'
+};
 
 const ArgumentAnalyzer = () => {
   const {
@@ -14,13 +24,20 @@ const ArgumentAnalyzer = () => {
   } = useAppContext();
 
   const [error, setError] = useState(null);
+  // #4265 (item 360) : le rapport lisible (trois actes + carte des arguments)
+  // vient de la route des workflows, pas de /api/analyze ; il a sa propre
+  // réponse et son propre panneau.
+  const [reportResult, setReportResult] = useState(null);
   // #2526 : la route calcule la structure à chaque appel, et les sophismes sur
   // demande. Qualité globale, type d'argument, force et cohérence ne sont
   // calculés par rien : la vue ne les affiche plus.
+  // #4265 (item 360) : le rapport lisible est une option, décochée par défaut
+  // — les actes et la carte coûtent des appels modèle.
   const [options, setOptions] = useState({
-    detect_fallacies: true
+    detect_fallacies: true,
+    render_report: false
   });
-  
+
   const textareaRef = useRef(null);
   const text = textInputs.analyzer;
 
@@ -50,13 +67,23 @@ const ArgumentAnalyzer = () => {
 
     setIsLoading(true);
     setError(null);
-    
+
     try {
-      const result = await analyzeText(text, options);
-      setAnalysisResult(result);
+      if (options.render_report) {
+        // Le rapport lisible : les trois actes et la carte, par la route des
+        // workflows (option `render_report` de l'API, demandée ici seulement).
+        setAnalysisResult(null);
+        const result = await renderReport(text);
+        setReportResult(result);
+      } else {
+        setReportResult(null);
+        const result = await analyzeText(text, options);
+        setAnalysisResult(result);
+      }
     } catch (err) {
       setError('Erreur lors de l\'analyse : ' + err.message);
       setAnalysisResult(null);
+      setReportResult(null);
     } finally {
       setIsLoading(false);
     }
@@ -65,14 +92,21 @@ const ArgumentAnalyzer = () => {
   const loadExample = (example) => {
     updateTextInput('analyzer', example.text);
     setAnalysisResult(null);
+    setReportResult(null);
     setError(null);
   };
 
   const clearAll = () => {
     updateTextInput('analyzer', '');
     setAnalysisResult(null);
+    setReportResult(null);
     setError(null);
   };
+
+  // Le rapport lu sur la réponse : écrit, ou la cause nommée de son absence.
+  const report = reportResult?.report || null;
+  const reportWritten = report?.status === 'written' && Boolean(report.text);
+  const reportCause = report?.cause || reportResult?.error || 'cause inconnue';
 
   // La confiance du détecteur, sur les classes de couleur `severity-*` du CSS.
   const getConfidenceColor = (confidence) => {
@@ -88,6 +122,7 @@ const ArgumentAnalyzer = () => {
         <p>
           Entrez votre texte argumentatif : l'analyse en extrait la structure
           (prémisses et conclusion) et, si l'option est cochée, en détecte les sophismes.
+          Le « Rapport lisible » écrit en plus les trois actes et la carte des arguments.
         </p>
       </div>
 
@@ -146,6 +181,18 @@ const ArgumentAnalyzer = () => {
               />
               <span>Détecter les sophismes</span>
             </label>
+            <label className="option-item">
+              <input
+                type="checkbox"
+                data-testid="render-report-option"
+                checked={options.render_report}
+                onChange={(e) => setOptions({
+                  ...options,
+                  render_report: e.target.checked
+                })}
+              />
+              <span>Rapport lisible : les trois actes et la carte des arguments</span>
+            </label>
           </div>
         </div>
 
@@ -186,6 +233,36 @@ const ArgumentAnalyzer = () => {
             <h4>Erreur d'analyse</h4>
             <p>{error}</p>
           </div>
+        </div>
+      )}
+
+      {/* Rapport lisible (#4265, item 360) : les trois actes et la carte */}
+      {reportResult && (
+        <div className="analysis-results report-results" data-testid="analyzer-report">
+          <div className="results-header">
+            <h3>📖 Rapport lisible</h3>
+            <div className="analysis-metadata">
+              <span>📅 {new Date().toLocaleString()}</span>
+            </div>
+          </div>
+
+          {reportWritten ? (
+            <>
+              <ReportText text={report.text} />
+              {report.argument_map_status && (
+                <p className="report-map-status" data-testid="report-map-status">
+                  Carte des arguments :{' '}
+                  {ARGUMENT_MAP_LABELS[report.argument_map_status] || report.argument_map_status}
+                  {report.argument_map_cause ? ` (${report.argument_map_cause})` : ''}
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="report-cause" data-testid="report-cause">
+              <h4>⚠️ Le rapport n'a pas été écrit</h4>
+              <p>{reportCause}</p>
+            </div>
+          )}
         </div>
       )}
 
