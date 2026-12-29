@@ -375,6 +375,18 @@ PYTHONPATH=. python scripts/compare_orchestration_modes.py \
 #    (its --out-dir is already per-mode).
 ```
 
+### How the engines are ranked
+
+In this order, never by the judge's verdict alone:
+
+1. **What a reader learns.** A reader who has only the report answers questions about the document. Decoy questions, whose right answer is no, are mixed in.
+2. **The severe reproaches that hold** once each one is read against the document.
+3. **The credits, only once they are read.** A credit counts when it names a finding about the document.
+
+On 2026-12-29 the five engines were read on one document, one run each (#3378). The best verdict of the table, 5 passes of 6 where the report "supplies" more than the zero-shot, went to the bridge. A reader of that report answered 3 or 4 questions of 12, against 6 or 7 for the zero-shot itself. Its 37 credits were read one by one, and none was about the document: a consistency found on three sentences, our own statement that the coverage is partial, a note on low redundancy. In the order above, the ranking was: pipeline with its argument map (9 to 11 of 12), delegation (8), conversational (4), bridge (3 or 4).
+
+One document and one run per engine: the gap between the first two and the others is wide, the order of the last two is not established.
+
 ### Perfectibility, one line per engine (source-backed candidates; the panel trace confirms or demotes)
 
 - **pipeline** — the reader's acts sit at the spectacular DAG's tail, so a wall-clock cut pays for every upstream phase and still leaves no readable act (#3468).
