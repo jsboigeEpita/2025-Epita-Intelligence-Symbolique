@@ -17558,6 +17558,7 @@ async def _invoke_act2_narrative(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
+    await _speaker_party_checked(state)
     result: Act2Result = await build_act2_narrative(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -18439,6 +18440,59 @@ async def _invoke_strategic_read(
     return payload
 
 
+#: #3556 — the check of a state that is being asked right now, by ``id(state)``.
+_SPEAKER_PARTY_RUNNING: Dict[int, "asyncio.Task[Dict[str, Any]]"] = {}
+
+
+async def _speaker_party_checked(state: Any) -> Optional[Dict[str, Any]]:
+    """#3556 — the document check, asked once and awaited by every reader.
+
+    ``None`` when the arm is off. Act I used to be the only section that ran
+    it, and the others read what it left on the state. In the main workflow Act
+    I is several levels upstream; in the replay of the acts the synthesis starts
+    beside Act I, and wrote « inferred, never verified » on a name the check
+    was still locating. The first section that needs the answer asks for it,
+    the others wait for the same answer: one call per document, one text.
+
+    The call is a task of its own: a section cancelled by its time limit does
+    not take away the answer the others are waiting for.
+    """
+    if getattr(state, "speaker_party_check_armed", "") != "on":
+        return None
+    checked = getattr(state, "speaker_party_check", None)
+    if isinstance(checked, dict) and checked:
+        if checked.get("status") != "in_progress":
+            return checked
+    running = _SPEAKER_PARTY_RUNNING.get(id(state))
+    if running is None:
+
+        async def _ask() -> Dict[str, Any]:
+            from argumentation_analysis.agents.core.context.speaker_party_check import (
+                CHECK_MAX_TOKENS,
+                check_document,
+            )
+
+            check_llm, _reason = _build_persona_callable(
+                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
+            )
+            try:
+                answer = await asyncio.wait_for(
+                    check_document(state, check_llm), timeout=scaled(180.0)
+                )
+            except asyncio.TimeoutError:
+                answer = {"status": "timeout"}
+            state.speaker_party_check = answer
+            logger.info("Speaker/party check status=%s", answer.get("status"))
+            return answer
+
+        state.speaker_party_check = {"status": "in_progress"}
+        running = asyncio.create_task(_ask())
+        key = id(state)
+        _SPEAKER_PARTY_RUNNING[key] = running
+        running.add_done_callback(lambda _task: _SPEAKER_PARTY_RUNNING.pop(key, None))
+    return await asyncio.shield(running)
+
+
 async def _invoke_act1_framing(
     input_text: str, context: Dict[str, Any]
 ) -> Dict[str, Any]:
@@ -18551,40 +18605,14 @@ async def _invoke_act1_framing(
         _expose_finish_reason(_llm, result, settings)
         return str(result) if result else ""
 
-    speaker_party_status = ""
-    if getattr(state, "speaker_party_check_armed", "") == "on":
-        from argumentation_analysis.agents.core.context.speaker_party_check import (
-            CHECK_MAX_TOKENS,
-            check_document,
-        )
-
-        checked = getattr(state, "speaker_party_check", {})
-        if not checked:
-            # Record the attempt before awaiting so concurrent invocations do
-            # not issue another request for the same document state.
-            state.speaker_party_check = {"status": "in_progress"}
-            check_llm, _reason = _build_persona_callable(
-                "speaker_party_check", max_completion_tokens=CHECK_MAX_TOKENS
-            )
-            try:
-                checked = await asyncio.wait_for(
-                    check_document(state, check_llm), timeout=scaled(180.0)
-                )
-            except asyncio.TimeoutError:
-                checked = {"status": "timeout"}
-            state.speaker_party_check = checked
-        # The check and its source passages are retained for cycle audit.
-        speaker_party_status = str(checked.get("status") or "unknown")
-        logger.info("Speaker/party check status=%s", speaker_party_status)
-        result: Act1Result = await build_act1_framing(
-            state,
-            llm_callable=_llm if llm_service_id else None,
-            speaker_party_check=checked,
-        )
-    else:
-        result = await build_act1_framing(
-            state, llm_callable=_llm if llm_service_id else None
-        )
+    # The check and its source passages are retained for cycle audit.
+    checked = await _speaker_party_checked(state)
+    speaker_party_status = str(checked.get("status") or "unknown") if checked else ""
+    result: Act1Result = await build_act1_framing(
+        state,
+        llm_callable=_llm if llm_service_id else None,
+        **({"speaker_party_check": checked} if checked else {}),
+    )
 
     gate_band = result.gate_verdict.band if result.gate_verdict is not None else None
     if result.status != "woven":
@@ -18748,6 +18776,7 @@ async def _invoke_act3_conclusion(
     else:
         checked = {}
 
+    await _speaker_party_checked(state)
     result: Act3Result = await build_act3_conclusion(
         state, llm_callable=_llm if llm_service_id else None
     )
@@ -19524,6 +19553,8 @@ async def _invoke_deep_synthesis(
     # FB-18 VG-2 — state-empty guard: a near-empty state can only yield
     # boilerplate, so fail explicitly instead (#1019 fail-loud).
     populated = DeepSynthesisAgent.count_populated_artifact_fields(state)
+    if populated >= 3:
+        await _speaker_party_checked(state)
     if populated < 3:
         return {
             "error": (

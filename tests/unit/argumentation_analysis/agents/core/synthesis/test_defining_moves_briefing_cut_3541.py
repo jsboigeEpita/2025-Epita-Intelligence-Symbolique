@@ -1,6 +1,5 @@
 """A bounded synthesis briefing must cover the whole synthetic document."""
 
-import hashlib
 import re
 from types import SimpleNamespace
 
@@ -45,13 +44,17 @@ def test_small_population_is_not_truncated():
     ]
     assert len(lines) == 12
     assert "- defining_moves:" not in briefing
-    # Measured on this branch on the identical synthetic state. The fingerprint
-    # moved with the guidance line the objection mark adds (the score= rule
-    # tells the writer that a mark may be absent); the cut itself is
-    # unchanged: twelve lines, no cap line.
-    assert hashlib.sha256(briefing.encode("utf-8")).hexdigest() == (
-        "593c09327dc1993f1242d9b59147d6e49a220a624dff232d6709f959cb35f808"
-    )
+    # What this test is about, said in the terms of the cut: the twelve moves
+    # are all there, and the cap line that names a truncation is absent. The
+    # fingerprint of the whole briefing is not the subject — a guidance line
+    # added to the briefing would redden it without the cut changing.
+    assert "shown (cap" not in briefing
+    found = [re.search(r"reading=(.*?) quote=", line) for line in lines]
+    assert all(match is not None for match in found)
+    assert [match.group(1) for match in found if match is not None] == [
+        f"move {i}" for i in range(12)
+    ]
+    assert all(f"offset={i * 300}" in line for i, line in enumerate(lines))
 
 
 def test_missing_positions_still_obeys_cap():

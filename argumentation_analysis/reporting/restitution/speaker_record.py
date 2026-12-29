@@ -44,6 +44,7 @@ from .arena_record import (
     _NOT_DOCUMENTED,
     _cap,
     _documents,
+    checked_quotes,
 )
 
 # The metadata keys that document a speaker. ``speaker`` is the political
@@ -86,6 +87,10 @@ _LABEL_INFERRED = "INFÉRÉE du texte par l'extracteur d'enjeux"
 # here ONE speaker has more than one name, and the naming rule binds its
 # conflict branch to this marker — the writer reads it off the line.
 _TWO_NAMES = "DEUX NOMS"
+
+# #3556 — what the line says of a name the document gives to a character of
+# the work: the words are the character's, the work is the recorded speaker's.
+_CHARACTERS = "PERSONNAGE que le document fait parler"
 
 # #3572 — how many of the producers' other names the line lists before it
 # counts the rest. Measured: 6 on the c25 state of one document (a play whose
@@ -157,6 +162,12 @@ class SpeakerRecord:
     source_key: str = ""
     second_voice: bool = False
     other_voices: Tuple[SpeakerVoice, ...] = ()
+    # #3556 — what the document check located, when it ran: the passage where
+    # the document itself names the speaker, and the names it gives to
+    # characters of the work (they leave ``other_voices``: a character is not a
+    # second name of the speaker).
+    document_quote: str = ""
+    characters: Tuple[str, ...] = ()
 
 
 def _second_voice_in(stakes: Any, speaker_value: str) -> bool:
@@ -279,15 +290,26 @@ def build_speaker_record(state: Any) -> SpeakerRecord:
         if not readings:
             return SpeakerRecord()
         recorded, readings = readings[0], readings[1:]
+    others = [v for v in readings if not _same_speaker(v.value, recorded.value)]
+    played = {
+        entry.get("name")
+        for entry in checked_quotes(state, "names")
+        if entry.get("is") == "character"
+    }
     return SpeakerRecord(
         value=recorded.value,
         provenance=recorded.provenance,
         source_key=recorded.source_key,
         second_voice=_second_voice_in(stakes, recorded.value),
-        other_voices=tuple(
-            voice
-            for voice in readings
-            if not _same_speaker(voice.value, recorded.value)
+        other_voices=tuple(v for v in others if v.value not in played),
+        characters=tuple(v.value for v in others if v.value in played),
+        document_quote=next(
+            (
+                entry["quote"]
+                for entry in checked_quotes(state, "speaker")
+                if entry.get("name") == recorded.value
+            ),
+            "",
         ),
     )
 
@@ -352,7 +374,7 @@ def _other_voices_clause(voices: Tuple[SpeakerVoice, ...]) -> str:
     return " ; ".join(clauses)
 
 
-def format_speaker_line(record: SpeakerRecord, document_quote: str = "") -> str:
+def format_speaker_line(record: SpeakerRecord) -> str:
     """The ONE line every act renders — same value, same tag, by construction.
 
     #3572 — when the producers disagree, the line says so and carries each
@@ -364,8 +386,11 @@ def format_speaker_line(record: SpeakerRecord, document_quote: str = "") -> str:
             "Locuteur : (non documenté — ni en métadonnée, ni inféré du "
             "texte par l'extracteur d'enjeux)"
         )
-    if document_quote:
-        head = f"Locuteur : {record.value} (nommé par le document lui-même : « {document_quote} »)"
+    if record.document_quote:
+        head = (
+            f"Locuteur : {record.value} (nommé par le document lui-même : "
+            f"« {record.document_quote} »)"
+        )
     elif record.provenance == PROVENANCE_METADATA:
         # #3311 — the writer reads the provenance CLASS (enregistrée vs
         # inférée), never the internal dotted path that carried it;
@@ -381,13 +406,16 @@ def format_speaker_line(record: SpeakerRecord, document_quote: str = "") -> str:
             f"(provenance : {_LABEL_INFERRED} — jamais une donnée vérifiée"
             f"{caution})"
         )
+    if record.characters:
+        names = ", ".join(record.characters[:_OTHER_NAMES_SHOWN])
+        head += f" ; {_CHARACTERS} : {names}"
     if not record.other_voices:
         return head
     others = _other_voices_clause(record.other_voices)
     return f"{head} ; {_TWO_NAMES} — {others}"
 
 
-def speaker_naming_rule(record: SpeakerRecord, document_quote: str = "") -> str:
+def speaker_naming_rule(record: SpeakerRecord) -> str:
     """The naming contract, for the record an act quotes (#3572).
 
     Three records, three contracts — each a subtraction before an addition:
@@ -406,9 +434,15 @@ def speaker_naming_rule(record: SpeakerRecord, document_quote: str = "") -> str:
         rule = _RULE_CONFLICT
     else:
         rule = _RULE_NAMED
-    if document_quote:
+    if record.document_quote:
         rule += (
             "\n  « nommé par le document lui-même » → nomme-le comme un fait "
             "du document, sans réserve."
+        )
+    if record.characters:
+        rule += (
+            f"\n  « {_CHARACTERS} » → dis-le comme un fait du document : les "
+            "paroles\n  sont celles du personnage, l'œuvre est celle du "
+            "locuteur enregistré."
         )
     return rule
