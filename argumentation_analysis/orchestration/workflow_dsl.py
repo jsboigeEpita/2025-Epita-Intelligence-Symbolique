@@ -476,6 +476,14 @@ class WorkflowExecutor:
         )
         ctx["correlation_id"] = correlation_id
 
+        # #4319 — the plan, in the context the checkpoint callback receives
+        # (same rule as #4237's record). A reader of a run's progress says
+        # "3 of 26 phases" from the phases finished so far, and needs the
+        # total: taken from the workflow as it runs — after the switches that
+        # leave phases out (#3377) or inject one (#896) — so no caller has to
+        # derive it a second time.
+        ctx["phases_total"] = len(workflow.phases)
+
         from argumentation_analysis.orchestration.structured_logging import PhaseLogger
 
         slog = PhaseLogger(self._base_logger, correlation_id=correlation_id)

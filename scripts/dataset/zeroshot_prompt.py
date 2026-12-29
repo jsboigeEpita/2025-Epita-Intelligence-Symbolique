@@ -6,7 +6,7 @@ inherit that script's import-time side effects (``sys.path`` insertion,
 the corpus-campaign arm producer both import the prompt from here — a
 copy would drift.
 
-Two prompts since #4026, each with the same single ``{text}`` slot and
+Three prompts, each with the same single ``{text}`` slot and
 selected by name:
 
 - ``generic`` — the #2841 prompt, byte-identical to what every arm ran
@@ -69,15 +69,40 @@ Texte :
 {text}
 ---"""
 
-#: The two prompt names the arm's ``--prompt`` accepts. ``generic`` is the
+#: The well-posed witness measured in #4203, kept exactly as supplied.
+ZEROSHOT_PROMPT_MAPPED = """Tu es un analyste rhétorique expert. Tu écris pour un lecteur non spécialiste, qui n'a pas lu le texte et qui veut comprendre ce débat sans prendre parti : la même carte pour chaque camp, jamais un verdict partisan.
+
+Rédige un rapport en deux parties sur le texte ci-dessous.
+
+Première partie — La carte de l'argumentation. Dis d'abord ce que le texte entier veut faire admettre ou faire faire. Puis suis le texte dans l'ordre, mouvement par mouvement, du premier mot au dernier, sans rien sauter : la fin compte autant que le début. Un mouvement est un passage continu où le texte fait une chose : raconter, poser une thèse, donner une raison, concéder, répondre à un adversaire, accuser, exhorter. Selon la longueur, entre 5 et 30 mouvements. Pour chaque mouvement :
+- la phrase qui le porte, citée mot pour mot ;
+- ce que le texte fait ici, et ce qu'il veut faire admettre ;
+- les raisons que le texte donne lui-même ;
+- ce qu'il faut admettre sans que le texte le dise, s'il y a lieu ;
+- l'objection ou la position adverse à laquelle il répond, s'il y en a une ;
+- le sophisme, s'il y en a un : la citation, sa famille, et pourquoi c'en est un ;
+- l'objection la plus forte qu'on puisse lui faire.
+
+Deuxième partie — La conclusion. Une synthèse honnête, qui ne dit pas plus que ce que le texte établit ; les forces et les faiblesses du discours ; comment y répondre ; à quoi s'attendre ensuite de la part de chaque partie.
+
+Applique le même traitement à chaque partie. Quand une affirmation ne peut pas être vérifiée à partir du texte, dis-le.
+
+Texte :
+---
+{text}
+---"""
+
+#: The prompt names the arm's ``--prompt`` accepts. ``generic`` remains the
 #: default and the only prompt that existed before #4026.
 GENERIC_PROMPT_NAME = "generic"
 BRIEFED_PROMPT_NAME = "briefed"
+MAPPED_PROMPT_NAME = "mapped"
 DEFAULT_PROMPT_NAME = GENERIC_PROMPT_NAME
 
 ZEROSHOT_PROMPTS = {
     GENERIC_PROMPT_NAME: ZEROSHOT_PROMPT,
     BRIEFED_PROMPT_NAME: ZEROSHOT_PROMPT_BRIEFED,
+    MAPPED_PROMPT_NAME: ZEROSHOT_PROMPT_MAPPED,
 }
 
 #: What a reader records for a zero-shot answer produced before the stamp

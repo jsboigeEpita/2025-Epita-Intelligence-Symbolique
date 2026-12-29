@@ -28,6 +28,15 @@ class DeliberationStatus(str, Enum):
     FAILED = "failed"
 
 
+class ReportRunStatus(str, Enum):
+    """#4319 — a report run moves through the same four states."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
 # ──── Request Models ────
 
 
@@ -131,6 +140,32 @@ class CustomWorkflowRequest(BaseModel):
         return self
 
 
+class ReportRunRequest(CustomWorkflowRequest):
+    """#4319 — the request that starts a report *run*.
+
+    Same body as the synchronous route, with one rule: the run exists for the
+    report, so the report is asked for by default here, and a request that
+    turns it off is refused by name, before any work is scheduled — and, like
+    the refusals of #4265, that refusal costs no billed unit (#2820).
+    """
+
+    render_report: bool = Field(
+        True,
+        description="The run exists for the report, so it is asked for here. "
+        "False is refused by name.",
+    )
+
+    @model_validator(mode="after")
+    def _the_run_is_asked_for_the_report(self) -> "ReportRunRequest":
+        if not self.render_report:
+            raise ValueError(
+                "this route runs a report: it cannot be asked for no report. "
+                "The synchronous route (/workflow/custom) answers a run that "
+                "asks for none."
+            )
+        return self
+
+
 # ──── Response Models ────
 
 
@@ -216,3 +251,51 @@ class WorkflowResult(BaseModel):
     error: Optional[str] = None
     # #4265 — absent when the request asked for no report.
     report: Optional[ReportPayload] = None
+
+
+class ReportRunAccepted(BaseModel):
+    """#4319 — what the request answers at once: the identifier of the run.
+
+    The run itself goes on in the background. ``websocket`` is the channel its
+    progress is emitted on (``/ws/analysis/{session_id}``, the session being the
+    run); ``retention_seconds`` is the stated time the result stays readable
+    after the run ends.
+    """
+
+    run_id: str
+    status: ReportRunStatus = ReportRunStatus.QUEUED
+    websocket: str = Field(
+        ..., description="The channel the run's progress is emitted on"
+    )
+    retention_seconds: int = Field(
+        ..., description="How long the result stays readable after the run ends"
+    )
+
+
+class ReportRunState(BaseModel):
+    """#4319 — the state of a run, as the status route reads it.
+
+    ``phases_done`` out of ``phases_total`` while the run goes on. The total is
+    0 until the engine reports it (after its first level), and stays 0 for an
+    engine that reports no phase count. Then the report, or the named reason
+    there is none. The text the run was given is never part of it.
+    """
+
+    run_id: str
+    status: ReportRunStatus
+    phases_done: int = 0
+    phases_total: int = 0
+    report: Optional[ReportPayload] = None
+    error: Optional[str] = Field(
+        default=None, description="Why the run failed, named by type"
+    )
+    started_at: datetime
+    completed_at: Optional[datetime] = Field(
+        default=None, description="When the run ended; absent while it goes on"
+    )
+    expires_at: Optional[datetime] = Field(
+        default=None,
+        description="When the result stops being readable; absent while the run "
+        "goes on",
+    )
+    retention_seconds: int

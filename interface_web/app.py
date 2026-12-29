@@ -80,17 +80,17 @@ FASTAPI_BASE_URL = f"http://{FASTAPI_HOST}:{FASTAPI_PORT}"
 # Attente maximale du relais sur la reponse du backend. Le relais attend plus
 # longtemps que l'app React, et c'est le delai de l'app qui decide : a 30 s, il
 # repondait 504 pendant que le backend travaillait encore (#2548).
-# La plus longue attente de l'app est aujourd'hui REPORT_TIMEOUT_MS (src/
-# services/api.js), pour le rapport lisible du workflow `spectacular` avec la
-# carte des arguments. Course enregistree (29/12, modele local, document le
-# plus court du panel) : 2 985 s pour le workflow, 3 188 s avec la lecture de
-# la carte. A 185 s, borne pensee pour la seule detection de sophismes, le
-# relais repondait 504 bien avant la fin d'un tel rapport, et l'API continuait
-# de travailler.
+# La plus longue attente de l'app redevient FALLACY_TIMEOUT_MS (src/services/
+# api.js) : 180 s pour la detection de sophismes, d'ou les 185 s. Le rapport
+# lisible du workflow `spectacular` n'occupe plus une requete (#4319) : la
+# page demande la course, recoit son identifiant, puis interroge son etat par
+# des requetes ordinaires (30 s) ; la course va son temps cote backend (2 985 s
+# sur une course enregistree le 29/12, modele local), et le relais n'a plus a
+# la couvrir.
 # Garde : tests/unit/webapp/test_e2e_frontend_fixture_2548.py, qui lit toutes
 # les constantes *_TIMEOUT_MS de src/services/ et redevient rouge si le relais
 # ne les depasse pas toutes.
-PROXY_READ_TIMEOUT_SECONDS = 3660.0
+PROXY_READ_TIMEOUT_SECONDS = 185.0
 
 
 # ==============================================================================

@@ -81,10 +81,15 @@ def test_shield_uses_one_route_per_request(
 
 
 def test_shield_resolves_rotated_route_on_each_request(monkeypatch):
+    # #4334: the route is resolved per request, and the base URL of the
+    # fallback is the one the environment gives — the seat's own gateway
+    # included. The test sets it, like the other variables of the file: it
+    # measures the rotation, and it says which base URL it expects.
     monkeypatch.setenv("SHIELD_ALLOW_ANONYMOUS", "1")
     monkeypatch.delenv("SHIELD_ENDPOINT_TOKEN", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "synthetic-openai-key")
     monkeypatch.setenv("OPENAI_CHAT_MODEL_ID", "synthetic-openai-model")
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://synthetic-openai.invalid/v1")
     monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic-router-key")
     monkeypatch.setenv("OPENROUTER_BASE_URL", "https://synthetic-router.invalid/v1")
     monkeypatch.setenv("OPENROUTER_CHAT_MODEL_ID", "synthetic-router-model")
@@ -128,6 +133,9 @@ def test_shield_resolves_rotated_route_on_each_request(monkeypatch):
             "api_key": "synthetic-router-key",
             "base_url": "https://synthetic-router.invalid/v1",
         },
-        {"api_key": "synthetic-openai-key", "base_url": "https://api.openai.com/v1"},
+        {
+            "api_key": "synthetic-openai-key",
+            "base_url": "https://synthetic-openai.invalid/v1",
+        },
     ]
     assert models == ["synthetic-router-model", "synthetic-openai-model"]

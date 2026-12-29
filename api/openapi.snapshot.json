@@ -821,6 +821,109 @@
         "x-cost-class": "local"
       }
     },
+    "/api/report/runs": {
+      "post": {
+        "tags": [
+          "Proposals & Deliberation"
+        ],
+        "summary": "Start Report Run",
+        "description": "#4319 — ask for the readable report; the answer is the run's identifier.\n\nThe run goes on in the background, and the request does not wait for it:\nthe page holds no connection open for an hour. What the run does is read at\n``GET /report/runs/{run_id}`` — the phases done out of the total, then the\nreport or the named reason there is none — and its progress is emitted on\nthe channel named in the answer (``/ws/analysis/{run_id}``).\n\nThe result stays readable for ``retention_seconds`` after the run ends. A\nreload or a dropped connection costs the reader nothing: the identifier is\nall that is needed to find the report again.",
+        "operationId": "start_report_run_api_report_runs_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRunAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/report/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Proposals & Deliberation"
+        ],
+        "summary": "Get Report Run State",
+        "description": "#4319 — the state of a report run: its progress, then its report.\n\n``404`` for a run this process never opened, and for one whose stated time\nhas passed: the two are the same to the reader, and the second is said.",
+        "operationId": "get_report_run_state_api_report_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRunState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shield/validate": {
       "post": {
         "tags": [
@@ -5416,6 +5519,224 @@
         ],
         "title": "ReportPayload",
         "description": "#4265 — the readable report a run was asked for, or why it is absent.\n\n``text`` is the report's Markdown. ``status`` says whether it was written.\n``cause`` names why it was not — a type and a status, never a passage. The\nargument map is read for the report and never costs it: a failed reading\nleaves the report and is named by ``argument_map_cause``."
+      },
+      "ReportRunAccepted": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportRunStatus",
+            "default": "queued"
+          },
+          "websocket": {
+            "type": "string",
+            "title": "Websocket",
+            "description": "The channel the run's progress is emitted on"
+          },
+          "retention_seconds": {
+            "type": "integer",
+            "title": "Retention Seconds",
+            "description": "How long the result stays readable after the run ends"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "websocket",
+          "retention_seconds"
+        ],
+        "title": "ReportRunAccepted",
+        "description": "#4319 — what the request answers at once: the identifier of the run.\n\nThe run itself goes on in the background. ``websocket`` is the channel its\nprogress is emitted on (``/ws/analysis/{session_id}``, the session being the\nrun); ``retention_seconds`` is the stated time the result stays readable\nafter the run ends."
+      },
+      "ReportRunRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "Input text for analysis"
+          },
+          "workflow": {
+            "type": "string",
+            "title": "Workflow",
+            "description": "Workflow name (light, standard, full, auto)"
+          },
+          "options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Options"
+          },
+          "fallacy_tier": {
+            "type": "string",
+            "enum": [
+              "taxonomy",
+              "hybrid",
+              "llm",
+              "full"
+            ],
+            "title": "Fallacy Tier",
+            "description": "Fallacy detection tier: taxonomy (lexical), hybrid (neural+symbolic), llm (default, LLM-based), full (all merged)",
+            "default": "llm"
+          },
+          "shield_preset": {
+            "type": "string",
+            "enum": [
+              "off",
+              "basic",
+              "advanced",
+              "output_only",
+              "strict"
+            ],
+            "title": "Shield Preset",
+            "description": "AI Shield preset: off (default), basic, advanced, output_only, strict",
+            "default": "off"
+          },
+          "vote_method": {
+            "type": "string",
+            "enum": [
+              "copeland",
+              "approval",
+              "stv",
+              "schulze",
+              "kemeny_young"
+            ],
+            "title": "Vote Method",
+            "description": "Social choice voting method for governance analysis",
+            "default": "copeland"
+          },
+          "consensus_threshold": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Consensus Threshold",
+            "description": "Consensus threshold (0.0–1.0) for governance metrics",
+            "default": 0.7
+          },
+          "orchestration_mode": {
+            "type": "string",
+            "enum": [
+              "pipeline",
+              "conversational",
+              "hierarchical",
+              "sherlock_modern"
+            ],
+            "title": "Orchestration Mode",
+            "description": "Orchestration mode: pipeline (sequential DAG, default), conversational (multi-agent dialogue), hierarchical (strategic planning), sherlock_modern (investigation multi-agent)",
+            "default": "pipeline"
+          },
+          "render_report": {
+            "type": "boolean",
+            "title": "Render Report",
+            "description": "The run exists for the report, so it is asked for here. False is refused by name.",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "workflow"
+        ],
+        "title": "ReportRunRequest",
+        "description": "#4319 — the request that starts a report *run*.\n\nSame body as the synchronous route, with one rule: the run exists for the\nreport, so the report is asked for by default here, and a request that\nturns it off is refused by name, before any work is scheduled — and, like\nthe refusals of #4265, that refusal costs no billed unit (#2820)."
+      },
+      "ReportRunState": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportRunStatus"
+          },
+          "phases_done": {
+            "type": "integer",
+            "title": "Phases Done",
+            "default": 0
+          },
+          "phases_total": {
+            "type": "integer",
+            "title": "Phases Total",
+            "default": 0
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportPayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why the run failed, named by type"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At",
+            "description": "When the run ended; absent while it goes on"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the result stops being readable; absent while the run goes on"
+          },
+          "retention_seconds": {
+            "type": "integer",
+            "title": "Retention Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "started_at",
+          "retention_seconds"
+        ],
+        "title": "ReportRunState",
+        "description": "#4319 — the state of a run, as the status route reads it.\n\n``phases_done`` out of ``phases_total`` while the run goes on. The total is\n0 until the engine reports it (after its first level), and stays 0 for an\nengine that reports no phase count. Then the report, or the named reason\nthere is none. The text the run was given is never part of it."
+      },
+      "ReportRunStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed"
+        ],
+        "title": "ReportRunStatus",
+        "description": "#4319 — a report run moves through the same four states."
       },
       "RestoreCheckpointRequest": {
         "properties": {

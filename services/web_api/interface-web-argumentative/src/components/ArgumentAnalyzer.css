@@ -960,6 +960,31 @@
 }
 
 /* Rapport lisible (#4265, item 360) — les trois actes et la carte */
+
+/* La course du rapport (#4319) : où en est l'analyse, phase par phase. Le
+   total vaut 0 jusqu'à ce que le moteur le dise — la page annonce alors
+   seulement que l'analyse a commencé. */
+.report-progress {
+  margin-top: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--border-radius-lg);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+}
+
+.report-progress p {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 1.05rem;
+}
+
+.report-progress .report-run-id {
+  margin-top: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
 .report-text h3 {
   margin: 1.5rem 0 0.75rem 0;
   color: var(--text-primary);
