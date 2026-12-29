@@ -6,8 +6,8 @@
 
 Le paquet se présente comme une couche d'utilitaires transverses, mais **aucune convention unique ne le traverse** — trois régimes cohabitent, et c'est le fait structurant :
 
-1. **Feuilles réelles**, modules de fonctions pures ou quasi (crypto, logging, réseau, CLI, reporting, chargement/sauvegarde de fichiers) : `crypto_utils.py:33`, `logging_utils.py:12`, `network_utils.py:247`, `cli_utils.py:35`, `reporting_utils.py:360`, `file_loaders.py:23`.
-2. **Façade d'agrégation** — `file_utils.py` ne définit **aucune** fonction (`ast` sur le corps du module : 0 `def`), elle ré-exporte **13 noms nommés** de quatre feuilles (`file_utils.py:31-46` : `file_loaders`, `file_savers`, `markdown_utils`, `path_operations`) et les fixe dans `__all__` (`:48-62`). Jusqu'à la PR #2152 (issue #2146), c'étaient quatre star-imports sur des feuilles sans `__all__` : tout nom public fuyait dans la façade, y compris le paquet PyPI `markdown` importé par `markdown_utils.py:10`. La fuite est fermée et gardée (`tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py:42`, `assert not hasattr(facade, "markdown")`).
+1. **Feuilles réelles**, modules de fonctions pures ou quasi (crypto, logging, réseau, CLI, reporting, chargement/sauvegarde de fichiers) : `crypto_utils.py` (`derive_encryption_key`), `logging_utils.py` (`setup_logging`), `network_utils.py` (`get_resilient_async_client`), `cli_utils.py` (`parse_advanced_analysis_arguments`), `reporting_utils.py` (`generate_markdown_report_for_corpus`), `file_loaders.py` (`load_json_file`).
+2. **Façade d'agrégation** — `file_utils.py` ne définit **aucune** fonction (`ast` sur le corps du module : 0 `def`), elle ré-exporte **13 noms nommés** de quatre feuilles (`file_loaders`, `file_savers`, `markdown_utils`, `path_operations`) et les fixe dans `file_utils.__all__`. Jusqu'à la PR #2152 (issue #2146), c'étaient quatre star-imports sur des feuilles sans `__all__` : tout nom public fuyait dans la façade, y compris le paquet PyPI `markdown` importé par `markdown_utils.py`. La fuite est fermée et gardée par `test_facade_does_not_re_export_third_party_modules` dans `tests/unit/argumentation_analysis/utils/core_utils/test_file_utils.py` (`assert not hasattr(facade, "markdown")`).
 3. **Fossiles et stub** — `error_management.py` (157 l.) est auto-déclaré « simplifiée pour les tests » (`:7`, `:59`) et réussit toute récupération par simulation en dur (`time.sleep(0.001); return True`, `:85-86`, `:103-104`, `:119-120`). Le paquet héberge aussi un module dont le littéral docstring précède ses imports. (Le doublon interne `run_shell_command` est résolu, voir Limites, item 1.)
 
 La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entrées à la racine) n'est **pas étanche** : deux noms de modules existent des deux côtés (`path_operations`, `reporting_utils` ; le `system_utils` de ce paquet a été retiré en #2345), et deux implémentations sont vérifiées dupliquées (`ensure_directory_exists`, `generate_performance_visualizations` — voir Frères et parent). Un comptage par `grep` du nom nu confond donc les deux paquets ; **tous les chiffres de ce README sont résolus par import**, pas par nom de fichier.
@@ -31,7 +31,7 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 | `logging_utils` | `logging_utils.py` (101) | vivant ; `setup_logging:12` |
 | `markdown_utils` | `markdown_utils.py` (182) | transitif via façade ; `save_markdown_to_html:26`, `convert_markdown_file_to_html:152` (0 appelant) |
 | `network_utils` | `network_utils.py` (447) | **vivant, 20 sites** ; `network_breaker:34`, `retry_on_network_error:40`, `download_file:80`, `get_resilient_async_client:323`, `get_sdk_facing_async_client` (même chaîne, une couche au-dessus : le client confié au SDK OpenAI, #3719), `build_async_openai_client:344` (constructeur unique des clients `AsyncOpenAI`, #2394 : 18 des 20 sites) |
-| `parsing_utils` | `parsing_utils.py` (97) | test-only ; `parse_colon_separated_string_to_regex_dict:14` |
+| `parsing_utils` | `parsing_utils.py` (97) | utilisé par `scripts/utils/analyze_directory_usage.py` ; `parse_colon_separated_string_to_regex_dict:14` |
 | `path_operations` | `path_operations.py` (312) | transitif via façade ; `sanitize_filename:38` |
 | `reporting_utils` | `reporting_utils.py` (535) | vivant partiel ; 7 générateurs, `save_json_report:19`, `save_text_report:64`, `generate_markdown_report_for_corpus:360`, `generate_overall_summary_markdown:461` |
 | `shell_utils` | `shell_utils.py` (144) | vivant ; `run_shell_command:14`, **seule** définition du paquet (le `timeout` de l'ancien doublon `system_utils` y est porté, #2345) |
@@ -43,9 +43,9 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 
 **Aucun exécutable propre au paquet.** Trois voies réelles, une quatrième dépréciée :
 
-1. **Import direct** — `from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key` (`argumentation_analysis/core/io_manager.py:13`). C'est la voie dominante.
-2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (`argumentation_analysis/pipelines/reporting_pipeline.py:74`, `scripts/reporting/compare_rhetorical_agents_simple.py:32`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
-3. **Suite canonique** (`pytest.ini:2` `testpaths = tests`) :
+1. **Import direct** — `argumentation_analysis/core/io_manager.py` importe notamment `encrypt_data_with_fernet` depuis `argumentation_analysis.core.utils.crypto_utils`. C'est la voie dominante.
+2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (imports de module dans `argumentation_analysis/pipelines/reporting_pipeline.py` et `scripts/reporting/compare_rhetorical_agents_simple.py`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
+3. **Suite canonique** (`pytest.ini`, `testpaths = tests`) :
    ```
    pytest tests/unit/argumentation_analysis/utils/core_utils/ -v
    ```
@@ -62,44 +62,44 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 
 | Module | Sites prod | Zones | Ancres |
 |---|---|---|---|
-| `crypto_utils` | **50** | aa 3, examples 1, project_core 2, scripts 44 | `core/io_manager.py:13`, `core/source_management.py:36`, `scripts/security/verify_encrypted_dataset_completeness.py:26` |
+| `crypto_utils` | **50** | aa 3, examples 1, project_core 2, scripts 44 | imports de module dans `core/io_manager.py`, `core/source_management.py` et `scripts/security/verify_encrypted_dataset_completeness.py` |
 | `network_utils` | **20** | aa 14, scripts 5, project_core 1 | `core/llm_service.py:24` (`get_sdk_facing_async_client`, #3719), `services/fetch_service.py:19` (`retry_on_network_error`, `network_breaker`) ; les 18 autres importent `build_async_openai_client`, souvent en import paresseux dans le corps d'une fonction (`evaluation/judge.py:91`, `orchestration/router.py:240`) |
 | `logging_utils` | **9** | aa 5, scripts 4 | `pipelines/analysis_pipeline.py:37`, `agents/core/logic/tweety_initializer.py:22` |
 | `cli_utils` | **5** | aa 2, scripts 3 | `scripts/orchestration/run_extract_repair.py:38` |
 | `shell_utils` | **4** | project_core 4 | `project_core/core_from_scripts/environment_manager.py:14`, `.../validation_engine.py:6`, `.../strategies/base_strategy.py:4`, `project_core/managers/repository_manager.py:8` |
-| `file_utils` (façade) | **2** | aa 1, scripts 1 | `pipelines/reporting_pipeline.py:74`, `scripts/reporting/compare_rhetorical_agents_simple.py:32` |
+| `file_utils` (façade) | **2** | aa 1, scripts 1 | imports de module dans `pipelines/reporting_pipeline.py` et `scripts/reporting/compare_rhetorical_agents_simple.py` |
 | `file_loaders` | 2 (+4 noms via façade) | aa 1, scripts 1 | `agents/core/informal/informal_definitions.py:44` (`load_csv_file`), `scripts/data_preparation/generate_taxonomy_subsets.py:11` |
 | `reporting_utils` | 2 | aa 1, scripts 1 | `pipelines/reporting_pipeline.py:80-82`, `scripts/reporting/compare_rhetorical_agents_simple.py:41` |
 | `llm_completion_guard` | 2 | aa 2 | `agents/core/logic/watson_logic_assistant.py:22`, `services/ai_shield/layers/llm_validator.py:14` (**consommateur inter-paquets**) |
 | `code_manipulation_utils` | 1 | project_core 1 | `project_core/core_from_scripts/refactoring_manager.py:7`, appelé `:25` et `:31` |
 | `visualization_utils` | 1 | scripts 1 | `scripts/reporting/compare_rhetorical_agents_simple.py:38`, appelé `:220` |
 
-**Modules sans aucun consommateur de production — c'est un fait, pas un oubli** (chacun n'a qu'un importeur de `tests/`) :
+**Modules recensés sans consommateur de production le 2026-09-23** : chaque ligne nomme son importeur de `tests/`. Cette classification historique ne tient plus pour `parsing_utils`, désormais utilisé par un script :
 
 | Module | Importeur unique |
 |---|---|
-| `error_management` | `tests/.../test_error_management.py:6` (seul importeur ; la suite colocée, mesurée aveugle, a été retirée le 2026-09-14, #2105) |
-| `file_savers` | `tests/.../test_file_savers.py:8` — les seuls « appels » de production sont **commentés** (`pipelines/analysis_pipeline.py:283-284`) |
-| `file_validation_utils` | `tests/.../test_file_validation_utils.py:8` |
-| `filesystem_utils` | `tests/.../test_filesystem_utils.py:7` (l'import mort de production a été retiré en #2152) |
-| `markdown_utils` | `tests/.../test_markdown_utils.py:7` (mais `save_markdown_to_html` est atteint via la façade, cf. ci-dessous) |
-| `parsing_utils` | `tests/.../test_parsing_utils.py:7` — l'unique autre mention du dépôt est un message d'erreur (`scripts/utils/analyze_directory_usage.py:106`) |
-| `path_operations` | `tests/.../test_path_operations.py:7` (`sanitize_filename` n'a plus de consommateur production depuis le retrait d'`embedding_pipeline`, #2116 A1) |
-| `string_utils` | `tests/.../test_string_utils.py:6` |
-| `text_utils` | `tests/.../test_text_utils.py:3` |
+| `error_management` | import de module dans `tests/.../test_error_management.py` (seul importeur ; la suite colocée, mesurée aveugle, a été retirée le 2026-09-14, #2105) |
+| `file_savers` | import de module dans `tests/.../test_file_savers.py` — appel de production **commenté** à `save_json_file` dans `pipelines/analysis_pipeline.py` |
+| `file_validation_utils` | import de module dans `tests/.../test_file_validation_utils.py` |
+| `filesystem_utils` | import de module dans `tests/.../test_filesystem_utils.py` (l'import mort de production a été retiré en #2152) |
+| `markdown_utils` | import de module dans `tests/.../test_markdown_utils.py` (mais `save_markdown_to_html` est atteint via la façade, cf. ci-dessous) |
+| `parsing_utils` | import de module dans `tests/.../test_parsing_utils.py` ; `scripts/utils/analyze_directory_usage.py` utilise aussi `parse_colon_separated_string_to_regex_dict` |
+| `path_operations` | import de module dans `tests/.../test_path_operations.py` (`sanitize_filename` n'a plus de consommateur production depuis le retrait d'`embedding_pipeline`, #2116 A1) |
+| `string_utils` | import de module dans `tests/.../test_string_utils.py` |
+| `text_utils` | import de module dans `tests/.../test_text_utils.py` |
 
 **Chemin transitif par la façade** — noms réellement consommés en production via `file_utils`, remontant à leur feuille :
 
 | Nom | Feuille | Site de production |
 |---|---|---|
-| `load_json_file` | `file_loaders.py` | `reporting_pipeline.py:74`, `compare_rhetorical_agents_simple.py:32` |
-| `load_text_file` | `file_loaders.py` | `reporting_pipeline.py:74` |
-| `load_csv_file` | `file_loaders.py` | `reporting_pipeline.py:74` |
-| `save_markdown_to_html` | `markdown_utils.py` | `reporting_pipeline.py:74` |
+| `load_json_file` | `file_loaders.py` | imports de module dans `reporting_pipeline.py` et `compare_rhetorical_agents_simple.py` |
+| `load_text_file` | `file_loaders.py` | import de module dans `reporting_pipeline.py` |
+| `load_csv_file` | `file_loaders.py` | import de module dans `reporting_pipeline.py` |
+| `save_markdown_to_html` | `markdown_utils.py` | import de module dans `reporting_pipeline.py` |
 
 (`load_document_content` et `sanitize_filename` ne figurent plus ici : leur unique site de production était `embedding_pipeline.py:59`, retiré #2116 A1.)
 
-La façade ré-exporte aussi `save_json_file` et `save_text_file` (`file_utils.py:39`) et quatre noms de `path_operations` (`:41-46`), sans qu'aucun de ces noms soit consommé hors tests.
+La façade `file_utils.py` ré-exporte aussi `save_json_file` et `save_text_file` et quatre noms de `path_operations`, sans qu'aucun de ces noms soit consommé hors tests.
 
 ## Statut d'intégration
 
@@ -107,9 +107,9 @@ Verdict mesuré, en trois régimes nets — **20 modules se partitionnent exacte
 
 - **Vivants (11)** — ≥1 import de production direct : `crypto_utils` (pivot de flotte, 50 sites, consommé par `core/` lui-même), `network_utils` (20 sites), `logging_utils`, `cli_utils`, `shell_utils`, `file_utils` (façade), `file_loaders`, `reporting_utils`, `llm_completion_guard`, `code_manipulation_utils`, `visualization_utils`. (`filesystem_utils` n'y figure plus : son seul import de production était mort, et #2152 l'a retiré.)
 - **Transitifs seulement (1)** — atteints uniquement par la façade : `markdown_utils` (`save_markdown_to_html`). (`path_operations` a rejoint les inertes : son unique nom de production, `sanitize_filename`, a perdu son consommateur avec le retrait d'`embedding_pipeline`, #2116 A1.)
-- **Inertes (8)** — 0 consommateur de production, direct ou transitif : `error_management` (stub), `file_savers`, `file_validation_utils`, `filesystem_utils`, `parsing_utils`, `path_operations`, `string_utils`, `text_utils`. (`json_utils` a été retiré en #2152, `system_utils` en #2345.)
+- **Inertes (8), au relevé du 2026-09-23** — 0 consommateur de production, direct ou transitif : `error_management` (stub), `file_savers`, `file_validation_utils`, `filesystem_utils`, `parsing_utils`, `path_operations`, `string_utils`, `text_utils`. Depuis, #2555 a ajouté l'import manquant de `parsing_utils` dans `scripts/utils/analyze_directory_usage.py`. (`json_utils` a été retiré en #2152, `system_utils` en #2345.)
 
-Autrement dit : **12 modules sur 20 sont réellement atteignables en production**, dont **1 seulement via une façade de compatibilité**. Les modules inertes sont néanmoins couverts par la suite canonique (**361** fonctions `test_`, re-mesurées le 2026-09-23 par `ast`) — ils sont *testés* sans être *appelés*, ce qui est le mode de panne propre à ce paquet : **le vert des tests ne mesure pas l'intégration**.
+Au relevé du 2026-09-23, **12 modules sur 20 étaient atteignables en production**, dont **1 seulement via une façade de compatibilité**. Ce décompte n'intègre pas l'import ultérieur de `parsing_utils` par le script indiqué ci-dessus. Les modules alors inertes étaient néanmoins couverts par la suite canonique (**361** fonctions `test_`, re-mesurées le 2026-09-23 par `ast`) : **le vert des tests ne mesure pas l'intégration**.
 
 ## Artefacts et lecteurs
 
@@ -117,7 +117,7 @@ Oui, le paquet écrit et lit des fichiers — mais **presque uniquement par sa m
 
 - **Écritures** : `reporting_utils.save_json_report:19` / `save_text_report:64`, `file_savers.save_json_file:24`, `file_savers.save_text_file`, `file_savers.save_temp_extracts_json`, `path_operations.archive_file`, `filesystem_utils.create_gitkeep_in_directory`. **Aucune de ces fonctions n'a d'appelant de production** : `save_json_file` n'apparaît que dans un bloc commenté (`analysis_pipeline.py:283-284`), et le `save_json_report` appelé ailleurs (`project_core/core_from_scripts/test_config_definition.py:566`) est celui, homonyme et indépendant, de `project_core/core_from_scripts/common_utils.py`.
 - **Lectures effectives** : `file_loaders` (`load_json_file`, `load_text_file`, `load_csv_file`, `load_document_content`) — vivant, y compris via la façade.
-- **Déclaré sans lecteur** : `reporting_utils` expose **7 générateurs**, seuls **2** sont importés par le pipeline (`reporting_pipeline.py:80-82`).
+- **Déclaré sans lecteur** : `reporting_utils` expose **7 générateurs**, seuls **2** sont importés par `reporting_pipeline.py` : `generate_markdown_report_for_corpus` et `generate_overall_summary_markdown`.
 - **Effet de bord à l'import** : la façade attache un `StreamHandler` au logger du module (`file_utils.py`) et émet un `logger.info` **à chaque import** (`:64-66`).
 - **Aucun artefact de données ou de journal n'est produit par le paquet lui-même.**
 

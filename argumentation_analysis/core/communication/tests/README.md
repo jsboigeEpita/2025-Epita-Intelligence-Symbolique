@@ -30,7 +30,7 @@ Amont : les modules du package parent (`message`, `channel_interface`, `middlewa
 
 **résiduel** — doublon pré-migration, partiellement supérieuré par `tests/unit/` (le jumeau collecté de `test_channel_interface` compte ~50 tests contre 10 ici). L'audit de tests le qualifie d'« artefact de la période pré-migration vers `tests/unit/` » (`docs/reports/test_audit/B-05_core_services.md:268`, avec recommandation d'archivage).
 
-Il reste **la seule couverture** d'une quirk réelle : `message.py` construit `content = {"info_type": info_type, DATA_DIR: data}` où `DATA_DIR` est un `pathlib.Path` (pas la chaîne `"data"`) — clé non-JSON-sérialisable via `to_dict`, `content["data"]` lève `KeyError` chez tout lecteur. Le test in-source asserte la quirk telle quelle (`test_message.py:333-336`), le jumeau collecté ne teste que `info_type` → quirk invisible en CI.
+**Défaut historique corrigé par #2178** : `InformationMessage` utilisait `DATA_DIR`, un `pathlib.Path`, comme clé du contenu ; cela empêchait sa sérialisation JSON et faisait échouer les lecteurs de `content["data"]`. Il utilise désormais la chaîne `"data"`. `TestInformationMessage.test_init` dans le test in-source vérifie cette clé ; le jumeau collecté porte aussi `TestInformationMessage.test_payload_key_is_serializable`.
 
 ## Artefacts et lecteurs
 
@@ -47,6 +47,6 @@ Parent : [`../README.md`](../README.md) — documente le package communication (
 ## Limites connues
 
 - Couverture limitée à 3 modules du package (pas de middleware/pub-sub/adapters in-source — le jumeau `tests/unit/` les couvre) ;
-- quirk `DATA_DIR` :337 couverte uniquement ici, et assertée comme un comportement attendu — signalée en issue séparée ;
+- ancien défaut de clé `DATA_DIR` corrigé par #2178 et couvert par le test collecté de sérialisation ;
 - tests à threads réels sensibles au timeout global 900 s ;
 - imports morts (`OperationalAdapter` utilisé seulement en commentaire ; `json`, `patch` jamais utilisés).
