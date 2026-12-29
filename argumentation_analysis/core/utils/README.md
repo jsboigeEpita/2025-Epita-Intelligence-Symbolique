@@ -99,7 +99,7 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 
 (`load_document_content` et `sanitize_filename` ne figurent plus ici : leur unique site de production était `embedding_pipeline.py:59`, retiré #2116 A1.)
 
-La façade ré-exporte aussi `save_json_file` et `save_text_file` (`file_utils.py:39`) et quatre noms de `path_operations` (`:41-46`), sans qu'aucun de ces noms soit consommé hors tests.
+La façade `file_utils.py` ré-exporte aussi `save_json_file` et `save_text_file` et quatre noms de `path_operations`, sans qu'aucun de ces noms soit consommé hors tests.
 
 ## Statut d'intégration
 
@@ -117,7 +117,7 @@ Oui, le paquet écrit et lit des fichiers — mais **presque uniquement par sa m
 
 - **Écritures** : `reporting_utils.save_json_report:19` / `save_text_report:64`, `file_savers.save_json_file:24`, `file_savers.save_text_file`, `file_savers.save_temp_extracts_json`, `path_operations.archive_file`, `filesystem_utils.create_gitkeep_in_directory`. **Aucune de ces fonctions n'a d'appelant de production** : `save_json_file` n'apparaît que dans un bloc commenté (`analysis_pipeline.py:283-284`), et le `save_json_report` appelé ailleurs (`project_core/core_from_scripts/test_config_definition.py:566`) est celui, homonyme et indépendant, de `project_core/core_from_scripts/common_utils.py`.
 - **Lectures effectives** : `file_loaders` (`load_json_file`, `load_text_file`, `load_csv_file`, `load_document_content`) — vivant, y compris via la façade.
-- **Déclaré sans lecteur** : `reporting_utils` expose **7 générateurs**, seuls **2** sont importés par le pipeline (`reporting_pipeline.py:80-82`).
+- **Déclaré sans lecteur** : `reporting_utils` expose **7 générateurs**, seuls **2** sont importés par `reporting_pipeline.py` : `generate_markdown_report_for_corpus` et `generate_overall_summary_markdown`.
 - **Effet de bord à l'import** : la façade attache un `StreamHandler` au logger du module (`file_utils.py`) et émet un `logger.info` **à chaque import** (`:64-66`).
 - **Aucun artefact de données ou de journal n'est produit par le paquet lui-même.**
 
