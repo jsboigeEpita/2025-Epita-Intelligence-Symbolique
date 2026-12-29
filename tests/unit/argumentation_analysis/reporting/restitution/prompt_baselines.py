@@ -8,6 +8,8 @@ the former text back and fails when a declared passage is missing, so an entry
 cannot outlive the wording it describes.
 
 Newest change first: an entry is undone on the text that existed when it landed.
+For historical Act I vote fingerprints, select the explicit ``off`` arm before
+building the prompt: moving a variable-sized record cannot be undone as wording.
 """
 
 from __future__ import annotations
