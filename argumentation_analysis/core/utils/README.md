@@ -43,7 +43,7 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 
 **Aucun exécutable propre au paquet.** Trois voies réelles, une quatrième dépréciée :
 
-1. **Import direct** — `from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key` (`argumentation_analysis/core/io_manager.py:13`). C'est la voie dominante.
+1. **Import direct** — `argumentation_analysis/core/io_manager.py` importe notamment `encrypt_data_with_fernet` depuis `argumentation_analysis.core.utils.crypto_utils`. C'est la voie dominante.
 2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (imports de module dans `argumentation_analysis/pipelines/reporting_pipeline.py` et `scripts/reporting/compare_rhetorical_agents_simple.py`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
 3. **Suite canonique** (`pytest.ini`, `testpaths = tests`) :
    ```
@@ -62,7 +62,7 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 
 | Module | Sites prod | Zones | Ancres |
 |---|---|---|---|
-| `crypto_utils` | **50** | aa 3, examples 1, project_core 2, scripts 44 | `core/io_manager.py:13`, `core/source_management.py:36`, `scripts/security/verify_encrypted_dataset_completeness.py:26` |
+| `crypto_utils` | **50** | aa 3, examples 1, project_core 2, scripts 44 | imports de module dans `core/io_manager.py`, `core/source_management.py` et `scripts/security/verify_encrypted_dataset_completeness.py` |
 | `network_utils` | **20** | aa 14, scripts 5, project_core 1 | `core/llm_service.py:24` (`get_sdk_facing_async_client`, #3719), `services/fetch_service.py:19` (`retry_on_network_error`, `network_breaker`) ; les 18 autres importent `build_async_openai_client`, souvent en import paresseux dans le corps d'une fonction (`evaluation/judge.py:91`, `orchestration/router.py:240`) |
 | `logging_utils` | **9** | aa 5, scripts 4 | `pipelines/analysis_pipeline.py:37`, `agents/core/logic/tweety_initializer.py:22` |
 | `cli_utils` | **5** | aa 2, scripts 3 | `scripts/orchestration/run_extract_repair.py:38` |
