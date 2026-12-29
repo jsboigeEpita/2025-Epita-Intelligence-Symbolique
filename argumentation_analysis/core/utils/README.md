@@ -31,7 +31,7 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 | `logging_utils` | `logging_utils.py` (101) | vivant ; `setup_logging:12` |
 | `markdown_utils` | `markdown_utils.py` (182) | transitif via façade ; `save_markdown_to_html:26`, `convert_markdown_file_to_html:152` (0 appelant) |
 | `network_utils` | `network_utils.py` (447) | **vivant, 20 sites** ; `network_breaker:34`, `retry_on_network_error:40`, `download_file:80`, `get_resilient_async_client:323`, `get_sdk_facing_async_client` (même chaîne, une couche au-dessus : le client confié au SDK OpenAI, #3719), `build_async_openai_client:344` (constructeur unique des clients `AsyncOpenAI`, #2394 : 18 des 20 sites) |
-| `parsing_utils` | `parsing_utils.py` (97) | test-only ; `parse_colon_separated_string_to_regex_dict:14` |
+| `parsing_utils` | `parsing_utils.py` (97) | utilisé par `scripts/utils/analyze_directory_usage.py` ; `parse_colon_separated_string_to_regex_dict:14` |
 | `path_operations` | `path_operations.py` (312) | transitif via façade ; `sanitize_filename:38` |
 | `reporting_utils` | `reporting_utils.py` (535) | vivant partiel ; 7 générateurs, `save_json_report:19`, `save_text_report:64`, `generate_markdown_report_for_corpus:360`, `generate_overall_summary_markdown:461` |
 | `shell_utils` | `shell_utils.py` (144) | vivant ; `run_shell_command:14`, **seule** définition du paquet (le `timeout` de l'ancien doublon `system_utils` y est porté, #2345) |
@@ -74,19 +74,19 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 | `code_manipulation_utils` | 1 | project_core 1 | `project_core/core_from_scripts/refactoring_manager.py:7`, appelé `:25` et `:31` |
 | `visualization_utils` | 1 | scripts 1 | `scripts/reporting/compare_rhetorical_agents_simple.py:38`, appelé `:220` |
 
-**Modules sans aucun consommateur de production — c'est un fait, pas un oubli** (chacun n'a qu'un importeur de `tests/`) :
+**Modules recensés sans consommateur de production le 2026-09-23** : chaque ligne nomme son importeur de `tests/`. Cette classification historique ne tient plus pour `parsing_utils`, désormais utilisé par un script :
 
 | Module | Importeur unique |
 |---|---|
-| `error_management` | `tests/.../test_error_management.py:6` (seul importeur ; la suite colocée, mesurée aveugle, a été retirée le 2026-09-14, #2105) |
-| `file_savers` | `tests/.../test_file_savers.py:8` — les seuls « appels » de production sont **commentés** (`pipelines/analysis_pipeline.py:283-284`) |
-| `file_validation_utils` | `tests/.../test_file_validation_utils.py:8` |
-| `filesystem_utils` | `tests/.../test_filesystem_utils.py:7` (l'import mort de production a été retiré en #2152) |
-| `markdown_utils` | `tests/.../test_markdown_utils.py:7` (mais `save_markdown_to_html` est atteint via la façade, cf. ci-dessous) |
-| `parsing_utils` | `tests/.../test_parsing_utils.py:7` — l'unique autre mention du dépôt est un message d'erreur (`scripts/utils/analyze_directory_usage.py:106`) |
-| `path_operations` | `tests/.../test_path_operations.py:7` (`sanitize_filename` n'a plus de consommateur production depuis le retrait d'`embedding_pipeline`, #2116 A1) |
-| `string_utils` | `tests/.../test_string_utils.py:6` |
-| `text_utils` | `tests/.../test_text_utils.py:3` |
+| `error_management` | import de module dans `tests/.../test_error_management.py` (seul importeur ; la suite colocée, mesurée aveugle, a été retirée le 2026-09-14, #2105) |
+| `file_savers` | import de module dans `tests/.../test_file_savers.py` — appel de production **commenté** à `save_json_file` dans `pipelines/analysis_pipeline.py` |
+| `file_validation_utils` | import de module dans `tests/.../test_file_validation_utils.py` |
+| `filesystem_utils` | import de module dans `tests/.../test_filesystem_utils.py` (l'import mort de production a été retiré en #2152) |
+| `markdown_utils` | import de module dans `tests/.../test_markdown_utils.py` (mais `save_markdown_to_html` est atteint via la façade, cf. ci-dessous) |
+| `parsing_utils` | import de module dans `tests/.../test_parsing_utils.py` ; `scripts/utils/analyze_directory_usage.py` utilise aussi `parse_colon_separated_string_to_regex_dict` |
+| `path_operations` | import de module dans `tests/.../test_path_operations.py` (`sanitize_filename` n'a plus de consommateur production depuis le retrait d'`embedding_pipeline`, #2116 A1) |
+| `string_utils` | import de module dans `tests/.../test_string_utils.py` |
+| `text_utils` | import de module dans `tests/.../test_text_utils.py` |
 
 **Chemin transitif par la façade** — noms réellement consommés en production via `file_utils`, remontant à leur feuille :
 
@@ -107,9 +107,9 @@ Verdict mesuré, en trois régimes nets — **20 modules se partitionnent exacte
 
 - **Vivants (11)** — ≥1 import de production direct : `crypto_utils` (pivot de flotte, 50 sites, consommé par `core/` lui-même), `network_utils` (20 sites), `logging_utils`, `cli_utils`, `shell_utils`, `file_utils` (façade), `file_loaders`, `reporting_utils`, `llm_completion_guard`, `code_manipulation_utils`, `visualization_utils`. (`filesystem_utils` n'y figure plus : son seul import de production était mort, et #2152 l'a retiré.)
 - **Transitifs seulement (1)** — atteints uniquement par la façade : `markdown_utils` (`save_markdown_to_html`). (`path_operations` a rejoint les inertes : son unique nom de production, `sanitize_filename`, a perdu son consommateur avec le retrait d'`embedding_pipeline`, #2116 A1.)
-- **Inertes (8)** — 0 consommateur de production, direct ou transitif : `error_management` (stub), `file_savers`, `file_validation_utils`, `filesystem_utils`, `parsing_utils`, `path_operations`, `string_utils`, `text_utils`. (`json_utils` a été retiré en #2152, `system_utils` en #2345.)
+- **Inertes (8), au relevé du 2026-09-23** — 0 consommateur de production, direct ou transitif : `error_management` (stub), `file_savers`, `file_validation_utils`, `filesystem_utils`, `parsing_utils`, `path_operations`, `string_utils`, `text_utils`. Depuis, #2555 a ajouté l'import manquant de `parsing_utils` dans `scripts/utils/analyze_directory_usage.py`. (`json_utils` a été retiré en #2152, `system_utils` en #2345.)
 
-Autrement dit : **12 modules sur 20 sont réellement atteignables en production**, dont **1 seulement via une façade de compatibilité**. Les modules inertes sont néanmoins couverts par la suite canonique (**361** fonctions `test_`, re-mesurées le 2026-09-23 par `ast`) — ils sont *testés* sans être *appelés*, ce qui est le mode de panne propre à ce paquet : **le vert des tests ne mesure pas l'intégration**.
+Au relevé du 2026-09-23, **12 modules sur 20 étaient atteignables en production**, dont **1 seulement via une façade de compatibilité**. Ce décompte n'intègre pas l'import ultérieur de `parsing_utils` par le script indiqué ci-dessus. Les modules alors inertes étaient néanmoins couverts par la suite canonique (**361** fonctions `test_`, re-mesurées le 2026-09-23 par `ast`) : **le vert des tests ne mesure pas l'intégration**.
 
 ## Artefacts et lecteurs
 
