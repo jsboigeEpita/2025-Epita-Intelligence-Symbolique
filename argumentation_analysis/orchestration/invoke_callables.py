@@ -1802,7 +1802,8 @@ async def _generate_counters_for_targets(
     system_prompt = (
         "You are an expert in argumentation and counter-argument generation. "
         + prompt_count_clause
-        + " Each listed item starts with its [key] — answer with that key "
+        + " Rédige counter_argument en français, en deux phrases au plus. "
+        " Each listed item starts with its [key] — answer with that key "
         "verbatim in target_argument. For each counter, attacked_component "
         "names WHICH part of the target it attacks: premise (one of its "
         "stated premises), inference (the step from premises to conclusion), "
