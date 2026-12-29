@@ -44,7 +44,7 @@
 # unchanged; ten citations whose line names an instance attribute, a class
 # field or a module binding of the cited file lost their number.
 
-argumentation_analysis/adapters/README.md	8
+argumentation_analysis/adapters/README.md	6
 argumentation_analysis/agents/channels/README.md	2
 argumentation_analysis/agents/concrete_agents/README.md	6
 argumentation_analysis/agents/extract/README.md	1
