@@ -1,0 +1,342 @@
+# -*- coding: utf-8 -*-
+"""#4284 — where a detection stands in the document.
+
+A detection that names no argument used to reach the reader as a NUMBER:
+the report said « n sophismes détectés sans argument cible résolvable » and
+stopped there. Nothing said what was found. Two things were missing, and
+both are recoverable WITHOUT a model call:
+
+1. the **passage** the detection's own justification quotes. A justification
+   repeats the document's words; a fragment of twenty characters or more
+   that the document carries EXACTLY ONCE is a passage the detector saw
+   (the rule of #2968 — a shorter or repeated needle resolves to the first
+   description that contains it, which is how a one-character echo pointed
+   27 counters at the wrong unit);
+2. the **reason** the detection keeps no target: no passage at all, a
+   passage no identified argument holds, or passages spread over several
+   arguments.
+
+The rules live HERE, once. The pipeline writer, the conversational writer
+and the Acte II evidence builder all read this module, so no two lanes can
+read the same finding differently (#1633 site 3, #3011 — one rule, both
+lanes).
+
+Nothing here invents a target. A passage is placed only when the document
+carries it exactly once, and a target is set only when EVERY located
+passage falls in the SAME argument: two candidates mean no target (#1019).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+#: #4284 — the shortest fragment that can be a passage. The rule of #2968:
+#: below this length a needle resolves to the first description that
+#: contains it, which is a guess and not an identification.
+QUOTED_PASSAGE_MIN_CHARS = 20
+
+#: #4284 — the origin of a recorded passage. The field exists to say the
+#: passage was LOCATED (from the justification's own quotations) and not
+#: given by the detector — an absent field keeps the historical meaning
+#: « the detector quoted this ».
+PASSAGE_ORIGIN_JUSTIFICATION = "justification"
+#: The closed vocabulary, exported — the gate that stores the field and
+#: the readers that read it share this tuple, never a literal copy
+#: (#1019: an unknown value is an absence, not a measurement).
+PASSAGE_ORIGINS = (PASSAGE_ORIGIN_JUSTIFICATION,)
+
+#: #4284 — why a detection keeps no target.
+#: ``no_passage``: neither the detector nor the justification quotes
+#: anything the document carries;
+#: ``no_target``: a passage is given, but it names no identified argument;
+#: ``outside``: the located passage falls in no identified argument;
+#: ``spread``: the located passages do not all fall in the same argument.
+UNATTACHED_REASON_NO_PASSAGE = "no_passage"
+UNATTACHED_REASON_NO_TARGET = "no_target"
+UNATTACHED_REASON_OUTSIDE = "outside"
+UNATTACHED_REASON_SPREAD = "spread"
+UNATTACHED_REASONS = (
+    UNATTACHED_REASON_NO_PASSAGE,
+    UNATTACHED_REASON_NO_TARGET,
+    UNATTACHED_REASON_OUTSIDE,
+    UNATTACHED_REASON_SPREAD,
+)
+
+#: #4284 — the ONE French sentence per reason, in the place the vocabulary
+#: lives: the Acte II block prints it, so a reader is told WHY the
+#: detection stays unattached instead of being told a bare number.
+UNATTACHED_REASON_LABELS_FR: Dict[str, str] = {
+    UNATTACHED_REASON_NO_PASSAGE: "aucune citation du texte n'est donnée",
+    UNATTACHED_REASON_NO_TARGET: (
+        "la citation donnée ne se rattache à aucun argument identifié"
+    ),
+    UNATTACHED_REASON_OUTSIDE: (
+        "le passage cité n'appartient à aucun argument identifié"
+    ),
+    UNATTACHED_REASON_SPREAD: (
+        "les passages cités ne se rapportent pas au même argument"
+    ),
+}
+
+#: #4284 — the state's own apparatus leaves marks in the justification
+#: (``[taxonomy:…]``, ``[trace:…]``). They are the RUN's words, not the
+#: document's: they are stripped before the search, or a taxonomy label
+#: that happens to occur in the document would be read as a passage.
+_JUSTIFICATION_TAG_RE = re.compile(r"\s*\[(?:taxonomy|trace):[^\]]*\]")
+
+_WORD_RE = re.compile(r"\w+")
+#: #4284 — a dot right after a one- or two-letter word belongs to an
+#: abbreviation ("Mr.", "St."), not to a sentence.
+_ABBREVIATION_DOT_RE = re.compile(r"\b[A-Za-z]{1,2}\.$")
+#: #4284 — the sentence ends a passage may be cut at.
+_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
+
+
+@dataclass
+class QuotedPassage:
+    """One passage of the document, quoted by a justification.
+
+    ``start``/``end`` are the document's own offsets, so the passage can
+    be compared with an argument's recorded span without a second search.
+    ``owners`` are the identified arguments whose span holds it — empty when
+    no argument covers it, more than one when the passage straddles two.
+    """
+
+    text: str
+    start: int
+    end: int
+    owners: Tuple[str, ...] = ()
+
+
+@dataclass
+class JustifiedPlacement:
+    """What a justification's own quotations say about a detection.
+
+    ``target_arg_id`` is set only when EVERY located passage falls in the
+    same argument — a passage that no argument holds, or two passages that
+    belong to two arguments, leave it empty (#1019).
+    """
+
+    passages: List[QuotedPassage] = field(default_factory=list)
+    target_arg_id: Optional[str] = None
+    reason: str = ""
+    #: #4284 — the origin of the recorded passage: ``justification`` when
+    #: the passage was located from the detection's own quotations, empty
+    #: when the detector gave it.
+    passage_origin: str = ""
+
+    @property
+    def passage(self) -> str:
+        """The longest located passage — the most specific one the
+        justification quotes. Empty when nothing was located."""
+        if not self.passages:
+            return ""
+        best = max(self.passages, key=lambda p: (len(p.text), -p.start))
+        return best.text
+
+
+def _state_value(state: Any, name: str) -> Any:
+    """Read a state field from either form: the attribute form and the
+    mapping form of an archived state (item 25b)."""
+    if isinstance(state, Mapping):
+        return state.get(name)
+    return getattr(state, name, None)
+
+
+def document_text(state: Any) -> str:
+    """The document the state's arguments are spans of. Empty when the
+    state carries none — no text, no passage, no guess."""
+    raw = _state_value(state, "raw_text")
+    return raw if isinstance(raw, str) else ""
+
+
+def _words(text: str) -> List[Tuple[str, int, int]]:
+    """The document's (or the justification's) words: the word itself,
+    lowercased, and its character offsets."""
+    return [(m.group(0).lower(), m.start(), m.end()) for m in _WORD_RE.finditer(text)]
+
+
+def _cut_at_sentence_end(document: str, start: int, end: int) -> int:
+    """The end of the passage, cut at a sentence end it reaches.
+
+    #4284 — a passage is a span of the document; it does not run past the
+    end of the sentence it belongs to. The cut happens only when ONE word
+    at most follows the sentence end inside the span: a stray word the
+    justification's next words happened to match. A quotation that spans
+    two sentences keeps both — there the sentence end is followed by more
+    than one word. A dot that belongs to an abbreviation ("Mr.") is not a
+    sentence end.
+    """
+    span = document[start:end]
+    for match in _SENTENCE_END_RE.finditer(span):
+        if match.group(0) == "." and _ABBREVIATION_DOT_RE.search(span[: match.end()]):
+            continue
+        if len(span[match.end() :].split()) <= 1:
+            return start + match.end()
+    return end
+
+
+def _occurrences(
+    index: Dict[Tuple[str, str], List[int]],
+    doc_words: List[Tuple[str, int, int]],
+    seq: List[Tuple[str, int, int]],
+) -> int:
+    """How many times the document carries the word sequence."""
+    if not seq:
+        return 0
+    if len(seq) == 1:
+        return sum(1 for word in doc_words if word[0] == seq[0][0])
+    count = 0
+    for k in index.get((seq[0][0], seq[1][0]), []):
+        if all(doc_words[k + i][0] == seq[i][0] for i in range(len(seq))):
+            count += 1
+    return count
+
+
+def quoted_fragments(
+    document: str, justification: str
+) -> List[Tuple[str, int, int, int]]:
+    """The passages of ``document`` that ``justification`` quotes.
+
+    A fragment is a MAXIMAL run of words the two texts share (case
+    insensitive, like ``locate_quote``), read in the DOCUMENT's own words:
+    the returned text is the document's verbatim span, never the
+    justification's spelling of it. The span stops at the sentence end it
+    reaches (``_cut_at_sentence_end``).
+
+    Each fragment carries the number of times the document carries it: a
+    fragment the document holds ONCE is an identification, one it holds
+    twice is not (#2968).
+
+    Returns ``(text, start, end, occurrences)`` per fragment.
+    """
+    if not document or not justification:
+        return []
+    doc_words = _words(document)
+    just_words = _words(justification)
+    if len(doc_words) < 2 or len(just_words) < 2:
+        return []
+    # the document's word pairs, indexed by their first position
+    index: Dict[Tuple[str, str], List[int]] = {}
+    for k in range(len(doc_words) - 1):
+        index.setdefault((doc_words[k][0], doc_words[k + 1][0]), []).append(k)
+    best = [0] * (len(just_words) + 1)
+    hits: List[List[int]] = [[] for _ in range(len(just_words) + 1)]
+    for i in range(len(just_words) - 1):
+        key = (just_words[i][0], just_words[i + 1][0])
+        longest = 0
+        found: List[Tuple[int, int]] = []
+        for k in index.get(key, []):
+            length = 2
+            while (
+                i + length < len(just_words)
+                and k + length < len(doc_words)
+                and just_words[i + length][0] == doc_words[k + length][0]
+            ):
+                length += 1
+            found.append((k, length))
+            longest = max(longest, length)
+        best[i] = longest
+        hits[i] = [k for k, length in found if length == longest]
+    fragments: List[Tuple[str, int, int, int]] = []
+    for i in range(len(just_words) - 1):
+        length = best[i]
+        if length < 2:
+            continue
+        if i > 0 and best[i - 1] > length:
+            # a longer run starts before: this one is inside it
+            continue
+        for k in hits[i]:
+            start = doc_words[k][1]
+            end = _cut_at_sentence_end(document, start, doc_words[k + length - 1][2])
+            # a passage that ends a sentence carries its end mark, so two
+            # passages read alike whether the run stopped at the last word
+            # or at the sentence end.
+            if end < len(document) and document[end] in ".!?":
+                end += 1
+            words = [w for w in doc_words[k : k + length] if w[1] < end]
+            count = _occurrences(index, doc_words, words)
+            fragments.append((document[start:end], start, end, count))
+    return fragments
+
+
+def argument_owners(state: Any, start: int, end: int) -> Tuple[str, ...]:
+    """The identified arguments whose recorded span holds ``[start, end)``.
+
+    A span is the argument's provenance: its offset in the document and
+    the quotation it was read from (#3518). An argument with no offset or
+    no quotation covers nothing — a named absence, never a guess.
+    """
+    arguments = _state_value(state, "identified_arguments")
+    provenance = _state_value(state, "argument_provenance")
+    if not isinstance(arguments, Mapping):
+        return ()
+    if not isinstance(provenance, Mapping):
+        provenance = {}
+    owners: List[str] = []
+    for arg_id in arguments:
+        entry = provenance.get(arg_id)
+        if not isinstance(entry, Mapping):
+            continue
+        offset = entry.get("offset")
+        quote = entry.get("source_quote")
+        if not isinstance(offset, int) or not isinstance(quote, str) or not quote:
+            continue
+        if offset <= start and end <= offset + len(quote):
+            owners.append(str(arg_id))
+    return tuple(owners)
+
+
+def place_from_justification(
+    state: Any,
+    justification: str,
+    given_quote: str = "",
+) -> JustifiedPlacement:
+    """Place a detection from the fragments its own justification quotes.
+
+    ``given_quote`` is the passage the DETECTOR gave (empty when it gave
+    none): it is not searched here — the resolver's own text match owns
+    that — but it decides the reason when nothing else can be located.
+    """
+    text = _JUSTIFICATION_TAG_RE.sub("", justification or "")
+    document = document_text(state)
+    located: List[QuotedPassage] = []
+    seen: set[Tuple[int, int]] = set()
+    for fragment, start, end, occurrences in quoted_fragments(document, text):
+        if len(fragment) < QUOTED_PASSAGE_MIN_CHARS or occurrences != 1:
+            continue
+        if (start, end) in seen:
+            continue
+        seen.add((start, end))
+        located.append(
+            QuotedPassage(
+                text=fragment,
+                start=start,
+                end=end,
+                owners=argument_owners(state, start, end),
+            )
+        )
+    if not located:
+        reason = (
+            UNATTACHED_REASON_NO_TARGET if given_quote else UNATTACHED_REASON_NO_PASSAGE
+        )
+        return JustifiedPlacement(passages=[], target_arg_id=None, reason=reason)
+    owner_sets = {passage.owners for passage in located}
+    if all(len(owners) == 1 for owners in owner_sets) and len(owner_sets) == 1:
+        # every located passage falls in the SAME argument: the detection
+        # is attached there, and only there.
+        target = next(iter(owner_sets))[0]
+        return JustifiedPlacement(passages=located, target_arg_id=target, reason="")
+    if all(not owners for owners in owner_sets):
+        reason = UNATTACHED_REASON_OUTSIDE
+    else:
+        reason = UNATTACHED_REASON_SPREAD
+    return JustifiedPlacement(passages=located, target_arg_id=None, reason=reason)
+
+
+def unattached_reason_label_fr(reason: str) -> str:
+    """The reason's French sentence — one line for the report. An unknown
+    reason prints the honest absence, never an invented one (#1019)."""
+    return UNATTACHED_REASON_LABELS_FR.get(reason, "raison non enregistrée")

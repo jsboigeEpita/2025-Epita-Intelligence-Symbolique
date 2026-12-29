@@ -24,6 +24,11 @@ from argumentation_analysis.agents.core.context.arena_place import (
 from argumentation_analysis.core.fallacy_attribution import (
     settle_reported_moves,  # #3747
 )
+from argumentation_analysis.core.detection_placement import (  # #4284
+    PASSAGE_ORIGIN_JUSTIFICATION,
+    JustifiedPlacement,
+    place_from_justification,
+)
 from argumentation_analysis.services.argument_ids import ARG_ID_RE
 from argumentation_analysis.orchestration.walk_outcomes import (
     WALK_REASON_CAP,  # #3948
@@ -744,8 +749,12 @@ def _resolve_target_arg_id(state: Any, target_text: str) -> Optional[str]:
     return matches[0] if len(matches) == 1 else None
 
 
-def resolve_fallacy_target_arg_id(state: Any, fallacy: Dict[str, Any]) -> Optional[str]:
-    """Resolve which identified argument a fallacy record attacks.
+def resolve_fallacy_placement(
+    state: Any,
+    fallacy: Dict[str, Any],
+    justification: str = "",
+) -> JustifiedPlacement:
+    """Which argument a fallacy record attacks, and what its own words place.
 
     Single resolution used by **both** lanes that register fallacies into state
     (#1633 site 3). It used to exist only here, in the pipeline writer; the
@@ -767,8 +776,19 @@ def resolve_fallacy_target_arg_id(state: Any, fallacy: Dict[str, Any]) -> Option
        that matches no argument and silently undermines nothing.
     3. text-match fallbacks (``target_argument`` / ``problematic_quote`` /
        ``explanation``) for wide-net fallacies with no grounded id.
+    4. #4284 — the fragments the JUSTIFICATION itself quotes. A passage of
+       twenty characters or more that the document carries exactly once
+       (the rule of #2968) is a passage the detector saw. A target is set
+       only when EVERY located passage falls in the SAME argument; two
+       candidates mean no target (#1019). The passage is kept either way,
+       and the reason the target stays empty travels with it.
 
-    Returns ``None`` when nothing resolves — the caller must not guess (#1019).
+    ``justification`` is the text the record will CARRY (the caller knows
+    it; the record's own words may carry the run's tags). It is read only
+    by step 4 — the other steps read the payload.
+
+    Returns an empty placement when nothing resolves — the caller must not
+    guess (#1019).
     """
     target_arg_id = fallacy.get("target_argument_id")
     if not target_arg_id:
@@ -788,7 +808,28 @@ def resolve_fallacy_target_arg_id(state: Any, fallacy: Dict[str, Any]) -> Option
         if target_arg_id:
             break
         target_arg_id = _resolve_target_arg_id(state, fallacy.get(key, ""))
-    return target_arg_id
+    if target_arg_id:
+        return JustifiedPlacement(target_arg_id=target_arg_id)
+    # #4284 — the justification's own quotations, the last attempt: it is
+    # the only step that reads the DOCUMENT the arguments are spans of.
+    text = justification or str(
+        fallacy.get("justification") or fallacy.get("explanation") or ""
+    )
+    placement = place_from_justification(
+        state,
+        text,
+        given_quote=str(fallacy.get("problematic_quote") or ""),
+    )
+    if placement.passages:
+        placement.passage_origin = PASSAGE_ORIGIN_JUSTIFICATION
+    return placement
+
+
+def resolve_fallacy_target_arg_id(state: Any, fallacy: Dict[str, Any]) -> Optional[str]:
+    """Which identified argument a fallacy record attacks — the target
+    alone. The full placement (the passage the justification quotes, the
+    reason a target stays empty) is ``resolve_fallacy_placement``."""
+    return resolve_fallacy_placement(state, fallacy).target_arg_id
 
 
 # Score of a counter-argument that reached the state without an evaluation,
@@ -1433,8 +1474,21 @@ def _write_hierarchical_fallacy_to_state(
             full_justification += f" [trace:{'>'.join(trace)}]"
         # Resolve target argument through the resolution shared with the
         # conversational lane (#1633 site 3) — see
-        # ``resolve_fallacy_target_arg_id`` for the order and its rationale.
-        target_arg_id = resolve_fallacy_target_arg_id(state, f)
+        # ``resolve_fallacy_placement`` for the order and its rationale.
+        # #4284 — the placement carries the passage too: the detection's
+        # own justification quotes the document, and a passage the document
+        # holds exactly once is where the detector saw the fault.
+        placement = resolve_fallacy_placement(
+            state, f, justification=full_justification
+        )
+        target_arg_id = placement.target_arg_id
+        # The detector's own citation keeps its place: it is the
+        # detector's wording. When it gave none, the passage located in the
+        # document is stored instead — with the origin that says it was
+        # located and not given (#4284). No passage, no origin: an absent
+        # field is an absence, never a measurement (#1019).
+        located_quote = "" if problematic_quote else placement.passage
+        passage_origin = placement.passage_origin if located_quote else ""
         occurrence_kwargs = (
             {"widenet_occurrence_key": f["widenet_occurrence_key"]}
             if f.get("widenet_occurrence_key")
@@ -1447,7 +1501,11 @@ def _write_hierarchical_fallacy_to_state(
             family=family,
             taxonomy_path=taxonomy_path,
             confidence=confidence,
-            problematic_quote=problematic_quote,
+            problematic_quote=problematic_quote or located_quote,
+            # #4284 — the passage was LOCATED from the justification, not
+            # given by the detector. The field says so; it is absent when
+            # the detector gave the citation itself.
+            passage_origin=passage_origin,
             confidence_note=confidence_note,
             detection_paths=detection_paths,
             # #3180 — whose move the fallacy is, when the detection said so.

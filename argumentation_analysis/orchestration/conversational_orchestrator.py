@@ -3145,7 +3145,7 @@ async def _run_parent_harness_fallback(
         )
         from argumentation_analysis.orchestration.state_writers import (
             fallacy_measured_fields,
-            resolve_fallacy_target_arg_id,
+            resolve_fallacy_placement,
         )
 
         context = {"_state_object": state}
@@ -3247,7 +3247,12 @@ async def _run_parent_harness_fallback(
             # so the sentinel ``"whole_text"`` stamped above was stored as a
             # target that matches no argument, and the two lanes disagreed on
             # the ASPIC survivor/defeated partition for identical input.
-            target_arg_id = resolve_fallacy_target_arg_id(state, f)
+            # #4284 — the placement, not the target alone: the passage the
+            # justification itself quotes, when the detector gave none, and
+            # the origin that says it was located. One rule, both lanes.
+            placement = resolve_fallacy_placement(state, f, justification=justification)
+            target_arg_id = placement.target_arg_id
+            located_quote = "" if problematic_quote else placement.passage
             try:
                 if hasattr(state, "add_fallacy"):
                     state.add_fallacy(
@@ -3263,7 +3268,12 @@ async def _run_parent_harness_fallback(
                         family=f.get("family", ""),
                         taxonomy_path=f.get("taxonomy_path", ""),
                         confidence=confidence,
-                        problematic_quote=problematic_quote,
+                        problematic_quote=problematic_quote or located_quote,
+                        # #4284 — the passage was LOCATED from the
+                        # justification, not given by the detector.
+                        passage_origin=(
+                            placement.passage_origin if located_quote else ""
+                        ),
                         confidence_note=confidence_note,
                         detection_paths=f.get("detection_paths"),
                         # #3180 — same pass-through as the pipeline writer:
