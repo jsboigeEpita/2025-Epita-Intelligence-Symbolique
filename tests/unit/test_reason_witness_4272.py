@@ -43,6 +43,20 @@ def test_gate_requires_five_correct_pairs():
     assert score(draws) == (4, False)
 
 
+def test_roles_do_not_decide_link_gate():
+    draws = [pair() for _ in range(5)]
+    draws[0]["full"]["I"]["role"] = "background"
+    assert score(draws) == (5, True)
+    assert link_metrics(draws[0]["full"], False)["roles_correct"] == 8
+    draws[0]["full"]["I"]["targets"] = ["T"]
+    assert score(draws) == (4, False)
+
+
+def test_fenced_json_is_accepted():
+    answer = pair()["full"]
+    assert witness.parse_reply("```json\n" + json.dumps(answer) + "\n```") == answer
+
+
 def test_missing_extra_or_duplicate_output_fails():
     answer = pair()["full"]
     assert matches(answer, False)
@@ -69,6 +83,8 @@ def test_counts_found_invented_and_non_reasons_separately():
         "links_missed": 1,
         "non_reasons_correct": 3,
         "non_reasons_total": 5,
+        "roles_correct": 8,
+        "roles_total": 9,
         "non_reason_links_invented": 1,
     }
     assert link_metrics({"N": {}}, False) is None

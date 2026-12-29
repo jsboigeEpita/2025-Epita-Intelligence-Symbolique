@@ -31,6 +31,29 @@ def test_daytime_gate_refuses_night(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_failed_health_stops_before_draws(monkeypatch):
+    monkeypatch.setattr(runner, "datetime", Daytime)
+    calls = []
+
+    async def create(**kwargs):
+        calls.append(kwargs)
+        raise RuntimeError("synthetic refusal")
+
+    client = SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=create, with_raw_response=SimpleNamespace(create=create)
+            )
+        )
+    )
+    output = io.StringIO()
+    with pytest.raises(RuntimeError, match="health call failed"):
+        await runner.run("local-model", output, client)
+    assert len(calls) == 1
+    assert json.loads(output.getvalue())["draws"] == []
+
+
+@pytest.mark.asyncio
 async def test_five_sequential_pairs_preserve_seeds_and_failures(monkeypatch):
     monkeypatch.setattr(runner, "datetime", Daytime)
     calls = []
@@ -39,6 +62,8 @@ async def test_five_sequential_pairs_preserve_seeds_and_failures(monkeypatch):
 
     async def create(**kwargs):
         nonlocal active, peak
+        if kwargs["messages"][0]["content"] == "Reply with OK.":
+            return SimpleNamespace(status_code=200)
         active += 1
         peak = max(peak, active)
         calls.append(kwargs)
@@ -57,7 +82,11 @@ async def test_five_sequential_pairs_preserve_seeds_and_failures(monkeypatch):
         )
 
     client = SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=create, with_raw_response=SimpleNamespace(create=create)
+            )
+        )
     )
     output = io.StringIO()
     result = await runner.run("local-model", output, client)
@@ -83,6 +112,8 @@ async def test_manifest_provenance_rejects_repeated_ids_and_changed_prompts(
 
     async def create(**kwargs):
         nonlocal count
+        if kwargs["messages"][0]["content"] == "Reply with OK.":
+            return SimpleNamespace(status_code=200)
         count += 1
         twin = kwargs["messages"][0]["content"] == witness.prompt(True)
         answer = {
@@ -102,12 +133,22 @@ async def test_manifest_provenance_rejects_repeated_ids_and_changed_prompts(
         )
 
     client = SimpleNamespace(
-        chat=SimpleNamespace(completions=SimpleNamespace(create=create))
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=create, with_raw_response=SimpleNamespace(create=create)
+            )
+        )
     )
     result = await runner.run("local-model", io.StringIO(), client)
     draws, provenance = witness.unpack_draws(result)
     assert provenance is True
     assert witness.score(draws) == (5, True)
+    result["draws"][0]["calls"]["full"]["finish_reason"] = "length"
+    truncated, valid = witness.unpack_draws(result)
+    assert valid is False
+    assert truncated[0]["full"] is None
+    assert witness.score(truncated) == (4, False)
+    result["draws"][0]["calls"]["full"]["finish_reason"] = "stop"
     original_id = result["draws"][1]["calls"]["full"]["response_id"]
     result["draws"][1]["calls"]["full"]["response_id"] = result["draws"][0]["calls"][
         "full"

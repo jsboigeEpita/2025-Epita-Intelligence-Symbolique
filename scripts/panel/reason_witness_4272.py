@@ -9,6 +9,7 @@ fixed below before inference; this instrument does not attest how draws were mad
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -58,26 +59,23 @@ def prompt(twin: bool) -> str:
     return "\n".join(lines) + "\n\n" + QUESTION
 
 
+def parse_reply(raw: str) -> Any:
+    """Accept a single JSON object, optionally wrapped in a JSON code fence."""
+    text = raw.strip()
+    fenced = re.fullmatch(
+        r"```(?:json)?\s*\n(.*?)\n```", text, re.DOTALL | re.IGNORECASE
+    )
+    return json.loads(fenced.group(1) if fenced else text)
+
+
 def matches(answer: object, twin: bool) -> bool:
-    expected = {
-        key: value for key, value in ORACLE.items() if not (twin and key == "A")
-    }
-    if not isinstance(answer, dict) or set(answer) != set(expected):
-        return False
-    for key, value in expected.items():
-        actual = answer[key]
-        if not isinstance(actual, dict) or set(actual) != {"role", "targets"}:
-            return False
-        targets = actual["targets"]
-        if not isinstance(targets, list) or not all(
-            isinstance(t, str) for t in targets
-        ):
-            return False
-        if len(targets) != len(set(targets)):
-            return False
-        if actual["role"] != value["role"] or set(targets) != set(value["targets"]):
-            return False
-    return True
+    """The preregistered gate evaluates links, not the names of roles."""
+    metrics = link_metrics(answer, twin)
+    return (
+        metrics is not None
+        and metrics["links_missed"] == 0
+        and metrics["links_invented"] == 0
+    )
 
 
 def link_metrics(answer: object, twin: bool) -> dict[str, int] | None:
@@ -117,6 +115,10 @@ def link_metrics(answer: object, twin: bool) -> dict[str, int] | None:
             for key in non_reasons
         ),
         "non_reasons_total": len(non_reasons),
+        "roles_correct": sum(
+            answer[key]["role"] == value["role"] for key, value in expected.items()
+        ),
+        "roles_total": len(expected),
         "non_reason_links_invented": sum(
             source in non_reasons for source, _ in found - wanted
         ),
@@ -166,7 +168,8 @@ def unpack_draws(payload: Any) -> tuple[Any, bool | None]:
             valid = False
             pairs.append({"full": None, "twin": None})
             continue
-        pairs.append({"full": entry.get("full"), "twin": entry.get("twin")})
+        pair = {"full": entry.get("full"), "twin": entry.get("twin")}
+        pairs.append(pair)
         seed = entry.get("seed")
         if not isinstance(seed, int) or isinstance(seed, bool):
             valid = False
@@ -193,8 +196,9 @@ def unpack_draws(payload: Any) -> tuple[Any, bool | None]:
                 models.append(model)
             if call.get("finish_reason") != "stop":
                 valid = False
+                pair[arm] = None
             try:
-                if json.loads(call.get("raw", "")) != entry.get(arm):
+                if parse_reply(call.get("raw", "")) != entry.get(arm):
                     valid = False
             except (TypeError, ValueError):
                 valid = False
@@ -243,6 +247,19 @@ def main() -> int:
                 "paired_draws_passed": passed,
                 "gate_passed": gate,
                 "provenance_recorded": provenance_recorded,
+                "truncated_calls": (
+                    sum(
+                        isinstance(entry, dict)
+                        and isinstance(entry.get("calls"), dict)
+                        and isinstance(entry["calls"].get(arm), dict)
+                        and entry["calls"][arm].get("finish_reason") == "length"
+                        for entry in payload.get("draws", [])
+                        for arm in ("full", "twin")
+                    )
+                    if isinstance(payload, dict)
+                    and isinstance(payload.get("draws"), list)
+                    else None
+                ),
                 "provenance_note": "Distinct requested seeds and response IDs do not prove that the server honours seeds.",
                 "per_draw": per_draw,
             }

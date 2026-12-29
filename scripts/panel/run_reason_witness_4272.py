@@ -21,7 +21,7 @@ if not (ROOT / "argumentation_analysis").is_dir():
     raise RuntimeError("Run this probe from the repository root")
 sys.path.insert(0, str(ROOT))
 
-from scripts.panel.reason_witness_4272 import prompt
+from scripts.panel.reason_witness_4272 import parse_reply, prompt
 
 ENDPOINT = "http://192.168.0.47:5002/v1"
 SEEDS = (427201, 427202, 427203, 427204, 427205)
@@ -59,6 +59,27 @@ async def run(model: str, output: TextIO, client: Any) -> dict[str, Any]:
         output.flush()
 
     persist()
+    try:
+        health = await asyncio.wait_for(
+            client.chat.completions.with_raw_response.create(
+                model=model,
+                messages=[{"role": "user", "content": "Reply with OK."}],
+                max_tokens=16,
+            ),
+            timeout=180,
+        )
+        if health.status_code != 200:
+            raise RuntimeError(f"HTTP {health.status_code}")
+    except Exception as exc:
+        status = getattr(exc, "status_code", None)
+        cause = type(exc).__name__ + (
+            f" HTTP {status}" if isinstance(status, int) else ""
+        )
+        manifest["health_error"] = cause
+        persist()
+        raise RuntimeError(f"Neutral health call failed: {cause}") from exc
+    manifest["health_ok"] = True
+    persist()
     for seed in SEEDS:
         draw: dict[str, Any] = {"seed": seed, "full": None, "twin": None, "calls": {}}
         manifest["draws"].append(draw)
@@ -85,7 +106,7 @@ async def run(model: str, output: TextIO, client: Any) -> dict[str, Any]:
                     "utc": datetime.now(timezone.utc).isoformat(),
                 }
                 try:
-                    parsed = json.loads(content)
+                    parsed = parse_reply(content)
                     if not isinstance(parsed, dict):
                         raise ValueError("reply is not a JSON object")
                     draw[arm] = parsed
@@ -112,12 +133,17 @@ def main() -> int:
     if not target.is_relative_to((ROOT / ".tmp").resolve()) or target.exists():
         raise SystemExit("Output must be a new file under .tmp")
     import httpx2
+    from dotenv import dotenv_values
     from openai import AsyncOpenAI
+
+    api_key = dotenv_values(ROOT / ".env").get("OPENAI_API_KEY")
+    if not api_key or not api_key.strip():
+        raise SystemExit("The checkout .env must contain a local model API key")
 
     async def execute(output: TextIO) -> dict[str, Any]:
         async with httpx2.AsyncClient(trust_env=False) as transport:
             client = AsyncOpenAI(
-                api_key="local", base_url=ENDPOINT, http_client=transport, max_retries=0
+                api_key=api_key, base_url=ENDPOINT, http_client=transport, max_retries=0
             )
             try:
                 return await run(args.model, output, client)
