@@ -196,6 +196,8 @@ def test_the_carrying_sentence_of_an_arguing_movement_comes_before_our_objection
     assert order.index(("cite", 0, 0)) < order.index(("rev", 0, 0))
     assert order.index(("cite", 2, 0)) < order.index(("obj", 2, 0))
     assert order.index(("cite", 1, 0)) > order.index(("obj", 2, 0))
+    # a passage to read closely comes after what is said against the text
+    assert order.index(("rev", 0, 0)) > order.index(("obj", 2, 0))
 
 
 def test_a_run_of_narrative_movements_prints_its_heading_alone():

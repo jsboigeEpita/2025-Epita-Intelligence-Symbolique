@@ -441,7 +441,6 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
         if mv[i]["fallacies"] and posed(sorted(mv[i]["fallacies"], key=conf_key)[0])
     ]
     c += [("fal", i, 0) for _, i in sorted(tops)]
-    c += [("rev", i, j) for i in idx for j in range(len(mv[i]["review"]))]
     c += [("fait", i, 0) for i in nar if mv[i].get("fait")]
     c += [("types", i, 0) for i in idx if mv[i]["fallacies"]]
     c += [("these", i, 0) for i in idx if mv[i].get("these")]
@@ -455,6 +454,9 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
         if r >= 1 and posed(f)
     ]
     c += [("fal", i, r) for _, i, r in sorted(more)]
+    # #4320 — "read this closely" names a passage and no reason to doubt it: it
+    # comes after the objections and the fallacies, which say what is wrong.
+    c += [("rev", i, j) for i in idx for j in range(len(mv[i]["review"]))]
     c += [
         ("cite", i, 0)
         for i in idx
@@ -525,7 +527,7 @@ def _numbers(ranks: list[int]) -> str:
 def examined_note(mv: list[Record], chosen: set[Candidate]) -> list[str]:
     """What the map leaves out, said once, after the last movement.
 
-    #4320 — it used to be said under each movement: on the ten texts of c29b, 174 of
+    #4320 — it used to be said under each movement: on nine texts of c29b, 174 of
     the 353 lines of findings told the reader about our instruments (nothing
     examined, nothing found, no answer, not detailed) and not about the
     document.
