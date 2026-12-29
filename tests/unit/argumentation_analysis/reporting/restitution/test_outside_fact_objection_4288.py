@@ -347,7 +347,7 @@ def test_an_objection_that_rests_on_the_passage_is_printed_first():
     and nothing says that it rests on a fact the text does not state."""
     text = _map_text([_near(outside_fact=FACT), _far(outside_fact="")])
     assert _objection_lines(text) == ["- Objection de l'analyse : " + FAR]
-    assert "Non détaillés ici : 1 objection." in text
+    assert "Enregistrés et non repris ici : 1 objection." in text
     assert FACT not in text
     assert OUTSIDE_FACT_NOTE not in text
 
