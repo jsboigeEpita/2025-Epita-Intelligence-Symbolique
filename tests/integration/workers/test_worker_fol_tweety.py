@@ -889,7 +889,13 @@ class TestPipelineFolPhaseNames:
 
         assert result["consistent"] is verdict, result["message"]
         assert result["fol_status"] == "decided"
-        assert "isolation_rejected_count" not in result["fol_metrics"]
+        # #4290: the metrics name the rejected formulas on every path, so an
+        # absent key no longer says that the isolation net stayed out of it.
+        # Every formula was read, and the net neither kept nor dropped one.
+        metrics = result["fol_metrics"]
+        assert metrics["post_sanitize"] == len(context["formulas"])
+        assert metrics["isolation_survivors"] == 0
+        assert metrics["rejected_formulas"] == []
 
 
 # ==================== UTILITAIRES DE TEST ====================

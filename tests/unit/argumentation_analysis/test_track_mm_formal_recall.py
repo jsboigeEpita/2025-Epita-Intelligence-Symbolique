@@ -207,6 +207,9 @@ class TestFOLMetricsPresent:
             "pre_tweety",
             "post_tweety",
             "isolation_survivors",
+            # #4290 — the rejected formulas are counted and named on every path.
+            "isolation_rejected_count",
+            "rejected_formulas",
             # #2850 lot 5 — disclosure key: same as the PL arm, the stateless
             # FOL fallback names the population its reading drew from.
             "arguments_basis",
