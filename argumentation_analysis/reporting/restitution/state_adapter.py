@@ -200,10 +200,8 @@ _STATE_KEYS = (
     "source_metadata",
     # #1676 decision: NO annexe row of its own. Distinct case — a generic bag
     # of phase/workflow results (and value-gate ledgers) with no informative
-    # count. #1911 changed the reading side: ``global_projection.py`` (a prose
-    # module) now reads it to surface the deep-synthesis value gates in the
-    # acts, so the key sits on BOTH surfaces — the ``synthese_globale`` row
-    # attests that channel while this key itself stays un-counted.
+    # count. The ``synthese_globale`` row says whether the deep synthesis left
+    # its value gates; the acts do not read them (#4322).
     "workflow_results",
     # #2046 decision: NO annexe table row — carried so the appendix's
     # fabrication-notes section can archive the pipeline's self-diagnosis

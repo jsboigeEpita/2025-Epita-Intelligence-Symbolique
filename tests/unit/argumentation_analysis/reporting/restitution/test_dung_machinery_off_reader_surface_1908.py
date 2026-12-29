@@ -32,6 +32,7 @@ def _state(*, with_english_args: bool = True) -> SimpleNamespace:
             "Strictly speaking the deputy overstates the budget impact",
             "The witness is in another city and cannot have seen this",
             "The conclusion does not follow from the premises",
+            "arg_3",  # the one the recorded attack rejects
         ]
         if with_english_args
         else ["arg_1", "arg_2"]
@@ -150,10 +151,10 @@ class TestAct2DungDigest:
         findings = _dung_findings(_state())
         assert "Annexe Dung[preferred]" in findings[0].detail
 
-    def test_zero_rejection_still_says_survival(self):
-        findings = _dung_findings(_state(with_english_args=False))
-        assert findings, "a graph with zero rejections still deserves its finding"
-        assert "sans fragiliser aucun argument" in findings[0].verdict
+    def test_a_graph_that_settles_nothing_is_no_finding(self):
+        """#4322 — it said that every position withstood the attacks received,
+        of a graph whose arguments receive none."""
+        assert _dung_findings(_state(with_english_args=False)) == []
 
 
 class TestSharedHelperDivergence:

@@ -101,6 +101,14 @@ _CAUSE_RULE_4207 = (
 )
 
 REWORDED: List[Reworded] = [
+    # #4322: no check of our own page is handed to a writer any more, so the
+    # line that says there is no convergence stops naming one.
+    Reworded(
+        "#4322",
+        _BOTH,
+        "aucune convergence inter-axes ne se dégage",
+        "aucune convergence inter-axes ni gate de synthèse ne se dégage",
+    ),
     # #3556: the two shared records no longer name the stage that read them.
     Reworded(
         "#3556",

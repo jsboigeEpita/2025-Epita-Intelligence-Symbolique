@@ -194,7 +194,6 @@ from .fr_accord import accord
 from .global_projection import (
     GlobalFinding,
     _MAX_CONVERGENCE_FINDINGS,
-    _MAX_GATE_FINDINGS,
     project_global_findings,
 )
 from .llm_weaving import LlmCallable, WeaveOutcome, cut_code, weave
@@ -260,10 +259,10 @@ _META_CAP = 160
 # count of excerpts stays a local constant.
 _MAX_CLAIM_EXCERPTS = 5
 # #3193 (rework) — the anchor-excerpt count cap. It equals the projection's
-# own bound (``_MAX_CONVERGENCE_FINDINGS + _MAX_GATE_FINDINGS``, imported
-# above): in practice it never drops an anchor, but the renderer ENFORCES the
-# bound the #2908 census row states instead of trusting the projection's.
-_MAX_ANCHOR_EXCERPTS = _MAX_CONVERGENCE_FINDINGS + _MAX_GATE_FINDINGS
+# own bound (``_MAX_CONVERGENCE_FINDINGS``, imported above): in practice it
+# never drops an anchor, but the renderer ENFORCES the bound the #2908 census
+# row states instead of trusting the projection's.
+_MAX_ANCHOR_EXCERPTS = _MAX_CONVERGENCE_FINDINGS
 # #3214 — the joined-excerpt count cap (units Act II weighs that a map edge
 # joins to a citation). The anchor cap above it mirrors the projection's own
 # bound; this one has no upstream bound to mirror — the join's population is
@@ -915,8 +914,8 @@ class Act3Evidence:
     # axis established anything — never a status word, never a count.
     structured_findings: List[StructuredArgFinding] = field(default_factory=list)
     # #1911 — the GLOBAL synthesis channel. Bounded structured findings
-    # (cross-axis convergences + deep-synthesis value gates) derived from
-    # lower-level state, never the synthesis prose and never a boolean (the
+    # (cross-axis convergences) derived from lower-level state, never the
+    # synthesis prose and never a boolean (the
     # two dead ends #1620 documented). Every finding cites its anchors, so
     # the conclusion can weigh convergence as confidence, not as inventory.
     global_findings: List[GlobalFinding] = field(default_factory=list)
@@ -3716,7 +3715,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     #
     # #1911 is "its own issue" below — and it took the third branch neither
     # dead end anticipated: not the text, not a boolean, but the bounded
-    # STRUCTURED projection (convergences + value gates), derived from
+    # STRUCTURED projection (the convergences), derived from
     # lower-level state so every claim stays traceable.
     global_findings = project_global_findings(state)
 
@@ -3905,7 +3904,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
     # « Joinable » is not « joined »: the referent travels ON the line.
     # #3193 (rework) — the COUNT of anchors is bounded here too, not only the
     # per-text cap: ``global_findings`` is itself capped by the projection
-    # (``_MAX_CONVERGENCE_FINDINGS + _MAX_GATE_FINDINGS``), so this loop can
+    # (``_MAX_CONVERGENCE_FINDINGS``), so this loop can
     # never exceed that in practice — but the #2908 census row must state a
     # bound the CODE enforces, not one the projection happens to guarantee
     # today. The cap mirrors the claims block: a drop is counted and stated,
@@ -4645,8 +4644,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             )
     else:
         global_block = (
-            "  (aucune convergence inter-axes ni gate de synthèse ne se dégage "
-            "— n'en fabrique aucune)"
+            "  (aucune convergence inter-axes ne se dégage — n'en fabrique aucune)"
         )
 
     # #1914 (Acte I slice) — the question the framing closed on. Rendered in

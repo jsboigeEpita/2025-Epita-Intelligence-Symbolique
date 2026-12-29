@@ -242,11 +242,6 @@ PROSE_BASELINE = frozenset(
         # the record. Counts and statuses only — the ``response`` field
         # never reaches the prose.
         "local_llm_results",
-        # #1911 — ``global_projection.py`` reads the bag that carries the
-        # deep-synthesis value gates; the key left ANNEXE_ONLY for the
-        # intersection. The ``synthese_globale`` appendix row attests the
-        # channel, while the bag itself keeps no count row of its own.
-        "workflow_results",
         # #3377 — the two persona reads. Acte I consumes them instead of
         # producing its own strategic read: ``historical_context`` dates and
         # situates the document, ``strategic_read`` carries the configuration
@@ -300,9 +295,10 @@ ANNEXE_ONLY = frozenset(
         # motifs there; the prose modules never read the key (the reader-side
         # drop lives in pipeline_adapter, the wiring module).
         "restitution_acts_degraded",
-        # ``workflow_results`` left this set in #1911: the global projection
-        # (a prose module) reads the bag for the deep-synthesis value gates,
-        # moving the key to the intersection (PROSE_BASELINE ∩ _STATE_KEYS).
+        # ``workflow_results`` came back here in #4322. #1911 had the global
+        # projection read the deep synthesis's checks of its own page; they say
+        # nothing about the document, so no writer receives them any more.
+        "workflow_results",
     }
 )
 

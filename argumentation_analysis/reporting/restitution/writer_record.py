@@ -48,9 +48,6 @@ if TYPE_CHECKING:  # pragma: no cover — typing only, never a runtime cycle
 
 WRITERS_DOCUMENT_ONLY_ENV = "ARGUMENTATION_WRITERS_DOCUMENT_ONLY"
 
-#: The kind a deep-synthesis pass/fail check carries among the global findings.
-_KIND_GATE = "gate"
-
 #: The one place where the two acts say what the run did not do is written by
 #: the code, after the writer; this line tells the writer so.
 SCOPE_IS_SAID_ELSEWHERE = (
@@ -118,7 +115,6 @@ def act2_document_record(evidence: "Act2Evidence") -> "Act2Evidence":
         governance_verdict=None,
         governance_winner_text="",
         governance_divergent_texts=[],
-        global_findings=[f for f in evidence.global_findings if f.kind != _KIND_GATE],
         role_assignments=[
             a for a in evidence.role_assignments if a.role != ROLE_NON_DISCRIMINANT
         ],
@@ -177,7 +173,6 @@ def act3_document_record(evidence: "Act3Evidence") -> "Act3Evidence":
             for f in evidence.structured_findings
             if f.reader_statement != ""
         ],
-        global_findings=[f for f in evidence.global_findings if f.kind != _KIND_GATE],
         absent_dimensions=[],
         first_reading=first_reading_moves(evidence.first_reading),
         readings=ReadingRecord(),
