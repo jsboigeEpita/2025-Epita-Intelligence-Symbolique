@@ -1,8 +1,10 @@
-"""Serve the built React app with a doubled report route (#4265, item 360).
+"""Serve the built React app with a doubled report run (#4265, item 360 ; the
+two-step flow since #4319).
 
 Reproduces the screenshot `docs/media/screenshots/item360_report_web_page.png`
-without any paid call: POST /api/workflow/custom answers a canned
-WorkflowResult whose report is written on an invented text, GET /api/health
+without any paid call: POST /api/report/runs answers at once with the
+identifier of a run, GET /api/report/runs/{run_id} walks that run through its
+phases and then answers a report written on an invented text, GET /api/health
 says the API is up so the Analyzer tab is enabled, and everything else is
 served from the React build.
 
@@ -21,7 +23,8 @@ Invented text (names nothing):
     sont le seul lieu calme où les étudiants révisent. Pourtant, certaines
     personnes préfèrent travailler chez elles.
 
-The answer is labelled `stub` in `results`; no model is called.
+The stub counts the reads of the run: the first two answer a phase (the page
+shows its progress), the third answers the report. No model is called.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ import json
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import Any
 
 BUILD = Path(sys.argv[1]).resolve()
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18360
@@ -65,8 +69,13 @@ La thèse tient sur une prémisse non établie : rien dans le document n'établi
 """
 
 
+# How many times each stubbed run has been read — the run walks through its
+# phases before it answers its report.
+_READS: dict[str, int] = {}
+
+
 class Handler(SimpleHTTPRequestHandler):
-    """Static files from the build, plus the three routes the page calls."""
+    """Static files from the build, plus the routes the page calls."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(BUILD), **kwargs)
@@ -80,8 +89,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self) -> None:  # noqa: N802 — http.server's name
-        if self.path.split("?")[0] == "/api/health":
+        path = self.path.split("?")[0]
+        if path == "/api/health":
             self._json({"status": "ok"})
+            return
+        if path.startswith("/api/report/runs/"):
+            self._json(self._state(path.rsplit("/", 1)[-1]))
             return
         super().do_GET()
 
@@ -93,30 +106,17 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             request = {}
         path = self.path.split("?")[0]
-        if path == "/api/workflow/custom":
-            if not request.get("render_report"):
-                self._json(
-                    {
-                        "workflow": request.get("workflow", ""),
-                        "status": "completed",
-                        "results": {},
-                        "report": None,
-                    }
-                )
-                return
+        if path == "/api/report/runs":
+            # The run answers at once with its identifier (#4319).
+            run_id = f"stub-run-{len(_READS) + 1}"
             self._json(
                 {
-                    "workflow": request.get("workflow", "spectacular"),
-                    "status": "completed",
-                    "results": {"stub": "doubled answer — no model was called"},
-                    "report": {
-                        "status": "written",
-                        "text": REPORT_TEXT,
-                        "cause": None,
-                        "argument_map_status": "completed",
-                        "argument_map_cause": None,
-                    },
-                }
+                    "run_id": run_id,
+                    "status": "queued",
+                    "websocket": f"/ws/analysis/{run_id}",
+                    "retention_seconds": 3600,
+                },
+                status=202,
             )
             return
         if path == "/api/analyze":
@@ -132,6 +132,45 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         self._json({"detail": "not found"}, status=404)
+
+    def _state(self, run_id: str) -> dict[str, Any]:
+        """The run walks through its phases, then answers its report.
+
+        The first two reads answer a phase — the page shows its progress — and
+        the third answers the report, written on the invented text.
+        """
+        reads = _READS[run_id] = _READS.get(run_id, 0) + 1
+        if reads < 3:
+            return {
+                "run_id": run_id,
+                "status": "running",
+                "phases_done": reads,
+                "phases_total": 3,
+                "report": None,
+                "error": None,
+                "started_at": "2026-12-29T18:00:00",
+                "completed_at": None,
+                "expires_at": None,
+                "retention_seconds": 3600,
+            }
+        return {
+            "run_id": run_id,
+            "status": "completed",
+            "phases_done": 3,
+            "phases_total": 3,
+            "report": {
+                "status": "written",
+                "text": REPORT_TEXT,
+                "cause": None,
+                "argument_map_status": "completed",
+                "argument_map_cause": None,
+            },
+            "error": None,
+            "started_at": "2026-12-29T18:00:00",
+            "completed_at": "2026-12-29T18:01:00",
+            "expires_at": "2026-12-29T19:01:00",
+            "retention_seconds": 3600,
+        }
 
 
 if __name__ == "__main__":

@@ -65,22 +65,26 @@ export const analyzeText = async (text, options = {}) => {
   };
 };
 
-// Rapport lisible (#4265, item 360) : les trois actes et la carte des arguments,
-// écrits par la route des workflows sur le workflow `spectacular` (le seul qui
-// porte les phases des trois actes). L'option `render_report` de l'API est
-// demandée explicitement — les actes et la carte coûtent des appels modèle, donc
-// elle reste le choix de l'appelant, jamais le défaut. La route répond
-// `{ workflow, status, error, report }` : `report.status` vaut `written` (avec
-// `text`) ou `not_written` (avec la `cause`), et dit aussi où en est la carte.
-// La borne se lit sur une course enregistrée (29/12, modèle local, document
-// le plus court du panel) : 2 985 s pour le workflow `spectacular`, 3 188 s
-// avec la lecture de la carte. La page attend donc ce que le panel accorde à
-// un document (3 600 s) ; le relais web attend plus longtemps qu'elle
-// (`PROXY_READ_TIMEOUT_SECONDS`, interface_web/app.py).
-const REPORT_TIMEOUT_MS = 3600000;
+// Rapport lisible (#4265, item 360 ; en deux temps depuis #4319) : les trois
+// actes et la carte des arguments, écrits par le workflow `spectacular` (le
+// seul qui porte les phases des trois actes). La page ne tient plus une
+// requête ouverte pendant la course (2 985 s sur une course enregistrée) :
+// elle demande le rapport, reçoit l'identifiant de la course, puis interroge
+// l'état. Chaque requête est donc une requête ordinaire — 30 s — et le relais
+// web n'attend plus qu'elle (`PROXY_READ_TIMEOUT_SECONDS`, interface_web/app.py).
+const REPORT_TIMEOUT_MS = 30000;
 
-export const renderReport = async (text) => {
-  const response = await fetchWithTimeout(`${API_BASE_URL}/api/workflow/custom`, {
+// Le rythme auquel la page relit l'état tant que la course va. C'est le plancher
+// : le relais web ne relaie pas les WebSockets (#858), donc la page ne compte
+// pas sur le canal pour apprendre la fin — il ne fait que la réveiller.
+export const REPORT_POLL_INTERVAL_MS = 3000;
+
+// Premier temps : la course est demandée, la réponse est son identifiant
+// (`{ run_id, status, websocket, retention_seconds }`). L'option `render_report`
+// de l'API est demandée explicitement — les actes et la carte coûtent des appels
+// modèle, donc elle reste le choix de l'appelant, jamais le défaut.
+export const startReportRun = async (text) => {
+  const response = await fetchWithTimeout(`${API_BASE_URL}/api/report/runs`, {
     method: 'POST',
     headers: defaultHeaders,
     body: JSON.stringify({
@@ -89,6 +93,35 @@ export const renderReport = async (text) => {
       render_report: true
     })
   }, REPORT_TIMEOUT_MS);
+
+  return handleResponse(response);
+};
+
+// Second temps : l'état de la course, à l'adresse de son identifiant. La route
+// répond `{ run_id, status, phases_done, phases_total, report, error, … }` :
+// `report.status` vaut `written` (avec `text`) ou `not_written` (avec la
+// `cause`), et dit aussi où en est la carte. Une course que le service ne
+// connaît plus répond 404 — son temps de lecture est passé après sa fin, ou le
+// service a été relancé : la page ne peut pas départager les deux, donc elle
+// ne dit que ce qu'elle sait. L'erreur porte alors `status`, pour que la page
+// cesse de la relire au lieu de réessayer.
+export const getReportRun = async (runId) => {
+  const response = await fetchWithTimeout(
+    `${API_BASE_URL}/api/report/runs/${encodeURIComponent(runId)}`,
+    {
+      method: 'GET',
+      headers: defaultHeaders
+    },
+    REPORT_TIMEOUT_MS
+  );
+
+  if (response.status === 404) {
+    const gone = new Error(
+      "Ce rapport n'est plus lisible : le temps de lecture qui suivait sa fin est passé, ou le service a été relancé."
+    );
+    gone.status = 404;
+    throw gone;
+  }
 
   return handleResponse(response);
 };

@@ -9,6 +9,8 @@ Routes:
     GET  /api/deliberate/{id}/status — Check deliberation status
     GET  /api/capabilities      — List available registry capabilities
     POST /api/workflow/custom   — Run a custom workflow on text
+    POST /api/report/runs      — Start a report run; answers at once with its identifier
+    GET  /api/report/runs/{id} — Read the state of a report run (phases, report, or the reason)
 """
 
 import asyncio
@@ -29,15 +31,21 @@ from .proposal_models import (
     ProposalCreate,
     ProposalStatus,
     ReportPayload,
+    ReportRunAccepted,
+    ReportRunRequest,
+    ReportRunState,
     VoteCreate,
     VoteResponse,
     WorkflowResult,
 )
 from .proposal_service import (
     ProposalStore,
+    dispatch_workflow,
     get_proposal_store,
+    get_report_run_store,
     report_payload,
     run_deliberation_workflow,
+    run_report_run,
     sanitize_workflow_result,
 )
 
@@ -227,72 +235,7 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
     honoured.
     """
     try:
-        # Build context from parametric selectors (#903, #910)
-        context: Dict[str, Any] = {}
-        context["fallacy_tier"] = request.fallacy_tier
-        if request.shield_preset != "off":
-            context["shield_config"] = {"preset": request.shield_preset}
-        if request.vote_method != "copeland":
-            context["vote_method"] = request.vote_method
-        if request.consensus_threshold != 0.7:
-            context["consensus_threshold"] = request.consensus_threshold
-
-        # Dispatch by orchestration mode (#917), forward context to all (#920)
-        if request.orchestration_mode == "conversational":
-            from argumentation_analysis.orchestration.conversational_orchestrator import (
-                run_conversational_analysis,
-            )
-
-            result = await run_conversational_analysis(
-                text=request.text,
-                selector_context=context or None,
-                # #4265 — the report is asked for; the engine renders it.
-                render_restitution=request.render_report,
-            )
-        elif request.orchestration_mode == "hierarchical":
-            from argumentation_analysis.orchestration.hierarchical.orchestrator import (
-                run_hierarchical_analysis,
-            )
-
-            # hierarchical accepts **kwargs → merged into context at orchestrator.py:144
-            result = await run_hierarchical_analysis(
-                text=request.text,
-                **(context or {}),
-            )
-        elif request.orchestration_mode == "sherlock_modern":
-            from argumentation_analysis.orchestration.sherlock_modern_orchestrator import (
-                SherlockModernOrchestrator,
-            )
-
-            orchestrator = SherlockModernOrchestrator()
-            # sherlock accepts context= for completeness, but selector keys
-            # (fallacy_tier, shield_preset, vote_method, consensus_threshold)
-            # are N/A in investigation mode — they control rhetorical analysis,
-            # not criminal investigation.
-            inv_result = await orchestrator.investigate(
-                request.text,
-                context=context or None,
-            )
-            result = {
-                "trace": inv_result.trace,
-                "solution": inv_result.solution,
-                "agents_used": inv_result.agents_used,
-                "hypotheses": inv_result.hypotheses,
-            }
-        else:
-            # Default: pipeline (sequential DAG)
-            from argumentation_analysis.orchestration.unified_pipeline import (
-                run_unified_analysis,
-            )
-
-            result = await run_unified_analysis(
-                request.text,
-                workflow_name=request.workflow,
-                context=context or None,
-                # #4265 — the report is asked for; the pipeline renders it and
-                # reads the argument map it carries.
-                render_restitution=request.render_report,
-            )
+        result = await dispatch_workflow(request)
 
         # Coerce to a JSON-safe dict: pipeline/orchestrator results carry the
         # live unified_state object + PhaseResult dataclasses, which break
@@ -327,3 +270,52 @@ async def run_custom_workflow(request: CustomWorkflowRequest):
             error=str(e),
             report=failed_report,
         )
+
+
+# ──── Report runs (#4319) ────
+
+
+@proposal_router.post(
+    "/report/runs",
+    response_model=ReportRunAccepted,
+    status_code=202,
+    dependencies=[Depends(require_billed_request)],
+)
+async def start_report_run(
+    request: ReportRunRequest, background_tasks: BackgroundTasks
+) -> ReportRunAccepted:
+    """#4319 — ask for the readable report; the answer is the run's identifier.
+
+    The run goes on in the background, and the request does not wait for it:
+    the page holds no connection open for an hour. What the run does is read at
+    ``GET /report/runs/{run_id}`` — the phases done out of the total, then the
+    report or the named reason there is none — and its progress is emitted on
+    the channel named in the answer (``/ws/analysis/{run_id}``).
+
+    The result stays readable for ``retention_seconds`` after the run ends. A
+    reload or a dropped connection costs the reader nothing: the identifier is
+    all that is needed to find the report again.
+    """
+    store = get_report_run_store()
+    run = store.create(request)
+    background_tasks.add_task(run_report_run, store, run.run_id, request)
+    return run
+
+
+@proposal_router.get("/report/runs/{run_id}", response_model=ReportRunState)
+async def get_report_run_state(run_id: str) -> ReportRunState:
+    """#4319 — the state of a report run: its progress, then its report.
+
+    ``404`` for a run this process never opened, and for one whose stated time
+    has passed: the two are the same to the reader, and the second is said.
+    """
+    state = get_report_run_store().state(run_id)
+    if state is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "Report run not found, or no longer readable: its stated time "
+                "after the end has passed"
+            ),
+        )
+    return state
