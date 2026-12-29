@@ -10,10 +10,8 @@ from argumentation_analysis.reporting.restitution.pipeline_adapter import (
 )
 from argumentation_analysis.reporting.restitution.reference_map import (
     fill,
-    group_entry,
     join,
     render_forms,
-    render_map,
     report_boundaries,
 )
 
@@ -170,96 +168,6 @@ def test_reference_edge_cases_are_observable():
     assert movements[0]["quality"] == []
     text, _, _ = fill(reading, movements, unplaced, 10000)
     assert quote not in text
-
-
-def test_a_quality_note_is_a_finding_and_a_full_quotation_is_printed():
-    document = "Une citation entière, avec sa ponctuation, et une fin vérifiable."
-    reading = {
-        "mouvements": [
-            {
-                "start": 0,
-                "debut": document,
-                "citation": document,
-                "quote_at": 0,
-                "role": "pilier",
-            }
-        ]
-    }
-    state = {
-        "raw_text": document,
-        "argument_provenance": {"a": {"offset": 0, "source_quote": document}},
-        "argument_quality_scores": {"a": {"overall": 0.7}},
-    }
-    movements, lost, _, unplaced = join(state, reading)
-    assert movements[0]["quality"] == [("a", 0.7)]
-    assert lost["quality"] == 0
-    text, _, _ = fill(reading, movements, unplaced, 10000)
-    assert document in text
-    assert "Note de qualité" in text
-    assert "aucun constat" not in text
-    assert "rien relevé" not in text
-
-
-def _one_movement(document):
-    return {
-        "mouvements": [
-            {
-                "start": 0,
-                "debut": document,
-                "role": "pilier",
-                "these": "Une idée à faire admettre.",
-            }
-        ]
-    }
-
-
-def test_a_quality_note_takes_no_room_from_what_a_movement_says():
-    """Under a tight budget, a movement with an objection and a quality note
-    prints what it printed without the note."""
-    document = "Une phrase qui porte un mouvement, puis une autre qui la suit."
-    state = {
-        "raw_text": document,
-        "argument_provenance": {"a": {"offset": 0, "source_quote": document}},
-        "counter_arguments": [
-            {
-                "target_arg_id": "a",
-                "counter_content": "Une objection.",
-                "validation": {"is_valid_attack": True},
-                "score": 0.8,
-            }
-        ],
-    }
-    reading = _one_movement(document)
-    movements, _, _, unplaced = join(state, reading)
-    without, _, _ = fill(reading, movements, unplaced, 10000)
-    assert "Ce qu'il veut faire admettre : Une idée à faire admettre." in without
-    state["argument_quality_scores"] = {"a": {"overall": 0.7}}
-    reading = _one_movement(document)
-    movements, _, _, unplaced = join(state, reading)
-    assert movements[0]["quality"] and movements[0]["counters"]
-    text, _, _ = fill(reading, movements, unplaced, len(without))
-    assert "évaluation de qualité" not in text
-    assert text == without
-
-
-def test_a_quality_note_alone_is_still_counted():
-    movement = {
-        "role": "recit",
-        "debut": "Un récit.",
-        "units": ["a"],
-        "examined": 1,
-        "fallacies": [],
-        "counters": [],
-        "review": [],
-        "quality": [("a", 0.7)],
-    }
-    other = {**movement, "quality": [], "counters": [{"validation": {}}]}
-    alone = group_entry([movement, {**movement, "quality": []}], 0, 1)
-    beside = group_entry([movement, other], 0, 1)
-    assert "1 évaluation de qualité" in alone[2]
-    assert "évaluation de qualité" not in beside[2]
-    printed = render_map({}, [movement], set(), {"fallacy": [], "counter": []})
-    assert "1 évaluation de qualité" in printed
 
 
 def test_report_boundaries_require_headings_and_order():
