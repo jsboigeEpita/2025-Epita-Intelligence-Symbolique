@@ -766,7 +766,9 @@ def test_the_coverage_of_a_discriminating_nothing_lens_is_not_a_finding(
     synthetic_ledger: Dict[str, Any],
 ) -> None:
     state = _state(
-        modal_analysis_results=[{"valid": True, "message": "ok"}],
+        # #4301 — a modal base holds a modal operator: without one the
+        # entry was never a modal question, and no axis speaks of it.
+        modal_analysis_results=[{"valid": True, "message": "ok", "formulas": ["<>p"]}],
     )
     evidence = build_act2_evidence(state)
     kinds = [finding.kind for finding in evidence.formal_findings]
@@ -782,7 +784,9 @@ def test_the_coverage_line_says_what_the_axis_examined(
     """A coverage is not a bare verdict: it carries the derivation, or its
     honest absence — the reader must know WHAT was examined."""
     state = _state(
-        modal_analysis_results=[{"valid": True, "message": "ok"}],
+        # #4301 — a modal base holds a modal operator: without one the
+        # entry was never a modal question, and no axis speaks of it.
+        modal_analysis_results=[{"valid": True, "message": "ok", "formulas": ["<>p"]}],
     )
     evidence = build_act2_evidence(state)
     prompt = build_act2_prompt(evidence)
@@ -827,7 +831,11 @@ def test_a_credited_consistent_finding_stays_a_finding(
     monkeypatch.setattr(
         act2, "load_credit_ledger", lambda *args, **kwargs: ledger, raising=False
     )
-    state = _state(modal_analysis_results=[{"valid": True, "message": "ok"}])
+    # #4301 — a modal base holds a modal operator: without one the entry
+    # was never a modal question, and no axis speaks of it.
+    state = _state(
+        modal_analysis_results=[{"valid": True, "message": "ok", "formulas": ["<>p"]}]
+    )
     evidence = build_act2_evidence(state)
     assert "modal" in [finding.kind for finding in evidence.formal_findings]
     assert evidence.lens_coverage == []

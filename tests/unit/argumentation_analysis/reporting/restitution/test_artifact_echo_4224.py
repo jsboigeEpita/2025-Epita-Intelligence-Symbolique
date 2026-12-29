@@ -45,8 +45,17 @@ def test_translated_contradictions_absent_neighbours_keep_indices():
         propositional_analysis_results=[{"satisfiable": False}, {"satisfiable": True}],
         fol_analysis_results=[{"consistent": False}, {"consistent": True}],
         modal_analysis_results=[
-            {"valid": False, "decided_property": "kb_consistency"},
-            {"valid": True, "decided_property": "kb_consistency"},
+            # #4301 — a modal base holds a modal operator.
+            {
+                "valid": False,
+                "decided_property": "kb_consistency",
+                "formulas": ["<>p"],
+            },
+            {
+                "valid": True,
+                "decided_property": "kb_consistency",
+                "formulas": ["<>q"],
+            },
         ],
     )
     brief = DeepSynthesisAgent.build_artifact_briefing(s)
@@ -63,8 +72,12 @@ def test_translated_contradictions_absent_neighbours_keep_indices():
 def test_a_rejected_modal_query_is_not_a_contradictory_translation():
     s = state(
         modal_analysis_results=[
-            {"valid": False, "decided_property": "modal_query_acceptance"},
-            {"valid": False},
+            {
+                "valid": False,
+                "decided_property": "modal_query_acceptance",
+                "formulas": ["<>p"],
+            },
+            {"valid": False, "formulas": ["<>q"]},
         ]
     )
     brief = DeepSynthesisAgent.build_artifact_briefing(s)

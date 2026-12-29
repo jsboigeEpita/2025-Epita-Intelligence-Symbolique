@@ -135,6 +135,7 @@ from argumentation_analysis.services.argument_ids import (
     read_fallacy_target as _read_fallacy_target,
     resolve_target_argument_index as _resolve_target_argument_index,
 )
+from argumentation_analysis.core.modal_axis import has_modal_operator  # #4301
 from argumentation_analysis.core.prover9_runner import SolverInputDefect
 
 logger = logging.getLogger("UnifiedPipeline")
@@ -15344,27 +15345,14 @@ async def _invoke_modal_logic(
 
     if nl_formulas:
         # Real-pipeline path (#1224): the modal KB comes from nl_to_logic.
-        # Sanitize to clean propositional atoms, then declare type(prop) per
-        # atom so MlParser accepts the KB. Fail-loud: if the sanitized KB still
-        # does not parse, ``is_modal_kb_consistent`` honestly returns
-        # ``(None, "parse error")`` → degraded, never a fabricated verdict
-        # (#1019). nl_to_logic formulas never carry ``type(...)`` so there is
-        # no duplicate-declaration risk here.
+        # The propositional sanitiser does not run here: it turned the modal
+        # operator into a piece of an atom (``[]heavy_rain`` became
+        # ``__heavy_rain``, #4307), and a base without an operator is recorded
+        # "not asked" below (#4301). Fail-loud: if the KB does not parse,
+        # ``is_modal_kb_consistent`` returns ``(None, "parse error")``, never a
+        # fabricated verdict (#1019). nl_to_logic formulas never carry
+        # ``type(...)`` so there is no duplicate-declaration risk here.
         formulas = nl_formulas
-        kb_formulas: List[str] = list(nl_formulas)
-        try:
-            from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
-                PLFormulaSanitizer,
-            )
-
-            sanitizer = PLFormulaSanitizer()
-            san_result = sanitizer.sanitize_batch(nl_formulas)
-            if san_result.sanitized_formulas:
-                kb_formulas = san_result.sanitized_formulas
-        except Exception as san_err:
-            logger.debug(
-                f"Modal sanitizer unavailable ({san_err}), using raw nl formulas"
-            )
         # FP-11 #1214: declare type(prop) for each atom the modal parser will
         # reference. #1227: MlParser identifiers must match ``[a-zA-Z][a-zA-Z0-9]*``
         # (no underscores, stricter than Tweety PL), and ``nl_to_logic`` emits
@@ -15377,7 +15365,7 @@ async def _invoke_modal_logic(
             build_modal_kb,
         )
 
-        _declarations, kb_formulas = build_modal_kb(kb_formulas)
+        _declarations, kb_formulas = build_modal_kb(nl_formulas)
         belief_set_str = "\n".join(_declarations + kb_formulas)
     else:
         # Direct-formulas / hand-written-KB path (tests, pre-typed KBs like
@@ -15423,6 +15411,35 @@ async def _invoke_modal_logic(
         if "<>" in f_str or "possibly" in f_str.lower():
             modalities.append("possibility")
     modalities = list(set(modalities)) or ["none_detected"]
+
+    # #4301: a lens that is given a base with no modal operator has not been
+    # asked a modal question. ``nl_to_logic`` translates propositionally in the
+    # main workflow (nothing sets its ``logic_type``), so this phase re-checked
+    # up to six propositional sentences a second time: on the recorded panel
+    # states the lens answered 297 times and never once about a modal base,
+    # and the report told the reader that the document carries no modal
+    # operator. The question is recorded as NOT ASKED, with the reason — never
+    # as a verdict, a consistency or an absence. The predicate is the one
+    # every reader uses (``core.modal_axis``).
+    if not has_modal_operator(formulas):
+        logger.warning(
+            "Modal reasoning: the base holds no modal operator ([] / <>) — no "
+            "modal question was asked; recorded as not asked, never as a "
+            "modal verdict (#4301)."
+        )
+        return {
+            "formulas": formulas,
+            "valid": None,
+            "modalities": ["none_detected"],
+            "logic_type": "modal",
+            "solver": "not-asked",
+            "message": (
+                "not-asked:no-modal-operator — the base holds no modal "
+                "operator ([] / <>), so no modal question was asked and no "
+                "verdict was decided (#4301)."
+            ),
+            "modal_status": "not-asked:no-modal-operator",
+        }
 
     # Track C #1279: prefer the vendored SPASS binary when detected — the solver
     # that DÉCIDE without OOM. SimpleMlReasoner (TWEETY default) OOMs on real

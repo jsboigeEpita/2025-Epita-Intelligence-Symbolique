@@ -173,8 +173,10 @@ class TestModalAxisStatus:
     """
 
     def test_list_decided_surfaces_verdict(self):
-        # capstone shape: a decided modal theory (valid=True via SPASS)
-        modal = [{"valid": True, "message": None}]
+        # capstone shape: a decided modal theory (valid=True via SPASS).
+        # #4301 — a modal result is only a modal result when its base holds a
+        # modal operator.
+        modal = [{"valid": True, "message": None, "formulas": ["<>p"]}]
         status = _modal_axis_status(modal)
         assert status["verdict"] == "décidé"
         assert status["consistantes"] == 1
@@ -184,7 +186,7 @@ class TestModalAxisStatus:
 
     def test_list_mixed_decided_and_degraded_surfaces_degradees(self):
         modal = [
-            {"valid": True, "message": None},
+            {"valid": True, "message": None, "formulas": ["<>p"]},
             {"valid": None, "message": "unavailable:no-translation"},
         ]
         status = _modal_axis_status(modal)

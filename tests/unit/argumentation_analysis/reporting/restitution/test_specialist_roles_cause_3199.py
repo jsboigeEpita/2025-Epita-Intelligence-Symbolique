@@ -67,7 +67,9 @@ def test_contradictory_translation_has_no_role_or_cause(axis, cause):
     ],
 )
 def test_modal_contradiction_has_no_role_but_is_counted(formulas):
-    state = _state(modal=[{"valid": False, "formulas": formulas}])
+    # #4301 — a modal result is only a modal result when its base holds a
+    # modal operator; the contradiction is then read in the modal register.
+    state = _state(modal=[{"valid": False, "formulas": ["<>(p)", *formulas]}])
     assert not [r for r in classify_specialist_roles(state) if r.role == ROLE_DECISIF]
     bounds = format_reader_bounds_passage(build_reading_record(state))
     assert bounds.count("Nos traductions en logique contiennent") == 1

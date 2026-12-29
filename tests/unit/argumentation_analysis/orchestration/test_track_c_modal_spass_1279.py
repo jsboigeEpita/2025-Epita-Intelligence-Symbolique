@@ -143,7 +143,10 @@ class TestModalSpassRouting:
                 patch(TWEETY_INIT_PATH, return_value=mock_initializer),
             ):
                 result = _run(
-                    _invoke_modal_logic("ignored", {"formulas": ["type(p)", "p"]})
+                    _invoke_modal_logic(
+                        "ignored",
+                        {"formulas": ["type(p)", "[](p => q)", "p"]},
+                    )
                 )
             # Opted out → stayed on TWEETY (SimpleMlReasoner), not SPASS.
             assert captured["solver_at_call"] == ModalSolverChoice.TWEETY
@@ -239,7 +242,9 @@ class TestAct2ModalIndisponibleSurfacing:
             _collect_formal_findings,
         )
 
-        state = _findings_state([{"valid": True}])
+        # #4301 — a modal base holds a modal operator: without one the entry
+        # was never a modal question.
+        state = _findings_state([{"valid": True, "formulas": ["<>p"]}])
         findings = _collect_formal_findings(state)
         modal = [f for f in findings if f.kind == "modal"]
         assert len(modal) == 1
