@@ -47,13 +47,23 @@ the nl path, which builds its KB with ``build_modal_kb``, is unaffected by the
 second pass in ``ModalHandler``. ``build_modal_kb`` is the one legaliser of the
 modal paths: the inline #1260 closure of ``invoke_callables`` and the copy in
 ``scripts/run_fp16_modal_enum.py`` call it now (#2471).
+
+#4307 — the KB of the solver is built by ``build_modal_kb_for_solver``. The PL
+leg's sanitiser used to run over that base and it **ate the modal operator**
+(``[]heavy_rain`` → ``__heavy_rain``, measured): the solver was then asked a
+propositional question under a modal record. The sanitiser now runs only on a
+base that holds no modal operator — the shared predicate of ``core.modal_axis``
+decides — and the legaliser keeps the operators as they are.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 import unicodedata
 from typing import Dict, Iterable, List, Tuple
+
+logger = logging.getLogger(__name__)
 
 # Reserved words of the modal grammar — must never be treated as atoms.
 _KEYWORDS = frozenset(
@@ -218,3 +228,37 @@ def build_modal_kb(formulas: Iterable[str]) -> Tuple[List[str], List[str]]:
             if tok not in _KEYWORDS:
                 seen.setdefault(tok, None)
     return [f"type({atom})" for atom in seen], renamed
+
+
+def build_modal_kb_for_solver(formulas: Iterable[str]) -> Tuple[List[str], List[str]]:
+    """The KB the modal solver is given, from the ``nl_to_logic`` translations.
+
+    The PL leg's sanitiser is the PL leg's tool: on a modal base it rewrites the
+    operator into part of an atom's name (``[]heavy_rain`` → ``__heavy_rain``,
+    measured), so the solver would be handed a **propositional** question under a
+    modal record — the very shape #4301 removes. It therefore runs only on a
+    base that holds no modal operator; the shared predicate decides
+    (``core.modal_axis`` — one predicate, not a second test), and the modal
+    legaliser keeps the operators as they are (``build_modal_kb`` is idempotent
+    on legal atoms).
+
+    Returns ``(declarations, formulas)`` — what the solver is handed.
+    """
+    from argumentation_analysis.core.modal_axis import has_modal_operator
+
+    texts = [str(f) for f in formulas if f]
+    if texts and not has_modal_operator(texts):
+        try:
+            from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
+                PLFormulaSanitizer,
+            )
+
+            sanitized = PLFormulaSanitizer().sanitize_batch(texts).sanitized_formulas
+        except Exception as san_err:  # fail-soft: the legaliser still builds a KB
+            logger.debug(
+                "Modal sanitizer unavailable (%s), using raw nl formulas", san_err
+            )
+            sanitized = []
+        if sanitized:
+            texts = list(sanitized)
+    return build_modal_kb(texts)

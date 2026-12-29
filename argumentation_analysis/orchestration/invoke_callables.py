@@ -15277,27 +15277,6 @@ async def _invoke_modal_logic(
 
     if nl_formulas:
         # Real-pipeline path (#1224): the modal KB comes from nl_to_logic.
-        # Sanitize to clean propositional atoms, then declare type(prop) per
-        # atom so MlParser accepts the KB. Fail-loud: if the sanitized KB still
-        # does not parse, ``is_modal_kb_consistent`` honestly returns
-        # ``(None, "parse error")`` → degraded, never a fabricated verdict
-        # (#1019). nl_to_logic formulas never carry ``type(...)`` so there is
-        # no duplicate-declaration risk here.
-        formulas = nl_formulas
-        kb_formulas: List[str] = list(nl_formulas)
-        try:
-            from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
-                PLFormulaSanitizer,
-            )
-
-            sanitizer = PLFormulaSanitizer()
-            san_result = sanitizer.sanitize_batch(nl_formulas)
-            if san_result.sanitized_formulas:
-                kb_formulas = san_result.sanitized_formulas
-        except Exception as san_err:
-            logger.debug(
-                f"Modal sanitizer unavailable ({san_err}), using raw nl formulas"
-            )
         # FP-11 #1214: declare type(prop) for each atom the modal parser will
         # reference. #1227: MlParser identifiers must match ``[a-zA-Z][a-zA-Z0-9]*``
         # (no underscores, stricter than Tweety PL), and ``nl_to_logic`` emits
@@ -15306,11 +15285,23 @@ async def _invoke_modal_logic(
         # it here merged two illegal atoms with the same stem (``heavy_rain``,
         # ``heavy__rain``: a consistent KB decided inconsistent, measured). The
         # one legaliser of the modal paths builds the KB now.
+        #
+        # #4307: the builder of the solver's KB is the one that keeps the modal
+        # operators. The PL leg's sanitiser used to run over this base and it
+        # ATE them (``[]heavy_rain`` → ``__heavy_rain``, measured), so a modal
+        # base reached the solver as a propositional question under a modal
+        # record. The sanitiser now runs only on a base that holds no modal
+        # operator (the shared predicate of ``core.modal_axis`` decides).
+        # Fail-loud: if the KB still does not parse, ``is_modal_kb_consistent``
+        # honestly returns ``(None, "parse error")`` → degraded, never a
+        # fabricated verdict (#1019). nl_to_logic formulas never carry
+        # ``type(...)`` so there is no duplicate-declaration risk here.
+        formulas = nl_formulas
         from argumentation_analysis.agents.core.logic.modal_kb_identifier_normalizer import (
-            build_modal_kb,
+            build_modal_kb_for_solver,
         )
 
-        _declarations, kb_formulas = build_modal_kb(kb_formulas)
+        _declarations, kb_formulas = build_modal_kb_for_solver(nl_formulas)
         belief_set_str = "\n".join(_declarations + kb_formulas)
     else:
         # Direct-formulas / hand-written-KB path (tests, pre-typed KBs like
