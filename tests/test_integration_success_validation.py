@@ -302,7 +302,10 @@ class TestIntegrationScenarios:
 
         if hasattr(response, "status"):
             assert response.status == "completed"
-            assert response.processing_time > 0.0
+            # The processing time comes from the mock's own constant, not from a
+            # clock (#4316, class F3): the floor it replaced was a promise
+            # about the machine.
+            assert response.processing_time == 0.5
             comprehensive_result = response.comprehensive_result
         else:
             assert response["status"] == "completed"
