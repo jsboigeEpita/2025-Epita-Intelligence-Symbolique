@@ -179,6 +179,9 @@ def _canaried_state() -> UnifiedAnalysisState:
         # #1649 — the producer's reason embeds up to 60 chars of the
         # model's echoed target (invoke_callables.py, the #2968 stamp).
         target_unresolved_reason=NL,
+        # #4288 — ``outside_fact`` is the model's sentence naming a fact the
+        # text does not state; a free sentence, dropped by pass 5.
+        outside_fact=NL,
     )
     s.add_ranking_result(  # pass 5b (.arguments) + 5g (.argument_labels)
         "burden",

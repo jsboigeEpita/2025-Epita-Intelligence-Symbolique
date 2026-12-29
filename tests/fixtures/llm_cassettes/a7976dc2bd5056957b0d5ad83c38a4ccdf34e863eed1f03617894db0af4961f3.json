@@ -1,0 +1,30 @@
+{
+  "key": "a7976dc2bd5056957b0d5ad83c38a4ccdf34e863eed1f03617894db0af4961f3",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "",
+      "finish_reason": "tool_calls",
+      "served_model": "claude-haiku-5-5",
+      "function_calls": [
+        {
+          "id": "toolu_01C1ccSAkvtqyegvLTK7RtoE",
+          "name": "Exploration-confirm_fallacy",
+          "arguments": "{\"node_pk\": \"750\", \"matches\": true, \"justification\": \"Le texte passe de ce que tout le hameau \\u00ab veut \\u00bb \\u00e0 ce qui \\u00ab doit \\u00bb \\u00eatre, confondant un d\\u00e9sir collectif avec une n\\u00e9cessit\\u00e9 ou une obligation, sans aucune raison qui relie les deux. La modalit\\u00e9 est cat\\u00e9gorique (\\u00ab doit l'\\u00eatre \\u00bb), et le cadre ne l'att\\u00e9nue pas : le gardien r\\u00e9pond justement par un autre principe (le repos de chacun).\", \"move_author\": \"speaker\", \"register_test\": \"disproportionate\", \"confidence\": \"medium\"}"
+        }
+      ],
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiVzdjCYAFeQgqo8PLFcq",
+        "created": 1798546279,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 5567,
+          "prompt_tokens_details": null,
+          "completion_tokens": 1348,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

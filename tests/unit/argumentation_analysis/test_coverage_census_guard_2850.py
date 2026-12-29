@@ -298,6 +298,18 @@ REGISTRY = {
         "display only",
     ),
     (
+        "argumentation_analysis/agents/core/counter_argument/outside_fact.py",
+        "text",
+        "OUTSIDE_FACT_CAP",
+        1,
+    ): (
+        "display",
+        "the tail of a declared outside fact beyond 400 characters — the fact "
+        "the objection names, not a part of the document",
+        "display only — the report names that the objection rests on an "
+        "outside fact, it never states the fact itself",
+    ),
+    (
         "argumentation_analysis/agents/core/counter_argument/parser.py",
         "text",
         "expr",

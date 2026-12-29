@@ -2382,6 +2382,8 @@ class FallacyWorkflowPlugin:
                     f"Description: {leaf_desc}\n"
                     f"{'Example: ' + leaf_example[:200] if leaf_example else ''}\n"
                     f"{reasoning_context}\n"
+                    "Rédige justification en français, en deux phrases au plus ; "
+                    "conserve les noms de la taxonomie.\n"
                     "Does this leaf node correctly identify a fallacy in the text?\n"
                     "IMPORTANT: Only confirm if the reasoning in the text is genuinely fallacious.\n"
                     "Legitimate uses of authority, emotion, or tradition are NOT fallacies.\n\n"
@@ -2687,6 +2689,8 @@ class FallacyWorkflowPlugin:
                 f"{reasoning_context}"
                 f"{options_text}\n"
                 f"{guarded_instruction}{frame_instruction}"
+                "Rédige justification en français, en deux phrases au plus ; "
+                "conserve les noms de la taxonomie.\n"
                 "Choose ONE action:\n"
                 "- Call confirm_fallacy(node_pk='<any_listed_pk>') to explore a node — "
                 "you may jump several levels deep by picking a grandchild/great-grandchild PK directly\n"
@@ -4045,6 +4049,8 @@ class FallacyWorkflowPlugin:
             "corrects: do not flag it.\n"
             f"{abstention}"
             f"{caveat}{frame_instruction}"
+            "Rédige explanation en français, en deux phrases au plus ; "
+            "conserve les noms de la taxonomie.\n"
             "Respond with ONLY a JSON object: "
             '{"fallacy_name": "...", "taxonomy_pk": "...", "explanation": "...", '
             '"confidence": 0.0-1.0, '
