@@ -45,7 +45,7 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 
 1. **Import direct** — `from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key` (`argumentation_analysis/core/io_manager.py:13`). C'est la voie dominante.
 2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (`argumentation_analysis/pipelines/reporting_pipeline.py:74`, `scripts/reporting/compare_rhetorical_agents_simple.py:32`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
-3. **Suite canonique** (`pytest.ini:2` `testpaths = tests`) :
+3. **Suite canonique** (`pytest.ini`, `testpaths = tests`) :
    ```
    pytest tests/unit/argumentation_analysis/utils/core_utils/ -v
    ```
