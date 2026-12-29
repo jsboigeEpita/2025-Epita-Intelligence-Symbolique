@@ -43,19 +43,28 @@ class RankingHandler:
         "serialisable": "org.tweetyproject.arg.rankings.reasoner.SerialisableRankingReasoner",
     }
 
-    def __init__(self, initializer_instance=None):
+    # These constructors require choices (and, for counter-transitivity, an
+    # input order) that this API does not expose. Never advertise them as
+    # executable until those inputs have an explicit contract (#4277).
+    UNAVAILABLE = {"propagation", "counter_transitivity", "probabilistic_ranking"}
+
+    @classmethod
+    def supported_methods(cls) -> List[str]:
+        return [name for name in cls.REASONERS if name not in cls.UNAVAILABLE]
+
+    def __init__(self, initializer_instance: Any = None) -> None:
         if initializer_instance and not initializer_instance.is_jvm_ready():
             raise RuntimeError("RankingHandler instantiated before JVM is ready.")
         self.DungTheory = jpype.JClass("org.tweetyproject.arg.dung.syntax.DungTheory")
         self.Argument = jpype.JClass("org.tweetyproject.arg.dung.syntax.Argument")
         self.Attack = jpype.JClass("org.tweetyproject.arg.dung.syntax.Attack")
-        self._reasoner_cache = {}
+        self._reasoner_cache: Dict[str, Any] = {}
 
-    def _get_reasoner(self, name: str):
+    def _get_reasoner(self, name: str) -> Any:
         if name not in self._reasoner_cache:
-            if name not in self.REASONERS:
+            if name not in self.supported_methods():
                 raise ValueError(
-                    f"Unknown ranking reasoner: {name}. Available: {list(self.REASONERS.keys())}"
+                    f"Unsupported ranking reasoner: {name}. Available: {self.supported_methods()}"
                 )
             cls = jpype.JClass(self.REASONERS[name])
             self._reasoner_cache[name] = cls()
@@ -77,6 +86,10 @@ class RankingHandler:
         Returns:
             Dict with ranking results including ordered arguments and scores.
         """
+        if method not in self.supported_methods():
+            raise ValueError(
+                f"Unsupported ranking reasoner: {method}. Available: {self.supported_methods()}"
+            )
         try:
             theory = self.DungTheory()
             arg_map = {name: self.Argument(name) for name in arguments}

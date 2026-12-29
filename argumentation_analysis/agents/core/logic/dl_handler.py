@@ -10,7 +10,7 @@ Uses Tweety's DL module: org.tweetyproject.logics.dl
 
 import jpype
 import logging
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .tweety_initializer import TweetyInitializer
 
@@ -34,7 +34,7 @@ class DLHandler:
         self._reasoner = None  # Lazy-loaded
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load all required DL Java classes."""
         try:
             dl_pkg = "org.tweetyproject.logics.dl.syntax"
@@ -65,7 +65,7 @@ class DLHandler:
             logger.error(f"Failed to load DL classes: {e}")
             raise RuntimeError(f"DL classes not available in Tweety: {e}") from e
 
-    def _get_reasoner(self):
+    def _get_reasoner(self) -> Any:
         """Lazy-load the DL reasoner."""
         if self._reasoner is None:
             self._reasoner = self._NaiveDlReasoner()
@@ -74,41 +74,41 @@ class DLHandler:
 
     # ── Concept/Role/Individual builders ─────────────────────────────
 
-    def concept(self, name: str):
+    def concept(self, name: str) -> Any:
         """Create an atomic concept."""
         return self._AtomicConcept(name)
 
-    def role(self, name: str):
+    def role(self, name: str) -> Any:
         """Create an atomic role."""
         return self._AtomicRole(name)
 
-    def individual(self, name: str):
+    def individual(self, name: str) -> Any:
         """Create an individual."""
         return self._Individual(name)
 
-    def complement(self, concept):
+    def complement(self, concept: Any) -> Any:
         """Negate a concept (¬C)."""
         return self._Complement(concept)
 
-    def union(self, *concepts):
+    def union(self, *concepts: Any) -> Any:
         """Disjunction of concepts (C ⊔ D)."""
         result = concepts[0]
         for c in concepts[1:]:
             result = self._Union(result, c)
         return result
 
-    def intersection(self, *concepts):
+    def intersection(self, *concepts: Any) -> Any:
         """Conjunction of concepts (C ⊓ D)."""
         result = concepts[0]
         for c in concepts[1:]:
             result = self._Intersection(result, c)
         return result
 
-    def exists(self, role, concept):
+    def exists(self, role: Any, concept: Any) -> Any:
         """Existential restriction (∃R.C)."""
         return self._ExistentialRestriction(role, concept)
 
-    def forall(self, role, concept):
+    def forall(self, role: Any, concept: Any) -> Any:
         """Universal restriction (∀R.C)."""
         return self._UniversalRestriction(role, concept)
 
@@ -158,7 +158,7 @@ class DLHandler:
 
     # ── Reasoning ────────────────────────────────────────────────────
 
-    def is_consistent(self, kb) -> Tuple[Optional[bool], str]:
+    def is_consistent(self, kb: Any) -> Tuple[Optional[bool], str]:
         """Check if a DL knowledge base is consistent via bottom-entailment.
 
         #1215 (FP-12): the previous implementation computed
@@ -197,7 +197,7 @@ class DLHandler:
             logger.error(f"Unexpected DL error: {e}")
             return None, str(e)
 
-    def query_concept(self, kb, individual_name: str, concept_name: str) -> bool:
+    def query_concept(self, kb: Any, individual_name: str, concept_name: str) -> bool:
         """Check if an individual is an instance of a concept."""
         reasoner = self._get_reasoner()
         try:
@@ -210,18 +210,27 @@ class DLHandler:
             logger.error(f"DL instance query failed: {e}")
             raise
 
-    def query_subsumption(self, kb, sub_concept: str, super_concept: str) -> bool:
+    def query_subsumption(self, kb: Any, sub_concept: str, super_concept: str) -> bool:
         """Check if sub_concept is subsumed by super_concept (C ⊑ D)."""
-        reasoner = self._get_reasoner()
         try:
             sub = self._AtomicConcept(sub_concept)
             sup = self._AtomicConcept(super_concept)
-            # Subsumption: C ⊑ D iff ¬(C ⊓ ¬D) is consistent
+            # C ⊑ D iff adding a fresh witness of C ∩ ¬D is inconsistent.
+            # Entailment of that witness is not a satisfiability test.
             test_concept = self._Intersection(sub, self._Complement(sup))
-            test_ind = self._Individual("_test_ind")
+            individuals = {str(ind) for ind in kb.getMinimalSignature().getIndividuals()}
+            witness_name = "_test_ind"
+            while witness_name in individuals:
+                witness_name += "_"
+            test_ind = self._Individual(witness_name)
             assertion = self._ConceptAssertion(test_ind, test_concept)
-            result = reasoner.query(kb, assertion)
-            return not bool(result)  # If asserting C ⊓ ¬D fails, subsumption holds
+            augmented = self._DlBeliefSet()
+            augmented.addAll(kb)
+            augmented.add(assertion)
+            consistent, message = self.is_consistent(augmented)
+            if consistent is None:
+                raise RuntimeError(f"DL subsumption consistency check failed: {message}")
+            return not consistent
         except Exception as e:
             logger.error(f"DL subsumption query failed: {e}")
             raise

@@ -3342,6 +3342,20 @@ def _write_eaf_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:
             state.dung_frameworks[df_id]["formalism_specific"] = {
                 "epistemic_beliefs": sanitised,
             }
+    agent_extensions = output.get("agent_extensions")
+    if isinstance(agent_extensions, dict) and agent_extensions:
+        sanitised_extensions = {
+            str(agent): [
+                [arg for arg in extension if isinstance(arg, str)]
+                for extension in extensions
+                if isinstance(extension, list)
+            ]
+            for agent, extensions in agent_extensions.items()
+            if isinstance(extensions, list)
+        }
+        if sanitised_extensions:
+            sidecar = state.dung_frameworks[df_id].setdefault("formalism_specific", {})
+            sidecar["agent_extensions"] = sanitised_extensions
 
 
 def _write_delp_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None:

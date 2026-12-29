@@ -7116,8 +7116,8 @@ def _eaf_beliefs_from_context(
     """Derive EAF epistemic beliefs (agent → believed args) from context.
 
     EAF expects ``Dict[agent_name, List[arg_name]]`` — NOT floats. Returns
-    None when no agent structure is derivable (handler defaults to "all
-    arguments believed by all agents" — a valid non-fabricated baseline).
+    None when no agent structure is derivable; the handler then evaluates
+    extensions without agent-specific epistemic constraints.
     """
     beliefs_in = context.get("epistemic_beliefs")
     if isinstance(beliefs_in, dict) and beliefs_in:
@@ -7281,7 +7281,7 @@ async def _invoke_ranking(input_text: str, context: Dict[str, Any]) -> Dict[str,
             RankingHandler,
         )
 
-        handler = RankingHandler()  # type: ignore[no-untyped-call]
+        handler = RankingHandler()
         result = await asyncio.to_thread(handler.rank_arguments, args, attacks, method)
         # Enrich Tweety result with strength justification
         if isinstance(result, dict) and "ranking" in result:
@@ -7573,7 +7573,7 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
             BipolarHandler,
         )
 
-        handler = BipolarHandler()  # type: ignore[no-untyped-call]
+        handler = BipolarHandler()
         result = await asyncio.to_thread(
             handler.analyze_bipolar_framework, args, attacks, supports, fw_type
         )
@@ -7721,19 +7721,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         if (node_id := _node_id_for(node_by_label, a)) is not None
     ]
     dropped -= len(assumptions)
-    translated_rules: List[Dict[str, Any]] = []
-    for rule in rules:
-        head = _node_id_for(node_by_label, rule.get("head"))
-        dropped += head is None
-        body = [
-            node_id
-            for b in (rule.get("body") or [])
-            if (node_id := _node_id_for(node_by_label, b)) is not None
-        ]
-        dropped += len(rule.get("body") or []) - len(body)
-        if head is not None and body:
-            translated_rules.append({"head": head, "body": body})
-    rules = translated_rules
+    untranslated_rules = rules
     contraries_raw = context.get("contraries")
     semantics = context.get("semantics", "preferred")
     # TR-1 #1419 / FP-17 #1236: when no genuine contraries were supplied, derive
@@ -7772,6 +7760,31 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         asm_id: _pl_atom(sentence, prefix="contrary")
         for asm_id, sentence in contraries_sentences.items()
     }
+    contrary_by_sentence = {
+        sentence: contraries[asm_id]
+        for asm_id, sentence in contraries_sentences.items()
+    }
+    translated_rules: List[Dict[str, Any]] = []
+    for rule in untranslated_rules:
+        raw_head = rule.get("head")
+        head = contrary_by_sentence.get(raw_head) if isinstance(raw_head, str) else None
+        if head is None:
+            head = _node_id_for(node_by_label, raw_head)
+        dropped += head is None
+        raw_body = rule.get("body")
+        if not isinstance(raw_body, list):
+            dropped += 1
+            continue
+        body = [
+            node_id
+            for b in raw_body
+            if (node_id := _node_id_for(node_by_label, b)) is not None
+        ]
+        dropped += len(raw_body) - len(body)
+        # Never turn an unresolved premise into a fact or a weaker rule.
+        if head is not None and len(body) == len(raw_body):
+            translated_rules.append({"head": head, "body": body})
+    rules = translated_rules
     # #3014 follow-up: every name that resolved to nothing — assumptions,
     # rule heads and bodies, contrary keys — is counted, never dropped
     # silently before the #1698 retention accounting.
@@ -7780,7 +7793,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     try:
         from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
 
-        handler = ABAHandler()  # type: ignore[no-untyped-call]
+        handler = ABAHandler()
         result = await asyncio.to_thread(
             handler.analyze_aba_framework,
             assumptions,
@@ -9197,10 +9210,7 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
         output.update(identity_payload)
         return output
     except Exception as e:
-        raise RuntimeError(
-            f"Weighted AF analysis unavailable: JVM/Tweety required ({e}). "
-            "Install JVM and ensure Tweety JARs are on the classpath."
-        )
+        raise RuntimeError(f"Weighted AF analysis unavailable: {e}") from e
 
 
 async def _invoke_social(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
@@ -9338,15 +9348,15 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     )
     attacks, dropped = _edges_labels_to_ids(node_by_label, text_edges)
     # EAF expects Dict[agent, List[arg]] beliefs, NOT float probabilities.
-    # Shape/validate; None lets the handler default to "all believed" (valid
-    # non-fabricated baseline, #1019). #3014: the belief lists reference
-    # argument names — translate the resolvable ones to node ids; an agent
-    # whose list resolves to nothing joins nothing and is dropped. #3014
-    # follow-up: every name that resolved to nothing is counted.
+    # Shape/validate; None leaves agent-specific constraints absent. #3014:
+    # the belief lists reference
+    # argument names — translate the resolvable ones to node ids. Preserve
+    # explicitly empty lists (an unconstrained agent), but drop an agent
+    # whose nonempty list contained only unresolved names. Count those names.
     beliefs = _eaf_beliefs_from_context(labels, context)
     if beliefs:
         dropped += sum(len(names) for names in beliefs.values())
-        beliefs = {
+        translated = {
             str(agent): [
                 node_id
                 for x in arg_names
@@ -9354,8 +9364,12 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
             ]
             for agent, arg_names in beliefs.items()
         }
-        dropped -= sum(len(lst) for lst in beliefs.values())
-        beliefs = {a: lst for a, lst in beliefs.items() if lst} or None
+        dropped -= sum(len(lst) for lst in translated.values())
+        beliefs = {
+            agent: lst
+            for agent, lst in translated.items()
+            if lst or not beliefs[agent]
+        } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
 

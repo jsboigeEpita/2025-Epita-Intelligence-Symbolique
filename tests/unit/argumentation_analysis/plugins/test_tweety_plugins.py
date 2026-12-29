@@ -21,14 +21,13 @@ class TestRankingPlugin:
             assert isinstance(result, list)
             assert "categorizer" in result
             assert "burden" in result
-            # RankingPlugin.list_ranking_methods returns
-            # RankingHandler.REASONERS.keys() — the handler now exposes 12
-            # formal ranking methods (categorizer, burden, discussion, counting,
-            # tuples, strategy, propagation, saf, counter_transitivity,
-            # probabilistic_ranking, iterated_graded_defense, serialisable).
-            # The count was 7 when Track A handlers were first added
-            # (7e8c2ce0); it grew as more reasoners were wired in.
-            assert len(result) == 12
+            # Three methods require configuration not exposed by the handler.
+            assert len(result) == 9
+            assert not {
+                "propagation",
+                "counter_transitivity",
+                "probabilistic_ranking",
+            } & set(result)
 
     def test_rank_arguments_returns_json(self):
         mock_handler = MagicMock()
@@ -141,10 +140,17 @@ class TestASPICPlugin:
                     "strict_rules": [],
                     "defeasible_rules": [{"head": "x", "body": ["y"]}],
                     "reasoner_type": "directional",
+                    "query": "x",
                 }
             )
             result = json.loads(plugin.analyze_aspic(input_json))
             assert result["reasoner_type"] == "directional"
+            assert (
+                mock_handler.return_value.analyze_aspic_framework.call_args.kwargs[
+                    "query"
+                ]
+                == "x"
+            )
 
     def test_analyze_aspic_invalid_json(self):
         from argumentation_analysis.plugins.aspic_plugin import ASPICPlugin

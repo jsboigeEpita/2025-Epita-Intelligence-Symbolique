@@ -1,9 +1,7 @@
 """Semantic Kernel plugin for argument ranking via Tweety.
 
-Wraps RankingHandler to expose 12 formal ranking methods
-(categorizer, burden, discussion, counting, tuples, strategy, propagation,
-saf, counter_transitivity, probabilistic_ranking, iterated_graded_defense,
-serialisable) as @kernel_function methods for SK agent integration.
+Wraps RankingHandler to expose executable formal ranking methods
+as @kernel_function methods for SK agent integration.
 """
 
 import json
@@ -47,4 +45,4 @@ class RankingPlugin:
             RankingHandler,
         )
 
-        return json.dumps(list(RankingHandler.REASONERS.keys()), ensure_ascii=False)
+        return json.dumps(RankingHandler.supported_methods(), ensure_ascii=False)

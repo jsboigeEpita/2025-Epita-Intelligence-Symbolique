@@ -57,7 +57,7 @@ print("ADF_OK", adf["interpretations"])
 eaf = EAFHandler(init).analyze_epistemic_framework(
     arguments=["a", "b", "c"],
     attacks=[["a", "b"], ["b", "c"]],
-    epistemic_beliefs={"agent1": ["a", "b", "c"]},
+    epistemic_beliefs={"agent1": ["a", "c"]},
     semantics="grounded",
 )
 assert ["a", "c"] in eaf.get("extensions", []), f"EAF wrong extensions: {eaf}"
