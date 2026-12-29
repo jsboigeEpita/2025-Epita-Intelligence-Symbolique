@@ -45,9 +45,12 @@ def test_small_population_is_not_truncated():
     ]
     assert len(lines) == 12
     assert "- defining_moves:" not in briefing
-    # Measured from origin/main on the identical synthetic state.
+    # Measured on this branch on the identical synthetic state. The fingerprint
+    # moved with the guidance line the objection mark adds (the score= rule
+    # tells the writer that a mark may be absent); the cut itself is
+    # unchanged: twelve lines, no cap line.
     assert hashlib.sha256(briefing.encode("utf-8")).hexdigest() == (
-        "7811eef409a8eda8e178e3ecec85aeaf1b2f9148dad9e4f188fd49d4d123c1c7"
+        "593c09327dc1993f1242d9b59147d6e49a220a624dff232d6709f959cb35f808"
     )
 
 
