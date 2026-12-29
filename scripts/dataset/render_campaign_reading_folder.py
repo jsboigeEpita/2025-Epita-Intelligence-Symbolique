@@ -760,10 +760,11 @@ def argument_map_card(st: Dict[str, Any], acts_text: str) -> str:
         return ""
     try:
         from argumentation_analysis.reporting.restitution.reference_map import (
+            map_budget,
             render_card,
         )
 
-        return render_card(st, reading, _acts_length(acts_text))
+        return render_card(st, reading, map_budget(_acts_length(acts_text)))
     except Exception as exc:  # noqa: BLE001 — the card never breaks the text
         logger.warning("argument map card not rendered: %s", type(exc).__name__)
         return ""
