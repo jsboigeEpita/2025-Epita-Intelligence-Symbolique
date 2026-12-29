@@ -139,7 +139,9 @@ def test_import_loads_the_declared_env_2130():
     )
 
 
-def test_a_declared_empty_variable_is_loaded_present_and_empty_4334(tmp_path):
+def test_a_declared_empty_variable_is_loaded_present_and_empty_4334(
+    tmp_path: Path,
+) -> None:
     """The witness of #4334 — it holds on a seat with no .env of its own.
 
     The loader is given a file of its own: one name declared with a value, one
