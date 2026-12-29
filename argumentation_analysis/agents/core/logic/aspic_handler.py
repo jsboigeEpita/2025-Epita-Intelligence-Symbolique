@@ -69,6 +69,7 @@ class ASPICHandler:
         defeasible_rules: List[Dict[str, Any]],
         axioms: Optional[List[str]] = None,
         reasoner_type: str = "simple",
+        query: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Analyze an ASPIC+ framework.
 
@@ -77,6 +78,7 @@ class ASPICHandler:
             defeasible_rules: List of dicts with 'head', 'body', and optional 'name'.
             axioms: List of axiom propositions (premises).
             reasoner_type: "simple" or "directional".
+            query: Conclusion to investigate (required for directional reasoning).
 
         Returns:
             Dict with extensions and statistics.
@@ -113,21 +115,21 @@ class ASPICHandler:
                 for axiom_name in axioms:
                     theory.addOrdinaryPremise(self.Proposition(axiom_name))
 
-            # Choose reasoner
+            # The directional reasoner builds only arguments relevant to the
+            # supplied conclusion; its second argument is not a type marker.
             if reasoner_type == "directional":
+                if not query:
+                    raise ValueError("Directional ASPIC reasoning requires a query")
                 reasoner = self.DirectionalReasoner(self.SimplePreferredReasoner())
-            else:
+                inv = self.PlParser().parseFormula(
+                    jpype.JClass("java.io.StringReader")(query)
+                )
+            elif reasoner_type == "simple":
                 reasoner = self.SimpleAspicReasoner(self.SimplePreferredReasoner())
+                inv = self.Proposition("aspic_pl_formula")
+            else:
+                raise ValueError(f"Unknown ASPIC reasoner: {reasoner_type}")
 
-            # Get extensions. SimpleAspicReasoner does NOT expose getModels
-            # directly; it translates the ASPIC+ theory into a Dung framework
-            # via getDungTheory(theory, invertable), and the underlying Dung
-            # reasoner (SimplePreferredReasoner, passed to the ctor above)
-            # computes the extensions on that DungTheory. The 2nd arg is an
-            # Invertable — a PL formula-type signature; a Proposition instance
-            # is the PL Invertable (verified empirically). (Prior code called
-            # reasoner.getModels(theory) → AttributeError on every real run.)
-            inv = self.Proposition("aspic_pl_formula")
             dung_theory = reasoner.getDungTheory(theory, inv)
             # #3050: the induced Dung theory goes through AFHandler's sized
             # enumeration (weak components + G ∪ G⁺ reduction). The previous

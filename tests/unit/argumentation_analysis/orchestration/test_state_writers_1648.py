@@ -684,6 +684,20 @@ class TestEafFlattening1648:
             "agent2": ["b"],
         }, sidecar
 
+    def test_eaf_writer_preserves_per_agent_extensions(self) -> None:
+        state = _new_state()
+        output = {
+            "arguments": ["a", "b"],
+            "attacks": [],
+            "extensions": [["a"], ["b"]],
+            "agent_extensions": {"agent1": [["a"]], "agent2": [["b"]]},
+        }
+        _write_eaf_to_state(output, state, {})
+        entry = next(iter(state.dung_frameworks.values()))
+        assert entry["formalism_specific"]["agent_extensions"] == {
+            "agent1": [["a"]], "agent2": [["b"]]
+        }
+
     def test_eaf_writer_omits_sidecar_when_beliefs_empty(self) -> None:
         """Empty beliefs ⇒ no ``formalism_specific`` key (no phantom sidecar)."""
         state = _new_state()

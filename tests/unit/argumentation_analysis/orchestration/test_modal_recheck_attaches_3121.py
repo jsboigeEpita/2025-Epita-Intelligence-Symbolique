@@ -15,8 +15,13 @@ consumes: an external re-check whose formula list an entry already holds
 ATTACHES to that entry (``external_checks``), through the SAME shared helper
 the FOL leg uses. The producers now name the property they decided
 (``decided_property``), and the synthesis words the verdict by that property —
-"consistent", never "valid" — and hands the LLM "no modal operator detected"
-when ``modalities`` says so.
+"consistent", never "valid".
+
+#4301 removed the third part: the synthesis no longer hands the LLM "no
+modal operator detected". That note read as a fact about the TEXT, while it
+spoke of OUR base. The base that holds no modal operator is now not a modal
+result at all: the phase records the question as not asked, and no reader
+speaks of it.
 
 The R1104 snapshot lives on the coordinator's seat (gitignored); its measured
 shape is quoted in the issue table and reconstructed here with opaque
@@ -195,14 +200,28 @@ class TestTheEntrySaysWhatWasDecided:
 
 
 class TestSynthesisWordsTheProperty:
-    """DoD 2 & 3 — the briefing the LLM reads says consistency and the missing
-    operator, never "valid", for a decided consistency verdict."""
+    """DoD 2 & 3 — the briefing the LLM reads says consistency, never
+    "valid", for a decided consistency verdict.
+
+    #4301 changed one thing here: the R1104 shape (six propositions, no
+    modal operator) is no longer a modal result at all. The « no modal
+    operator detected » note is GONE — it was read by the writer as a fact
+    about the text. A base that holds a modal operator is the one that
+    speaks; a base that holds none is not cited.
+    """
 
     @staticmethod
-    def _briefing():
+    def _modal_base():
+        """The R1104 KB with the modal operator it never had."""
+        return [*_R1104_FORMULAS, "<>[](P1(a) => P2(a, b))"]
+
+    @staticmethod
+    def _briefing(formulas=None):
         state = UnifiedAnalysisState("texte")
-        _write_modal_to_state(_internal_output(), state, {})
-        _write_external_modal_solver_to_state(_external_output(), state, {})
+        _write_modal_to_state(_internal_output(formulas=formulas), state, {})
+        _write_external_modal_solver_to_state(
+            _external_output(formulas=formulas), state, {}
+        )
         return DeepSynthesisAgent.build_artifact_briefing(state)
 
     @staticmethod
@@ -214,7 +233,7 @@ class TestSynthesisWordsTheProperty:
         ]
 
     def test_the_briefing_says_consistent_not_valid(self):
-        lines = self._modal_lines(self._briefing())
+        lines = self._modal_lines(self._briefing(self._modal_base()))
         assert lines, "the briefing must cite the modal entry"
         assert len(lines) == 1, "one KB, one cited analysis"
         assert "verdict=consistent" in lines[0]
@@ -222,21 +241,37 @@ class TestSynthesisWordsTheProperty:
             "valid" not in lines[0].lower()
         ), "a consistency verdict must not reach the narrative as validity"
 
-    def test_none_detected_reaches_the_briefing(self):
+    def test_a_base_without_a_modal_operator_is_not_cited(self):
+        """#4301 — the R1104 KB holds no modal operator: the modal lens was
+        never asked, so the briefing says nothing about it. The operator note
+        is not its replacement: that note read as a fact about the text."""
         lines = self._modal_lines(self._briefing())
-        assert any("no modal operator detected" in ln for ln in lines)
+        assert lines == [], lines
+        assert "no modal operator detected" not in self._briefing()
 
-    def test_formal_findings_carry_the_property_and_the_operator_note(self):
+    def test_formal_findings_carry_the_property(self):
         state = UnifiedAnalysisState("texte")
-        _write_modal_to_state(_internal_output(), state, {})
-        _write_external_modal_solver_to_state(_external_output(), state, {})
+        _write_modal_to_state(_internal_output(formulas=self._modal_base()), state, {})
+        _write_external_modal_solver_to_state(
+            _external_output(formulas=self._modal_base()), state, {}
+        )
 
         findings = DeepSynthesisAgent._build_formal_findings(state)
         modal = [f for f in findings if f.logic_type == "Modal"]
         assert len(modal) == 1
         results = modal[0].results
-        assert results == ["consistent", "no modal operator detected"]
+        assert results == ["consistent"]
         assert all("valid" not in r.lower() for r in results)
+
+    def test_a_base_without_a_modal_operator_has_no_finding(self):
+        """#4301 — the same KB without the operator yields no modal finding:
+        the reader is never handed a modal claim it cannot support."""
+        state = UnifiedAnalysisState("texte")
+        _write_modal_to_state(_internal_output(), state, {})
+        _write_external_modal_solver_to_state(_external_output(), state, {})
+
+        findings = DeepSynthesisAgent._build_formal_findings(state)
+        assert not [f for f in findings if f.logic_type == "Modal"]
 
     def test_a_legacy_entry_keeps_the_valid_label(self):
         """Compat (#1019-class): a pre-#3121 entry states no property, so the

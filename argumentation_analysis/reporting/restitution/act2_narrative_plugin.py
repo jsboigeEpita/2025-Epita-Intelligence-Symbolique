@@ -82,6 +82,10 @@ from argumentation_analysis.core.detection_placement import (  # #4284
     place_from_justification,
     unattached_reason_label_fr,
 )
+from argumentation_analysis.core.modal_axis import (  # #4301
+    modal_axis_unavailable,
+    modal_results_readable,
+)
 from .quality_ranking_base import BASE_EXAMPLE, LEGACY_BASE_LABEL, PASSAGE_BASE_LABEL
 from .dung_reader import (  # #1908: one shared meaning for act2 and act3
     ACCEPTED_MEANS,
@@ -2250,26 +2254,31 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
                     )
                 )
 
-    modal = getattr(state, "modal_analysis_results", None)
-    if isinstance(modal, list):
+    # #4301: a modal entry whose base holds no modal operator was never asked
+    # a modal question — no verdict, no consistency and no absence is told
+    # from it. An entry that records an honest unavailability (the lens ran
+    # and could not answer, #1279) is still read: the two branches below keep
+    # their meaning for it.
+    modal_entries = modal_results_readable(
+        getattr(state, "modal_analysis_results", None)
+    )
+    if modal_entries:
         # Track C #1279: surface the modal verdict when decided, OR the honest
         # unavailability (no-translation / no-solver OOM) instead of silence —
         # mirroring the FOL block (#1278). ``valid`` is tri-state: True/False =
         # SPASS/SimpleMlReasoner decided; None = degraded.
-        decided = [
-            r for r in modal if isinstance(r, dict) and r.get("valid") in (True, False)
-        ]
-        consistent = [r for r in decided if r.get("valid") is True]
-        if consistent:
+        modal_decided = [r for r in modal_entries if r.get("valid") in (True, False)]
+        modal_consistent = [r for r in modal_decided if r.get("valid") is True]
+        if modal_consistent:
             modal_tested = read_tested_content(
-                consistent,
+                modal_consistent,
                 lambda r: r.get("valid") if isinstance(r.get("valid"), bool) else None,
             )
             findings.append(
                 FormalFinding(
                     kind="modal",
                     verdict=accord(
-                        len(consistent),
+                        len(modal_consistent),
                         "théorie modale consistante",
                         "théories modales consistantes",
                     ),
@@ -2277,15 +2286,8 @@ def _collect_formal_findings(state: Any) -> List[FormalFinding]:
                     tested=modal_tested,
                 )
             )
-        elif not decided:
-            unavailable_modal = [
-                r
-                for r in modal
-                if isinstance(r, dict)
-                and r.get("valid") is None
-                and isinstance(r.get("message"), str)
-                and str(r.get("message")).startswith("unavailable:")
-            ]
+        elif not modal_decided:
+            unavailable_modal = [r for r in modal_entries if modal_axis_unavailable(r)]
             if unavailable_modal:
                 findings.append(
                     FormalFinding(

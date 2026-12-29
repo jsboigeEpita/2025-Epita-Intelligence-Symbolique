@@ -113,14 +113,16 @@ def _act2_state(
         for i in range(fol_unsun or 0)
     ]
     st.modal_analysis_results = [
-        {"id": f"m_{i}", "valid": True} for i in range(modal_valid)
+        # #4301 — a modal base holds a modal operator.
+        {"id": f"m_{i}", "valid": True, "formulas": ["<>p"]}
+        for i in range(modal_valid)
     ] + [
         {
             "id": f"mx_{i}",
             "valid": False,
             # #4207: a modal refutation reaches the decisive role only with
             # a localised tested content.
-            "formulas": ["mortal(socrates)", "!mortal(socrates)"],
+            "formulas": ["<>p", "mortal(socrates)", "!mortal(socrates)"],
         }
         for i in range(modal_invalid)
     ]

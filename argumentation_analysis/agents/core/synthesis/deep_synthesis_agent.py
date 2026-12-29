@@ -31,6 +31,10 @@ from types import SimpleNamespace
 from ..abc.agent_bases import BaseAgent
 from ..semantic_setup import prompt_settings
 from argumentation_analysis.core.logic_types import canonical_logic_type  # #2970
+from argumentation_analysis.core.modal_axis import (  # #4301
+    modal_axis_asked,
+    modal_results_asked,
+)
 from argumentation_analysis.agents.core.counter_argument.definitions import (
     strategy_label_fr,
 )
@@ -870,24 +874,6 @@ class DeepSynthesisAgent(BaseAgent):
         return ""
 
     @staticmethod
-    def _modal_operator_note(r: Dict[str, Any]) -> str:
-        """#3121: what ``modalities`` says, in words the narrative can quote.
-
-        ``['none_detected']`` means the pipeline found no modal operator in
-        the source — a consistency verdict over such a KB is not a modal
-        finding, and the synthesis input must say so rather than let the LLM
-        narrate one.
-        """
-        modalities = r.get("modalities")
-        if (
-            isinstance(modalities, list)
-            and modalities
-            and set(modalities) == {"none_detected"}
-        ):
-            return "no modal operator detected"
-        return ""
-
-    @staticmethod
     def _contradictory_translation(kind: str, result: Dict[str, Any]) -> bool:
         """#4207: our translated sentences contradict each other — a fact about
         the translation, never a finding about the text.
@@ -949,16 +935,16 @@ class DeepSynthesisAgent(BaseAgent):
         # ``valid`` (None|True|False), ``modalities``, ``message``. Same
         # mapping discipline as PL/FOL.
         for r in getattr(state, "modal_analysis_results", []):
+            # #4301: an entry whose base holds no modal operator is not a modal
+            # result — the lens was never asked a modal question, so it is not
+            # a finding. The note that used to say so (#3121) is gone with it:
+            # the reader no longer receives the entry at all.
+            if not modal_axis_asked(r):
+                continue
             if DeepSynthesisAgent._contradictory_translation("Modal", r):
                 continue
             verdict = DeepSynthesisAgent._verdict_label_modal(r)
-            # #3121: the finding also carries what the operator census said —
-            # "no modal operator detected" keeps a consistency verdict over
-            # such a KB from reading as a modal finding.
             results = [verdict] if verdict else []
-            note = DeepSynthesisAgent._modal_operator_note(r)
-            if note:
-                results.append(note)
             findings.append(
                 FormalFinding(
                     logic_type="Modal",
@@ -1953,7 +1939,15 @@ class DeepSynthesisAgent(BaseAgent):
         ):
             entries = getattr(state, field, []) or []
             if isinstance(entries, list):
-                _note(field, len(entries))
+                # #4301: the modal population is the one the lens was asked
+                # about — a truncation notice about entries that are never
+                # shown would name a field the reader does not receive.
+                population = (
+                    len(modal_results_asked(entries))
+                    if field == "modal_analysis_results"
+                    else len(entries)
+                )
+                _note(field, population)
 
         from argumentation_analysis.agents.core.reading import defining_moves
 
@@ -2445,22 +2439,26 @@ class DeepSynthesisAgent(BaseAgent):
                 f"formulas={len(formulas)} verdict={verdict or 'absent'}",
             )
 
-        for i, r in enumerate(
-            (getattr(state, "modal_analysis_results", []) or [])[:max_items_per_field]
-        ):
+        # #4301: only the entries the lens was asked about reach the
+        # synthesis input. A base with no modal operator is not narrated as a
+        # modal result — the note that used to say so (#3121) is gone with the
+        # entry. The cap is applied to THAT population (the truncation notice
+        # counts the same one), and the citation keeps the entry's index in the
+        # state, so ``[artifact:modal_analysis_results.N]`` still points at it.
+        modal_entries = [
+            (i, r)
+            for i, r in enumerate(getattr(state, "modal_analysis_results", []) or [])
+            if modal_axis_asked(r)
+        ]
+        for i, r in modal_entries[:max_items_per_field]:
             if DeepSynthesisAgent._contradictory_translation("Modal", r):
                 continue
             verdict = DeepSynthesisAgent._verdict_label_modal(r)
             formulas = r.get("formulas") or []
-            # #3121: the LLM reads the property the producer decided (the
-            # label above) and the operator census — a KB with no modal
-            # operator must not be narrated as a modal result.
-            note = DeepSynthesisAgent._modal_operator_note(r)
             _add(
                 "modal_analysis_results",
                 i,
-                f"formulas={len(formulas)} verdict={verdict or 'absent'}"
-                + (f" | {note}" if note else ""),
+                f"formulas={len(formulas)} verdict={verdict or 'absent'}",
             )
 
         from argumentation_analysis.reporting.restitution.native_dung import (

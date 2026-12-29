@@ -26,6 +26,7 @@ render branch (a section that never fills blesses what it does not measure,
 import json
 from typing import Any, Dict, List, Optional
 
+from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
 from argumentation_analysis.reporting.restitution.cited_units import governance_origin
 
 try:
@@ -145,7 +146,7 @@ def _render_extraction(console, state: Dict[str, Any]):
 def _render_formal_logic(console, state: Dict[str, Any]):
     fol = state.get("fol_analysis_results", [])
     pl = state.get("propositional_analysis_results", [])
-    modal = state.get("modal_analysis_results", [])
+    modal = modal_results_readable(state.get("modal_analysis_results", []))  # #4301
     nl = state.get("nl_to_logic_translations", [])
     if not fol and not pl and not modal and not nl:
         return

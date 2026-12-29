@@ -136,7 +136,7 @@ class TestFormulaBuilders:
         handler = CLHandler(mock_initializer)
         conclusion, premise = MagicMock(), MagicMock()
         handler.conditional(conclusion, premise)
-        handler._Conditional.assert_called_once_with(conclusion, premise)
+        handler._Conditional.assert_called_once_with(premise, conclusion)
 
     def test_conditional_without_premise(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
@@ -149,33 +149,26 @@ class TestFormulaBuilders:
 
 
 class TestSimpleFormulaParser:
-    def test_atom(self, mock_initializer, mock_jpype):
+    @pytest.mark.parametrize(
+        ("formula", "normalized"),
+        [
+            ("bird", "bird"),
+            ("!flies", "!flies"),
+            ("a&b", "a&&b"),
+            ("a|b", "a||b"),
+            ("  bird  ", "bird"),
+            ("!a && (b || c)", "!a && (b || c)"),
+        ],
+    )
+    def test_delegates_to_tweety(
+        self, mock_initializer, mock_jpype, formula, normalized
+    ):
         handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("bird")
-        handler._Proposition.assert_called_with("bird")
-
-    def test_negation(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("!flies")
-        handler._Proposition.assert_called_with("flies")
-        handler._Negation.assert_called_once()
-
-    def test_conjunction(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("a&b")
-        assert handler._Proposition.call_count >= 2
-        handler._Conjunction.assert_called_once()
-
-    def test_disjunction(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("a|b")
-        assert handler._Proposition.call_count >= 2
-        handler._Disjunction.assert_called_once()
-
-    def test_strips_whitespace(self, mock_initializer, mock_jpype):
-        handler = CLHandler(mock_initializer)
-        handler._parse_simple_formula("  bird  ")
-        handler._Proposition.assert_called_with("bird")
+        result = handler._parse_simple_formula(formula)
+        reader = mock_jpype[1]["java.io.StringReader"]
+        reader.assert_called_once_with(normalized)
+        handler._PlParser.return_value.parseFormula.assert_called_once_with(reader.return_value)
+        assert result == handler._PlParser.return_value.parseFormula.return_value
 
 
 # ──── KB Construction ────
@@ -212,7 +205,8 @@ class TestKBConstruction:
     def test_negated_conclusion(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         kb = handler.create_knowledge_base(conditionals=[("!flies", "penguin")])
-        handler._Negation.assert_called_once()
+        assert kb.add.call_count == 1
+        assert handler._PlParser.return_value.parseFormula.call_count == 2
 
 
 # ──── Reasoner ────
@@ -226,12 +220,11 @@ class TestReasonerLazyLoad:
         assert handler._reasoner is not None
         handler._SimpleCReasoner.assert_called_once()
 
-    def test_caching(self, mock_initializer, mock_jpype):
+    def test_fresh_reasoner_for_each_query(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
-        r1 = handler._get_reasoner()
-        r2 = handler._get_reasoner()
-        assert r1 is r2
-        handler._SimpleCReasoner.assert_called_once()
+        handler._get_reasoner()
+        handler._get_reasoner()
+        assert handler._SimpleCReasoner.call_count == 2
 
 
 class TestZReasoner:
@@ -271,7 +264,7 @@ class TestQuery:
     def test_accepted(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -282,7 +275,7 @@ class TestQuery:
     def test_rejected(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = False
+        mock_reasoner.getModel.return_value.satisfies.return_value = False
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -293,13 +286,16 @@ class TestQuery:
     def test_unconditional_query(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
         result, msg = handler.query(kb, "bird")
         assert result is True
         assert "ACCEPTED" in msg
+        mock_reasoner.getModel.assert_called_once_with(kb.clone.return_value)
+        mock_reasoner.getModel.return_value.satisfies.assert_called_once()
+        mock_reasoner.query.assert_not_called()
 
     def test_jexception(self, mock_initializer, mock_jpype):
         jpype_mock, _ = mock_jpype
@@ -307,7 +303,7 @@ class TestQuery:
         mock_reasoner = MagicMock()
         exc = jpype_mock.JException("CL error")
         exc.getMessage = MagicMock(return_value="CL error")
-        mock_reasoner.query.side_effect = exc
+        mock_reasoner.getModel.return_value.satisfies.side_effect = exc
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -318,7 +314,7 @@ class TestQuery:
     def test_unexpected_error(self, mock_initializer, mock_jpype):
         handler = CLHandler(mock_initializer)
         mock_reasoner = MagicMock()
-        mock_reasoner.query.side_effect = ValueError("unexpected")
+        mock_reasoner.getModel.return_value.satisfies.side_effect = ValueError("unexpected")
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         kb = MagicMock()
@@ -336,7 +332,7 @@ class TestParseAndQuery:
         handler._ClParser.return_value = mock_parser
 
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = True
+        mock_reasoner.getModel.return_value.satisfies.return_value = True
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         result, msg = handler.parse_and_query("kb_str", "query_str")
@@ -351,7 +347,7 @@ class TestParseAndQuery:
         handler._ClParser.return_value = mock_parser
 
         mock_reasoner = MagicMock()
-        mock_reasoner.query.return_value = False
+        mock_reasoner.getModel.return_value.satisfies.return_value = False
         handler._SimpleCReasoner.return_value = mock_reasoner
 
         result, msg = handler.parse_and_query("kb", "q")

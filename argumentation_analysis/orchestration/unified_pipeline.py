@@ -1123,6 +1123,10 @@ async def run_unified_analysis(
                 result["restitution_report"] = render_spectacular_restitution(
                     state, reference_reading=reading
                 )
+                # #4267 question 4 — the map rewrote the report: a cause left
+                # by the first rendering described a report that no longer
+                # exists, and a reader would take it for this one's.
+                result.pop("restitution_report_cause", None)
             except Exception as exc:  # noqa: BLE001 — keep the ordinary report
                 from argumentation_analysis.reporting.restitution.reference_reading import (
                     failure_cause,

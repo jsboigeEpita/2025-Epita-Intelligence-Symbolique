@@ -21,6 +21,18 @@ from .tweety_initializer import TweetyInitializer
 
 logger = logging.getLogger(__name__)
 
+# Tweety 1.31's gamma-defence rejects unattacked arguments, so these
+# reasoners cannot produce trustworthy models (real-JVM witnesses, #4277).
+# Keep their class names for a future upstream repair, but do not advertise or
+# execute them as supported semantics.
+_UNAVAILABLE_WEIGHTED_SEMANTICS = {
+    "grounded",
+    "preferred",
+    "stable",
+    "complete",
+    "admissible",
+}
+
 _WEIGHTED_REASONERS = {
     "grounded": "SimpleWeightedGroundedReasoner",
     "preferred": "SimpleWeightedPreferredReasoner",
@@ -44,7 +56,7 @@ class WeightedHandler:
         self._initializer = initializer_instance
         self._load_classes()
 
-    def _load_classes(self):
+    def _load_classes(self) -> None:
         """Load required Java classes."""
         pkg = "org.tweetyproject.arg.weighted"
         self._WeightedAF = jpype.JClass(f"{pkg}.syntax.WeightedArgumentationFramework")
@@ -89,8 +101,10 @@ class WeightedHandler:
             arguments: List of argument names.
             attacks: List of (source, target, weight) triples.
             semantics: Semantics to compute.
-            weight_threshold: Optional threshold — attacks with weight
-                below this are considered too weak to count.
+            weight_threshold: Tweety's alpha bound for the fuzzy semiring.
+                This is not a cutoff that removes weak attacks: weights below
+                alpha prevent a set containing both endpoints from being
+                conflict-free. Defaults to 0.0.
 
         Returns:
             Dict with extensions and weight statistics. The models are
@@ -100,6 +114,16 @@ class WeightedHandler:
             an over-ceiling count is reported exactly with a named refusal
             instead of being materialized.
         """
+        if semantics in _UNAVAILABLE_WEIGHTED_SEMANTICS:
+            raise RuntimeError(
+                f"Weighted {semantics} is unavailable: Tweety 1.31 gamma-defence "
+                "rejects unattacked arguments (#4277)"
+            )
+        if (
+            semantics not in self.supported_semantics()
+            or semantics not in self._reasoners
+        ):
+            raise ValueError(f"Unsupported weighted semantics: {semantics}")
         try:
             # Create arguments
             arg_map = {}
@@ -130,11 +154,15 @@ class WeightedHandler:
                 for src, tgt, weight in comp_attacks:
                     if src in comp_set and tgt in comp_set:
                         attack = self._Attack(arg_map[src], arg_map[tgt])
+                        framework.add(attack)
                         framework.setWeight(attack, jpype.JDouble(weight))
                 reasoner = self._reasoners[semantics]()
-                models = reasoner.getModels(
-                    framework, jpype.JDouble(lower), jpype.JDouble(1.0)
-                )
+                if semantics == "conflict_free":
+                    models = reasoner.getModels(framework, jpype.JDouble(lower))
+                else:
+                    models = reasoner.getModels(
+                        framework, jpype.JDouble(lower), jpype.JDouble(1.0)
+                    )
                 return sorted(sorted(str(a) for a in ext) for ext in models)
 
             extensions: List[List[str]] = []
@@ -239,4 +267,8 @@ class WeightedHandler:
     @staticmethod
     def supported_semantics() -> List[str]:
         """Return list of supported semantics."""
-        return list(_WEIGHTED_REASONERS.keys())
+        return [
+            name
+            for name in _WEIGHTED_REASONERS
+            if name not in _UNAVAILABLE_WEIGHTED_SEMANTICS
+        ]

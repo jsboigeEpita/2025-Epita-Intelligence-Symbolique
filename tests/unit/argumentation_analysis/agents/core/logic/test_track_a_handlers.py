@@ -195,6 +195,7 @@ class TestRankingHandler:
             "serialisable",
         }
         assert set(handler.REASONERS.keys()) == expected
+        assert set(handler.supported_methods()) == expected - handler.UNAVAILABLE
 
     def test_rank_with_saf_method(self):
         handler, mock_jpype, registry = self._make_handler()
@@ -222,13 +223,12 @@ class TestRankingHandler:
         if reasoner_cls:
             reasoner_cls.return_value.getModel.return_value = mock_ranking
 
-        result = handler.rank_arguments(
-            arguments=["x", "y", "z"],
-            attacks=[["x", "y"], ["y", "z"]],
-            method="counter_transitivity",
-        )
-        assert result["method"] == "counter_transitivity"
-        assert result["statistics"]["attacks_count"] == 2
+        with pytest.raises(ValueError, match="Unsupported ranking reasoner"):
+            handler.rank_arguments(
+                arguments=["x", "y", "z"],
+                attacks=[["x", "y"], ["y", "z"]],
+                method="counter_transitivity",
+            )
 
     def test_rank_with_probabilistic_ranking(self):
         handler, mock_jpype, registry = self._make_handler()
@@ -240,11 +240,12 @@ class TestRankingHandler:
         if reasoner_cls:
             reasoner_cls.return_value.getModel.return_value = mock_ranking
 
-        result = handler.rank_arguments(
-            arguments=["p", "q"], attacks=[["p", "q"]], method="probabilistic_ranking"
-        )
-        assert result["method"] == "probabilistic_ranking"
-        assert len(result["arguments"]) == 2
+        with pytest.raises(ValueError, match="Unsupported ranking reasoner"):
+            handler.rank_arguments(
+                arguments=["p", "q"],
+                attacks=[["p", "q"]],
+                method="probabilistic_ranking",
+            )
 
     def test_rank_with_iterated_graded_defense(self):
         handler, mock_jpype, registry = self._make_handler()
@@ -295,7 +296,8 @@ class TestRankingHandler:
         mock_ranking = MagicMock()
         mock_ranking.isStrictlyMoreAcceptableThan.return_value = True
 
-        for method_name, java_cls in handler.REASONERS.items():
+        for method_name in handler.supported_methods():
+            java_cls = handler.REASONERS[method_name]
             cls = registry.get(java_cls)
             if cls:
                 cls.return_value.getModel.return_value = mock_ranking
@@ -383,17 +385,14 @@ class TestBipolarHandler:
         assert result["extensions"] == [["a", "b"]]
 
     def test_analyze_evidential_framework(self):
-        handler, _, registry = self._make_handler()
-        self._wire_framework_query(registry, n_attacks=0, n_supports=1)
-        result = handler.analyze_bipolar_framework(
-            arguments=["x", "y"],
-            attacks=[],
-            supports=[["x", "y"]],
-            framework_type="evidential",
-        )
-        assert result["framework_type"] == "evidential"
-        assert result["statistics"]["supports_count"] == 1
-        assert result["model_size"] == 2
+        handler, _, _ = self._make_handler()
+        with pytest.raises(NotImplementedError, match="evidential support"):
+            handler.analyze_bipolar_framework(
+                arguments=["x", "y"],
+                attacks=[],
+                supports=[["x", "y"]],
+                framework_type="evidential",
+            )
 
 
 # =====================================================================
@@ -567,6 +566,7 @@ class TestASPICHandler:
             strict_rules=[],
             defeasible_rules=[{"head": "a", "body": []}],
             reasoner_type="directional",
+            query="a",
         )
         assert result["reasoner_type"] == "directional"
 

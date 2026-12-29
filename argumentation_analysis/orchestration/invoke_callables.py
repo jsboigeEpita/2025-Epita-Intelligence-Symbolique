@@ -135,6 +135,7 @@ from argumentation_analysis.services.argument_ids import (
     read_fallacy_target as _read_fallacy_target,
     resolve_target_argument_index as _resolve_target_argument_index,
 )
+from argumentation_analysis.core.modal_axis import has_modal_operator  # #4301
 from argumentation_analysis.core.prover9_runner import SolverInputDefect
 
 logger = logging.getLogger("UnifiedPipeline")
@@ -7116,8 +7117,8 @@ def _eaf_beliefs_from_context(
     """Derive EAF epistemic beliefs (agent → believed args) from context.
 
     EAF expects ``Dict[agent_name, List[arg_name]]`` — NOT floats. Returns
-    None when no agent structure is derivable (handler defaults to "all
-    arguments believed by all agents" — a valid non-fabricated baseline).
+    None when no agent structure is derivable; the handler then evaluates
+    extensions without agent-specific epistemic constraints.
     """
     beliefs_in = context.get("epistemic_beliefs")
     if isinstance(beliefs_in, dict) and beliefs_in:
@@ -7281,7 +7282,7 @@ async def _invoke_ranking(input_text: str, context: Dict[str, Any]) -> Dict[str,
             RankingHandler,
         )
 
-        handler = RankingHandler()  # type: ignore[no-untyped-call]
+        handler = RankingHandler()
         result = await asyncio.to_thread(handler.rank_arguments, args, attacks, method)
         # Enrich Tweety result with strength justification
         if isinstance(result, dict) and "ranking" in result:
@@ -7573,7 +7574,7 @@ async def _invoke_bipolar(input_text: str, context: Dict[str, Any]) -> Dict[str,
             BipolarHandler,
         )
 
-        handler = BipolarHandler()  # type: ignore[no-untyped-call]
+        handler = BipolarHandler()
         result = await asyncio.to_thread(
             handler.analyze_bipolar_framework, args, attacks, supports, fw_type
         )
@@ -7721,19 +7722,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         if (node_id := _node_id_for(node_by_label, a)) is not None
     ]
     dropped -= len(assumptions)
-    translated_rules: List[Dict[str, Any]] = []
-    for rule in rules:
-        head = _node_id_for(node_by_label, rule.get("head"))
-        dropped += head is None
-        body = [
-            node_id
-            for b in (rule.get("body") or [])
-            if (node_id := _node_id_for(node_by_label, b)) is not None
-        ]
-        dropped += len(rule.get("body") or []) - len(body)
-        if head is not None and body:
-            translated_rules.append({"head": head, "body": body})
-    rules = translated_rules
+    untranslated_rules = rules
     contraries_raw = context.get("contraries")
     semantics = context.get("semantics", "preferred")
     # TR-1 #1419 / FP-17 #1236: when no genuine contraries were supplied, derive
@@ -7772,6 +7761,31 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
         asm_id: _pl_atom(sentence, prefix="contrary")
         for asm_id, sentence in contraries_sentences.items()
     }
+    contrary_by_sentence = {
+        sentence: contraries[asm_id]
+        for asm_id, sentence in contraries_sentences.items()
+    }
+    translated_rules: List[Dict[str, Any]] = []
+    for rule in untranslated_rules:
+        raw_head = rule.get("head")
+        head = contrary_by_sentence.get(raw_head) if isinstance(raw_head, str) else None
+        if head is None:
+            head = _node_id_for(node_by_label, raw_head)
+        dropped += head is None
+        raw_body = rule.get("body")
+        if not isinstance(raw_body, list):
+            dropped += 1
+            continue
+        body = [
+            node_id
+            for b in raw_body
+            if (node_id := _node_id_for(node_by_label, b)) is not None
+        ]
+        dropped += len(raw_body) - len(body)
+        # Never turn an unresolved premise into a fact or a weaker rule.
+        if head is not None and len(body) == len(raw_body):
+            translated_rules.append({"head": head, "body": body})
+    rules = translated_rules
     # #3014 follow-up: every name that resolved to nothing — assumptions,
     # rule heads and bodies, contrary keys — is counted, never dropped
     # silently before the #1698 retention accounting.
@@ -7780,7 +7794,7 @@ async def _invoke_aba(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     try:
         from argumentation_analysis.agents.core.logic.aba_handler import ABAHandler
 
-        handler = ABAHandler()  # type: ignore[no-untyped-call]
+        handler = ABAHandler()
         result = await asyncio.to_thread(
             handler.analyze_aba_framework,
             assumptions,
@@ -9197,10 +9211,7 @@ async def _invoke_weighted(input_text: str, context: Dict[str, Any]) -> Dict[str
         output.update(identity_payload)
         return output
     except Exception as e:
-        raise RuntimeError(
-            f"Weighted AF analysis unavailable: JVM/Tweety required ({e}). "
-            "Install JVM and ensure Tweety JARs are on the classpath."
-        )
+        raise RuntimeError(f"Weighted AF analysis unavailable: {e}") from e
 
 
 async def _invoke_social(input_text: str, context: Dict[str, Any]) -> Dict[str, Any]:
@@ -9338,15 +9349,15 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
     )
     attacks, dropped = _edges_labels_to_ids(node_by_label, text_edges)
     # EAF expects Dict[agent, List[arg]] beliefs, NOT float probabilities.
-    # Shape/validate; None lets the handler default to "all believed" (valid
-    # non-fabricated baseline, #1019). #3014: the belief lists reference
-    # argument names — translate the resolvable ones to node ids; an agent
-    # whose list resolves to nothing joins nothing and is dropped. #3014
-    # follow-up: every name that resolved to nothing is counted.
+    # Shape/validate; None leaves agent-specific constraints absent. #3014:
+    # the belief lists reference
+    # argument names — translate the resolvable ones to node ids. Preserve
+    # explicitly empty lists (an unconstrained agent), but drop an agent
+    # whose nonempty list contained only unresolved names. Count those names.
     beliefs = _eaf_beliefs_from_context(labels, context)
     if beliefs:
         dropped += sum(len(names) for names in beliefs.values())
-        beliefs = {
+        translated = {
             str(agent): [
                 node_id
                 for x in arg_names
@@ -9354,8 +9365,12 @@ async def _invoke_eaf(input_text: str, context: Dict[str, Any]) -> Dict[str, Any
             ]
             for agent, arg_names in beliefs.items()
         }
-        dropped -= sum(len(lst) for lst in beliefs.values())
-        beliefs = {a: lst for a, lst in beliefs.items() if lst} or None
+        dropped -= sum(len(lst) for lst in translated.values())
+        beliefs = {
+            agent: lst
+            for agent, lst in translated.items()
+            if lst or not beliefs[agent]
+        } or None
     identity_payload["dropped_unresolved"] = dropped
     semantics = context.get("semantics", "grounded")
 
@@ -15330,27 +15345,14 @@ async def _invoke_modal_logic(
 
     if nl_formulas:
         # Real-pipeline path (#1224): the modal KB comes from nl_to_logic.
-        # Sanitize to clean propositional atoms, then declare type(prop) per
-        # atom so MlParser accepts the KB. Fail-loud: if the sanitized KB still
-        # does not parse, ``is_modal_kb_consistent`` honestly returns
-        # ``(None, "parse error")`` → degraded, never a fabricated verdict
-        # (#1019). nl_to_logic formulas never carry ``type(...)`` so there is
-        # no duplicate-declaration risk here.
+        # The propositional sanitiser does not run here: it turned the modal
+        # operator into a piece of an atom (``[]heavy_rain`` became
+        # ``__heavy_rain``, #4307), and a base without an operator is recorded
+        # "not asked" below (#4301). Fail-loud: if the KB does not parse,
+        # ``is_modal_kb_consistent`` returns ``(None, "parse error")``, never a
+        # fabricated verdict (#1019). nl_to_logic formulas never carry
+        # ``type(...)`` so there is no duplicate-declaration risk here.
         formulas = nl_formulas
-        kb_formulas: List[str] = list(nl_formulas)
-        try:
-            from argumentation_analysis.agents.core.logic.pl_formula_sanitizer import (
-                PLFormulaSanitizer,
-            )
-
-            sanitizer = PLFormulaSanitizer()
-            san_result = sanitizer.sanitize_batch(nl_formulas)
-            if san_result.sanitized_formulas:
-                kb_formulas = san_result.sanitized_formulas
-        except Exception as san_err:
-            logger.debug(
-                f"Modal sanitizer unavailable ({san_err}), using raw nl formulas"
-            )
         # FP-11 #1214: declare type(prop) for each atom the modal parser will
         # reference. #1227: MlParser identifiers must match ``[a-zA-Z][a-zA-Z0-9]*``
         # (no underscores, stricter than Tweety PL), and ``nl_to_logic`` emits
@@ -15363,7 +15365,7 @@ async def _invoke_modal_logic(
             build_modal_kb,
         )
 
-        _declarations, kb_formulas = build_modal_kb(kb_formulas)
+        _declarations, kb_formulas = build_modal_kb(nl_formulas)
         belief_set_str = "\n".join(_declarations + kb_formulas)
     else:
         # Direct-formulas / hand-written-KB path (tests, pre-typed KBs like
@@ -15409,6 +15411,35 @@ async def _invoke_modal_logic(
         if "<>" in f_str or "possibly" in f_str.lower():
             modalities.append("possibility")
     modalities = list(set(modalities)) or ["none_detected"]
+
+    # #4301: a lens that is given a base with no modal operator has not been
+    # asked a modal question. ``nl_to_logic`` translates propositionally in the
+    # main workflow (nothing sets its ``logic_type``), so this phase re-checked
+    # up to six propositional sentences a second time: on the recorded panel
+    # states the lens answered 297 times and never once about a modal base,
+    # and the report told the reader that the document carries no modal
+    # operator. The question is recorded as NOT ASKED, with the reason — never
+    # as a verdict, a consistency or an absence. The predicate is the one
+    # every reader uses (``core.modal_axis``).
+    if not has_modal_operator(formulas):
+        logger.warning(
+            "Modal reasoning: the base holds no modal operator ([] / <>) — no "
+            "modal question was asked; recorded as not asked, never as a "
+            "modal verdict (#4301)."
+        )
+        return {
+            "formulas": formulas,
+            "valid": None,
+            "modalities": ["none_detected"],
+            "logic_type": "modal",
+            "solver": "not-asked",
+            "message": (
+                "not-asked:no-modal-operator — the base holds no modal "
+                "operator ([] / <>), so no modal question was asked and no "
+                "verdict was decided (#4301)."
+            ),
+            "modal_status": "not-asked:no-modal-operator",
+        }
 
     # Track C #1279: prefer the vendored SPASS binary when detected — the solver
     # that DÉCIDE without OOM. SimpleMlReasoner (TWEETY default) OOMs on real

@@ -14,6 +14,7 @@ eaf + adf are documented out-of-scope (see docs/reports/W1_REASONER_INVENTORY_RE
 #1178 addendum): eaf requires FOL/modal epistemic formulas per argument; adf
 reasoners require an IncrementalSatSolver whose native init hangs under JPype.
 """
+
 import pytest
 
 pytestmark = pytest.mark.real_jpype
@@ -51,36 +52,39 @@ def jvm():
 class TestWeightedHandlerFix:
     """#1178: FuzzySemiring-typed framework + getModels(min,max) bounds."""
 
-    def test_grounded_produces_real_extensions(self, jvm):
+    def test_grounded_rejects_broken_gamma_defence(self, jvm):
         from argumentation_analysis.agents.core.logic.weighted_handler import (
             WeightedHandler,
         )
 
         h = WeightedHandler(jvm)
-        r = h.analyze_weighted_framework(
-            arguments=["arg_a", "arg_b"],
-            attacks=[("arg_b", "arg_a", 0.7)],
-            semantics="grounded",
-        )
-        # Non-trivial: weight statistics computed + an extensions list (not crash).
-        assert r["weight_statistics"]["avg_weight"] == 0.7
-        assert "extensions" in r
-        assert isinstance(r["extensions"], list)
+        with pytest.raises(RuntimeError, match="gamma-defence"):
+            h.analyze_weighted_framework(
+                arguments=["arg_a", "arg_b"],
+                attacks=[("arg_b", "arg_a", 0.7)],
+                semantics="grounded",
+            )
 
-    def test_weight_threshold_discounts_weak_attacks(self, jvm):
+    def test_fuzzy_alpha_is_not_an_attack_cutoff(self, jvm):
         from argumentation_analysis.agents.core.logic.weighted_handler import (
             WeightedHandler,
         )
 
         h = WeightedHandler(jvm)
-        # weight_threshold below the attack weight — attack still counts.
-        r = h.analyze_weighted_framework(
+        low = h.analyze_weighted_framework(
             arguments=["arg_a", "arg_b"],
             attacks=[("arg_b", "arg_a", 0.9)],
-            semantics="grounded",
+            semantics="conflict_free",
             weight_threshold=0.5,
         )
-        assert r["extensions_count"] >= 0  # no crash; real result.
+        high = h.analyze_weighted_framework(
+            arguments=["arg_a", "arg_b"],
+            attacks=[("arg_b", "arg_a", 0.9)],
+            semantics="conflict_free",
+            weight_threshold=1.0,
+        )
+        assert ["arg_a", "arg_b"] in low["extensions"]
+        assert ["arg_a", "arg_b"] not in high["extensions"]
 
 
 class TestSocialHandlerFix:

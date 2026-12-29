@@ -124,6 +124,19 @@ class TestFormalismSpecificNominativeLeavesOpacified:
         assert all("claim_" not in a for a in only_args)
         assert all("agent_" not in k for k in eb.keys())
 
+    def test_agent_extensions_are_opacified_recursively(self) -> None:
+        out = sanitize_state(
+            _entry({"agent_extensions": {"agent_one": [["claim_alpha"], ["claim_beta"]]}})
+        )
+        extensions = out["dung_frameworks"]["dung_1"]["formalism_specific"][
+            "agent_extensions"
+        ]
+        assert len(extensions) == 1
+        assert all("agent_" not in key for key in extensions)
+        models = next(iter(extensions.values()))
+        assert len(models) == 2
+        assert all(len(model) == 1 and "claim_" not in model[0] for model in models)
+
     def test_delp_arguments_opacified_as_atom_list(self) -> None:
         # DeLP: the defeasible program — a source-derived string OR list of them.
         out = sanitize_state(_entry({"delp_arguments": ["claim_alpha <- claim_beta"]}))
