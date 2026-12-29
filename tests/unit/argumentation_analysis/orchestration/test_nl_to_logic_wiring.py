@@ -237,7 +237,9 @@ class TestFOLReasoningNLWiring:
             result = await _invoke_fol_reasoning("text", context)
 
         assert result["logic_type"] == "first_order"
-        assert "forall X: (Human(X) -> Mortal(X))" in result["formulas"]
+        # #4290: the formula reaches the belief set in the form the parser
+        # reads — the sanitizer maps ``->`` onto ``=>``.
+        assert "forall X: (Human(X) => Mortal(X))" in result["formulas"]
 
     async def test_fol_splits_semicolon_formulas(self):
         """FOL phase splits semicolon-separated formulas from translations."""

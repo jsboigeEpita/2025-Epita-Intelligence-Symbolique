@@ -623,60 +623,43 @@ RÉPONDS EN FORMAT JSON :
         """
         import re
 
+        from argumentation_analysis.agents.core.logic.fol_formula_sanitizer import (
+            FOLFormulaSanitizer,
+            scan_formula,
+        )
         from argumentation_analysis.agents.core.logic.modal_kb_identifier_normalizer import (
             ModalIdentifierNormalizer,
             fold_to_ascii,
         )
 
+        # #4290: the formulas are repaired BEFORE the signature is built — the
+        # operators are mapped onto the forms the parser reads, and the names
+        # used in TERM position are legalised and declared. The scan below is
+        # then nesting-aware: a flat regex never saw the application nested in
+        # another one (``Hope(french_high_command, CloseGap(armies_north))``),
+        # so it declared neither the functor nor the constant it carries.
+        sanitized = FOLFormulaSanitizer().sanitize_batch(list(formulas))
+        formulas = list(sanitized.sanitized_formulas)
+
         predicates: Dict[str, int] = {}  # name -> arity
         constants: Set[str] = set()
 
-        # Extended regex: handle accented chars, digits, and underscores in names.
-        # Matches both predicate (CamelCase) and function (lowercase) applications.
+        # Nesting-aware scan: an application in PREDICATE position declares a
+        # predicate, an application in TERM position (an argument of another
+        # application) declares a functor — the parser reads it as one.
         # Examples: EstHomme(x), est_president(x, y), P1(a, b), asserte(c1)
         for formula in formulas:
-            for match in re.finditer(
-                r"([A-Za-z_À-ÖØ-öø-ÿ][A-Za-z0-9_À-ÖØ-öø-ÿ]*)\(([^)]+)\)", formula
-            ):
-                pred_name = match.group(1)
-                args_str = match.group(2)
-                args = [a.strip() for a in args_str.split(",")]
-                args = [a for a in args if a]
-                arity = len(args)
-                if not arity:
-                    continue
-                if pred_name not in predicates or predicates[pred_name] < arity:
-                    predicates[pred_name] = arity
-                for arg in args:
-                    # Constant: starts with lowercase or digit (socrates, c1, 42).
-                    # Uppercase-starting identifiers (X, Y, Z) are FOL variables;
-                    # they are NOT declared in the Tweety signature (implicitly of
-                    # sort `thing`). #1630 retired the collected-but-prod-unread
-                    # `variables` set (#1019: a produced-but-never-read field is
-                    # decided, not kept).
-                    if not arg[0].isupper():
-                        constants.add(arg)
-
-        # Also scan for standalone lowercase identifiers not inside predicates
-        # (e.g. in "forall X: (Est(X) => Mortel(X))", there are no standalone constants,
-        #  but in "socrates && platon", socrates/platon are constants)
-        for formula in formulas:
-            # Remove already-recognized predicate applications to avoid false positives
-            stripped = re.sub(
-                r"[A-Za-z_À-ÖØ-öø-ÿ][A-Za-z0-9_À-ÖØ-öø-ÿ]*\([^)]*\)", "", formula
-            )
-            for match in re.finditer(r"\b([a-z_À-öø-ÿ][a-z0-9_À-öø-ÿ]*)\b", stripped):
-                word = match.group(1)
-                if word not in (
-                    "forall",
-                    "exists",
-                    "and",
-                    "or",
-                    "not",
-                    "true",
-                    "false",
-                ):
-                    constants.add(word)
+            scan = scan_formula(formula)
+            for name, arity in scan.predicates.items():
+                if name not in predicates or predicates[name] < arity:
+                    predicates[name] = arity
+            # Constant: starts with lowercase or digit (socrates, c1, 42).
+            # Uppercase-starting identifiers (X, Y, Z) are FOL variables;
+            # they are NOT declared in the Tweety signature (implicitly of
+            # sort `thing`). #1630 retired the collected-but-prod-unread
+            # `variables` set (#1019: a produced-but-never-read field is
+            # decided, not kept).
+            constants.update(scan.constants)
 
         # A predicate declaration must match ``[A-Za-z][A-Za-z0-9]*``: no
         # underscore (measured on the real JVM, #2468: ``A_Fait`` is refused).
@@ -710,6 +693,28 @@ RÉPONDS EN FORMAT JSON :
                 base = legaliser.legalize(pred_name)
             sanitized_predicates[base] = arity
             predicate_map[pred_name] = base
+
+        # #4290: a functor may not carry the name of a predicate — the parser
+        # reads a name in TERM position as a functor, and a name declared
+        # twice is refused. The predicate legaliser may have produced the
+        # name the sanitizer kept (both fold the same way), so the collision
+        # is settled here, where the final predicate names are known.
+        functor_map: Dict[str, str] = {}  # surface name -> declared name
+        formula_functor_rename: Dict[str, str] = {}  # declared -> declared
+        final_functors: Dict[str, int] = {}
+        taken_functors: Set[str] = set()
+        for surface, declared in sorted(sanitized.symbol_mapping.items()):
+            arity = sanitized.functors.get(declared, 1)
+            name = declared
+            count = 1
+            while name in sanitized_predicates or name in taken_functors:
+                count += 1
+                name = f"f{declared}" if count == 2 else f"f{declared}{count}"
+            functor_map[surface] = name
+            formula_functor_rename[declared] = name
+            taken_functors.add(name)
+            final_functors[name] = max(final_functors.get(name, 0), arity)
+
         # A constant is named neither like the sort nor like a predicate
         # (#2516): TPTP has one namespace for them, and EProver refuses a
         # name used with two arities.
@@ -767,6 +772,12 @@ RÉPONDS EN FORMAT JSON :
         for base, arity in sanitized_predicates.items():
             sort_args = ", ".join(["thing"] * arity)
             signature_lines.append(f"type({base}({sort_args}))")
+        # #4290: the functors the formulas use in TERM position are declared
+        # too — with NO space around "=", which the parser reads as an illegal
+        # character of the functor definition.
+        for name, arity in final_functors.items():
+            sort_args = ", ".join(["thing"] * arity)
+            signature_lines.append(f"type(thing={name}({sort_args}))")
 
         return {
             "sorts": sorts,
@@ -775,8 +786,19 @@ RÉPONDS EN FORMAT JSON :
             "signature_lines": signature_lines,
             "constant_map": constant_map,
             "predicate_map": predicate_map,
+            # #4290: the functors, the map that names them, and what the
+            # sanitizer did — so a state can say what was repaired instead of
+            # carrying the parser's abort.
+            "functors": final_functors,
+            "functor_map": functor_map,
+            "sanitization": {
+                "total_input": sanitized.total_input,
+                "total_sanitized": sanitized.total_sanitized,
+                "skipped_formulas": list(sanitized.skipped_formulas),
+                "symbol_mapping": dict(sanitized.symbol_mapping),
+            },
             "formulas": FOLLogicAgent._rename_to_signature(
-                formulas, predicate_map, constant_map
+                formulas, predicate_map, constant_map, formula_functor_rename
             ),
         }
 
@@ -808,6 +830,7 @@ RÉPONDS EN FORMAT JSON :
         formulas: List[str],
         predicate_map: Dict[str, str],
         constant_map: Dict[str, str],
+        functor_map: Optional[Dict[str, str]] = None,
     ) -> List[str]:
         """Rewrite ``formulas`` with the declared names (#2468).
 
@@ -815,6 +838,9 @@ RÉPONDS EN FORMAT JSON :
         it stands alone. One pass over each formula: a name is never renamed
         twice, so ``jean-paul`` -> ``jean_paul_v2`` cannot be caught again by
         the rule for ``jean_paul``.
+
+        #4290: a functor is renamed where it is applied too — it is read in
+        TERM position, which is where its name stands.
         """
         import re
 
@@ -825,10 +851,23 @@ RÉPONDS EN FORMAT JSON :
         consts = sorted(
             (k for k, v in constant_map.items() if k != v), key=len, reverse=True
         )
+        funcs = sorted(
+            (
+                k
+                for k, v in (functor_map or {}).items()
+                if k != v and k not in predicate_map
+            ),
+            key=len,
+            reverse=True,
+        )
         alternatives = []
         if preds:
             alternatives.append(
                 "(?P<pred>" + "|".join(map(re.escape, preds)) + r")(?=\()"
+            )
+        if funcs:
+            alternatives.append(
+                "(?P<func>" + "|".join(map(re.escape, funcs)) + r")(?=\()"
             )
         if consts:
             alternatives.append(
@@ -841,6 +880,8 @@ RÉPONDS EN FORMAT JSON :
         def rename(match):
             if match.lastgroup == "pred":
                 return predicate_map[match.group("pred")]
+            if match.lastgroup == "func":
+                return (functor_map or {})[match.group("func")]
             return constant_map[match.group("const")]
 
         return [pattern.sub(rename, formula) for formula in formulas]
@@ -854,11 +895,31 @@ RÉPONDS EN FORMAT JSON :
         and combines them with the formulas renamed to the declared names
         (#2468: the formulas used to go as written, so a name the signature
         had to rename was never declared).
+
+        #4290: the signature also declares the functors the formulas use in
+        TERM position — without them the parser refuses the belief set with
+        ``Functor 'X' has not been declared``.
         """
         meta = FOLLogicAgent.extract_fol_metadata(formulas)
         if not meta["constants"] and not meta["predicates"]:
             return formulas
         return meta["signature_lines"] + [""] + meta["formulas"]
+
+    @staticmethod
+    def signature_and_formulas(
+        formulas: List[str],
+    ) -> Tuple[str, List[str], Dict[str, Any]]:
+        """The belief set's text, the formulas it carries, and the metadata.
+
+        #4290: the belief set and the formulas the other phases read must be
+        the REPAIRED ones — a phase that reads the raw formulas parses a
+        formula the parser refuses. The metadata says what was repaired.
+        """
+        meta = FOLLogicAgent.extract_fol_metadata(formulas)
+        if not meta["constants"] and not meta["predicates"]:
+            return "\n".join(formulas), list(formulas), meta
+        text = "\n".join(meta["signature_lines"] + [""] + meta["formulas"])
+        return text, list(meta["formulas"]), meta
 
     def _validate_fol_formula(self, formula: str) -> bool:
         """Validation basique syntaxe FOL (accepts both Unicode and ASCII)."""
@@ -903,7 +964,10 @@ RÉPONDS EN FORMAT JSON :
             # parser needs the sorts and predicates declared first. Without
             # them every LLM conversion failed to parse, so no verdict was
             # ever computed on this path.
-            content_str = "\n".join(self.build_signature_prefixed_formulas(formulas))
+            # #4290: the belief set is built from the REPAIRED formulas, and
+            # the other phases read the same ones — a phase that read the raw
+            # formulas parsed a formula the parser refuses.
+            content_str, repaired, meta = self.signature_and_formulas(formulas)
             raw = bridge.check_consistency(content_str, "first_order")
             if inspect.isawaitable(raw):
                 raw = await raw
@@ -911,6 +975,15 @@ RÉPONDS EN FORMAT JSON :
             result.consistency_check = is_consistent
             if isinstance(raw, tuple) and len(raw) > 1:
                 result.consistency_message = str(raw[1])
+            # #4290: the reason names what was repaired, so a state never
+            # carries the parser's abort alone.
+            note = self._sanitization_note(meta)
+            if note:
+                result.consistency_message = (
+                    f"{result.consistency_message} ({note})"
+                    if result.consistency_message
+                    else note
+                )
 
             # Calcul d'inférences
             if is_consistent is None:
@@ -920,7 +993,7 @@ RÉPONDS EN FORMAT JSON :
                     result.consistency_message = "Cohérence NON DÉCIDÉE par le solveur."
                 result.confidence_score = 0.5
             elif is_consistent and hasattr(bridge, "derive_inferences"):
-                raw_inf = bridge.derive_inferences(formulas)
+                raw_inf = bridge.derive_inferences(repaired)
                 if inspect.isawaitable(raw_inf):
                     raw_inf = await raw_inf
                 result.inferences = raw_inf
@@ -933,7 +1006,7 @@ RÉPONDS EN FORMAT JSON :
 
             # Génération d'interprétations
             if hasattr(bridge, "generate_models"):
-                raw_models = bridge.generate_models(formulas)
+                raw_models = bridge.generate_models(repaired)
                 if inspect.isawaitable(raw_models):
                     raw_models = await raw_models
                 result.interpretations = raw_models
@@ -949,6 +1022,28 @@ RÉPONDS EN FORMAT JSON :
             result.confidence_score = 0.1
 
         return result
+
+    @staticmethod
+    def _sanitization_note(meta: Dict[str, Any]) -> str:
+        """One line naming what the FOL sanitizer repaired (#4290).
+
+        A reason that says only "the parser refused" leaves the reader with no
+        idea what was done with the formulas; this says what was read, what was
+        declared and what was left out.
+        """
+        sanitization = meta.get("sanitization") or {}
+        functors = meta.get("functors") or {}
+        parts = [
+            "FOL sanitizer: "
+            f"{sanitization.get('total_sanitized', 0)}/"
+            f"{sanitization.get('total_input', 0)} formulas read"
+        ]
+        if functors:
+            parts.append(f"{len(functors)} functor(s) declared")
+        skipped = sanitization.get("skipped_formulas") or []
+        if skipped:
+            parts.append(f"{len(skipped)} formula(s) left unread")
+        return ", ".join(parts)
 
     async def _enrich_analysis(
         self,

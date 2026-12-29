@@ -44,6 +44,20 @@ FUNCTORDEC ::== "type" "(" SORTNAME "=" FUNCTORNAME "(" (SORTNAME ("," SORTNAME)
     type(EstMortel(homme))
     type(Influence(ecrivain, culture))
     ```
+-   **Functor Example:**
+    ```
+    type(homme=pere(homme))
+    type(homme= mere(homme,homme))
+    ```
+    **No space around `=`** (measured on the real JVM, #4290): a space is an
+    illegal character of the functor definition — `type(homme = pere(homme))`
+    is refused with `Illegal characters in functor definition ' pere'`.
+
+**A name in TERM position is read as a functor** (measured on the real JVM,
+issue #4290): an application used as the ARGUMENT of another application needs
+a functor declaration. A predicate declaration does not serve there
+(`Functor 'x' has not been declared`), and the name itself is not the defect
+— a capitalised functor name is accepted as such.
 
 ### Formulas (`FORMULAS`)
 The logical formulas that constitute the knowledge base. They appear after all declarations.
