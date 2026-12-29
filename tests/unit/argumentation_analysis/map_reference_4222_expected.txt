@@ -25,7 +25,7 @@ Présente le mouvement 1. Ce qu'il veut faire admettre : Une idée. Raisons que 
 > « Mouvement 1 : cette proposition singulière décrit un choix public. »
 
 - Sophisme relevé — autre (famille famille ; confiance du détecteur : 0,7 — lecture ferme) :<SPACE>
-- Note de qualité d'ensemble : u1 0,7.
+- Note de qualité d'ensemble : 0,7 pour le passage « Mouvement 1 : cette proposition singulière décrit un […] ».
 
 **3. « Mouvement 2 : cette proposition singulière décrit un […] »** — récit
 
