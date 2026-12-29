@@ -34,6 +34,8 @@ every cycle, so what moves between two cycles is the pipeline. Produce it
 again only when the pipeline's model changes, and say so in the cycle's
 report.
 
+For the well-posed witness (#4203), select `--prompt mapped`; it is a separate comparator and does not replace the default `generic` witness.
+
 The **judged text** is frozen on purpose too, and by the cycle itself
 (#4169): the judge reads the text the code of the day renders, so a merge
 between two passes of one cycle would give the two passes two texts. The
