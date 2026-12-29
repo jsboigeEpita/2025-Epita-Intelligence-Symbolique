@@ -44,7 +44,7 @@ La frontière avec le **paquet frère `argumentation_analysis/utils/`** (37 entr
 **Aucun exécutable propre au paquet.** Trois voies réelles, une quatrième dépréciée :
 
 1. **Import direct** — `from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key` (`argumentation_analysis/core/io_manager.py:13`). C'est la voie dominante.
-2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (`argumentation_analysis/pipelines/reporting_pipeline.py:74`, `scripts/reporting/compare_rhetorical_agents_simple.py:32`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
+2. **Façade** — `from argumentation_analysis.core.utils.file_utils import load_json_file, ...` (imports de module dans `argumentation_analysis/pipelines/reporting_pipeline.py` et `scripts/reporting/compare_rhetorical_agents_simple.py`). Quatre noms réels atteignent la production par ce chemin (voir Amont / aval) — l'ancien troisième consommateur `embedding_pipeline.py` a été retiré (#2116 A1).
 3. **Suite canonique** (`pytest.ini`, `testpaths = tests`) :
    ```
    pytest tests/unit/argumentation_analysis/utils/core_utils/ -v
@@ -67,7 +67,7 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 | `logging_utils` | **9** | aa 5, scripts 4 | `pipelines/analysis_pipeline.py:37`, `agents/core/logic/tweety_initializer.py:22` |
 | `cli_utils` | **5** | aa 2, scripts 3 | `scripts/orchestration/run_extract_repair.py:38` |
 | `shell_utils` | **4** | project_core 4 | `project_core/core_from_scripts/environment_manager.py:14`, `.../validation_engine.py:6`, `.../strategies/base_strategy.py:4`, `project_core/managers/repository_manager.py:8` |
-| `file_utils` (façade) | **2** | aa 1, scripts 1 | `pipelines/reporting_pipeline.py:74`, `scripts/reporting/compare_rhetorical_agents_simple.py:32` |
+| `file_utils` (façade) | **2** | aa 1, scripts 1 | imports de module dans `pipelines/reporting_pipeline.py` et `scripts/reporting/compare_rhetorical_agents_simple.py` |
 | `file_loaders` | 2 (+4 noms via façade) | aa 1, scripts 1 | `agents/core/informal/informal_definitions.py:44` (`load_csv_file`), `scripts/data_preparation/generate_taxonomy_subsets.py:11` |
 | `reporting_utils` | 2 | aa 1, scripts 1 | `pipelines/reporting_pipeline.py:80-82`, `scripts/reporting/compare_rhetorical_agents_simple.py:41` |
 | `llm_completion_guard` | 2 | aa 2 | `agents/core/logic/watson_logic_assistant.py:22`, `services/ai_shield/layers/llm_validator.py:14` (**consommateur inter-paquets**) |
@@ -92,10 +92,10 @@ Mesure résolue par `ast` sur tout le dépôt, hors `libs/` (vendored), en disti
 
 | Nom | Feuille | Site de production |
 |---|---|---|
-| `load_json_file` | `file_loaders.py` | `reporting_pipeline.py:74`, `compare_rhetorical_agents_simple.py:32` |
-| `load_text_file` | `file_loaders.py` | `reporting_pipeline.py:74` |
-| `load_csv_file` | `file_loaders.py` | `reporting_pipeline.py:74` |
-| `save_markdown_to_html` | `markdown_utils.py` | `reporting_pipeline.py:74` |
+| `load_json_file` | `file_loaders.py` | imports de module dans `reporting_pipeline.py` et `compare_rhetorical_agents_simple.py` |
+| `load_text_file` | `file_loaders.py` | import de module dans `reporting_pipeline.py` |
+| `load_csv_file` | `file_loaders.py` | import de module dans `reporting_pipeline.py` |
+| `save_markdown_to_html` | `markdown_utils.py` | import de module dans `reporting_pipeline.py` |
 
 (`load_document_content` et `sanitize_filename` ne figurent plus ici : leur unique site de production était `embedding_pipeline.py:59`, retiré #2116 A1.)
 
