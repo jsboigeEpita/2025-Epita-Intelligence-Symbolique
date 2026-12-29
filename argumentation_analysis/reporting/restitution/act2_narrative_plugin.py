@@ -68,6 +68,9 @@ from argumentation_analysis.agents.core.counter_argument.objection_aim import (
 from argumentation_analysis.agents.core.counter_argument.document_reply import (
     reply_note,  # #4176 — does the document reply to the objection
 )
+from argumentation_analysis.agents.core.counter_argument.outside_fact import (
+    outside_fact_note,  # #4288 — does the objection rest on an outside fact
+)
 from argumentation_analysis.core.fallacy_attribution import (  # #3180
     author_pair_on_document,  # #3919
     confidence_of,  # #3231
@@ -395,6 +398,9 @@ class CounterEvidence:
     # #4176 — whether the document replies to this objection, in one of the two
     # fixed forms; empty when the run did not ask.
     reply_note: str = ""
+    # #4288 — that the objection rests on a fact from outside the text, in one
+    # fixed form; empty when it declares none or says nothing.
+    outside_note: str = ""
 
 
 # Total number of argumentative virtues the evaluator knows about. Used only
@@ -1683,6 +1689,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
                 target_arg_id=str(tid),
                 snippet=_truncate(ca.get("counter_content", ""), _COUNTER_CAP),
                 reply_note=reply_note(ca),
+                outside_note=outside_fact_note(ca),
             )
         )
 
@@ -2749,6 +2756,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
                 )
                 if ca.reply_note:
                     lines.append(f"        {ca.reply_note}")
+                # #4288 — the writer is told that the objection rests on a fact
+                # the text does not state, so that it does not present that
+                # fact as established.
+                if ca.outside_note:
+                    lines.append(f"        {ca.outside_note}")
             if a.dung_rejected and a.dung_attacker_quote and a.dung_target_quote:
                 lines.append(
                     "      Graphe de Dung : l'analyse met ces deux passages en opposition : "

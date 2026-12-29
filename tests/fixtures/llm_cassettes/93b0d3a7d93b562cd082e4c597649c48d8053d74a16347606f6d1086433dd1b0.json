@@ -1,0 +1,23 @@
+{
+  "key": "93b0d3a7d93b562cd082e4c597649c48d8053d74a16347606f6d1086433dd1b0",
+  "value": [
+    {
+      "role": "assistant",
+      "content": "```json\n{\"fallacy_name\": \"Ipse dixit\", \"taxonomy_pk\": \"93\", \"explanation\": \"Le texte présente comme incontestable une affirmation sur la politique économique, sans aucune preuve, en se fondant uniquement sur la parole du président. Cela relève de l'Ipse dixit, qui donne à l'affirmation d'une autorité valeur de preuve.\", \"confidence\": 0.5, \"move_author\": \"reported\", \"move_author_label\": \"le président\"}\n```",
+      "finish_reason": "stop",
+      "served_model": "claude-haiku-5-5",
+      "metadata": {
+        "logprobs": null,
+        "id": "msg_011CiVzgNero4XwGuZEvA9Rm",
+        "created": 1798546312,
+        "system_fingerprint": null,
+        "usage": {
+          "prompt_tokens": 29766,
+          "prompt_tokens_details": null,
+          "completion_tokens": 628,
+          "completion_tokens_details": null
+        }
+      }
+    }
+  ]
+}

@@ -356,25 +356,49 @@ def _words(text: Any) -> set[str]:
     return {w.lower() for w in _WORD.findall(str(text or ""))}
 
 
+def _rests_rank(c: Record) -> int:
+    """#4288 — what an objection says it rests on; the lower, the better.
+
+    0: it says it rests on the passage (``outside_fact`` empty). 1: it was not
+    asked, or did not say (no key) — neither is presumed of it. 2: it says it
+    rests on a fact from outside the text.
+
+    Local import (#3640): the package of the agents loads the model stack, and
+    this module is loaded when a map is asked for.
+    """
+    from argumentation_analysis.agents.core.counter_argument.outside_fact import (
+        declared_outside_fact,
+    )
+
+    fact = declared_outside_fact(c)
+    if fact is None:
+        return 1
+    return 2 if fact else 0
+
+
 def printed_objection(m: Record) -> int | None:
     """#4279 — the objection a movement prints, as its index among its
     objections; ``None`` when it prints none.
 
-    Among the movement's objections whose passage is known, the one sharing
-    the most words with that passage; the first of equals. The evaluator's
-    verdict is not read: an objection the map can situate is printed whether
-    or not it was held admissible.
+    Among the movement's objections whose passage is known: #4288 — first one
+    that says it rests on the passage, then one that says nothing, then one
+    that says it rests on a fact from outside the text; then the one sharing
+    the most words with that passage, as in #4279; the first of equals. The
+    evaluator's verdict is not read: an objection the map can situate is
+    printed whether or not it was held admissible.
     """
     passages = m.get("counter_passages") or []
     best: int | None = None
+    rank = 0
     most = 0
     for j, c in enumerate(m["counters"]):
         passage = _words(passages[j] if j < len(passages) else None)
         if not passage:
             continue
         shared = len(_words(c.get("counter_content")) & passage)
-        if best is None or shared > most:
-            best, most = j, shared
+        rests = _rests_rank(c)
+        if best is None or (rests, -shared) < (rank, -most):
+            best, rank, most = j, rests, shared
     return best
 
 
@@ -664,8 +688,21 @@ def render_map(
             shown = 1
             # #4279 — the aim and the objection; the mark and the verdict
             # computed without the passage are no longer printed.
-            aim = component_fr(c.get("attacked_component"))
-            paren = f" ({aim})" if aim else ""
+            # #4288 — the line says when the objection rests on a fact from
+            # outside the text: nothing here verified it. Local import (#3640).
+            from argumentation_analysis.agents.core.counter_argument.outside_fact import (
+                outside_fact_note,
+            )
+
+            parts = [
+                part
+                for part in (
+                    component_fr(c.get("attacked_component")),
+                    outside_fact_note(c),
+                )
+                if part
+            ]
+            paren = f" ({' ; '.join(parts)})" if parts else ""
             lines.append(
                 f"- Objection de l'analyse{paren} : {one_line(c.get('counter_content'))}"
             )

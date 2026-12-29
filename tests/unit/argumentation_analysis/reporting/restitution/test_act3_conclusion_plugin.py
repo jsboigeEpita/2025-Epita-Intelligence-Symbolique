@@ -286,6 +286,9 @@ class TestBuildEvidence:
             "target_arg_id",
             "snippet",
             "reply_note",
+            # #4288 — the note saying the objection rests on a fact from
+            # outside the text: a note, not a verdict.
+            "outside_note",
         }
         assert cs.strategy == "contre-exemple"
         assert cs.snippet == "Attaque la thèse, pas la personne."
