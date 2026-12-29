@@ -1,11 +1,13 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import ArgumentAnalyzer from './ArgumentAnalyzer';
 import { AppProvider } from '../context/AppContext';
 
-// The readable report on the analysis page (#4265, item 360): an option, off by
-// default, that asks the REST route for the three acts and the argument map, and
-// shows the named cause when the report is missing.
+// The readable report on the analysis page (#4265, item 360; in two steps since
+// #4319): the page asks for the run, gets its identifier at once, then reads
+// the run's state until the report is written — or until the run names why it
+// is not. The page finds its report again after a reload, and it shows the
+// progress while the run goes on.
 
 const DOCUMENT = 'Alpha grows slowly. Beta needs sunlight.';
 
@@ -29,6 +31,29 @@ const REPORT_TEXT = [
   '**Fait** : une plante pousse.'
 ].join('\n');
 
+const RUNNING = {
+  run_id: 'r1',
+  status: 'running',
+  phases_done: 1,
+  phases_total: 3,
+  report: null,
+  error: null,
+};
+
+const COMPLETED = {
+  run_id: 'r1',
+  status: 'completed',
+  phases_done: 3,
+  phases_total: 3,
+  report: {
+    status: 'written',
+    text: REPORT_TEXT,
+    argument_map_status: 'completed',
+    argument_map_cause: null,
+  },
+  error: null,
+};
+
 const renderAnalyzer = () =>
   render(
     <AppProvider>
@@ -43,17 +68,67 @@ const typeAndSubmit = (value) => {
   fireEvent.click(screen.getByRole('button', { name: /Analyser l'argument/ }));
 };
 
-const answer = (body) =>
+const answer = (body, status = 200) =>
   Promise.resolve({
-    ok: true,
+    ok: status >= 200 && status < 300,
+    status,
     json: () => Promise.resolve(body),
   });
 
-describe('ArgumentAnalyzer — readable report (#4265)', () => {
+// The fetch double: the POST answers at once with the run's identifier, the
+// GETs answer with the states the run goes through.
+const makeFetch = (states) => {
+  let reads = 0;
+  return jest.fn((url) => {
+    if (url === '/api/report/runs') {
+      return answer({
+        run_id: 'r1',
+        status: 'queued',
+        websocket: '/ws/analysis/r1',
+        retention_seconds: 3600,
+      });
+    }
+    const state = states[Math.min(reads, states.length - 1)];
+    reads += 1;
+    return answer(state);
+  });
+};
+
+// The channel the run's progress is emitted on. The page only uses it as a
+// wake-up — the relay does not relay WebSockets (#858), so the state is read
+// again on a schedule too.
+class FakeSocket {
+  constructor(url) {
+    this.url = url;
+    this.readyState = 0;
+    FakeSocket.instances.push(this);
+  }
+
+  close() {
+    this.readyState = 3;
+  }
+
+  send() {}
+
+  emit(payload) {
+    if (this.onmessage) this.onmessage({ data: JSON.stringify(payload) });
+  }
+}
+FakeSocket.instances = [];
+
+describe('ArgumentAnalyzer — the readable report, in two steps (#4319)', () => {
   const originalFetch = global.fetch;
+  const originalWebSocket = global.WebSocket;
+
+  beforeEach(() => {
+    FakeSocket.instances = [];
+    global.WebSocket = FakeSocket;
+    window.localStorage.clear();
+  });
 
   afterEach(() => {
     global.fetch = originalFetch;
+    global.WebSocket = originalWebSocket;
     jest.restoreAllMocks();
   });
 
@@ -63,28 +138,16 @@ describe('ArgumentAnalyzer — readable report (#4265)', () => {
     expect(option).not.toBeChecked();
   });
 
-  test('asks the workflow route with render_report and shows the three acts and the map', async () => {
-    global.fetch = jest.fn(() =>
-      answer({
-        workflow: 'spectacular',
-        status: 'completed',
-        results: {},
-        report: {
-          status: 'written',
-          text: REPORT_TEXT,
-          argument_map_status: 'completed',
-          argument_map_cause: null,
-        },
-      })
-    );
+  test('the request answers at once with the identifier, the state moves, and the report arrives', async () => {
+    global.fetch = makeFetch([RUNNING, COMPLETED]);
     renderAnalyzer();
     fireEvent.click(screen.getByTestId('render-report-option'));
     typeAndSubmit(DOCUMENT);
 
-    const body = await screen.findByTestId('report-text');
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    // The request answers at once: the identifier, and nothing else.
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
     const [url, init] = global.fetch.mock.calls[0];
-    expect(url).toBe('/api/workflow/custom');
+    expect(url).toBe('/api/report/runs');
     expect(init.method).toBe('POST');
     expect(JSON.parse(init.body)).toEqual({
       text: DOCUMENT,
@@ -92,6 +155,19 @@ describe('ArgumentAnalyzer — readable report (#4265)', () => {
       render_report: true,
     });
 
+    // The state is read at the run's own address, and it moves.
+    await waitFor(() =>
+      expect(screen.getByTestId('report-progress')).toHaveTextContent('1 / 3 phases')
+    );
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/report/runs/r1');
+
+    // The channel wakes the reader: the report is there.
+    await waitFor(() => expect(FakeSocket.instances.length).toBeGreaterThan(0));
+    const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
+    expect(socket.url).toContain('/ws/analysis/r1');
+    act(() => socket.emit({ type: 'status', status: 'running' }));
+
+    const body = await screen.findByTestId('report-text');
     expect(body).toHaveTextContent('Acte I — Mise en situation');
     expect(body).toHaveTextContent('Acte II — Récit dialectique');
     expect(body).toHaveTextContent('Acte III — Conclusion actionnable');
@@ -101,18 +177,42 @@ describe('ArgumentAnalyzer — readable report (#4265)', () => {
     );
   });
 
-  test('shows the named cause when the report was not written', async () => {
-    global.fetch = jest.fn(() =>
-      answer({
-        workflow: 'spectacular',
+  test('a second read after a disconnection finds the report again', async () => {
+    global.fetch = makeFetch([RUNNING, COMPLETED]);
+    const first = renderAnalyzer();
+    fireEvent.click(screen.getByTestId('render-report-option'));
+    typeAndSubmit(DOCUMENT);
+
+    await waitFor(() => expect(FakeSocket.instances.length).toBeGreaterThan(0));
+    const socket = FakeSocket.instances[FakeSocket.instances.length - 1];
+    act(() => socket.emit({ type: 'status', status: 'running' }));
+    await screen.findByTestId('report-text');
+
+    // The connection drops and the page is loaded again: the identifier is
+    // remembered, and the report is found at the same address.
+    first.unmount();
+    renderAnalyzer();
+
+    expect(await screen.findByTestId('report-text')).toHaveTextContent(
+      'Acte I — Mise en situation'
+    );
+    expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
+  });
+
+  test('a failed run leaves its named reason at the same address', async () => {
+    global.fetch = makeFetch([
+      {
+        run_id: 'r1',
         status: 'failed',
-        error: 'boom',
+        phases_done: 0,
+        phases_total: 3,
         report: {
           status: 'not_written',
           cause: 'the run failed (RuntimeError)',
         },
-      })
-    );
+        error: 'the run failed (RuntimeError)',
+      },
+    ]);
     renderAnalyzer();
     fireEvent.click(screen.getByTestId('render-report-option'));
     typeAndSubmit(DOCUMENT);
@@ -121,22 +221,42 @@ describe('ArgumentAnalyzer — readable report (#4265)', () => {
     expect(cause).toHaveTextContent("Le rapport n'a pas été écrit");
     expect(cause).toHaveTextContent('the run failed (RuntimeError)');
     expect(screen.queryByTestId('report-text')).not.toBeInTheDocument();
+    expect(global.fetch.mock.calls[1][0]).toBe('/api/report/runs/r1');
+  });
+
+  test('a run that is no longer readable says so', async () => {
+    global.fetch = jest.fn((url) => {
+      if (url === '/api/report/runs') {
+        return answer({
+          run_id: 'r1',
+          status: 'queued',
+          websocket: '/ws/analysis/r1',
+          retention_seconds: 3600,
+        });
+      }
+      return answer({ detail: 'Report run not found' }, 404);
+    });
+    renderAnalyzer();
+    fireEvent.click(screen.getByTestId('render-report-option'));
+    typeAndSubmit(DOCUMENT);
+
+    const gone = await screen.findByTestId('report-gone');
+    expect(gone).toHaveTextContent("Ce rapport n'est plus lisible");
+    expect(screen.queryByTestId('report-progress')).not.toBeInTheDocument();
   });
 
   test('names a failed argument map while the report survives', async () => {
-    global.fetch = jest.fn(() =>
-      answer({
-        workflow: 'spectacular',
-        status: 'completed',
-        results: {},
+    global.fetch = makeFetch([
+      {
+        ...COMPLETED,
         report: {
           status: 'written',
           text: REPORT_TEXT,
           argument_map_status: 'failed',
           argument_map_cause: 'ValueError',
         },
-      })
-    );
+      },
+    ]);
     renderAnalyzer();
     fireEvent.click(screen.getByTestId('render-report-option'));
     typeAndSubmit(DOCUMENT);

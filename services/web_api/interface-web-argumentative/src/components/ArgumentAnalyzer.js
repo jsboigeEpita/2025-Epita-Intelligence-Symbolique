@@ -1,5 +1,6 @@
-import React, { useRef, useState } from 'react';
-import { analyzeText, renderReport } from '../services/api';
+import React, { useEffect, useRef, useState } from 'react';
+import { analyzeText, getReportRun, startReportRun, REPORT_POLL_INTERVAL_MS } from '../services/api';
+import useWebSocket from '../services/useWebSocket';
 import { useAppContext } from '../context/AppContext';
 import ReportText from './ReportText';
 import './ArgumentAnalyzer.css';
@@ -13,6 +14,35 @@ const ARGUMENT_MAP_LABELS = {
   failed: 'non lue'
 };
 
+// #4319 — l'identifiant de la course, gardé pour que la page rechargée
+// retrouve son rapport à la même adresse. Le texte soumis, lui, n'est jamais
+// écrit : il ne reste que dans la course, le temps qu'elle dure.
+const REPORT_RUN_KEY = 'epita:report-run';
+
+const storedRunId = () => {
+  try {
+    return window.localStorage.getItem(REPORT_RUN_KEY);
+  } catch {
+    return null;
+  }
+};
+
+const rememberRunId = (runId) => {
+  try {
+    window.localStorage.setItem(REPORT_RUN_KEY, runId);
+  } catch {
+    // Un stockage refusé coûte la reprise après rechargement, rien de plus.
+  }
+};
+
+const forgetRunId = () => {
+  try {
+    window.localStorage.removeItem(REPORT_RUN_KEY);
+  } catch {
+    // Idem.
+  }
+};
+
 const ArgumentAnalyzer = () => {
   const {
     analysisResult,
@@ -24,10 +54,15 @@ const ArgumentAnalyzer = () => {
   } = useAppContext();
 
   const [error, setError] = useState(null);
-  // #4265 (item 360) : le rapport lisible (trois actes + carte des arguments)
-  // vient de la route des workflows, pas de /api/analyze ; il a sa propre
-  // réponse et son propre panneau.
-  const [reportResult, setReportResult] = useState(null);
+  // #4319 — le rapport lisible est une *course* : la page la demande, reçoit
+  // son identifiant, puis relit son état jusqu'à ce qu'elle sache si le
+  // rapport a été écrit, et pourquoi il ne l'a pas été s'il ne l'a pas été.
+  const [runId, setRunId] = useState(null);
+  const [runState, setRunState] = useState(null);
+  // Le rapport n'est plus lisible : son temps de lecture est passé.
+  const [runGone, setRunGone] = useState(false);
+  // Chaque événement du canal réveille la lecture de l'état.
+  const [wake, setWake] = useState(0);
   // #2526 : la route calcule la structure à chaque appel, et les sophismes sur
   // demande. Qualité globale, type d'argument, force et cohérence ne sont
   // calculés par rien : la vue ne les affiche plus.
@@ -70,20 +105,35 @@ const ArgumentAnalyzer = () => {
 
     try {
       if (options.render_report) {
-        // Le rapport lisible : les trois actes et la carte, par la route des
-        // workflows (option `render_report` de l'API, demandée ici seulement).
+        // Le rapport lisible : les trois actes et la carte, par la course des
+        // rapports (#4319). La page ne tient pas la requête ouverte : elle
+        // demande, reçoit l'identifiant, et relit l'état.
         setAnalysisResult(null);
-        const result = await renderReport(text);
-        setReportResult(result);
+        setRunState(null);
+        setRunGone(false);
+        const accepted = await startReportRun(text);
+        rememberRunId(accepted.run_id);
+        setRunId(accepted.run_id);
+        setRunState({
+          run_id: accepted.run_id,
+          status: accepted.status,
+          phases_done: 0,
+          phases_total: 0,
+          report: null,
+          error: null,
+        });
       } else {
-        setReportResult(null);
+        setRunId(null);
+        setRunState(null);
+        setRunGone(false);
+        forgetRunId();
         const result = await analyzeText(text, options);
         setAnalysisResult(result);
       }
     } catch (err) {
       setError('Erreur lors de l\'analyse : ' + err.message);
       setAnalysisResult(null);
-      setReportResult(null);
+      setRunState(null);
     } finally {
       setIsLoading(false);
     }
@@ -92,21 +142,89 @@ const ArgumentAnalyzer = () => {
   const loadExample = (example) => {
     updateTextInput('analyzer', example.text);
     setAnalysisResult(null);
-    setReportResult(null);
+    setRunId(null);
+    setRunState(null);
+    setRunGone(false);
+    forgetRunId();
     setError(null);
   };
 
   const clearAll = () => {
     updateTextInput('analyzer', '');
     setAnalysisResult(null);
-    setReportResult(null);
+    setRunId(null);
+    setRunState(null);
+    setRunGone(false);
+    forgetRunId();
     setError(null);
   };
 
-  // Le rapport lu sur la réponse : écrit, ou la cause nommée de son absence.
-  const report = reportResult?.report || null;
+  // #4319 — la course que la page suit. Au rechargement, la page reprend la
+  // course qu'elle avait demandée : le résultat reste lisible après la fin,
+  // pendant le temps annoncé par la route.
+  useEffect(() => {
+    const remembered = storedRunId();
+    if (remembered) {
+      setRunId(remembered);
+    }
+  }, []);
+
+  // La lecture de l'état : elle recommence sur chaque réveil du canal, et
+  // se répète seule tant que la course va — le relais web ne relaie pas les
+  // WebSockets (#858), donc la répétition est le plancher, pas le canal.
+  useEffect(() => {
+    if (!runId) return undefined;
+
+    let cancelled = false;
+    let timer = null;
+
+    const read = async () => {
+      try {
+        const state = await getReportRun(runId);
+        if (cancelled) return;
+        setRunState(state);
+        if (state.status === 'completed' || state.status === 'failed') return;
+        timer = setTimeout(read, REPORT_POLL_INTERVAL_MS);
+      } catch (err) {
+        if (cancelled) return;
+        if (err.status === 404) {
+          // Le temps de lecture est passé : la page cesse de relire.
+          setRunGone(true);
+          forgetRunId();
+          return;
+        }
+        // Une lecture ratée est passagère : on réessaie, et on le dit.
+        setError("Erreur lors de la lecture de l'état du rapport : " + err.message);
+        timer = setTimeout(read, REPORT_POLL_INTERVAL_MS);
+      }
+    };
+
+    read();
+
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [runId, wake]);
+
+  // Le canal : il ne porte que des noms et des états, et ne sert qu'à
+  // réveiller la lecture — la page ne s'y fie pas pour apprendre la fin.
+  const { messages } = useWebSocket('analysis', runId, { autoReconnect: false });
+
+  useEffect(() => {
+    if (messages.length > 0) {
+      setWake((w) => w + 1);
+    }
+  }, [messages]);
+
+  // L'état lu sur la course : le rapport écrit, ou la cause nommée de son
+  // absence.
+  const report = runState?.report || null;
   const reportWritten = report?.status === 'written' && Boolean(report.text);
-  const reportCause = report?.cause || reportResult?.error || 'cause inconnue';
+  const reportCause = report?.cause || runState?.error || 'cause inconnue';
+  const runFinished = runState?.status === 'completed' || runState?.status === 'failed';
+  const phasesDone = runState?.phases_done || 0;
+  const phasesTotal = runState?.phases_total || 0;
 
   // La confiance du détecteur, sur les classes de couleur `severity-*` du CSS.
   const getConfidenceColor = (confidence) => {
@@ -236,8 +354,9 @@ const ArgumentAnalyzer = () => {
         </div>
       )}
 
-      {/* Rapport lisible (#4265, item 360) : les trois actes et la carte */}
-      {reportResult && (
+      {/* Rapport lisible (#4265, item 360 ; en deux temps depuis #4319) :
+          la course, son progrès, puis les trois actes et la carte. */}
+      {runId && (
         <div className="analysis-results report-results" data-testid="analyzer-report">
           <div className="results-header">
             <h3>📖 Rapport lisible</h3>
@@ -246,7 +365,30 @@ const ArgumentAnalyzer = () => {
             </div>
           </div>
 
-          {reportWritten ? (
+          {!runFinished && !runGone && (
+            <div className="report-progress" data-testid="report-progress">
+              <p>
+                {phasesTotal > 0
+                  ? `${phasesDone} / ${phasesTotal} phases`
+                  : 'Analyse commencée…'}
+              </p>
+              <p className="report-run-id" data-testid="report-run-id">
+                Course {runId}
+              </p>
+            </div>
+          )}
+
+          {runGone && (
+            <div className="report-cause" data-testid="report-gone">
+              <h4>⏳ Ce rapport n'est plus lisible</h4>
+              <p>
+                Le temps de lecture qui suivait sa fin est passé, ou le service
+                a été relancé. Demandez-le de nouveau pour le refaire.
+              </p>
+            </div>
+          )}
+
+          {runFinished && (reportWritten ? (
             <>
               <ReportText text={report.text} />
               {report.argument_map_status && (
@@ -262,7 +404,7 @@ const ArgumentAnalyzer = () => {
               <h4>⚠️ Le rapport n'a pas été écrit</h4>
               <p>{reportCause}</p>
             </div>
-          )}
+          ))}
         </div>
       )}
 

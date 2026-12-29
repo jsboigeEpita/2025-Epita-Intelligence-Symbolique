@@ -8,17 +8,21 @@ import asyncio
 import dataclasses
 import logging
 import uuid
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Any, Awaitable, Callable, Dict, List, Optional, cast
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, cast
 
 from .proposal_models import (
+    CustomWorkflowRequest,
     DeliberationStatus,
     DeliberationStatusResponse,
     Proposal,
     ProposalCreate,
     ProposalStatus,
     ReportPayload,
+    ReportRunAccepted,
+    ReportRunState,
+    ReportRunStatus,
     VoteCreate,
     VoteResponse,
 )
@@ -441,3 +445,349 @@ def get_proposal_store() -> ProposalStore:
     if _store is None:
         _store = ProposalStore()
     return _store
+
+
+# ──── Report runs (#4319) ────
+
+
+#: #4319 — the stated time. A finished run stays readable this long after its
+#: end, then is dropped. Nothing of a run ever reaches a disk.
+REPORT_RUN_RETENTION_SECONDS = 3600
+
+
+@dataclasses.dataclass
+class ReportRun:
+    """One report run, as the process holds it — in memory, nowhere else.
+
+    ``request`` carries the text the run was given: it is there for as long as
+    the run needs it, and is released when the run ends.
+    """
+
+    run_id: str
+    workflow: str
+    orchestration_mode: str
+    started_at: datetime
+    request: Optional[CustomWorkflowRequest] = None
+    status: ReportRunStatus = ReportRunStatus.QUEUED
+    phases_done: int = 0
+    phases_total: int = 0
+    report: Optional[ReportPayload] = None
+    error: Optional[str] = None
+    completed_at: Optional[datetime] = None
+
+
+class ReportRunStore:
+    """#4319 — the report runs, in memory.
+
+    A run is opened by the request that answers its identifier at once, moved
+    by the run itself, and read by the status route until the stated time
+    after its end. Nothing here reaches a disk: the text a run was given lives
+    in this process's memory from its request to its end and is released there;
+    the result stays readable for ``retention_seconds`` after that, and is
+    dropped when that time has passed — at the next read or creation, which is
+    when the store looks.
+    """
+
+    def __init__(
+        self,
+        retention_seconds: int = REPORT_RUN_RETENTION_SECONDS,
+        clock: Optional[Callable[[], datetime]] = None,
+    ) -> None:
+        self._retention_seconds = retention_seconds
+        self._clock = clock or datetime.utcnow
+        self._runs: Dict[str, ReportRun] = {}
+
+    @property
+    def retention_seconds(self) -> int:
+        return self._retention_seconds
+
+    def create(self, request: CustomWorkflowRequest) -> ReportRunAccepted:
+        """Open a run for ``request``: the identifier is the answer at once."""
+        self._drop_expired()
+        run_id = uuid.uuid4().hex
+        self._runs[run_id] = ReportRun(
+            run_id=run_id,
+            workflow=request.workflow,
+            orchestration_mode=request.orchestration_mode,
+            started_at=self._clock(),
+            request=request,
+        )
+        return ReportRunAccepted(
+            run_id=run_id,
+            websocket=f"/ws/analysis/{run_id}",
+            retention_seconds=self._retention_seconds,
+        )
+
+    def state(self, run_id: str) -> Optional[ReportRunState]:
+        """What the status route reads: ``None`` for a run it cannot give."""
+        self._drop_expired()
+        run = self._runs.get(run_id)
+        if run is None:
+            return None
+        return ReportRunState(
+            run_id=run.run_id,
+            status=run.status,
+            phases_done=run.phases_done,
+            phases_total=run.phases_total,
+            report=run.report,
+            error=run.error,
+            started_at=run.started_at,
+            completed_at=run.completed_at,
+            expires_at=(
+                run.completed_at + timedelta(seconds=self._retention_seconds)
+                if run.completed_at is not None
+                else None
+            ),
+            retention_seconds=self._retention_seconds,
+        )
+
+    def start(self, run_id: str) -> None:
+        run = self._runs.get(run_id)
+        if run is not None:
+            run.status = ReportRunStatus.RUNNING
+
+    def set_progress(self, run_id: str, phases_done: int, phases_total: int) -> None:
+        """The phases finished so far, out of the total the engine reported."""
+        run = self._runs.get(run_id)
+        if run is not None:
+            run.phases_done = phases_done
+            run.phases_total = phases_total
+
+    def complete(self, run_id: str, report: ReportPayload) -> None:
+        run = self._runs.get(run_id)
+        if run is None:
+            return
+        run.report = report
+        run.status = ReportRunStatus.COMPLETED
+        run.completed_at = self._clock()
+        # The text was needed by the run, not by its reader: it leaves here.
+        run.request = None
+
+    def fail(self, run_id: str, error: str) -> None:
+        """The run failed: its named reason, at the address of its report.
+
+        The reason is a type, never a passage: the exception may quote the
+        text (#4265). The report is absent, and says why, the way the
+        synchronous route's does (#4265).
+        """
+        run = self._runs.get(run_id)
+        if run is None:
+            return
+        run.error = error
+        run.report = ReportPayload(status="not_written", cause=error)
+        run.status = ReportRunStatus.FAILED
+        run.completed_at = self._clock()
+        run.request = None
+
+    def _drop_expired(self) -> None:
+        """Forget the runs whose stated time has passed."""
+        now = self._clock()
+        lifetime = timedelta(seconds=self._retention_seconds)
+        expired = [
+            run_id
+            for run_id, run in self._runs.items()
+            if run.completed_at is not None and run.completed_at + lifetime <= now
+        ]
+        for run_id in expired:
+            del self._runs[run_id]
+
+
+async def dispatch_workflow(
+    request: CustomWorkflowRequest,
+    checkpoint_callback: Optional[Callable[..., Any]] = None,
+) -> Dict[str, Any]:
+    """Run ``request`` on the orchestration mode it names (#917, #920).
+
+    The one dispatch of the custom-workflow routes: the synchronous route
+    answers the result, and a report run (#4319) reads it in the background.
+
+    ``checkpoint_callback`` reaches the pipeline's executor alone — it is
+    called after each level of the DAG with the phases finished so far — and
+    the other modes, which take none, ignore it.
+    """
+    # Build context from parametric selectors (#903, #910)
+    context: Dict[str, Any] = {}
+    context["fallacy_tier"] = request.fallacy_tier
+    if request.shield_preset != "off":
+        context["shield_config"] = {"preset": request.shield_preset}
+    if request.vote_method != "copeland":
+        context["vote_method"] = request.vote_method
+    if request.consensus_threshold != 0.7:
+        context["consensus_threshold"] = request.consensus_threshold
+
+    result: Dict[str, Any]
+    # Dispatch by orchestration mode (#917), forward context to all (#920)
+    if request.orchestration_mode == "conversational":
+        from argumentation_analysis.orchestration.conversational_orchestrator import (
+            run_conversational_analysis,
+        )
+
+        result = await run_conversational_analysis(
+            text=request.text,
+            selector_context=context or None,
+            # #4265 — the report is asked for; the engine renders it.
+            render_restitution=request.render_report,
+        )
+    elif request.orchestration_mode == "hierarchical":
+        from argumentation_analysis.orchestration.hierarchical.orchestrator import (
+            run_hierarchical_analysis,
+        )
+
+        # hierarchical accepts **kwargs → merged into context at orchestrator.py:144
+        result = await run_hierarchical_analysis(
+            text=request.text,
+            **(context or {}),
+        )
+    elif request.orchestration_mode == "sherlock_modern":
+        from argumentation_analysis.orchestration.sherlock_modern_orchestrator import (
+            SherlockModernOrchestrator,
+        )
+
+        orchestrator = SherlockModernOrchestrator()
+        # sherlock accepts context= for completeness, but selector keys
+        # (fallacy_tier, shield_preset, vote_method, consensus_threshold)
+        # are N/A in investigation mode — they control rhetorical analysis,
+        # not criminal investigation.
+        inv_result = await orchestrator.investigate(
+            request.text,
+            context=context or None,
+        )
+        result = {
+            "trace": inv_result.trace,
+            "solution": inv_result.solution,
+            "agents_used": inv_result.agents_used,
+            "hypotheses": inv_result.hypotheses,
+        }
+    else:
+        # Default: pipeline (sequential DAG)
+        from argumentation_analysis.orchestration.unified_pipeline import (
+            run_unified_analysis,
+        )
+
+        result = await run_unified_analysis(
+            request.text,
+            workflow_name=request.workflow,
+            context=context or None,
+            # #4265 — the report is asked for; the pipeline renders it and
+            # reads the argument map it carries.
+            render_restitution=request.render_report,
+            # #4319 — the progress seam: the pipeline tells, after each level
+            # of its DAG, which phases are finished.
+            checkpoint_callback=checkpoint_callback,
+        )
+    return result
+
+
+async def run_report_run(
+    store: ReportRunStore, run_id: str, request: CustomWorkflowRequest
+) -> None:
+    """#4319 — the run itself, in the background: the workflow, then the report.
+
+    The request answered the identifier already. The state of the run is
+    written as it moves — after each level of the DAG, by the pipeline's own
+    checkpoint — and read at the status route; the same moves are emitted on
+    the channel of the run (``/ws/analysis/{run_id}``), which the analysis
+    pipeline emitted nothing on until now.
+
+    A run that fails leaves its named reason at the same address. The reason
+    is a type, never a passage: the exception may quote the text (#4265).
+    """
+    store.start(run_id)
+    await _broadcast_ws(
+        run_id, lambda m: m.broadcast_status(run_id, "running", request.workflow)
+    )
+
+    emissions: List[asyncio.Task[None]] = []
+    announced = 0
+
+    def checkpoint(results: Dict[str, Any], ctx: Dict[str, Any]) -> None:
+        """The pipeline's own progress seam (#4319)."""
+        nonlocal announced
+        total = ctx.get("phases_total")
+        total = total if isinstance(total, int) else 0
+        store.set_progress(run_id, len(results), total)
+        fresh = list(results.items())[announced:]
+        announced = len(results)
+        if fresh:
+            task = _emit_phases(run_id, fresh, announced, total)
+            if task is not None:
+                emissions.append(task)
+
+    try:
+        result = await dispatch_workflow(request, checkpoint_callback=checkpoint)
+        store.complete(run_id, report_payload(result, request.orchestration_mode))
+        await _settle(emissions)
+        await _broadcast_ws(run_id, lambda m: m.broadcast_status(run_id, "completed"))
+    except asyncio.CancelledError:
+        store.fail(run_id, "the run was stopped before its end (CancelledError)")
+        raise
+    except Exception as e:
+        cause = f"the run failed ({type(e).__name__})"
+        logger.error(f"Report run {run_id} failed: {type(e).__name__}")
+        store.fail(run_id, cause)
+        await _settle(emissions)
+        await _broadcast_ws(run_id, lambda m: m.broadcast_error(run_id, cause))
+        await _broadcast_ws(run_id, lambda m: m.broadcast_status(run_id, "failed"))
+
+
+def _emit_phases(
+    run_id: str, fresh: List[Tuple[str, Any]], done: int, total: int
+) -> Optional[asyncio.Task[None]]:
+    """Schedule the channel's messages for the phases a level just finished.
+
+    The checkpoint is called from the pipeline, in the loop's thread: the
+    messages are scheduled there and settle before the run's last one.
+    """
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        # No loop here: nothing is listening on a channel.
+        return None
+    return loop.create_task(_emit_phase_messages(run_id, fresh, done, total))
+
+
+async def _emit_phase_messages(
+    run_id: str, fresh: List[Tuple[str, Any]], done: int, total: int
+) -> None:
+    """Say, on the channel, which phases are finished — names and states only.
+
+    The phase's own output is not sent: it may carry passages of the text, and
+    a reader of the progress needs the names, not the document.
+    """
+    first = done - len(fresh)
+    for index, (name, phase) in enumerate(fresh, start=first):
+        status = _phase_status(phase)
+
+        async def emit_phase(
+            m: Any, n: str = name, s: str = status, i: int = index
+        ) -> None:
+            await m.broadcast_phase_result(run_id, n, {"status": s}, i, total)
+
+        await _broadcast_ws(run_id, emit_phase)
+    await _broadcast_ws(
+        run_id,
+        lambda m: m.broadcast_status(run_id, "running", f"{done}/{total} phases"),
+    )
+
+
+def _phase_status(phase: Any) -> str:
+    """The state of a phase, by name: ``completed``, ``failed``, ``skipped``."""
+    status = getattr(phase, "status", phase)
+    return str(getattr(status, "value", status))
+
+
+async def _settle(emissions: List[asyncio.Task[None]]) -> None:
+    """The channel's messages of a run leave before the run's last one."""
+    if emissions:
+        await asyncio.gather(*emissions, return_exceptions=True)
+
+
+# Singleton store
+_report_run_store: Optional[ReportRunStore] = None
+
+
+def get_report_run_store() -> ReportRunStore:
+    global _report_run_store
+    if _report_run_store is None:
+        _report_run_store = ReportRunStore()
+    return _report_run_store
