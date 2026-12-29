@@ -41,6 +41,7 @@ from argumentation_analysis.agents.core.logic.watson_logic_assistant import (
 from argumentation_analysis.agents.core.oracle.moriarty_interrogator_agent import (
     MoriartyInterrogatorAgent,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 async def _create_test_kernel():
@@ -299,7 +300,17 @@ class TestOraclePerformanceIntegration:
 
     @pytest.mark.asyncio
     async def test_concurrent_oracle_operations(self, performance_kernel):
-        """Test les opérations Oracle concurrentes."""
+        """Test les opérations Oracle concurrentes.
+
+        #4314 — la concurrence se prouve par le POINT DE RENDEZ-VOUS, pas
+        par une horloge : un mur dit « la machine était rapide », le
+        rendez-vous dit « les requêtes ont volé ensemble ». Le mur était un
+        plafond de 2 s qu'un run séquentiel passait aussi.
+
+        Le rendez-vous se tient à l'intérieur de l'appel au dataset que
+        l'Oracle attend : le témoin porte donc sur l'Oracle — un Oracle
+        qui sérialiserait ses requêtes ne tiendrait pas la rencontre.
+        """
         elements_jeu = {
             "suspects": ["Colonel Moutarde", "Professeur Violet"],
             "armes": ["Poignard", "Chandelier"],
@@ -313,6 +324,33 @@ class TestOraclePerformanceIntegration:
             initial_context={"test_id": "concurrency_test"},
             oracle_strategy="balanced",
         )
+
+        # La promesse du test, c'est que les trois requêtes sont ENTRÉES
+        # ENSEMBLE dans l'appel du dataset que l'Oracle attend : le point de
+        # rendez-vous se tient à l'INTÉRIEUR de cet appel, donc un Oracle
+        # qui sérialiserait ses requêtes (un verrou autour de l'appel au
+        # dataset) ne tiendrait jamais la rencontre. Le rendez-vous est
+        # dans l'Oracle, pas dans le test (#4314).
+        parties = 3
+        assert parties >= 2, (
+            "une rencontre à une seule partie ne prouve rien — "
+            "dites-le fort au lieu de passer"
+        )
+        meeting = Rendezvous(parties=parties, timeout=5.0)
+        dataset = oracle_state.cluedo_dataset
+        _process_query = dataset.process_query
+
+        async def _dataset_call_at_the_meeting(*args: Any, **kwargs: Any) -> Any:
+            try:
+                await meeting.arrive()
+            except asyncio.TimeoutError:
+                # Une partie qui a abandonné, c'est le ROUGE, pas une
+                # exception : le site avale un appel en échec, donc seul le
+                # témoin peut dire si les requêtes volaient ensemble.
+                pass
+            return await _process_query(*args, **kwargs)
+
+        setattr(dataset, "process_query", _dataset_call_at_the_meeting)
 
         # Lancement de requêtes concurrentes
         async def concurrent_query(agent_name, query_id):
@@ -329,17 +367,20 @@ class TestOraclePerformanceIntegration:
             concurrent_query("Moriarty", 3),
         ]
 
-        start_time = time.time()
         results = await asyncio.gather(*tasks)
-        execution_time = time.time() - start_time
 
         # Vérifications
         assert len(results) == 3
         for result in results:
             assert result is not None
 
-        # Vérification que l'exécution concurrente est efficace
-        assert execution_time < 2.0  # Moins de 2 secondes pour 3 requêtes concurrentes
+        # Vérification que les requêtes ont bien volé ensemble
+        assert meeting.held, (
+            f"{parties} requêtes lancées ensemble doivent tenir une rencontre "
+            "de 3 parties à l'intérieur de l'appel au dataset — elle n'a pas "
+            "été tenue (une partie a abandonné), donc l'Oracle ne fait pas "
+            "voler les requêtes ensemble (#4314)"
+        )
 
         # Vérification de la cohérence de l'état
         stats = oracle_state.get_oracle_statistics()
