@@ -18,6 +18,9 @@ class Rendezvous:
         self._timeout = timeout
         self._started = 0
         self._met = asyncio.Event()
+        self._arrived = 0
+        self._arrived_met = asyncio.Event()
+        self._gave_up = False
 
     def invoke(self, result: Any) -> Callable[[Any, Any], Awaitable[Any]]:
         async def _invoke(text: Any, ctx: Any) -> Any:
@@ -28,3 +31,33 @@ class Rendezvous:
             return result
 
         return _invoke
+
+    async def arrive(self) -> None:
+        """Count one arrival, and wait for the other parties.
+
+        Unlike :meth:`invoke`, it carries no result and no signature: any
+        fake can await it, wherever it sits in the call. The caller that
+        arrives LAST is the one that opens the meeting; the others wait
+        for it.
+        """
+        self._arrived += 1
+        if self._arrived >= self._parties:
+            self._arrived_met.set()
+        try:
+            await asyncio.wait_for(self._arrived_met.wait(), timeout=self._timeout)
+        except asyncio.TimeoutError:
+            # A party that gave up latches the meeting: it was not held, and
+            # the sites that swallow a failed call would hide the fact.
+            self._gave_up = True
+            raise
+
+    @property
+    def held(self) -> bool:
+        """The meeting was held, and no party ever gave up on it.
+
+        A timeout latches the property to false — a meeting one party
+        abandoned is not a meeting. The witness is this property, not the
+        exception: the sites under test swallow a failed call, so only the
+        meeting itself can say whether the calls flew together.
+        """
+        return self._arrived_met.is_set() and not self._gave_up

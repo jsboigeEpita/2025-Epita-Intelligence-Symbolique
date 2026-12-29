@@ -14,7 +14,6 @@ Tests pour :
 
 import pytest
 import asyncio
-import time
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch, AsyncMock
@@ -33,6 +32,7 @@ from argumentation_analysis.utils.analysis_config import (
     SourceType,
     create_analysis_pipeline,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 
 class TestAnalysisConfig:
@@ -176,16 +176,47 @@ class TestUnifiedAnalysisPipeline:
 
     @pytest.mark.asyncio
     async def test_analyze_batch_parallel(self):
-        """Test analyse batch parallèle."""
+        """Test analyse batch parallèle.
+
+        #4314 — le parallélisme se prouve par le POINT DE RENDEZ-VOUS, pas
+        par une horloge : un mur dit « la machine était rapide », le
+        rendez-vous dit « les appels ont volé ensemble ». Le mur était un
+        plafond de 10 s qu'un run séquentiel passait aussi.
+        """
         config = AnalysisConfig(
             require_real_llm=False, enable_parallel=True, max_workers=2
         )
         pipeline = UnifiedAnalysisPipeline(config)
 
         texts = ["Text 1", "Text 2", "Text 3"]
-        start_time = time.time()
-        results = await pipeline.analyze_batch(texts)
-        execution_time = time.time() - start_time
+        # La promesse du code, c'est le nombre de travailleurs en vol : la
+        # rencontre en réclame exactement autant.
+        parties = config.max_workers
+        assert parties >= 2, (
+            "une rencontre à une seule partie ne prouve rien — "
+            "dites-le fort au lieu de passer"
+        )
+        meeting = Rendezvous(parties=parties, timeout=5.0)
+        _analyze_text = pipeline.analyze_text
+
+        async def _analyze_at_the_meeting(
+            text: str, source_type: SourceType = SourceType.TEXT
+        ) -> AnalysisResult:
+            try:
+                await meeting.arrive()
+            except asyncio.TimeoutError:
+                # Une partie qui a abandonné, c'est le ROUGE, pas une
+                # exception : le site avale un appel en échec, donc seul le
+                # témoin peut dire si les analyses volaient ensemble.
+                pass
+            return await _analyze_text(text, source_type)
+
+        with patch.object(
+            pipeline,
+            "analyze_text",
+            new=AsyncMock(side_effect=_analyze_at_the_meeting),
+        ):
+            results = await pipeline.analyze_batch(texts)
 
         assert len(results) == 3
         # In parallel mode, check results completed or errored gracefully
@@ -194,10 +225,11 @@ class TestUnifiedAnalysisPipeline:
         assert (
             completed_count >= 2
         ), f"Expected at least 2 completed, got statuses: {statuses}"
-        # Le parallélisme devrait être plus rapide que séquentiel
-        assert (
-            execution_time < 10.0
-        )  # Avec mock, devrait être rapide mais inclut overhead système
+        assert meeting.held, (
+            f"{len(texts)} analyses sous la borne {parties} doivent tenir une "
+            "rencontre de 2 appels — elle n'a pas été tenue (une partie a "
+            "abandonné), donc le lot s'analyse encore à la suite (#4314)"
+        )
 
     @pytest.mark.asyncio
     async def test_analyze_corpus_data(self):

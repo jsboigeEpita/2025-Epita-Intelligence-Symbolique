@@ -5,9 +5,11 @@ is 30 extraction + 30 wide-net calls wall-to-wall, and #3435 measured ONE
 stalled call freezing a whole phase (the budget and the client's retries
 never composed). This file pins the three properties the dispatch asks:
 
-1. WALL: k sleeping calls answer in ~ceil(k/bound) call durations, not k —
-   through each real site (fact extraction, wide net, one-shot), not just
-   the helper;
+1. TOGETHERNESS: the k sleeping calls are in flight together — through each
+   real site (fact extraction, wide net, one-shot), not just the helper.
+   #4314: the proof is the MEETING POINT of #4268, not a wall: a duration
+   says "the machine was fast", a meeting says "the calls were together".
+   The two floors that remain are floors over sleeps (see below);
 2. PLAN ORDER: answers merge in the order of the PLAN, whatever order the
    calls complete in — cross-window dedup, first-quote-wins and the first
    non-empty summary read the same sequence the sequential loop read;
@@ -45,11 +47,15 @@ from semantic_kernel.contents import AuthorRole
 from semantic_kernel.kernel import Kernel
 
 from argumentation_analysis.core import reading_window
-from argumentation_analysis.core.reading_window import WHOLE_TEXT_CALL_CAPACITY
+from argumentation_analysis.core.reading_window import (
+    K_CALL_CONCURRENCY,
+    WHOLE_TEXT_CALL_CAPACITY,
+)
 from argumentation_analysis.core.shared_state import UnifiedAnalysisState
 from argumentation_analysis.plugins.fallacy_workflow_plugin import (
     FallacyWorkflowPlugin,
 )
+from tests.unit.argumentation_analysis.orchestration.rendezvous import Rendezvous
 
 INVOKE = "argumentation_analysis.orchestration.invoke_callables"
 
@@ -170,9 +176,9 @@ class TestTheHelper:
         assert out == [0, 1, 2, 3, 4]
 
     async def test_the_bound_is_honoured_not_ignored(self):
-        """bound=1 serialises (wall ~ k durations); bound=k overlaps (wall ~
-        1 duration). Both through the SAME helper — the semaphore is the
-        mechanism, not decoration."""
+        """bound=1 serialises (wall ~ k durations); bound=k holds the k calls
+        together (the MEETING POINT, #4314). Both through the SAME helper —
+        the semaphore is the mechanism, not decoration."""
         k, sleep = 6, 0.05
 
         async def _call(i: int) -> int:
@@ -183,16 +189,36 @@ class TestTheHelper:
         t0 = time.monotonic()
         await gather_k_calls([_call(i) for i in range(k)], bound=1)
         serialised = time.monotonic() - t0
+        # #4314 — this floor STAYS: it is not a speed promise, it says the
+        # bound=1 run did not overlap. A sleep never returns early, so no
+        # machine can break it — the serialisation is the code's own doing.
         assert (
             serialised >= k * sleep * 0.8
         ), f"bound=1 must serialise (~{k * sleep:.2f}s), measured {serialised:.2f}s"
 
-        t0 = time.monotonic()
-        await gather_k_calls([_call(i) for i in range(k)], bound=k)
-        overlapped = time.monotonic() - t0
-        assert (
-            overlapped < k * sleep * 0.6
-        ), f"bound={k} must overlap (~{sleep:.2f}s), measured {overlapped:.2f}s"
+        # #4314 — the overlap is proven by the meeting point, not by a wall:
+        # the k calls must all be in flight before any of them answers. A
+        # wall would say "the machine was fast"; the meeting says "the calls
+        # were together", and it costs its timeout only when they were not.
+        assert k >= 2, "a meeting of one party proves nothing — say so loudly"
+        meeting = Rendezvous(parties=k, timeout=5.0)
+
+        async def _overlapping_call(i: int) -> int:
+            try:
+                await meeting.arrive()
+            except asyncio.TimeoutError:
+                # A party that gave up is the RED, not an exception: the
+                # witness below is what says the calls did not fly together.
+                pass
+            await asyncio.sleep(sleep)
+            return i
+
+        await gather_k_calls([_overlapping_call(i) for i in range(k)], bound=k)
+        assert meeting.held, (
+            f"bound={k} must hold the {k} calls together — the meeting was "
+            "not held (a party gave up on it), so the calls still fly "
+            "one after the other (#3446)"
+        )
 
     async def test_a_non_positive_bound_fails_loud_and_empty_is_empty(self):
         for bad in (0, -3):
@@ -218,6 +244,9 @@ class TestTheHelper:
             t0 = time.monotonic()
             await gather_k_calls([_call(i) for i in range(k)])
             wall = time.monotonic() - t0
+        # #4314 — this floor STAYS, like the one above: it is not a speed
+        # promise but the serialisation the patched knob must produce. A
+        # sleep never returns early, so no machine can break it.
         assert wall >= k * sleep * 0.8, (
             f"the patched bound=1 must serialise (~{k * sleep:.2f}s), "
             f"measured {wall:.2f}s — the default ignored the knob"
@@ -253,33 +282,38 @@ class TestExtractionFliesConcurrently:
 
     def test_k_sleeping_calls_answer_in_ceil_k_over_bound_waves(self):
         """Born red on the sequential loop: k = 10 windows of 50 ms each
-        took ~500 ms wall; under the bound they take ~3 waves. The 0.6 x
-        floor margin leaves room for a noisy timer while staying
-        unreachable for a sequential loop."""
+        took ~500 ms wall; under the bound they take ~3 waves. #4314 — the
+        waves are proven by the MEETING POINT: the bound's own promise is
+        K_CALL_CONCURRENCY calls in flight, and the meeting must be held."""
         k = math.ceil(60_000 / WHOLE_TEXT_CALL_CAPACITY)
         assert k == 10
         sleep = 0.05
         doc = _doc(60_000)
+        bound = K_CALL_CONCURRENCY
+        parties = min(k, bound)
+        assert parties >= 2, "a meeting of one party proves nothing — say so loudly"
+        meeting = Rendezvous(parties=parties, timeout=5.0)
 
         async def _fake(
             _client: Any, model: Any = None, messages: Any = None, **kw: Any
         ):
+            try:
+                await meeting.arrive()
+            except asyncio.TimeoutError:
+                # A party that gave up is the RED, not an exception: the
+                # site swallows a failed call, so only the witness below can
+                # say the windows did not fly together.
+                pass
             await asyncio.sleep(sleep)
             return self._resp({"arguments": [], "claims": [], "summary": "s"})
 
-        t0 = time.monotonic()
         out = self._run(doc, UnifiedAnalysisState(doc), _fake)
-        wall = time.monotonic() - t0
         assert out["extraction_status"] == "ok"
-        floor = k * sleep
-        # 0.8, not 0.6: sleeps only overshoot, never undershoot, so the
-        # sequential floor (0.50s+, measured 0.69s on the pre-fix tree)
-        # stays well above the threshold while 2-3 overlapped waves keep
-        # 2x headroom on a loaded box.
-        assert wall < floor * 0.8, (
-            f"{k} calls of {sleep}s each must overlap under the bound "
-            f"(sequential floor {floor:.2f}s), measured {wall:.2f}s wall — "
-            "the extraction windows still fly sequentially (#3446)"
+        assert meeting.held, (
+            f"{k} windows gathered under the bound {bound} must hold a "
+            f"meeting of {parties} calls — it was not held (a party gave up "
+            "on it), so the extraction windows still fly one after the other "
+            "(#3446)"
         )
 
     def test_the_merge_reads_plan_order_when_completion_order_reverses(self):
@@ -324,19 +358,30 @@ class TestExtractionFliesConcurrently:
 
 class _WideNetService:
     """Answers a wide-net prompt; the delay can depend on the chunk (the
-    chunk carrying ``slow_marker`` sleeps longest, completing last)."""
+    chunk carrying ``slow_marker`` sleeps longest, completing last).
+
+    ``meeting`` is the #4314 meeting point: when it is given, every call
+    arrives at it before it answers, so the test can say the chunks were
+    together without watching a clock.
+    """
 
     #: SK's Kernel.add_service reads this; an AsyncMock fakes it for free,
     #: a plain class must carry it.
     service_id = "witness-widenet"
 
     def __init__(
-        self, base_delay: float, slow_marker: str, slow_delay: float, quotes: List[str]
+        self,
+        base_delay: float,
+        slow_marker: str,
+        slow_delay: float,
+        quotes: List[str],
+        meeting: Any = None,
     ):
         self._base_delay = base_delay
         self._slow_marker = slow_marker
         self._slow_delay = slow_delay
         self._quotes = quotes
+        self._meeting = meeting
         self.prompts: List[str] = []
 
     async def get_chat_message_content(
@@ -344,6 +389,14 @@ class _WideNetService:
     ):
         prompt = _users_prompt(chat_history)
         self.prompts.append(prompt)
+        if self._meeting is not None:
+            try:
+                await self._meeting.arrive()
+            except asyncio.TimeoutError:
+                # A party that gave up is the RED, not an exception: the
+                # site swallows a failed call, so only the witness can say
+                # the chunks did not fly together.
+                pass
         if self._slow_marker in prompt:
             await asyncio.sleep(self._slow_delay)
             quote = self._quotes[0]
@@ -366,21 +419,25 @@ class TestWideNetFliesConcurrently:
     async def test_k_sleeping_chunks_answer_in_one_wave(self):
         """Born red on the sequential loop: 3 chunks of 50 ms cost ~150 ms
         serially; concurrently (bound >= 3) they answer in one ~50 ms
-        wave."""
+        wave. #4314 — the wave is proven by the MEETING POINT, not by a
+        wall: the 3 chunk calls must be in flight together."""
         length = WHOLE_TEXT_CALL_CAPACITY * 2 + 100
         text = _doc(length)
-        assert math.ceil(length / WHOLE_TEXT_CALL_CAPACITY) == 3
-        service = _WideNetService(0.05, "\x00never", 0.05, ["Q", "Q"])
+        chunks = math.ceil(length / WHOLE_TEXT_CALL_CAPACITY)
+        assert chunks == 3
+        bound = K_CALL_CONCURRENCY
+        parties = min(chunks, bound)
+        assert parties >= 2, "a meeting of one party proves nothing — say so loudly"
+        meeting = Rendezvous(parties=parties, timeout=5.0)
+        service = _WideNetService(0.05, "\x00never", 0.05, ["Q", "Q"], meeting)
         plugin = _plugin(state=_RecordingState(), service=service)
-        t0 = time.monotonic()
         candidates = await plugin._wide_net_candidates(text)
-        wall = time.monotonic() - t0
         assert candidates == ["11"]
-        floor = 3 * 0.05
-        assert wall < floor * 0.7, (
-            f"3 chunks of 50 ms must overlap (sequential floor {floor:.2f}s), "
-            f"measured {wall:.2f}s wall — the wide net still flies "
-            "sequentially (#3446)"
+        assert meeting.held, (
+            f"{chunks} chunks gathered under the bound {bound} must hold a "
+            f"meeting of {parties} calls — it was not held (a party gave up "
+            "on it), so the wide net still flies one chunk after the other "
+            "(#3446)"
         )
         assert len(service.prompts) == 3
 
@@ -411,13 +468,24 @@ class TestWideNetFliesConcurrently:
 
 class _OneShotService:
     """Answers one-shot calls; the chunk carrying ``fail_marker`` raises
-    (the synthetic #3435 stall), the others answer a valid detection."""
+    (the synthetic #3435 stall), the others answer a valid detection.
+
+    ``meeting`` is the #4314 meeting point: when it is given, every call
+    arrives at it before it answers, so the test can say the chunks were
+    together without watching a clock.
+    """
 
     service_id = "witness-one-shot"
 
-    def __init__(self, fail_marker: str = "\x00never", delay: float = 0.0):
+    def __init__(
+        self,
+        fail_marker: str = "\x00never",
+        delay: float = 0.0,
+        meeting: Any = None,
+    ):
         self._fail_marker = fail_marker
         self._delay = delay
+        self._meeting = meeting
         self.prompts: List[str] = []
 
     async def get_chat_message_content(
@@ -425,6 +493,14 @@ class _OneShotService:
     ):
         prompt = _users_prompt(chat_history)
         self.prompts.append(prompt)
+        if self._meeting is not None:
+            try:
+                await self._meeting.arrive()
+            except asyncio.TimeoutError:
+                # A party that gave up is the RED, not an exception: the
+                # site swallows a failed call, so only the witness can say
+                # the chunks did not fly together.
+                pass
         if self._delay:
             await asyncio.sleep(self._delay)
         if self._fail_marker in prompt:
@@ -447,22 +523,26 @@ def _one_shot_plugin(state, service):
 
 class TestOneShotFliesConcurrently:
     async def test_k_sleeping_chunks_answer_in_one_wave(self):
+        """#4314 — the wave is proven by the MEETING POINT, not by a wall:
+        the k chunk calls must be in flight together under the bound."""
         k = 4
         length = WHOLE_TEXT_CALL_CAPACITY * (k - 1) + 100
         text = _doc(length)
         assert math.ceil(length / WHOLE_TEXT_CALL_CAPACITY) == k
-        service = _OneShotService(delay=0.05)
+        bound = K_CALL_CONCURRENCY
+        parties = min(k, bound)
+        assert parties >= 2, "a meeting of one party proves nothing — say so loudly"
+        meeting = Rendezvous(parties=parties, timeout=5.0)
+        service = _OneShotService(delay=0.05, meeting=meeting)
         plugin = _one_shot_plugin(_RecordingState(), service)
-        t0 = time.monotonic()
         result = await plugin._run_one_shot(text)
-        wall = time.monotonic() - t0
         parsed = json.loads(result)
         assert parsed.get("exploration_method") == "one_shot"
-        floor = k * 0.05
-        assert wall < floor * 0.6, (
-            f"{k} chunks of 50 ms must overlap under the bound (sequential "
-            f"floor {floor:.2f}s), measured {wall:.2f}s wall — the one-shot "
-            "still flies sequentially (#3446)"
+        assert meeting.held, (
+            f"{k} chunks gathered under the bound {bound} must hold a "
+            f"meeting of {parties} calls — it was not held (a party gave up "
+            "on it), so the one-shot still flies one chunk after the other "
+            "(#3446)"
         )
 
     async def test_a_failed_chunk_is_not_counted_as_read(self):
