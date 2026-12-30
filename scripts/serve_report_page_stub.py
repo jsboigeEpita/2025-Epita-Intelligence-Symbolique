@@ -13,6 +13,12 @@ the identifier of a run, GET /api/debate/runs/{run_id} walks that run through
 its phases and then answers the exchanges it wrote — with no speaker and no
 score per argument, because the run writes none.
 
+The « Spectacular » tab reads the report run at its own address (#4347):
+GET /api/spectacular/runs/{run_id} answers the state of the same run — the
+same identifier, the same phases — and the sections it wrote, or the cause
+that makes a section absent. A run of the other kind, or one the stub does
+not know, answers 404.
+
     # once, after a source change
     cd services/web_api/interface-web-argumentative && npm run build
     # then, from the repository root
@@ -110,6 +116,78 @@ DEBATE_EXCHANGES = [
 ]
 
 
+# The sections the « Spectacular » tab draws for the report run (#4347),
+# written on the invented text. They say all four states a section may hold:
+# written (extraction, sophisms), empty (formal logic turned and found
+# nothing), failed (quality, with its cause) and phase_not_run (JTMS and the
+# others the run's workflow does not call). The names of an item are the ones
+# a reader reads, never a key of the machinery.
+SPECTACULAR_SECTIONS = [
+    {
+        "key": "extraction",
+        "title": "Extraction",
+        "status": "written",
+        "cause": None,
+        "fields": [
+            {
+                "key": "arguments",
+                "label": "Arguments repérés",
+                "kind": "items",
+                "value": [
+                    "Les bibliothèques de quartier devraient rester ouvertes le soir.",
+                    "Elles sont le seul lieu calme où les étudiants révisent.",
+                    "Certaines personnes préfèrent travailler chez elles.",
+                ],
+            },
+        ],
+    },
+    {
+        "key": "sophismes",
+        "title": "Sophismes",
+        "status": "written",
+        "cause": None,
+        "fields": [
+            {
+                "key": "fallacies",
+                "label": "Sophismes repérés",
+                "kind": "items",
+                "value": [
+                    {
+                        "Type": "Généralisation hâtive",
+                        "Justification": (
+                            "Rien dans le texte n'établit que les bibliothèques "
+                            "soient le seul lieu calme de révision."
+                        ),
+                        "Gravité": 0.6,
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        "key": "logique_formelle",
+        "title": "Logique formelle",
+        "status": "empty",
+        "cause": None,
+        "fields": [],
+    },
+    {
+        "key": "qualite",
+        "title": "Qualité",
+        "status": "failed",
+        "cause": "la phase « Qualité » n'a pas abouti (délai dépassé)",
+        "fields": [],
+    },
+    {
+        "key": "jtms",
+        "title": "JTMS",
+        "status": "phase_not_run",
+        "cause": None,
+        "fields": [],
+    },
+]
+
+
 class Handler(SimpleHTTPRequestHandler):
     """Static files from the build, plus the routes the page calls."""
 
@@ -134,6 +212,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/debate/runs/"):
             self._json(self._debate_state(path.rsplit("/", 1)[-1]))
+            return
+        if path.startswith("/api/spectacular/runs/"):
+            run_id = path.rsplit("/", 1)[-1]
+            state = self._spectacular_state(run_id)
+            if state is None:
+                self._json({"detail": "run not found"}, status=404)
+            else:
+                self._json(state)
             return
         super().do_GET()
 
@@ -220,6 +306,42 @@ class Handler(SimpleHTTPRequestHandler):
                 "argument_map_status": "completed",
                 "argument_map_cause": None,
             },
+            "error": None,
+            "started_at": "2026-12-29T18:00:00",
+            "completed_at": "2026-12-29T18:01:00",
+            "expires_at": "2026-12-29T19:01:00",
+            "retention_seconds": 3600,
+        }
+
+    def _spectacular_state(self, run_id: str) -> dict[str, Any] | None:
+        """The « Spectacular » tab reads the same report run (#4347).
+
+        One run, one counter: reading the run here advances it, as reading it
+        on the report route does. ``None`` for anything that is not a report
+        run this stub started — the route answers 404 there.
+        """
+        if run_id not in _READS and not run_id.startswith("stub-run-"):
+            return None
+        reads = _READS[run_id] = _READS.get(run_id, 0) + 1
+        if reads < 3:
+            return {
+                "run_id": run_id,
+                "status": "running",
+                "phases_done": reads,
+                "phases_total": 3,
+                "sections": [],
+                "error": None,
+                "started_at": "2026-12-29T18:00:00",
+                "completed_at": None,
+                "expires_at": None,
+                "retention_seconds": 3600,
+            }
+        return {
+            "run_id": run_id,
+            "status": "completed",
+            "phases_done": 3,
+            "phases_total": 3,
+            "sections": SPECTACULAR_SECTIONS,
             "error": None,
             "started_at": "2026-12-29T18:00:00",
             "completed_at": "2026-12-29T18:01:00",
