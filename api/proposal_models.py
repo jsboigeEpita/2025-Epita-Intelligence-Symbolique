@@ -2,8 +2,8 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Dict, List, Literal, Optional
-from pydantic import BaseModel, Field, model_validator
+from typing import Any, Dict, List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: #4265 (item 349) — the modes whose engine writes the readable report. The
 #: request model is the contract: a mode that writes no report is refused by
@@ -166,6 +166,29 @@ class ReportRunRequest(CustomWorkflowRequest):
         return self
 
 
+#: #4339 — the workflow the page's debate runs. It is not a parameter of the
+#: request: the page draws the exchanges of that one workflow, and a body that
+#: names another is refused rather than obeyed.
+DEBATE_WORKFLOW = "debate_tournament"
+
+
+class DebateRunRequest(BaseModel):
+    """#4339 — the request that starts a debate *run*.
+
+    The text is the subject of the debate. Nothing else is asked for: the
+    workflow is the page's own, and the run is asked for no report — the page
+    draws the exchanges, not the three acts.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(
+        ...,
+        min_length=1,
+        description="The text the debate is held on",
+    )
+
+
 # ──── Response Models ────
 
 
@@ -286,6 +309,81 @@ class ReportRunState(BaseModel):
     phases_done: int = 0
     phases_total: int = 0
     report: Optional[ReportPayload] = None
+    error: Optional[str] = Field(
+        default=None, description="Why the run failed, named by type"
+    )
+    started_at: datetime
+    completed_at: Optional[datetime] = Field(
+        default=None, description="When the run ended; absent while it goes on"
+    )
+    expires_at: Optional[datetime] = Field(
+        default=None,
+        description="When the result stops being readable; absent while the run "
+        "goes on",
+    )
+    retention_seconds: int
+
+
+class DebatePayload(BaseModel):
+    """#4339 — what a debate run wrote, and what it did not.
+
+    ``exchanges`` are the debate's own, as the state holds them: ``point`` is
+    what one side defends, ``rebuttal`` what the other answers, and the scheme
+    is there when one was classified. ``winner`` is the engine's own word for
+    how the debate ended. ``transcripts`` counts the transcripts the run wrote;
+    the exchanges are those of the last.
+
+    ``speakers`` and ``scores`` are ``null`` because the run records neither —
+    no name, no personality, no strategy, no score per argument. They are told
+    absent, never filled. The text the run was given is not part of it, and
+    neither is the transcript's ``topic``: it is the first hundred characters
+    of that text.
+    """
+
+    status: Literal["written", "not_written"]
+    cause: Optional[str] = Field(
+        default=None, description="Why the debate was not written, named"
+    )
+    transcripts: int = Field(
+        default=0, description="How many transcripts the run wrote"
+    )
+    exchanges: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="The exchanges of the last transcript, as the state holds them",
+    )
+    winner: Optional[str] = Field(
+        default=None, description="The engine's own word for how the debate ended"
+    )
+    quality: Optional[float] = Field(
+        default=None,
+        description="The quality of the debate, 0 to 5; null when it was not measured",
+    )
+    quality_source: Optional[str] = Field(
+        default=None,
+        description="Where the quality comes from: llm, heuristic or unscored",
+    )
+    speakers: Optional[List[Any]] = Field(
+        default=None,
+        description="Absent: the run records no speaker",
+    )
+    scores: Optional[List[Any]] = Field(
+        default=None,
+        description="Absent: the run records no score per argument",
+    )
+
+
+class DebateRunState(BaseModel):
+    """#4339 — the state of a debate run, as its status route reads it.
+
+    The same moves as a report run: ``phases_done`` out of ``phases_total``
+    while the run goes on, then the debate or the named reason there is none.
+    """
+
+    run_id: str
+    status: ReportRunStatus
+    phases_done: int = 0
+    phases_total: int = 0
+    debate: Optional[DebatePayload] = None
     error: Optional[str] = Field(
         default=None, description="Why the run failed, named by type"
     )

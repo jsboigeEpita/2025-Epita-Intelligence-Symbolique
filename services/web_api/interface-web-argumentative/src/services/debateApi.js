@@ -1,30 +1,79 @@
 /**
- * API client for debate visualization.
- * Connects to the debate-related endpoints and provides mock data for demos.
+ * API client for the debate page (#4339).
+ *
+ * The debate is a *run*, as the readable report since #4319: the request
+ * answers at once with the identifier of the run, and the page reads the
+ * state of that run until it knows what the debate wrote — or why it wrote
+ * nothing. The page holds no connection open, and the run keeps the text in
+ * memory only.
  */
 
 const API_BASE_URL = process.env.REACT_APP_BACKEND_URL || '';
 
 const defaultHeaders = { 'Content-Type': 'application/json' };
 
-const fetchJSON = async (url, options = {}) => {
+// The rhythm at which the page reads the state of a run that goes on. It is
+// the floor: the web relay does not relay WebSockets (#858), so the page does
+// not count on the channel to learn the end — it only wakes it.
+export const DEBATE_POLL_INTERVAL_MS = 3000;
+
+const request = async (url, options = {}) => {
   const response = await fetch(url, { headers: defaultHeaders, ...options });
-  const json = await response.json();
-  if (!response.ok) {
-    throw new Error(json.detail || `Erreur ${response.status}`);
-  }
+  const json = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, json };
+};
+
+const failure = (json, status) => {
+  const error = new Error(json.detail || `Erreur ${status}`);
+  error.status = status;
+  return error;
+};
+
+/**
+ * First step: the debate is asked for, the answer is the identifier of the
+ * run (`{ run_id, status, websocket, retention_seconds }`). The workflow is
+ * the page's own; the request carries the subject of the debate and nothing
+ * else.
+ */
+export const startDebateRun = async (text) => {
+  const { ok, status, json } = await request(`${API_BASE_URL}/api/debate/runs`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
+  if (!ok) throw failure(json, status);
   return json;
 };
 
-// Run a debate analysis via the custom workflow endpoint
-export const runDebateAnalysis = (text, workflow = 'debate_tournament') =>
-  fetchJSON(`${API_BASE_URL}/api/workflow/custom`, {
-    method: 'POST',
-    body: JSON.stringify({ text, workflow }),
-  });
+/**
+ * Second step: the state of the run, at the address of its identifier. The
+ * route answers `{ run_id, status, phases_done, phases_total, debate, error,
+ * … }`: `debate.status` is `written` (with the exchanges) or `not_written`
+ * (with the named cause). A run this service does not know any more answers
+ * 404 — its reading time has passed after its end, or the service was
+ * restarted: the page cannot tell the two apart, so it says what it knows.
+ * The error then carries `status`, so the page stops reading it instead of
+ * trying again.
+ */
+export const getDebateRun = async (runId) => {
+  const { ok, status, json } = await request(
+    `${API_BASE_URL}/api/debate/runs/${encodeURIComponent(runId)}`,
+    { method: 'GET' }
+  );
+  if (status === 404) {
+    const gone = new Error(
+      "Ce débat n'est plus lisible : le temps de lecture qui suivait sa fin est passé, ou le service a été relancé."
+    );
+    gone.status = 404;
+    throw gone;
+  }
+  if (!ok) throw failure(json, status);
+  return json;
+};
 
 /**
- * Generate demo debate data for visualization when API is unavailable.
+ * The example debate. It leaves the automatic path: it is drawn only when its
+ * own button is pressed, and every view that shows it says it is an example.
+ * It invents its agents, its scores and its rounds — the run invents nothing.
  */
 export const getDemoDebate = () => ({
   topic: "Faut-il rendre le vote obligatoire en France ?",

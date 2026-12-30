@@ -99,6 +99,109 @@
         }
       }
     },
+    "/api/debate/runs": {
+      "post": {
+        "tags": [
+          "Proposals & Deliberation"
+        ],
+        "summary": "Start Debate Run",
+        "description": "#4339 — ask for the debate; the answer is the run's identifier.\n\nThe run is a run of the page's own workflow, on the pipeline, and asks for\nno report: the page draws the exchanges, not the three acts. Like a report\nrun, it goes on in the background and the request does not wait for it;\nwhat it wrote is read at ``GET /debate/runs/{run_id}``, and its progress is\nemitted on the channel named in the answer. The same store holds both\nkinds, under the same rule: the text in memory only, a stated time after\nthe end, then 404.",
+        "operationId": "start_debate_run_api_debate_runs_post",
+        "parameters": [
+          {
+            "name": "X-Shield-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Shield-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DebateRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportRunAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/debate/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Proposals & Deliberation"
+        ],
+        "summary": "Get Debate Run State",
+        "description": "#4339 — the state of a debate run: its progress, then its exchanges.\n\n``404`` for a run this process never opened, for one whose stated time has\npassed, and for a report run: the three are the same to this route.",
+        "operationId": "get_debate_run_state_api_debate_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebateRunState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/deliberate": {
       "post": {
         "tags": [
@@ -3380,6 +3483,113 @@
         "type": "object",
         "title": "DebateExchange"
       },
+      "DebatePayload": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "written",
+              "not_written"
+            ],
+            "title": "Status"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause",
+            "description": "Why the debate was not written, named"
+          },
+          "transcripts": {
+            "type": "integer",
+            "title": "Transcripts",
+            "description": "How many transcripts the run wrote",
+            "default": 0
+          },
+          "exchanges": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Exchanges",
+            "description": "The exchanges of the last transcript, as the state holds them"
+          },
+          "winner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winner",
+            "description": "The engine's own word for how the debate ended"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality",
+            "description": "The quality of the debate, 0 to 5; null when it was not measured"
+          },
+          "quality_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality Source",
+            "description": "Where the quality comes from: llm, heuristic or unscored"
+          },
+          "speakers": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speakers",
+            "description": "Absent: the run records no speaker"
+          },
+          "scores": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scores",
+            "description": "Absent: the run records no score per argument"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "DebatePayload",
+        "description": "#4339 — what a debate run wrote, and what it did not.\n\n``exchanges`` are the debate's own, as the state holds them: ``point`` is\nwhat one side defends, ``rebuttal`` what the other answers, and the scheme\nis there when one was classified. ``winner`` is the engine's own word for\nhow the debate ended. ``transcripts`` counts the transcripts the run wrote;\nthe exchanges are those of the last.\n\n``speakers`` and ``scores`` are ``null`` because the run records neither —\nno name, no personality, no strategy, no score per argument. They are told\nabsent, never filled. The text the run was given is not part of it, and\nneither is the transcript's ``topic``: it is the first hundred characters\nof that text."
+      },
       "DebateResponse": {
         "properties": {
           "winner": {
@@ -3416,6 +3626,110 @@
         },
         "type": "object",
         "title": "DebateResponse"
+      },
+      "DebateRunRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text",
+            "description": "The text the debate is held on"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "DebateRunRequest",
+        "description": "#4339 — the request that starts a debate *run*.\n\nThe text is the subject of the debate. Nothing else is asked for: the\nworkflow is the page's own, and the run is asked for no report — the page\ndraws the exchanges, not the three acts."
+      },
+      "DebateRunState": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportRunStatus"
+          },
+          "phases_done": {
+            "type": "integer",
+            "title": "Phases Done",
+            "default": 0
+          },
+          "phases_total": {
+            "type": "integer",
+            "title": "Phases Total",
+            "default": 0
+          },
+          "debate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DebatePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why the run failed, named by type"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At",
+            "description": "When the run ended; absent while it goes on"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the result stops being readable; absent while the run goes on"
+          },
+          "retention_seconds": {
+            "type": "integer",
+            "title": "Retention Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "started_at",
+          "retention_seconds"
+        ],
+        "title": "DebateRunState",
+        "description": "#4339 — the state of a debate run, as its status route reads it.\n\nThe same moves as a report run: ``phases_done`` out of ``phases_total``\nwhile the run goes on, then the debate or the named reason there is none."
       },
       "DeliberationRequest": {
         "properties": {

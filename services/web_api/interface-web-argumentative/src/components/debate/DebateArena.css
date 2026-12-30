@@ -62,11 +62,65 @@
   font-size: 0.85rem;
 }
 
+/* ── The run and what it does not hold (#4339) ── */
+
+/* These blocks are pale; the page they sit on is dark, so the text colour
+   is said here — the inherited one would be white on white, and a thing that
+   is told absent must also be readable. */
+
+.arena-run { margin-bottom: 16px; }
+
+.debate-progress {
+  padding: 10px 14px;
+  background: #f8f9fa;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: #333;
+}
+
+.debate-progress p { margin: 2px 0; }
+
+.debate-run-id { color: #888; font-size: 0.75rem; }
+
+.arena-cause {
+  padding: 10px 14px;
+  border-left: 3px solid #d9534f;
+  background: #fdf3f3;
+  border-radius: 4px;
+  font-size: 0.9rem;
+  color: #333;
+}
+
+.arena-cause h4 { margin: 0 0 4px 0; color: #a94442; }
+
+.arena-note {
+  color: #666;
+  font-size: 0.8rem;
+  font-style: italic;
+  margin: 6px 0 0 0;
+}
+
+.arena-absences,
+.arena-verdict {
+  padding: 10px 14px;
+  background: #f8f9fa;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+  color: #333;
+}
+
+.arena-absences p,
+.arena-verdict p { margin: 2px 0; }
+
 .arena-topic {
   background: #f0f7ff;
   padding: 12px 16px;
   border-radius: 6px;
   margin-bottom: 16px;
+  color: #333;
 }
 
 .arena-topic h3 { margin: 0; }
@@ -93,6 +147,7 @@
   gap: 12px;
   padding: 12px;
   background: #fff;
+  color: #333;
   border: 1px solid #ddd;
   border-radius: 8px;
   flex: 1;
@@ -150,6 +205,7 @@
 .strategy-card {
   padding: 10px 14px;
   background: #f8f9fa;
+  color: #333;
   border: 1px solid #ddd;
   border-radius: 6px;
   flex: 1;
@@ -197,6 +253,22 @@
 
 /* ── Debate Timeline ── */
 
+/* The three views read on a pale card of their own (#4339).
+
+   The shell's content overflows the dark band of the page: a view that lands
+   on the white body would carry white text on white. Each view is therefore
+   a pale card, with its text colour said. */
+
+.debate-timeline,
+.argument-tree,
+.score-board {
+  background: #fff;
+  color: #333;
+  padding: 12px 16px;
+  border: 1px solid #e3e6ea;
+  border-radius: 6px;
+}
+
 .debate-timeline h4 { margin: 0 0 12px 0; }
 
 .debate-track {
@@ -242,7 +314,7 @@
   margin-bottom: 4px;
 }
 
-.entry-agent { font-weight: 600; }
+.entry-agent { font-weight: 600; color: #222; }
 
 .entry-type {
   font-size: 0.8rem;
@@ -266,6 +338,19 @@
   font-size: 0.75rem;
   color: #999;
   margin-top: 4px;
+}
+
+.entry-scheme {
+  font-size: 0.75rem;
+  color: #555;
+  margin-top: 4px;
+}
+
+.entry-question {
+  font-size: 0.75rem;
+  color: #777;
+  font-style: italic;
+  margin-top: 2px;
 }
 
 /* ── Argument Tree ── */
@@ -300,6 +385,9 @@
   border: 3px solid #ddd;
   border-radius: 8px;
   background: white;
+  /* The node is a pale card; the page it sits on is dark, so the text colour
+     is said here — the inherited one is white on white. */
+  color: #333;
 }
 
 .node-header {
@@ -358,6 +446,7 @@
 .score-table td {
   padding: 8px;
   border-bottom: 1px solid #eee;
+  color: #333;
 }
 
 .agent-cell { font-weight: 600; }
