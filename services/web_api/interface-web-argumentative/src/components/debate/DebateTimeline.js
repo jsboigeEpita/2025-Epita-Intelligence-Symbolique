@@ -28,8 +28,12 @@ export default function DebateTimeline({ rounds = [], agents = [] }) {
       <h4>Chronologie du debat</h4>
       <div className="debate-track">
         {rounds.map((round, i) => {
-          const agent = agentMap[round.agent] || { name: round.agent };
+          const agent = agentMap[round.agent];
           const arg = round.argument;
+          // #4339 — the run names no speaker: the role it wrote is said, and
+          // a score it did not write is told absent, never filled.
+          const role = round.role || (agent && agent.name) || round.agent || '—';
+          const hasScore = typeof arg.score === 'number';
           return (
             <div key={i} className="debate-entry">
               <div className="entry-round">Tour {round.round}</div>
@@ -41,18 +45,35 @@ export default function DebateTimeline({ rounds = [], agents = [] }) {
               </div>
               <div className="entry-body">
                 <div className="entry-header">
-                  <span className="entry-agent">{agent.name}</span>
-                  <span
-                    className="entry-type"
-                    style={{ color: TYPE_COLORS[arg.type] || '#888' }}
-                  >
-                    {arg.type}
+                  <span className="entry-agent">{role}</span>
+                  {arg.type && (
+                    <span
+                      className="entry-type"
+                      style={{ color: TYPE_COLORS[arg.type] || '#888' }}
+                    >
+                      {arg.type}
+                    </span>
+                  )}
+                  <span className="entry-score">
+                    {hasScore ? `${arg.score.toFixed(1)}/10` : 'score : absent'}
                   </span>
-                  <span className="entry-score">{arg.score?.toFixed(1)}/10</span>
                 </div>
-                <div className="entry-text">{arg.text}</div>
+                <div className="entry-text">
+                  {/* A half the run left empty is told absent, never filled. */}
+                  {arg.text || 'texte : absent'}
+                </div>
+                {arg.scheme && (
+                  <div className="entry-scheme">Schéma : {arg.scheme}</div>
+                )}
+                {arg.criticalQuestion && (
+                  <div className="entry-question">
+                    Question critique : {arg.criticalQuestion}
+                  </div>
+                )}
                 <div className="entry-time">
-                  {new Date(round.timestamp).toLocaleTimeString('fr-FR')}
+                  {round.timestamp
+                    ? new Date(round.timestamp).toLocaleTimeString('fr-FR')
+                    : 'moment non horodaté'}
                 </div>
               </div>
             </div>

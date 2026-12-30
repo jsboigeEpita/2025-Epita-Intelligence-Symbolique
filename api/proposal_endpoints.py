@@ -11,6 +11,8 @@ Routes:
     POST /api/workflow/custom   — Run a custom workflow on text
     POST /api/report/runs      — Start a report run; answers at once with its identifier
     GET  /api/report/runs/{id} — Read the state of a report run (phases, report, or the reason)
+    POST /api/debate/runs      — Start a debate run; answers at once with its identifier
+    GET  /api/debate/runs/{id} — Read the state of a debate run (phases, exchanges, or the reason)
 """
 
 import asyncio
@@ -25,6 +27,9 @@ from .proposal_models import (
     CapabilitiesResponse,
     CapabilityInfo,
     CustomWorkflowRequest,
+    DEBATE_WORKFLOW,
+    DebateRunRequest,
+    DebateRunState,
     DeliberationRequest,
     DeliberationStatusResponse,
     Proposal,
@@ -45,6 +50,7 @@ from .proposal_service import (
     get_report_run_store,
     report_payload,
     run_deliberation_workflow,
+    run_debate_run,
     run_report_run,
     sanitize_workflow_result,
 )
@@ -315,6 +321,59 @@ async def get_report_run_state(run_id: str) -> ReportRunState:
             status_code=404,
             detail=(
                 "Report run not found, or no longer readable: its stated time "
+                "after the end has passed"
+            ),
+        )
+    return state
+
+
+# ──── Debate runs (#4339) ────
+
+
+@proposal_router.post(
+    "/debate/runs",
+    response_model=ReportRunAccepted,
+    status_code=202,
+    dependencies=[Depends(require_billed_request)],
+)
+async def start_debate_run(
+    request: DebateRunRequest, background_tasks: BackgroundTasks
+) -> ReportRunAccepted:
+    """#4339 — ask for the debate; the answer is the run's identifier.
+
+    The run is a run of the page's own workflow, on the pipeline, and asks for
+    no report: the page draws the exchanges, not the three acts. Like a report
+    run, it goes on in the background and the request does not wait for it;
+    what it wrote is read at ``GET /debate/runs/{run_id}``, and its progress is
+    emitted on the channel named in the answer. The same store holds both
+    kinds, under the same rule: the text in memory only, a stated time after
+    the end, then 404.
+    """
+    store = get_report_run_store()
+    # The run's own request: the page's workflow, on the pipeline, and no
+    # report (the page draws the exchanges). The model's defaults carry the
+    # rest — the selectors, and the orchestration mode.
+    workflow_request = CustomWorkflowRequest.model_validate(
+        {"text": request.text, "workflow": DEBATE_WORKFLOW}
+    )
+    run = store.create(workflow_request, kind="debate")
+    background_tasks.add_task(run_debate_run, store, run.run_id, workflow_request)
+    return run
+
+
+@proposal_router.get("/debate/runs/{run_id}", response_model=DebateRunState)
+async def get_debate_run_state(run_id: str) -> DebateRunState:
+    """#4339 — the state of a debate run: its progress, then its exchanges.
+
+    ``404`` for a run this process never opened, for one whose stated time has
+    passed, and for a report run: the three are the same to this route.
+    """
+    state = get_report_run_store().debate_state(run_id)
+    if state is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "Debate run not found, or no longer readable: its stated time "
                 "after the end has passed"
             ),
         )

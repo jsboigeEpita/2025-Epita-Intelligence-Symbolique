@@ -14,6 +14,19 @@ const METRIC_LABELS = {
 export default function ScoreBoard({ rounds = [], agents = [] }) {
   if (rounds.length === 0) return null;
 
+  // #4339 — the run writes no speaker and no score per argument: the table
+  // would be empty rows and zeroes. The absence is said instead.
+  if (agents.length === 0) {
+    return (
+      <div className="score-board">
+        <h4>Tableau de scores</h4>
+        <p className="arena-note" data-testid="score-absent">
+          Scores par argument : absents — le débat n'en a écrit aucun.
+        </p>
+      </div>
+    );
+  }
+
   // Compute average metrics per agent
   const agentStats = {};
   for (const agent of agents) {

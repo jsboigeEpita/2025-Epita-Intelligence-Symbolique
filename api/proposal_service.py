@@ -10,10 +10,24 @@ import logging
 import uuid
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, cast
+from typing import (
+    Any,
+    Awaitable,
+    Callable,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Tuple,
+    TypeVar,
+    Union,
+    cast,
+)
 
 from .proposal_models import (
     CustomWorkflowRequest,
+    DebatePayload,
+    DebateRunState,
     DeliberationStatus,
     DeliberationStatusResponse,
     Proposal,
@@ -454,10 +468,15 @@ def get_proposal_store() -> ProposalStore:
 #: end, then is dropped. Nothing of a run ever reaches a disk.
 REPORT_RUN_RETENTION_SECONDS = 3600
 
+#: #4339 — what a run was asked for. A run is read at the address of its kind
+#: alone: the report route does not answer a debate run, nor the reverse.
+RunKind = Literal["report", "debate"]
+
 
 @dataclasses.dataclass
 class ReportRun:
-    """One report run, as the process holds it — in memory, nowhere else.
+    """One run — a report's (#4319) or a debate's (#4339) — as the process
+    holds it, in memory and nowhere else.
 
     ``request`` carries the text the run was given: it is there for as long as
     the run needs it, and is released when the run ends.
@@ -472,12 +491,15 @@ class ReportRun:
     phases_done: int = 0
     phases_total: int = 0
     report: Optional[ReportPayload] = None
+    debate: Optional[DebatePayload] = None
     error: Optional[str] = None
     completed_at: Optional[datetime] = None
+    kind: RunKind = "report"
 
 
 class ReportRunStore:
-    """#4319 — the report runs, in memory.
+    """#4319 — the runs, in memory: the report runs, and the debate runs
+    (#4339) — one store for both, not a second one.
 
     A run is opened by the request that answers its identifier at once, moved
     by the run itself, and read by the status route until the stated time
@@ -501,7 +523,9 @@ class ReportRunStore:
     def retention_seconds(self) -> int:
         return self._retention_seconds
 
-    def create(self, request: CustomWorkflowRequest) -> ReportRunAccepted:
+    def create(
+        self, request: CustomWorkflowRequest, *, kind: RunKind = "report"
+    ) -> ReportRunAccepted:
         """Open a run for ``request``: the identifier is the answer at once."""
         self._drop_expired()
         run_id = uuid.uuid4().hex
@@ -511,6 +535,7 @@ class ReportRunStore:
             orchestration_mode=request.orchestration_mode,
             started_at=self._clock(),
             request=request,
+            kind=kind,
         )
         return ReportRunAccepted(
             run_id=run_id,
@@ -519,27 +544,40 @@ class ReportRunStore:
         )
 
     def state(self, run_id: str) -> Optional[ReportRunState]:
-        """What the status route reads: ``None`` for a run it cannot give."""
+        """What the report's status route reads: ``None`` for any other run."""
         self._drop_expired()
         run = self._runs.get(run_id)
-        if run is None:
+        if run is None or run.kind != "report":
             return None
-        return ReportRunState(
-            run_id=run.run_id,
-            status=run.status,
-            phases_done=run.phases_done,
-            phases_total=run.phases_total,
-            report=run.report,
-            error=run.error,
-            started_at=run.started_at,
-            completed_at=run.completed_at,
-            expires_at=(
+        return ReportRunState(**self._moves(run), report=run.report)
+
+    def debate_state(self, run_id: str) -> Optional[DebateRunState]:
+        """#4339 — what the debate's status route reads: ``None`` for any other
+        run, and for one whose stated time has passed."""
+        self._drop_expired()
+        run = self._runs.get(run_id)
+        if run is None or run.kind != "debate":
+            return None
+        return DebateRunState(**self._moves(run), debate=run.debate)
+
+    def _moves(self, run: ReportRun) -> Dict[str, Any]:
+        """What the state of a run says in both kinds: where it stands, and
+        until when it can be read."""
+        return {
+            "run_id": run.run_id,
+            "status": run.status,
+            "phases_done": run.phases_done,
+            "phases_total": run.phases_total,
+            "error": run.error,
+            "started_at": run.started_at,
+            "completed_at": run.completed_at,
+            "expires_at": (
                 run.completed_at + timedelta(seconds=self._retention_seconds)
                 if run.completed_at is not None
                 else None
             ),
-            retention_seconds=self._retention_seconds,
-        )
+            "retention_seconds": self._retention_seconds,
+        }
 
     def start(self, run_id: str) -> None:
         run = self._runs.get(run_id)
@@ -553,28 +591,36 @@ class ReportRunStore:
             run.phases_done = phases_done
             run.phases_total = phases_total
 
-    def complete(self, run_id: str, report: ReportPayload) -> None:
+    def complete(
+        self, run_id: str, written: Union[ReportPayload, DebatePayload]
+    ) -> None:
         run = self._runs.get(run_id)
         if run is None:
             return
-        run.report = report
+        if isinstance(written, DebatePayload):
+            run.debate = written
+        else:
+            run.report = written
         run.status = ReportRunStatus.COMPLETED
         run.completed_at = self._clock()
         # The text was needed by the run, not by its reader: it leaves here.
         run.request = None
 
     def fail(self, run_id: str, error: str) -> None:
-        """The run failed: its named reason, at the address of its report.
+        """The run failed: its named reason, at the address of its result.
 
         The reason is a type, never a passage: the exception may quote the
-        text (#4265). The report is absent, and says why, the way the
+        text (#4265). The result is absent, and says why, the way the
         synchronous route's does (#4265).
         """
         run = self._runs.get(run_id)
         if run is None:
             return
         run.error = error
-        run.report = ReportPayload(status="not_written", cause=error)
+        if run.kind == "debate":
+            run.debate = DebatePayload(status="not_written", cause=error)
+        else:
+            run.report = ReportPayload(status="not_written", cause=error)
         run.status = ReportRunStatus.FAILED
         run.completed_at = self._clock()
         run.request = None
@@ -678,6 +724,10 @@ async def dispatch_workflow(
     return result
 
 
+#: What a run writes at its end: the report (#4319) or the debate (#4339).
+_Written = TypeVar("_Written", ReportPayload, DebatePayload)
+
+
 async def run_report_run(
     store: ReportRunStore, run_id: str, request: CustomWorkflowRequest
 ) -> None:
@@ -691,6 +741,43 @@ async def run_report_run(
 
     A run that fails leaves its named reason at the same address. The reason
     is a type, never a passage: the exception may quote the text (#4265).
+    """
+    await _run_the_workflow(
+        store,
+        run_id,
+        request,
+        lambda result: report_payload(result, request.orchestration_mode),
+        label="Report",
+    )
+
+
+async def run_debate_run(
+    store: ReportRunStore, run_id: str, request: CustomWorkflowRequest
+) -> None:
+    """#4339 — the debate run: the same moves as the report run (#4319), read
+    for what it was asked for.
+
+    The exchanges of the debate are read from the state the run built, before
+    that state goes: the summarised snapshot the synchronous route returns
+    carries only their count (#4339). A run that fails leaves its named reason
+    at the same address, as a report run does.
+    """
+    await _run_the_workflow(store, run_id, request, debate_payload, label="Debate")
+
+
+async def _run_the_workflow(
+    store: ReportRunStore,
+    run_id: str,
+    request: CustomWorkflowRequest,
+    read: Callable[[Any], _Written],
+    label: str,
+) -> None:
+    """The moves of a run (#4319), shared by the report run and the debate run
+    (#4339): the workflow in the background, the state written as it moves,
+    the progress emitted on the run's own channel.
+
+    ``read`` says what the run is asked for: the report of a report run, the
+    debate of a debate run.
     """
     store.start(run_id)
     await _broadcast_ws(
@@ -715,7 +802,7 @@ async def run_report_run(
 
     try:
         result = await dispatch_workflow(request, checkpoint_callback=checkpoint)
-        store.complete(run_id, report_payload(result, request.orchestration_mode))
+        store.complete(run_id, read(result))
         await _settle(emissions)
         await _broadcast_ws(run_id, lambda m: m.broadcast_status(run_id, "completed"))
     except asyncio.CancelledError:
@@ -723,7 +810,7 @@ async def run_report_run(
         raise
     except Exception as e:
         cause = f"the run failed ({type(e).__name__})"
-        logger.error(f"Report run {run_id} failed: {type(e).__name__}")
+        logger.error(f"{label} run {run_id} failed: {type(e).__name__}")
         store.fail(run_id, cause)
         await _settle(emissions)
         await _broadcast_ws(run_id, lambda m: m.broadcast_error(run_id, cause))
@@ -780,6 +867,97 @@ async def _settle(emissions: List[asyncio.Task[None]]) -> None:
     """The channel's messages of a run leave before the run's last one."""
     if emissions:
         await asyncio.gather(*emissions, return_exceptions=True)
+
+
+# ──── Debate runs (#4339) ────
+
+#: The capability whose phase writes the exchanges of a debate.
+DEBATE_CAPABILITY = "adversarial_debate"
+
+
+def debate_payload(result: Any) -> DebatePayload:
+    """#4339 — what a debate run wrote, read from the state it built.
+
+    The exchanges of a debate live in the live state the pipeline built
+    (``unified_state.debate_transcripts``); the snapshot the synchronous route
+    returns keeps only their count. They are read here, from the state.
+
+    The transcript's ``topic`` is never carried: it is the first hundred
+    characters of the text the run was given, and the state of a run never
+    holds that text. What the run records nowhere — a speaker, a score per
+    argument — is told absent, never filled.
+
+    A debate that was not written is named: by the state of its phase when the
+    phase did not complete, by what it left when it did.
+    """
+    payload = result if isinstance(result, dict) else {}
+    transcripts = getattr(payload.get("unified_state"), "debate_transcripts", None)
+    if not isinstance(transcripts, list):
+        transcripts = []
+    last = transcripts[-1] if transcripts and isinstance(transcripts[-1], dict) else {}
+    raw_exchanges = last.get("exchanges")
+    exchanges = [
+        {str(key): value for key, value in exchange.items()}
+        for exchange in (raw_exchanges if isinstance(raw_exchanges, list) else [])
+        if isinstance(exchange, dict)
+    ]
+    winner = last.get("winner")
+    quality, quality_source = _debate_quality(payload)
+    told: Dict[str, Any] = {
+        "transcripts": len(transcripts),
+        "winner": winner if isinstance(winner, str) and winner.strip() else None,
+        "quality": quality,
+        "quality_source": quality_source,
+    }
+    if not exchanges:
+        return DebatePayload(
+            status="not_written", cause=_debate_absence(payload), **told
+        )
+    return DebatePayload(status="written", exchanges=exchanges, **told)
+
+
+def _debate_absence(payload: Dict[str, Any]) -> str:
+    """Why there is no exchange to read, by the state of the debate's phase."""
+    phases = payload.get("phases")
+    statuses = (
+        [
+            _phase_status(phase)
+            for phase in phases.values()
+            if getattr(phase, "capability", None) == DEBATE_CAPABILITY
+        ]
+        if isinstance(phases, dict)
+        else []
+    )
+    if not statuses:
+        return "the run held no debate phase"
+    not_done = [status for status in statuses if status != "completed"]
+    if not_done:
+        return f"the debate phase did not complete ({not_done[-1]})"
+    return "the debate phase completed but wrote no exchange"
+
+
+def _debate_quality(payload: Dict[str, Any]) -> Tuple[Optional[float], Optional[str]]:
+    """The quality of the debate and where it comes from, as the last debate
+    phase that stated both wrote them (GE-5 #1467: a quality that was not
+    measured is ``None``, never 0)."""
+    phases = payload.get("phases")
+    quality: Optional[float] = None
+    source: Optional[str] = None
+    if isinstance(phases, dict):
+        for phase in phases.values():
+            if getattr(phase, "capability", None) != DEBATE_CAPABILITY:
+                continue
+            output = getattr(phase, "output", None)
+            if not isinstance(output, dict) or "debate_quality_source" not in output:
+                continue
+            value = output.get("debate_quality")
+            quality = (
+                float(value)
+                if isinstance(value, (int, float)) and not isinstance(value, bool)
+                else None
+            )
+            source = str(output["debate_quality_source"])
+    return quality, source
 
 
 # Singleton store

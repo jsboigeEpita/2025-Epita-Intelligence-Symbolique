@@ -19,7 +19,10 @@ export default function ArgumentTree({ rounds = [], attackGraph = [] }) {
     return <div className="argument-tree empty">Aucun argument.</div>;
   }
 
-  const args = rounds.map(r => r.argument);
+  // #4339 — the run names no speaker: the role it wrote is said, and a score
+  // it did not write is told absent — the node keeps its size, not a number
+  // the run never gave.
+  const args = rounds.map(r => ({ ...r.argument, role: r.role }));
 
   return (
     <div className="argument-tree">
@@ -58,7 +61,8 @@ export default function ArgumentTree({ rounds = [], attackGraph = [] }) {
         {/* Argument nodes */}
         <div className="tree-nodes">
           {args.map((arg, i) => {
-            const size = scoreToSize(arg.score || 5);
+            const hasScore = typeof arg.score === 'number';
+            const size = hasScore ? scoreToSize(arg.score) : 80;
             return (
               <div
                 key={arg.id}
@@ -67,14 +71,14 @@ export default function ArgumentTree({ rounds = [], attackGraph = [] }) {
                   borderColor: TYPE_COLORS[arg.type] || '#888',
                   borderWidth: '3px',
                 }}
-                title={`Score: ${arg.score}`}
+                title={hasScore ? `Score: ${arg.score}` : 'Score : absent'}
               >
                 <div className="node-header">
                   <span
                     className="node-type"
                     style={{ color: TYPE_COLORS[arg.type] || '#888' }}
                   >
-                    {arg.type}
+                    {arg.type || arg.role || '—'}
                   </span>
                   <span className="node-score" style={{
                     width: `${size / 3}px`,
@@ -82,10 +86,11 @@ export default function ArgumentTree({ rounds = [], attackGraph = [] }) {
                     lineHeight: `${size / 3}px`,
                     backgroundColor: TYPE_COLORS[arg.type] || '#888',
                   }}>
-                    {arg.score?.toFixed(1)}
+                    {hasScore ? arg.score.toFixed(1) : '—'}
                   </span>
                 </div>
-                <div className="node-text">{arg.text}</div>
+                {/* A half the run left empty is told absent, never filled. */}
+                <div className="node-text">{arg.text || 'texte : absent'}</div>
                 {arg.target && (
                   <div className="node-target">
                     Cible: {arg.target}

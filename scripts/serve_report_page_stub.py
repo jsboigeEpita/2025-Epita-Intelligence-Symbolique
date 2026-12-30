@@ -1,5 +1,5 @@
 """Serve the built React app with a doubled report run (#4265, item 360 ; the
-two-step flow since #4319).
+two-step flow since #4319) and a doubled debate run (#4339).
 
 Reproduces the screenshot `docs/media/screenshots/item360_report_web_page.png`
 without any paid call: POST /api/report/runs answers at once with the
@@ -7,6 +7,11 @@ identifier of a run, GET /api/report/runs/{run_id} walks that run through its
 phases and then answers a report written on an invented text, GET /api/health
 says the API is up so the Analyzer tab is enabled, and everything else is
 served from the React build.
+
+The debate is a run too (#4339): POST /api/debate/runs answers at once with
+the identifier of a run, GET /api/debate/runs/{run_id} walks that run through
+its phases and then answers the exchanges it wrote — with no speaker and no
+score per argument, because the run writes none.
 
     # once, after a source change
     cd services/web_api/interface-web-argumentative && npm run build
@@ -73,14 +78,45 @@ La thèse tient sur une prémisse non établie : rien dans le document n'établi
 # phases before it answers its report.
 _READS: dict[str, int] = {}
 
+# The same, for the debate runs (#4339). One store for both kinds of run:
+# the identifiers are distinct, the rules are the same.
+_DEBATE_READS: dict[str, int] = {}
+_DEBATE_RUNS = 0
+
+# The exchanges the debate run writes — the stored layer's own words: a point
+# and its reply. The run writes no speaker and no score per argument, and the
+# stub invents none.
+DEBATE_EXCHANGES = [
+    {
+        "point": (
+            "L'ouverture du soir offre aux étudiants le seul lieu calme où "
+            "réviser sans que la ville s'agite autour d'eux."
+        ),
+        "rebuttal": (
+            "Ce calme n'est pas garanti le soir : les salles se remplissent, "
+            "et rien dans l'horaire ne dit que le bruit restera absent."
+        ),
+    },
+    {
+        "point": (
+            "Un horaire élargi ne coûte pas plus cher qu'une fermeture : "
+            "c'est la même équipe, à une heure différente."
+        ),
+        "rebuttal": (
+            "La même équipe, non : la soirée n'est pas un quart de plus, "
+            "c'est un poste entier à embauller, avec son coût."
+        ),
+    },
+]
+
 
 class Handler(SimpleHTTPRequestHandler):
     """Static files from the build, plus the routes the page calls."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, directory=str(BUILD), **kwargs)
 
-    def _json(self, body: dict, status: int = 200) -> None:
+    def _json(self, body: dict[str, Any], status: int = 200) -> None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -96,9 +132,13 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/api/report/runs/"):
             self._json(self._state(path.rsplit("/", 1)[-1]))
             return
+        if path.startswith("/api/debate/runs/"):
+            self._json(self._debate_state(path.rsplit("/", 1)[-1]))
+            return
         super().do_GET()
 
     def do_POST(self) -> None:  # noqa: N802 — http.server's name
+        global _DEBATE_RUNS
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length)
         try:
@@ -106,6 +146,21 @@ class Handler(SimpleHTTPRequestHandler):
         except Exception:
             request = {}
         path = self.path.split("?")[0]
+        if path == "/api/debate/runs":
+            # The debate run answers at once with its identifier (#4339): the
+            # text stays in this request, the page keeps the identifier.
+            _DEBATE_RUNS += 1
+            run_id = f"stub-debate-{_DEBATE_RUNS}"
+            self._json(
+                {
+                    "run_id": run_id,
+                    "status": "queued",
+                    "websocket": f"/ws/analysis/{run_id}",
+                    "retention_seconds": 3600,
+                },
+                status=202,
+            )
+            return
         if path == "/api/report/runs":
             # The run answers at once with its identifier (#4319).
             run_id = f"stub-run-{len(_READS) + 1}"
@@ -164,6 +219,52 @@ class Handler(SimpleHTTPRequestHandler):
                 "cause": None,
                 "argument_map_status": "completed",
                 "argument_map_cause": None,
+            },
+            "error": None,
+            "started_at": "2026-12-29T18:00:00",
+            "completed_at": "2026-12-29T18:01:00",
+            "expires_at": "2026-12-29T19:01:00",
+            "retention_seconds": 3600,
+        }
+
+    def _debate_state(self, run_id: str) -> dict[str, Any]:
+        """The debate run walks through its phases, then answers its exchanges.
+
+        The first two reads answer a phase — the page shows its progress — and
+        the third answers the debate. Its payload carries what a real run
+        writes: the exchanges under the stored layer's names, the winner, the
+        quality and its source. It carries no speaker and no score per
+        argument — a real run writes none, and the page says so.
+        """
+        reads = _DEBATE_READS[run_id] = _DEBATE_READS.get(run_id, 0) + 1
+        if reads < 3:
+            return {
+                "run_id": run_id,
+                "status": "running",
+                "phases_done": reads,
+                "phases_total": 3,
+                "debate": None,
+                "error": None,
+                "started_at": "2026-12-29T18:00:00",
+                "completed_at": None,
+                "expires_at": None,
+                "retention_seconds": 3600,
+            }
+        return {
+            "run_id": run_id,
+            "status": "completed",
+            "phases_done": 3,
+            "phases_total": 3,
+            "debate": {
+                "status": "written",
+                "cause": None,
+                "transcripts": 1,
+                "exchanges": DEBATE_EXCHANGES,
+                "winner": "Agent B",
+                "quality": 3,
+                "quality_source": "unscored",
+                "speakers": None,
+                "scores": None,
             },
             "error": None,
             "started_at": "2026-12-29T18:00:00",
