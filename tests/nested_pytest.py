@@ -76,15 +76,45 @@ _WATCHDOG_ENV = "NESTED_PYTEST_EXIT_WATCHDOG"
 # wait forever.
 LISTING_BASE = 60
 LISTING_MAX_FACTOR = 3
+# How a launcher tells a child how many workers share the seat. Not a
+# ``PYTEST_XDIST_*`` name on purpose. Those say that a session is a worker
+# of a run (#2619), and the launchers of a nested session drop the whole
+# prefix — so a count under it would not reach the session that walks.
+# The two facts travel under two names.
+SEAT_WORKERS_ENV = "NESTED_PYTEST_SEAT_WORKERS"
+
+
+def workers_sharing_the_seat() -> int:
+    """How many workers share the seat, as the launcher said.
+
+    ``SEAT_WORKERS_ENV`` first — the launcher knows the seat it launches
+    into — then ``PYTEST_XDIST_WORKER_COUNT``, which is what a worker of an
+    xdist run reads. An unusable value is not a value: it is skipped, and
+    the seat counts as one worker.
+
+    Measured 2026-12-30 (#4355): the walk runs in a *nested* session, and
+    ``run_bounded`` strips every ``PYTEST_XDIST_*`` from the child (#2619),
+    so the nested session read one worker and the budget stayed at its base
+    — the very case #3702 scaled it for. The count now travels under its own
+    name, and the budget is derived where the walk actually runs.
+    """
+    for name in (SEAT_WORKERS_ENV, "PYTEST_XDIST_WORKER_COUNT"):
+        raw = os.environ.get(name)
+        if raw is None:
+            continue
+        try:
+            workers = int(raw)
+        except ValueError:
+            continue
+        if workers >= 1:
+            return workers
+    return 1
 
 
 def listing_budget() -> int:
     """How long one process listing may take: ``LISTING_BASE`` seconds per
     worker sharing the machine, up to ``LISTING_MAX_FACTOR`` of them."""
-    try:
-        workers = int(os.environ.get("PYTEST_XDIST_WORKER_COUNT", "1"))
-    except ValueError:
-        workers = 1
+    workers = workers_sharing_the_seat()
     return LISTING_BASE * max(1, min(workers, LISTING_MAX_FACTOR))
 
 
@@ -179,8 +209,7 @@ def descendants(pid, created):
         raise ProcessListingFailed(
             f"the process listing did not answer within {budget} s "
             f"(listing budget {budget} s = {LISTING_BASE} s per worker, "
-            f"PYTEST_XDIST_WORKER_COUNT="
-            f"{os.environ.get('PYTEST_XDIST_WORKER_COUNT', '1')}): the walk "
+            f"{workers_sharing_the_seat()} workers sharing the seat): the walk "
             "found nothing because it could not read the process table. This "
             "is the walk's failure, not the child's — say nothing about what "
             "the child left running."
@@ -383,6 +412,10 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
     on, or ``tests/_jvm_session_flag.py`` would read the child as a worker
     and keep a decision its own argv should make (#2619). A value given
     in ``env`` still reaches the child.
+
+    The number of workers sharing the seat reaches the child under
+    ``SEAT_WORKERS_ENV``: the walk's budget is derived from it (#3702), and
+    it is derived where the walk runs, in the nested session (#4355).
     """
     inherited = {
         name: value
@@ -390,6 +423,13 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
         if not name.startswith("PYTEST_XDIST_")
     }
     env = {**inherited, **(env or {})}
+    # The child is a session of its own, but it shares the seat: it is told
+    # how many workers do, so that the walk's budget is derived from the load
+    # it really runs under (#3702, #4355). The count travels under its own
+    # name. It is set after the strip above; a launcher that strips the
+    # prefix again — the nested-egress witness's does — must not drop it
+    # (#2619).
+    env.setdefault(SEAT_WORKERS_ENV, str(workers_sharing_the_seat()))
     env["PYTHONPATH"] = os.pathsep.join([str(ROOT), env.get("PYTHONPATH", "")])
     # A process that outlives the child may still hold the files: their
     # directory is then left for the OS to clean.
