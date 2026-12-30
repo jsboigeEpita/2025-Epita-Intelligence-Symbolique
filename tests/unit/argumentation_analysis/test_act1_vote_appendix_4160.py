@@ -46,10 +46,16 @@ def test_vote_arm_preserves_record_in_folded_appendix(monkeypatch):
     monkeypatch.delenv(ACT1_VOTE_APPENDIX_ENV, raising=False)
     default = build_act1_prompt(evidence)
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "off")
+    old_prompt = build_act1_prompt(evidence)
+    assert "Condorcet" in old_prompt and "pivot témoin" in old_prompt
+    assert "strategic_vote" not in state_to_appendix_mapping(
+        SimpleNamespace(strategic_read=read)
+    )
+    monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "  ")
     assert build_act1_prompt(evidence) == default
-    assert "Condorcet" in default and "pivot témoin" in default
     monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "on")
     prompt = build_act1_prompt(evidence)
+    assert prompt == default
     for value in (
         "Condorcet",
         "Borda",
@@ -205,10 +211,10 @@ def test_appendix_escapes_markup_and_strips_nested_source_fields(monkeypatch):
     assert "&lt;script&gt;" in appendix
 
 
-def test_default_prompt_matches_post_4252_fingerprint(monkeypatch):
+def test_off_prompt_matches_post_4252_fingerprint(monkeypatch):
     # Updated for #4252: the old prompt deliberately lost the announced points.
     # Later changes of wording are declared in ``prompt_baselines`` and undone.
-    monkeypatch.delenv(ACT1_VOTE_APPENDIX_ENV, raising=False)
+    monkeypatch.setenv(ACT1_VOTE_APPENDIX_ENV, "off")
     read = {
         "reading": "A",
         "players": [{"name": "Alice"}],

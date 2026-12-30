@@ -180,9 +180,10 @@ def test_the_strategist_is_not_handed_the_contradicted_place():
     assert _VENUE in prompt
 
 
-def test_the_engine_lines_carry_the_document_s_place():
+def test_the_engine_lines_carry_the_document_s_place(monkeypatch):
     """The pivot line names the audience player: the name travels through the
     check, or the prompt states the contradicted place."""
+    monkeypatch.setenv("ARGUMENTATION_ACT1_VOTE_APPENDIX", "off")
     p1, _p3 = _prompts(_state())
     assert "Pivot d'un joueur" in p1
     assert _ABSENT not in p1
