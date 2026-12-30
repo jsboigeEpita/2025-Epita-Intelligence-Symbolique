@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from scripts.panel import closing_reading_population_401 as exporter
@@ -59,3 +61,52 @@ def test_missing_render_does_not_create_output(tmp_path, monkeypatch):
         exporter.main([str(states), "--renders", str(tmp_path), "--out", str(out)]) == 2
     )
     assert not out.exists()
+
+
+def test_empty_state_directory_is_not_a_measure(tmp_path, monkeypatch):
+    monkeypatch.setattr(exporter._common, "RESULTS_ROOT", tmp_path)
+    monkeypatch.setattr(exporter._common, "ensure_gitignored", lambda _: None)
+    out = tmp_path / "population.json"
+    assert exporter.main([str(tmp_path), "--out", str(out)]) == 2
+    assert not out.exists()
+
+
+def test_import_and_export_never_open_dotenv(tmp_path):
+    states = tmp_path / "states"
+    states.mkdir()
+    (states / "state_full_example.json").write_text("{}", encoding="utf-8")
+    script = r"""
+import pathlib, sys
+root, states, output = map(pathlib.Path, sys.argv[1:])
+sys.path.insert(0, str(root))
+def audit(event, args):
+    if event == "open" and isinstance(args[0], (str, pathlib.Path)) and pathlib.Path(args[0]).name == ".env":
+        raise RuntimeError("dotenv access forbidden")
+sys.addaudithook(audit)
+try:
+    open(root / ".env")
+except RuntimeError:
+    pass
+else:
+    raise AssertionError("audit control failed")
+from scripts.panel import closing_reading_population_401 as exporter
+exporter._common.RESULTS_ROOT = output.parent
+exporter._common.ensure_gitignored = lambda _: None
+assert exporter.main([str(states), "--out", str(output)]) == 0
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            script,
+            str(exporter.ROOT),
+            str(states),
+            str(tmp_path / "out.json"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

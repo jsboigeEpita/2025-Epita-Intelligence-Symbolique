@@ -24,7 +24,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from scripts.panel import _common  # noqa: E402
-from scripts.panel.absence_claim_census_3748 import act_sentences  # noqa: E402
+from argumentation_analysis.utils.sentences import act_sentences  # noqa: E402
 
 
 def population(state: dict[str, Any]) -> dict[str, Any]:
