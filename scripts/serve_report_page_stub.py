@@ -19,6 +19,18 @@ same identifier, the same phases — and the sections it wrote, or the cause
 that makes a section absent. A run of the other kind, or one the stub does
 not know, answers 404.
 
+**That answer is not written here** (#4350). The first version of this stub
+wrote its sections by hand, and they drifted from the reader: it carried
+section and field names the route had never answered, and the page was seen
+against an answer no run could produce. The stub now writes its state with
+the engine's own writers (``state_writers``) on the invented text and reads
+it with the API's own reader (``api.spectacular_service``), through the
+store the route uses (``api.proposal_service``). The double cannot drift from
+the reader: it calls it.
+
+The writers' import is heavy (about 15 s on this seat), so the **first launch
+waits** for it; after that the stub answers instantly.
+
     # once, after a source change
     cd services/web_api/interface-web-argumentative && npm run build
     # then, from the repository root
@@ -42,12 +54,26 @@ from __future__ import annotations
 
 import json
 import sys
+from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Dict, List
+
+#: The repository's root: the stub reads the engine's own modules, so they
+#: have to be importable from here (#4350).
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 BUILD = Path(sys.argv[1]).resolve()
 PORT = int(sys.argv[2]) if len(sys.argv) > 2 else 18360
+
+#: The text the stub's run is given. It names nobody.
+INVENTED_TEXT = (
+    "Les bibliothèques de quartier devraient rester ouvertes le soir. "
+    "Elles sont le seul lieu calme où les étudiants révisent. "
+    "Pourtant, certaines personnes préfèrent travailler chez elles."
+)
 
 REPORT_TEXT = """## Acte I — Mise en situation
 
@@ -116,76 +142,265 @@ DEBATE_EXCHANGES = [
 ]
 
 
-# The sections the « Spectacular » tab draws for the report run (#4347),
-# written on the invented text. They say all four states a section may hold:
-# written (extraction, sophisms), empty (formal logic turned and found
-# nothing), failed (quality, with its cause) and phase_not_run (JTMS and the
-# others the run's workflow does not call). The names of an item are the ones
-# a reader reads, never a key of the machinery.
-SPECTACULAR_SECTIONS = [
+# ──── The « Spectacular » run (#4347, #4350) ────
+#
+# The run's own times: it starts, then it ends. The stub writes them down
+# rather than reading the clock, so the page sees the same times at every
+# launch.
+_STARTED_AT = datetime(2026, 12, 29, 18, 0, 0)
+_COMPLETED_AT = datetime(2026, 12, 29, 18, 1, 0)
+
+#: The phases the invented run went through. Between them they say all four
+#: states a section may hold: **written** (the phase ran and wrote), **empty**
+#: (it ran and found nothing), **failed** (it failed, with the typed sense of
+#: the failure — never the message, which may quote the text) and
+#: **phase_not_run** (the workflow skipped it).
+PHASES: List[Dict[str, Any]] = [
     {
-        "key": "extraction",
-        "title": "Extraction",
-        "status": "written",
-        "cause": None,
-        "fields": [
-            {
-                "key": "arguments",
-                "label": "Arguments repérés",
-                "kind": "items",
-                "value": [
-                    "Les bibliothèques de quartier devraient rester ouvertes le soir.",
-                    "Elles sont le seul lieu calme où les étudiants révisent.",
-                    "Certaines personnes préfèrent travailler chez elles.",
-                ],
-            },
-        ],
+        "phase_name": "extract",
+        "status": "completed",
+        "capability": "fact_extraction",
+        "error_kind": "",
     },
     {
-        "key": "sophismes",
-        "title": "Sophismes",
-        "status": "written",
-        "cause": None,
-        "fields": [
-            {
-                "key": "fallacies",
-                "label": "Sophismes repérés",
-                "kind": "items",
-                "value": [
-                    {
-                        "Type": "Généralisation hâtive",
-                        "Justification": (
-                            "Rien dans le texte n'établit que les bibliothèques "
-                            "soient le seul lieu calme de révision."
-                        ),
-                        "Gravité": 0.6,
-                    },
-                ],
-            },
-        ],
-    },
-    {
-        "key": "logique_formelle",
-        "title": "Logique formelle",
-        "status": "empty",
-        "cause": None,
-        "fields": [],
-    },
-    {
-        "key": "qualite",
-        "title": "Qualité",
+        "phase_name": "quality",
         "status": "failed",
-        "cause": "la phase « Qualité » n'a pas abouti (délai dépassé)",
-        "fields": [],
+        "capability": "argument_quality",
+        "error_kind": "timeout",
     },
     {
-        "key": "jtms",
-        "title": "JTMS",
-        "status": "phase_not_run",
-        "cause": None,
-        "fields": [],
+        "phase_name": "hierarchical_fallacy",
+        "status": "completed",
+        "capability": "hierarchical_fallacy_detection",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "counter",
+        "status": "completed",
+        "capability": "counter_argument_generation",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "dung_extensions",
+        "status": "completed",
+        "capability": "dung_extensions",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "debate",
+        "status": "skipped",
+        "capability": "adversarial_debate",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "governance",
+        "status": "completed",
+        "capability": "governance_simulation",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "act1_framing",
+        "status": "completed",
+        "capability": "act1_framing",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "act2_narrative",
+        "status": "completed",
+        "capability": "act2_narrative",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "act3_conclusion",
+        "status": "completed",
+        "capability": "act3_conclusion",
+        "error_kind": "",
     },
 ]
+
+#: What the phases answered, on the invented text. Every block is the shape
+#: the engine's phase returns, handed to the writer the pipeline hands it to.
+_ARG_OPEN = "Les bibliothèques de quartier devraient rester ouvertes le soir."
+_QUOTE_OPEN = "Les bibliothèques de quartier devraient rester ouvertes le soir"
+_ARG_CALM = "Elles sont le seul lieu calme où les étudiants révisent."
+_QUOTE_CALM = "Elles sont le seul lieu calme où les étudiants révisent"
+_ARG_HOME = "Certaines personnes préfèrent travailler chez elles."
+_QUOTE_HOME = "certaines personnes préfèrent travailler chez elles"
+
+_CLAIM = "Les bibliothèques de quartier sont le seul lieu calme où l'on révise."
+_CLAIM_QUOTE = "Elles sont le seul lieu calme où les étudiants révisent"
+
+#: The taxonomy's own labels: « Simplification abusive » is the family's
+#: ``Insuffisance`` (the taxonomy's own row, ``argumentum_fallacies_taxonomy``).
+_FALLACY_TYPE = "Simplification abusive"
+_FALLACY_FAMILY = "Insuffisance"
+_FALLACY_PK = "135"
+_FALLACY_TRACE = ["racine", "insuffisance", "simplification"]
+_FALLACY_WHY = (
+    "Le texte ne pèse aucun des autres lieux de révision : il en fait le "
+    "seul, sans les compter."
+)
+_FALLACY_CONFIDENCE = 0.6
+
+_COUNTER = (
+    "Le calme du soir n'est garanti nulle part : dès que les horaires "
+    "s'allongent, les salles se remplissent."
+)
+_COUNTER_STRATEGY = "evidence-based rebuttal"
+_COUNTER_FORCE = 0.445
+
+_ACT_I = (
+    "### Ce que le texte demande\n\n"
+    "Le texte demande d'élargir les horaires du soir et s'adresse à un "
+    "lecteur qui connaît les équipements publics de son quartier."
+)
+_ACT_II = (
+    "### Ce que le récit fait\n\n"
+    "La thèse pratique s'appuie sur une constatation tirée du lieu "
+    "lui-même, puis une objection est concédée sans être réfutée."
+)
+_ACT_III = (
+    "### Ce qu'il reste à trancher\n\n"
+    "La thèse tient sur une prémisse non établie : une demande claire, "
+    "une objection ouverte."
+)
+
+
+def _invented_state() -> Any:
+    """The state the stub's run wrote, written by the engine's own writers.
+
+    The stub makes no shape of its own: the pipeline hands each phase's
+    answer to the ``state_writers`` function that writes it into the real
+    ``UnifiedAnalysisState``, and that is what this calls — the same
+    functions, on the same state, with the same payloads (#4350).
+    """
+    from argumentation_analysis.core.shared_state import UnifiedAnalysisState
+    from argumentation_analysis.orchestration import state_writers
+
+    state = UnifiedAnalysisState(INVENTED_TEXT)
+
+    state_writers._write_fact_extraction_to_state(
+        {
+            "claims": [{"text": _CLAIM, "source_quote": _CLAIM_QUOTE}],
+            "arguments": [
+                {"text": _ARG_OPEN, "source_quote": _QUOTE_OPEN},
+                {"text": _ARG_CALM, "source_quote": _QUOTE_CALM},
+                {"text": _ARG_HOME, "source_quote": _QUOTE_HOME},
+            ],
+        },
+        state,
+        {},
+    )
+    opening, calm, home = list(state.identified_arguments)
+
+    state_writers._write_hierarchical_fallacy_to_state(
+        {
+            "fallacies": [
+                {
+                    "type": _FALLACY_TYPE,
+                    "family": _FALLACY_FAMILY,
+                    "explanation": _FALLACY_WHY,
+                    "taxonomy_pk": _FALLACY_PK,
+                    "navigation_trace": _FALLACY_TRACE,
+                    "confidence": _FALLACY_CONFIDENCE,
+                    "problematic_quote": "seul lieu calme",
+                    "target_argument_id": calm,
+                }
+            ]
+        },
+        state,
+        {},
+    )
+
+    state_writers._write_counter_argument_to_state(
+        {
+            "llm_counter_arguments": [
+                {
+                    "counter_argument": _COUNTER,
+                    "target_unit_id": calm,
+                    "target_text": _ARG_CALM,
+                    "strategy_used": _COUNTER_STRATEGY,
+                    "evaluation": {"overall_score": _COUNTER_FORCE},
+                    "validation": {
+                        "is_valid_attack": True,
+                        "logical_consistency": True,
+                        "counter_succeeds": False,
+                        "original_survives": True,
+                    },
+                    "attacked_component": "premise",
+                }
+            ]
+        },
+        state,
+        {},
+    )
+
+    state_writers._write_dung_extensions_to_state(
+        {
+            "semantics": "preferred",
+            "arguments": [opening, calm, home],
+            "attacks": [[home, opening]],
+            "extensions": {"preferred": [[calm, home]]},
+            "argument_labels": {
+                opening: _ARG_OPEN,
+                calm: _ARG_CALM,
+                home: _ARG_HOME,
+            },
+        },
+        state,
+        {},
+    )
+
+    state_writers._write_act1_framing_to_state({"act1_framing": _ACT_I}, state, {})
+    state_writers._write_act2_narrative_to_state({"act2_narrative": _ACT_II}, state, {})
+    state_writers._write_act3_conclusion_to_state(
+        {"act3_conclusion": _ACT_III}, state, {}
+    )
+    # The quality phase failed (a timeout) and the debate was skipped: the
+    # state carries neither, and the sections say so — the failed one with
+    # its cause, the skipped one because it did not run.
+
+    return state
+
+
+def _spectacular_answer() -> Dict[str, Any]:
+    """What the route answers for the invented run, once it is over.
+
+    It is the route's own answer: the store the route uses
+    (``api.proposal_service``) holds the run, the state the writers wrote,
+    and the phases it went through; the reader the route calls
+    (``api.spectacular_service``) reads them into the sections.
+    """
+    from api.proposal_models import CustomWorkflowRequest, ReportPayload
+    from api.proposal_service import ReportRunStore
+
+    times = {"now": _STARTED_AT}
+
+    def clock() -> datetime:
+        return times["now"]
+
+    store = ReportRunStore(retention_seconds=3600, clock=clock)
+    # The request is built the way the route builds it from a body.
+    request = CustomWorkflowRequest.model_validate(
+        {"text": INVENTED_TEXT, "workflow": "spectacular"}
+    )
+    accepted = store.create(request)
+    store.start(accepted.run_id)
+    store.set_spectacular_material(accepted.run_id, _invented_state(), PHASES)
+    store.set_progress(accepted.run_id, len(PHASES), len(PHASES))
+    times["now"] = _COMPLETED_AT
+    store.complete(
+        accepted.run_id,
+        ReportPayload(
+            status="written", text=REPORT_TEXT, argument_map_status="completed"
+        ),
+    )
+    state = store.spectacular_run_state(accepted.run_id)
+    return state.model_dump(mode="json") if state is not None else {}
+
+
+#: The answer the route gives for the invented run, computed once at launch.
+_SPECTACULAR_ANSWER = _spectacular_answer()
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -319,6 +534,9 @@ class Handler(SimpleHTTPRequestHandler):
         One run, one counter: reading the run here advances it, as reading it
         on the report route does. ``None`` for anything that is not a report
         run this stub started — the route answers 404 there.
+
+        The finished answer is the one the route gives: the sections the
+        reader draws from the state the writers wrote (#4350).
         """
         if run_id not in _READS and not run_id.startswith("stub-run-"):
             return None
@@ -336,18 +554,9 @@ class Handler(SimpleHTTPRequestHandler):
                 "expires_at": None,
                 "retention_seconds": 3600,
             }
-        return {
-            "run_id": run_id,
-            "status": "completed",
-            "phases_done": 3,
-            "phases_total": 3,
-            "sections": SPECTACULAR_SECTIONS,
-            "error": None,
-            "started_at": "2026-12-29T18:00:00",
-            "completed_at": "2026-12-29T18:01:00",
-            "expires_at": "2026-12-29T19:01:00",
-            "retention_seconds": 3600,
-        }
+        answer = dict(_SPECTACULAR_ANSWER)
+        answer["run_id"] = run_id
+        return answer
 
     def _debate_state(self, run_id: str) -> dict[str, Any]:
         """The debate run walks through its phases, then answers its exchanges.

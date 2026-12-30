@@ -9,6 +9,7 @@ import {
   forgetReportRunId,
   storedReportRunId,
 } from '../../services/reportRun';
+import ReportText from '../ReportText';
 
 // #4347 — the tab draws the run the visitor asked for on the analysis page
 // (#4319): the same identifier, kept by the browser, read at the run's own
@@ -21,8 +22,10 @@ import {
 // never stands for an absence.
 //
 // The example leaves the automatic path: it is drawn only when its own button
-// is pressed, and every view that shows it says it is an example. Asking for
-// a run removes it.
+// is pressed, and every view that shows it says it is an example. The button
+// takes the tab's place, as on the debate page: the run leaves the tab, and
+// the run the browser remembers is drawn again when the tab is opened again.
+// Asking for a run removes the example.
 //
 // The page is in French, and it shows no identifier of the machinery: a
 // passage is shown by its words.
@@ -45,12 +48,25 @@ function Part({ label, value }) {
   );
 }
 
+// A value as the page writes it. A mark keeps its decimals, with the French
+// decimal comma (#4350): a force of 0.445 reads « 0,445 », never « 0 ».
+function shown(value) {
+  if (typeof value === 'number' && !Number.isInteger(value)) {
+    return String(value).replace('.', ',');
+  }
+  return String(value);
+}
+
 // What an item holds, whatever its shape: a passage, a number, a list, or a
 // set of named parts.
+//
+// A part that has no value is not drawn (#4350): the reader leaves it out,
+// and a part that would still arrive empty or null is skipped here — never
+// written as « null ».
 function Item({ item }) {
   if (item === null || item === undefined) return null;
   if (typeof item === 'string' || typeof item === 'number') {
-    return <span className="spec-item-text">{String(item)}</span>;
+    return <span className="spec-item-text">{shown(item)}</span>;
   }
   if (Array.isArray(item)) {
     return (
@@ -63,19 +79,15 @@ function Item({ item }) {
   }
   return (
     <span className="spec-item-parts">
-      {Object.entries(item).map(([label, value]) => (
-        <Part
-          key={label}
-          label={label}
-          value={
-            value !== null && typeof value === 'object' ? (
-              <Item item={value} />
-            ) : (
-              String(value)
-            )
-          }
-        />
-      ))}
+      {Object.entries(item)
+        .filter(([, value]) => value !== null && value !== undefined && value !== '')
+        .map(([label, value]) => (
+          <Part
+            key={label}
+            label={label}
+            value={typeof value === 'object' ? <Item item={value} /> : shown(value)}
+          />
+        ))}
     </span>
   );
 }
@@ -98,10 +110,19 @@ function Field({ field }) {
       </div>
     );
   }
+  // The three acts are the report's own Markdown (#4347): the tab draws them
+  // the way the report page draws them — the same reader, one rendering.
+  const isAct = field.key.startsWith('acte_');
   return (
     <div className="spec-field">
       <div className="spec-field-label">{field.label}</div>
-      <div className="spec-field-value">{String(value)}</div>
+      {isAct ? (
+        <div className="spec-field-value spec-act">
+          <ReportText text={String(value)} />
+        </div>
+      ) : (
+        <div className="spec-field-value">{shown(value)}</div>
+      )}
     </div>
   );
 }
@@ -205,6 +226,18 @@ export default function SpectacularDashboard() {
     };
   }, [runId]);
 
+  // The example takes the tab's place, as on the debate page (#4339): the run
+  // leaves the tab, and the notices that belonged to it leave with it. The run
+  // is **not** forgotten — its identifier is the analysis page's — so it is
+  // drawn again when the tab is opened again, or when a run is asked for.
+  const loadExample = () => {
+    setExampleAsked(true);
+    setRunId(null);
+    setState(null);
+    setGone(false);
+    setError(null);
+  };
+
   // What is drawn: the run when there is one, the example when its button was
   // pressed, nothing otherwise.
   const drawn = state || (exampleAsked && !runId ? EXAMPLE_SPECTACULAR : null);
@@ -226,7 +259,7 @@ export default function SpectacularDashboard() {
         </div>
         <div className="spec-actions">
           <button
-            onClick={() => setExampleAsked(true)}
+            onClick={loadExample}
             className="spec-example-button"
             data-testid="load-example"
           >

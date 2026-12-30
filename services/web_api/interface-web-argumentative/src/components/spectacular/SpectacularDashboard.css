@@ -198,6 +198,45 @@
   white-space: pre-wrap;
 }
 
+/* The three acts are the report's Markdown, drawn by the report's own reader
+   (#4347): the tab gives them its own colours, the structure is the report's. */
+.spec-act {
+  white-space: normal;
+}
+
+.spec-act .report-gap {
+  height: 0.6em;
+}
+
+.spec-act h3,
+.spec-act h4,
+.spec-act h5 {
+  color: var(--spec-accent);
+  font-size: 0.95rem;
+  margin: 12px 0 6px;
+}
+
+.spec-act h4 {
+  color: var(--spec-text);
+}
+
+.spec-act p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+
+.spec-act .report-bullet {
+  margin: 0 0 6px;
+  line-height: 1.5;
+}
+
+.spec-act .report-quote {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 3px solid var(--spec-border);
+  color: var(--spec-text-dim);
+}
+
 .spec-items {
   list-style: none;
   margin: 0;

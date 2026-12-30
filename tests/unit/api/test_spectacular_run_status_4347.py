@@ -142,7 +142,8 @@ def phases(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
                 state.add_argument(
                     claim["text"], producer="llm_extract", source_quote=claim["text"]
                 )
-        return holder.extraction
+        extraction: Dict[str, Any] = holder.extraction
+        return extraction
 
     async def _quality(_input: Any, _ctx: Dict[str, Any]) -> Dict[str, Any]:
         if holder.quality_fails:
@@ -249,7 +250,9 @@ class TestTheTabDrawsTheRun:
         section = _section(_read(run_id).json(), "extraction")
         assert section["status"] == "written"
         arguments = next(f for f in section["fields"] if f["key"] == "arguments")
-        assert arguments["value"] == [CLAIM]
+        assert arguments["value"] == [{"Argument": CLAIM}]
+        claims = next(f for f in section["fields"] if f["key"] == "revendications")
+        assert claims["value"] == [{"Revendication": CLAIM}]
 
 
 class TestTheClosedList:
@@ -396,4 +399,4 @@ class TestTheOtherRuns:
         assert state.status == "running"
         section = next(s for s in state.sections if s.key == "extraction")
         assert section.status == "written"
-        assert section.fields[0].value == [CLAIM]
+        assert section.fields[0].value == [{"Argument": CLAIM}]
