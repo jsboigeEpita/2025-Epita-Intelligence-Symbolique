@@ -318,6 +318,10 @@ _FROZEN_ROUTE_MODEL_READS: Dict[str, Tuple[Tuple[str, ...], str]] = {
         ("OPENAI_CHAT_MODEL_ID", "OPENROUTER_CHAT_MODEL_ID"),
         "the ONE resolver — the only place the route environment is read on purpose",
     ),
+    "scripts/panel/objection_scope_probe_1649.py": (
+        ("OPENAI_CHAT_MODEL_ID",),
+        "#1649 measurement explicitly pins the environment model and refuses substitution; route failover would invalidate its paired draws",
+    ),
     "scripts/validation/test_environment_simple.py": (
         ("OPENAI_CHAT_MODEL_ID",),
         "#2370 D — a diagnostic: reading the configuration IS the test",
