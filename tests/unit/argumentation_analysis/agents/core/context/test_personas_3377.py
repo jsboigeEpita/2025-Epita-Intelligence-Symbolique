@@ -456,7 +456,8 @@ def _evidence(**fields):
 
 
 class TestActeIConsumesTheRead:
-    def test_the_prompt_carries_the_computed_outcome_labelled(self):
+    def test_the_prompt_carries_the_computed_outcome_labelled(self, monkeypatch):
+        monkeypatch.setenv("ARGUMENTATION_ACT1_VOTE_APPENDIX", "off")
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
             build_act1_prompt,
         )
@@ -529,7 +530,8 @@ class TestActeIConsumesTheRead:
         assert "l'historien n'a rien rendu" in prompt
         assert "ne produis pas la tienne" in prompt
 
-    def test_a_non_conclusive_computation_never_shows_a_winner(self):
+    def test_a_non_conclusive_computation_never_shows_a_winner(self, monkeypatch):
+        monkeypatch.setenv("ARGUMENTATION_ACT1_VOTE_APPENDIX", "off")
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
             build_act1_prompt,
         )
@@ -542,11 +544,12 @@ class TestActeIConsumesTheRead:
         assert "non concluant (insufficient_profile)" in prompt
         assert "Gagnant CALCULÉ" not in prompt
 
-    def test_a_completed_profile_is_named_next_to_the_winner(self):
+    def test_a_completed_profile_is_named_next_to_the_winner(self, monkeypatch):
         """#3385 — a winner computed on a completed profile is not a clean
         computation: the block names whose ballots we completed, next to the
         winner itself, so the writer does not print it as the engine's own
         verdict on the players' ballots."""
+        monkeypatch.setenv("ARGUMENTATION_ACT1_VOTE_APPENDIX", "off")
         from argumentation_analysis.reporting.restitution.act1_framing_plugin import (
             build_act1_prompt,
         )
