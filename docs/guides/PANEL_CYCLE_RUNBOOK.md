@@ -733,6 +733,41 @@ A fix is measured free before it is measured paid: replay the recorded states
 through the fix (§5) and state the control. The next cycle is launched when
 the criterion of §2 holds again.
 
+## Closing counts — recorded-state preparation
+
+The commands below are **offline replays or reading populations, not closure
+verdicts**. Run with the recorded states and the matching panel file; do not
+replace a human classification with a keyword count. For the private reading
+population, supply the directory of recorded judged texts as well:
+
+```bash
+python -I scripts/panel/closing_reading_population_401.py <states-dir> \
+  --renders <judged-text-dir> --panel-file <panel.txt> \
+  --out argumentation_analysis/evaluation/results/<new-reading-file>.json
+```
+
+The exporter writes a **new** private file, including the complete source,
+recorded acts and judged text. It refuses to overwrite an existing file or to
+write outside the gitignored results tree. Sentences are reading aids: headings
+and segmentation can matter, so read the complete text too. If a render is
+missing, the exporter refuses the run. `s<N>` is sorted file order, **not** a
+panel position; use `--panel-file` for `d<N>`. No classification is automatic.
+
+| Issue | Closing bar and recorded-state route |
+| --- | --- |
+| #4138 | At least 60% of the twelve previously selected important passages examined on the four long documents; the selected passage list is a separate required input, not a count of all sections. |
+| #4224 | Zero sentences presenting an internal revision contradiction as a document finding; manually classify the judged sentences in the private export. |
+| #4271 | Zero English findings or printed internal argument identifiers; manually read the findings and the full judged text, distinguishing prose from annexes. |
+| #4301 step 1 | Zero sentences claiming a modal verdict without a modal formula; manually read the judged sentences against recorded modal results. The separate modal-pair study is not this count. |
+| #4309 | Zero unexplained fault names; manually read the full judged text and its definitions, not isolated name matches. |
+| #4288 | Zero printed external-fact objections not declared as such; manually compare the objections with the source passage, retaining a borderline class. The passage-swap control is separate. |
+| #3544 | `python scripts/panel/bipolar_attacks_census_3544.py <states-dir> --panel-file <panel.txt>`; compare the number of documents with an attack reaching the solver to the issue's threshold, and report fidelity flags. |
+| #3560 | `python scripts/panel/act3_uncounted_findings_census.py <states-dir> --panel-file <panel.txt>` counts writer-uncounted findings, not faithful rendering; the central-claim Dung verdict requires its own graph-level reading and is not established by this count. |
+
+A missing selected population, render, or recorded field is **not zero**.
+The human-reading rows still require a classified reading and an issue-specific
+count; the exporter alone does not close them.
+
 ## 7. Privacy
 
 - Every instrument refuses to write where git would track the file.
