@@ -755,14 +755,14 @@ panel position; use `--panel-file` for `d<N>`. No classification is automatic.
 
 | Issue | Closing bar and recorded-state route |
 | --- | --- |
-| #4138 | At least 60% of the twelve previously selected important passages examined on the four long documents; the selected passage list is a separate required input, not a count of all sections. |
+| #4138 | Closing bar: within 10 percentage points of same-model zero-shot on 12 selected passages across seven documents, or measured architectural impossibility. The separate post-wiring intermediate bar is at least 60% warned on eight passages from four long documents, with no loss on short documents. A warning names the passage's effect on the audience, not merely its scene; the private reference list and a quoted human reading are required. |
 | #4224 | Zero sentences presenting an internal revision contradiction as a document finding; manually classify the judged sentences in the private export. |
 | #4271 | Zero English findings or printed internal argument identifiers; manually read the findings and the full judged text, distinguishing prose from annexes. |
 | #4301 step 1 | Zero sentences claiming a modal verdict without a modal formula; manually read the judged sentences against recorded modal results. The separate modal-pair study is not this count. |
 | #4309 | Zero unexplained fault names; manually read the full judged text and its definitions, not isolated name matches. |
 | #4288 | Zero printed external-fact objections not declared as such; manually compare the objections with the source passage, retaining a borderline class. The passage-swap control is separate. |
 | #3544 | `python scripts/panel/bipolar_attacks_census_3544.py <states-dir> --panel-file <panel.txt>`; compare the number of documents with an attack reaching the solver to the issue's threshold, and report fidelity flags. |
-| #3560 | `python scripts/panel/act3_uncounted_findings_census.py <states-dir> --panel-file <panel.txt>` counts writer-uncounted findings, not faithful rendering; the central-claim Dung verdict requires its own graph-level reading and is not established by this count. |
+| #3560 | Act II movements and coverage-review items must each be treated or included in an explicit drop count; Act III needs a stated rule for its finding populations. `python scripts/panel/act3_uncounted_findings_census.py <states-dir> --panel-file <panel.txt>` counts writer-uncounted findings, not faithful rendering or the Act II contract. Read the recorded prose and counts separately. |
 
 A missing selected population, render, or recorded field is **not zero**.
 The human-reading rows still require a classified reading and an issue-specific
