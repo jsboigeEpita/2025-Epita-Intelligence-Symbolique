@@ -1111,8 +1111,13 @@ def _write_debate_to_state(output: Any, state: Any, ctx: dict[str, Any]) -> None
                 classify_scheme = None  # type: ignore[assignment]
             for ex in key_exchanges:
                 if isinstance(ex, dict):
-                    point = str(ex.get("agent_a_point", ""))
-                    rebuttal = str(ex.get("agent_b_rebuttal", ""))
+                    # A null half is an empty text, exactly like a missing one:
+                    # str(None) would store the four letters "None", which then
+                    # reads as an argument (#4341).
+                    raw_point = ex.get("agent_a_point", "")
+                    raw_rebuttal = ex.get("agent_b_rebuttal", "")
+                    point = "" if raw_point is None else str(raw_point)
+                    rebuttal = "" if raw_rebuttal is None else str(raw_rebuttal)
                     entry: dict[str, Any] = {"point": point, "rebuttal": rebuttal}
                     if classify_scheme is not None:
                         scheme = classify_scheme(point or rebuttal)
