@@ -33,6 +33,23 @@ c30. No gap is declared beyond the architecture's reach on this evidence.
 | Findings may change between draws of the same code without the report conveying that instability. | c27a versus c27b, 9 argumentative documents: corrected mean Jaccard 0.21 for leaves and 0.73 for families when all records are keyed. These are overlaps, not accuracy or severe-defect counts. | #4030 | Of 189 differing records, 97 were different labels on the same passage, 88 had no finding on that passage in the other draw and 4 could not be attributed. No consensus severe item rested on a differing record; the four observed verdict moves remained after removing such credited items. | **Undecided:** the reader-facing display of unstable leaves remains open; assess an appropriate display and its effect without assuming that instability explains the verdict moves. |
 | An objection may already be answered in the document, without the reader being told. | c28a: 5–47 counter-arguments per argumentative document across 9 documents. No count of wrongly presented unanswered objections is established by that figure. | #4176 | The reply detector was right on 20/28 declared replies in c28a and 8/22 in c28b; the objection-aim filter was subsequently enabled after a separate reading. An attribution instruction was tested and rejected under its preset rule. | **Undecided:** measure against human labels and deletion controls; the issue treats this as an addition to measure, not an already demonstrated defect. |
 
+## Lens contribution: a scoped architectural limit
+
+ASPIC+ has no independent finding reaching the reader on the panel in the
+coordinator's c28 reading (#3882). Of 20 sampled passages pairing a fallacy
+with another lens, at most 11 added anything and at least two were false, so
+the proposed two-finding sentence failed its predeclared bar. On passages
+without a fallacy, 16 undercuts repeated counter-arguments already available to
+the acts; eight rebuts or undermines involved seven passage pairs. A separate
+attempt to print those clashes missed its bars (#4132).
+
+**Out of reach of a restitution change on this panel**, not a universal limit
+of ASPIC+: objections are derived from the counter-argument phase and the
+passage-to-passage attacks occur in two of ten panel documents. Reopen on a
+panel with more debates or a producer deriving ASPIC+ rules from the document
+rather than the report's own objections. This is a missing distinctive
+contribution, not a counted severe defect.
+
 ## Judging-grid coverage still to establish
 
 The grid's M1 (missing content), M2 (document-contradicted claims) and D
