@@ -30,11 +30,29 @@ def _rule(css: str, selector: str) -> str:
     """The body of the rule whose selector is exactly ``selector``.
 
     A pseudo-selector (``.tab-button:hover``) is a different rule and is
-    not the one that decides the width of a name.
+    not the one that decides the width of a name. The first rule that
+    carries the selector is the one that counts: a later rule of the same
+    selector inside a media query only narrows it.
     """
-    match = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
+    match = re.search(r"(?m)^\s*" + re.escape(selector) + r"\s*\{([^}]*)\}", css)
     assert match is not None, f"no rule for {selector} in {APP_CSS}"
     return match.group(1)
+
+
+def _media(css: str, condition: str) -> str:
+    """The body of the ``@media`` block whose condition is exactly that."""
+    start = css.find("@media " + condition)
+    assert start != -1, f"no @media {condition} in {APP_CSS}"
+    opening = css.index("{", start)
+    depth = 0
+    for index in range(opening, len(css)):
+        if css[index] == "{":
+            depth += 1
+        elif css[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return css[opening + 1 : index]
+    raise AssertionError(f"@media {condition} is never closed")
 
 
 def _declarations(body: str) -> Dict[str, str]:
@@ -72,3 +90,40 @@ class TestTheTabNamesAreWhole:
         """A very narrow screen scrolls the bar, not the page."""
         declarations = _declarations(_rule(_css(), ".tab-container"))
         assert declarations.get("overflow-x") == "auto", declarations
+
+    def test_on_a_phone_the_bar_keeps_one_line_and_scrolls(self) -> None:
+        """Nine names under each other made a bar taller than the screen.
+
+        Measured at 375 px: the bar stood 803 px high. It keeps one line
+        there, and the line scrolls.
+        """
+        body = _media(_css(), "(max-width: 640px)")
+        declarations = _declarations(_rule(body, ".tab-container"))
+        assert declarations.get("flex-wrap") == "nowrap", declarations
+
+    def test_on_a_narrow_screen_the_names_take_less_room(self) -> None:
+        """More names stand on a line, and every name stays whole."""
+        body = _media(_css(), "(max-width: 1024px)")
+        declarations = _declarations(_rule(body, ".tab-button"))
+        assert declarations.get("padding") == "1rem", declarations
+        assert declarations.get("font-size") == "1rem", declarations
+
+    def test_a_narrowing_rule_stands_after_the_rule_it_narrows(self) -> None:
+        """A media query only wins when it comes after the rule it narrows.
+
+        Both rules carry the same selector, so the one read last wins. Written
+        above the rule it narrows, the media query would never apply: on a
+        phone the nine names would stand under each other again.
+        """
+        css = _css()
+        for condition, selector in (
+            ("(max-width: 640px)", ".tab-container"),
+            ("(max-width: 1024px)", ".tab-button"),
+        ):
+            base = css.find("\n" + selector + " {")
+            narrowing = css.find("@media " + condition)
+            assert base != -1, f"no rule for {selector} in {APP_CSS}"
+            assert narrowing != -1, f"no @media {condition} in {APP_CSS}"
+            assert (
+                narrowing > base
+            ), f"@media {condition} narrows {selector} but stands above it"

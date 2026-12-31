@@ -287,11 +287,21 @@ body {
   display: flex;
   /* #4362 — the row used to be one line, and a name was cut when it did not
      fit. The row now wraps: a name keeps its whole width, and the bar grows
-     a second line instead of cutting the names. On a screen too narrow for
-     one name, the bar scrolls; the page never does. */
+     a second line instead of cutting the names. */
   flex-wrap: wrap;
+  /* On a screen too narrow for the names, the bar scrolls; the page never
+     does. */
   overflow-x: auto;
   gap: 1rem;
+}
+
+/* #4362 — on a phone the nine names cannot stand one under the other (the
+   bar was 803 px tall, taller than the screen): the bar keeps one line and
+   scrolls. No name is lost, and the page never scrolls sideways. */
+@media (max-width: 640px) {
+  .tab-container {
+    flex-wrap: nowrap;
+  }
 }
 
 .tab-button {
@@ -310,6 +320,15 @@ body {
      breaks in the middle. Without both, the label is cut on a narrow screen. */
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+/* #4362 — on a narrow screen the names take less room, so more of them
+   stand on a line: the bar stays short and every name stays whole. */
+@media (max-width: 1024px) {
+  .tab-button {
+    padding: 1rem;
+    font-size: 1rem;
+  }
 }
 
 .tab-button::before {
