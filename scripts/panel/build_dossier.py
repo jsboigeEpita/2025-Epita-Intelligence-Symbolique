@@ -7,17 +7,27 @@ that put it together. This producer reads what a cycle RECORDED and writes
 one dossier under the gitignored results. No model, no key: a seat that
 holds the records builds it.
 
-- ``index.html`` — the page to start from: what is compared, the verdict of
-  each judge family per document in words, the reader's measure, the table
-  of what is left, and — when the run was told to go without a piece — the
-  pieces that are missing;
-- ``document-<label>.html`` — per document: our report as the judges read
-  it, the well-posed zero-shot next to it (the compared one beneath), and
-  what each judge found severe, with the sentence.
+- ``index.html`` — the page to start from: what is compared, the balance (one
+  sentence per judge family), the verdict of each family per document in
+  words, the reader's measure, the table of what is left, and — when the run
+  was told to go without a piece — the pieces that are missing;
+- ``document-<label>.html`` — per document: its name, our report as the judges
+  read it, the well-posed zero-shot next to it (the compared one beneath),
+  what each judge found severe with the sentence, and the document itself
+  under a fold — the quotes are checked against it.
 
 The pages are written for someone who has never seen the project. A code of
 the grid (a state, an item) is never printed without its words, and no
 internal name — a folder, a module, a field — reaches the text.
+
+**The names.** A document is called what the corpus calls it, read at run
+time from the decrypted definitions — never from a list in the code (#2168): a
+list would publish the census the encryption protects. The key is needed for
+that alone, and a child interpreter reads it: this process loads no runtime
+and changes no key of its environment. Without the key the dossier is built
+all the same, and the first page says that the documents carry no name. A
+name reaches the gitignored pages only — never the terminal, never the record
+of the build.
 
 **Loud failure.** A piece the dossier needs and does not find stops the run
 (exit ``2``): the line names the piece and the path looked at, and nothing
@@ -36,8 +46,11 @@ brief, and not the generic one.
 A document is labelled by ``_common.doc_labels`` (#3910): ``d<N>`` is its
 position in the panel file when ``--panel-file`` is given or the cycle
 recorded one, ``s<N>`` is sorted file order otherwise. The ``labels:`` line
-names the panel file; one that cannot be read is refused, exit ``2``. The
-first page opens with its provenance (#2353).
+names the panel file; one that cannot be read is refused, exit ``2``.
+
+The provenance line of the render convention (#2353) — which code, which
+command, how many states, how many model calls — is on every page, whole,
+folded at the bottom: the reader meets the dossier first.
 
 Usage::
 
@@ -50,8 +63,10 @@ Exit codes: ``0`` the dossier is complete; ``2`` refused — a piece is
 missing, a record disagrees, or the output is not gitignored: nothing
 written; ``3`` the dossier is written with named gaps.
 
-Privacy: the pages carry the corpus — they stay under the gitignored
-results. The terminal carries counts, labels and paths, never a passage.
+Privacy: the pages carry the corpus — the names of the documents and the
+documents themselves included — so they stay under the gitignored results.
+The terminal carries counts, labels and paths, never a name and never a
+passage.
 """
 
 from __future__ import annotations
@@ -60,7 +75,9 @@ import argparse
 import hashlib
 import html
 import json
+import os
 import re
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -100,6 +117,18 @@ UNSTAMPED = "unstamped"
 CORE_CODES = ("S1", "S2", "S3")
 INDEX_NAME = "index.html"
 BUILD_RECORD = "BUILD.json"
+
+#: Why the documents of a dossier carry no name. A sentence fragment, with no
+#: name and no path in it.
+NO_KEY = "la clé du corpus n’est pas sur ce siège"
+KEY_REFUSED = "le corpus de ce siège n’a pas été décrypté avec la clé lue"
+#: The line the child that reads the names ends its output with, and what
+#: makes it stop.
+NAMES_PREFIX = "NAMES "
+NAMES_BUDGET = 300.0
+#: The child's own exit codes: ``3`` the key is not there, ``4`` the corpus
+#: refused it.
+NAMES_NO_KEY, NAMES_REFUSED = 3, 4
 
 
 # ---------------------------------------------------------------------------
@@ -484,6 +513,12 @@ class Dossier:
     other_model: List[str] = field(default_factory=list)
     gaps: List[Gap] = field(default_factory=list)
     states_loaded: int = 0
+    #: What the corpus calls each document, by id; ``unnamed`` says why the
+    #: others have no name, or ``None`` when they all have one.
+    names: Dict[str, str] = field(default_factory=dict)
+    unnamed: Optional[str] = None
+    #: The document itself, as the state holds it (``raw_text``), by id.
+    documents: Dict[str, str] = field(default_factory=dict)
 
     def judged(self) -> List[str]:
         """The documents at least one family read."""
@@ -881,6 +916,21 @@ def is_notice(cycle_dir: Path, doc: str) -> bool:
     return record_outcome(state).get("classification") == NON_ARGUMENTATIVE
 
 
+def state_document(states: Path, doc: str) -> Optional[str]:
+    """The document as the state holds it (``raw_text``): what the judges'
+    quotes are checked against. ``None`` when the state keeps none."""
+    try:
+        state = _common.load_state(states, doc)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(state, Mapping):
+        return None
+    text = state.get("raw_text")
+    if not (isinstance(text, str) and text.strip()):
+        text = _mapping(state, "state").get("raw_text")
+    return text if isinstance(text, str) and text.strip() else None
+
+
 def _ordered_gaps(found: Sequence[Gap], labels: Mapping[str, str]) -> List[Gap]:
     """Whole pieces first, in the dossier's order; then by document, in page
     order."""
@@ -1023,6 +1073,11 @@ def collect(
     states = cycle_dir / "states"
     with_state = [doc for doc in order if _common.state_path(states, doc).is_file()]
     notices = [doc for doc in with_state if is_notice(cycle_dir, doc)]
+    documents = {
+        doc: text
+        for doc in with_state
+        if (text := state_document(states, doc)) is not None
+    }
     judged = [doc for doc in order if any(doc in family.rows for family in families)]
     unjudged = [doc for doc in order if doc not in judged and doc not in notices]
     if comparator_dir is not None:
@@ -1068,6 +1123,190 @@ def collect(
         other_model=other_model,
         gaps=_ordered_gaps(gaps, labels),
         states_loaded=len(with_state),
+        documents=documents,
+    )
+
+
+# ---------------------------------------------------------------------------
+# The names of the documents
+# ---------------------------------------------------------------------------
+
+#: What the child that reads the names runs. It decrypts the corpus the way
+#: the judge does (``load_extract_definitions`` with the derived key, the
+#: documents expanded by the batch's own rule), keeps it in memory, and ends
+#: with one line: the name each asked-for document's source carries, and its
+#: rank when the source was cut in several extracts. Nothing is written
+#: anywhere. The passphrase is read from the checkout's ``.env`` into a local
+#: variable — never into an environment.
+_NAMES_CHILD = r"""
+import json, os, re, sys
+from collections import Counter
+from pathlib import Path
+
+NO_KEY, REFUSED = 3, 4
+
+
+def main() -> int:
+    root = Path(sys.argv[1])
+    wanted = set(json.loads(sys.argv[2]))
+    from dotenv import dotenv_values
+
+    values = dotenv_values(dotenv_path=str(root / ".env")) if (root / ".env").is_file() else {}
+    passphrase = os.environ.get("TEXT_CONFIG_PASSPHRASE") or values.get("TEXT_CONFIG_PASSPHRASE")
+    values.clear()
+    if not passphrase:
+        return NO_KEY
+    from argumentation_analysis.core.io_manager import load_extract_definitions
+    from argumentation_analysis.core.utils.crypto_utils import derive_encryption_key
+    from cryptography.fernet import InvalidToken
+    from scripts.dataset.run_corpus_batch import ENCRYPTED_PATH, expand_corpus
+
+    key = derive_encryption_key(passphrase)
+    if not key:
+        return REFUSED
+    try:
+        definitions = load_extract_definitions(
+            config_file=ENCRYPTED_PATH,
+            b64_derived_key=key.decode("utf-8"),
+            raise_on_decrypt_error=True,
+        )
+    except InvalidToken:
+        return REFUSED
+    docs, _omitted, _skipped = expand_corpus(list(definitions), 0, None)
+    extracts = Counter(str(doc.get("source_opaque_id") or "") for doc in docs)
+    records = {}
+    for doc in docs:
+        name = str(doc.get("opaque_id") or "")
+        if name not in wanted:
+            continue
+        match = re.search(r"_ext(\d+)$", name)
+        records[name] = {
+            "source_name": str(doc.get("source_name") or ""),
+            "extract": int(match.group(1)) + 1 if match else 0,
+            "extracts": extracts[str(doc.get("source_opaque_id") or "")],
+        }
+    print("NAMES " + json.dumps(records, ensure_ascii=False))
+    return 0
+
+
+raise SystemExit(main())
+"""
+
+#: What Python needs to start: the boot variables, never one a producer could
+#: read. The same list as ``act_replay_fidelity._BOOT_ENV_KEYS``, copied: this
+#: producer stays light.
+_BOOT_ENV_KEYS = (
+    "SYSTEMROOT",
+    "WINDIR",
+    "PATH",
+    "TEMP",
+    "TMP",
+    "COMSPEC",
+    "PATHEXT",
+    "USERPROFILE",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "HOME",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "LANG",
+    "LC_ALL",
+    "TZ",
+    "NUMBER_OF_PROCESSORS",
+)
+
+
+def document_name(record: Mapping[str, Any]) -> str:
+    """What a document is called: the name the corpus gives its source, and
+    its rank when that source was cut in several extracts. Empty when the
+    corpus gives none — nothing is invented in its place."""
+    source = str(record.get("source_name") or "").strip()
+    if not source:
+        return ""
+    extracts, rank = _int(record.get("extracts")), _int(record.get("extract"))
+    if extracts > 1 and rank:
+        return "{} — extrait {} sur {}".format(source, rank, extracts)
+    return source
+
+
+def _names_command(docs: Sequence[str]) -> List[str]:
+    return [
+        sys.executable,
+        "-c",
+        _NAMES_CHILD,
+        str(_common.REPO_ROOT),
+        json.dumps(list(docs)),
+    ]
+
+
+def _child_env() -> Dict[str, str]:
+    """The environment the child starts with: the boot variables, the path of
+    the checkout, and the passphrase only when the seat's own environment
+    already holds it."""
+    env = {name: os.environ[name] for name in _BOOT_ENV_KEYS if os.environ.get(name)}
+    if os.environ.get("TEXT_CONFIG_PASSPHRASE"):
+        env["TEXT_CONFIG_PASSPHRASE"] = os.environ["TEXT_CONFIG_PASSPHRASE"]
+    env["PYTHONPATH"] = str(_common.REPO_ROOT)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    return env
+
+
+def read_names(docs: Sequence[str]) -> Tuple[Dict[str, str], Optional[str]]:
+    """The name of each document, and why the others have none (``None`` when
+    they all have one).
+
+    Read at run time by a child interpreter that lives only for that: this
+    process loads no runtime of the pipeline and changes no key of its
+    environment — the loader of the corpus puts the ``.env`` into the
+    environment of whoever imports it (measured: 31 keys), and the dossier
+    must not. Nothing the child wrote on its error stream reaches the
+    terminal.
+    """
+    if not docs:
+        return {}, None
+    unreadable = "les noms n’ont pas pu être lus"
+    try:
+        done = subprocess.run(
+            _names_command(docs),
+            cwd=str(_common.REPO_ROOT),
+            env=_child_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=NAMES_BUDGET,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return {}, "{} ({})".format(unreadable, type(exc).__name__)
+    if done.returncode == NAMES_NO_KEY:
+        return {}, NO_KEY
+    if done.returncode == NAMES_REFUSED:
+        return {}, KEY_REFUSED
+    lines = [line for line in done.stdout.splitlines() if line.startswith(NAMES_PREFIX)]
+    if done.returncode != 0 or len(lines) != 1:
+        return {}, "{} (exit {})".format(unreadable, done.returncode)
+    try:
+        records = json.loads(lines[0][len(NAMES_PREFIX) :])
+    except ValueError:
+        return {}, "{} (réponse illisible)".format(unreadable)
+    names: Dict[str, str] = {}
+    for doc in docs:
+        record = records.get(doc) if isinstance(records, Mapping) else None
+        if isinstance(record, Mapping):
+            name = document_name(record)
+            if name:
+                names[doc] = name
+    missing = [doc for doc in docs if doc not in names]
+    if not missing:
+        return names, None
+    return names, (
+        "{} document{} sur {} n’{} pas de nom dans le corpus de ce siège".format(
+            len(missing),
+            _plural(len(missing), "", "s"),
+            len(docs),
+            "a" if len(missing) == 1 else "ont",
+        )
     )
 
 
@@ -1113,14 +1352,56 @@ def form_words(name: object) -> str:
     return f"un texte enregistré sous le nom « {key} »"
 
 
-def votes_line(votes: Mapping[str, Any]) -> str:
+def votes_line(consensus: Mapping[str, Any]) -> str:
+    """What the readings said: how many, the bar that decided, and the
+    readings that are missing.
+
+    The judges' verdict is the majority of the readings that could be READ
+    (``judge_panel.state_from_votes``: more than half of ``parsed``); ``need``
+    — the majority of the readings ASKED — is what keeps an item. Printed
+    side by side without their roles (``3 sur 4 … la majorité est à 4``) the
+    two bars read as a contradiction: each is said for what it decides.
+    """
+    votes = _mapping(consensus, "votes")
     parsed = _int(votes.get("parsed"))
-    need = _int(votes.get("need"))
-    return (
-        f"{_int(votes.get('core'))} sur {parsed} retiennent un apport · "
-        f"{_int(votes.get('severe'))} sur {parsed} une faute grave"
-        + (f" · la majorité est à {need}" if need else "")
-    )
+    # The consolidation bar travels inside the votes; an older row may carry
+    # it at the level of the consensus alone.
+    need = _int(votes.get("need")) or _int(consensus.get("need"))
+    asked = _int(consensus.get("passes"))
+    parts = [
+        "{} sur {} retiennent un apport".format(_int(votes.get("core")), parsed),
+        "{} sur {} une faute grave".format(_int(votes.get("severe")), parsed),
+    ]
+    missing = asked - parsed if asked > parsed else 0
+    if need and parsed < need:
+        # Too few readings were read for any verdict: none was given.
+        parts.append("il en fallait {} pour conclure".format(need))
+    elif missing:
+        parts.append(
+            "le verdict s’est joué sur les lectures lues, à la majorité : "
+            "{}".format(verdict_bar(parsed))
+        )
+        parts.append("un point est retenu à partir de {} lectures".format(need))
+    elif need:
+        # Every reading was read: the two bars are one.
+        parts.append("la majorité est à {}".format(need))
+    if missing:
+        parts.append(
+            "{} lecture{} sur {} n’{} pas pu être lue{}".format(
+                missing,
+                _plural(missing, "", "s"),
+                asked,
+                "a" if missing == 1 else "ont",
+                _plural(missing, "", "s"),
+            )
+        )
+    return " · ".join(parts)
+
+
+def verdict_bar(parsed: int) -> int:
+    """The least number of readings that is the majority of ``parsed``
+    readings — the bar the judges' verdict is decided at."""
+    return parsed // 2 + 1
 
 
 def _plural(count: int, one: str, many: str) -> str:
@@ -1157,9 +1438,7 @@ p, ul, ol { margin: 0 0 .9em; }
 li { margin-bottom: .35em; }
 .lead { font-size: 1.08em; }
 .small { font-size: .88em; color: var(--soft); }
-.provenance { font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-              font-size: 12.5px; color: var(--soft); border-left: 3px solid var(--line);
-              padding: 2px 0 2px 12px; margin-bottom: 2em; overflow-wrap: anywhere; }
+.docname { font-size: 1.02em; color: var(--soft); margin: -.35em 0 1.3em; }
 table { border-collapse: collapse; width: 100%; margin: .4em 0 1.2em;
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px;
         line-height: 1.45; }
@@ -1167,6 +1446,8 @@ th, td { border: 1px solid var(--line); padding: 9px 11px; vertical-align: top;
          text-align: left; }
 th { background: var(--tint); font-weight: 600; }
 td.doc { white-space: nowrap; font-weight: 600; }
+td.doc .name { display: block; margin-top: 3px; font-size: 13px; font-weight: 400;
+               color: var(--soft); white-space: normal; min-width: 16em; }
 td.doc a { color: var(--accent); text-decoration: none; }
 td.doc a:hover { text-decoration: underline; }
 td.judged { background: #fffdf7; }
@@ -1205,6 +1486,8 @@ td.unjudged { color: var(--soft); }
 .text code { overflow-wrap: anywhere; }
 .text table { max-width: 100%; }
 .text td, .text th { overflow-wrap: anywhere; }
+/* The document itself, under a fold: shown as it is held, never as markdown. */
+.source { white-space: pre-wrap; font-size: 15.5px; }
 .absent { color: var(--soft); font-style: italic; }
 details { margin: .8em 0 1.4em; }
 summary { cursor: pointer; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -1220,6 +1503,14 @@ blockquote { margin: 0 0 .45em; padding: 2px 0 2px 12px; border-left: 2px solid 
 .note { font-size: .9em; color: var(--soft); font-style: italic; margin-bottom: 0; }
 .flag { font-size: .92em; color: var(--warn); }
 .none { color: var(--soft); }
+/* The provenance line of the render convention: on every page, whole, folded
+   at the bottom — the reader meets the dossier first. */
+details.provenance { margin: 2.6em 0 0; border-left: 3px solid var(--line);
+                     padding: 2px 0 2px 12px; }
+details.provenance summary { font-size: 12.5px; color: var(--soft); }
+details.provenance pre { margin: .6em 0 0; font: 12.5px/1.5 system-ui, -apple-system,
+                         "Segoe UI", sans-serif; color: var(--soft); white-space: pre-wrap;
+                         overflow-wrap: anywhere; }
 footer { margin-top: 4em; border-top: 1px solid var(--line); padding-top: 1em;
          font-size: .9em; color: var(--soft); }
 """.strip()
@@ -1230,15 +1521,40 @@ def _e(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
+#: A code element the renderer produced, and — inside it — the three entities
+#: the escaping above wrote, written a second time by the renderer.
+_CODE_ELEMENT = re.compile(r"(<code>)(.*?)(</code>)", re.DOTALL)
+_ESCAPED_TWICE = re.compile(r"&amp;(amp|lt|gt);")
+
+
+def _escaped_once_in_code(rendered: str) -> str:
+    """Inside a code element, a character is escaped once, not twice.
+
+    The renderer escapes the text of a code element itself. The source was
+    already escaped, so ``<>(&)`` in a report came out ``&amp;lt;&amp;gt;
+    (&amp;amp;)`` and the page printed ``&lt;&gt;(&amp;)`` instead — seen on
+    a recorded cycle, in 5 pages of 10. Only the three entities the escaping
+    wrote are unwound, in one pass: what remains is inert as before.
+    """
+    return _CODE_ELEMENT.sub(
+        lambda match: match.group(1)
+        + _ESCAPED_TWICE.sub(r"&\1;", match.group(2))
+        + match.group(3),
+        rendered,
+    )
+
+
 def render_markdown(source: str) -> str:
     """Markdown to HTML for a page anyone can open.
 
     The source is escaped FIRST: the library lets raw HTML through, and a
     report, an answer or a table must never bring a tag of its own into the
-    page — the words are shown, never executed.
+    page — the words are shown, never executed. Inside a code element the
+    renderer escapes again: unwound once there (``_escaped_once_in_code``).
     """
     inert = html.escape(source, quote=False)
-    return str(markdown.markdown(inert, extensions=["tables", "fenced_code"]))
+    rendered = str(markdown.markdown(inert, extensions=["tables", "fenced_code"]))
+    return _escaped_once_in_code(rendered)
 
 
 def demote_headings(rendered: str) -> str:
@@ -1262,12 +1578,24 @@ def _class_acts(rendered: str) -> str:
     )
 
 
-def _page(title: str, body: str, nav: str) -> str:
+def _provenance_html(provenance: str) -> str:
+    """The provenance line of the render convention (#2353), whole, folded at
+    the bottom of the page: eight lines of command are not what a reader
+    opens a dossier for."""
+    return (
+        '<details class="provenance"><summary>Traçabilité — d’où vient cette page '
+        "(quelle commande, quel code, combien d'appels de modèle)</summary>"
+        "<pre>{}</pre></details>"
+    ).format(_e(provenance))
+
+
+def _page(title: str, body: str, nav: str, provenance: str) -> str:
     return (
         '<!DOCTYPE html>\n<html lang="fr">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{_e(title)}</title>\n<style>{CSS}</style>\n</head>\n"
-        f"<body>\n<nav>{nav}</nav>\n<main>\n{body}\n</main>\n</body>\n</html>\n"
+        f"<body>\n<nav>{nav}</nav>\n<main>\n{body}\n"
+        f"{_provenance_html(provenance)}\n</main>\n</body>\n</html>\n"
     )
 
 
@@ -1416,7 +1744,7 @@ def _verdict(row: Mapping[str, Any]) -> str:
             _e(short), _e(str(row.get("state")))
         ),
         "<p>{}</p>".format(_e(meaning)),
-        '<p class="small">{}.</p>'.format(_e(votes_line(_mapping(consensus, "votes")))),
+        '<p class="small">{}.</p>'.format(_e(votes_line(consensus))),
     ]
     if consensus.get("fragile"):
         parts.append(
@@ -1475,6 +1803,24 @@ def _witness_sub(dossier: Dossier, witness: Optional[Answer]) -> str:
     return '<p class="colsub">{}</p>'.format(line)
 
 
+def _document_fold(document: Optional[str]) -> str:
+    """The document itself, under a fold: the judges quote it, and the reader
+    has nothing to check a quote against without it."""
+    if document is None:
+        return (
+            "<details><summary>Le document lui-même</summary>"
+            '<p class="none">Le document n’est pas conservé dans ce dossier : '
+            "les citations des juges ne peuvent pas être vérifiées ici.</p>"
+            "</details>"
+        )
+    size = re.sub(r"\B(?=(\d{3})+$)", "\u202f", str(len(document)))
+    return (
+        "<details><summary>Le document lui-même — pour vérifier les citations "
+        "({} signes)</summary>"
+        '<div class="text source">{}</div></details>'
+    ).format(size, _e(document))
+
+
 def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
     """One document's page."""
     label = dossier.labels[doc]
@@ -1486,10 +1832,12 @@ def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
     if rank + 1 < len(dossier.order):
         following = dossier.labels[dossier.order[rank + 1]]
         nav.append(_link("Document " + following, page_name(following)) + " →")
-    parts: List[str] = [
-        '<p class="provenance">Traçabilité — {}</p>'.format(_e(provenance)),
-        "<h1>Document {}</h1>".format(_e(label)),
-    ]
+    parts: List[str] = ["<h1>Document {}</h1>".format(_e(label))]
+    # What the corpus calls it — a position in a panel says nothing to a
+    # reader who has not read the panel file.
+    name = dossier.names.get(doc)
+    if name:
+        parts.append('<p class="docname">{}</p>'.format(_e(name)))
     judged_sections = True
     if label.startswith("s"):
         parts.append(
@@ -1572,6 +1920,7 @@ def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
             parts.append("</details>")
         parts.append("</section>")
 
+    parts.append(_document_fold(dossier.documents.get(doc)))
     parts.append("<h2>Les deux textes, côte à côte</h2>")
     # A document the project classified non-argumentative: the frozen text is
     # not called a report — whether a report or a notice was written for it
@@ -1660,7 +2009,9 @@ def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
             _e(_when(dossier.frozen_at) or "date non enregistrée"),
         )
     )
-    return _page("Document {} — dossier".format(label), "".join(parts), "".join(nav))
+    return _page(
+        "Document {} — dossier".format(label), "".join(parts), "".join(nav), provenance
+    )
 
 
 def _reader_html(reader: Mapping[str, Any]) -> str:
@@ -1856,13 +2207,87 @@ def cycle_words(record: Mapping[str, Any]) -> List[str]:
     return [line]
 
 
+def balance_lines(
+    families: Sequence[Family],
+    states: Mapping[str, Mapping[str, int]],
+    grave: Mapping[str, int],
+    shared: int,
+    set_aside: int,
+) -> Tuple[List[str], str]:
+    """The balance a reader wants first: one sentence per judge family — how
+    many verdicts in each state, how many severe faults kept — then what is
+    found twice or counted apart. The table under it is the detail; the
+    legend says what each state means."""
+    said: List[str] = []
+    for number, family in enumerate(families, start=1):
+        counts = states.get(family.name) or {}
+        total = sum(counts.values())
+        if not total:
+            continue
+        named = ", ".join(
+            "{} « {} »".format(counts[state], STATE_WORDS[state][0].lower())
+            for state in STATE_WORDS
+            if state in counts
+        )
+        kept = grave.get(family.name, 0)
+        faults = (
+            "{} faute{} grave{} retenue{}".format(
+                kept,
+                _plural(kept, "", "s"),
+                _plural(kept, "", "s"),
+                _plural(kept, "", "s"),
+            )
+            if kept
+            else "aucune faute grave retenue"
+        )
+        said.append(
+            "Juges {} — famille {} : sur {} verdict{}, {} ; {}.".format(
+                number, family.family, total, _plural(total, "", "s"), named, faults
+            )
+        )
+    tail = ""
+    if set_aside:
+        tail = "sans {} porté{} par un document classé non argumentatif".format(
+            set_aside, _plural(set_aside, "", "s")
+        )
+    if shared and len(families) > 1:
+        twice = "{} faute{} grave{} {} été relevée{} par {}".format(
+            shared,
+            _plural(shared, "", "s"),
+            _plural(shared, "", "s"),
+            "a" if shared == 1 else "ont",
+            _plural(shared, "", "s"),
+            "les deux familles" if len(families) == 2 else "plusieurs familles",
+        )
+        tail = "{} ; {}.".format(twice, tail) if tail else twice + "."
+    elif tail:
+        tail = tail[0].upper() + tail[1:] + "."
+    return said, tail
+
+
+def _unnamed_html(dossier: Dossier) -> str:
+    """Why the documents carry no name — or not all of them. Said on the
+    first page, in the reason's own words: never guessed, never passed over."""
+    if dossier.unnamed is None:
+        return ""
+    if dossier.names:
+        lead = "Tous les documents ne portent pas leur nom — {}.".format(
+            dossier.unnamed
+        )
+    else:
+        lead = (
+            "Les documents ne portent pas leur nom — {}. Ils sont désignés par "
+            "leur position dans le panneau."
+        ).format(dossier.unnamed)
+    return '<p class="flag">{}</p>'.format(_e(lead))
+
+
 def render_index(dossier: Dossier, provenance: str) -> str:
     """The page to start from."""
     families = dossier.families
     record = dossier.record or {}
     judged = dossier.judged()
     parts: List[str] = [
-        '<p class="provenance">Traçabilité — {}</p>'.format(_e(provenance)),
         "<h1>Le dossier : nos rapports, et ce qu'un modèle écrit sans le projet</h1>",
         '<p class="lead">Ce dossier rassemble, pour quelques discours, ce que '
         "le projet en a écrit, ce qu'un modèle écrit quand on lui pose une "
@@ -1875,6 +2300,7 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             "cycle. Il manque :",
             True,
         ),
+        _unnamed_html(dossier),
     ]
     # A ``div``: the line carries a fold, and a paragraph cannot hold one.
     for line in cycle_words(record):
@@ -2001,16 +2427,10 @@ def render_index(dossier: Dossier, provenance: str) -> str:
         )
 
     # -- the verdicts -------------------------------------------------------
-    parts.extend(
-        [
-            "<h2>Le verdict des juges, document par document</h2>",
-            "<p>Pour chaque document, chaque famille de juges a lu le rapport "
-            "plusieurs fois. Un verdict est un état, pas une note. <strong>Une "
-            "faute grave</strong>, c'est une affirmation de notre rapport que le "
-            "document dément, ou l'absence d'une observation que le document "
-            "porte au centre.</p>",
-        ]
-    )
+    # The table is built first: the balance is counted on its rows, and the
+    # reader meets the balance BEFORE the detail — « sur 18 verdicts, 11
+    # apportent… » is what a first-time reader wants first (reading of
+    # myia-ai-01, 31/12), not eight lines of table.
     header = "<th>Document</th>" + "".join(
         "<th>Juges {} — famille {}<br>"
         '<span class="small">{}</span></th>'.format(
@@ -2019,8 +2439,8 @@ def render_index(dossier: Dossier, provenance: str) -> str:
         for number, family in enumerate(families, start=1)
     )
     lines: List[str] = ["<table>", "<tr>", header, "</tr>"]
-    state_counts: Dict[str, int] = {}
-    total_grave: Dict[str, int] = {family.family: 0 for family in families}
+    state_counts: Dict[str, Dict[str, int]] = {family.name: {} for family in families}
+    total_grave: Dict[str, int] = {family.name: 0 for family in families}
     both_count = 0
     set_aside = 0
     for doc in dossier.order:
@@ -2032,9 +2452,14 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             if doc in dossier.notices
             else ""
         )
+        # … and so does its name: « d8 » says nothing to someone who has not
+        # read the panel file.
+        name = dossier.names.get(doc)
         cells = [
-            '<td class="doc">{}{}</td>'.format(
-                _link(label, page_name(label)), classified
+            '<td class="doc">{}{}{}</td>'.format(
+                _link(label, page_name(label)),
+                classified,
+                '<br><span class="name">{}</span>'.format(_e(name)) if name else "",
             )
         ]
         if doc in dossier.notices and doc not in judged:
@@ -2057,8 +2482,9 @@ def render_index(dossier: Dossier, provenance: str) -> str:
                 state = str(row.get("state") or UNPARSED)
                 grave = len(_severe(row))
                 if counted:
-                    state_counts[state] = state_counts.get(state, 0) + 1
-                    total_grave[family.family] += grave
+                    counted_states = state_counts[family.name]
+                    counted_states[state] = counted_states.get(state, 0) + 1
+                    total_grave[family.name] += grave
                 else:
                     set_aside += 1
                 consensus = _consensus(row)
@@ -2075,14 +2501,26 @@ def render_index(dossier: Dossier, provenance: str) -> str:
                     '<span class="votes">fautes graves retenues : {}</span>{}</td>'.format(
                         _e(short),
                         _e(state),
-                        _e(votes_line(_mapping(consensus, "votes"))),
+                        _e(votes_line(consensus)),
                         grave,
                         fragile,
                     )
                 )
         lines.append("<tr>" + "".join(cells) + "</tr>")
     lines.append("</table>")
-    parts.extend(lines)
+    said, tail = balance_lines(
+        families, state_counts, total_grave, both_count, set_aside
+    )
+    parts.extend(
+        [
+            "<h2>Le verdict des juges, document par document</h2>",
+            "<p>Pour chaque document, chaque famille de juges a lu le rapport "
+            "plusieurs fois. Un verdict est un état, pas une note. <strong>Une "
+            "faute grave</strong>, c'est une affirmation de notre rapport que le "
+            "document dément, ou l'absence d'une observation que le document "
+            "porte au centre.</p>",
+        ]
+    )
     read_notices = [
         dossier.labels[doc]
         for doc in dossier.order
@@ -2090,14 +2528,20 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     ]
     if read_notices:
         # Shown, never hidden: the verdict is the judges', the classification
-        # is the project's, and the reader is told the two disagree.
+        # is the project's, and the reader is told the two disagree — before
+        # the balance, which leaves that verdict out.
         parts.append(
             '<p class="flag">Le projet a classé le document {} non argumentatif '
             "— d'après son propre enregistrement, ce n'est pas une argumentation "
             "à analyser — et un texte a pourtant été écrit pour lui, que des "
-            "juges ont lu : leur verdict est montré tel quel, et il n'entre pas "
-            "dans les totaux du bas de cette page.</p>".format(_e(_join(read_notices)))
+            "juges ont lu : leur verdict est montré tel quel dans le tableau, "
+            "et il n'entre pas dans le décompte.</p>".format(_e(_join(read_notices)))
         )
+    parts.extend('<p class="lead">{}</p>'.format(_e(line)) for line in said)
+    if tail:
+        parts.append('<p class="small">{}</p>'.format(_e(tail)))
+    parts.append('<p class="small">Le détail, document par document :</p>')
+    parts.extend(lines)
     parts.append('<dl class="legend">')
     for state, (short, meaning) in STATE_WORDS.items():
         if state == UNPARSED:
@@ -2108,42 +2552,6 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             )
         )
     parts.append("</dl>")
-    summary: List[str] = []
-    if state_counts:
-        named = ", ".join(
-            "{} « {} »".format(state_counts[state], STATE_WORDS[state][0].lower())
-            for state in STATE_WORDS
-            if state in state_counts
-        )
-        total = sum(state_counts.values())
-        head = "Sur {} verdict{}".format(total, _plural(total, "", "s"))
-        if set_aside:
-            head += ", sans {} porté{} par un document classé non argumentatif".format(
-                set_aside, _plural(set_aside, "", "s")
-            )
-        summary.append("{} : {}.".format(head, named))
-    if total_grave:
-        named_grave = " · ".join(
-            "famille {} : {}".format(name, count) for name, count in total_grave.items()
-        )
-        shared = (
-            ", dont {} relevée{} par {}".format(
-                both_count,
-                _plural(both_count, "", "s"),
-                "les deux familles" if len(families) == 2 else "plusieurs familles",
-            )
-            if len(families) > 1
-            else ""
-        )
-        summary.append(
-            "Fautes graves retenues : {} ({}{}).".format(
-                sum(total_grave.values()), named_grave, shared
-            )
-        )
-    if summary:
-        parts.append(
-            '<p class="small">' + " ".join(_e(line) for line in summary) + "</p>"
-        )
     parts.append(
         '<p class="small">Chaque document a sa page : le verdict, les fautes '
         "graves avec les phrases, puis les deux textes côte à côte.</p>"
@@ -2176,7 +2584,9 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             _e(_when(dossier.frozen_at) or "date non enregistrée"),
         )
     )
-    return _page("Le dossier", "".join(parts), _link("Haut de la page", "#"))
+    return _page(
+        "Le dossier", "".join(parts), _link("Haut de la page", "#"), provenance
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -2379,6 +2789,9 @@ def build(argv: Sequence[str]) -> Tuple[int, str]:
             panel_file=args.panel_file,
             waived=[str(piece) for piece in args.without],
         )
+        # The names are read apart from the pieces: without the key of the
+        # corpus the dossier stands all the same, and the first page says so.
+        dossier.names, dossier.unnamed = read_names(dossier.order)
         provenance = _common.render_provenance(
             Path(__file__),
             shown,
@@ -2409,6 +2822,15 @@ def build(argv: Sequence[str]) -> Tuple[int, str]:
             "reader table: {}; table of what is left: {}".format(
                 "read" if dossier.reader is not None else "absent",
                 "read" if dossier.gaps_html is not None else "absent",
+            ),
+            # A count, never a name: the terminal is not the place they go.
+            "names: {} on {}{}".format(
+                len(dossier.names),
+                len(dossier.order),
+                "" if dossier.unnamed is None else " — " + dossier.unnamed,
+            ),
+            "documents kept by their state: {} on {}".format(
+                len(dossier.documents), len(dossier.order)
             ),
         ]
         for doc in dossier.order:

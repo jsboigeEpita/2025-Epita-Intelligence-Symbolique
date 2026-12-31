@@ -28,6 +28,16 @@ invented reports, no corpus, no model call):
   both, instead of hiding one;
 - the producer is keyless: a full build loads no pipeline runtime and
   changes no key of the environment;
+- the documents are called what the corpus calls them — read at run time by a
+  child interpreter that alone sees the key, never from a list in the code;
+  without the key the dossier stands and the first page says so; a name
+  never reaches the terminal nor the record of the build;
+- the document itself is under a fold on its page, as the state holds it;
+- the provenance line is on every page, whole, folded at the bottom; the
+  balance comes before the table, one sentence per judge family;
+- a formula in a code span is escaped once, a tag in one stays inert;
+- the line of a verdict says the bar that decided it — the majority of the
+  readings READ, pinned to the judges' own rule — and the readings missing;
 - the vocabulary of the grid is pinned to the judge's own, so a state added
   there cannot reach a page without its words here.
 """
@@ -38,12 +48,13 @@ import ast
 import hashlib
 import html
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import pytest
 
@@ -53,6 +64,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.panel import _common  # noqa: E402
 from scripts.panel import build_dossier as dossier  # noqa: E402
+
+#: The reader of the names as the producer ships it, taken before any test
+#: replaces it: the tests that witness it call this one.
+REAL_READ_NAMES = dossier.read_names
 
 #: Invented texts: no corpus word, no real document id.
 REPORT_A = (
@@ -482,6 +497,35 @@ def _labels_of(output: str) -> List[str]:
     return labels
 
 
+#: What the corpus calls the invented documents: invented too. No corpus
+#: word, no real name.
+INVENTED_NAMES = {
+    "doc_a": "Source inventée A — discours d'invention",
+    "doc_b": "Source inventée B — un autre discours inventé",
+}
+
+
+def _invented_reader(docs: Sequence[str]) -> Tuple[Dict[str, str], Optional[str]]:
+    """The names read without a child, for the synthetic cycles."""
+    names = {doc: INVENTED_NAMES[doc] for doc in docs if doc in INVENTED_NAMES}
+    missing = len(docs) - len(names)
+    reason = "{} document{} sans nom".format(missing, "s" if missing > 1 else "")
+    return names, None if not missing else reason
+
+
+def _without_names(docs: Sequence[str]) -> Tuple[Dict[str, str], Optional[str]]:
+    """A seat that holds no key of the corpus."""
+    return {}, dossier.NO_KEY
+
+
+@pytest.fixture(autouse=True)
+def _the_names_of_an_invented_cycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No synthetic cycle depends on the corpus of a seat: every build here
+    reads invented names without a child. The reader as it ships is
+    witnessed apart, in ``TestTheNamesOfTheDocuments``."""
+    monkeypatch.setattr(dossier, "read_names", _invented_reader)
+
+
 # ---------------------------------------------------------------------------
 # The complete dossier
 # ---------------------------------------------------------------------------
@@ -527,18 +571,6 @@ class TestTheCompleteDossier:
         assert "La réponse inventée" not in out
         assert "Le texte inventé" not in out
         assert "règle unique" not in out
-
-    def test_the_index_opens_with_its_provenance(
-        self, tmp_path: Path, capsys: _CAPTURE
-    ) -> None:
-        cycle = Cycle(tmp_path)
-
-        _run(cycle, capsys)
-
-        index = _index(cycle.out)
-        assert "provenance: python scripts/panel/build_dossier.py" in index
-        assert "model calls: 0" in index
-        assert "instrument_sha256=" in index
 
     def test_the_documents_come_in_the_panel_order(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -613,16 +645,153 @@ class TestTheCompleteDossier:
         assert "que ce dossier ne traduit pas" in index
         assert "« memoire »" in index
 
-    def test_what_the_judges_kept_is_counted_on_the_first_page(
+
+# ---------------------------------------------------------------------------
+# The provenance line is folded at the bottom of every page
+# ---------------------------------------------------------------------------
+
+
+class TestTheProvenanceIsFoldedAtTheBottom:
+    """Eight lines of command were the first thing on every page (reading of
+    myia-ai-01, 31/12). The line is the convention (#2353) and stays, whole
+    — folded, at the bottom: the reader meets the dossier first."""
+
+    @staticmethod
+    def _main(page: str) -> str:
+        return page.split("<main>")[1].split("</main>")[0]
+
+    @pytest.mark.parametrize("page_of", ["index", "document"])
+    def test_every_page_opens_on_its_title_and_ends_on_its_provenance(
+        self, tmp_path: Path, capsys: _CAPTURE, page_of: str
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        page = _index(cycle.out) if page_of == "index" else _page(cycle.out, "d1")
+        main = self._main(page)
+        assert main.lstrip().startswith("<h1>"), main[:120]
+        fold = main.index('<details class="provenance">')
+        assert fold > main.rindex("<h2>"), "the fold stands before the content"
+        after = main[fold:]
+        assert "<details" not in after[after.index(">") + 1 :]
+        assert after.rstrip().endswith("</details>"), "the fold is not last"
+
+    @pytest.mark.parametrize("page_of", ["index", "document"])
+    def test_the_line_is_whole_under_the_fold(
+        self, tmp_path: Path, capsys: _CAPTURE, page_of: str
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        page = _index(cycle.out) if page_of == "index" else _page(cycle.out, "d1")
+        folded = page.split('<details class="provenance">')[1].split("</details>")[0]
+        for kept in (
+            "provenance: python scripts/panel/build_dossier.py",
+            "--tag t9",
+            "head=",
+            "dirty=",
+            "instrument_sha256=",
+            "model calls: 0",
+        ):
+            assert kept in folded, kept
+        assert "provenance: python" not in page.split('<details class="provenance">')[0]
+
+
+# ---------------------------------------------------------------------------
+# The balance comes before the table
+# ---------------------------------------------------------------------------
+
+
+def _verdict(index: str) -> Tuple[str, str]:
+    """The verdict section of the first page: what stands above its table,
+    and the table itself."""
+    section = index.split("Le verdict des juges, document par document", 1)[1]
+    above, rest = section.split("<table>", 1)
+    return above, rest.split("</table>", 1)[0]
+
+
+def _fold(page: str, opening: str) -> str:
+    """What stands under one fold: from its opening to its closing tag."""
+    assert opening in page, "no fold opens with: " + opening
+    return page.split(opening, 1)[1].split("</details>", 1)[0]
+
+
+class TestTheBalanceComesBeforeTheTable:
+    """« Sur 18 verdicts, 11 apportent… » is what a first-time reader wants
+    first. It came under the table (reading of myia-ai-01, 31/12): it now
+    opens the section, one sentence per judge family, and the table under it
+    is the detail."""
+
+    _FIRST = (
+        "Juges 1 — famille famille-inventee : sur 2 verdicts, "
+        "1 « apporte, sans faute grave retenue », "
+        "1 « apporte, avec une faute grave retenue » ; "
+        "2 fautes graves retenues."
+    )
+    _SECOND = (
+        "Juges 2 — famille famille-inventee-2 : sur 2 verdicts, "
+        "1 « apporte, sans faute grave retenue », 1 « égalité » ; "
+        "1 faute grave retenue."
+    )
+
+    def test_the_sentence_opens_the_section_and_the_table_follows(
         self, tmp_path: Path, capsys: _CAPTURE
     ) -> None:
         cycle = Cycle(tmp_path)
 
         _run(cycle, capsys)
 
-        index = _index(cycle.out)
-        assert "Sur 2 verdicts : 1 « apporte, sans faute grave retenue »" in index
-        assert "Fautes graves retenues : 2 (famille famille-inventee : 2)." in index
+        above, table = _verdict(_index(cycle.out))
+        assert self._FIRST in above, "the balance stands after the table"
+        assert above.index(self._FIRST) < above.index(
+            "Le détail, document par document :"
+        )
+        assert self._FIRST not in table
+
+    def test_two_families_give_two_sentences_in_the_order_of_the_columns(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = TestTwoJudgeFamilies()._cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        head, _table = _verdict(_index(cycle.out))
+        assert self._FIRST in head
+        assert self._SECOND in head
+        assert head.index(self._FIRST) < head.index(self._SECOND)
+        assert "1 faute grave a été relevée par les deux familles." in head
+
+    def test_nothing_is_said_of_a_fault_found_twice_when_it_was_not(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = TestTwoJudgeFamilies()._cycle(tmp_path)
+        cycle.rewrite_row("s3", "doc_a", kept=[CREDIT_S1])
+
+        _run(cycle, capsys)
+
+        head, _table = _verdict(_index(cycle.out))
+        assert self._SECOND not in head
+        assert "aucune faute grave retenue" in head
+        assert "relevée par" not in head
+
+    def test_a_verdict_on_a_document_no_report_was_written_for_is_counted_apart(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A notice that the judges read anyway carries a verdict: it is not
+        one of our reports, so it is left out of the sentence and said."""
+        cycle = Cycle(tmp_path)
+        cycle.notice()
+
+        _run(cycle, capsys)
+
+        head, _table = _verdict(_index(cycle.out))
+        assert (
+            "Juges 1 — famille famille-inventee : sur 1 verdict, "
+            "1 « apporte, sans faute grave retenue » ; 2 fautes graves retenues."
+        ) in head
+        assert "Sans 1 porté par un document classé non argumentatif." in head
 
 
 # ---------------------------------------------------------------------------
@@ -926,7 +1095,7 @@ class TestTwoJudgeFamilies:
         _run(cycle, capsys)
 
         assert "Relevée aussi par : famille-inventee-2." in _page(cycle.out, "d1")
-        assert "dont 1 relevée par les deux familles" in _index(cycle.out)
+        assert "1 faute grave a été relevée par les deux familles" in _index(cycle.out)
 
     def test_a_fault_one_family_kept_alone_is_not_said_found_by_the_other(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -1782,14 +1951,24 @@ class TestTheNotice:
         _run(cycle, capsys)
 
         index = _index(cycle.out)
-        assert "Sur 1 verdict, sans 1 porté par un document classé non " in index
-        assert "il n'entre pas dans les totaux du bas de cette page" in index
-        assert "Sur 2 verdicts" not in index
+        above, table = _verdict(index)
+        # The balance counts the report's verdict alone, and says so — before
+        # the table it stands above.
+        assert (
+            "Juges 1 — famille famille-inventee : sur 1 verdict, "
+            "1 « apporte, sans faute grave retenue » ; 2 fautes graves retenues."
+        ) in above
+        assert "Sans 1 porté par un document classé non argumentatif." in above
+        assert "sur 2 verdicts" not in index
+        assert "il n'entre pas dans le décompte" in above
+        assert above.index(
+            "Le projet a classé le document d0 non argumentatif"
+        ) < above.index("Juges 1 — famille")
         # … and the row itself says what it is: a reader who stops at the
         # table must not take it for the row of a report.
         assert (
             '<td class="doc"><a href="document-d0.html">d0</a><br>'
-            '<span class="small">classé non argumentatif</span></td>' in index
+            '<span class="small">classé non argumentatif</span>' in table
         )
 
     def test_a_document_no_judge_read_is_a_gap_and_the_page_says_so(
@@ -1927,3 +2106,554 @@ class TestTheProducerIsKeyless:
         assert (cycle.out / "index.html").is_file()
 
         assert report == {"runtime": [], "changed": []}, report
+        # That build read its names as the producer ships the reader: by a
+        # child alone. This process saw no runtime, and the first page says
+        # which of the two happened — the names, or why they are missing.
+        index = _index(cycle.out)
+        assert '<span class="name">' in index or (
+            "Les documents ne portent pas leur nom — " in index
+        ), "the first page says neither the names nor why they are missing"
+
+
+# ---------------------------------------------------------------------------
+# The names of the documents
+# ---------------------------------------------------------------------------
+
+
+#: The first line of every invented child: what it needs to answer.
+_CHILD_HEAD = "import json, os, sys\n"
+
+
+def _key_on_this_seat() -> bool:
+    """Whether this seat holds the key of the corpus — the name is tested,
+    the value is never shown."""
+    from dotenv import dotenv_values
+
+    env_file = REPO_ROOT / ".env"
+    return bool(
+        os.environ.get("TEXT_CONFIG_PASSPHRASE")
+        or (
+            env_file.is_file()
+            and dotenv_values(str(env_file)).get("TEXT_CONFIG_PASSPHRASE")
+        )
+    )
+
+
+def _panel_of_this_seat() -> List[str]:
+    """The documents of the panel this seat holds, in its order — read at
+    run time, as the cycle reads it (the file is not tracked)."""
+    panel = (
+        REPO_ROOT
+        / "argumentation_analysis"
+        / "evaluation"
+        / "results"
+        / "panel_v1"
+        / "panel.txt"
+    )
+    if not panel.is_file():
+        return []
+    lines = [
+        line.strip()
+        for line in panel.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    ]
+    return [line.split()[0] for line in lines]
+
+
+class TestTheNamesOfTheDocuments:
+    """« The documents have no name — d8 says nothing to a reader » (reading
+    of myia-ai-01, 31/12). A document is called what the corpus calls it,
+    read at run time from the decrypted definitions — never from a list in
+    the code (#2168) — by a child interpreter that alone sees the key."""
+
+    def test_a_document_is_called_what_the_corpus_calls_it(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        first_row = _verdict(_index(cycle.out))[1].split("<tr>")[2]
+        assert (
+            '<td class="doc"><a href="document-d0.html">d0</a>'
+            '<br><span class="name">Source inventée B — un autre discours inventé'
+            "</span></td>"
+        ) in first_row, first_row
+        page = _page(cycle.out, "d1")
+        head = page.split("<main>")[1].split("<h2>")[0]
+        assert head.index("<h1>Document d1</h1>") < head.index('class="docname"')
+        assert (
+            '<p class="docname">{}</p>'.format(_shown(INVENTED_NAMES["doc_a"])) in head
+        ), head
+
+    def test_without_the_key_the_dossier_stands_and_the_first_page_says_it(
+        self, tmp_path: Path, capsys: _CAPTURE, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(dossier, "read_names", _without_names)
+
+        cycle = Cycle(tmp_path)
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        index = _index(cycle.out)
+        said = "Les documents ne portent pas leur nom — {}. Ils sont désignés par leur position dans le panneau.".format(
+            dossier.NO_KEY
+        )
+        assert said in index
+        assert index.index(said) < index.index("Le verdict des juges")
+        assert 'class="name"' not in index
+        assert 'class="docname"' not in _page(cycle.out, "d1")
+        assert "names: 0 on 2 — {}".format(dossier.NO_KEY) in out
+
+    def test_a_document_the_corpus_does_not_name_is_said_on_the_first_page(
+        self, tmp_path: Path, capsys: _CAPTURE, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        reason = "1 document sur 2 n’a pas de nom dans le corpus de ce siège"
+        monkeypatch.setattr(
+            dossier,
+            "read_names",
+            lambda docs: ({"doc_a": INVENTED_NAMES["doc_a"]}, reason),
+        )
+
+        cycle = Cycle(tmp_path)
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        index = _index(cycle.out)
+        assert (
+            "Tous les documents ne portent pas leur nom — {}.".format(reason) in index
+        )
+        assert "Source inventée B" not in index
+        assert 'class="docname"' not in _page(cycle.out, "d0")
+        assert 'class="docname"' in _page(cycle.out, "d1")
+        assert "names: 1 on 2 — {}".format(reason) in out
+
+    def test_a_name_never_reaches_the_terminal_nor_the_record_of_the_build(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        assert "names: 2 on 2" in out
+        assert "Source inventée" not in out, "a name reached the terminal"
+        record = (cycle.out / dossier.BUILD_RECORD).read_text(encoding="utf-8")
+        assert "Source inventée" not in record, "a name reached the record"
+        assert "Source inventée A" in _index(cycle.out), "and yet not the page"
+
+    def test_a_source_cut_in_extracts_says_its_rank(self) -> None:
+        whole = dossier.document_name({"source_name": "Source inventée"})
+        assert whole == "Source inventée"
+        cut = dossier.document_name(
+            {"source_name": " Source inventée ", "extract": 2, "extracts": 3}
+        )
+        assert cut == "Source inventée — extrait 2 sur 3"
+        assert dossier.document_name({"source_name": "", "extract": 1}) == ""
+        assert dossier.document_name({}) == ""
+        # A rank is said only when the source really was cut.
+        one = dossier.document_name({"source_name": "S", "extract": 1, "extracts": 1})
+        assert one == "S"
+
+    # -- the reader as it ships -------------------------------------------
+
+    def test_the_names_are_read_by_a_child_and_the_child_sees_the_key_alone(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Importing the corpus loader puts the ``.env`` into the environment
+        of whoever imports it (measured 31/12: 31 keys). The reader therefore
+        lives in a child, started with what Python needs to start, the path of
+        the checkout and the passphrase. No other key crosses; this process
+        keeps its environment as it was."""
+        for name in ("OPENAI_API_KEY", "OPENROUTER_API_KEY"):
+            monkeypatch.setenv(name, "valeur-inventee")
+        monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "passe-inventee")
+        monkeypatch.setattr(
+            dossier,
+            "_NAMES_CHILD",
+            _CHILD_HEAD
+            + "docs = json.loads(sys.argv[2])\n"
+            + "print('NAMES ' + json.dumps({doc: {'source_name': 'Lu par l’enfant'} "
+            "for doc in docs}))\n"
+            "print('VUES ' + json.dumps(sorted(os.environ)))\n",
+        )
+        before = dict(os.environ)
+
+        names, why = REAL_READ_NAMES(["doc_a", "doc_b"])
+
+        assert names == {"doc_a": "Lu par l’enfant", "doc_b": "Lu par l’enfant"}
+        assert why is None
+        changed = sorted(
+            name
+            for name in set(before) | set(os.environ)
+            if before.get(name) != os.environ.get(name)
+        )
+        assert not changed, "keys changed by the reader: {}".format(changed)
+        # What that same child is started with, read by the same command:
+        # names only, never a value.
+        child = subprocess.run(
+            dossier._names_command(["doc_a"]),
+            cwd=str(dossier._common.REPO_ROOT),
+            env=dossier._child_env(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=120,
+            check=False,
+        )
+        seen = [
+            line[len("VUES ") :]
+            for line in child.stdout.splitlines()
+            if line.startswith("VUES ")
+        ]
+        assert len(seen) == 1, "the invented child did not answer"
+        seen_names = json.loads(seen[0])
+        assert "TEXT_CONFIG_PASSPHRASE" in seen_names
+        assert "OPENAI_API_KEY" not in seen_names
+        assert "OPENROUTER_API_KEY" not in seen_names
+        assert dossier._NAMES_CHILD not in seen_names
+
+    @pytest.mark.parametrize(
+        "exit_code, reason",
+        [
+            (dossier.NAMES_NO_KEY, dossier.NO_KEY),
+            (dossier.NAMES_REFUSED, dossier.KEY_REFUSED),
+            (1, "les noms n’ont pas pu être lus (exit 1)"),
+        ],
+    )
+    def test_no_key_a_refused_key_and_a_failing_child_are_told_apart(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        exit_code: int,
+        reason: str,
+    ) -> None:
+        """Three different situations, three different sentences — and what
+        the child wrote on its error stream is not one of them."""
+        monkeypatch.setattr(
+            dossier,
+            "_NAMES_CHILD",
+            _CHILD_HEAD + "sys.stderr.write('une trace inventee du chargement\\n')\n"
+            "raise SystemExit({})\n".format(exit_code),
+        )
+
+        names, why = REAL_READ_NAMES(["doc_a"])
+
+        assert names == {}
+        assert why == reason, why
+
+    @pytest.mark.parametrize(
+        "answer, reason",
+        [
+            ("NAMES pas-du-json", "les noms n’ont pas pu être lus (réponse illisible)"),
+            ("rien", "les noms n’ont pas pu être lus (exit 0)"),
+        ],
+    )
+    def test_a_child_that_answers_off_the_point_is_not_read(
+        self, monkeypatch: pytest.MonkeyPatch, answer: str, reason: str
+    ) -> None:
+        monkeypatch.setattr(
+            dossier,
+            "_NAMES_CHILD",
+            _CHILD_HEAD + "print({!r})\n".format(answer),
+        )
+
+        assert REAL_READ_NAMES(["doc_a"]) == ({}, reason)
+
+    def test_nothing_is_asked_nothing_is_read(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """No child is started for an empty panel."""
+        monkeypatch.setattr(
+            dossier,
+            "_NAMES_CHILD",
+            _CHILD_HEAD + "raise SystemExit(1)\n",
+        )
+
+        assert REAL_READ_NAMES([]) == ({}, None)
+
+    def test_on_a_seat_that_holds_the_key_the_names_come_from_the_corpus(
+        self,
+    ) -> None:
+        """The reader as it ships, against the corpus of this seat. The name
+        is never written in this file — it would be one identifier of the
+        corpus in a tracked file (#2168): it is checked, not quoted."""
+        docs = _panel_of_this_seat()
+        if not docs or not _key_on_this_seat():
+            pytest.skip("this seat holds no panel file or no key of the corpus")
+
+        names, why = REAL_READ_NAMES(docs[:1])
+
+        assert len(names) == 1, "why the name is missing: {}".format(why)
+        name = names[docs[0]]
+        assert name and name != docs[0], "the corpus gave no name"
+        assert docs[0] not in name, "the name is the identifier"
+
+
+# ---------------------------------------------------------------------------
+# The document itself
+# ---------------------------------------------------------------------------
+
+
+#: Two invented documents, as a state holds one under ``raw_text``.
+DOCUMENT_A = "Le document inventé dit ceci : il faut attendre. <b>Et cela.</b>"
+DOCUMENT_B = "Un second document inventé, plus court."
+
+
+def _keeps(cycle: Cycle, doc: str, text: str, nested: bool = False) -> None:
+    """A state that keeps ``text`` as the document. A real state carries it
+    at the top level; ``nested`` puts it under ``state``, as older ones do."""
+    state: Dict[str, Any] = {"raw_text": text}
+    _write_json(
+        cycle.cycle / "states" / f"state_full_{doc}.json",
+        {"state": state} if nested else state,
+    )
+
+
+class TestTheDocumentItself:
+    """« The judges quote the document, and the reader has nothing to check a
+    quote against » (reading of myia-ai-01, 31/12). The document is on its
+    page, under a fold, exactly as the state of the cycle holds it."""
+
+    _OPENING = "<details><summary>Le document lui-même — pour vérifier les citations ("
+
+    def test_the_document_is_under_a_fold_as_the_state_holds_it(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        _keeps(cycle, "doc_a", DOCUMENT_A)
+        _keeps(cycle, "doc_b", DOCUMENT_B, nested=True)
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        opened = _fold(_page(cycle.out, "d1"), self._OPENING)
+        assert opened.startswith("{} signes)</summary>".format(len(DOCUMENT_A)))
+        assert '<div class="text source">Le document inventé dit ceci : ' in opened
+        assert "&lt;b&gt;Et cela.&lt;/b&gt;</div>" in opened, "a tag is not inert"
+        assert "<b>" not in opened, "a tag of the document is drawn"
+        other = _fold(_page(cycle.out, "d0"), self._OPENING)
+        assert (
+            _shown(DOCUMENT_B) + "</div>" in other
+        ), "the state under « state » was not read"
+        assert "documents kept by their state: 2 on 2" in out
+
+    def test_the_fold_stands_after_the_verdicts_and_before_the_two_texts(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        _keeps(cycle, "doc_a", DOCUMENT_A)
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        verdict = page.index("Ce que ces juges ont trouvé grave")
+        fold = page.index(self._OPENING)
+        assert verdict < fold < page.index("Les deux textes, côte à côte")
+
+    def test_without_a_state_the_fold_says_the_document_is_not_kept(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        _keeps(cycle, "doc_a", DOCUMENT_A)
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        opened = _fold(
+            _page(cycle.out, "d0"), "<details><summary>Le document lui-même</summary>"
+        )
+        assert "Le document n’est pas conservé dans ce dossier" in opened
+        assert "documents kept by their state: 1 on 2" in out
+        assert self._OPENING not in _page(cycle.out, "d0")
+
+    def test_a_state_that_keeps_no_text_keeps_no_document(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A classification and whitespace are not a document: a fold opened
+        on nothing would say the document is there."""
+        cycle = Cycle(tmp_path)
+        cycle.notice()
+        _keeps(cycle, "doc_a", "  \n ")
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        assert "documents kept by their state: 0 on 2" in out
+        for label in ("d0", "d1"):
+            page = _page(cycle.out, label)
+            assert self._OPENING not in page
+            assert "Le document n’est pas conservé dans ce dossier" in page
+
+
+# ---------------------------------------------------------------------------
+# A formula is escaped once
+# ---------------------------------------------------------------------------
+
+
+class TestAFormulaIsEscapedOnce:
+    """« The formulas are escaped twice » (reading of myia-ai-01, 31/12):
+    ``&amp;lt;`` where the report says ``<>(&)``. In a code element a
+    character is escaped once; a tag put in one stays inert."""
+
+    def _cycle(self, tmp_path: Path, added: str) -> Cycle:
+        cycle = Cycle(tmp_path)
+        cycle.texts["doc_a"] = REPORT_A + "\n\n" + added
+        cycle._write_texts()
+        for family in cycle.families:
+            cycle.write_family(family)
+        return cycle
+
+    def test_a_formula_in_a_code_span_reads_as_it_was_written(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = self._cycle(tmp_path, "La formule `<>(&)` et `<script>` sont citées.")
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        assert "<code>&lt;&gt;(&amp;)</code>" in page, "escaped twice, or not at all"
+        assert "<code>&lt;script&gt;</code>" in page, "a tag is not inert"
+        assert "&amp;lt;" not in page
+        assert "<script>" not in page, "a tag of the report is drawn"
+
+    def test_a_formula_in_a_block_reads_as_it_was_written(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = self._cycle(tmp_path, "```\n<>(&)\n```")
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        assert "<pre><code>&lt;&gt;(&amp;)" in page, "escaped twice, or not at all"
+
+    def test_what_the_report_wrote_as_an_entity_still_reads_as_it_was_written(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """One pass, and one only: ``&lt;`` written in the report is shown as
+        the five signs it is — not as ``<``."""
+        cycle = self._cycle(tmp_path, "Le texte source porte `&lt;mot&gt;`.")
+
+        _run(cycle, capsys)
+
+        assert "<code>&amp;lt;mot&amp;gt;</code>" in _page(cycle.out, "d1")
+
+    def test_outside_a_code_element_nothing_is_touched(self) -> None:
+        outside = "<p>a &amp;amp; b et &amp;lt; c</p>"
+        inside = "<code>&amp;lt;x&amp;gt; et &amp;amp;</code>"
+        assert dossier._escaped_once_in_code(outside + inside) == (
+            outside + "<code>&lt;x&gt; et &amp;</code>"
+        )
+        assert dossier._escaped_once_in_code("<code>&amp;amp;lt;</code>") == (
+            "<code>&amp;lt;</code>"
+        ), "a second pass would show a sign the report did not write"
+
+
+# ---------------------------------------------------------------------------
+# The line of a verdict says its bar
+# ---------------------------------------------------------------------------
+
+
+class TestTheVotesSayTheirBar:
+    """« One line contradicts itself » (reading of myia-ai-01, 31/12): a
+    verdict read on four readings out of six, printed « la majorité est à 4 ».
+    The judges' verdict is the majority of the readings that could be READ;
+    the majority of the readings ASKED is what keeps an item. Each is now
+    said for what it decides, and the readings missing are counted."""
+
+    @staticmethod
+    def _consensus(
+        core: int, severe: int, parsed: int, asked: int = 6, need: int = 4
+    ) -> Dict[str, Any]:
+        """A consensus as the judge records it: the bar travels in the votes."""
+        return {
+            "passes": asked,
+            "need": need,
+            "parsed": asked,
+            "votes": {
+                "core": core,
+                "severe": severe,
+                "abstain": 0,
+                "parsed": parsed,
+                "need": need,
+            },
+        }
+
+    def test_a_row_whose_votes_lost_the_bar_reads_it_above(self) -> None:
+        """An older row carries the bar at the level of the consensus alone:
+        the line still finds it — it never falls back to « 0 »."""
+        row = self._consensus(4, 1, 6)
+        del row["votes"]["need"]
+        assert dossier.votes_line(row).endswith(" · la majorité est à 4")
+
+    def test_the_line_says_the_bar_that_decided_and_what_is_missing(self) -> None:
+        assert dossier.votes_line(self._consensus(3, 0, 4)) == (
+            "3 sur 4 retiennent un apport · 0 sur 4 une faute grave · "
+            "le verdict s’est joué sur les lectures lues, à la majorité : 3 · "
+            "un point est retenu à partir de 4 lectures · "
+            "2 lectures sur 6 n’ont pas pu être lues"
+        )
+
+    def test_when_every_reading_was_read_the_two_bars_are_one(self) -> None:
+        assert dossier.votes_line(self._consensus(4, 1, 6)).endswith(
+            " · la majorité est à 4"
+        )
+        assert "retenu à partir" not in dossier.votes_line(self._consensus(4, 1, 6))
+
+    def test_one_missing_reading_is_said_in_the_singular(self) -> None:
+        line = dossier.votes_line(self._consensus(3, 0, 5))
+        assert line.endswith(" · 1 lecture sur 6 n’a pas pu être lue")
+        assert "la majorité : 3" in line
+
+    def test_when_too_few_were_read_for_a_verdict_the_line_says_it(self) -> None:
+        line = dossier.votes_line(self._consensus(2, 0, 3))
+        assert "il en fallait 4 pour conclure" in line
+        assert "le verdict s’est joué" not in line
+        assert "3 lectures sur 6 n’ont pas pu être lues" in line
+
+    def test_the_line_of_a_verdict_on_two_bars_that_differ_is_on_the_page(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        votes = {"core": 3, "severe": 0, "abstain": 0, "parsed": 4, "need": 4}
+        # A verdict the judges' own rule gives: three readings of four for
+        # « apporte », none for a severe fault — on four readings read of six.
+        cycle.rewrite_row(
+            "l6",
+            "doc_b",
+            state="PIPELINE_SUPPLIES",
+            kept=[CREDIT_S4],
+            consensus={
+                "passes": 6,
+                "need": 4,
+                "parsed": 6,
+                "votes": votes,
+                "fragile": False,
+            },
+        )
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK, out
+        line = dossier.votes_line({"passes": 6, "need": 4, "votes": votes})
+        page = _page(cycle.out, "d0")
+        assert _shown(line) in page
+        assert "la majorité est à 4" not in page
+        assert _shown(line) in _verdict(_index(cycle.out))[1]
+
+    @pytest.mark.parametrize("parsed", range(1, 13))
+    def test_the_bar_is_the_judges_own(self, parsed: int) -> None:
+        """Pinned to the judges' rule, never to an idea of it: the least
+        number of readings whose answer is the majority — one fewer is not."""
+        from scripts.dataset import judge_panel
+
+        bar = dossier.verdict_bar(parsed)
+        assert (
+            judge_panel.state_from_votes({"core": bar, "parsed": parsed, "need": 1})
+            == "PIPELINE_SUPPLIES"
+        )
+        assert (
+            judge_panel.state_from_votes({"core": bar - 1, "parsed": parsed, "need": 1})
+            != "PIPELINE_SUPPLIES"
+        )
