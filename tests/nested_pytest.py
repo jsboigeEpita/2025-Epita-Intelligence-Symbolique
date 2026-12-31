@@ -22,6 +22,15 @@ holds the machine: the rest of the suite shares the runner with it. So a child
 that exits and leaves processes behind fails the test, and they are killed. On
 ai-01, 17 probe sessions with a real JVM left none.
 
+The child decides for itself. The caller's ``--disable-jvm-session`` — the
+option that says a session has no JVM — is the caller's decision about the
+caller's session, and it does not travel to the nested one (#4356): a nested
+session that has its own ``pytest.ini`` would exit 4 on an option it does
+not register, and one that does register it would mock jpype and skip what
+needs a real JVM. What the child does is timed apart: the walk over the
+processes and the stop that follows it are two numbers, so that a witness
+measuring its own part is not charged for the machine's (#4357).
+
 The wait is bounded. After ``BOUND`` seconds the process tree is killed, and
 the test fails with the processes still below it — or with the fact that they
 could not be listed, when the walk itself failed (#3702) — how the caller kept
@@ -30,6 +39,12 @@ that hangs from a machine that stalls: on the runners, runs 35972448838 and
 35967808661 lost minutes outside any child (an in-process extraction bounded
 at 30 s measured 669 s; one warnings summary printed with 19 min between two
 of its lines), and a bound that expires then says nothing about the child.
+
+The stop is bounded as well. Killing what the child left, and waiting for it
+to be gone, asks two commands of the process table — ``taskkill`` and
+``tasklist`` — and neither is waited for beyond the drain's own deadline: a
+command that never answers ends the drain, which then says that whether the
+processes were gone was not read (counter-reading of #4359).
 
 A probe session also loads this module as a plugin (``-p tests.nested_pytest``).
 When the session starts to finish it arms ``faulthandler``: if the process is
@@ -43,6 +58,8 @@ in between.
 
 import faulthandler
 import os
+import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -52,8 +69,11 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 import pytest
+
+from tests._jvm_session_flag import JVM_SESSION_DISABLED_ENV
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -76,12 +96,50 @@ _WATCHDOG_ENV = "NESTED_PYTEST_EXIT_WATCHDOG"
 # wait forever.
 LISTING_BASE = 60
 LISTING_MAX_FACTOR = 3
+# How long one process command may take: ``tasklist`` about one process, and
+# ``taskkill`` about one tree. Both read the process table, and the table is
+# the slowest thing this module asks of a busy seat — the listing budget is
+# what one listing of the whole table may take (#3702). The stop and the drain
+# check their own deadline only between two commands, so a command that never
+# answers is a drain that never ends (counter-reading of #4359, 31/12): every
+# command carries a timeout, and the drain hands each one the time it has
+# left.
+COMMAND_BUDGET = LISTING_BASE
 # How a launcher tells a child how many workers share the seat. Not a
 # ``PYTEST_XDIST_*`` name on purpose. Those say that a session is a worker
 # of a run (#2619), and the launchers of a nested session drop the whole
 # prefix — so a count under it would not reach the session that walks.
 # The two facts travel under two names.
 SEAT_WORKERS_ENV = "NESTED_PYTEST_SEAT_WORKERS"
+# The option that says a session has no JVM. It is the caller's decision
+# about the caller's session, and a nested session is a session of its own:
+# the option does not travel to the child (#4356).
+JVM_SESSION_OPTION = "--disable-jvm-session"
+
+
+def _without_jvm_session_option(addopts: str) -> str:
+    """``addopts`` without the ``--disable-jvm-session`` token.
+
+    pytest reads that variable with ``shlex`` and merges the tokens into its
+    own argv before parsing (``_pytest/config/__init__.py``), so a token
+    there is the parsed option — the same option a caller may put on argv.
+
+    A nested session that has its own ``pytest.ini``, where the option is not
+    registered, exits 4 on the token ("unrecognized arguments"); a nested
+    session that does register it mocks jpype and skips what needs a real
+    JVM. Both are the caller's decision leaking into a session that has to
+    decide for itself (#4356).
+    """
+    if JVM_SESSION_OPTION not in addopts:
+        return addopts
+    try:
+        tokens = shlex.split(addopts)
+    except ValueError:
+        tokens = addopts.split()
+    kept = [token for token in tokens if token != JVM_SESSION_OPTION]
+    if len(kept) == len(tokens):
+        return addopts
+    return shlex.join(kept)
 
 
 def workers_sharing_the_seat() -> int:
@@ -130,6 +188,11 @@ class ProcessListingFailed(RuntimeError):
     what the run has to report. At the bound (``_state_at_bound``) it is one
     line of the bound's report: the child's failure is that it outlived its
     bound, and it is killed either way.
+
+    The drain's read of one process raises it too, when ``tasklist`` does not
+    answer (counter-reading of #4359). There it is caught and counted: the
+    walk's sighting stands, and the report says that whether the processes
+    are gone was not read — it neither ends the report nor guesses.
     """
 
 
@@ -300,20 +363,136 @@ class _Ticks(threading.Thread):
         )
 
 
-def _kill(pids):
-    """Kill each of ``pids``, and on Windows what runs below it."""
+def _tasklist_argv(pid: int) -> list[str]:
+    """The command that reads one process out of the process table."""
+    return ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"]
+
+
+def _taskkill_argv(pid: int) -> list[str]:
+    """The command that kills one process, and on Windows what runs below it."""
+    return ["taskkill", "/F", "/T", "/PID", str(pid)]
+
+
+def _kill(pids: list[int], timeout: float | None = None) -> None:
+    """Kill each of ``pids``, and on Windows what runs below it.
+
+    ``timeout``: the time the whole loop may take; each command gets what is
+    left of it. A command that does not answer in that time is killed with the
+    rest of the process: whether the process it was to kill is gone is the
+    drain's to read, not this call's to claim (counter-reading of #4359).
+    """
+    budget = COMMAND_BUDGET if timeout is None else timeout
+    deadline = time.monotonic() + budget
     for pid in pids:
         if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
-                capture_output=True,
-                check=False,
-            )
+            left = max(0.05, deadline - time.monotonic())
+            try:
+                subprocess.run(
+                    _taskkill_argv(pid),
+                    capture_output=True,
+                    check=False,
+                    timeout=left,
+                )
+            except subprocess.TimeoutExpired:
+                continue
         else:
             try:
                 os.kill(pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+
+
+def _alive(pid: int, timeout: float | None = None) -> bool:
+    """Whether the process ``pid`` is still running.
+
+    One process, asked to the process table: ``tasklist`` with a filter on
+    Windows, a signal 0 on posix. Not the walk's listing: that one reads the
+    whole table, and its cost is the machine's — the walk is what a busy seat
+    makes slow, and the witness must not be charged for it (#4357).
+
+    A table that does not answer is not read, and the read is not guessed:
+    the call raises ``ProcessListingFailed``, and the caller says so
+    (counter-reading of #4359).
+
+    A table that answers nothing is not an answer either. Measured 31/12: an
+    absent pid still gets a sentence and a zero code from ``tasklist``
+    ("aucune tâche …"). An empty output, or a failed command, is something
+    else — the table did not answer — and it must not read as "gone".
+    """
+    if os.name == "nt":
+        budget = COMMAND_BUDGET if timeout is None else timeout
+        try:
+            done = subprocess.run(
+                _tasklist_argv(pid),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=budget,
+            )
+        except subprocess.TimeoutExpired as expired:
+            raise ProcessListingFailed(
+                f"tasklist did not answer within {budget:.1f} s about pid {pid}: "
+                "whether it still runs was not read."
+            ) from expired
+        listing = done.stdout or ""
+        if done.returncode != 0 or not listing.strip():
+            raise ProcessListingFailed(
+                f"tasklist answered nothing about pid {pid} (exit "
+                f"{done.returncode}): whether it still runs was not read."
+            )
+        for line in listing.splitlines():
+            fields = [field.strip('" ') for field in line.split('","')]
+            if len(fields) >= 2 and fields[1] == str(pid):
+                return True
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _stop_and_drain(
+    pids: list[int], budget: float | None = None
+) -> tuple[float, bool, int]:
+    """Kill ``pids`` and wait for them to be gone, at most ``DRAIN`` s.
+
+    ``(seconds, gone, unread)``: the time the stop and the drain took, whether
+    the processes were gone when it ended, and how many times the process
+    table could not be read. The kill is the stop; the wait is the drain — the
+    part of the exit path that belongs to the caller, as opposed to the walk
+    over the processes (#4357).
+
+    Every command carries the time the drain has left: the drain checks its
+    deadline only between two commands, so a command that never answers would
+    be a drain that never ends (counter-reading of #4359). A table that does
+    not answer is not read — the drain says so, and says the processes were
+    not known to be gone.
+    """
+    started = time.monotonic()
+    limit = float(DRAIN if budget is None else budget)
+    deadline = started + limit
+    _kill(pids, timeout=max(0.05, deadline - time.monotonic()))
+    gone, unread = False, 0
+    while deadline - time.monotonic() > 0:
+        try:
+            # Each read gets the time left when it starts: no read outlives
+            # the deadline, whatever the reads before it cost.
+            gone = not any(
+                _alive(pid, timeout=max(0.05, deadline - time.monotonic()))
+                for pid in pids
+            )
+        except ProcessListingFailed:
+            gone, unread = False, unread + 1
+            continue
+        if gone:
+            break
+        if deadline - time.monotonic() <= 0:
+            break
+        time.sleep(0.05)
+    return time.monotonic() - started, gone, unread
 
 
 def kill_tree(process, pids=()):
@@ -323,16 +502,18 @@ def kill_tree(process, pids=()):
     ``pids``, what was below the process at the bound, are killed one by one
     as well, for one that left the process group.
 
-    ``eprover_runner._kill_tree`` kills the same way.
+    ``eprover_runner._kill_tree`` kills the same way. Every kill command is
+    bounded here by ``DRAIN``, as the wait is: a command that never answers
+    is not a kill that waits for ever (counter-reading of #4359).
     """
     if os.name == "nt":
-        _kill([process.pid])
+        _kill([process.pid], timeout=DRAIN)
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-    _kill(pids)
+    _kill(pids, timeout=DRAIN)
     process.kill()
     try:
         process.wait(timeout=DRAIN)
@@ -340,7 +521,7 @@ def kill_tree(process, pids=()):
         pass
 
 
-def _left_behind(process):
+def _left_behind(process, timings=None):
     """What ``process``, which has exited, left running: the processes below
     it that are still there ``SETTLE`` s later. They are killed.
 
@@ -356,10 +537,21 @@ def _left_behind(process):
     killed on the first listing alone — a pid is killed only where a listing
     reads it below the child again — so the failure carries the sighting
     instead.
+
+    ``timings``: an optional dict the caller may pass. It is filled with the
+    time the walk took and the time the stop and the drain took, kept apart
+    (#4357). The walk is machine work — two listings of the whole process
+    table — and the stop is the caller's own part. A witness that measures
+    its own part must not be charged for the machine's: measured 2026-12-30,
+    the walk took 48 s under the load of a sweep while the listing itself
+    takes 1.5 s at rest, and a witness that bounded the whole call was
+    measuring the seat, not the tree.
     """
+    started = time.monotonic()
     created = _created(process.pid)
     below = descendants(process.pid, created)
     if not below:
+        _record(timings, walk=time.monotonic() - started, stop=0.0, gone=True, unread=0)
         return []
     time.sleep(SETTLE)
     first = {pid for pid, _ in below}
@@ -376,8 +568,41 @@ def _left_behind(process):
             "sighting stands."
         ) from failed
     left = [(pid, name) for pid, name in again if pid in first]
-    _kill([pid for pid, _ in left])
+    walk = time.monotonic() - started
+    stop, gone, unread = _stop_and_drain([pid for pid, _ in left])
+    _record(timings, walk=walk, stop=stop, gone=gone, unread=unread)
     return left
+
+
+def _record(timings: dict[str, Any] | None, **values: Any) -> None:
+    """Fill the ``timings`` carrier, when the caller asked for one."""
+    if timings is not None:
+        timings.update(values)
+
+
+def _timings(timings: dict[str, Any]) -> str:
+    """The two parts of the exit path, apart (#4357).
+
+    The walk over the processes is machine work — two listings of the whole
+    process table — and the stop and the drain are the caller's own part. A
+    witness that has to measure its own part reads it here, and is not
+    charged for the machine's.
+
+    A drain that could not read the process table says so: "gone" is then
+    not a reading, and the report does not let it pass for one
+    (counter-reading of #4359).
+    """
+    walk = timings.get("walk")
+    stop = timings.get("stop")
+    if walk is None or stop is None:
+        return ""
+    gone = "yes" if timings.get("gone") else "no"
+    unread = timings.get("unread") or 0
+    not_read = f"; the process table did not answer {unread} time(s)" if unread else ""
+    return (
+        "--- the timings\n"
+        f"walk {walk:.1f}s, stop and drain {stop:.1f}s (gone: {gone}{not_read})\n"
+    )
 
 
 def both(out, err):
@@ -413,6 +638,12 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
     and keep a decision its own argv should make (#2619). A value given
     in ``env`` still reaches the child.
 
+    The caller's decision about ITS session does not travel either: the
+    ``--disable-jvm-session`` option, in ``PYTEST_ADDOPTS`` or in the
+    decision variable it exported, is the caller's, and the child decides
+    for itself (#4356). A value given in ``env`` still reaches the child —
+    a caller that means it passes it deliberately.
+
     The number of workers sharing the seat reaches the child under
     ``SEAT_WORKERS_ENV``: the walk's budget is derived from it (#3702), and
     it is derived where the walk runs, in the nested session (#4355).
@@ -422,6 +653,10 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
         for name, value in os.environ.items()
         if not name.startswith("PYTEST_XDIST_")
     }
+    inherited["PYTEST_ADDOPTS"] = _without_jvm_session_option(
+        inherited.get("PYTEST_ADDOPTS", "")
+    )
+    inherited.pop(JVM_SESSION_DISABLED_ENV, None)
     env = {**inherited, **(env or {})}
     # The child is a session of its own, but it shares the seat: it is told
     # how many workers do, so that the walk's budget is derived from the load
@@ -446,6 +681,7 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
                 start_new_session=os.name != "nt",
             )
         state, left = None, []
+        timings: dict[str, Any] = {}
         with _Ticks() as ticks:
             try:
                 process.wait(timeout=bound)
@@ -456,16 +692,25 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
             state, below = _state_at_bound(process)
             kill_tree(process, below)
         else:
-            left = _left_behind(process)
+            left = _left_behind(process, timings)
         out = out_path.read_text(encoding="utf-8", errors="replace")
         err = err_path.read_text(encoding="utf-8", errors="replace")
     if state is not None:
         pytest.fail(f"{failure} within {bound}s\n{state}{ticks}" + both(out, err))
     if left:
         listed = ", ".join(f"{pid} {name}" for pid, name in left)
+        tail = both(out, err)
+        if timings.get("unread"):
+            # The sighting stands — the walk read them — but whether the stop
+            # made them gone was not read. The message does not say "killed".
+            pytest.fail(
+                "the process exited, but left running, and whether they are "
+                f"gone was not read (the process table did not answer): "
+                f"{listed}\n{_timings(timings)}" + tail
+            )
         pytest.fail(
             f"the process exited, but left running (now killed): {listed}\n"
-            + both(out, err)
+            f"{_timings(timings)}" + tail
         )
     return subprocess.CompletedProcess(argv, process.returncode, out, err)
 

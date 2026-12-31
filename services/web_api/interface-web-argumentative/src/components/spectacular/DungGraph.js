@@ -1,128 +1,155 @@
-import React, { useRef, useState, useCallback } from 'react';
-import useDungGraphRenderer from './useDungGraphRenderer';
+import React from 'react';
+import { fieldItems, fieldTexts, fieldValue } from './specParts';
 import './DungGraph.css';
 
-/**
- * Mock fixture for standalone development.
- */
-export const MOCK_DUNG_DATA = {
-  arguments: [
-    { id: 'a1', label: 'a1', text: 'Le programme est efficace' },
-    { id: 'a2', label: 'a2', text: 'Contre-argument méthodologique' },
-    { id: 'a3', label: 'a3', text: 'Les données sont fiables' },
-    { id: 'a4', label: 'a4', text: 'Le coût est justifié' },
-    { id: 'a5', label: 'a5', text: 'Attaque sur les biais' },
-    { id: 'a6', label: 'a6', text: 'Confirmation par études indépendantes' },
-    { id: 'a7', label: 'a7', text: 'Critique du modèle économique' },
-    { id: 'a8', label: 'a8', text: 'Contre la transposabilité' },
-  ],
-  attacks: [
-    { from: 'a5', to: 'a1' },
-    { from: 'a2', to: 'a3' },
-    { from: 'a7', to: 'a4' },
-    { from: 'a8', to: 'a6' },
-  ],
-  extensions: {
-    grounded: ['a1', 'a3', 'a4', 'a6'],
-    preferred: [['a1', 'a3', 'a4', 'a6'], ['a2', 'a4', 'a5', 'a6']],
-    stable: [['a1', 'a3', 'a4', 'a6']],
-  },
+// #4349 — the attack graph of the run, drawn by what the run holds.
+//
+// The component used to draw an invented graph: eight arguments named a1…a8,
+// four attacks, three « extensions » one could switch between. None of it came
+// from a run, its names were the machinery's, and no page drew it.
+//
+// It now reads the « Dung » section of the run (#4350) — the sentence that
+// counts, the arguments that stand, the ones an attack sets aside, the ones
+// the graph does not settle, and the attacks themselves — and draws each
+// argument **once**, by its words: its state, whom it attacks, by whom it is
+// attacked. Nothing is invented: an argument the section does not name by its
+// words is not drawn, and a verdict the graph did not give is said missing.
+
+// What the page calls the state of an argument, in the words of the sentence
+// the section already writes (``_dung_bilan``).
+export const STATE_LABELS = {
+  debout: 'reste debout',
+  écarté: 'écarté par une attaque',
+  en_suspens: 'en suspens — le graphe ne tranche pas le désaccord',
+  sans_verdict: 'sans verdict du graphe',
 };
 
-const EXT_COLORS = {
-  grounded: { fill: 'rgba(74, 222, 128, 0.3)', stroke: '#4ade80' },
-  preferred: { fill: 'rgba(56, 189, 248, 0.3)', stroke: '#38bdf8' },
-  stable: { fill: 'rgba(251, 191, 36, 0.3)', stroke: '#fbbf24' },
-};
+// The fields of the section this view draws: the others are drawn the
+// common way, so a field the view does not know is never lost.
+export const DUNG_FIELDS = [
+  'attaques',
+  'bilan',
+  'debout',
+  'écartés',
+  'en_suspens',
+];
+
+// The fields of the section that name an argument's state, in the order the
+// page draws them: the standing ones first.
+const STATE_FIELDS = [
+  ['debout', 'debout'],
+  ['écartés', 'écarté'],
+  ['en_suspens', 'en_suspens'],
+];
+
+// An argument's words — never an empty string, never another type.
+const words = (value) =>
+  typeof value === 'string' && value.trim() !== '' ? value : null;
 
 /**
- * DungGraph — Interactive D3.js force-directed graph for Dung argumentation frameworks.
+ * What the section holds, as a graph: one node per argument, by its words.
+ *
+ * The section names an argument by its text, never by an identifier, so the
+ * text is what makes two mentions the same argument. An argument that
+ * appears in an attack only — the sentence's count does not include it — is
+ * drawn with no verdict, and says so.
  */
-export default function DungGraph({ data = MOCK_DUNG_DATA }) {
-  const svgRef = useRef(null);
-  const containerRef = useRef(null);
-  const [selectedNode, setSelectedNode] = useState(null);
-  const [activeExtension, setActiveExtension] = useState('grounded');
-  const [tooltip, setTooltip] = useState({ show: false, x: 0, y: 0, content: '' });
-
-  const getExtMembership = useCallback((nodeId) => {
-    const ext = data.extensions[activeExtension];
-    if (!ext) return 'none';
-    const flat = Array.isArray(ext[0]) ? ext.flat() : ext;
-    return flat.includes(nodeId) ? activeExtension : 'none';
-  }, [data.extensions, activeExtension]);
-
-  const argTextMap = {};
-  (data.arguments || []).forEach((a) => { argTextMap[a.id] = a.text || a.label || a.id; });
-
-  useDungGraphRenderer(svgRef, containerRef, data, activeExtension, getExtMembership, argTextMap, setTooltip);
-
-  const getNodeExtensions = (nodeId) => {
-    const result = [];
-    if (data.extensions) {
-      for (const [type, ext] of Object.entries(data.extensions)) {
-        const flat = Array.isArray(ext[0]) ? ext.flat() : ext;
-        if (flat.includes(nodeId)) result.push(type);
-      }
+export function buildGraph(fields) {
+  const nodes = [];
+  const byText = new Map();
+  const nodeOf = (text, state) => {
+    if (!byText.has(text)) {
+      const node = { text, state, attacks: [], attackedBy: [] };
+      byText.set(text, node);
+      nodes.push(node);
     }
-    return result;
+    return byText.get(text);
   };
+  STATE_FIELDS.forEach(([key, state]) => {
+    fieldTexts(fields, key).forEach((text) => nodeOf(text, state));
+  });
+  fieldItems(fields, 'attaques').forEach((edge) => {
+    if (!edge || typeof edge !== 'object') return;
+    const source = words(edge.Attaque);
+    const target = words(edge.Cible);
+    // An attack needs both of its ends: one that lacks an end names no
+    // attack, and gives no argument a place in the graph.
+    if (!source || !target) return;
+    const from = nodeOf(source, 'sans_verdict');
+    const to = nodeOf(target, 'sans_verdict');
+    if (!from.attacks.includes(to.text)) from.attacks.push(to.text);
+    if (!to.attackedBy.includes(from.text)) to.attackedBy.push(from.text);
+  });
+  const bilan = fieldValue(fields, 'bilan');
+  return {
+    bilan: typeof bilan === 'string' && bilan.trim() !== '' ? bilan : null,
+    nodes,
+  };
+}
+
+const quoted = (text) => `« ${text} »`;
+
+/**
+ * DungGraph — who attacks whom, and who is left standing, argument by
+ * argument. Fed by the fields of the « Dung » section of the run.
+ */
+export default function DungGraph({ fields }) {
+  const { bilan, nodes } = buildGraph(fields);
+  // A section that holds nothing draws nothing here: the section itself says
+  // which cause applies (the phase did not run, failed, or found nothing).
+  if (!bilan && nodes.length === 0) return null;
 
   return (
-    <div className="dung-graph-container" data-testid="dung-graph">
-      <div className="dung-graph-header">
-        <h3>Dung Argumentation Framework</h3>
-        <div className="dung-graph-legend">
-          {Object.entries(EXT_COLORS).map(([type, colors]) => (
-            <div key={type} className="dung-legend-item">
-              <span className="dung-legend-dot" style={{ background: colors.stroke }} />
-              <span>{type}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="dung-ext-selector">
-        {['grounded', 'preferred', 'stable'].map((type) => (
-          <button
-            key={type}
-            className={`dung-ext-btn ${activeExtension === type ? 'active' : ''}`}
-            onClick={() => setActiveExtension(type)}
-            data-testid={`ext-btn-${type}`}
-          >
-            {type}
-          </button>
-        ))}
-      </div>
-
-      <div className="dung-svg-container" ref={containerRef}>
-        <svg ref={svgRef} />
-        {tooltip.show && (
-          <div className="dung-tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
-            {tooltip.content}
-          </div>
-        )}
-      </div>
-
-      {selectedNode && (
-        <div className="dung-detail-panel" data-testid="dung-detail">
-          <div className="dung-detail-arg">{selectedNode.id}: {argTextMap[selectedNode.id]}</div>
-          <div className="dung-detail-ext">
-            Extensions:{' '}
-            {getNodeExtensions(selectedNode.id).map((ext) => (
-              <span key={ext} style={{
-                background: EXT_COLORS[ext] ? EXT_COLORS[ext].fill : '#64748b',
-                color: EXT_COLORS[ext] ? EXT_COLORS[ext].stroke : '#e2e8f0',
-              }}>
-                {ext}
-              </span>
-            ))}
-            {getNodeExtensions(selectedNode.id).length === 0 && (
-              <span style={{ color: '#64748b' }}>none</span>
-            )}
-          </div>
-        </div>
+    <div className="dung-graph" data-testid="dung-graph">
+      {bilan && (
+        <p className="dung-bilan" data-testid="dung-bilan">
+          {bilan}
+        </p>
       )}
+      <ul className="dung-nodes">
+        {nodes.map((node) => {
+          const relations = [
+            ...node.attacks.map((text) => ({
+              key: `attack:${text}`,
+              text: `attaque ${quoted(text)}`,
+            })),
+            ...node.attackedBy.map((text) => ({
+              key: `attacked-by:${text}`,
+              text: `est attaqué par ${quoted(text)}`,
+            })),
+          ];
+          return (
+            <li
+              key={node.text}
+              className={`dung-node dung-node-${node.state}`}
+              data-testid="dung-node"
+            >
+              <div className="dung-node-line">
+                <span
+                  className={`dung-node-state dung-state-${node.state}`}
+                  data-testid="dung-node-state"
+                >
+                  {STATE_LABELS[node.state]}
+                </span>
+                <span className="dung-node-text">{node.text}</span>
+              </div>
+              {relations.length > 0 && (
+                <ul className="dung-relations">
+                  {relations.map((relation) => (
+                    <li
+                      key={relation.key}
+                      className="dung-relation"
+                      data-testid="dung-relation"
+                    >
+                      {relation.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

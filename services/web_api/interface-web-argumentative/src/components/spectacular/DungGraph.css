@@ -1,176 +1,110 @@
-/* DungGraph.css — D3.js force-directed graph for Dung argumentation */
-.dung-graph-container {
-  background: #0f172a;
-  border-radius: 8px;
-  border: 1px solid #475569;
-  padding: 16px;
-  color: #e2e8f0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-}
+/* DungGraph.css — the attack graph of the run, drawn argument by argument
+   (#4349). The colours are the tab's own (SpectacularDashboard.css): a state
+   is said by its word, and the colour repeats it — never the other way. */
 
-.dung-graph-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.dung-graph-header h3 {
-  margin: 0;
-  color: #38bdf8;
-  font-size: 1.1rem;
-}
-
-.dung-graph-legend {
-  display: flex;
-  gap: 12px;
-  font-size: 0.8rem;
-}
-
-.dung-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.dung-legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.dung-svg-container {
-  width: 100%;
-  background: #1e293b;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.dung-svg-container svg {
-  display: block;
-}
-
-/* Node styles (applied via D3) */
-.dung-node {
-  cursor: pointer;
-}
-
-.dung-node circle {
-  stroke-width: 2px;
-  transition: r 0.2s;
-}
-
-.dung-node:hover circle {
-  r: 22;
-}
-
-.dung-node text {
-  fill: #e2e8f0;
-  font-size: 12px;
-  font-weight: 600;
-  text-anchor: middle;
-  dominant-baseline: central;
-  pointer-events: none;
-}
-
-/* Edge styles */
-.dung-edge {
-  stroke: #64748b;
-  stroke-width: 1.5px;
-  fill: none;
-  marker-end: url(#arrowhead);
-}
-
-.dung-edge-label {
-  fill: #94a3b8;
-  font-size: 9px;
-  text-anchor: middle;
-}
-
-/* Extension highlight */
-.dung-ext-grounded circle { fill: rgba(74, 222, 128, 0.3); stroke: #4ade80; }
-.dung-ext-preferred circle { fill: rgba(56, 189, 248, 0.3); stroke: #38bdf8; }
-.dung-ext-stable circle { fill: rgba(251, 191, 36, 0.3); stroke: #fbbf24; }
-.dung-ext-none circle { fill: rgba(100, 116, 139, 0.3); stroke: #64748b; }
-
-/* Tooltip */
-.dung-tooltip {
-  position: absolute;
-  padding: 8px 12px;
-  background: #1e293b;
-  border: 1px solid #38bdf8;
-  border-radius: 6px;
-  font-size: 0.82rem;
-  color: #e2e8f0;
-  pointer-events: none;
-  z-index: 100;
-  max-width: 300px;
-}
-
-.dung-tooltip-title {
-  font-weight: 600;
-  color: #38bdf8;
-  margin-bottom: 4px;
-}
-
-.dung-tooltip-detail {
-  color: #94a3b8;
-  font-size: 0.78rem;
-}
-
-/* Extension selector */
-.dung-ext-selector {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.dung-ext-btn {
-  padding: 4px 12px;
-  border-radius: 16px;
-  border: 1px solid #475569;
-  background: transparent;
-  color: #94a3b8;
-  font-size: 0.82rem;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.dung-ext-btn:hover {
-  background: rgba(56, 189, 248, 0.1);
-  border-color: #38bdf8;
-  color: #38bdf8;
-}
-
-.dung-ext-btn.active {
-  background: rgba(56, 189, 248, 0.2);
-  border-color: #38bdf8;
-  color: #38bdf8;
-}
-
-/* Node detail panel */
-.dung-detail-panel {
-  margin-top: 12px;
-  padding: 10px 14px;
-  background: #1e293b;
-  border-radius: 6px;
-  border-left: 3px solid #38bdf8;
+.dung-graph {
   font-size: 0.85rem;
 }
 
-.dung-detail-arg {
-  font-weight: 600;
-  color: #38bdf8;
+/* The sentence of the section: how many stand, how many are set aside. */
+.dung-bilan {
+  margin: 0 0 10px;
+  color: var(--spec-text);
+  line-height: 1.5;
 }
 
-.dung-detail-ext {
-  margin-top: 4px;
+.dung-nodes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.dung-detail-ext span {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 8px;
-  font-size: 0.75rem;
-  margin-right: 4px;
+/* One argument of the graph: its state, its words, and whom it attacks. */
+.dung-node {
+  padding: 8px 12px;
+  background: var(--spec-bg);
+  border-radius: 6px;
+  border-left: 3px solid var(--spec-text-dim);
+}
+
+.dung-node-debout {
+  border-left-color: var(--spec-success);
+}
+
+.dung-node-écarté {
+  border-left-color: var(--spec-danger);
+}
+
+.dung-node-en_suspens {
+  border-left-color: var(--spec-warning);
+}
+
+.dung-node-sans_verdict {
+  border-left-color: var(--spec-text-dim);
+}
+
+.dung-node-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* The state of the argument: the section's own word for it. */
+.dung-node-state {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--spec-text-dim);
+}
+
+.dung-state-debout {
+  background: rgba(74, 222, 128, 0.15);
+  color: var(--spec-success);
+}
+
+.dung-state-écarté {
+  background: rgba(248, 113, 113, 0.15);
+  color: var(--spec-danger);
+}
+
+.dung-state-en_suspens {
+  background: rgba(251, 191, 36, 0.15);
+  color: var(--spec-warning);
+}
+
+.dung-node-text {
+  color: var(--spec-text);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Whom the argument attacks, and by whom it is attacked. */
+.dung-relations {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 0 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--spec-border);
+}
+
+.dung-relation {
+  color: var(--spec-text-dim);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+@media (max-width: 768px) {
+  .dung-node-line {
+    flex-direction: column;
+    gap: 2px;
+  }
 }
