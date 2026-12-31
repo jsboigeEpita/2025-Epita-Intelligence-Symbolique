@@ -157,6 +157,125 @@ def strict_knowledge_decides(query: str, strict_heads: Sequence[DelpLiteral]) ->
     )
 
 
+@dataclass(frozen=True)
+class DelpContest:
+    """One question the program argues both ways (#4377).
+
+    ``pro`` and ``con`` are RAW line numbers of the program: the rules whose
+    head is the query's literal, and those whose head is its complement, kept
+    only when their conditions hold.
+    """
+
+    query: DelpLiteral
+    answer: str
+    pro: Tuple[int, ...]
+    con: Tuple[int, ...]
+
+
+def _body_literals(line: str) -> List[DelpLiteral]:
+    """The conditions of a rule line; a fact has none."""
+    parts = re.split(r"<-|-<", line.strip().rstrip("."), maxsplit=1)
+    if len(parts) < 2:
+        return []
+    texts = re.split(r",(?![^()]*\))", parts[1])
+    return [lit for lit in (delp_literal(text) for text in texts) if lit is not None]
+
+
+def _bind(
+    pattern: DelpLiteral, ground: DelpLiteral, bound: Mapping[str, str]
+) -> Optional[Dict[str, str]]:
+    """``bound`` extended so that ``pattern`` reads as ``ground``, or ``None``."""
+    if pattern[:2] != ground[:2] or len(pattern[2]) != len(ground[2]):
+        return None
+    out = dict(bound)
+    for left, right in zip(pattern[2], ground[2]):
+        value = out.get(left, left)
+        if value[:1].isupper():
+            out[value] = right
+        elif value != right:
+            return None
+    return out
+
+
+def _applied(literal: DelpLiteral, bound: Mapping[str, str]) -> DelpLiteral:
+    return literal[0], literal[1], tuple(bound.get(a, a) for a in literal[2])
+
+
+def _derivable(lines: Sequence[str]) -> Tuple[Set[DelpLiteral], Dict[int, Set[Any]]]:
+    """Every literal the program can argue for, and the lines that do.
+
+    A forward closure over facts and rules, strict and defeasible alike: what
+    has AN argument, not what is warranted. The solver alone says the latter.
+    """
+    parsed = [
+        (number, head, _body_literals(line))
+        for number, line in enumerate(lines)
+        for head in [delp_head(line.strip())]
+        if head is not None
+    ]
+    known: Set[DelpLiteral] = set()
+    heads: Dict[int, Set[Any]] = {}
+    grew = True
+    while grew:
+        grew = False
+        for number, head, body in parsed:
+            bindings: List[Dict[str, str]] = [{}]
+            for condition in body:
+                bindings = [
+                    extended
+                    for bound in bindings
+                    for ground in known
+                    for extended in [_bind(condition, ground, bound)]
+                    if extended is not None
+                ]
+            for bound in bindings:
+                literal = _applied(head, bound)
+                if literal not in heads.setdefault(number, set()):
+                    heads[number].add(literal)
+                    known.add(literal)
+                    grew = True
+    return known, heads
+
+
+def delp_contests(
+    results: Iterable[Mapping[str, Any]], lines: Sequence[str]
+) -> List[DelpContest]:
+    """The answered queries the program argues BOTH ways, one per question.
+
+    « The dialectic decided » is only true of a query whose literal and whose
+    complement each have an argument with its conditions met. Measured on the
+    recorded programs of ten cycles (c24 to c30): 52 of the 58 decided queries
+    had one side only, so their verdict could not have been otherwise, while
+    63 of the 71 undecided ones were argued both ways. A query that strict
+    knowledge settles (:func:`strict_knowledge_decides`) is no contest either.
+    """
+    strict_heads = strict_program_heads(lines)
+    _known, heads = _derivable(lines)
+    contests: List[DelpContest] = []
+    seen: Set[Tuple[str, Tuple[str, ...]]] = set()
+    for entry in results:
+        answer = str(entry.get("answer") or "").strip().upper()
+        text = str(entry.get("query") or "")
+        query = delp_literal(text)
+        if query is None or answer not in ("YES", "NO", "UNDECIDED"):
+            continue
+        if query[1:] in seen or strict_knowledge_decides(text, strict_heads):
+            continue
+        sides: Dict[bool, List[int]] = {True: [], False: []}
+        for number in sorted(heads):
+            for same in {
+                head[0] == query[0]
+                for head in heads[number]
+                if delp_unifies(head, query)
+            }:
+                sides[same].append(number)
+        pro, con = tuple(sides[True]), tuple(sides[False])
+        if pro and con:
+            seen.add(query[1:])
+            contests.append(DelpContest(query, answer, pro, con))
+    return contests
+
+
 def _norm(text: Any) -> str:
     """The comparison form of a piece of text: spaces folded, case folded."""
     return re.sub(r"\s+", " ", str(text or "")).strip().lower()
@@ -304,6 +423,45 @@ def _phase_results(raw: Mapping[str, Any]) -> Mapping[str, Any]:
         return {}
     phase = first.get("phase_results")
     return phase if isinstance(phase, Mapping) else {}
+
+
+def contest_passages(
+    raw: Mapping[str, Any], contest: DelpContest
+) -> List[Tuple[str, str]]:
+    """The pairs of passages behind a contest, the closest pair first (#4377).
+
+    A rule line cites one or several inventory arguments, and only one of them
+    may bear on the question. The pair whose two arguments share the most
+    words answers it from both sides; a tie keeps the program's order.
+    """
+    phase = _phase_results(raw)
+    delp = phase.get("delp_reasoning")
+    sources = delp.get("program_sources") if isinstance(delp, Mapping) else None
+    extract = phase.get("extract")
+    inventory = inventory_arguments(
+        extract.get("arguments") if isinstance(extract, Mapping) else None
+    )
+
+    def cited(numbers: Sequence[int]) -> List[Dict[str, Any]]:
+        out: List[Dict[str, Any]] = []
+        for number in numbers:
+            group = (
+                sources[number]
+                if isinstance(sources, list) and number < len(sources)
+                else []
+            )
+            for source in group if isinstance(group, list) else []:
+                argument = inventory.get(source) if isinstance(source, str) else None
+                if argument and argument.get("source_quote") and argument not in out:
+                    out.append(argument)
+        return out
+
+    def words(argument: Mapping[str, Any]) -> Set[str]:
+        return set(re.findall(r"\w{4,}", _norm(argument["text"])))
+
+    pairs = [(p, c) for p in cited(contest.pro) for c in cited(contest.con) if p != c]
+    pairs.sort(key=lambda pair: -len(words(pair[0]) & words(pair[1])))
+    return [(str(p["source_quote"]), str(c["source_quote"])) for p, c in pairs]
 
 
 def fol_formulas_by_unit(raw: Mapping[str, Any]) -> Dict[str, List[str]]:
@@ -685,10 +843,13 @@ __all__ = [
     "COVER_UNJOINED",
     "COVER_UNSOURCED",
     "DelpCensus",
+    "DelpContest",
     "DelpRecord",
     "LineDerivation",
     "census",
     "census_table",
+    "contest_passages",
+    "delp_contests",
     "fol_formulas_by_unit",
     "inventory_arguments",
     "line_derivations",

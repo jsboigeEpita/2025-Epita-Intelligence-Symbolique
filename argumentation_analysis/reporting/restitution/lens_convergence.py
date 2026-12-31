@@ -66,15 +66,11 @@ from argumentation_analysis.reporting.restitution.aspic_attack_origin import (
 )
 from argumentation_analysis.orchestration.delp_derivation import (
     COVER_PARTIAL_JOIN,
-    delp_head,
-    delp_literal,
-    delp_unifies,
+    delp_contests,
     derivation_view,
     program_lines,
     query_results,
     read_delp_record,
-    strict_knowledge_decides,
-    strict_program_heads,
 )
 from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
 from .cited_units import (
@@ -188,10 +184,6 @@ DELP_DEFEATED = "defeated"
 DELP_UNDECIDED = "undecided"
 DELP_MIXED = "mixed"
 DELP_CONTESTED = "contested"
-
-#: The answers that decide something. ``UNKNOWN`` (the literal is not in the
-#: program's language) decides nothing and yields no signal.
-_DELP_DECIDED = ("YES", "NO", "UNDECIDED")
 
 #: How many lenses must land on the same passage for a convergence to be told.
 #: Two instruments agreeing is a coincidence of readings; three named methods
@@ -705,37 +697,32 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
     first form's two new convergences rested on a strict fact alone, drawn by
     the translator from the very passage that denies it. Both judge families
     credited that sentence.
+
+    A query argued on ONE side only names no passage either (#4377,
+    :func:`delp_contests`): nothing was opposed to it, and 52 of the 58 decided
+    queries of ten recorded cycles are of that kind.
     """
     view = derivation_view(state)
     answers = query_results(view)
     if not answers:
         return {}
     lines = program_lines(view)
-    strict_heads = strict_program_heads(lines)
     record = read_delp_record(view)
     roles_by_unit: Dict[str, Set[str]] = {}
     outcomes_by_unit: Dict[str, Set[str]] = {}
     records_by_unit: Dict[str, Set[Tuple[str, str, str]]] = {}
-    for entry in answers:
-        answer = str(entry.get("answer") or "").strip().upper()
-        if answer not in _DELP_DECIDED:
-            continue
-        query = delp_literal(str(entry.get("query") or ""))
-        if query is None:
-            continue
-        if strict_knowledge_decides(str(entry.get("query") or ""), strict_heads):
-            continue
+    for contest in delp_contests(answers, lines):
+        _negated, atom, arguments = contest.query
+        if arguments:
+            atom += "(" + ",".join(arguments) + ")"
         for derivation in record.derivations:
             if derivation.coverage_exact == COVER_PARTIAL_JOIN:
                 continue
-            if not 0 <= derivation.line < len(lines):
+            if derivation.line not in contest.pro + contest.con:
                 continue
-            head = delp_head(lines[derivation.line].strip())
-            if head is None or not delp_unifies(head, query):
-                continue
-            if answer == "UNDECIDED":
+            if contest.answer == "UNDECIDED":
                 role, outcome = ROLE_FRAGILE, DELP_UNDECIDED
-            elif (head[0] == query[0]) == (answer == "YES"):
+            elif (derivation.line in contest.pro) == (contest.answer == "YES"):
                 role, outcome = ROLE_PORTEUR, DELP_WARRANTED
             else:
                 role, outcome = ROLE_FRAGILE, DELP_DEFEATED
@@ -744,9 +731,6 @@ def _delp_signals(state: Any, units: Set[str]) -> Dict[str, List[LensSignal]]:
                     continue
                 roles_by_unit.setdefault(unit, set()).add(role)
                 outcomes_by_unit.setdefault(unit, set()).add(outcome)
-                atom = query[1]
-                if query[2]:
-                    atom += "(" + ",".join(query[2]) + ")"
                 records_by_unit.setdefault(unit, set()).add(
                     (f"delp:{atom}", f"unit:{unit}", "verdict")
                 )

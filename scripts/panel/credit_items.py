@@ -342,6 +342,10 @@ LENSES: Tuple[Lens, ...] = (
             "décision dialectique",
             "requêtes défaisables",
             "dialectique défaisable",
+            # What the act prints since #4377: the label, then the closing.
+            "dans les deux sens",
+            "est plus précise",
+            "est la plus précise",
         ),
         _delp,
     ),

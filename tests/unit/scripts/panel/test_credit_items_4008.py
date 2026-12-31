@@ -159,8 +159,8 @@ PRINTED_FINDINGS: Tuple[PrintedFinding, ...] = (
     # — the lens's stems read the statement —
     PrintedFinding(
         "delp_reasoning",
-        "_delp_verdicts_finding",
-        "la dialectique défaisable a tranché",
+        "_delp_contest_reader_sentence",
+        "Aucune des deux raisons n'est plus précise que l'autre",
     ),
     PrintedFinding(
         "fol_reasoning",

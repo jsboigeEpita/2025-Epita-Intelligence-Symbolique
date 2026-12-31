@@ -80,7 +80,10 @@ from argumentation_analysis.orchestration.delp_derivation import (  # #3545
     COVER_UNJOINED,
     COVER_UNSOURCED,
     KIND_RULE,
+    contest_passages,
+    delp_contests,
     program_lines,
+    query_results,
     read_delp_record,
     strict_knowledge_decides,
     strict_program_heads,
@@ -351,6 +354,16 @@ _WEIGHTED_DIST_ATTACK_CAP = 8  # max attacks sampled for the weight distribution
 
 # #2952 sites 1a-3 (DeLP / EAF / ADF) — same prompt-budget discipline as above.
 _DELP_VERDICT_CAP = 3  # max named dialectical verdicts (warranted/defeated)
+#: The name the act prints before a contest (#4377).
+_DELP_CONTEST_LABEL = "les questions auxquelles le document répond dans les deux sens"
+#: The longest passage a contest quotes: past the usual anchor, because a
+#: charge cut before its verb no longer answers the question.
+_DELP_PASSAGE_CAP = 220
+_CONTEST_CLOSE = {
+    "YES": ", et la raison du premier est la plus précise",
+    "NO": ", et la raison du second est la plus précise",
+    "UNDECIDED": ", sans qu'une raison soit plus précise que l'autre",
+}
 _FOL_INFERENCE_CAP = 3  # max named entailment verdicts (#3545, mirrors DeLP)
 # #3545 (item 109) — max DeLP rule lines whose FOL coverage is named. The
 # coverage is the LINE's (``program_sources`` is one list per line, #3845):
@@ -2725,6 +2738,49 @@ def _delp_fol_coverage_finding(state: Any) -> Optional[StructuredArgFinding]:
     )
 
 
+def _delp_contest_reader_sentence(state: Any) -> str:
+    """What the act says of the questions the document argues both ways (#4377).
+
+    The two passages, in the document's own words, and whether the reason one
+    gives is the more precise — the criterion the solver compares them by.
+    Neither the query (our code, never the document's words) nor a verdict
+    reached with nothing opposed to it: that is the annex's. A question
+    without a printable passage on each side is not told.
+    """
+    view = _derivation_state_view(state)
+    document = str(getattr(state, "raw_text", "") or "")
+    told: List[Tuple[str, str]] = []
+    for contest in delp_contests(query_results(view), program_lines(view)):
+        for passages in contest_passages(view, contest):
+            pro, con = (
+                verbatim_anchor(
+                    passage,
+                    document,
+                    admit=lambda printed: reads_clean(
+                        f"Un passage dit {in_guillemets(printed)}."
+                    ),
+                    cap=_DELP_PASSAGE_CAP,
+                )
+                for passage in passages
+            )
+            # One passage cited on both sides answers nothing.
+            if pro and con and pro not in con and con not in pro:
+                pair = f"un passage dit {in_guillemets(pro)}, un autre {in_guillemets(con)}"
+                if pair not in [text for text, _answer in told]:
+                    told.append((pair, contest.answer))
+                break
+    told = told[:_DELP_VERDICT_CAP]
+    if not told:
+        return ""
+    if all(answer == "UNDECIDED" for _pair, answer in told):
+        return " ; ".join(pair for pair, _answer in told) + (
+            ". Aucune des deux raisons n'est plus précise que l'autre."
+            if len(told) == 1
+            else ". Dans aucun de ces couples une raison n'est plus précise que l'autre."
+        )
+    return " ; ".join(pair + _CONTEST_CLOSE[answer] for pair, answer in told) + "."
+
+
 def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     """Project the dialectical VERDICTS — what DeLP decided (#2952 site 1b).
 
@@ -2752,8 +2808,13 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     program there is no test to run and the verdicts stand as recorded.
 
     Returns ``None`` when nothing DEFEASIBLE was decided (no YES and no NO
-    among the defeasible queries): an all-UNDECIDED, all-strict or empty run
-    is an honest absence, never a fabricated verdict.
+    among the defeasible queries) and the document argues no question both
+    ways: an all-strict or empty run is an honest absence, never a fabricated
+    verdict.
+
+    #4377: the statement is the annex's. What the act tells, and what the
+    writer receives, is :func:`_delp_contest_reader_sentence`: the questions
+    argued both ways, decided or not, by their two passages.
     """
     strict_heads = strict_program_heads(program_lines(_derivation_state_view(state)))
     warranted: List[str] = []
@@ -2782,7 +2843,8 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     def _first(items: List[str]) -> List[str]:
         return items[:_DELP_VERDICT_CAP]
 
-    if not warranted and not defeated:
+    for_reader = _delp_contest_reader_sentence(state)
+    if not warranted and not defeated and not for_reader:
         return None
     parts: List[str] = []
     if warranted:
@@ -2817,13 +2879,14 @@ def _delp_verdicts_finding(state: Any) -> Optional[StructuredArgFinding]:
     # instead of standing alone: alone it is a constant of the production path
     # and would print the same sentence on every run.
     qualifier = _delp_criterion_qualifier(state)
-    head = "la dialectique défaisable a tranché"
+    head = "la dialectique défaisable " + ("a tranché" if parts else "n'a rien tranché")
     if qualifier:
         head += f" {qualifier}"
     return StructuredArgFinding(
         capability="delp_reasoning",
-        label=_axis_label("delp_reasoning"),
-        statement=(head + " : " + " et ".join(parts) + undecided + over),
+        label=_DELP_CONTEST_LABEL if for_reader else _axis_label("delp_reasoning"),
+        statement=(head + " : " + (" et ".join(parts) + undecided + over).lstrip(" ;")),
+        reader_statement=for_reader,
     )
 
 
