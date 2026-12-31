@@ -66,7 +66,7 @@ import time
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
 if str(Path(__file__).resolve().parents[2]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -262,6 +262,115 @@ PROMPT_WORDS: Dict[str, str] = {
 
 #: How the well-posed zero-shot is titled, by its brief.
 WITNESS_TITLES: Dict[str, str] = {"mapped": "La question bien posée"}
+
+#: How a cycle ended, by the code its record carries (``run_cycle``'s
+#: ``EXIT_*``, copied: that module loads the pipeline runtime, this one stays
+#: light). A code this producer does not know is refused, as a state is.
+EXIT_WORDS: Dict[int, str] = {
+    0: "s’est terminé normalement",
+    1: "s’est arrêté avant sa fin",
+    2: "s’est terminé sans toutes ses lectures de juges",
+    3: "s’est arrêté sur la mémoire de la machine",
+}
+
+#: Why a cycle stopped, by the opening of the sentence ``run_cycle`` writes.
+#: The first opening that fits is read; a reason this producer does not know
+#: is still shown, in its recorded words.
+STOP_WORDS: Tuple[Tuple[str, str], ...] = (
+    (
+        "judge family not complete",
+        "une famille de juges n’a pas achevé ses lectures",
+    ),
+    (
+        "pipeline memory stop:",
+        "l’écriture des rapports a été arrêtée par la borne de mémoire de la "
+        "machine, et elle ne peut pas être jugée en l’état",
+    ),
+    (
+        "pipeline runs missing or malformed",
+        "l’enregistrement de l’écriture des rapports manque ou est malformé",
+    ),
+    (
+        "HEAD changed between or during pipeline runs",
+        "le code a changé pendant l’écriture des rapports : tous les documents "
+        "n’ont pas été traités par le même code",
+    ),
+    (
+        "HEAD moved during the pipeline",
+        "le code a changé pendant l’écriture des rapports : tous les documents "
+        "n’ont pas été traités par le même code",
+    ),
+    (
+        "pipeline exit",
+        "l’écriture des rapports a échoué : aucun juge n’a été payé sur un lot " "raté",
+    ),
+    (
+        "harvest incomplete",
+        "tous les rapports n’ont pas été récoltés",
+    ),
+    (
+        "no judge given",
+        "aucun juge n’avait été donné au cycle",
+    ),
+    (
+        "the tag declares itself a probe",
+        "ce cycle se déclare lui-même un essai sur une partie du panneau, pas "
+        "un cycle entier",
+    ),
+    (
+        "have no zero-shot answer",
+        "des documents du panneau n’avaient pas de réponse du zero-shot : il "
+        "n’y avait rien à comparer",
+    ),
+    (
+        "the zero-shot arm cannot be judged",
+        "les réponses du zero-shot n’ont pas pu être lues : les juges n’ont "
+        "rien comparé",
+    ),
+    (
+        "declared pin variant",
+        "ce cycle est une variante déclarée, à titre de diagnostic : il "
+        "n’entre pas dans la série",
+    ),
+    (
+        "OpenRouter credit left",
+        "le crédit restant n’était pas au-dessus du plancher fixé : rien n’a "
+        "été lancé",
+    ),
+    (
+        "another pipeline holds",
+        "un autre cycle écrivait déjà dans le même dossier : rien n’a été " "lancé",
+    ),
+    ("cannot resume:", "la reprise du cycle a été refusée"),
+    (
+        "the recorded pipeline cannot be judged",
+        "l’écriture des rapports enregistrée ne peut pas être jugée",
+    ),
+    (
+        "have no harvested state",
+        "des documents du panneau n’avaient pas de rapport : il faut écrire "
+        "les rapports d’abord",
+    ),
+    (
+        "trace held the cycle",
+        "la trace du cycle — le dessin du verdict d’un cycle à l’autre — n’a "
+        "pas été remplacée : la nouvelle ne portait pas une famille de juges "
+        "que l’ancienne nommait",
+    ),
+    (
+        "condition2 refused the cycle",
+        "la lecture de la condition 2 — celle qui dit si le verdict progresse "
+        "d’un cycle à l’autre — a refusé ce cycle : provenance non prouvée, "
+        "dossiers réutilisés ou série rompue",
+    ),
+    (
+        "severe rate reader failed",
+        "la lecture du taux de fautes graves a échoué",
+    ),
+)
+#: A word of a recorded sentence that carries a folder: a seat's path is
+#: nobody's reading, and names folders the reader does not have.
+_PATH_TOKEN = re.compile(r"\S*[\\/]\S*")
 
 #: The forms a reader was given, by the name the measure recorded.
 FORM_WORDS: Dict[str, str] = {
@@ -1361,13 +1470,16 @@ def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
     if doc in dossier.notices:
         read = any(doc in family.rows for family in dossier.families)
         parts.append(
-            '<p class="lead">Ce document a été déclaré non argumentatif : le '
-            "projet n'écrit pas de rapport pour lui. "
+            '<p class="lead">Le projet a classé ce document non argumentatif : '
+            "d'après son propre enregistrement, ce n'est pas une argumentation "
+            "à analyser. "
             + (
-                "Des juges l'ont tout de même lu — leur verdict est montré tel "
-                "quel — et le texte montré plus bas est l'avis qu'il donne.</p>"
+                "Un texte a pourtant été écrit pour lui dans ce cycle, et des "
+                "juges l'ont lu : leur verdict est montré tel quel, et il "
+                "n'entre pas dans les totaux de la première page.</p>"
                 if read
-                else "Le texte montré plus bas est l'avis qu'il donne.</p>"
+                else "Aucun juge ne l'a lu ; le texte écrit pour lui est montré "
+                "plus bas, et il n'entre dans aucun verdict.</p>"
             )
         )
         if not read:
@@ -1425,46 +1537,84 @@ def render_document(dossier: Dossier, doc: str, provenance: str) -> str:
         parts.append("</section>")
 
     parts.append("<h2>Les deux textes, côte à côte</h2>")
+    # A document the project classified non-argumentative: the frozen text is
+    # not called a report — whether a report or a notice was written for it
+    # is not for this producer to say.
+    notice = doc in dossier.notices
     left = (
-        '<section class="text"><h3 class="coltitle">Notre rapport</h3>'
-        '<p class="colsub">Tel que les juges l’ont lu.</p>'
-        + _class_acts(render_markdown(dossier.texts[doc]))
+        '<section class="text"><h3 class="coltitle">{}</h3>'
+        '<p class="colsub">{}</p>'.format(
+            _e("Le texte gelé pour ce document" if notice else "Notre rapport"),
+            _e(
+                "Tel que le cycle l’a gelé."
+                if notice
+                else "Tel que les juges l’ont lu."
+            ),
+        )
+        + _class_acts(demote_headings(render_markdown(dossier.texts[doc])))
         + "</section>"
     )
-    witness = dossier.witness.get(doc)
-    title = WITNESS_TITLES.get(dossier.witness_prompt, "Une seule question")
-    right: List[str] = [
-        "<section>",
-        '<h3 class="coltitle">Le zero-shot — {}</h3>'.format(_e(title)),
-        _witness_sub(dossier, witness),
-    ]
-    if witness is None:
-        right.append(
-            '<p class="absent">La réponse du zero-shot manque pour ce ' "document.</p>"
-        )
-    else:
-        right.append('<div class="text">{}</div>'.format(render_markdown(witness.text)))
     compared = dossier.comparator.get(doc)
-    if compared is not None and (witness is None or compared.text != witness.text):
-        right.append(
-            "<details><summary>L’autre zero-shot — celui que les juges ont "
-            "comparé</summary>"
-        )
-        line = prompt_words(dossier.comparator_prompt)
-        line += (
+    compared_line = ""
+    if compared is not None:
+        compared_line = _e(prompt_words(dossier.comparator_prompt).capitalize())
+        compared_line += (
             ". Réponse du modèle {}.".format(_e(compared.model))
             if compared.model
             else "."
         )
-        right.append('<p class="small">{}</p>'.format(_e(line)))
-        right.append(
-            '<div class="text">{}</div>'.format(render_markdown(compared.text))
-        )
-        right.append("</details>")
-    elif compared is not None:
-        right.append(
-            '<p class="small">C’est aussi la réponse que les juges ont ' "comparée.</p>"
-        )
+    compared_html = demote_headings(render_markdown(compared.text)) if compared else ""
+    right: List[str]
+    if dossier.witness_dir is None:
+        # The piece is not in this dossier. The column says so and reads no
+        # brief: the one it would read is the compared arm's.
+        right = [
+            "<section>",
+            '<h3 class="coltitle">Le zero-shot — la question bien posée</h3>',
+            '<p class="absent">La réponse du zero-shot à la question bien posée '
+            "ne fait pas partie de ce dossier.</p>",
+        ]
+        if compared is not None:
+            right.extend(
+                [
+                    '<h3 class="coltitle">Le zero-shot — celui que les juges ont '
+                    "comparé</h3>",
+                    '<p class="colsub">{}</p>'.format(compared_line),
+                    '<div class="text">{}</div>'.format(compared_html),
+                ]
+            )
+    else:
+        witness = dossier.witness.get(doc)
+        title = WITNESS_TITLES.get(dossier.witness_prompt, "Le zero-shot")
+        right = [
+            "<section>",
+            '<h3 class="coltitle">Le zero-shot — {}</h3>'.format(_e(title)),
+            _witness_sub(dossier, witness),
+        ]
+        if witness is None:
+            right.append(
+                '<p class="absent">La réponse du zero-shot manque pour ce '
+                "document.</p>"
+            )
+        else:
+            right.append(
+                '<div class="text">{}</div>'.format(
+                    demote_headings(render_markdown(witness.text))
+                )
+            )
+        if compared is not None and (witness is None or compared.text != witness.text):
+            right.append(
+                "<details><summary>L’autre zero-shot — celui que les juges ont "
+                "comparé</summary>"
+            )
+            right.append('<p class="small">{}</p>'.format(compared_line))
+            right.append('<div class="text">{}</div>'.format(compared_html))
+            right.append("</details>")
+        elif compared is not None:
+            right.append(
+                '<p class="small">C’est aussi la réponse que les juges ont '
+                "comparée.</p>"
+            )
     right.append("</section>")
     parts.append('<div class="side">{}{}</div>'.format(left, "".join(right)))
     parts.append(
@@ -1573,18 +1723,66 @@ def _reader_html(reader: Mapping[str, Any]) -> str:
     return "".join(parts)
 
 
-def _cycle_flags(record: Mapping[str, Any]) -> List[str]:
-    """What the cycle's own record says about how it ended, in its words."""
-    said: List[str] = []
-    stopped = _text(record.get("stopped"))
+def _no_paths(sentence: str) -> str:
+    """A recorded sentence without the paths in it."""
+    return " ".join(_PATH_TOKEN.sub("…", sentence).split())
+
+
+def stop_words(stopped: str) -> str:
+    """Why the cycle stopped, in French. A reason this producer does not know
+    is said as such: the sentence that was recorded is shown beside it."""
+    for opening, words in STOP_WORDS:
+        if stopped.startswith(opening):
+            return words
+    return ""
+
+
+def _join(parts: Iterable[str]) -> str:
+    """``A`` · ``A et B`` · ``A, B et C``."""
+    named = list(parts)
+    if len(named) < 2:
+        return "".join(named)
+    return ", ".join(named[:-1]) + " et " + named[-1]
+
+
+def cycle_words(record: Mapping[str, Any]) -> List[str]:
+    """How the cycle ended, from its own record: in French first, then the
+    sentence the cycle wrote, in small — the coordinator reads it."""
+    if not record:
+        return []
     code = record.get("exit_code")
-    if stopped or (_is_int(code) and code != 0):
-        said.append(
-            "Le cycle ne s’est pas terminé normalement (code {}) : {}".format(
-                _e(code), _e(stopped or "raison non enregistrée")
-            )
+    if not _is_int(code):
+        raise Inconsistent(
+            PIECES["cycle-record"], "the record carries no exit code for the cycle"
         )
-    return said
+    if code not in EXIT_WORDS:
+        raise Inconsistent(
+            PIECES["cycle-record"],
+            f"exit code {code} has no words in this producer — add them before "
+            "the dossier shows it",
+        )
+    stopped = _text(record.get("stopped"))
+    if code == 0 and not stopped:
+        return []
+    line = "Le cycle (une passe complète : les rapports de tous les documents, puis leur lecture par les juges) {}".format(
+        EXIT_WORDS[code]
+    )
+    if not stopped:
+        return [line + " — raison non enregistrée."]
+    words = stop_words(stopped)
+    if words:
+        line += " : {}.".format(words)
+    line += (
+        ' <span class="small">Raison inscrite par le cycle{} : « {} »</span>'.format(
+            "" if words else ", que ce dossier ne traduit pas", _e(_no_paths(stopped))
+        )
+    )
+    return [line]
+
+
+def _cycle_flags(record: Mapping[str, Any]) -> List[str]:
+    said = cycle_words(record)
+    return ['<p class="flag">{}</p>'.format(line) for line in said]
 
 
 def render_index(dossier: Dossier, provenance: str) -> str:
@@ -1677,16 +1875,27 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     if writer:
         facts.append("rapports écrits par le modèle {}".format(writer))
     if families:
-        named = " et ".join(
+        named = _join(
             "la famille {} ({})".format(family.family, family.model)
             for family in families
         )
-        passes = families[0].passes
+        readings = [family.passes for family in families]
+        if all(readings) and len(set(readings)) == 1:
+            each = ", {} lectures{}".format(
+                readings[0], " chacune" if len(families) > 1 else ""
+            )
+        elif all(readings):
+            each = ", lectures par famille : " + _join(
+                "{} : {}".format(family.family, family.passes) for family in families
+            )
+        else:
+            each = ""
         facts.append(
-            "{} familles de juges : {}{}".format(
+            "{} {} de juges : {}{}".format(
                 len(families),
+                _plural(len(families), "famille", "familles"),
                 named,
-                ", {} lectures chacune".format(passes) if passes else "",
+                each,
             )
         )
     parts.append(
@@ -1741,6 +1950,7 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     state_counts: Dict[str, int] = {}
     total_grave: Dict[str, int] = {family.family: 0 for family in families}
     both_count = 0
+    set_aside = 0
     for doc in dossier.order:
         label = dossier.labels[doc]
         cells = ['<td class="doc">{}</td>'.format(_link(label, page_name(label)))]
@@ -1749,7 +1959,12 @@ def render_index(dossier: Dossier, provenance: str) -> str:
         elif doc not in judged:
             cells.extend('<td class="unjudged">non lu</td>' for _ in families)
         else:
-            both_count += shared_faults(dossier, doc)
+            # A document the project declared non-argumentative is shown as the
+            # judges read it, but its verdicts are not counted: they are not
+            # a measure of the report.
+            counted = doc not in dossier.notices
+            if counted:
+                both_count += shared_faults(dossier, doc)
             for family in families:
                 row = family.rows.get(doc)
                 if row is None:
@@ -1757,9 +1972,12 @@ def render_index(dossier: Dossier, provenance: str) -> str:
                     continue
                 short, _meaning = state_words(row.get("state"))
                 state = str(row.get("state") or UNPARSED)
-                state_counts[state] = state_counts.get(state, 0) + 1
                 grave = len(_severe(row))
-                total_grave[family.family] += grave
+                if counted:
+                    state_counts[state] = state_counts.get(state, 0) + 1
+                    total_grave[family.family] += grave
+                else:
+                    set_aside += 1
                 consensus = _consensus(row)
                 fragile = (
                     '<span class="votes thin">verdict mince : la minorité '
@@ -1788,14 +2006,14 @@ def render_index(dossier: Dossier, provenance: str) -> str:
         if doc in dossier.notices and doc in judged
     ]
     if read_notices:
-        # Shown, never hidden: the verdict is the judges', the notice is the
-        # project's, and the reader is told the two disagree.
+        # Shown, never hidden: the verdict is the judges', the classification
+        # is the project's, and the reader is told the two disagree.
         parts.append(
-            '<p class="flag">Le projet a déclaré le document {} non argumentatif '
-            "— il n'écrit pas de rapport pour lui — et des juges l'ont tout de "
-            "même lu : leur verdict est montré tel quel.</p>".format(
-                _e(", ".join(read_notices))
-            )
+            '<p class="flag">Le projet a classé le document {} non argumentatif '
+            "— d'après son propre enregistrement, ce n'est pas une argumentation "
+            "à analyser — et un texte a pourtant été écrit pour lui, que des "
+            "juges ont lu : leur verdict est montré tel quel, et il n'entre pas "
+            "dans les totaux du bas de cette page.</p>".format(_e(_join(read_notices)))
         )
     parts.append('<dl class="legend">')
     for state, (short, meaning) in STATE_WORDS.items():
@@ -1814,16 +2032,22 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             for state in STATE_WORDS
             if state in state_counts
         )
-        summary.append(
-            "Sur {} verdicts : {}.".format(sum(state_counts.values()), named)
-        )
+        total = sum(state_counts.values())
+        head = "Sur {} verdict{}".format(total, _plural(total, "", "s"))
+        if set_aside:
+            head += ", sans {} porté{} par un document déclaré non argumentatif".format(
+                set_aside, _plural(set_aside, "", "s")
+            )
+        summary.append("{} : {}.".format(head, named))
     if total_grave:
         named_grave = " · ".join(
             "famille {} : {}".format(name, count) for name, count in total_grave.items()
         )
         shared = (
-            ", dont {} relevée{} par les deux familles".format(
-                both_count, _plural(both_count, "", "s")
+            ", dont {} relevée{} par {}".format(
+                both_count,
+                _plural(both_count, "", "s"),
+                "les deux familles" if len(families) == 2 else "plusieurs familles",
             )
             if len(families) > 1
             else ""

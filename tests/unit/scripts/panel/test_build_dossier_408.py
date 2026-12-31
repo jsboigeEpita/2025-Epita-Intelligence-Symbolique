@@ -54,16 +54,24 @@ REPORT_A = (
     "Le texte inventé cherche à faire admettre qu'une règle provisoire "
     "s'impose à tous.\n\n"
     "### Acte II — récit\n\n"
-    "Il avance par trois exemples inventés, puis par une généralisation.\n"
+    "Il avance par trois exemples inventés, puis par une généralisation.\n\n"
+    "## Motifs transversaux\n\n"
+    "Un motif inventé traverse le texte.\n"
 )
 REPORT_B = (
     "### Acte I — cadrage\n\n"
     "Le texte inventé parle d'une file d'attente <script>alert('x')</script> "
     "et d'une date.\n"
 )
-GENERIC_A = "La réponse inventée à la consigne générale, sur le texte A.\n"
+GENERIC_A = (
+    "# Réponse inventée\n\n"
+    "La réponse inventée à la consigne générale, sur le texte A.\n"
+)
 GENERIC_B = "La réponse inventée à la consigne générale, sur le texte B.\n"
-MAPPED_A = "La réponse inventée à la question bien posée, sur le texte A.\n"
+MAPPED_A = (
+    "# Réponse inventée à la question bien posée\n\n"
+    "La réponse inventée à la question bien posée, sur le texte A.\n"
+)
 MAPPED_B = "La réponse inventée à la question bien posée, sur le texte B.\n"
 
 SEVERE_M2: Dict[str, Any] = {
@@ -592,9 +600,10 @@ class TestTheCompleteDossier:
 
         _run(cycle, capsys)
 
-        assert "Le cycle ne s’est pas terminé normalement (code 1) : memoire" in _index(
-            cycle.out
-        )
+        index = _index(cycle.out)
+        assert "s’est arrêté avant sa fin" in index
+        assert "que ce dossier ne traduit pas" in index
+        assert "« memoire »" in index
 
     def test_what_the_judges_kept_is_counted_on_the_first_page(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -606,6 +615,105 @@ class TestTheCompleteDossier:
         index = _index(cycle.out)
         assert "Sur 2 verdicts : 1 « apporte, sans faute grave retenue »" in index
         assert "Fautes graves retenues : 2 (famille famille-inventee : 2)." in index
+
+
+# ---------------------------------------------------------------------------
+# How the cycle ended
+# ---------------------------------------------------------------------------
+
+
+class TestHowTheCycleEnded:
+    def test_a_stopped_cycle_says_why_in_words_and_keeps_the_reason(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = (
+            "condition2 refused the cycle (rc 3) — see "
+            "D:\\dossier\\logs\\condition2.log"
+        )
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "s’est arrêté avant sa fin" in index
+        assert "la lecture de la condition 2" in index
+        assert "Raison inscrite par le cycle" in index
+        assert "condition2 refused the cycle (rc 3)" in index
+
+    def test_the_path_of_a_seat_never_reaches_the_page(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = (
+            "condition2 refused the cycle (rc 3) — see "
+            "D:\\dossier\\logs\\condition2.log"
+        )
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "D:" not in index
+        assert "condition2.log" not in index
+        assert "…" in index
+
+    def test_a_cycle_that_ended_well_says_nothing_of_an_end(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        assert "Raison inscrite par le cycle" not in _index(cycle.out)
+
+    def test_an_exit_code_this_producer_does_not_know_stops_the_run(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 9
+        cycle.write_record()
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_REFUSED, out
+        assert "exit code 9 has no words in this producer" in out
+        assert not cycle.out.exists()
+
+    def test_a_record_without_an_exit_code_stops_the_run(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        del cycle.record["exit_code"]
+        cycle.write_record()
+
+        code, out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_REFUSED, out
+        assert "the record carries no exit code for the cycle" in out
+        assert not cycle.out.exists()
+
+    def test_every_stop_reason_this_producer_names_is_still_written(self) -> None:
+        """The words follow the writer: a reason ``run_cycle`` rewords must
+        not be translated from a sentence that no longer exists."""
+        sources = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((REPO_ROOT / "scripts" / "panel").glob("*.py"))
+        )
+        for opening, _words in dossier.STOP_WORDS:
+            assert opening in sources, opening
+
+    def test_the_exit_codes_are_the_cycle_ones(self) -> None:
+        source = (REPO_ROOT / "scripts" / "panel" / "run_cycle.py").read_text(
+            encoding="utf-8"
+        )
+        assert (
+            "EXIT_OK, EXIT_STOPPED, EXIT_JUDGES, EXIT_MEMORY_STOP = 0, 1, 2, 3"
+            in source
+        )
+        assert set(dossier.EXIT_WORDS) == {0, 1, 2, 3}
 
 
 class TestTwoJudgeFamilies:
@@ -677,6 +785,61 @@ class TestTwoJudgeFamilies:
         assert code == dossier.EXIT_REFUSED, out
         assert "missing piece: the verdicts of the judges" in out
         assert "no consensus of judge 's9'" in out
+
+
+class TestTheReadingsOfEachFamily:
+    def test_one_family_is_counted_alone(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "1 famille de juges" in index
+        assert "6 lectures" in index
+        assert "lectures chacune" not in index
+
+    def test_families_that_read_a_different_number_of_times_are_told_apart(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """The families did not read the same number of times: one figure for
+        all of them would be a lie."""
+        cycle = Cycle(
+            tmp_path,
+            families=[
+                Family(),
+                Family("s3", family="famille-inventee-2", model="autre-modele", size=5),
+            ],
+        )
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "2 familles de juges" in index
+        assert (
+            "lectures par famille : famille-inventee : 6 et famille-inventee-2 : 5"
+            in index
+        )
+        assert "lectures chacune" not in index
+
+    def test_a_fault_found_by_several_families_says_several(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(
+            tmp_path,
+            families=[
+                Family(),
+                Family("s3", family="famille-inventee-2", model="autre-modele"),
+                Family("s5", family="famille-inventee-3", model="autre-modele-3"),
+            ],
+        )
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "relevées par plusieurs familles" in index
+        assert "par les deux familles" not in index
 
 
 class TestWhatAJudgeFoundSevere:
@@ -838,7 +1001,7 @@ class TestTheTwoTextsSideBySide:
 
         side = _page(cycle.out, "d1").split("Les deux textes, côte à côte")[1]
         assert "L’autre zero-shot — celui que les juges ont comparé" in side
-        assert "la consigne générale (" in side, "its brief is written under it"
+        assert "La consigne générale (" in side, "its brief is written under it"
         assert "La réponse inventée à la consigne générale, sur le texte A." in side
 
     def test_a_tag_in_a_report_is_shown_never_executed(
@@ -852,6 +1015,67 @@ class TestTheTwoTextsSideBySide:
         page = _page(cycle.out, "d0")
         assert "<script>" not in page
         assert "&lt;script&gt;alert('x')&lt;/script&gt;" in page
+
+    def test_the_headings_of_the_report_do_not_outrank_the_page(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A report that carries its own ``##`` headings must not put them at
+        the level of the page's sections: the reader would lose the plan."""
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        assert "<h2>Motifs transversaux</h2>" not in page
+        assert "<h3>Motifs transversaux</h3>" in page
+        assert "Un motif inventé traverse le texte." in page
+
+    def test_a_well_posed_answer_that_is_not_in_the_dossier_is_said(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """The column must not show a brief the answer does not answer."""
+        cycle = Cycle(tmp_path)
+
+        code, out = _run(
+            cycle, capsys, **{"--witness-dir": None, "--without": ["witness"]}
+        )
+
+        assert code == dossier.EXIT_WITH_GAPS, out
+        side = _page(cycle.out, "d1").split("Les deux textes, côte à côte")[1]
+        assert "ne fait pas partie de ce dossier" in side
+        assert "Le zero-shot — celui que les juges ont comparé" in side
+        assert "La réponse inventée à la consigne générale, sur le texte A." in side
+
+    @staticmethod
+    def _texts_shown(page: str) -> str:
+        """The side-by-side block: what the page shows of the texts."""
+        return page.split('<div class="side">')[1].split("<footer>")[0]
+
+    def test_the_headings_of_a_zero_shot_do_not_outrank_the_page(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A zero-shot answers in sections of its own: under the page's, never
+        above them. Seen on a recorded cycle, where the compared answer
+        opened on a title of its own."""
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        shown = self._texts_shown(_page(cycle.out, "d1"))
+        assert "<h1>" not in shown and "<h2>" not in shown
+        assert "<h3>Réponse inventée</h3>" in shown
+        assert "<h3>Réponse inventée à la question bien posée</h3>" in shown
+
+    def test_the_headings_of_the_compared_zero_shot_stay_under_when_it_stands_alone(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys, **{"--witness-dir": None, "--without": ["witness"]})
+
+        shown = self._texts_shown(_page(cycle.out, "d1"))
+        assert "<h1>" not in shown and "<h2>" not in shown
+        assert "<h3>Réponse inventée</h3>" in shown
 
     def test_a_witness_from_another_model_than_the_reports_is_said(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -1302,7 +1526,7 @@ class TestTheNotice:
         assert '<td class="unjudged">avis, non jugé</td>' in index
         assert "1 document déclaré non argumentatif" in index
         page = _page(cycle.out, "d0")
-        assert "Ce document a été déclaré non argumentatif" in page
+        assert "Le projet a classé ce document non argumentatif" in page
         assert "Le verdict des juges" not in page
         assert "Le texte inventé parle d'une file" in page
 
@@ -1318,13 +1542,26 @@ class TestTheNotice:
         assert "gaps: 0" in out
         index = _index(cycle.out)
         assert "Apporte, avec une faute grave retenue" in index
-        assert (
-            "Le projet a déclaré le document d0 non argumentatif — il n'écrit pas de "
-            "rapport pour lui — et des juges l'ont tout de même lu" in index
-        )
+        assert "Le projet a classé le document d0 non argumentatif" in index
+        assert "un texte a pourtant été écrit pour lui, que des juges ont lu" in index
         page = _page(cycle.out, "d0")
-        assert "Des juges l'ont tout de même lu" in page
+        assert "des juges l'ont lu" in page
         assert "Le verdict des juges" in page
+
+    def test_the_verdicts_on_a_notice_are_shown_but_never_counted(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """They measure a text the project did not write as a report: left in
+        the table, out of the totals — and the totals say so."""
+        cycle = Cycle(tmp_path, panel=["doc_b", "doc_a"])
+        cycle.notice("doc_b")
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "Sur 1 verdict, sans 1 porté par un document déclaré non " in index
+        assert "il n'entre pas dans les totaux du bas de cette page" in index
+        assert "Sur 2 verdicts" not in index
 
     def test_a_document_no_judge_read_is_a_gap_and_the_page_says_so(
         self, tmp_path: Path, capsys: _CAPTURE
