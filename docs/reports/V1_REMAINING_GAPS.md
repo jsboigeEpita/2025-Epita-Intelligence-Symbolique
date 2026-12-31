@@ -77,6 +77,19 @@ retired from the trunk, with the student project retained (#4297).
 change the outcome; this is not proof that it cannot do so on other inputs.
 Recount c30 and reopen #3386 if either recorded count becomes nonzero.
 
+## Corpus index: a rare verified echo
+
+The corpus reader yielded two verified matches among 331 candidates in 45 c28
+states; one match reached an act (#3548). The other was on a state without an
+act. The same candidate's verification varied across draws, and the unanimity
+rule rejected it when the three checks did not agree. This is a yield, not a
+measure of its effect on the verdict or of the document-selection ablation.
+
+**Scoped limit:** the coordinator judged this contribution rare rather than a
+panel lever and closed #3548. Reopen on a judge item naming the sentence, for
+or against, or two consecutive cycles without any verified match. A match is
+not a distinct-document count, and c30 has not been measured here.
+
 ## Comparison across orchestration engines
 
 The comparison is not yet a panel-wide ranking (#3378). On one document, one
