@@ -61,6 +61,18 @@ different populations and are not counts of severe defects. The bipolar
 reader-facing gap remains in the table above. The five lens verdicts do not
 by themselves establish v1 exhaustion.
 
+## Comparison across orchestration engines
+
+The comparison is not yet a panel-wide ranking (#3378). On one document, one
+run per engine, a reader recovered 9/11/9 of 12 claims from the pipeline
+report with its map, against 8/8/8 from delegation and 6/6/7 from zero-shot;
+the same report without its map yielded 2/6/2. Judge verdicts and reader
+recovery did not rank the engines alike. These are three readings per text by
+one reader, not three independent engine draws. The next comparison is on a
+second document using c30 states, for pipeline and delegation; it is not yet
+available here. No architectural winner or exhaustion follows from these
+measurements.
+
 ## Judging-grid coverage still to establish
 
 The grid's M1 (missing content), M2 (document-contradicted claims) and D
