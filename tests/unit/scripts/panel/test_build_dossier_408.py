@@ -11,6 +11,10 @@ invented reports, no corpus, no model call):
   and the console names the panel the labels follow;
 - a state or an item code never reaches a page without its words; a code
   this producer does not know stops the run before anything is written;
+- how a cycle ended is said from its own record: a reading held is not said
+  refused, the sentence the cycle wrote stays one click away, and every
+  reason the runner can record has its words — read from its sources, both
+  ways;
 - what a judge found severe is written with the sentences it rests on;
 - a missing piece stops the run and names itself — nothing is written; a
   piece waived on purpose is written, and the first page says so;
@@ -30,10 +34,12 @@ invented reports, no corpus, no model call):
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import html
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -624,24 +630,24 @@ class TestTheCompleteDossier:
 # ---------------------------------------------------------------------------
 
 
+#: A recorded stop: the reading of condition 2 held the cycle (exit 3).
+HELD = "condition2 refused the cycle (rc 3) — see D:\\dossier\\logs\\condition2.log"
+
+
 class TestHowTheCycleEnded:
     def test_a_stopped_cycle_says_why_in_words_and_keeps_the_reason(
         self, tmp_path: Path, capsys: _CAPTURE
     ) -> None:
         cycle = Cycle(tmp_path)
         cycle.record["exit_code"] = 1
-        cycle.record["stopped"] = (
-            "condition2 refused the cycle (rc 3) — see "
-            "D:\\dossier\\logs\\condition2.log"
-        )
+        cycle.record["stopped"] = HELD
         cycle.write_record()
 
         _run(cycle, capsys)
 
         index = _index(cycle.out)
         assert "s’est arrêté avant sa fin" in index
-        assert "la lecture de la condition 2" in index
-        assert "Raison inscrite par le cycle" in index
+        assert "La raison, telle que le cycle l’a inscrite" in index
         assert "condition2 refused the cycle (rc 3)" in index
 
     def test_the_path_of_a_seat_never_reaches_the_page(
@@ -649,10 +655,7 @@ class TestHowTheCycleEnded:
     ) -> None:
         cycle = Cycle(tmp_path)
         cycle.record["exit_code"] = 1
-        cycle.record["stopped"] = (
-            "condition2 refused the cycle (rc 3) — see "
-            "D:\\dossier\\logs\\condition2.log"
-        )
+        cycle.record["stopped"] = HELD
         cycle.write_record()
 
         _run(cycle, capsys)
@@ -669,7 +672,74 @@ class TestHowTheCycleEnded:
 
         _run(cycle, capsys)
 
-        assert "Raison inscrite par le cycle" not in _index(cycle.out)
+        assert "La raison inscrite par le cycle" not in _index(cycle.out)
+
+    def test_a_held_reading_is_not_said_refused(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """Exit 3 of the reading is a hold — the counter does not move and
+        the previous reading stays — not a refusal of the pair."""
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = HELD
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "a été mise en attente" in index
+        assert "le compteur n’avance pas" in index
+        assert "a refusé ce cycle" not in index
+
+    def test_a_refused_reading_is_said_refused(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = HELD.replace("(rc 3)", "(rc 1)")
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "a refusé ce cycle" in index
+        assert "mise en attente" not in index
+
+    def test_the_recorded_reason_is_one_click_away_not_on_the_page(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """The sentence the cycle wrote is English and carries the project's
+        names: the words are on the page, the sentence under a fold."""
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = HELD
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        shown = index[: index.index("<details")]
+        assert "la lecture de la condition 2" in shown
+        assert "condition2" not in shown
+        assert '<div class="flag">' in index and '<p class="flag">' not in index
+
+    def test_a_reason_that_opens_with_a_path_still_has_its_words(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """The refusal of a variant opens with the path of its record: words
+        matched at the start of the sentence would never be read."""
+        cycle = Cycle(tmp_path)
+        cycle.record["exit_code"] = 1
+        cycle.record["stopped"] = (
+            "D:\\dossier\\pipeline.json: declared pin variant is not a series cycle"
+        )
+        cycle.write_record()
+
+        _run(cycle, capsys)
+
+        index = _index(cycle.out)
+        assert "la comparaison est refusée" in index
+        assert "que ce dossier ne traduit pas" not in index
 
     def test_an_exit_code_this_producer_does_not_know_stops_the_run(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -704,7 +774,13 @@ class TestHowTheCycleEnded:
             path.read_text(encoding="utf-8")
             for path in sorted((REPO_ROOT / "scripts" / "panel").glob("*.py"))
         )
-        for opening, _words in dossier.STOP_WORDS:
+        sources += (REPO_ROOT / "scripts" / "dataset" / "zeroshot_prompt.py").read_text(
+            encoding="utf-8"
+        )
+        openings = [opening for opening, _words in dossier.STOP_WORDS]
+        openings += [inside for inside, _words in dossier.STOP_WORDS_INSIDE]
+        openings.append(dossier.CONDITION2_PREFIX)
+        for opening in openings:
             assert opening in sources, opening
 
     def test_the_exit_codes_are_the_cycle_ones(self) -> None:
@@ -716,6 +792,117 @@ class TestHowTheCycleEnded:
             in source
         )
         assert set(dossier.EXIT_WORDS) == {0, 1, 2, 3}
+        # The hold of the condition-2 reading is told apart by this code.
+        reading = (REPO_ROOT / "scripts" / "panel" / "condition2.py").read_text(
+            encoding="utf-8"
+        )
+        assert "EXIT_HELD = 3" in reading
+
+
+#: The reasons the runner hands over as they are (``str(refused)``): the two
+#: refusals of a variant, a comparator that changed, and the two act-pin
+#: refusals.
+HANDED_OVER_REASONS = (
+    "D:\\dossier\\pipeline.json: declared pin variant is not a series cycle",
+    "D:\\dossier\\pipeline.json: pipeline record is not an object",
+    "tag c29 was judged against the zero-shot prompt `generic` and tag c30 "
+    "against `mapped`: a verdict reads ONE comparator",
+    "the sampling regime differs from the compared tag c29 on acts: the acts "
+    "of the two cycles ran under another regime. Declare the change with "
+    "--declare-act-pin-change acts",
+    "the declared act pin change names acts, and this seat and the compared "
+    "tag c29 agree on it: there is no change to declare",
+)
+
+
+def _string_of(node: ast.AST) -> str:
+    """A string expression, rebuilt: the constants as written, a formatted
+    value as ``X``, a call to ``str`` as its argument."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(
+            (
+                part.value
+                if isinstance(part, ast.Constant)
+                else (
+                    _string_of(part.value)
+                    if isinstance(part, ast.FormattedValue)
+                    else "X"
+                )
+            )
+            for part in node.values
+        )
+    if isinstance(node, ast.FormattedValue):
+        return _string_of(node.value)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        if node.func.id == "str" and node.args:
+            return _string_of(node.args[0])
+        return "X"
+    return ""
+
+
+def _the_reasons_the_runner_can_record() -> List[str]:
+    """Every sentence ``run_cycle`` can stop a cycle on, rebuilt from its
+    syntax tree — not imported: the runner loads the pipeline's runtime."""
+    source = (REPO_ROOT / "scripts" / "panel" / "run_cycle.py").read_text(
+        encoding="utf-8"
+    )
+    samples: List[str] = []
+
+    class Returned(ast.NodeVisitor):
+        """What ``pipeline_problem`` hands back: directly, or by a name it
+        bound to a sentence."""
+
+        def __init__(self) -> None:
+            self.bound: Dict[str, str] = {}
+
+        def visit_Assign(self, node: ast.Assign) -> None:
+            sample = _string_of(node.value)
+            for target in node.targets:
+                if sample and isinstance(target, ast.Name):
+                    self.bound[target.id] = sample
+            self.generic_visit(node)
+
+        def visit_Return(self, node: ast.Return) -> None:
+            if node.value is not None:
+                sample = _string_of(node.value)
+                if not sample and isinstance(node.value, ast.Name):
+                    sample = self.bound.get(node.value.id, "")
+                if sample:
+                    samples.append(sample)
+            self.generic_visit(node)
+
+    returned = Returned()
+
+    class Visitor(ast.NodeVisitor):
+        def visit_Call(self, node: ast.Call) -> None:
+            name = getattr(node.func, "id", "") or getattr(node.func, "attr", "")
+            if name == "finish" and node.args:
+                sample = _string_of(node.args[0])
+                if sample:
+                    samples.append(sample)
+            self.generic_visit(node)
+
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+            if node.name == "pipeline_problem":
+                returned.visit(node)
+            self.generic_visit(node)
+
+    Visitor().visit(ast.parse(source))
+    samples.extend(HANDED_OVER_REASONS)
+    return samples
+
+
+class TestTheWordsFollowTheWriter:
+    def test_every_reason_the_runner_can_record_has_its_words(self) -> None:
+        """The other way round: a reason ``run_cycle`` starts to write, and
+        this producer cannot say, reddens here — a sentence that opens with
+        a number or a path never matched words looked for at its start."""
+        reasons = _the_reasons_the_runner_can_record()
+        assert len(reasons) > 15, "the runner's reasons were not found"
+        without = [reason for reason in reasons if not dossier.stop_words(reason)]
+        assert not without, without
 
 
 class TestTwoJudgeFamilies:
@@ -740,6 +927,21 @@ class TestTwoJudgeFamilies:
 
         assert "Relevée aussi par : famille-inventee-2." in _page(cycle.out, "d1")
         assert "dont 1 relevée par les deux familles" in _index(cycle.out)
+
+    def test_a_fault_one_family_kept_alone_is_not_said_found_by_the_other(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A fault is said to be found twice only when two families kept it."""
+        cycle = self._cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        alone = [
+            block for block in page.split('<div class="item') if "date finale" in block
+        ]
+        assert alone, "the fault the second family did not keep is not shown"
+        assert all("Relevée aussi par" not in block for block in alone)
 
     def test_two_judges_of_one_family_are_flagged(
         self, tmp_path: Path, capsys: _CAPTURE
@@ -1452,12 +1654,15 @@ class TestTheOutput:
     ) -> None:
         cycle = Cycle(tmp_path)
         tracked = REPO_ROOT / "docs" / "panel_dossier_408"
+        try:
+            code, out = _run(cycle, capsys, **{"--out": str(tracked)})
 
-        code, out = _run(cycle, capsys, **{"--out": str(tracked)})
-
-        assert code == dossier.EXIT_REFUSED, out
-        assert "output refused" in out
-        assert not tracked.exists()
+            assert code == dossier.EXIT_REFUSED, out
+            assert "output refused" in out
+            assert not tracked.exists()
+        finally:
+            # A guard that lets the pages through must not leave them in the tree.
+            shutil.rmtree(tracked, ignore_errors=True)
 
     def test_an_existing_dossier_is_replaced_only_when_told(
         self, tmp_path: Path, capsys: _CAPTURE

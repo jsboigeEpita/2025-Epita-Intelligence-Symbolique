@@ -314,23 +314,14 @@ STOP_WORDS: Tuple[Tuple[str, str], ...] = (
     ),
     (
         "the tag declares itself a probe",
-        "ce cycle se déclare lui-même un essai sur une partie du panneau, pas "
-        "un cycle entier",
-    ),
-    (
-        "have no zero-shot answer",
-        "des documents du panneau n’avaient pas de réponse du zero-shot : il "
-        "n’y avait rien à comparer",
+        "ce cycle se déclare lui-même un essai sur une partie du panneau, et "
+        "l’étape qui devait le juger a reçu un autre panneau : un essai noté "
+        "sur un autre panneau ne mesure pas le cycle",
     ),
     (
         "the zero-shot arm cannot be judged",
         "les réponses du zero-shot n’ont pas pu être lues : les juges n’ont "
         "rien comparé",
-    ),
-    (
-        "declared pin variant",
-        "ce cycle est une variante déclarée, à titre de diagnostic : il "
-        "n’entre pas dans la série",
     ),
     (
         "OpenRouter credit left",
@@ -347,25 +338,63 @@ STOP_WORDS: Tuple[Tuple[str, str], ...] = (
         "l’écriture des rapports enregistrée ne peut pas être jugée",
     ),
     (
-        "have no harvested state",
-        "des documents du panneau n’avaient pas de rapport : il faut écrire "
-        "les rapports d’abord",
-    ),
-    (
         "trace held the cycle",
         "la trace du cycle — le dessin du verdict d’un cycle à l’autre — n’a "
         "pas été remplacée : la nouvelle ne portait pas une famille de juges "
         "que l’ancienne nommait",
     ),
     (
-        "condition2 refused the cycle",
-        "la lecture de la condition 2 — celle qui dit si le verdict progresse "
-        "d’un cycle à l’autre — a refusé ce cycle : provenance non prouvée, "
-        "dossiers réutilisés ou série rompue",
+        "the sampling regime differs from the compared tag",
+        "le régime d’échantillonnage des actes diffère de celui du cycle "
+        "auquel on compare : les deux cycles ne sont pas comparables tels "
+        "quels — rien n’a été lancé (il faut déclarer le changement, ce qui "
+        "ouvre une nouvelle série, ou comparer avec un autre cycle)",
+    ),
+    (
+        "the declared act pin change names",
+        "le changement déclaré n’en est pas un : ce siège et le cycle "
+        "auquel on compare sont d’accord sur ce point, et une déclaration "
+        "sans changement n’ouvre pas une série — rien n’a été lancé",
     ),
     (
         "severe rate reader failed",
         "la lecture du taux de fautes graves a échoué",
+    ),
+)
+
+#: The condition-2 reading’s own refusal. Its exit code says which reading
+#: it is: 1 — the pair was refused; 3 — the reading is held, its provenance
+#: not proving it official, so the counter does not move.
+CONDITION2_PREFIX = "condition2 refused the cycle"
+
+#: A reason that opens with a name (a path, a tag): the name is looked for
+#: inside the sentence instead of at its start.
+STOP_WORDS_INSIDE: Tuple[Tuple[str, str], ...] = (
+    (
+        "have no zero-shot answer",
+        "des documents du panneau n’avaient pas de réponse du zero-shot : il "
+        "n’y avait rien à comparer",
+    ),
+    (
+        "have no harvested state",
+        "des documents du panneau n’avaient pas de rapport : il faut écrire "
+        "les rapports d’abord",
+    ),
+    (
+        "was judged against the zero-shot prompt",
+        "les deux côtés ont été jugés contre deux consignes de zero-shot "
+        "différentes : une comparaison lit une seule consigne — il faut juger "
+        "les deux côtés contre les mêmes réponses, ou ouvrir une nouvelle série",
+    ),
+    (
+        "declared pin variant is not a series cycle",
+        "le cycle comparé déclare une variante du code des actes : ce n’est pas "
+        "un cycle de la série, la comparaison est refusée",
+    ),
+    (
+        "pipeline record is not an object",
+        "l’enregistrement du cycle comparé n’est pas un objet lisible : la "
+        "comparaison est refusée",
     ),
 )
 #: A word of a recorded sentence that carries a folder: a seat's path is
@@ -1738,10 +1767,42 @@ def _no_paths(sentence: str) -> str:
 def stop_words(stopped: str) -> str:
     """Why the cycle stopped, in French. A reason this producer does not know
     is said as such: the sentence that was recorded is shown beside it."""
+    if stopped.startswith(CONDITION2_PREFIX):
+        return _condition2_words(stopped)
     for opening, words in STOP_WORDS:
         if stopped.startswith(opening):
             return words
+    for inside, words in STOP_WORDS_INSIDE:
+        if inside in stopped:
+            return words
     return ""
+
+
+def _condition2_words(stopped: str) -> str:
+    """The reading of condition 2 stopped the cycle. Its exit code says which
+    reading it is: refused (1), or held (3 — its provenance does not prove it
+    official, so the counter does not move and the previous reading stays)."""
+    if _recorded_code(stopped) == 3:
+        return (
+            "la lecture de la condition 2 — celle qui dit si le verdict "
+            "progresse d’un cycle à l’autre — a été mise en attente : elle "
+            "n’est pas officielle (sa provenance ne prouve pas deux familles "
+            "de juges distinctes et une seule exécution), donc elle ne "
+            "remplace pas la précédente et le compteur n’avance pas ; le "
+            "cycle s’est arrêté là"
+        )
+    return (
+        "la lecture de la condition 2 — celle qui dit si le verdict progresse "
+        "d’un cycle à l’autre — a refusé ce cycle : la comparaison n’a pas pu "
+        "être faite, et le cycle s’est arrêté là plutôt que de finir sur un "
+        "compteur qu’il n’a pas pu lire"
+    )
+
+
+def _recorded_code(stopped: str) -> Optional[int]:
+    """The exit code the cycle wrote in its own sentence (``(rc 3)``)."""
+    match = re.search(r"\(rc (\d+)\)", stopped)
+    return int(match.group(1)) if match else None
 
 
 def _join(parts: Iterable[str]) -> str:
@@ -1779,17 +1840,20 @@ def cycle_words(record: Mapping[str, Any]) -> List[str]:
     words = stop_words(stopped)
     if words:
         line += " : {}.".format(words)
+    # The sentence the cycle wrote is the coordinator's: English, with the
+    # project's names in it. It is one click away, not on the page.
     line += (
-        ' <span class="small">Raison inscrite par le cycle{} : « {} »</span>'.format(
-            "" if words else ", que ce dossier ne traduit pas", _e(_no_paths(stopped))
+        ' <details class="small"><summary>{}</summary>'
+        '<p class="small">« {} »</p></details>'.format(
+            (
+                "La raison, telle que le cycle l’a inscrite"
+                if words
+                else "La raison inscrite par le cycle, que ce dossier ne traduit pas"
+            ),
+            _e(_no_paths(stopped)),
         )
     )
     return [line]
-
-
-def _cycle_flags(record: Mapping[str, Any]) -> List[str]:
-    said = cycle_words(record)
-    return ['<p class="flag">{}</p>'.format(line) for line in said]
 
 
 def render_index(dossier: Dossier, provenance: str) -> str:
@@ -1812,8 +1876,9 @@ def render_index(dossier: Dossier, provenance: str) -> str:
             True,
         ),
     ]
-    for line in _cycle_flags(record):
-        parts.append('<p class="flag">{}</p>'.format(line))
+    # A ``div``: the line carries a fold, and a paragraph cannot hold one.
+    for line in cycle_words(record):
+        parts.append('<div class="flag">{}</div>'.format(line))
     if len({family.family for family in families}) < len(families):
         parts.append(
             '<p class="flag">Deux juges de ce dossier appartiennent à la même '
