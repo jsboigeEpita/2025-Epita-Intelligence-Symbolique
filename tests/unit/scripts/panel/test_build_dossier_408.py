@@ -64,6 +64,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.panel import _common  # noqa: E402
 from scripts.panel import build_dossier as dossier  # noqa: E402
+from tests.support.stored_states import PANEL_V1  # noqa: E402
 
 #: The reader of the names as the producer ships it, taken before any test
 #: replaces it: the tests that witness it call this one.
@@ -2150,15 +2151,9 @@ def _key_on_this_seat() -> bool:
 
 def _panel_of_this_seat() -> List[str]:
     """The documents of the panel this seat holds, in its order — read at
-    run time, as the cycle reads it (the file is not tracked)."""
-    panel = (
-        REPO_ROOT
-        / "argumentation_analysis"
-        / "evaluation"
-        / "results"
-        / "panel_v1"
-        / "panel.txt"
-    )
+    run time, as the cycle reads it (the file is not tracked). The folder is
+    the one every witness takes from the shared anchor (#3867)."""
+    panel = PANEL_V1 / "panel.txt"
     if not panel.is_file():
         return []
     lines = [
