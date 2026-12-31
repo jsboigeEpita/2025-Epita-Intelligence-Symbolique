@@ -372,6 +372,24 @@ class TestTheBatchWritesIt:
         assert signature["outcome"]["status"] == "partial_timeout"
         assert "act" not in signature["outcome"]
 
+    def test_a_run_that_says_it_was_cut_keeps_its_cut(self, tmp_path, monkeypatch):
+        """A pipeline can come back without raising and say it was cut: the
+        outcome stands as it came, and the empty acts the cut left are not
+        a finding."""
+        install_reader(monkeypatch)
+        cut = {"status": "partial_timeout", "reason": "cut at 900 s"}
+        assert sign(tmp_path, EMPTY_II, cut)["outcome"] == cut
+
+    def test_a_document_with_no_acts_by_design_is_not_read_over_a_trace(
+        self, tmp_path, monkeypatch
+    ):
+        """The classification decides before the rule does (#1909): a trace
+        left in the state changes nothing for a document that has no acts."""
+        install_reader(monkeypatch)
+        signature = sign(tmp_path, ALL_FAILED, BY_DESIGN_OUTCOME)
+        assert signature["outcome"] == BY_DESIGN_OUTCOME
+        assert signature["document_classification"] == "non_argumentative"
+
     def test_the_checkpoint_is_dropped_so_that_the_resume_redraws_everything(
         self, tmp_path, monkeypatch
     ):
@@ -422,7 +440,16 @@ class TestTheBatchSaysHowMany:
             "doc_a: the analysis ended with an empty act (act2_narrative)"
         )
         assert "a resume draws it again" in line
+        assert "recorded (restitution_acts_degraded): " in line
         assert MOTIF["writer_gave_up"] in line
+
+    def test_the_per_document_line_says_which_trace_was_read(self):
+        """The reader can follow the line back to the state: the executor's
+        failure sink (#3817) is not named as the act writers' report."""
+        line = batch.render_empty_act_restitution(
+            "doc_a", {"empty_acts": [ACT1], "trace": "errors", "reason": {"errors": 2}}
+        )
+        assert "recorded (errors): {'errors': 2}" in line
 
 
 def test_the_batch_exit_code_refuses_to_pass_on_an_empty_act(
@@ -554,6 +581,28 @@ def test_a_pair_an_earlier_runner_already_kept_is_not_finished(tmp_path):
     # …and the pair does not.
     assert run_cycle.kept_documents(cfg, ["doc_a"]) == []
     assert run_cycle.empty_act_documents(cfg, ["doc_a"])[0]["act"] == ACT2
+
+
+def test_a_dead_run_and_a_document_with_no_acts_are_neither_an_empty_act(tmp_path):
+    """Neither is named as an empty act. The dead run is not finished, for a
+    reason of its own: its empty acts are the crash's, not a writer's. The
+    document with no acts by design is finished, whatever trace its state
+    carries (#1909)."""
+    cfg = cycle_config(tmp_path)
+    root = cfg.kb_root
+    write_pair(root, "doc_dead", ALL_FAILED, {"status": "failed", "reason": "executor"})
+    write_pair(
+        root,
+        "doc_by_design",
+        ALL_FAILED,
+        BY_DESIGN_OUTCOME,
+        document_classification="non_argumentative",
+    )
+    docs = ["doc_dead", "doc_by_design"]
+    started = time.time() - 1
+    assert run_cycle.harvest_finished(cfg, docs, started) == ["doc_by_design"]
+    assert run_cycle.kept_documents(cfg, docs) == ["doc_by_design"]
+    assert run_cycle.empty_act_documents(cfg, docs) == []
 
 
 @pytest.mark.parametrize(
