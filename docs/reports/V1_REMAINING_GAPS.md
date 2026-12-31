@@ -51,8 +51,9 @@ rather than the report's own objections. This is a missing distinctive
 contribution, not a counted severe defect.
 
 Other lens-question verdicts remain distinct (#1644, coordinator's 29 December
-state): first-order entailment produced one correct finding of three on ten
-panel documents, with both wrong findings accepted by the solver (#3545);
+state): a local-model first-order entailment trial kept three findings on two
+of ten panel documents, one correct; the solver checks passed both wrong
+findings (#3545). The same question with the other model was not measured;
 JTMS withdrawal answered the constructed question, but the same reason was
 present in both draws on only one of nine documents (#4272); DeLP's verdict
 reached all 15 eligible document-draws across five c28 draws (45 states), not
