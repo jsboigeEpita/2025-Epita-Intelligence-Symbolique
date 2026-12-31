@@ -683,7 +683,7 @@ class TestTheProvenanceIsFoldedAtTheBottom:
     ) -> None:
         cycle = Cycle(tmp_path)
 
-        _run(cycle, capsys)
+        _code, out = _run(cycle, capsys)
 
         page = _index(cycle.out) if page_of == "index" else _page(cycle.out, "d1")
         folded = page.split('<details class="provenance">')[1].split("</details>")[0]
@@ -697,6 +697,15 @@ class TestTheProvenanceIsFoldedAtTheBottom:
         ):
             assert kept in folded, kept
         assert "provenance: python" not in page.split('<details class="provenance">')[0]
+        # Whole means whole: the fold carries the line the run printed, to its
+        # last character, and nothing else.
+        provenance = out.splitlines()[0]
+        assert provenance.startswith(
+            "provenance: python scripts/panel/build_dossier.py"
+        )
+        assert folded.endswith(
+            "<pre>" + _shown(provenance) + "</pre>"
+        ), "the fold does not carry the whole provenance"
 
 
 # ---------------------------------------------------------------------------
@@ -992,7 +1001,7 @@ def _string_of(node: ast.AST) -> str:
     if isinstance(node, ast.JoinedStr):
         return "".join(
             (
-                part.value
+                str(part.value)
                 if isinstance(part, ast.Constant)
                 else (
                     _string_of(part.value)
@@ -2295,7 +2304,7 @@ class TestTheNamesOfTheDocuments:
         # names only, never a value.
         child = subprocess.run(
             dossier._names_command(["doc_a"]),
-            cwd=str(dossier._common.REPO_ROOT),
+            cwd=str(REPO_ROOT),
             env=dossier._child_env(),
             capture_output=True,
             text=True,
@@ -2430,14 +2439,46 @@ class TestTheDocumentItself:
         assert code == dossier.EXIT_OK, out
         opened = _fold(_page(cycle.out, "d1"), self._OPENING)
         assert opened.startswith("{} signes)</summary>".format(len(DOCUMENT_A)))
-        assert '<div class="text source">Le document inventé dit ceci : ' in opened
-        assert "&lt;b&gt;Et cela.&lt;/b&gt;</div>" in opened, "a tag is not inert"
+        # The whole document, to its last character: a tag of it is shown inert.
+        assert opened.endswith(
+            '<div class="text source">' + _shown(DOCUMENT_A) + "</div>"
+        ), "the fold does not carry the document whole"
         assert "<b>" not in opened, "a tag of the document is drawn"
         other = _fold(_page(cycle.out, "d0"), self._OPENING)
-        assert (
-            _shown(DOCUMENT_B) + "</div>" in other
-        ), "the state under « state » was not read"
+        assert other.endswith(
+            '<div class="text source">' + _shown(DOCUMENT_B) + "</div>"
+        ), "the state under « state » was not read whole"
         assert "documents kept by their state: 2 on 2" in out
+
+    def test_a_long_document_is_carried_whole(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """A real document runs to thousands of signs. A fold that kept only
+        its first lines would still announce the right size: the size and the
+        text are read separately, and the text is compared whole."""
+        text = (
+            " ".join(
+                "Phrase inventée numéro {}, qui dit un fait <i>vérifiable</i>.".format(
+                    rank
+                )
+                for rank in range(1, 121)
+            )
+            + " La dernière phrase est celle qu'un juge citera."
+        )
+        assert len(text) > 5000
+        cycle = Cycle(tmp_path)
+        _keeps(cycle, "doc_a", text)
+
+        code, _out = _run(cycle, capsys)
+
+        assert code == dossier.EXIT_OK
+        opened = _fold(_page(cycle.out, "d1"), self._OPENING)
+        size = "{:,}".format(len(text)).replace(",", "\u202f")
+        assert opened.startswith(size + " signes)</summary>")
+        assert opened.endswith(
+            '<div class="text source">' + _shown(text) + "</div>"
+        ), "the fold does not carry the long document whole"
+        assert "<i>" not in opened, "a tag of the document is drawn"
 
     def test_the_fold_stands_after_the_verdicts_and_before_the_two_texts(
         self, tmp_path: Path, capsys: _CAPTURE
