@@ -10,6 +10,9 @@ import {
   storedReportRunId,
 } from '../../services/reportRun';
 import ReportText from '../ReportText';
+import DungGraph, { DUNG_FIELDS } from './DungGraph';
+import FallacyTaxonomy, { TAXONOMY_FIELDS } from './FallacyTaxonomy';
+import { Item, shown } from './specParts';
 
 // #4347 — the tab draws the run the visitor asked for on the analysis page
 // (#4319): the same identifier, kept by the browser, read at the run's own
@@ -29,6 +32,11 @@ import ReportText from '../ReportText';
 //
 // The page is in French, and it shows no identifier of the machinery: a
 // passage is shown by its words.
+//
+// Two sections draw a view of their own (#4349), from the same fields: the
+// attack graph — each argument once, with its state and whom it attacks —
+// and the descent by family, which groups the fallacies the run found. Both
+// used to be components no page drew, fed by invented data.
 
 // What each state of a section is said, in French.
 const SECTION_STATUS_LABELS = {
@@ -37,60 +45,6 @@ const SECTION_STATUS_LABELS = {
   phase_not_run: "Cette phase n'a pas tourné dans cette course",
   failed: "Cette phase n'a pas abouti",
 };
-
-// A part of an item, drawn as a name and what it holds.
-function Part({ label, value }) {
-  return (
-    <div className="spec-part">
-      <span className="spec-part-label">{label}</span>
-      <span className="spec-part-value">{value}</span>
-    </div>
-  );
-}
-
-// A value as the page writes it. A mark keeps its decimals, with the French
-// decimal comma (#4350): a force of 0.445 reads « 0,445 », never « 0 ».
-function shown(value) {
-  if (typeof value === 'number' && !Number.isInteger(value)) {
-    return String(value).replace('.', ',');
-  }
-  return String(value);
-}
-
-// What an item holds, whatever its shape: a passage, a number, a list, or a
-// set of named parts.
-//
-// A part that has no value is not drawn (#4350): the reader leaves it out,
-// and a part that would still arrive empty or null is skipped here — never
-// written as « null ».
-function Item({ item }) {
-  if (item === null || item === undefined) return null;
-  if (typeof item === 'string' || typeof item === 'number') {
-    return <span className="spec-item-text">{shown(item)}</span>;
-  }
-  if (Array.isArray(item)) {
-    return (
-      <span className="spec-item-list">
-        {item.map((entry, index) => (
-          <Item key={index} item={entry} />
-        ))}
-      </span>
-    );
-  }
-  return (
-    <span className="spec-item-parts">
-      {Object.entries(item)
-        .filter(([, value]) => value !== null && value !== undefined && value !== '')
-        .map(([label, value]) => (
-          <Part
-            key={label}
-            label={label}
-            value={typeof value === 'object' ? <Item item={value} /> : shown(value)}
-          />
-        ))}
-    </span>
-  );
-}
 
 // A field of the closed list, drawn the way its kind asks.
 function Field({ field }) {
@@ -127,10 +81,24 @@ function Field({ field }) {
   );
 }
 
+// The sections that draw a view of their own instead of the list of their
+// fields (#4349): the attack graph, and the descent by family. Each view
+// says which fields it draws — the others are drawn the common way, so a
+// field the view does not know is never lost.
+const SECTION_VIEWS = {
+  dung: { View: DungGraph, fields: DUNG_FIELDS },
+  sophismes: { View: FallacyTaxonomy, fields: TAXONOMY_FIELDS },
+};
+
 // A section of the tab: its name, what it holds, and — when it holds nothing
 // — which of the three causes applies.
 function Section({ section }) {
   const label = SECTION_STATUS_LABELS[section.status] || section.status;
+  const view = SECTION_VIEWS[section.key];
+  const View = view ? view.View : null;
+  const rest = view
+    ? section.fields.filter((field) => !view.fields.includes(field.key))
+    : section.fields;
   return (
     <div className="spec-section" data-testid={`section-${section.key}`}>
       <div className="spec-section-header">
@@ -145,7 +113,8 @@ function Section({ section }) {
         </div>
       )}
       <div className="spec-section-body">
-        {section.fields.map((field) => (
+        {View && <View fields={section.fields} />}
+        {rest.map((field) => (
           <Field key={field.key} field={field} />
         ))}
       </div>
