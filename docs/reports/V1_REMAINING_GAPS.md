@@ -102,6 +102,24 @@ second document using c30 states, for pipeline and delegation; it is not yet
 available here. No architectural winner or exhaustion follows from these
 measurements.
 
+## Limits of the reader and comparison measures
+
+On nine c28a documents, removing the acts increased the first judge's clean
+surplus verdict share from 45% to 81%, while the share of 89 checked claims
+recovered by two report-only readers fell from 38% to 15% and from 29% to
+13% respectively (#4203). The map with acts yielded 76% and 51%, compared
+with 62% and 51% for zero-shot. These are claim-recovery figures, not truth
+scores; they come from one set of states and one author of the claim list.
+Both the judge verdict and reader measure are needed.
+
+A proposed third measure comparing individual findings was dropped after its
+controls failed for both judges: one judge recovered 70/78 known findings and
+the other 118/151, below the 90% bar; its twin-draw control also missed its
+predeclared band. On one comparison, text length confounded the first share.
+This does not establish that the reports contain no additional findings; it
+means this proposed measure cannot support that claim. c30 is to be read with
+the panel verdict, reader measure and human reading instead (#4203).
+
 ## Judging-grid coverage still to establish
 
 The grid's M1 (missing content), M2 (document-contradicted claims) and D
