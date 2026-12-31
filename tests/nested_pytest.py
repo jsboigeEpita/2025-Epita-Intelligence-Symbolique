@@ -22,6 +22,15 @@ holds the machine: the rest of the suite shares the runner with it. So a child
 that exits and leaves processes behind fails the test, and they are killed. On
 ai-01, 17 probe sessions with a real JVM left none.
 
+The child decides for itself. The caller's ``--disable-jvm-session`` — the
+option that says a session has no JVM — is the caller's decision about the
+caller's session, and it does not travel to the nested one (#4356): a nested
+session that has its own ``pytest.ini`` would exit 4 on an option it does
+not register, and one that does register it would mock jpype and skip what
+needs a real JVM. What the child does is timed apart: the walk over the
+processes and the stop that follows it are two numbers, so that a witness
+measuring its own part is not charged for the machine's (#4357).
+
 The wait is bounded. After ``BOUND`` seconds the process tree is killed, and
 the test fails with the processes still below it — or with the fact that they
 could not be listed, when the walk itself failed (#3702) — how the caller kept
@@ -43,6 +52,8 @@ in between.
 
 import faulthandler
 import os
+import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -52,8 +63,11 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from typing import Any
 
 import pytest
+
+from tests._jvm_session_flag import JVM_SESSION_DISABLED_ENV
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,6 +96,35 @@ LISTING_MAX_FACTOR = 3
 # prefix — so a count under it would not reach the session that walks.
 # The two facts travel under two names.
 SEAT_WORKERS_ENV = "NESTED_PYTEST_SEAT_WORKERS"
+# The option that says a session has no JVM. It is the caller's decision
+# about the caller's session, and a nested session is a session of its own:
+# the option does not travel to the child (#4356).
+JVM_SESSION_OPTION = "--disable-jvm-session"
+
+
+def _without_jvm_session_option(addopts: str) -> str:
+    """``addopts`` without the ``--disable-jvm-session`` token.
+
+    pytest reads that variable with ``shlex`` and merges the tokens into its
+    own argv before parsing (``_pytest/config/__init__.py``), so a token
+    there is the parsed option — the same option a caller may put on argv.
+
+    A nested session that has its own ``pytest.ini``, where the option is not
+    registered, exits 4 on the token ("unrecognized arguments"); a nested
+    session that does register it mocks jpype and skips what needs a real
+    JVM. Both are the caller's decision leaking into a session that has to
+    decide for itself (#4356).
+    """
+    if JVM_SESSION_OPTION not in addopts:
+        return addopts
+    try:
+        tokens = shlex.split(addopts)
+    except ValueError:
+        tokens = addopts.split()
+    kept = [token for token in tokens if token != JVM_SESSION_OPTION]
+    if len(kept) == len(tokens):
+        return addopts
+    return shlex.join(kept)
 
 
 def workers_sharing_the_seat() -> int:
@@ -300,7 +343,7 @@ class _Ticks(threading.Thread):
         )
 
 
-def _kill(pids):
+def _kill(pids: list[int]) -> None:
     """Kill each of ``pids``, and on Windows what runs below it."""
     for pid in pids:
         if os.name == "nt":
@@ -314,6 +357,54 @@ def _kill(pids):
                 os.kill(pid, signal.SIGKILL)
             except ProcessLookupError:
                 pass
+
+
+def _alive(pid: int) -> bool:
+    """Whether the process ``pid`` is still running.
+
+    One process, asked to the process table: ``tasklist`` with a filter on
+    Windows, a signal 0 on posix. Not the walk's listing: that one reads the
+    whole table, and its cost is the machine's — the walk is what a busy seat
+    makes slow, and the witness must not be charged for it (#4357).
+    """
+    if os.name == "nt":
+        listing = subprocess.run(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout
+        for line in listing.splitlines():
+            fields = [field.strip('" ') for field in line.split('","')]
+            if len(fields) >= 2 and fields[1] == str(pid):
+                return True
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _stop_and_drain(pids: list[int]) -> tuple[float, bool]:
+    """Kill ``pids`` and wait for them to be gone, at most ``DRAIN`` s.
+
+    ``(seconds, gone)``: the time the stop and the drain took, and whether
+    the processes were gone when it ended. The kill is the stop; the wait is
+    the drain — the part of the exit path that belongs to the caller, as
+    opposed to the walk over the processes (#4357).
+    """
+    started = time.monotonic()
+    _kill(pids)
+    gone = False
+    while time.monotonic() - started < DRAIN:
+        gone = not any(_alive(pid) for pid in pids)
+        if gone:
+            break
+        time.sleep(0.05)
+    return time.monotonic() - started, gone
 
 
 def kill_tree(process, pids=()):
@@ -340,7 +431,7 @@ def kill_tree(process, pids=()):
         pass
 
 
-def _left_behind(process):
+def _left_behind(process, timings=None):
     """What ``process``, which has exited, left running: the processes below
     it that are still there ``SETTLE`` s later. They are killed.
 
@@ -356,10 +447,21 @@ def _left_behind(process):
     killed on the first listing alone — a pid is killed only where a listing
     reads it below the child again — so the failure carries the sighting
     instead.
+
+    ``timings``: an optional dict the caller may pass. It is filled with the
+    time the walk took and the time the stop and the drain took, kept apart
+    (#4357). The walk is machine work — two listings of the whole process
+    table — and the stop is the caller's own part. A witness that measures
+    its own part must not be charged for the machine's: measured 2026-12-30,
+    the walk took 48 s under the load of a sweep while the listing itself
+    takes 1.5 s at rest, and a witness that bounded the whole call was
+    measuring the seat, not the tree.
     """
+    started = time.monotonic()
     created = _created(process.pid)
     below = descendants(process.pid, created)
     if not below:
+        _record(timings, walk=time.monotonic() - started, stop=0.0, gone=True)
         return []
     time.sleep(SETTLE)
     first = {pid for pid, _ in below}
@@ -376,8 +478,35 @@ def _left_behind(process):
             "sighting stands."
         ) from failed
     left = [(pid, name) for pid, name in again if pid in first]
-    _kill([pid for pid, _ in left])
+    walk = time.monotonic() - started
+    stop, gone = _stop_and_drain([pid for pid, _ in left])
+    _record(timings, walk=walk, stop=stop, gone=gone)
     return left
+
+
+def _record(timings: dict[str, Any] | None, **values: Any) -> None:
+    """Fill the ``timings`` carrier, when the caller asked for one."""
+    if timings is not None:
+        timings.update(values)
+
+
+def _timings(timings: dict[str, Any]) -> str:
+    """The two parts of the exit path, apart (#4357).
+
+    The walk over the processes is machine work — two listings of the whole
+    process table — and the stop and the drain are the caller's own part. A
+    witness that has to measure its own part reads it here, and is not
+    charged for the machine's.
+    """
+    walk = timings.get("walk")
+    stop = timings.get("stop")
+    if walk is None or stop is None:
+        return ""
+    gone = "yes" if timings.get("gone") else "no"
+    return (
+        "--- the timings\n"
+        f"walk {walk:.1f}s, stop and drain {stop:.1f}s (gone: {gone})\n"
+    )
 
 
 def both(out, err):
@@ -413,6 +542,12 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
     and keep a decision its own argv should make (#2619). A value given
     in ``env`` still reaches the child.
 
+    The caller's decision about ITS session does not travel either: the
+    ``--disable-jvm-session`` option, in ``PYTEST_ADDOPTS`` or in the
+    decision variable it exported, is the caller's, and the child decides
+    for itself (#4356). A value given in ``env`` still reaches the child —
+    a caller that means it passes it deliberately.
+
     The number of workers sharing the seat reaches the child under
     ``SEAT_WORKERS_ENV``: the walk's budget is derived from it (#3702), and
     it is derived where the walk runs, in the nested session (#4355).
@@ -422,6 +557,10 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
         for name, value in os.environ.items()
         if not name.startswith("PYTEST_XDIST_")
     }
+    inherited["PYTEST_ADDOPTS"] = _without_jvm_session_option(
+        inherited.get("PYTEST_ADDOPTS", "")
+    )
+    inherited.pop(JVM_SESSION_DISABLED_ENV, None)
     env = {**inherited, **(env or {})}
     # The child is a session of its own, but it shares the seat: it is told
     # how many workers do, so that the walk's budget is derived from the load
@@ -446,6 +585,7 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
                 start_new_session=os.name != "nt",
             )
         state, left = None, []
+        timings: dict[str, Any] = {}
         with _Ticks() as ticks:
             try:
                 process.wait(timeout=bound)
@@ -456,7 +596,7 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
             state, below = _state_at_bound(process)
             kill_tree(process, below)
         else:
-            left = _left_behind(process)
+            left = _left_behind(process, timings)
         out = out_path.read_text(encoding="utf-8", errors="replace")
         err = err_path.read_text(encoding="utf-8", errors="replace")
     if state is not None:
@@ -465,7 +605,7 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
         listed = ", ".join(f"{pid} {name}" for pid, name in left)
         pytest.fail(
             f"the process exited, but left running (now killed): {listed}\n"
-            + both(out, err)
+            f"{_timings(timings)}" + both(out, err)
         )
     return subprocess.CompletedProcess(argv, process.returncode, out, err)
 
