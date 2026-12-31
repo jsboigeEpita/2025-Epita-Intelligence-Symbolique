@@ -78,6 +78,16 @@
   color: var(--spec-text);
 }
 
+/* A part that holds a list: one passage a line. */
+.set-aside-part-values {
+  display: flex;
+  flex-direction: column;
+}
+
+.set-aside-part-value {
+  display: block;
+}
+
 /* The words of the answer and of the justification are ours: the tab's
    accent says so, as it does for what the analysis wrote elsewhere. */
 .set-aside-part-label {
@@ -112,6 +122,11 @@
   color: var(--spec-text);
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+/* The arguments that lose their support, each between guillemets. */
+.set-aside-support-value {
+  color: var(--spec-accent);
 }
 
 .set-aside-support-lead {

@@ -76,6 +76,25 @@ const unknownParts = (entry, known) =>
 
 const list = (value) => (Array.isArray(value) ? value : [value]);
 
+// The part that names arguments: the page sets their words between guillemets.
+const SET_ASIDE_FALLS = 'Tombe avec lui';
+
+// What a part of a set-aside argument holds. A list is drawn one passage a
+// line — two answers, two arguments that fall: never glued in one line.
+function PartValue({ label, value }) {
+  if (!Array.isArray(value)) return <Item item={value} />;
+  const quoted = label === SET_ASIDE_FALLS;
+  return (
+    <span className="set-aside-part-values">
+      {value.map((entry, index) => (
+        <span key={index} className="set-aside-part-value">
+          {quoted ? `« ${entry} »` : entry}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 // An argument set aside: who did it, its words, why, and what falls with it.
 function SetAside({ text, entry }) {
   const parts = SET_ASIDE_PARTS.filter((label) => present(entry[label])).map(
@@ -95,7 +114,7 @@ function SetAside({ text, entry }) {
           {parts.map(([label, value]) => (
             <li key={label} className="set-aside-part" data-testid="set-aside-part">
               <span className="set-aside-part-label">{label} :</span>{' '}
-              <Item item={value} />
+              <PartValue label={label} value={value} />
             </li>
           ))}
           {rest.length > 0 && (
@@ -109,8 +128,10 @@ function SetAside({ text, entry }) {
   );
 }
 
-// What rests on what, as one sentence: « Si l'on retirait X, Y perdrait son
-// appui ; le reste tient. »
+// What rests on what, as one sentence: « Si l'on retirait « X », il perdrait
+// son appui : « Y » ; le reste tient ». The arguments' words are set between
+// guillemets: they end with a period of their own, and two passages are never
+// glued in one line.
 function Support({ entry }) {
   const falls = list(entry[SUPPORT_LOSES]).filter((value) => words(value));
   const rest = words(entry[SUPPORT_REST]);
@@ -118,14 +139,20 @@ function Support({ entry }) {
   return (
     <li className="set-aside-support" data-testid="set-aside-support">
       <span className="set-aside-support-lead">Si l&apos;on retirait</span>{' '}
-      <span className="set-aside-support-premise">{entry[SUPPORT_ARGUMENT]}</span>
+      <span className="set-aside-support-premise">
+        « {entry[SUPPORT_ARGUMENT]} »
+      </span>
       {falls.length > 0 && (
         <>
           {', '}
-          <span className="set-aside-support-lead">
-            {falls.length === 1 ? 'perdrait son appui :' : 'perdraient leur appui :'}
-          </span>{' '}
-          <Item item={falls} />
+          <span className="set-aside-support-lead">il perdrait son appui :</span>{' '}
+          <span className="set-aside-support-values">
+            {falls.map((fall, index) => (
+              <span key={index} className="set-aside-support-value">
+                {index > 0 ? ', ' : ''}« {fall} »
+              </span>
+            ))}
+          </span>
         </>
       )}
       {rest && (

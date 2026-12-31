@@ -115,8 +115,27 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
       />
     );
     expect(partsOf(itemShowing(MARKET))['Tombe avec lui :']).toBe(
-      `Tombe avec lui : ${PARKING}`
+      `Tombe avec lui : « ${PARKING} »`
     );
+  });
+
+  test('deux arguments qui tombent sont dits chacun, jamais collés', () => {
+    render(
+      <JtmsBeliefTree
+        fields={[
+          field('retraits', 'items', [
+            { Argument: MARKET, 'Tombe avec lui': [PARKING, BAKERY] },
+          ]),
+        ]}
+      />
+    );
+    const lines = within(itemShowing(MARKET))
+      .getAllByTestId('set-aside-part')
+      .find((part) => part.textContent.startsWith('Tombe avec lui'));
+    const passages = Array.from(lines.querySelectorAll('.set-aside-part-value')).map(
+      (passage) => passage.textContent
+    );
+    expect(passages).toEqual([`« ${PARKING} »`, `« ${BAKERY} »`]);
   });
 
   test('plusieurs réponses à un argument sont toutes dessinées', () => {
@@ -135,11 +154,18 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
     expect(answers).toHaveLength(2);
   });
 
-  test('ce qui repose sur quoi est dit en une phrase', () => {
+  test('ce qui repose sur quoi est dit en une phrase, les mots entre guillemets', () => {
     render(<JtmsBeliefTree fields={FULL} />);
     const support = screen.getByTestId('set-aside-support');
     expect(support.textContent).toBe(
-      `Si l'on retirait ${ROAD}, perdraient leur appui : ${PARKING}${BAKERY} ; le reste tient`
+      `Si l'on retirait « ${ROAD} », il perdrait son appui : « ${PARKING} », « ${BAKERY} » ; le reste tient`
+    );
+  });
+
+  test('MUTATION — deux passages ne sont jamais collés : une virgule les sépare', () => {
+    render(<JtmsBeliefTree fields={FULL} />);
+    expect(screen.getByTestId('set-aside-support').textContent).not.toContain(
+      `${PARKING}${BAKERY}`
     );
   });
 
@@ -168,7 +194,7 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
       />
     );
     expect(screen.getByTestId('set-aside-support').textContent).toBe(
-      `Si l'on retirait ${ROAD} ; le reste tient`
+      `Si l'on retirait « ${ROAD} » ; le reste tient`
     );
   });
 
