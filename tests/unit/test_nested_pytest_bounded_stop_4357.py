@@ -7,6 +7,13 @@ runs ``taskkill`` without a timeout. If either command stalls, the advertised
 ``DRAIN`` limit cannot interrupt it, and ``run_bounded`` can hang after the
 child has exited.
 
+Second counter-reading of #4359 (31/12, 15:00Z, myia-ai-01): ``_alive`` read
+only the output of ``tasklist``, with ``check=False``, so a command that failed
+or printed nothing gave an empty listing — hence "gone". Measured 31/12: an
+absent pid still gets a sentence and a zero code from ``tasklist``; an empty
+output, or a non-zero code, is another case, and it is not read as "gone"
+either.
+
 These witnesses replace the command by a process that never answers: a real
 process, and the real ``subprocess.run`` with its timeout. What is measured is
 the bound, not a mock of it — a mocked ``subprocess.run`` would pass whether
@@ -161,6 +168,63 @@ def test_a_read_that_never_answers_is_not_guessed(
 
     stuck = int(pid_file.read_text())
     assert not _running(stuck), f"the command that did not answer still runs: {stuck}"
+
+
+@pytest.mark.skipif(
+    os.name != "nt",
+    reason="the commands are tasklist and taskkill; on posix the module asks "
+    "the kernel, which cannot be made to stall",
+)
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [sys.executable, "-c", "pass"],
+        [sys.executable, "-c", "import sys; sys.exit(1)"],
+    ],
+    ids=["empty output", "non-zero exit"],
+)
+def test_a_table_that_answers_nothing_is_not_read(
+    monkeypatch: pytest.MonkeyPatch, argv: list[str]
+) -> None:
+    """An empty output or a failed command is not the answer of an absent
+    process: that one still prints a sentence and returns zero."""
+    monkeypatch.setattr(nested_pytest, "_tasklist_argv", lambda pid: list(argv))
+
+    with pytest.raises(nested_pytest.ProcessListingFailed):
+        _alive(os.getpid(), timeout=BUDGET)
+
+
+@pytest.mark.skipif(
+    os.name != "nt",
+    reason="the commands are tasklist and taskkill; on posix the module asks "
+    "the kernel, which cannot be made to stall",
+)
+def test_a_drain_whose_table_answers_nothing_is_not_gone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Same answer as a table that never answers: not known to be gone."""
+    monkeypatch.setattr(
+        nested_pytest,
+        "_tasklist_argv",
+        lambda pid: [sys.executable, "-c", "pass"],
+    )
+    sleeper = _sleeper()
+    try:
+        started = time.monotonic()
+        seconds, gone, unread = _stop_and_drain([sleeper.pid], budget=BUDGET)
+        elapsed = time.monotonic() - started
+
+        assert (
+            elapsed < CEILING
+        ), f"the drain took {elapsed:.1f}s for a table that answers nothing"
+        assert (
+            unread >= 1
+        ), f"the empty answer was not counted as unread: {(seconds, gone, unread)}"
+        assert (
+            gone is False
+        ), f"the drain claims the processes are gone: {(seconds, gone, unread)}"
+    finally:
+        _taskkill(sleeper.pid)
 
 
 @pytest.mark.skipif(

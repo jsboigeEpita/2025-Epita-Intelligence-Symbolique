@@ -413,22 +413,33 @@ def _alive(pid: int, timeout: float | None = None) -> bool:
     A table that does not answer is not read, and the read is not guessed:
     the call raises ``ProcessListingFailed``, and the caller says so
     (counter-reading of #4359).
+
+    A table that answers nothing is not an answer either. Measured 31/12: an
+    absent pid still gets a sentence and a zero code from ``tasklist``
+    ("aucune tâche …"). An empty output, or a failed command, is something
+    else — the table did not answer — and it must not read as "gone".
     """
     if os.name == "nt":
         budget = COMMAND_BUDGET if timeout is None else timeout
         try:
-            listing = subprocess.run(
+            done = subprocess.run(
                 _tasklist_argv(pid),
                 capture_output=True,
                 text=True,
                 check=False,
                 timeout=budget,
-            ).stdout
+            )
         except subprocess.TimeoutExpired as expired:
             raise ProcessListingFailed(
                 f"tasklist did not answer within {budget:.1f} s about pid {pid}: "
                 "whether it still runs was not read."
             ) from expired
+        listing = done.stdout or ""
+        if done.returncode != 0 or not listing.strip():
+            raise ProcessListingFailed(
+                f"tasklist answered nothing about pid {pid} (exit "
+                f"{done.returncode}): whether it still runs was not read."
+            )
         for line in listing.splitlines():
             fields = [field.strip('" ') for field in line.split('","')]
             if len(fields) >= 2 and fields[1] == str(pid):
