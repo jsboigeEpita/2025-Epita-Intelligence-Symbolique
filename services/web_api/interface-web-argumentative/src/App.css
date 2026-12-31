@@ -295,15 +295,6 @@ body {
   gap: 1rem;
 }
 
-/* #4362 — on a phone the nine names cannot stand one under the other (the
-   bar was 803 px tall, taller than the screen): the bar keeps one line and
-   scrolls. No name is lost, and the page never scrolls sideways. */
-@media (max-width: 640px) {
-  .tab-container {
-    flex-wrap: nowrap;
-  }
-}
-
 .tab-button {
   background: none;
   border: none;
@@ -328,6 +319,23 @@ body {
   .tab-button {
     padding: 1rem;
     font-size: 1rem;
+  }
+}
+
+/* #4362 — on a phone the nine names cannot stand one under the other (the
+   bar was 803 px tall, taller than the screen): the bar keeps one line and
+   scrolls. No name is lost, the page never scrolls sideways, and the next
+   name peeks at the right edge of the bar, which is what tells the reader
+   that the line continues. This block stands after the one above: both
+   narrow the same selector, and the one read last wins. */
+@media (max-width: 640px) {
+  .tab-container {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .tab-button {
+    padding: 1rem 0.5rem;
+    font-size: 0.9rem;
   }
 }
 

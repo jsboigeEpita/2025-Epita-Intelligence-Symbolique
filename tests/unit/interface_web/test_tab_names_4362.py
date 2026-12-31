@@ -9,9 +9,10 @@ The reader saw « 🔄 Reconstru… » and could not read the tab.
 A browser cannot be asked in a unit test (jsdom computes no layout), so
 what is held here is the rule the stylesheet must keep, and the rule is the
 repair: the row wraps, a button never shrinks below its name, a name never
-breaks in the middle, and the bar never pushes the page sideways. The proof
-that the rule holds is a render at the widths where the defect was seen; it
-is in the pull request.
+breaks in the middle, and the bar never pushes the page sideways. On a
+phone the bar keeps one line that scrolls, with the next name in sight.
+The proof that the rule holds is a render at the widths where the defect
+was seen; it is in the pull request.
 """
 
 import re
@@ -101,6 +102,21 @@ class TestTheTabNamesAreWhole:
         declarations = _declarations(_rule(body, ".tab-container"))
         assert declarations.get("flex-wrap") == "nowrap", declarations
 
+    def test_on_a_phone_the_next_name_peeks_at_the_edge(self) -> None:
+        """A reader has to know that the line continues.
+
+        At 375 px the bar showed two names and nothing else: the third one
+        began exactly at the edge of the bar, so the reader had nothing to
+        discover. The names now take less room and the gutter closes, so the
+        next name is partly in sight at every phone width (320 to 430).
+        """
+        body = _media(_css(), "(max-width: 640px)")
+        container = _declarations(_rule(body, ".tab-container"))
+        button = _declarations(_rule(body, ".tab-button"))
+        assert container.get("gap") == "0", container
+        assert button.get("padding") == "1rem 0.5rem", button
+        assert button.get("font-size") == "0.9rem", button
+
     def test_on_a_narrow_screen_the_names_take_less_room(self) -> None:
         """More names stand on a line, and every name stays whole."""
         body = _media(_css(), "(max-width: 1024px)")
@@ -118,6 +134,7 @@ class TestTheTabNamesAreWhole:
         css = _css()
         for condition, selector in (
             ("(max-width: 640px)", ".tab-container"),
+            ("(max-width: 640px)", ".tab-button"),
             ("(max-width: 1024px)", ".tab-button"),
         ):
             base = css.find("\n" + selector + " {")
@@ -127,3 +144,17 @@ class TestTheTabNamesAreWhole:
             assert (
                 narrowing > base
             ), f"@media {condition} narrows {selector} but stands above it"
+
+    def test_the_phone_query_stands_after_the_query_for_a_narrow_screen(
+        self,
+    ) -> None:
+        """Two queries narrow the same selector: the narrower one wins.
+
+        At 375 px both queries match, so the phone query has to stand after
+        the one for a narrow screen, or the phone would get the wider
+        screen's padding and font.
+        """
+        css = _css()
+        assert css.find("@media (max-width: 1024px)") < css.find(
+            "@media (max-width: 640px)"
+        )
