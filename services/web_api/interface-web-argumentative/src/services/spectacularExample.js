@@ -140,7 +140,7 @@ export const EXAMPLE_SPECTACULAR = {
     },
     {
       key: 'dung',
-      title: 'Dung',
+      title: 'Attaques entre arguments',
       status: 'written',
       cause: null,
       fields: [

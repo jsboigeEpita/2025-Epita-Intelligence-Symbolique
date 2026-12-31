@@ -285,6 +285,12 @@ body {
   max-width: 1400px;
   margin: 0 auto;
   display: flex;
+  /* #4362 — the row used to be one line, and a name was cut when it did not
+     fit. The row now wraps: a name keeps its whole width, and the bar grows
+     a second line instead of cutting the names. On a screen too narrow for
+     one name, the bar scrolls; the page never does. */
+  flex-wrap: wrap;
+  overflow-x: auto;
   gap: 1rem;
 }
 
@@ -300,6 +306,10 @@ body {
   transition: all var(--transition-normal);
   position: relative;
   overflow: hidden;
+  /* #4362 — a button never shrinks below its own name, and the name never
+     breaks in the middle. Without both, the label is cut on a narrow screen. */
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .tab-button::before {
