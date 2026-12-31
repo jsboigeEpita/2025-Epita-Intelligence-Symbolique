@@ -3,6 +3,15 @@ import { analyzeText, getReportRun, startReportRun, REPORT_POLL_INTERVAL_MS } fr
 import useWebSocket from '../services/useWebSocket';
 import { useAppContext } from '../context/AppContext';
 import ReportText from './ReportText';
+// #4319 — l'identifiant de la course, gardé pour que la page rechargée
+// retrouve son rapport à la même adresse. Le texte soumis, lui, n'est jamais
+// écrit : il ne reste que dans la course, le temps qu'elle dure.
+// #4347 — la garde est partagée : l'onglet « Spectacular » lit la même course.
+import {
+  forgetReportRunId as forgetRunId,
+  rememberReportRunId as rememberRunId,
+  storedReportRunId as storedRunId,
+} from '../services/reportRun';
 import './ArgumentAnalyzer.css';
 
 // Où en est la carte des arguments du rapport (#4265, item 360) : l'API la
@@ -12,35 +21,6 @@ const ARGUMENT_MAP_LABELS = {
   completed: 'lue',
   degraded: 'lue partiellement',
   failed: 'non lue'
-};
-
-// #4319 — l'identifiant de la course, gardé pour que la page rechargée
-// retrouve son rapport à la même adresse. Le texte soumis, lui, n'est jamais
-// écrit : il ne reste que dans la course, le temps qu'elle dure.
-const REPORT_RUN_KEY = 'epita:report-run';
-
-const storedRunId = () => {
-  try {
-    return window.localStorage.getItem(REPORT_RUN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-const rememberRunId = (runId) => {
-  try {
-    window.localStorage.setItem(REPORT_RUN_KEY, runId);
-  } catch {
-    // Un stockage refusé coûte la reprise après rechargement, rien de plus.
-  }
-};
-
-const forgetRunId = () => {
-  try {
-    window.localStorage.removeItem(REPORT_RUN_KEY);
-  } catch {
-    // Idem.
-  }
 };
 
 const ArgumentAnalyzer = () => {

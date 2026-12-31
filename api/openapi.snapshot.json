@@ -1087,6 +1087,49 @@
         }
       }
     },
+    "/api/spectacular/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "Proposals & Deliberation"
+        ],
+        "summary": "Get Spectacular Run State",
+        "description": "#4347 — what the « Spectacular » tab draws: the run the visitor asked\nfor, section by section.\n\nThe tab draws the run the analysis page already started (#4319): the same\nidentifier, the same store, the same stated reading time. **No second run\nand no new paid call** — this route reads what that run wrote.\n\nWhat leaves is the **closed list** of the fields, written in the response\nmodel: the text the run was given does not come back, and no internal\nidentifier does either. A section the run left empty says which cause\napplies — the phase did not run, it failed with its cause, or it ran and\nfound nothing — never a zero in place of an absence.\n\n``404`` for a run this process never opened, for one whose stated time\nhas passed, and for a debate run: the three are the same to this route.",
+        "operationId": "get_spectacular_run_state_api_spectacular_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpectacularRunState"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/status": {
       "get": {
         "summary": "Status Endpoint",
@@ -6420,6 +6463,203 @@
           "blocked"
         ],
         "title": "ShieldValidateResponse"
+      },
+      "SpectacularField": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The field's name in the closed list"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label",
+            "description": "What the page calls this field"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "number",
+              "items"
+            ],
+            "title": "Kind"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "What the run wrote; absent when the field is absent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "kind"
+        ],
+        "title": "SpectacularField",
+        "description": "One field of a section, from the closed list of #4347.\n\nThe page draws a field by its ``kind``: ``text`` is a passage or a line,\n``number`` is a count, ``items`` is a list of what the run found (each item\nbeing a mapping of names to values, or a line).\n\nA field that the closed list does not name does not leave the process:\nthe model is the list."
+      },
+      "SpectacularRunState": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ReportRunStatus"
+          },
+          "phases_done": {
+            "type": "integer",
+            "title": "Phases Done",
+            "default": 0
+          },
+          "phases_total": {
+            "type": "integer",
+            "title": "Phases Total",
+            "default": 0
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SpectacularSection"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Why the run failed, named by type"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At",
+            "description": "When the run ended; absent while it goes on"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At",
+            "description": "When the result stops being readable; absent while the run goes on"
+          },
+          "retention_seconds": {
+            "type": "integer",
+            "title": "Retention Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "status",
+          "started_at",
+          "retention_seconds"
+        ],
+        "title": "SpectacularRunState",
+        "description": "#4347 — what the tab reads at the address of the run the visitor asked\nfor.\n\nThe same moves as a report run (#4319): ``phases_done`` out of\n``phases_total`` while the run goes on, then the sections the run wrote.\nThe text the run was given is never part of it."
+      },
+      "SpectacularSection": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The section's name in the closed list"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "What the page calls this section"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "written",
+              "empty",
+              "phase_not_run",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cause",
+            "description": "Why the phase failed, named by type"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SpectacularField"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "title",
+          "status"
+        ],
+        "title": "SpectacularSection",
+        "description": "One section of the tab, and what it says about the run.\n\n``status`` names the cause of an empty section, never a zero in its place:\n\n- ``written`` — the phase ran and wrote something;\n- ``empty`` — the phase ran and found nothing;\n- ``phase_not_run`` — the phase did not run (it is not in this run's\n  workflow, it was skipped, or the run failed before it);\n- ``failed`` — the phase ran and failed; ``cause`` then names it."
       },
       "StatusResponse": {
         "properties": {

@@ -191,6 +191,7 @@ from .act3_render_contract import (  # #3560 ask 3 — carried or counted
     apply_act3_render_contract,
 )
 from .fr_accord import accord
+from .virtue_labels import VIRTUE_DISPLAY_FR as _VIRTUE_DISPLAY_FR  # #3244, #4347
 from .global_projection import (
     GlobalFinding,
     _MAX_CONVERGENCE_FINDINGS,
@@ -1276,17 +1277,12 @@ _DISCOURSE_BAR = 0.75
 # the prompt keeps them too (the data side, the ``social_choice`` precedent
 # #3238). An id missing here falls through as itself and reddens the
 # totality witness (the mapping reads the producer's own ``VERTUES``).
-VIRTUE_DISPLAY_FR = {
-    "clarte": "clarté",
-    "pertinence": "pertinence",
-    "presence_sources": "présence de sources",
-    "refutation_constructive": "réfutation constructive",
-    "structure_logique": "structure logique",
-    "analogie_pertinente": "analogie pertinente",
-    "fiabilite_sources": "fiabilité des sources",
-    "exhaustivite": "exhaustivité",
-    "redondance_faible": "faible redondance",
-}
+#
+# The table itself lives in ``virtue_labels`` (#4347): the « Spectacular »
+# tab reads it too, and this module costs twelve seconds to import — a tab
+# that reads a run must not pay for the whole report. It is re-exported here,
+# so the readers that import it from this module keep importing it from here.
+VIRTUE_DISPLAY_FR = _VIRTUE_DISPLAY_FR
 
 
 def _passed_strengths(strengths: List[QualityStrength]) -> List[QualityStrength]:

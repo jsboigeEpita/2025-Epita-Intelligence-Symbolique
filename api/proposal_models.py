@@ -2,7 +2,7 @@
 
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 #: #4265 (item 349) — the modes whose engine writes the readable report. The
@@ -79,9 +79,11 @@ class CustomWorkflowRequest(BaseModel):
         description="AI Shield preset: off (default), basic, advanced, output_only, strict",
     )
     # Parametric selectors — democratech track (north-star R311, #910)
-    vote_method: Literal["copeland", "approval", "stv", "schulze", "kemeny_young"] = Field(
-        "copeland",
-        description="Social choice voting method for governance analysis",
+    vote_method: Literal["copeland", "approval", "stv", "schulze", "kemeny_young"] = (
+        Field(
+            "copeland",
+            description="Social choice voting method for governance analysis",
+        )
     )
     consensus_threshold: float = Field(
         0.7,
@@ -90,7 +92,9 @@ class CustomWorkflowRequest(BaseModel):
         description="Consensus threshold (0.0–1.0) for governance metrics",
     )
     # Orchestration mode selector (north-star R311, #917)
-    orchestration_mode: Literal["pipeline", "conversational", "hierarchical", "sherlock_modern"] = Field(
+    orchestration_mode: Literal[
+        "pipeline", "conversational", "hierarchical", "sherlock_modern"
+    ] = Field(
         "pipeline",
         description="Orchestration mode: pipeline (sequential DAG, default), "
         "conversational (multi-agent dialogue), hierarchical (strategic planning), "
@@ -384,6 +388,86 @@ class DebateRunState(BaseModel):
     phases_done: int = 0
     phases_total: int = 0
     debate: Optional[DebatePayload] = None
+    error: Optional[str] = Field(
+        default=None, description="Why the run failed, named by type"
+    )
+    started_at: datetime
+    completed_at: Optional[datetime] = Field(
+        default=None, description="When the run ended; absent while it goes on"
+    )
+    expires_at: Optional[datetime] = Field(
+        default=None,
+        description="When the result stops being readable; absent while the run "
+        "goes on",
+    )
+    retention_seconds: int
+
+
+# ──── Spectacular runs (#4347) ────
+
+#: How the page draws a field of the closed list.
+SpectacularFieldKind = Literal["text", "number", "items"]
+
+#: What a section says about the run — the cause of an empty section, never a
+#: zero in its place.
+SpectacularSectionStatus = Literal["written", "empty", "phase_not_run", "failed"]
+
+
+class SpectacularField(BaseModel):
+    """One field of a section, from the closed list of #4347.
+
+    The page draws a field by its ``kind``: ``text`` is a passage or a line,
+    ``number`` is a count, ``items`` is a list of what the run found (each item
+    being a mapping of names to values, or a line).
+
+    A field that the closed list does not name does not leave the process:
+    the model is the list.
+    """
+
+    key: str = Field(..., description="The field's name in the closed list")
+    label: str = Field(..., description="What the page calls this field")
+    kind: SpectacularFieldKind
+    value: Optional[Union[str, int, float, List[str], List[Dict[str, Any]]]] = Field(
+        default=None,
+        description="What the run wrote; absent when the field is absent",
+    )
+
+
+class SpectacularSection(BaseModel):
+    """One section of the tab, and what it says about the run.
+
+    ``status`` names the cause of an empty section, never a zero in its place:
+
+    - ``written`` — the phase ran and wrote something;
+    - ``empty`` — the phase ran and found nothing;
+    - ``phase_not_run`` — the phase did not run (it is not in this run's
+      workflow, it was skipped, or the run failed before it);
+    - ``failed`` — the phase ran and failed; ``cause`` then names it.
+    """
+
+    key: str = Field(..., description="The section's name in the closed list")
+    title: str = Field(..., description="What the page calls this section")
+    status: SpectacularSectionStatus
+    cause: Optional[str] = Field(
+        default=None, description="Why the phase failed, named by type"
+    )
+    fields: List[SpectacularField] = Field(default_factory=list)
+
+
+class SpectacularRunState(BaseModel):
+    """#4347 — what the tab reads at the address of the run the visitor asked
+    for.
+
+    The same moves as a report run (#4319): ``phases_done`` out of
+    ``phases_total`` while the run goes on, then the sections the run wrote.
+    The text the run was given is never part of it.
+    """
+
+    run_id: str
+    status: ReportRunStatus
+    phases_done: int = 0
+    phases_total: int = 0
+    sections: List[SpectacularSection] = Field(default_factory=list)
     error: Optional[str] = Field(
         default=None, description="Why the run failed, named by type"
     )

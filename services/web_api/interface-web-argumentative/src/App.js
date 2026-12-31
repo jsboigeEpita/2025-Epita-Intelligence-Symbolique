@@ -43,9 +43,8 @@ function App() {
     return null;
   };
 
-  // Spectacular tab works with mock data (no API required)
-  const isSpectacular = activeTab === 'spectacular';
-
+  // #4347 — the « Spectacular » tab reads a run of the API like the other
+  // tabs: it needs the API, and it says so when the API is down.
   return (
     <div className="App">
       <header className="App-header">
@@ -69,7 +68,7 @@ function App() {
               key={tab.id}
               className={`tab-button ${activeTab === tab.id ? 'active' : ''}`}
               onClick={() => setActiveTab(tab.id)}
-              disabled={apiStatus !== 'connected' && tab.id !== 'spectacular'}
+              disabled={apiStatus !== 'connected'}
               data-testid={
                 tab.id === 'analyzer' ? 'analyzer-tab' :
                 tab.id === 'fallacies' ? 'fallacy-detector-tab' :
@@ -87,7 +86,7 @@ function App() {
       </nav>
 
       <main className="main-content">
-        {(apiStatus !== 'connected' && !isSpectacular) ? (
+        {(apiStatus !== 'connected') ? (
           <div className="api-error-state">
             <div className="error-icon">🚫</div>
             <h2>API Indisponible</h2>
