@@ -11,7 +11,7 @@ counts of documents.
 Severity is reported only where the cited reading classed it; **undecided**
 means that this inventory cannot establish the classification. **Fixable**
 means a concrete repair route exists, not that it has been shown effective on
-c30. No gap is declared beyond the architecture's reach on this evidence.
+c30. A scoped limit is recorded separately below; it is not a universal claim about a lens.
 
 | Reader-facing gap | Recorded extent and severity | Owner | What was tried and what it showed | Classification and next deciding evidence |
 | --- | --- | --- | --- | --- |
