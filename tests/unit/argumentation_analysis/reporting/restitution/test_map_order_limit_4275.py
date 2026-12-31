@@ -2,9 +2,11 @@
 
 Measured on c29a: the map of today printed none of the 29 to 82 reasons the
 text gives, on six of nine documents. The order kept on #4275 prints what the
-arguing movements say, want admitted and give as reasons, then what they
-answer, then the first fallacy of each movement, then the same content for the
-narrative movements, then everything else in today's order; the unsaid premise
+arguing movements want admitted and give as reasons, then what they answer,
+then the first fallacy of each movement, then the same content for the
+narrative movements, then everything else in today's order. Since c30 the one
+sentence that says what a movement does comes before all of it, for the
+narrative movements too: a play had 17 bare headings of 45. The unsaid premise
 stays in the state and is not printed; the map may run to 1.5 times the length
 of the acts.
 """
@@ -84,14 +86,19 @@ def test_the_map_may_run_to_one_and_a_half_times_the_length_of_the_acts():
 
 
 def test_a_tight_budget_prints_what_the_text_says_before_our_own_findings():
-    """The arguing movement's content first; the narrative's and our own
-    findings wait."""
+    """What each movement says, then the arguing movement's content; what the
+    narrative wants admitted and our own findings wait."""
     state, reading = _state_and_reading()
     movements, _, _, unplaced = join(state, reading)
     c = candidates(movements)
-    assert [x[0] for x in c[:3]] == ["fait", "these", "raisons"]
-    assert all(movements[x[1]].get("role") == "pilier" for x in c[:3])
-    part_first = render_map(reading, movements, set(c[:3]), unplaced)
+    assert [x[0] for x in c[:4]] == ["fait", "fait", "these", "raisons"]
+    assert [movements[x[1]].get("role") for x in c[:4]] == [
+        "pilier",
+        "recit",
+        "pilier",
+        "pilier",
+    ]
+    part_first = render_map(reading, movements, set(c[:4]), unplaced)
     text, _, kinds = fill(reading, movements, unplaced, len(part_first))
     assert text == part_first
     assert (
@@ -102,31 +109,55 @@ def test_a_tight_budget_prints_what_the_text_says_before_our_own_findings():
         in text
     )
     assert "Le récit veut faire admettre" not in text
-    assert "Raconte l'histoire de la mesure." not in text
+    assert "Raconte l'histoire de la mesure." in text
     assert kinds["fal"] == [0, 1]
 
 
+def test_no_movement_is_a_bare_heading_when_our_findings_would_spend_the_limit():
+    """The limit that used to hold the arguing movement and its fallacy, and to
+    leave the narrative movement as a heading with nothing under it."""
+    state, reading = _state_and_reading()
+    movements, _, _, unplaced = join(state, reading)
+    before = {(k, 1, 0) for k in ("fait", "these", "raisons", "repond", "fal")}
+    limit = len(render_map(reading, movements, before, unplaced))
+    text, _, kinds = fill(reading, movements, unplaced, limit)
+    assert len(text) <= limit
+    assert kinds["fait"] == [2, 2]
+    # What the arguing movement wants admitted does not pay for it.
+    assert kinds["these"][0] >= 1 and ("La mesure protège" in text)
+    assert "Une raison que le texte donne pour la mesure." in text
+
+
+def test_a_limit_too_short_for_the_arguing_movements_still_groups_the_story():
+    """The last resort is the one of #4275: under a limit that cannot hold what
+    the arguing movements say, neighbouring narrative movements are grouped."""
+    state, reading = _state_and_reading()
+    story = reading["mouvements"][0]
+    reading["mouvements"].insert(1, {**story, "start": 10, "debut": FIRST[10:]})
+    movements, _, _, unplaced = join(state, reading)
+    limit = len(render_map(reading, movements, set(), unplaced, collapse=True)) + 5
+    text, _, _ = fill(reading, movements, unplaced, limit)
+    assert len(text) <= limit
+    assert "2 mouvements de récit" in text
+
+
 def test_the_order_of_candidates_is_the_one_kept():
-    """Arguing content, then the answer, then the first fallacy, then the
-    narrative content; everything else after."""
+    """What each movement says, then the arguing content, the answer, the first
+    fallacy, the rest of the narrative content; everything else after."""
     state, reading = _state_and_reading()
     movements, _, _, unplaced = join(state, reading)
     c = candidates(movements)
     kinds = [x[0] for x in c]
-    assert kinds[:8] == [
-        "fait",
-        "these",
-        "raisons",
-        "repond",
-        "fal",
-        "fait",
-        "these",
-        "raisons",
+    assert c[:8] == [
+        ("fait", 1, 0),
+        ("fait", 0, 0),
+        ("these", 1, 0),
+        ("raisons", 1, 0),
+        ("repond", 1, 0),
+        ("fal", 1, 0),
+        ("these", 0, 0),
+        ("raisons", 0, 0),
     ]
-    assert c[:3] == [("fait", 1, 0), ("these", 1, 0), ("raisons", 1, 0)]
-    assert c[3] == ("repond", 1, 0)
-    assert c[4] == ("fal", 1, 0)
-    assert c[5:8] == [("fait", 0, 0), ("these", 0, 0), ("raisons", 0, 0)]
     assert kinds.index("obj") > 7
     assert "qual" not in kinds
 

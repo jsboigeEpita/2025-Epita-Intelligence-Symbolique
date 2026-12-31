@@ -500,10 +500,16 @@ def _today_candidates(mv: list[Record]) -> list[Candidate]:
 def candidates(mv: list[Record]) -> list[Candidate]:
     """The order the map fills in (#4275): the text's own content first.
 
-    What the arguing movements say, want admitted and give as reasons; then
-    what they answer; then the first fallacy of each movement; then the same
-    content for the narrative movements; then everything else in today's
-    order. The unsaid premise stays in the state and is not a candidate.
+    The one sentence that says what each movement does; then what the arguing
+    movements want admitted and give as reasons; then what they answer; then
+    the first fallacy of each movement; then what the narrative movements want
+    admitted; then everything else in today's order. The unsaid premise stays
+    in the state and is not a candidate.
+
+    The sentence comes first for the narrative movements too. It used to wait
+    behind our own findings, and on a play the findings had spent the limit:
+    17 movements of 45 were printed as a heading in the document's language
+    and nothing under it.
     """
     c = _today_candidates(mv)
     has = set(c)
@@ -514,12 +520,15 @@ def candidates(mv: list[Record]) -> list[Candidate]:
             x
             for i in seen
             if is_narr(mv[i]) == narrative
-            for x in (("fait", i, 0), ("these", i, 0), ("raisons", i, 0))
+            for x in (("these", i, 0), ("raisons", i, 0))
             if x in has
         ]
 
+    told = [("fait", i, 0) for i in seen if ("fait", i, 0) in has]
     first = (
-        said(narrative=False)
+        [x for x in told if not is_narr(mv[x[1]])]
+        + [x for x in told if is_narr(mv[x[1]])]
+        + said(narrative=False)
         + [x for x in c if x[0] == "repond"]
         + [x for x in c if x[0] == "fal" and x[2] == 0]
         + said(narrative=True)
