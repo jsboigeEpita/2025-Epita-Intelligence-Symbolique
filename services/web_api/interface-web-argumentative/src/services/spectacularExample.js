@@ -158,6 +158,12 @@ export const EXAMPLE_SPECTACULAR = {
             '2 des 3 arguments du graphe restent debout ; 1 est écarté par une attaque.',
         },
         {
+          key: 'debout',
+          label: 'Les arguments qui restent debout',
+          kind: 'items',
+          value: [EXAMPLE_COUNTER, EXAMPLE_ARGUMENT],
+        },
+        {
           key: 'écartés',
           label: 'Arguments écartés',
           kind: 'items',

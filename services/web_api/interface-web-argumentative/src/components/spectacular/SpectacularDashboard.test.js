@@ -264,3 +264,166 @@ describe("SpectacularDashboard — l'onglet dessine la course demandée", () => 
     expect(screen.queryByTestId('example-badge')).not.toBeInTheDocument();
   });
 });
+
+// #4349 — two sections draw a view of their own, from the same fields: the
+// attack graph and the descent by family. They used to be components no page
+// drew, fed by invented data; the page drew every section as a list.
+describe('SpectacularDashboard — deux sections dessinent une vue à elles', () => {
+  const originalFetch = global.fetch;
+
+  const OPENING = 'Les bibliothèques de quartier devraient rester ouvertes le soir.';
+  const CALM = 'Elles sont le seul lieu calme où les étudiants révisent.';
+  const HOME = 'Certaines personnes préfèrent travailler chez elles.';
+
+  // The same invented run as above, with the two sections their views read.
+  const DUNG = section('dung', 'Dung', 'written', [
+    {
+      key: 'attaques',
+      label: 'Qui attaque qui',
+      kind: 'items',
+      value: [{ Attaque: HOME, Cible: OPENING }],
+    },
+    {
+      key: 'bilan',
+      label: 'Qui reste debout',
+      kind: 'text',
+      value: '2 des 3 arguments du graphe restent debout ; 1 est écarté par une attaque.',
+    },
+    {
+      key: 'debout',
+      label: 'Les arguments qui restent debout',
+      kind: 'items',
+      value: [CALM, HOME],
+    },
+    { key: 'écartés', label: 'Arguments écartés', kind: 'items', value: [OPENING] },
+  ]);
+  const SOPHISMES = section('sophismes', 'Sophismes', 'written', [
+    {
+      key: 'sophismes',
+      label: 'Sophismes repérés',
+      kind: 'items',
+      value: [
+        {
+          Type: 'Simplification abusive',
+          Famille: 'Insuffisance',
+          Passage: 'seul lieu calme',
+          Cible: CALM,
+          Justification: 'Le texte ne pèse aucun des autre lieu de révision.',
+          Confiance: 0.6,
+        },
+      ],
+    },
+  ]);
+  const withViews = (overrides = {}) =>
+    runState({ sections: [...runState().sections, DUNG, SOPHISMES], ...overrides });
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.localStorage.setItem('epita:report-run', RUN_ID);
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    window.localStorage.clear();
+  });
+
+  test('la section Dung est dessinée par le graphe des attaques', async () => {
+    mockFetch(withViews());
+    render(<SpectacularDashboard />);
+    const dung = await screen.findByTestId('section-dung');
+    expect(await within(dung).findByTestId('dung-graph')).toBeInTheDocument();
+    expect(within(dung).getAllByTestId('dung-node')).toHaveLength(3);
+    expect(
+      within(dung).getAllByTestId('dung-node-state').map((state) => state.textContent)
+    ).toEqual(['reste debout', 'reste debout', 'écarté par une attaque']);
+    expect(within(dung).getByText('attaque « ' + OPENING + ' »')).toBeInTheDocument();
+  });
+
+  test('MUTATION — un champ que la vue dessine n’est pas dessiné une seconde fois', async () => {
+    // The page used to draw every section as a list of its fields: the graph
+    // and the list would both show the attacks.
+    mockFetch(withViews());
+    render(<SpectacularDashboard />);
+    const dung = await screen.findByTestId('section-dung');
+    await within(dung).findByTestId('dung-graph');
+    expect(within(dung).queryByText('Qui attaque qui')).not.toBeInTheDocument();
+    expect(within(dung).queryByText('Arguments écartés')).not.toBeInTheDocument();
+    // The argument set aside is shown once as an argument of the graph, and
+    // once more inside the attack that names it — never a third time.
+    expect(within(dung).getAllByText(OPENING)).toHaveLength(1);
+    expect(
+      within(dung).getByText('est attaqué par « ' + HOME + ' »')
+    ).toBeInTheDocument();
+  });
+
+  test('la section Sophismes est dessinée par la descente par famille', async () => {
+    mockFetch(withViews());
+    render(<SpectacularDashboard />);
+    const sophismes = await screen.findByTestId('section-sophismes');
+    expect(await within(sophismes).findByTestId('fallacy-taxonomy')).toBeInTheDocument();
+    expect(within(sophismes).getByTestId('taxonomy-family')).toHaveTextContent('Insuffisance');
+    expect(within(sophismes).getByTestId('taxonomy-summary')).toHaveTextContent(
+      '1 sophisme repéré'
+    );
+    // The confidence keeps its French decimal comma, here as everywhere.
+    expect(within(sophismes).getByText('0,6')).toBeInTheDocument();
+    expect(within(sophismes).queryByText('Sophismes repérés')).not.toBeInTheDocument();
+  });
+
+  test('un champ que la vue ne dessine pas est dessiné comme dans les autres sections', async () => {
+    mockFetch(
+      runState({
+        sections: [
+          {
+            ...DUNG,
+            fields: [
+              ...DUNG.fields,
+              { key: 'autre', label: 'Une autre lecture', kind: 'text', value: 'une phrase' },
+            ],
+          },
+        ],
+      })
+    );
+    render(<SpectacularDashboard />);
+    const dung = await screen.findByTestId('section-dung');
+    expect(await within(dung).findByTestId('dung-graph')).toBeInTheDocument();
+    expect(within(dung).getByText('Une autre lecture')).toBeInTheDocument();
+    expect(within(dung).getByText('une phrase')).toBeInTheDocument();
+  });
+
+  test('une section sans rien dessine sa vue comme absente, et dit sa cause', async () => {
+    mockFetch(
+      runState({
+        sections: [
+          section('dung', 'Dung', 'phase_not_run'),
+          section('sophismes', 'Sophismes', 'empty'),
+        ],
+      })
+    );
+    render(<SpectacularDashboard />);
+    await screen.findByTestId('section-sophismes');
+    expect(screen.queryByTestId('dung-graph')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('fallacy-taxonomy')).not.toBeInTheDocument();
+    expect(screen.getByTestId('status-dung')).toHaveTextContent(
+      "Cette phase n'a pas tourné dans cette course"
+    );
+    expect(screen.getByTestId('status-sophismes')).toHaveTextContent(
+      "La phase a tourné et n'a rien trouvé"
+    );
+  });
+
+  test("l’exemple inventé est dessiné par les deux vues, et le graphe nomme ceux qui restent debout", async () => {
+    window.localStorage.removeItem('epita:report-run');
+    render(<SpectacularDashboard />);
+    fireEvent.click(screen.getByTestId('load-example'));
+    expect(await screen.findByTestId('example-badge')).toBeInTheDocument();
+    const dung = screen.getByTestId('section-dung');
+    expect(within(dung).getByTestId('dung-graph')).toBeInTheDocument();
+    expect(
+      within(dung).getAllByTestId('dung-node-state').map((state) => state.textContent)
+    ).toEqual(['reste debout', 'reste debout', 'écarté par une attaque']);
+    expect(
+      within(screen.getByTestId('section-sophismes')).getByTestId('fallacy-taxonomy')
+    ).toBeInTheDocument();
+  });
+});
