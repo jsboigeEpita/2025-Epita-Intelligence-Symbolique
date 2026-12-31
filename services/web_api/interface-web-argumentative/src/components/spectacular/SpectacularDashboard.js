@@ -12,6 +12,7 @@ import {
 import ReportText from '../ReportText';
 import DungGraph, { DUNG_FIELDS } from './DungGraph';
 import FallacyTaxonomy, { TAXONOMY_FIELDS } from './FallacyTaxonomy';
+import JtmsBeliefTree, { SET_ASIDE_FIELDS } from './JtmsBeliefTree';
 import { Item, shown } from './specParts';
 
 // #4347 — the tab draws the run the visitor asked for on the analysis page
@@ -37,6 +38,11 @@ import { Item, shown } from './specParts';
 // attack graph — each argument once, with its state and whom it attacks —
 // and the descent by family, which groups the fallacies the run found. Both
 // used to be components no page drew, fed by invented data.
+//
+// A third draws one since queue row 411 of #4349: the arguments our analysis
+// set aside — with their author named, since the text does not retract
+// itself — why, what falls with them, and what rests on what. It used to be
+// an explorer of the network's beliefs, fed by invented data.
 
 // What each state of a section is said, in French.
 const SECTION_STATUS_LABELS = {
@@ -82,12 +88,13 @@ function Field({ field }) {
 }
 
 // The sections that draw a view of their own instead of the list of their
-// fields (#4349): the attack graph, and the descent by family. Each view
-// says which fields it draws — the others are drawn the common way, so a
-// field the view does not know is never lost.
+// fields (#4349): the attack graph, the descent by family, and the arguments
+// set aside. Each view says which fields it draws — the others are drawn the
+// common way, so a field the view does not know is never lost.
 const SECTION_VIEWS = {
   dung: { View: DungGraph, fields: DUNG_FIELDS },
   sophismes: { View: FallacyTaxonomy, fields: TAXONOMY_FIELDS },
+  retraits: { View: JtmsBeliefTree, fields: SET_ASIDE_FIELDS },
 };
 
 // A section of the tab: its name, what it holds, and — when it holds nothing

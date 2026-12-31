@@ -25,9 +25,13 @@ Three rules hold the reader:
 **Fewer sections, each answering one question** (#4350): what the analysis
 found in the text, which fallacies it saw, what answers each argument, how
 solid each argument is, who attacks whom and who is left standing, the
-debate, the vote, the three acts. The other solvers (formal logic, JTMS,
-ATMS, ASPIC+, rankings, bipolar, belief revision) wait: a section without a
-reader's question behind it is not drawn.
+debate, the vote, the three acts. The other solvers (formal logic, ASPIC+,
+rankings, bipolar, belief revision) wait: a section without a reader's
+question behind it is not drawn. The two solvers of beliefs answer two
+questions of their own since #4349 (queue row 411) — which argument is set
+aside, by whom, and what falls with it; what the run recorded of the sets of
+arguments accepted together, which is **reported and not shown** (the sets
+say nothing of the text).
 
 **Every reader reads the shape its phase really writes** — the state writers
 (``state_writers`` / ``shared_state``), not a shape remembered from another
@@ -111,14 +115,17 @@ _ITEM_LABELS = {
     "force": "Force",
     "issue": "Issue",
     "justification": "Justification",
+    "le_reste": "Le reste",
     "note": "Note",
     "origine": "Origine",
     "passage": "Passage",
+    "perd_appui": "Perdrait son appui",
     "point": "Point",
     "réplique": "Réplique",
     "revendication": "Revendication",
     "soutenus": "Soutenus",
     "soutien": "Soutien",
+    "tombe_avec": "Tombe avec lui",
     "type": "Type",
     "vise": "Vise",
     "vertus": "Vertus",
@@ -704,6 +711,291 @@ def _read_acts(state: Any) -> Dict[str, Any]:
     return found
 
 
+#: How the network of beliefs names an argument of the text: the unit's
+#: identifier, a colon, then its own copy of the words (``arg_12:…``). The
+#: page shows the statement the state holds for the unit, never that copy.
+_BELIEF_UNIT_RE = re.compile(r"^(arg_\d+):")
+
+#: The cause the network writes when **our** fallacy search sets an argument
+#: aside (``invoke_callables``, the belief phase): the family the detector
+#: retained, and the unit it retained it on.
+_SET_ASIDE_CAUSE_RE = re.compile(r"^set False by fallacy (.+) on unit (\S+)$")
+
+
+def _unit_of_belief(name: Any) -> Optional[str]:
+    """The unit a belief of the network names, when it names an argument."""
+    if not isinstance(name, str):
+        return None
+    match = _BELIEF_UNIT_RE.match(name)
+    return match.group(1) if match else None
+
+
+def _fallacies_placed_on(state: Any, unit: str) -> List[Dict[str, Any]]:
+    """The fallacies the descent placed on one argument — the unit it names."""
+    placed: List[Dict[str, Any]] = []
+    fallacies = _get(state, "identified_fallacies", {})
+    if isinstance(fallacies, dict):
+        for record in fallacies.values():
+            if isinstance(record, dict) and record.get("target_argument_id") == unit:
+                placed.append(record)
+    return placed
+
+
+def _answers_to(state: Any, unit: str) -> List[str]:
+    """The counter-arguments that answer one argument: our reason in words."""
+    answers: List[str] = []
+    for record in _get(state, "counter_arguments", []):
+        if not isinstance(record, dict) or record.get("target_arg_id") != unit:
+            continue
+        counter = _text(record.get("counter_content"))
+        if counter and counter not in answers:
+            answers.append(counter)
+    return answers
+
+
+def _set_aside_bilan(count: int, fallen: int) -> str:
+    """The count, and the truth about what falls — in the reader's words.
+
+    What sets an argument aside is our own fallacy search, never the text:
+    the sentence says who did it. And what falls with it is a fact about
+    what the run **recorded**: on the panel's 17 recorded states (31/12), 9
+    arguments were set aside and the only belief that fell with them was the
+    network's own bookkeeping — no other argument of the text. The sentence
+    says that plainly (« the run recorded no other argument that falls with
+    it ») instead of drawing an empty cascade.
+    """
+    noun = "argument" if count == 1 else "arguments"
+    pronoun = "lui" if count == 1 else "eux"
+    verb = "a" if count == 1 else "ont"
+    parts = [f"{count} {noun} {verb} été mis de côté par la recherche de sophismes"]
+    if not fallen:
+        parts.append(
+            f"La course n'a enregistré aucun autre argument qui tombe avec {pronoun}"
+        )
+    elif fallen == 1:
+        parts.append(f"avec {pronoun} tombe 1 autre argument")
+    else:
+        parts.append(f"avec {pronoun} tombent {fallen} autres arguments")
+    return ". ".join(parts) + "."
+
+
+def _read_set_aside(state: Any) -> Dict[str, Any]:
+    """Which argument is set aside, why, and what falls with it.
+
+    Read by hand on three recorded states before this reader was written
+    (#4349, queue row 411). The network's withdrawals (``jtms_retraction_chain``)
+    all have one author: **our** fallacy search. It sets an argument of the
+    text to false as soon as a fallacy is placed on it, and writes the cause
+    (« set False by fallacy <family> on unit <unit> »); what falls with the
+    argument is the network's own bookkeeping, and no other argument. So the
+    reader says:
+
+    - which argument — by its words, never by the network's copy of them;
+    - why — the family the detector retained, the justification it wrote,
+      and the counter-arguments that answer the argument: our words, shown
+      as ours (the sentence says the search did it);
+    - what falls with it — the arguments of the text the cascade names, and
+      the count when it names none.
+
+    Only that cause is read. A withdrawal with another cause is not an
+    argument our fallacy search set aside, and this reader does not know
+    what it is: it is not shown as one. The network's own beliefs — the
+    fallacy labels, the defeats, the rebuttals, the contradiction marker —
+    are the machinery's bookkeeping: none of them is an argument, none is
+    shown.
+
+    « What rests on what » is read beside it (``jtms_counterfactual_withdrawals``,
+    #3547): the argument that was withdrawn on a copy of the network, the
+    arguments that lost their only justification with it, and whether the
+    rest still stands. These are the supports the run read **in the text** —
+    not taken by rank — and they are not joined to the arguments set aside
+    (on the panel's states, none of the set-aside arguments is a premise of
+    one): the page draws them as a second field, not as their cascade.
+    """
+    items: List[Dict[str, Any]] = []
+    fallen_total = 0
+    for entry in _get(state, "jtms_retraction_chain", []):
+        if not isinstance(entry, dict):
+            continue
+        causes = entry.get("causes")
+        causes = causes if isinstance(causes, dict) else {}
+        for name in entry.get("retracted") or []:
+            if not isinstance(name, str):
+                continue
+            cause = causes.get(name)
+            match = _SET_ASIDE_CAUSE_RE.match(cause) if isinstance(cause, str) else None
+            unit = _unit_of_belief(name) if match else None
+            if match and match.group(2) != unit:
+                # The cause names the unit it acted on: when it is not the
+                # one the belief names, this reader does not know what was
+                # set aside — it is not shown as an argument.
+                unit = None
+            words = _unit_statement(state, unit) if unit else None
+            if unit is None or words is None:
+                continue
+            item: Dict[str, Any] = {"argument": words}
+            placed = _fallacies_placed_on(state, unit)
+            record = placed[0] if placed else {}
+            kind = _text(record.get("type")) or (match.group(1) if match else None)
+            if kind:
+                item["type"] = kind
+            family = _text(record.get("family"))
+            if family:
+                item["famille"] = family
+            justification = record.get("justification")
+            if isinstance(justification, str):
+                text = justification_without_tags(justification).strip()
+                if text:
+                    item["justification"] = text
+            answers = _answers_to(state, unit)
+            if answers:
+                item["contre"] = answers
+            fallen: List[str] = []
+            for fallen_name in entry.get("cascaded") or []:
+                fallen_unit = _unit_of_belief(fallen_name)
+                fallen_words = (
+                    _unit_statement(state, fallen_unit) if fallen_unit else None
+                )
+                if fallen_words and fallen_words not in fallen:
+                    fallen.append(fallen_words)
+            if fallen:
+                item["tombe_avec"] = fallen
+                fallen_total += len(fallen)
+            items.append(item)
+    found: Dict[str, Any] = {}
+    if items:
+        found["bilan"] = _set_aside_bilan(len(items), fallen_total)
+        found["retraits"] = items
+    return found
+
+
+#: What the page calls the rest of the arguments when one is withdrawn.
+_REST_STANDS = {True: "tient", False: "ne tient pas"}
+
+
+def _read_supports(state: Any) -> Dict[str, Any]:
+    """What rests on what: withdraw one argument, what loses its only support.
+
+    The state holds them as the pass wrote them (``state_writers``): the
+    premise by its unit, the beliefs that fell with it on the copy of the
+    network (each by its unit), and whether any other argument still stands.
+    A record whose premise or falls are not arguments of the text is not
+    shown: the page never shows the network's bookkeeping.
+    """
+    items: List[Dict[str, Any]] = []
+    for record in _get(state, "jtms_counterfactual_withdrawals", []):
+        if not isinstance(record, dict):
+            continue
+        premise = _unit_statement(state, record.get("premise_unit_id"))
+        if premise is None:
+            continue
+        loses: List[str] = []
+        for fallen in record.get("falls") or []:
+            if not isinstance(fallen, dict):
+                continue
+            words = _unit_statement(state, fallen.get("unit_id"))
+            if words and words not in loses:
+                loses.append(words)
+        if not loses:
+            continue
+        item: Dict[str, Any] = {"argument": premise, "perd_appui": loses}
+        measured = record.get("rest_stands")
+        rest = _REST_STANDS.get(measured) if isinstance(measured, bool) else None
+        if rest:
+            item["le_reste"] = rest
+        items.append(item)
+    return {"appuis": items}
+
+
+def _read_set_aside_with_supports(state: Any) -> Dict[str, Any]:
+    """The section's two readings, each with its own cause of absence: the
+    arguments set aside (and what falls with them), then what rests on what."""
+    found = dict(_read_set_aside(state))
+    found.update(_read_supports(state))
+    return found
+
+
+def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
+    """What the run recorded of « accepting these arguments together », and why
+    none of it is shown — in the reader's words.
+
+    An artefact is reported, not shown (queue row 411 of #4349). Read by hand
+    on the panel's 17 recorded states (31/12): the sets are formed by rank
+    and by mark — every argument, every one but the last, the best marked,
+    the first alone — and what a set derives rests on the rank of an argument
+    in the text, not on what it says. The set meant to leave out the
+    arguments a fallacy was placed on was never produced (0 of 17): its
+    targets are compared with the arguments' words. So these sets say
+    nothing of the text, and the page says so instead of drawing them.
+    ``test_the_page_still_has_reason_not_to_draw_the_sets`` goes red when
+    the producer stops forming them that way: the sentence is then wrong,
+    and this reader is the one to revisit.
+    """
+    noun = "ensemble" if count == 1 else "ensembles"
+    sentence = f"La course a essayé {count} {noun} d'arguments acceptés ensemble"
+    if size:
+        arguments = "argument" if size == 1 else "arguments"
+        sentence += f", bâti{'s' if count > 1 else ''} sur {size} {arguments}"
+    if count == 1:
+        if held:
+            sentence += " : il tient"
+        elif failed:
+            sentence += " : il se contredit"
+    elif held and not failed:
+        sentence += f" : les {count} tiennent"
+    elif failed and not held:
+        verb = "se contredit" if count == 1 else "se contredisent"
+        sentence += f" : les {count} {verb}"
+    else:
+        parts = []
+        if held == 1:
+            parts.append("1 tient")
+        elif held:
+            parts.append(f"{held} tiennent")
+        if failed == 1:
+            parts.append("1 se contredit")
+        elif failed:
+            parts.append(f"{failed} se contredisent")
+        if parts:
+            sentence += " : " + ", ".join(parts)
+    sentence += (
+        ". Aucun n'est montré : ces ensembles sont formés par rang et par note — "
+        "tous les arguments, tous sauf le dernier, les mieux notés, le premier "
+        "seul — et ce qu'ils en concluent s'appuie sur la place des arguments "
+        "dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte."
+    )
+    return sentence
+
+
+def _read_ensembles(state: Any) -> Dict[str, Any]:
+    """What the run recorded of the sets of arguments accepted together.
+
+    **Reported, not shown.** The reader counts — how many sets, on how many
+    arguments, how many hold — and sends one sentence. It sends none of what
+    the sets hold: their names are the engine's own (English templates), and
+    what each set derives is an artefact of our translation (see
+    ``_ensembles_constat``). The page that used to draw them (a selector of
+    sets, fed by invented data) is removed with this reader.
+    """
+    records = [
+        record
+        for record in _get(state, "atms_contexts", [])
+        if isinstance(record, dict)
+    ]
+    if not records:
+        return {}
+    sizes = [
+        len(record.get("assumptions") or [])
+        for record in records
+        if isinstance(record.get("assumptions"), list)
+    ]
+    held = sum(1 for record in records if record.get("coherent") is True)
+    failed = sum(1 for record in records if record.get("coherent") is False)
+    return {
+        "constat": _ensembles_constat(len(records), max(sizes, default=0), held, failed)
+    }
+
+
 #: The sections of the tab, in the order it draws them, with the fields each
 #: one may send: the closed list (#4347).
 SECTION_SPECS: Tuple[SectionSpec, ...] = (
@@ -754,6 +1046,31 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
         ),
         read=_read_dung,
     ),
+    # #4349 (queue row 411) — the two solvers of beliefs have their reader's
+    # questions now. « Which argument is set aside, why, and what falls with
+    # it »: the answer is read from the network, and it says that the author
+    # of a withdrawal is our own fallacy search. « Under which set of
+    # accepted arguments does the reasoning hold »: the sets the run
+    # recorded say nothing of the text, so the section reports them in one
+    # sentence and shows none of them — an artefact is reported, not shown.
+    SectionSpec(
+        key="retraits",
+        title="Arguments mis de côté",
+        capabilities=("belief_maintenance",),
+        fields=(
+            FieldSpec("bilan", "Le compte, et ce qui tombe", "text"),
+            FieldSpec("retraits", "Arguments mis de côté", "items"),
+            FieldSpec("appuis", "Ce qui repose sur quoi", "items"),
+        ),
+        read=_read_set_aside_with_supports,
+    ),
+    SectionSpec(
+        key="ensembles",
+        title="Arguments acceptés ensemble",
+        capabilities=("atms_reasoning",),
+        fields=(FieldSpec("constat", "Ce que la course a enregistré", "text"),),
+        read=_read_ensembles,
+    ),
     SectionSpec(
         key="debat",
         title="Débat",
@@ -783,10 +1100,12 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
     # engine's phases, which are identifiers of the machinery. What the reader
     # needs of it is already said, section by section: which phase did not run,
     # which failed. A section without a reader's question behind it goes.
-    # #4350 — the other solvers wait: formal logic, JTMS, ATMS, ASPIC+, the
-    # rankings, the bipolar reading and the belief revisions are no longer
-    # drawn. What they carried reached the reader in empty parts and in
-    # internal names; the report's own acts carry the same readings.
+    # #4350 — the other solvers wait: formal logic, ASPIC+, the rankings,
+    # the bipolar reading and the belief revisions are no longer drawn. What
+    # they carried reached the reader in empty parts and in internal names;
+    # the report's own acts carry the same readings. The two solvers of
+    # beliefs left that waiting class on 31/12 (#4349, queue row 411): see
+    # the two sections that follow « Attaques entre arguments ».
 )
 
 

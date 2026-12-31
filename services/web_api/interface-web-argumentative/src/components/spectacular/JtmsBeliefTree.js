@@ -1,200 +1,184 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { Item, fieldItems, fieldValue } from './specParts';
 import './JtmsBeliefTree.css';
 
-const STATUS_ICONS = {
-  valid: { icon: '✓', className: 'jtms-status-valid' },
-  invalid: { icon: '✗', className: 'jtms-status-invalid' },
-  unknown: { icon: '?', className: 'jtms-status-unknown' },
-};
+// #4349 (queue row 411) — the arguments our analysis set aside, and what
+// rests on what, drawn by what the run holds.
+//
+// The component used to be an explorer of the network's beliefs: a tree of
+// « root », « retracted » and « source » badges over invented names, fed by
+// no run, drawn by no page. On the panel's recorded states the network holds
+// 26 to 43 beliefs a document, and none of them is something to read.
+//
+// It now reads the « Arguments mis de côté » section (#4349) and draws what a
+// visitor can read there: the argument that was set aside — **by our own
+// fallacy search**, which the sentence and the badge both say, because the
+// text never retracts itself — why (the family the detector retained, its
+// justification, the counter-argument that answers it), and what falls with
+// it (the truth: on the recorded states, nothing else does). Then what
+// rests on what: withdraw this argument, and those lose their only support.
+//
+// Nothing is invented: an argument is shown by its words, a part the run did
+// not write is not drawn, and a part this view does not know is drawn the
+// common way — never lost.
+
+// The fields of the section this view draws: the others are drawn the
+// common way, so a field the view does not know is never lost.
+export const SET_ASIDE_FIELDS = ['bilan', 'retraits', 'appuis'];
+
+// What the page calls the author of a withdrawal. It is the sentence's own
+// wording (the route's ``_set_aside_bilan``): one word for one author.
+export const SET_ASIDE_BY = 'mis de côté par la recherche de sophismes';
+
+// The parts of a set-aside argument this view places itself, with the order
+// it places them in: why first, then our answer, then what falls.
+const SET_ASIDE_PARTS = ['Type', 'Famille', 'Justification', 'Contre-argument', 'Tombe avec lui'];
+
+// The parts of a support this view reads to write its sentence.
+const SUPPORT_ARGUMENT = 'Argument';
+const SUPPORT_LOSES = 'Perdrait son appui';
+const SUPPORT_REST = 'Le reste';
+
+// A passage — never an empty string, never another type.
+const words = (value) =>
+  typeof value === 'string' && value.trim() !== '' ? value : null;
+
+const present = (value) =>
+  value !== null && value !== undefined && value !== '' &&
+  !(Array.isArray(value) && value.length === 0);
 
 /**
- * Mock fixture for standalone development.
+ * The section's holdings, as the view draws them.
+ *
+ * An item is kept only when it names its argument by its words: the section
+ * names nothing by an identifier, so an item without words is not an
+ * argument, and it is not drawn. The parts the view does not place are kept
+ * apart (`rest`), to be drawn the common way.
  */
-export const MOCK_JTMS_DATA = {
-  beliefs: {
-    root_1: { name: 'root_1', label: 'Argument principal valide', valid: true, justifications: [], source: 'ExtractAgent' },
-    root_2: { name: 'root_2', label: 'Données empiriques confirmées', valid: true, justifications: [], source: 'ExtractAgent' },
-    derived_1: { name: 'derived_1', label: 'Conclusion intermédiaire', valid: true, justifications: ['root_1', 'root_2'], source: 'LogicAgent' },
-    derived_2: { name: 'derived_2', label: 'Inférence logique A', valid: true, justifications: ['derived_1'], source: 'FOLAgent' },
-    derived_3: { name: 'derived_3', label: 'Inférence logique B', valid: true, justifications: ['derived_1'], source: 'FOLAgent' },
-    retracted_1: {
-      name: 'retracted_1', label: 'Argument par autorité', valid: null,
-      justifications: ['root_2'],
-      retracted: true, retraction_reason: 'fallacy: appeal_to_authority',
-      source: 'ExtractAgent',
-    },
-    retracted_2: {
-      name: 'retracted_2', label: 'Conclusion basée sur argument retraité',
-      valid: null, justifications: ['retracted_1'],
-      retracted: true, retraction_reason: 'cascade: retracted_1 retracted',
-      source: 'LogicAgent',
-    },
-    root_3: { name: 'root_3', label: 'Hypothèse non vérifiée', valid: null, justifications: [], source: 'InformalAgent' },
-  },
-};
-
-function getBeliefStatus(valid) {
-  if (valid === true) return 'valid';
-  if (valid === false) return 'invalid';
-  return 'unknown';
+export function buildSetAside(fields) {
+  const item = (entry) => {
+    if (!entry || typeof entry !== 'object') return null;
+    const text = words(entry[SUPPORT_ARGUMENT]);
+    if (!text) return null;
+    return { text, entry };
+  };
+  return {
+    bilan: words(fieldValue(fields, 'bilan')),
+    setAside: fieldItems(fields, 'retraits').map(item).filter(Boolean),
+    supports: fieldItems(fields, 'appuis').map(item).filter(Boolean),
+  };
 }
 
-function BeliefNode({ belief, beliefs, childrenMap, depth = 0, hoveredId, setHoveredId }) {
-  const [collapsed, setCollapsed] = useState(false);
-  const status = getBeliefStatus(belief.valid);
-  const statusInfo = STATUS_ICONS[status];
-  const isRetracted = belief.retracted || belief.valid === null;
-  const isHovered = hoveredId === belief.name;
+const unknownParts = (entry, known) =>
+  Object.entries(entry).filter(
+    ([label, value]) => !known.includes(label) && present(value)
+  );
 
-  const childNames = (childrenMap && childrenMap[belief.name]) || [];
-  const children = childNames.map((n) => beliefs[n]).filter(Boolean);
+const list = (value) => (Array.isArray(value) ? value : [value]);
 
-  const isRoot = !belief.justifications || belief.justifications.length === 0;
-
+// An argument set aside: who did it, its words, why, and what falls with it.
+function SetAside({ text, entry }) {
+  const parts = SET_ASIDE_PARTS.filter((label) => present(entry[label])).map(
+    (label) => [label, entry[label]]
+  );
+  const rest = unknownParts(entry, [SUPPORT_ARGUMENT, ...SET_ASIDE_PARTS]);
   return (
-    <div className="jtms-node-wrapper">
-      <div
-        className={`jtms-node ${statusInfo.className} ${isRetracted ? 'jtms-retracted' : ''} ${isHovered ? 'jtms-hovered' : ''}`}
-        style={{ paddingLeft: depth * 24 + 12 }}
-        onMouseEnter={() => setHoveredId(belief.name)}
-        onMouseLeave={() => setHoveredId(null)}
-        data-testid={`belief-node-${belief.name}`}
-      >
-        {children.length > 0 && (
-          <button
-            className="jtms-collapse-btn"
-            onClick={() => setCollapsed(!collapsed)}
-            data-testid={`collapse-btn-${belief.name}`}
-          >
-            {collapsed ? '▶' : '▼'}
-          </button>
-        )}
-        {children.length === 0 && <span className="jtms-leaf-spacer" />}
-
-        <span className={`jtms-status-icon ${statusInfo.className}`}>
-          {statusInfo.icon}
+    <li className="set-aside-item" data-testid="set-aside-item">
+      <div className="set-aside-line">
+        <span className="set-aside-state" data-testid="set-aside-state">
+          {SET_ASIDE_BY}
         </span>
-
-        <span className={`jtms-belief-label ${isRetracted ? 'jtms-strikethrough' : ''}`}>
-          {belief.label || belief.name}
-        </span>
-
-        {isRoot && <span className="jtms-badge jtms-badge-root">root</span>}
-        {isRetracted && belief.retraction_reason && (
-          <span className="jtms-badge jtms-badge-retracted">retracted</span>
-        )}
-        {belief.source && <span className="jtms-badge jtms-badge-source">{belief.source}</span>}
+        <span className="set-aside-text">{text}</span>
       </div>
-
-      {isHovered && (
-        <div className="jtms-tooltip" style={{ marginLeft: depth * 24 + 40 }}>
-          <div className="jtms-tooltip-title">{belief.label || belief.name}</div>
-          <div className="jtms-tooltip-detail">Status: {status}</div>
-          {belief.justifications && belief.justifications.length > 0 && (
-            <div className="jtms-tooltip-detail">
-              Justifications: {belief.justifications.join(', ')}
-            </div>
-          )}
-          {isRetracted && belief.retraction_reason && (
-            <div className="jtms-tooltip-detail jtms-tooltip-retraction">
-              Reason: {belief.retraction_reason}
-            </div>
-          )}
-          {children.length > 0 && (
-            <div className="jtms-tooltip-detail">
-              Derives: {children.map((c) => c.name).join(', ')}
-            </div>
-          )}
-        </div>
-      )}
-
-      {!collapsed && children.length > 0 && (
-        <div className="jtms-children">
-          {children.map((child) => (
-            <BeliefNode
-              key={child.name}
-              belief={child}
-              beliefs={beliefs}
-              childrenMap={childrenMap}
-              depth={depth + 1}
-              hoveredId={hoveredId}
-              setHoveredId={setHoveredId}
-            />
+      {(parts.length > 0 || rest.length > 0) && (
+        <ul className="set-aside-parts">
+          {parts.map(([label, value]) => (
+            <li key={label} className="set-aside-part" data-testid="set-aside-part">
+              <span className="set-aside-part-label">{label} :</span>{' '}
+              <Item item={value} />
+            </li>
           ))}
-        </div>
+          {rest.length > 0 && (
+            <li className="set-aside-part" data-testid="set-aside-rest">
+              <Item item={Object.fromEntries(rest)} />
+            </li>
+          )}
+        </ul>
       )}
-    </div>
+    </li>
+  );
+}
+
+// What rests on what, as one sentence: « Si l'on retirait X, Y perdrait son
+// appui ; le reste tient. »
+function Support({ entry }) {
+  const falls = list(entry[SUPPORT_LOSES]).filter((value) => words(value));
+  const rest = words(entry[SUPPORT_REST]);
+  const others = unknownParts(entry, [SUPPORT_ARGUMENT, SUPPORT_LOSES, SUPPORT_REST]);
+  return (
+    <li className="set-aside-support" data-testid="set-aside-support">
+      <span className="set-aside-support-lead">Si l&apos;on retirait</span>{' '}
+      <span className="set-aside-support-premise">{entry[SUPPORT_ARGUMENT]}</span>
+      {falls.length > 0 && (
+        <>
+          {', '}
+          <span className="set-aside-support-lead">
+            {falls.length === 1 ? 'perdrait son appui :' : 'perdraient leur appui :'}
+          </span>{' '}
+          <Item item={falls} />
+        </>
+      )}
+      {rest && (
+        <>
+          {' ; '}
+          <span className="set-aside-support-lead">le reste</span> {rest}
+        </>
+      )}
+      {others.length > 0 && <Item item={Object.fromEntries(others)} />}
+    </li>
   );
 }
 
 /**
- * Build a tree structure where each belief appears exactly once.
- * A belief is a child of its first justification; if no justifications, it's a root.
+ * JtmsBeliefTree — the arguments our analysis set aside, why, what falls with
+ * them, and what rests on what. Fed by the fields of the « Arguments mis de
+ * côté » section of the run. The name is the file's history: what it draws is
+ * no longer a tree of beliefs.
  */
-function buildTree(beliefs) {
-  const claimed = new Set();
-  const childrenMap = {};
-
-  // First pass: assign each belief to its first justification's children list
-  Object.values(beliefs).forEach((b) => {
-    if (b.justifications && b.justifications.length > 0) {
-      const parent = b.justifications[0];
-      if (!childrenMap[parent]) childrenMap[parent] = [];
-      childrenMap[parent].push(b.name);
-      claimed.add(b.name);
-    }
-  });
-
-  const roots = Object.values(beliefs)
-    .filter((b) => !claimed.has(b.name))
-    .map((b) => b.name);
-
-  return { roots, childrenMap };
-}
-
-/**
- * JtmsBeliefTree — Collapsible tree explorer for JTMS beliefs with retraction cascades.
- */
-export default function JtmsBeliefTree({ data = MOCK_JTMS_DATA }) {
-  const [hoveredId, setHoveredId] = useState(null);
-  const beliefs = data.beliefs || {};
-  const { roots, childrenMap } = buildTree(beliefs);
-
-  const counts = { valid: 0, invalid: 0, unknown: 0, retracted: 0 };
-  Object.values(beliefs).forEach((b) => {
-    counts[getBeliefStatus(b.valid)]++;
-    if (b.retracted) counts.retracted++;
-  });
+export default function JtmsBeliefTree({ fields }) {
+  const { bilan, setAside, supports } = buildSetAside(fields);
+  // A section that holds nothing draws nothing here: the section itself says
+  // which cause applies (the phase did not run, failed, or found nothing).
+  if (!bilan && setAside.length === 0 && supports.length === 0) return null;
 
   return (
-    <div className="jtms-tree-container" data-testid="jtms-belief-tree">
-      <div className="jtms-tree-header">
-        <h3>JTMS Belief Explorer</h3>
-        <div className="jtms-summary">
-          <span className="jtms-summary-item jtms-status-valid">{counts.valid} valid</span>
-          <span className="jtms-summary-item jtms-status-invalid">{counts.invalid} invalid</span>
-          <span className="jtms-summary-item jtms-status-unknown">{counts.unknown} unknown</span>
-          {counts.retracted > 0 && (
-            <span className="jtms-summary-item jtms-status-retracted">{counts.retracted} retracted</span>
-          )}
+    <div className="set-aside" data-testid="set-aside">
+      {bilan && (
+        <p className="set-aside-bilan" data-testid="set-aside-bilan">
+          {bilan}
+        </p>
+      )}
+      {setAside.length > 0 && (
+        <ul className="set-aside-list">
+          {setAside.map((entry, index) => (
+            <SetAside
+              key={`${index}:${entry.text}`}
+              text={entry.text}
+              entry={entry.entry}
+            />
+          ))}
+        </ul>
+      )}
+      {supports.length > 0 && (
+        <div className="set-aside-supports">
+          <div className="set-aside-supports-title">Ce qui repose sur quoi</div>
+          <ul className="set-aside-support-list">
+            {supports.map((entry, index) => (
+              <Support key={`${index}:${entry.text}`} entry={entry.entry} />
+            ))}
+          </ul>
         </div>
-      </div>
-
-      <div className="jtms-tree-body">
-        {roots.length === 0 && (
-          <div className="jtms-empty">No beliefs to display.</div>
-        )}
-        {roots.map((name) => (
-          <BeliefNode
-            key={name}
-            belief={beliefs[name]}
-            beliefs={beliefs}
-            childrenMap={childrenMap}
-            hoveredId={hoveredId}
-            setHoveredId={setHoveredId}
-          />
-        ))}
-      </div>
+      )}
     </div>
   );
 }
