@@ -529,6 +529,15 @@ def _read_dung(state: Any) -> Dict[str, Any]:
         found["bilan"] = _dung_bilan(len(standing), len(rejected), len(undecided))
     texts = [
         text
+        for text in (_dung_unit(state, primary, arg) for arg in standing)
+        if text is not None
+    ]
+    if texts:
+        # The sentence above counts the standing arguments; this field names
+        # them (#4349): the reader sees which ones, by their words.
+        found["debout"] = texts
+    texts = [
+        text
         for text in (_dung_unit(state, primary, arg) for arg in rejected)
         if text is not None
     ]
@@ -736,6 +745,7 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
         fields=(
             FieldSpec("attaques", "Qui attaque qui", "items"),
             FieldSpec("bilan", "Qui reste debout", "text"),
+            FieldSpec("debout", "Les arguments qui restent debout", "items"),
             FieldSpec("écartés", "Arguments écartés", "items"),
             FieldSpec("en_suspens", "Arguments en suspens", "items"),
         ),
