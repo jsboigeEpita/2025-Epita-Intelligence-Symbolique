@@ -55,8 +55,9 @@ state): first-order entailment produced one correct finding of three on ten
 panel documents, with both wrong findings accepted by the solver (#3545);
 JTMS withdrawal answered the constructed question, but the same reason was
 present in both draws on only one of nine documents (#4272); DeLP's verdict
-reached 15 of 15 documents in the cited c28 reading, but the explanation by
-which the more specific rule wins was not built (#3546). These counts measure
+reached all 15 eligible document-draws across five c28 draws (45 states), not
+15 distinct documents. The explanation by which the more specific rule wins
+was not built (#3546). These counts measure
 different populations and are not counts of severe defects. The bipolar
 reader-facing gap remains in the table above. The five lens verdicts do not
 by themselves establish v1 exhaustion.
