@@ -37,9 +37,11 @@ from .proposal_models import (
     ReportRunAccepted,
     ReportRunState,
     ReportRunStatus,
+    SpectacularRunState,
     VoteCreate,
     VoteResponse,
 )
+from .spectacular_service import spectacular_sections
 
 logger = logging.getLogger(__name__)
 
@@ -495,6 +497,11 @@ class ReportRun:
     error: Optional[str] = None
     completed_at: Optional[datetime] = None
     kind: RunKind = "report"
+    #: #4347 — what the « Spectacular » tab draws: the state the run is
+    #: building (the live object, not a copy) and the phases it went through.
+    #: Both are in memory, like the run itself, and go with it.
+    spectacular_state: Any = None
+    spectacular_phases: List[Dict[str, Any]] = dataclasses.field(default_factory=list)
 
 
 class ReportRunStore:
@@ -559,6 +566,40 @@ class ReportRunStore:
         if run is None or run.kind != "debate":
             return None
         return DebateRunState(**self._moves(run), debate=run.debate)
+
+    def spectacular_run_state(self, run_id: str) -> Optional[SpectacularRunState]:
+        """#4347 — what the « Spectacular » tab reads: the sections the run
+        wrote, read from the state it built.
+
+        ``None`` for any other run — a debate is not a report, and the tab
+        draws the report's run — and for one whose stated time has passed.
+        """
+        self._drop_expired()
+        run = self._runs.get(run_id)
+        if run is None or run.kind != "report":
+            return None
+        sections = (
+            spectacular_sections(run.spectacular_state, run.spectacular_phases)
+            if run.spectacular_state is not None
+            else []
+        )
+        return SpectacularRunState(**self._moves(run), sections=sections)
+
+    def set_spectacular_material(
+        self, run_id: str, state: Any, phases: List[Dict[str, Any]]
+    ) -> None:
+        """#4347 — the material the tab draws: the live state of the run and
+        the phases it went through.
+
+        It is set as the run moves, so a tab opened during the run reads what
+        has been written so far. A debate run keeps none of it: the tab
+        draws the report's run.
+        """
+        run = self._runs.get(run_id)
+        if run is None or run.kind != "report":
+            return
+        run.spectacular_state = state
+        run.spectacular_phases = phases
 
     def _moves(self, run: ReportRun) -> Dict[str, Any]:
         """What the state of a run says in both kinds: where it stands, and
@@ -765,6 +806,36 @@ async def run_debate_run(
     await _run_the_workflow(store, run_id, request, debate_payload, label="Debate")
 
 
+def _phases_of(source: Any) -> List[Dict[str, Any]]:
+    """The phases a run went through, in the shape the tab reads (#4347).
+
+    The name, the status, the capability and the **typed** sense of a failure
+    (``timeout`` or ``exception``) — never the message of the failure, which
+    may quote the text the run was given.
+    """
+    if isinstance(source, dict):
+        items = list(source.items())
+    elif isinstance(source, (list, tuple)):
+        items = [(getattr(phase, "phase_name", ""), phase) for phase in source]
+    else:
+        items = []
+    phases: List[Dict[str, Any]] = []
+    for name, phase in items:
+        status = getattr(phase, "status", None)
+        status_value = getattr(status, "value", status)
+        phases.append(
+            {
+                "phase_name": name or getattr(phase, "phase_name", ""),
+                "status": (
+                    status_value if isinstance(status_value, str) else str(status_value)
+                ),
+                "capability": getattr(phase, "capability", "") or "",
+                "error_kind": getattr(phase, "error_kind", "") or "",
+            }
+        )
+    return phases
+
+
 async def _run_the_workflow(
     store: ReportRunStore,
     run_id: str,
@@ -793,6 +864,12 @@ async def _run_the_workflow(
         total = ctx.get("phases_total")
         total = total if isinstance(total, int) else 0
         store.set_progress(run_id, len(results), total)
+        # #4347 — the tab reads the state the run is building: it is set as
+        # the run moves, so a tab opened during the run reads what has been
+        # written so far.
+        state = ctx.get("unified_state") if isinstance(ctx, dict) else None
+        if state is not None:
+            store.set_spectacular_material(run_id, state, _phases_of(results))
         fresh = list(results.items())[announced:]
         announced = len(results)
         if fresh:
@@ -802,6 +879,13 @@ async def _run_the_workflow(
 
     try:
         result = await dispatch_workflow(request, checkpoint_callback=checkpoint)
+        # #4347 — the whole of what the run wrote, for the tab.
+        if isinstance(result, dict):
+            state = result.get("unified_state")
+            if state is not None:
+                store.set_spectacular_material(
+                    run_id, state, _phases_of(result.get("phases"))
+                )
         store.complete(run_id, read(result))
         await _settle(emissions)
         await _broadcast_ws(run_id, lambda m: m.broadcast_status(run_id, "completed"))

@@ -77,7 +77,11 @@ from argumentation_analysis.orchestration.delp_derivation import (
     strict_program_heads,
 )
 from argumentation_analysis.utils.taxonomy_loader import generic_fallacy_name
-from .cited_units import CUT_MARKER, truncate_at_boundary
+from .cited_units import (
+    CUT_MARKER,
+    truncate_at_boundary,
+    unit_statement_and_quote,
+)
 from .fr_accord import accord
 from .movement_render_contract import _runs
 from .native_dung import (
@@ -1043,7 +1047,6 @@ NO_ANCHOR = "sans ancre exacte dans le document"
 REFUSED_READING_LICENSE = "permis de lecture"
 REFUSED_ACT = "garde de l'acte"
 
-_QUOTE_HEAD = '[quote: "'
 _GUILLEMETS_RE = re.compile(r"[«»]")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?…])\s+")
 #: A sentence's end — a cut that lands there keeps a whole sentence, and the
@@ -1124,17 +1127,12 @@ def _anchor_candidates(unit_text: str) -> List[str]:
     next. A segment is cut at every guillemet, so the sentence's « … » never
     opens a second level.
     """
-    text = str(unit_text or "")
-    # A split at the LAST quote head, not a head window: both halves are read
-    # (the statement and the quote are each candidate stretches), so nothing
-    # is dropped here — which is also why the #2850 census must not read it as
-    # a coverage site. ``rpartition`` says the operation; ``text[:at]`` made
-    # the AST look like a truncation.
-    statement, sep, quote = text.rpartition(_QUOTE_HEAD)
-    if not sep:
-        statement, quote = text, ""
-    elif quote.endswith('"]'):
-        quote = quote[:-2]
+    # The split is at the LAST quote head, not a head window: both halves are
+    # read (the statement and the quote are each candidate stretches), so
+    # nothing is dropped — which is also why the #2850 census must not read it
+    # as a coverage site. The split has one home (``cited_units``): the
+    # « Spectacular » tab's reader reads the same notation (#4347).
+    statement, quote = unit_statement_and_quote(unit_text)
     whole = _segments(statement)
     sentences = [
         flat

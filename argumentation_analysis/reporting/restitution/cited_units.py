@@ -45,6 +45,33 @@ _MIN_BOUNDARY_SHARE = 0.5
 
 _SENTENCE_ENDS = (".", "!", "?", "…")
 
+#: The head of the passage a unit quotes. The state writer stores every
+#: extracted unit as ``{statement} [quote: "{quote}"]``
+#: (``state_writers._write_fact_extraction_to_state``).
+_QUOTE_HEAD = '[quote: "'
+
+
+def unit_statement_and_quote(unit_text: Any) -> Tuple[str, str]:
+    """A unit's own statement and the passage it quotes, apart.
+
+    A unit is stored as ``{statement} [quote: "{quote}"]``. The split is at
+    the LAST quote head (a statement may itself hold the notation), and the
+    quote's closing ``"]`` is not part of the quote. Text without the
+    notation is a statement and carries no quote.
+
+    One home for the split: the report's anchor candidates (#4115) and the
+    « Spectacular » tab's reader (#4347) read the same notation, so a
+    notation that changes changes here. This module stays light on purpose
+    (#2967): a reader must not pay for the report's imports.
+    """
+    text = str(unit_text or "")
+    statement, sep, quote = text.rpartition(_QUOTE_HEAD)
+    if not sep:
+        return text, ""
+    if quote.endswith('"]'):
+        quote = quote[:-2]
+    return statement, quote
+
 
 def truncate_at_boundary(text: Any, cap: int, marker: str = CUT_MARKER) -> str:
     """Cap length, cutting at a boundary — never mid-word (#2967 Expected 4).

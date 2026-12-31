@@ -48,6 +48,7 @@ def test_the_listing_budget_grows_with_the_workers_sharing_the_seat(
 ) -> None:
     """One budget per worker, capped — never a single literal."""
     monkeypatch.delenv("PYTEST_XDIST_WORKER_COUNT", raising=False)
+    monkeypatch.delenv(nested_pytest.SEAT_WORKERS_ENV, raising=False)
     assert nested_pytest.listing_budget() == nested_pytest.LISTING_BASE
 
     monkeypatch.setenv("PYTEST_XDIST_WORKER_COUNT", "1")
@@ -75,6 +76,7 @@ def test_the_walk_names_its_own_failure_and_not_the_childs(
         raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
 
     monkeypatch.setenv("PYTEST_XDIST_WORKER_COUNT", "2")
+    monkeypatch.delenv(nested_pytest.SEAT_WORKERS_ENV, raising=False)
     monkeypatch.setattr(nested_pytest.subprocess, "run", _expire)
 
     with pytest.raises(nested_pytest.ProcessListingFailed) as caught:

@@ -94,6 +94,22 @@ _ABBREVIATION_DOT_RE = re.compile(r"\b[A-Za-z]{1,2}\.$")
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
 
 
+def justification_without_tags(justification: Any) -> str:
+    """The justification as the detector wrote it, without the state's marks.
+
+    The writer appends ``[taxonomy:…]`` and ``[trace:…]`` to the justification
+    it stores. They are the RUN's words, not the detector's: the passage
+    search strips them before it looks for the document (#4284), and the
+    « Spectacular » tab shows the justification without them (#4347). The
+    pattern has one home — a new mark is removed here for every reader.
+
+    Only the marks are removed: the detector's own text is handed back as it
+    was written, so the passage search reads exactly what it read before
+    (#4284). A reader that wants it trimmed trims it on its side.
+    """
+    return _JUSTIFICATION_TAG_RE.sub("", justification or "")
+
+
 @dataclass
 class QuotedPassage:
     """One passage of the document, quoted by a justification.
@@ -300,7 +316,7 @@ def place_from_justification(
     none): it is not searched here — the resolver's own text match owns
     that — but it decides the reason when nothing else can be located.
     """
-    text = _JUSTIFICATION_TAG_RE.sub("", justification or "")
+    text = justification_without_tags(justification)
     document = document_text(state)
     located: List[QuotedPassage] = []
     seen: set[Tuple[int, int]] = set()

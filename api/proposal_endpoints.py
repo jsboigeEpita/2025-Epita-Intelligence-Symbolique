@@ -13,6 +13,7 @@ Routes:
     GET  /api/report/runs/{id} — Read the state of a report run (phases, report, or the reason)
     POST /api/debate/runs      — Start a debate run; answers at once with its identifier
     GET  /api/debate/runs/{id} — Read the state of a debate run (phases, exchanges, or the reason)
+    GET  /api/spectacular/runs/{id} — Read what a report run wrote, section by section (#4347)
 """
 
 import asyncio
@@ -39,6 +40,7 @@ from .proposal_models import (
     ReportRunAccepted,
     ReportRunRequest,
     ReportRunState,
+    SpectacularRunState,
     VoteCreate,
     VoteResponse,
     WorkflowResult,
@@ -375,6 +377,39 @@ async def get_debate_run_state(run_id: str) -> DebateRunState:
             detail=(
                 "Debate run not found, or no longer readable: its stated time "
                 "after the end has passed"
+            ),
+        )
+    return state
+
+
+# ──── Spectacular runs (#4347) ────
+
+
+@proposal_router.get("/spectacular/runs/{run_id}", response_model=SpectacularRunState)
+async def get_spectacular_run_state(run_id: str) -> SpectacularRunState:
+    """#4347 — what the « Spectacular » tab draws: the run the visitor asked
+    for, section by section.
+
+    The tab draws the run the analysis page already started (#4319): the same
+    identifier, the same store, the same stated reading time. **No second run
+    and no new paid call** — this route reads what that run wrote.
+
+    What leaves is the **closed list** of the fields, written in the response
+    model: the text the run was given does not come back, and no internal
+    identifier does either. A section the run left empty says which cause
+    applies — the phase did not run, it failed with its cause, or it ran and
+    found nothing — never a zero in place of an absence.
+
+    ``404`` for a run this process never opened, for one whose stated time
+    has passed, and for a debate run: the three are the same to this route.
+    """
+    state = get_report_run_store().spectacular_run_state(run_id)
+    if state is None:
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "Spectacular run not found, or no longer readable: its stated "
+                "time after the end has passed"
             ),
         )
     return state
