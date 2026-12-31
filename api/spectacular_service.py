@@ -758,11 +758,12 @@ def _set_aside_bilan(count: int, fallen: int) -> str:
 
     What sets an argument aside is our own fallacy search, never the text:
     the sentence says who did it. And what falls with it is a fact about
-    what the run **recorded**: on the panel's 17 recorded states (31/12), 9
-    arguments were set aside and the only belief that fell with them was the
-    network's own bookkeeping — no other argument of the text. The sentence
-    says that plainly (« the run recorded no other argument that falls with
-    it ») instead of drawing an empty cascade.
+    what the run **recorded**: on every state recorded on the seat (31/12 —
+    183 files, 121 of them carrying beliefs), 135 arguments were set aside,
+    and every belief that fell with them (131 names) was the network's own
+    bookkeeping — no argument of the text ever falls with a withdrawn
+    argument. The sentence says that plainly (« the run recorded no other
+    argument that falls with it ») instead of drawing an empty cascade.
     """
     noun = "argument" if count == 1 else "arguments"
     pronoun = "lui" if count == 1 else "eux"
@@ -809,8 +810,9 @@ def _read_set_aside(state: Any) -> Dict[str, Any]:
     arguments that lost their only justification with it, and whether the
     rest still stands. These are the supports the run read **in the text** —
     not taken by rank — and they are not joined to the arguments set aside
-    (on the panel's states, none of the set-aside arguments is a premise of
-    one): the page draws them as a second field, not as their cascade.
+    (on every state recorded on the seat, 56 supports and 0 of them has a
+    set-aside argument as its premise): the page draws them as a second
+    field, not as their cascade.
     """
     items: List[Dict[str, Any]] = []
     fallen_total = 0
@@ -920,16 +922,22 @@ def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
     none of it is shown — in the reader's words.
 
     An artefact is reported, not shown (queue row 411 of #4349). Read by hand
-    on the panel's 17 recorded states (31/12): the sets are formed by rank
-    and by mark — every argument, every one but the last, the best marked,
-    the first alone — and what a set derives rests on the rank of an argument
-    in the text, not on what it says. The set meant to leave out the
-    arguments a fallacy was placed on was never produced (0 of 17): its
-    targets are compared with the arguments' words. So these sets say
-    nothing of the text, and the page says so instead of drawing them.
-    ``test_the_page_still_has_reason_not_to_draw_the_sets`` goes red when
-    the producer stops forming them that way: the sentence is then wrong,
-    and this reader is the one to revisit.
+    on every state recorded on the seat (31/12 — 183 files, 145 of them
+    carrying sets): the sets are formed by rank and by mark — every argument,
+    every one but the last, the best marked, the first alone — and what a set
+    derives rests on the rank of an argument in the text, not on what it
+    says. The set meant to leave out the arguments a fallacy was placed on
+    was never produced (0 of the 453 sets recorded): its target is compared
+    with the arguments' **words**, while the fallacy names its target by its
+    **id**. So these sets say nothing of the text, and the page says so
+    instead of drawing them. ``test_the_producer_still_forms_the_sets_by_rank_and_by_mark``
+    goes red when the producer stops forming them that way: the sentence is
+    then wrong, and this reader is the one to revisit.
+
+    And a set that contradicts itself does so for one recorded reason
+    (129 of the 129 recorded): it accepts an argument **our own** search
+    flagged. The sentence says so when a set does — a count alone would let
+    the text take the blame for our label.
     """
     noun = "ensemble" if count == 1 else "ensembles"
     sentence = f"La course a essayé {count} {noun} d'arguments acceptés ensemble"
@@ -958,6 +966,11 @@ def _ensembles_constat(count: int, size: int, held: int, failed: int) -> str:
             parts.append(f"{failed} se contredisent")
         if parts:
             sentence += " : " + ", ".join(parts)
+    if failed:
+        sentence += (
+            ". Un ensemble ne se contredit ici que parce qu'il accepte un "
+            "argument que notre recherche de sophismes a signalé"
+        )
     sentence += (
         ". Aucun n'est montré : ces ensembles sont formés par rang et par note — "
         "tous les arguments, tous sauf le dernier, les mieux notés, le premier "

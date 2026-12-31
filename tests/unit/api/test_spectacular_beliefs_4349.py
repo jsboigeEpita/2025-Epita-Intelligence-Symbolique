@@ -546,6 +546,13 @@ _WHY = (
     "dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte."
 )
 
+#: Why a set contradicts itself, when one does (measured on every state
+#: recorded on the seat: 129 of the 129 incoherent sets name our own label).
+_WHO_CONTRADICTS = (
+    "Un ensemble ne se contredit ici que parce qu'il accepte un argument "
+    "que notre recherche de sophismes a signalé."
+)
+
 
 class TestAcceptedTogether:
     def test_one_sentence_and_nothing_of_what_the_sets_hold(
@@ -577,7 +584,31 @@ class TestAcceptedTogether:
         text = _texts(_fields(run.state, "ensembles"))[0]
         assert text == (
             "La course a essayé 4 ensembles d'arguments acceptés ensemble, "
-            "bâtis sur 3 arguments : 3 tiennent, 1 se contredit. " + _WHY
+            "bâtis sur 3 arguments : 3 tiennent, 1 se contredit. "
+            + _WHO_CONTRADICTS
+            + " "
+            + _WHY
+        )
+
+    def test_a_set_that_contradicts_itself_says_whose_label_it_contradicts(
+        self, run: SimpleNamespace
+    ) -> None:
+        # A count alone would let the text take the blame for our own label.
+        text = _texts(_fields(run.state, "ensembles"))[0]
+        assert _WHO_CONTRADICTS in text
+
+    def test_no_set_contradicts_itself_needs_no_reason(
+        self, run: SimpleNamespace
+    ) -> None:
+        contexts = _contexts(run.state)
+        for context in contexts:
+            context["coherent"] = True
+        _write_beliefs(run.state, chain=[], supports=[], contexts=contexts)
+        text = _texts(_fields(run.state, "ensembles"))[0]
+        assert _WHO_CONTRADICTS not in text
+        assert text.startswith(
+            "La course a essayé 4 ensembles d'arguments acceptés ensemble, "
+            "bâtis sur 3 arguments : les 4 tiennent."
         )
 
     def test_the_sentence_says_why_nothing_is_shown(self, run: SimpleNamespace) -> None:

@@ -229,7 +229,7 @@ export const EXAMPLE_SPECTACULAR = {
           label: 'Ce que la course a enregistré',
           kind: 'text',
           value:
-            "La course a essayé 3 ensembles d'arguments acceptés ensemble, bâtis sur 3 arguments : 2 tiennent, 1 se contredit. Aucun n'est montré : ces ensembles sont formés par rang et par note — tous les arguments, tous sauf le dernier, les mieux notés, le premier seul — et ce qu'ils en concluent s'appuie sur la place des arguments dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte.",
+            "La course a essayé 3 ensembles d'arguments acceptés ensemble, bâtis sur 3 arguments : 2 tiennent, 1 se contredit. Un ensemble ne se contredit ici que parce qu'il accepte un argument que notre recherche de sophismes a signalé. Aucun n'est montré : ces ensembles sont formés par rang et par note — tous les arguments, tous sauf le dernier, les mieux notés, le premier seul — et ce qu'ils en concluent s'appuie sur la place des arguments dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte.",
         },
       ],
     },
