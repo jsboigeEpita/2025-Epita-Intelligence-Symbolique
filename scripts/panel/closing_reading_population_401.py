@@ -79,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
             "labels": _common.labels_note(panel_path),
             "documents": data,
         }
+        args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf-8", newline="\n") as out:
             json.dump(payload, out, ensure_ascii=False, indent=2)
             out.write("\n")

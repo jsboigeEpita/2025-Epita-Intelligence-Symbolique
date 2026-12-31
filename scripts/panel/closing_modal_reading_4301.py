@@ -27,6 +27,7 @@ def count_reading(
         raise ValueError("invalid population or answers")
     seen: set[tuple[str, str]] = set()
     covered: set[str] = set()
+    categories = {"without_any_result": 0, "with_operator": 0, "without_operator": 0}
     for answer in answers:
         doc, quote = answer["doc"], answer["quote"]
         if not isinstance(doc, str) or not isinstance(quote, str) or not quote.strip():
@@ -42,18 +43,26 @@ def count_reading(
         ):
             raise ValueError("evidence absent from report")
         results = record.get("modal_analysis_results")
-        if not isinstance(results, list) or not results:
-            raise ValueError("no recorded main-phase modal result")
+        if not isinstance(results, list):
+            raise ValueError("invalid main-phase modal results")
+        has_operator = False
         for result in results:
+            if not isinstance(result, dict):
+                raise ValueError("invalid main-phase modal result")
             formulas = result.get("formulas")
             if not isinstance(formulas, list) or not all(
                 isinstance(f, str) for f in formulas
             ):
                 raise ValueError("invalid formula population")
-            if any("[]" in f or "<>" in f for f in formulas):
-                raise ValueError("main-phase modal operator present")
+            has_operator |= any("[]" in f or "<>" in f for f in formulas)
+        category = (
+            "without_any_result"
+            if not results
+            else "with_operator" if has_operator else "without_operator"
+        )
+        categories[category] += 1
         covered.add(doc)
-    return {"sentences": len(seen), "documents": len(covered)}
+    return {"sentences": len(seen), "documents": len(covered), **categories}
 
 
 def main() -> int:

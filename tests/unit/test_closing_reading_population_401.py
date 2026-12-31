@@ -32,9 +32,9 @@ def test_writes_once_under_results(tmp_path, monkeypatch):
         encoding="utf-8",
     )
     results = tmp_path / "results"
-    results.mkdir()
     monkeypatch.setattr(exporter._common, "RESULTS_ROOT", results)
-    out = results / "population.json"
+    monkeypatch.setattr(exporter._common, "ensure_gitignored", lambda _: None)
+    out = results / "nested" / "population.json"
     renders = tmp_path / "renders"
     renders.mkdir()
     (renders / "example.txt").write_text("Rendered sentence.", encoding="utf-8")
