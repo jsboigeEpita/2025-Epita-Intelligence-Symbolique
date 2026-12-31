@@ -1,0 +1,37 @@
+# V1 remaining gaps — working inventory
+
+**Status, 31 December 2026: incomplete; not an exhaustion declaration.** This
+first inventory starts with c29a and c29b. It must be completed against the open
+issues, the judging grid and the c30 manual reading before it can support the
+third condition of #3374. An unmeasured document count is not zero. Historical
+measurements below describe the code and population named in each row, not the
+current code or c30. Counts of sentences, findings or judge passes are not
+counts of documents.
+
+Severity is reported only where the cited reading classed it; **undecided**
+means that this inventory cannot establish the classification. **Fixable**
+means a concrete repair route exists, not that it has been shown effective on
+c30. No gap is declared beyond the architecture's reach on this evidence.
+
+| Reader-facing gap | Recorded extent and severity | Owner | What was tried and what it showed | Classification and next deciding evidence |
+| --- | --- | --- | --- | --- |
+| A modal conclusion is presented as a property of the document without a modal formula. | c29a: one manual reading found 8 sentences in 7 of 9 written reports; completeness not established. c29b: a judge recorded four severe statements on one document in the repaired arm. | #4301 | A code-only first step excludes non-modal bases as modal findings; the subsequent modal-question wiring is separate. | **Fixable:** supply genuinely modal formulas and stop presenting a non-modal result as evidence. Read c30 reports and recorded formulas; decide the second step separately. |
+| An objection states an outside fact as the report's own, without saying it is unverified. | c29a: 19 outside-fact objections, 5 borderline and 13 grounded in the passage among 37 printed objections across 9 documents. Severity of the whole class is undecided; c29b judges marked outside-fact statements severe in both arms. | #4288 | #4302 asks for, preserves and labels an outside-fact field and changes selection. On invented units, the field was assessed by hand; real-text sensitivity and the passage-swap control remain open. | **Fixable:** check the field against a human reading, identify unlabelled outside facts and run the swap control. The historical printed population cannot be rebuilt from the worker archive without the separate reference readings. |
+| French reports contain English findings, cut reasons or internal identifiers. | c29a: 60 English findings, 51 cut reasons and 18 bare identifiers among 128 printed findings across 9 maps. The 67 literal identifiers in full judged texts are in the technical annex, not the three acts; this is a different population. Severity undecided. | #4271 | Source-language and map-identifier changes were prepared separately; historical map reconstruction requires reference readings not in the received archive. | **Fixable:** measure language, retained reason and printed identifiers on the first post-merge cycle; do not infer a map count from full-state records. |
+| A computed contradiction created by the detector is presented as evidence about the document. | c29a: 13 sentences in 8 of 9 written reports, including 3 saying the computation was absent. Severity of the entire class undecided. | #4224 | #4225 suppresses findings for the disjoint-pair shape while retaining the appendix; the next-cycle sentence count is the coordinator's. | **Fixable:** verify both prompts, appendix and controls on recorded states, then classify c30 sentences. The worker's keyless production replay currently cannot import the relevant paths without an attempted `.env` read; this is not a zero. |
+| Important passages are not examined by the fallacy lens or adequately warned about. | c29a: 8 of 12 warnings in one manual reading, 4 of 8 on long documents and 4 of 4 on short documents; two positives are partial and need independent review. Historical same-model zero-shot: 11 of 12, one draw. Severity undecided. | #4138 | The opening-reading route was made available; c29a had it off. A private evidence validator checks quotes and completeness, not the labels themselves. | **Fixable:** independently review the two partial labels and read the first post-wiring cycle against the same reference population and the issue's long-document and zero-shot bars. |
+| The report spends space describing its own instruments rather than the document. | c29b, nine argued reports: 61/349 Act II sentences, 30/297 Act III sentences before synthesis, and 22/197 synthesis sentences describe instruments; not a document-count census. Severity undecided. | #4322 | The document-only writer route removes internal controls from writer inputs; c30 uses the settings recorded in #3374, so a later repair cannot be assumed present. | **Fixable:** count and classify remaining instrument-facing sentences on the applicable cycle and compare the precise settings. |
+| The report omits or fails to account for recorded findings. | c29a: nine living Acts III have 19 findings under uncounted act/frame pairs; this is not a faithful-rendering verdict. Seven of ten states record Act II coverage treatment as unmeasured. Severity undecided. | #3560 | The producer records contract motifs and a separate replay identifies writer-uncounted findings; neither establishes faithful treatment. | **Fixable:** compare each recorded item with the prose or a stated drop count and verify the Act III population rule. Missing motifs are not passes. |
+| A formal attack lens may fail to contribute an attack to the solver. | c29a replay: 0/10 documents with a replay-built bipolar attack reaching the solver; 9 states have a frame and one has a replay-fidelity flag. This is not a reader-facing severity count. | #3544 | The attack-join census reproduces the current route and reports the discrepancy rather than treating it as historical identity. | **Fixable:** investigate the join and replay fidelity, then measure solver input and what the report faithfully communicates. |
+
+## Remaining work before use
+
+- Cross-check all relevant open issues and the judging-grid classes; this table
+  does **not** yet claim complete coverage of remaining gaps.
+- Add c30 counts only after the private readings and their denominators arrive;
+  distinguish its frozen code and settings from repairs merged later.
+- For every unclassified class, obtain a severity decision and the evidence to
+  decide whether a concrete repair is viable; open an issue for any uncovered
+  class rather than burying it in this table.
+- The coordinator decides the three exhaustion conditions. This document does
+  not itself establish that any condition holds.
