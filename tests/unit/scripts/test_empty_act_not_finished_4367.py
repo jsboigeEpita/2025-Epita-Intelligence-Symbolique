@@ -48,7 +48,9 @@ from scripts.dataset import act_health
 from scripts.dataset import judge_panel as jp
 from scripts.panel import run_cycle
 
-ACT1, ACT2, ACT3 = act_health.ACT_KEYS
+# The three acts by their names, not unpacked from the rule: a rule that lost
+# one is refused by an assertion here, not by this module's own import.
+ACT1, ACT2, ACT3 = "act1_framing", "act2_narrative", "act3_conclusion"
 BATCH_SCRIPT = (
     Path(__file__).resolve().parents[3] / "scripts" / "dataset" / "run_corpus_batch.py"
 )
@@ -215,6 +217,10 @@ class Checkpoints:
 
 
 class TestTheRule:
+    def test_the_rule_reads_the_three_acts(self):
+        assert act_health.ACT_KEYS == (ACT1, ACT2, ACT3)
+        assert jp.ACT_KEYS is act_health.ACT_KEYS
+
     def test_an_empty_act_with_its_recorded_motif_is_the_finding(self):
         assert act_health.empty_act_finding(EMPTY_II) == {
             "act": ACT2,
