@@ -456,6 +456,20 @@ class TestSetAside:
         _write_beliefs(run.state, chain=[entry], supports=[], contexts=[])
         assert _fields(run.state, "retraits")["fields"] == []
 
+    def test_an_argument_the_state_holds_no_words_for_is_not_shown(
+        self, run: SimpleNamespace
+    ) -> None:
+        # The network kept the unit's name; the state no longer holds that
+        # unit. Without its words the page has nothing to name: it is not an
+        # item with an empty argument, and the sentence counts nothing.
+        gone = _chain_entry("arg_9", "Des mots inventés.", [])
+        _write_beliefs(
+            run.state, chain=[gone], supports=[], contexts=_contexts(run.state)
+        )
+        section = _fields(run.state, "retraits")
+        assert section["fields"] == []
+        assert section["status"] == "empty"
+
     def test_an_entry_that_is_not_a_record_is_skipped_not_shown(
         self, run: SimpleNamespace
     ) -> None:
@@ -523,6 +537,17 @@ class TestWhatRestsOnWhat:
     ) -> None:
         falls = [{"unit_id": "FALLACY:" + FAULT, "text": FAULT}]
         supports = [_support(run.reservoir, ARG_RESERVOIR, falls)]
+        _write_beliefs(run.state, chain=[], supports=supports, contexts=[])
+        assert _fields(run.state, "retraits")["fields"] == []
+
+    def test_a_support_whose_premise_the_state_holds_no_words_for_is_not_shown(
+        self, run: SimpleNamespace
+    ) -> None:
+        # The premise is known to the network by its unit and by a copy of its
+        # words; the state no longer holds that unit. The page does not draw
+        # the copy as the argument.
+        falls = [{"unit_id": run.etude, "text": ARG_ETUDE, "name": "x"}]
+        supports = [_support("arg_9", "Des mots inventés.", falls)]
         _write_beliefs(run.state, chain=[], supports=supports, contexts=[])
         assert _fields(run.state, "retraits")["fields"] == []
 
