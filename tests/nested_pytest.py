@@ -40,6 +40,12 @@ that hangs from a machine that stalls: on the runners, runs 35972448838 and
 at 30 s measured 669 s; one warnings summary printed with 19 min between two
 of its lines), and a bound that expires then says nothing about the child.
 
+The stop is bounded as well. Killing what the child left, and waiting for it
+to be gone, asks two commands of the process table — ``taskkill`` and
+``tasklist`` — and neither is waited for beyond the drain's own deadline: a
+command that never answers ends the drain, which then says that whether the
+processes were gone was not read (counter-reading of #4359).
+
 A probe session also loads this module as a plugin (``-p tests.nested_pytest``).
 When the session starts to finish it arms ``faulthandler``: if the process is
 still alive ``EXIT_WATCHDOG`` seconds later, every thread's stack goes to
@@ -90,6 +96,15 @@ _WATCHDOG_ENV = "NESTED_PYTEST_EXIT_WATCHDOG"
 # wait forever.
 LISTING_BASE = 60
 LISTING_MAX_FACTOR = 3
+# How long one process command may take: ``tasklist`` about one process, and
+# ``taskkill`` about one tree. Both read the process table, and the table is
+# the slowest thing this module asks of a busy seat — the listing budget is
+# what one listing of the whole table may take (#3702). The stop and the drain
+# check their own deadline only between two commands, so a command that never
+# answers is a drain that never ends (counter-reading of #4359, 31/12): every
+# command carries a timeout, and the drain hands each one the time it has
+# left.
+COMMAND_BUDGET = LISTING_BASE
 # How a launcher tells a child how many workers share the seat. Not a
 # ``PYTEST_XDIST_*`` name on purpose. Those say that a session is a worker
 # of a run (#2619), and the launchers of a nested session drop the whole
@@ -173,6 +188,11 @@ class ProcessListingFailed(RuntimeError):
     what the run has to report. At the bound (``_state_at_bound``) it is one
     line of the bound's report: the child's failure is that it outlived its
     bound, and it is killed either way.
+
+    The drain's read of one process raises it too, when ``tasklist`` does not
+    answer (counter-reading of #4359). There it is caught and counted: the
+    walk's sighting stands, and the report says that whether the processes
+    are gone was not read — it neither ends the report nor guesses.
     """
 
 
@@ -343,15 +363,38 @@ class _Ticks(threading.Thread):
         )
 
 
-def _kill(pids: list[int]) -> None:
-    """Kill each of ``pids``, and on Windows what runs below it."""
+def _tasklist_argv(pid: int) -> list[str]:
+    """The command that reads one process out of the process table."""
+    return ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"]
+
+
+def _taskkill_argv(pid: int) -> list[str]:
+    """The command that kills one process, and on Windows what runs below it."""
+    return ["taskkill", "/F", "/T", "/PID", str(pid)]
+
+
+def _kill(pids: list[int], timeout: float | None = None) -> None:
+    """Kill each of ``pids``, and on Windows what runs below it.
+
+    ``timeout``: the time the whole loop may take; each command gets what is
+    left of it. A command that does not answer in that time is killed with the
+    rest of the process: whether the process it was to kill is gone is the
+    drain's to read, not this call's to claim (counter-reading of #4359).
+    """
+    budget = COMMAND_BUDGET if timeout is None else timeout
+    deadline = time.monotonic() + budget
     for pid in pids:
         if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
-                capture_output=True,
-                check=False,
-            )
+            left = max(0.05, deadline - time.monotonic())
+            try:
+                subprocess.run(
+                    _taskkill_argv(pid),
+                    capture_output=True,
+                    check=False,
+                    timeout=left,
+                )
+            except subprocess.TimeoutExpired:
+                continue
         else:
             try:
                 os.kill(pid, signal.SIGKILL)
@@ -359,21 +402,33 @@ def _kill(pids: list[int]) -> None:
                 pass
 
 
-def _alive(pid: int) -> bool:
+def _alive(pid: int, timeout: float | None = None) -> bool:
     """Whether the process ``pid`` is still running.
 
     One process, asked to the process table: ``tasklist`` with a filter on
     Windows, a signal 0 on posix. Not the walk's listing: that one reads the
     whole table, and its cost is the machine's — the walk is what a busy seat
     makes slow, and the witness must not be charged for it (#4357).
+
+    A table that does not answer is not read, and the read is not guessed:
+    the call raises ``ProcessListingFailed``, and the caller says so
+    (counter-reading of #4359).
     """
     if os.name == "nt":
-        listing = subprocess.run(
-            ["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"],
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout
+        budget = COMMAND_BUDGET if timeout is None else timeout
+        try:
+            listing = subprocess.run(
+                _tasklist_argv(pid),
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=budget,
+            ).stdout
+        except subprocess.TimeoutExpired as expired:
+            raise ProcessListingFailed(
+                f"tasklist did not answer within {budget:.1f} s about pid {pid}: "
+                "whether it still runs was not read."
+            ) from expired
         for line in listing.splitlines():
             fields = [field.strip('" ') for field in line.split('","')]
             if len(fields) >= 2 and fields[1] == str(pid):
@@ -388,23 +443,45 @@ def _alive(pid: int) -> bool:
     return True
 
 
-def _stop_and_drain(pids: list[int]) -> tuple[float, bool]:
+def _stop_and_drain(
+    pids: list[int], budget: float | None = None
+) -> tuple[float, bool, int]:
     """Kill ``pids`` and wait for them to be gone, at most ``DRAIN`` s.
 
-    ``(seconds, gone)``: the time the stop and the drain took, and whether
-    the processes were gone when it ended. The kill is the stop; the wait is
-    the drain — the part of the exit path that belongs to the caller, as
-    opposed to the walk over the processes (#4357).
+    ``(seconds, gone, unread)``: the time the stop and the drain took, whether
+    the processes were gone when it ended, and how many times the process
+    table could not be read. The kill is the stop; the wait is the drain — the
+    part of the exit path that belongs to the caller, as opposed to the walk
+    over the processes (#4357).
+
+    Every command carries the time the drain has left: the drain checks its
+    deadline only between two commands, so a command that never answers would
+    be a drain that never ends (counter-reading of #4359). A table that does
+    not answer is not read — the drain says so, and says the processes were
+    not known to be gone.
     """
     started = time.monotonic()
-    _kill(pids)
-    gone = False
-    while time.monotonic() - started < DRAIN:
-        gone = not any(_alive(pid) for pid in pids)
+    limit = float(DRAIN if budget is None else budget)
+    deadline = started + limit
+    _kill(pids, timeout=max(0.05, deadline - time.monotonic()))
+    gone, unread = False, 0
+    while deadline - time.monotonic() > 0:
+        try:
+            # Each read gets the time left when it starts: no read outlives
+            # the deadline, whatever the reads before it cost.
+            gone = not any(
+                _alive(pid, timeout=max(0.05, deadline - time.monotonic()))
+                for pid in pids
+            )
+        except ProcessListingFailed:
+            gone, unread = False, unread + 1
+            continue
         if gone:
             break
+        if deadline - time.monotonic() <= 0:
+            break
         time.sleep(0.05)
-    return time.monotonic() - started, gone
+    return time.monotonic() - started, gone, unread
 
 
 def kill_tree(process, pids=()):
@@ -414,16 +491,18 @@ def kill_tree(process, pids=()):
     ``pids``, what was below the process at the bound, are killed one by one
     as well, for one that left the process group.
 
-    ``eprover_runner._kill_tree`` kills the same way.
+    ``eprover_runner._kill_tree`` kills the same way. Every kill command is
+    bounded here by ``DRAIN``, as the wait is: a command that never answers
+    is not a kill that waits for ever (counter-reading of #4359).
     """
     if os.name == "nt":
-        _kill([process.pid])
+        _kill([process.pid], timeout=DRAIN)
     else:
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
-    _kill(pids)
+    _kill(pids, timeout=DRAIN)
     process.kill()
     try:
         process.wait(timeout=DRAIN)
@@ -461,7 +540,7 @@ def _left_behind(process, timings=None):
     created = _created(process.pid)
     below = descendants(process.pid, created)
     if not below:
-        _record(timings, walk=time.monotonic() - started, stop=0.0, gone=True)
+        _record(timings, walk=time.monotonic() - started, stop=0.0, gone=True, unread=0)
         return []
     time.sleep(SETTLE)
     first = {pid for pid, _ in below}
@@ -479,8 +558,8 @@ def _left_behind(process, timings=None):
         ) from failed
     left = [(pid, name) for pid, name in again if pid in first]
     walk = time.monotonic() - started
-    stop, gone = _stop_and_drain([pid for pid, _ in left])
-    _record(timings, walk=walk, stop=stop, gone=gone)
+    stop, gone, unread = _stop_and_drain([pid for pid, _ in left])
+    _record(timings, walk=walk, stop=stop, gone=gone, unread=unread)
     return left
 
 
@@ -497,15 +576,21 @@ def _timings(timings: dict[str, Any]) -> str:
     process table — and the stop and the drain are the caller's own part. A
     witness that has to measure its own part reads it here, and is not
     charged for the machine's.
+
+    A drain that could not read the process table says so: "gone" is then
+    not a reading, and the report does not let it pass for one
+    (counter-reading of #4359).
     """
     walk = timings.get("walk")
     stop = timings.get("stop")
     if walk is None or stop is None:
         return ""
     gone = "yes" if timings.get("gone") else "no"
+    unread = timings.get("unread") or 0
+    not_read = f"; the process table did not answer {unread} time(s)" if unread else ""
     return (
         "--- the timings\n"
-        f"walk {walk:.1f}s, stop and drain {stop:.1f}s (gone: {gone})\n"
+        f"walk {walk:.1f}s, stop and drain {stop:.1f}s (gone: {gone}{not_read})\n"
     )
 
 
@@ -603,9 +688,18 @@ def run_bounded(argv, bound=BOUND, failure="the process did not end", env=None):
         pytest.fail(f"{failure} within {bound}s\n{state}{ticks}" + both(out, err))
     if left:
         listed = ", ".join(f"{pid} {name}" for pid, name in left)
+        tail = both(out, err)
+        if timings.get("unread"):
+            # The sighting stands — the walk read them — but whether the stop
+            # made them gone was not read. The message does not say "killed".
+            pytest.fail(
+                "the process exited, but left running, and whether they are "
+                f"gone was not read (the process table did not answer): "
+                f"{listed}\n{_timings(timings)}" + tail
+            )
         pytest.fail(
             f"the process exited, but left running (now killed): {listed}\n"
-            f"{_timings(timings)}" + both(out, err)
+            f"{_timings(timings)}" + tail
         )
     return subprocess.CompletedProcess(argv, process.returncode, out, err)
 

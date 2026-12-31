@@ -100,10 +100,11 @@ def test_the_walk_and_the_stop_are_timed_apart() -> None:
 
         assert sleeper in [pid for pid, _ in left], left
         assert not _alive(sleeper), f"{sleeper} still runs"
-        assert set(timings) == {"walk", "stop", "gone"}, timings
+        assert set(timings) == {"walk", "stop", "gone", "unread"}, timings
         assert timings["walk"] > 0, timings
         assert timings["stop"] >= 0, timings
         assert timings["gone"] is True, timings
+        assert timings["unread"] == 0, timings
     finally:
         _kill(sleeper)
 
