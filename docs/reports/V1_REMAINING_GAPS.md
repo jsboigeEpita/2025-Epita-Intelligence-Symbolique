@@ -24,6 +24,24 @@ c30. No gap is declared beyond the architecture's reach on this evidence.
 | The report omits or fails to account for recorded findings. | c29a: nine living Acts III have 19 findings under uncounted act/frame pairs; this is not a faithful-rendering verdict. Seven of ten states record Act II coverage treatment as unmeasured. Severity undecided. | #3560 | The producer records contract motifs and a separate replay identifies writer-uncounted findings; neither establishes faithful treatment. | **Fixable:** compare each recorded item with the prose or a stated drop count and verify the Act III population rule. Missing motifs are not passes. |
 | A formal attack lens may fail to contribute an attack to the solver. | c29a replay: 0/10 documents with a replay-built bipolar attack reaching the solver; 9 states have a frame and one has a replay-fidelity flag. This is not a reader-facing severity count. | #3544 | The attack-join census reproduces the current route and reports the discrepancy rather than treating it as historical identity. | **Fixable:** investigate the join and replay fidelity, then measure solver input and what the report faithfully communicates. |
 
+| The analysis passes over central claims on long documents. | c26–c27b: 15 long-document draws, 120 central claims; most measured lenses selected 12–23% of claims, while fallacy descent selected 80%. In c27b, Act II received no fallacy, counter-argument or quality result on the thesis in 3 of 5 long documents. Severity undecided. | #4081; first-reading coverage #3511 | On the recorded selections, a no-model priority replay preserved the original selection on 15/15 texts and increased coverage, but enlarged some unseen gaps elsewhere. | **Fixable:** test claim-prioritised selection against the lost coverage and measure the actual reader-facing effect, not merely selection. |
+| A source record can misstate the document before a writer receives it. | c27a/c27b: 8 severe M2 item-votes on one document traced to first reading, counter-argument or extraction records. Votes are not distinct defects or documents. | #4037; fallacy records #3741 | Source tracing followed 32 severe items to records or other origins; writer faithfulness alone cannot repair a false source record. | **Fixable:** classify errors by producer and validate against the passage; measure the effect on later cycles. |
+| A writer can turn a correct record into a statement contradicted by the document. | c9 and c10 each retained one severe item according to the issue; current c29/c30 document count not established here. | #3572 | Earlier work separated errors in records from errors introduced by the writer; some initially attributed cases were later traced to source records (#4037). | **Fixable:** trace each surviving severe statement to the record and compare the writer's wording with the source; do not merge this class with false producer records. |
+| Findings may change between draws of the same code without the report conveying that instability. | c27a versus c27b, 9 argumentative documents: mean Jaccard 0.31 for full taxonomy paths and 0.65 for families. These are overlaps, not accuracy or severe-defect counts. | #4030 | Confidence alone weakly separated recurring and non-recurring leaves; passage selection versus label instability remained to be distinguished. | **Undecided:** compare matched passages across draws and measure reader impact before deciding the appropriate fix or any architectural limit. |
+| An objection may already be answered in the document, without the reader being told. | c28a: 5–47 counter-arguments per argumentative document across 9 documents. No count of wrongly presented unanswered objections is established by that figure. | #4176 | An earlier question about replies reached 22/24 correct in a hand reading, but the issue specifies further controls before wiring. | **Undecided:** measure against human labels and deletion controls; the issue treats this as an addition to measure, not an already demonstrated defect. |
+
+## Judging-grid coverage still to establish
+
+The grid's M1 (missing content), M2 (document-contradicted claims) and D
+(degraded or partial coverage) are not interchangeable. The table contains
+examples of each, but does not yet partition all c29 judge findings by class.
+S1–S3 concern a substantiated surplus, not defects by themselves: a formal
+result must discriminate on a reconstructed theory (S1), a graph claim must
+hold on the graph (S2), and a convergence must be supported by independent
+methods (S3). S4 and S5 describe declared coverage and discriminating quality.
+Read the evidence for each rather than treating an instrument's presence as a
+surplus. The grid itself is [GRILLE_JUGE_2841.md](../guides/GRILLE_JUGE_2841.md).
+
 ## Remaining work before use
 
 - Cross-check all relevant open issues and the judging-grid classes; this table
