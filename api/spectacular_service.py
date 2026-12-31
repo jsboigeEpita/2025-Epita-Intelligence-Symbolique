@@ -740,7 +740,10 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
     ),
     SectionSpec(
         key="dung",
-        title="Dung",
+        # #4363 — the title is the reader's word for the section: the page
+        # never explains "Dung", and the same title names the phase when it
+        # fails ("la phase « … » n'a pas abouti").
+        title="Attaques entre arguments",
         capabilities=("dung_extensions",),
         fields=(
             FieldSpec("attaques", "Qui attaque qui", "items"),

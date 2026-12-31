@@ -48,6 +48,16 @@ Invented text (names nothing):
 
 The stub counts the reads of the run: the first two answer a phase (the page
 shows its progress), the third answers the report. No model is called.
+
+The tab bar (#4362) and the titles of the « Spectacular » tab (#4363) were
+seen on this stub too. Give the window a width and look at the bar:
+`docs/media/screenshots/4362_tab_bar_375.png` (a phone: one line that
+scrolls, the next name in sight at the edge of the bar) and
+`docs/media/screenshots/4362_tab_bar_1280.png`, `_1366.png` and `_1440.png`
+(two rows, nine whole names) were taken that way. The section
+`docs/media/screenshots/4363_section_attaques_entre_arguments.png` is the
+« Spectacular » tab after « Charger l'exemple ». The tab bar of the report
+page's screenshot is the one before #4362: it shows the names cut.
 """
 
 from __future__ import annotations
