@@ -299,3 +299,62 @@ class TestTheExampleCarriesTheClosedList:
         assert names
         for name in names:
             assert name in allowed, name
+
+
+class TestTheStubsRunOfBeliefs:
+    """What the stub's run says of the beliefs, said by its own words.
+
+    Elsewhere the stub's answer is compared with the reader on the stub's
+    own state: a changed stub and its answer stay together whatever the
+    change. A screenshot is taken on this run, so its two sentences and its
+    support are said here as the page says them (#4349).
+    """
+
+    @staticmethod
+    def _section(answer: Dict[str, Any], key: str) -> Dict[str, Any]:
+        return next(section for section in answer["sections"] if section["key"] == key)
+
+    @staticmethod
+    def _value(section: Dict[str, Any], key: str) -> Any:
+        return next(field for field in section["fields"] if field["key"] == key)[
+            "value"
+        ]
+
+    def test_the_run_went_through_both_phases_of_beliefs(
+        self, stub: ModuleType
+    ) -> None:
+        statuses = {phase["phase_name"]: phase["status"] for phase in stub.PHASES}
+        assert statuses["jtms"] == "completed"
+        assert statuses["atms"] == "completed"
+
+    def test_one_argument_is_set_aside_and_nothing_falls_with_it(
+        self, answer: Dict[str, Any]
+    ) -> None:
+        section = self._section(answer, "retraits")
+        assert section["status"] == "written"
+        assert self._value(section, "bilan") == (
+            "1 argument a été mis de côté par la recherche de sophismes. "
+            "La course n'a enregistré aucun autre argument qui tombe avec lui."
+        )
+        items = self._value(section, "retraits")
+        assert len(items) == 1
+        assert "Tombe avec lui" not in items[0]
+
+    def test_the_support_says_the_rest_stands(self, answer: Dict[str, Any]) -> None:
+        supports = self._value(self._section(answer, "retraits"), "appuis")
+        assert len(supports) == 1
+        assert len(supports[0]["Perdrait son appui"]) == 1
+        assert supports[0]["Le reste"] == "tient"
+
+    def test_three_sets_were_tried_and_one_holds(self, answer: Dict[str, Any]) -> None:
+        assert self._value(self._section(answer, "ensembles"), "constat") == (
+            "La course a essayé 3 ensembles d'arguments acceptés ensemble, "
+            "bâtis sur 3 arguments : 1 tient, 2 se contredisent. "
+            "Un ensemble ne se contredit ici que parce qu'il accepte un argument "
+            "que notre recherche de sophismes a signalé. "
+            "Aucun n'est montré : ces ensembles sont formés par rang et par note — "
+            "tous les arguments, tous sauf le dernier, les mieux notés, le premier "
+            "seul — et ce qu'ils en concluent s'appuie sur la place des arguments "
+            "dans le texte, non sur ce qu'ils disent. "
+            "Ils ne disent rien du texte."
+        )

@@ -58,6 +58,15 @@ scrolls, the next name in sight at the edge of the bar) and
 `docs/media/screenshots/4363_section_attaques_entre_arguments.png` is the
 « Spectacular » tab after « Charger l'exemple ». The tab bar of the report
 page's screenshot is the one before #4362: it shows the names cut.
+
+The beliefs are written too (#4349, queue row 411): the two phases of beliefs
+(``jtms``, ``atms``) went through, and their sections are read from what they
+wrote — the argument our fallacy search set aside, with its cause, and what
+rests on what; the sets of arguments accepted together, reported in one
+sentence. `docs/media/screenshots/4349_section_arguments_mis_de_cote.png` is
+that section, taken on this stub. The « Framework » tab's title (#4365) was
+seen on this stub as well:
+`docs/media/screenshots/4365_framework_tab.png`.
 """
 
 from __future__ import annotations
@@ -194,6 +203,18 @@ PHASES: List[Dict[str, Any]] = [
         "phase_name": "dung_extensions",
         "status": "completed",
         "capability": "dung_extensions",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "jtms",
+        "status": "completed",
+        "capability": "belief_maintenance",
+        "error_kind": "",
+    },
+    {
+        "phase_name": "atms",
+        "status": "completed",
+        "capability": "atms_reasoning",
         "error_kind": "",
     },
     {
@@ -365,6 +386,129 @@ def _invented_state() -> Any:
     state_writers._write_act2_narrative_to_state({"act2_narrative": _ACT_II}, state, {})
     state_writers._write_act3_conclusion_to_state(
         {"act3_conclusion": _ACT_III}, state, {}
+    )
+    # The two phases of beliefs (#4349, queue row 411), as their steps write
+    # them on this text. Our fallacy search set the second argument aside —
+    # the cause is its own — and what falls with it is the network's own
+    # contradiction marker, no argument. The first argument rests on it: the
+    # support is the report's own reading (« Raison de la thèse : elle
+    # soutient le premier mouvement »), and the third still stands.
+    fallacy = f"FALLACY:{_FALLACY_TYPE}"
+    opening_name = f"{opening}:{_ARG_OPEN}"
+    calm_name = f"{calm}:{_ARG_CALM}"
+    home_name = f"{home}:{_ARG_HOME}"
+
+    state_writers._write_jtms_to_state(
+        {
+            "beliefs": {
+                opening_name: {"valid": True, "justifications": []},
+                calm_name: {"valid": False, "justifications": []},
+                home_name: {"valid": True, "justifications": []},
+                fallacy: {"valid": True, "justifications": []},
+                "_CONTRADICTION_": {"valid": False, "justifications": []},
+            },
+            "retraction_chain": [
+                {
+                    "trigger": fallacy,
+                    "retracted": [calm_name],
+                    "cascaded": ["_CONTRADICTION_"],
+                    "cascade_edges": [
+                        {
+                            "through_in": [fallacy, calm_name],
+                            "conclusion": "_CONTRADICTION_",
+                        }
+                    ],
+                    "reason": "directly set to False",
+                    "causes": {
+                        calm_name: (
+                            f"set False by fallacy {_FALLACY_TYPE} on unit {calm}"
+                        ),
+                        "_CONTRADICTION_": (
+                            "cascaded through justification " f"{fallacy} + {calm_name}"
+                        ),
+                    },
+                }
+            ],
+            "counterfactual_withdrawals": [
+                {
+                    "premise": calm_name,
+                    "premise_unit_id": calm,
+                    "text": _ARG_CALM,
+                    "falls": [
+                        {
+                            "name": opening_name,
+                            "unit_id": opening,
+                            "text": _ARG_OPEN,
+                        }
+                    ],
+                    "rest_stands": True,
+                }
+            ],
+            "applied_fallacy_indexes": [0],
+        },
+        state,
+        {},
+    )
+    contra = f"CONTRA:{_FALLACY_TYPE}"
+    every_argument = sorted([_ARG_OPEN, _ARG_CALM, _ARG_HOME])
+    all_but_the_last = sorted([_ARG_OPEN, _ARG_CALM])
+    state_writers._write_atms_to_state(
+        {
+            "environments": {
+                _ARG_OPEN: {"is_assumption": True, "environments": [[_ARG_OPEN]]},
+                _ARG_CALM: {"is_assumption": True, "environments": [[_ARG_CALM]]},
+                _ARG_HOME: {"is_assumption": True, "environments": [[_ARG_HOME]]},
+                _CLAIM: {
+                    "is_assumption": False,
+                    "environments": [[_ARG_CALM, _ARG_OPEN]],
+                },
+            },
+            "assumption_count": 3,
+            "node_count": 5,
+            "consistent_derivations": [
+                {"belief": _CLAIM, "environment": [_ARG_CALM, _ARG_OPEN]}
+            ],
+            "has_contradictions": True,
+            # The engine's own templates on three arguments: every argument,
+            # every one but the last, the first alone (the quality phase
+            # failed, so the set of the best marked is not formed). A set
+            # that accepts the flagged argument contradicts itself — on our
+            # own label; the first alone holds.
+            "atms_contexts": [
+                {
+                    "hypothesis_id": "h_full_trust",
+                    "label": "All arguments accepted",
+                    "assumptions": every_argument,
+                    "coherent": False,
+                    "derivable_beliefs": [_CLAIM],
+                    "contradicting_beliefs": [contra],
+                    "derivation_count": 1,
+                    "contradiction_count": 1,
+                },
+                {
+                    "hypothesis_id": "h_partial_accept",
+                    "label": "Partial acceptance (last argument excluded)",
+                    "assumptions": all_but_the_last,
+                    "coherent": False,
+                    "derivable_beliefs": [_CLAIM],
+                    "contradicting_beliefs": [contra],
+                    "derivation_count": 1,
+                    "contradiction_count": 1,
+                },
+                {
+                    "hypothesis_id": "h_skeptical",
+                    "label": "Skeptical: single argument only",
+                    "assumptions": [_ARG_OPEN],
+                    "coherent": True,
+                    "derivable_beliefs": [],
+                    "contradicting_beliefs": [],
+                    "derivation_count": 0,
+                    "contradiction_count": 0,
+                },
+            ],
+        },
+        state,
+        {},
     )
     # The quality phase failed (a timeout) and the debate was skipped: the
     # state carries neither, and the sections say so — the failed one with
