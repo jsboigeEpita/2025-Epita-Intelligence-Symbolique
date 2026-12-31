@@ -403,8 +403,16 @@ const FrameworkBuilder = () => {
   return (
     <div className="framework-builder">
       <div className="framework-header">
-        <h2>🏗️ Constructeur de Framework de Dung</h2>
+        {/* #4365 — the title says what the tab does, in the words the visitor
+            already reads here. The formalism's name is kept as the name of a
+            lens, on its own line under the title — never as the only word. */}
+        <h2>🏗️ Construire un framework d'argumentation</h2>
         <p>Créez des frameworks d'argumentation et calculez leurs extensions selon différentes sémantiques.</p>
+        <p className="framework-lens">
+          Le formalism de Phan Minh Dung : un ensemble d'arguments, et les
+          attaques qui les visent. Ses « extensions » sont les ensembles
+          d'arguments qui résistent ensemble à toutes les attaques.
+        </p>
       </div>
 
       {error && (

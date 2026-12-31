@@ -733,6 +733,41 @@ A fix is measured free before it is measured paid: replay the recorded states
 through the fix (§5) and state the control. The next cycle is launched when
 the criterion of §2 holds again.
 
+## Closing counts — recorded-state preparation
+
+The commands below are **offline replays or reading populations, not closure
+verdicts**. Run with the recorded states and the matching panel file; do not
+replace a human classification with a keyword count. For the private reading
+population, supply the directory of recorded judged texts as well:
+
+```bash
+python -I scripts/panel/closing_reading_population_401.py <states-dir> \
+  --renders <judged-text-dir> --panel-file <panel.txt> \
+  --out argumentation_analysis/evaluation/results/<new-reading-file>.json
+```
+
+The exporter writes a **new** private file, including the complete source,
+recorded acts and judged text. It refuses to overwrite an existing file or to
+write outside the gitignored results tree. Sentences are reading aids: headings
+and segmentation can matter, so read the complete text too. If a render is
+missing, the exporter refuses the run. `s<N>` is sorted file order, **not** a
+panel position; use `--panel-file` for `d<N>`. No classification is automatic.
+
+| Issue | Closing bar and recorded-state route |
+| --- | --- |
+| #4138 | Closing bar: within 10 percentage points of same-model zero-shot on 12 selected passages across seven documents, or measured architectural impossibility. The separate post-wiring intermediate bar is at least 60% warned on eight passages from four long documents, with no loss on short documents. Read the full report against the private reference list, then run `python -I scripts/panel/closing_passages_4138.py <reference.json> <private-population.json> <reading.json>`: the reading contains an `answers` list with `id`, `label` (`NAMED`, `SCENE`, `ABSENT`) and a verbatim report `quote` (empty for `ABSENT`). The command checks completeness and evidence, not the human's classification. |
+| #4224 | The issue's recorded-state bar is no belief-revision line in either the Act III prompt or synthesis briefing on the 20 c28a/c29a states, while the appendix retains the record; a linked-unit positive control and byte comparison of the other prompt content are also required. The coordinator's next-cycle sentence count is separate. Manually classify full judged reports from the private export for that count: the exporter does not replay the prompts, and an unavailable keyless replay is not a zero. |
+| #4271 | Zero English findings or printed internal argument identifiers; manually read the findings and the full judged text, distinguishing prose from annexes. `python -I scripts/panel/closing_identifiers_4271.py <private-population.json>` counts literal `arg_N` in acts and reports, including positions before and after the first pipeline-notes heading; absent acts and headings are reported separately. Numbered anchors in the notes are intentional (#3393); count identifiers before the heading for the closing bar. It does not reconstruct the map or classify language, and text after a heading is not automatically classified as a note. |
+| #4301 step 1 | Zero sentences claiming a modal verdict without a modal formula; manually read the complete judged reports against the main-phase modal results. Save an `answers` list of `doc` and exact `quote` in a private reading, then run `python -I scripts/panel/closing_modal_reading_4301.py <private-population.json> <reading.json>`. It checks quoted evidence and duplicates, then counts sentences separately for no recorded main-phase result, a result with an operator, and results without operators. An operator-bearing result is not this defect; the command cannot establish that the human found or classified every sentence. Coverage-review translations and the separate modal-pair study are not this count. |
+| #4309 | Every contest told by the arbitration note carries definitions for both faults, once per name per note. Run `python -I scripts/panel/arbitration_definitions_4309.py <states-dir>`: it replays both current note forms, checks each resolved lookup against the rendered note, counts unresolved names and reports character growth against the same note with definitions suppressed. Omitted contests and the next-draw human reading remain separate; this is not the historical prompt. |
+| #4288 | Zero printed external-fact objections not declared as such; manually compare the objections with the source passage, retaining a borderline class. The passage-swap control is separate. |
+| #3544 | `python scripts/panel/bipolar_attacks_census_3544.py <states-dir> --panel-file <panel.txt>`; compare the number of documents with an attack reaching the solver to the issue's threshold, and report fidelity flags. |
+| #3560 | Act II movements and coverage-review items must each be treated or included in an explicit drop count; Act III needs a stated rule for its finding populations. `python -I scripts/panel/closing_contract_motifs_3560.py <states-dir>` aggregates recorded producer motifs and the coverage partition where measurement was unproven; no motif is not proof of a pass. `python scripts/panel/act3_uncounted_findings_census.py <states-dir> --panel-file <panel.txt>` replays writer-uncounted findings, not faithful rendering or the Act II contract. Read the recorded prose and counts separately. |
+
+A missing selected population, render, or recorded field is **not zero**.
+The human-reading rows still require a classified reading and an issue-specific
+count; the exporter alone does not close them.
+
 ## 7. Privacy
 
 - Every instrument refuses to write where git would track the file.

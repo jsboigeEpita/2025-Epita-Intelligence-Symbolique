@@ -79,9 +79,10 @@ from scripts.panel._common import (  # noqa: E402
     resolve_panel,
 )
 
-from argumentation_analysis.agents.core.quality.passage import (  # noqa: E402
+from argumentation_analysis.utils.sentences import (
+    act_sentences,
     split_sentences,
-)
+)  # noqa: E402
 
 EXIT_OK, EXIT_NO_MEASURE = 0, 2
 DEFAULT_ROWS = RESULTS_ROOT / "absence_claim_census_3748.jsonl"
@@ -342,19 +343,6 @@ def classify(sentence: str, is_template: bool = False) -> str | None:
 # ---------------------------------------------------------------------------
 # Sentences of an act
 # ---------------------------------------------------------------------------
-
-_LINE_LEAD = re.compile(r"^\s*(?:>+\s*)?(?:[-*+]\s+|\d+[.)]\s+)?")
-
-
-def act_sentences(text: str) -> List[str]:
-    """The sentences of an act: headings and table rules left out."""
-    sentences: List[str] = []
-    for line in str(text or "").splitlines():
-        body = _LINE_LEAD.sub("", line).strip()
-        if not body or body.startswith("#") or set(body) <= set("|-: "):
-            continue
-        sentences.extend(body[s:e].strip() for s, e in split_sentences(body))
-    return sentences
 
 
 def template_key(sentence: str) -> str:

@@ -171,6 +171,68 @@ export const EXAMPLE_SPECTACULAR = {
         },
       ],
     },
+    // #4349 (queue row 411) — the argument our fallacy search set aside, with
+    // its author named; what rests on what; and what the run recorded of the
+    // sets of arguments accepted together, which is reported and not shown.
+    // The two sentences are the route's own wording.
+    {
+      key: 'retraits',
+      title: 'Arguments mis de côté',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'bilan',
+          label: 'Le compte, et ce qui tombe',
+          kind: 'text',
+          value:
+            "1 argument a été mis de côté par la recherche de sophismes. La course n'a enregistré aucun autre argument qui tombe avec lui.",
+        },
+        {
+          key: 'retraits',
+          label: 'Arguments mis de côté',
+          kind: 'items',
+          value: [
+            {
+              Argument: EXAMPLE_MARKER,
+              Type: 'Simplification abusive',
+              Famille: 'Insuffisance',
+              Justification:
+                "L'exemple ne pèse aucun des autres moyens d'augmenter l'usage des transports.",
+              'Contre-argument': EXAMPLE_COUNTER,
+            },
+          ],
+        },
+        {
+          key: 'appuis',
+          label: 'Ce qui repose sur quoi',
+          kind: 'items',
+          value: [
+            {
+              Argument:
+                "L'exemple : la ville a compté le coût de la gratuité sur dix ans.",
+              'Perdrait son appui': [EXAMPLE_ARGUMENT],
+              'Le reste': 'tient',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      key: 'ensembles',
+      title: 'Arguments acceptés ensemble',
+      status: 'written',
+      cause: null,
+      fields: [
+        {
+          key: 'constat',
+          label: 'Ce que la course a enregistré',
+          kind: 'text',
+          value:
+            "La course a essayé 3 ensembles d'arguments acceptés ensemble, bâtis sur 3 arguments : 2 tiennent, 1 se contredit. Un ensemble ne se contredit ici que parce qu'il accepte un argument que notre recherche de sophismes a signalé. Aucun n'est montré : ces ensembles sont formés par rang et par note — tous les arguments, tous sauf le dernier, les mieux notés, le premier seul — et ce qu'ils en concluent s'appuie sur la place des arguments dans le texte, non sur ce qu'ils disent. Ils ne disent rien du texte.",
+        },
+      ],
+    },
     {
       key: 'debat',
       title: 'Débat',
