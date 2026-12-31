@@ -564,11 +564,21 @@ class TestDung:
         écartés = next(f for f in section["fields"] if f["key"] == "écartés")
         assert écartés["value"] == [ARG_ETUDE]
 
+    def test_the_standing_arguments_are_named_and_not_only_counted(
+        self, run: SimpleNamespace
+    ) -> None:
+        # #4349 — the sentence counts them; the page has to show which ones.
+        debout = next(
+            f for f in _section(run.state, "dung")["fields"] if f["key"] == "debout"
+        )
+        assert debout["value"] == [ARG_RESERVOIR, ARG_TRAVAUX]
+
     def test_nothing_in_suspens_means_no_such_field(self, run: SimpleNamespace) -> None:
         section = _section(run.state, "dung")
         assert [f["key"] for f in section["fields"]] == [
             "attaques",
             "bilan",
+            "debout",
             "écartés",
         ]
 
