@@ -115,3 +115,47 @@ def test_a_state_without_the_words_of_its_passages_prints_no_key():
     movements, _, _, unplaced = join(state, reading)
     text, _, _ = fill(reading, movements, unplaced, 10000)
     assert not INTERNAL_ID.search(text), INTERNAL_ID.findall(text)
+
+
+def _fallacy_line(justification):
+    state, reading = _state_and_reading()
+    state["identified_fallacies"] = {
+        "f1": {
+            "type": "Faux dilemme",
+            "family": "Insuffisance",
+            "confidence": 0.7,
+            "target_argument_id": "arg_1",
+            "justification": justification,
+        }
+    }
+    movements, _, _, unplaced = join(state, reading)
+    text, _, _ = fill(reading, movements, unplaced, 10000)
+    (line,) = [x for x in text.splitlines() if x.startswith("- Sophisme relevé")]
+    return line
+
+
+def test_the_trace_the_recorder_appends_is_not_printed():
+    # The recorder writes this shape: the reason, the descent's English trace
+    # with the reason again, then the taxonomy key and the path walked.
+    reason = "Le passage ne laisse que deux issues au lecteur."
+    line = _fallacy_line(
+        f"{reason} | Reasoning path: Confirmed Faux dilemme at depth 4: {reason} "
+        "[taxonomy:903] [trace:1>90>903]"
+    )
+    assert line.endswith(f": {reason}")
+
+
+def test_the_taxonomy_key_goes_without_a_descent_trace():
+    reason = "Le passage ne laisse que deux issues au lecteur."
+    assert _fallacy_line(f"{reason} [taxonomy:903]").endswith(f": {reason}")
+
+
+def test_a_reason_of_two_sentences_is_printed_whole():
+    # 427 characters is the longest reason of the ten c30 states.
+    first = "Le passage ne laisse que deux issues " + "au lecteur " * 14 + "pressé."
+    second = "Il s'agit d'un faux dilemme : " + "une autre issue existe " * 8 + "ici."
+    reason = f"{first} {second}"
+    assert 380 < len(reason) <= 427
+    line = _fallacy_line(f"{reason} | Reasoning path: {reason} [taxonomy:903]")
+    assert line.endswith(second)
+    assert "[…]" not in line
