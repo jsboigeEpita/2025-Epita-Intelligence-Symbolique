@@ -1788,13 +1788,13 @@ def _condition2_words(stopped: str) -> str:
             "progresse d’un cycle à l’autre — a été mise en attente : elle "
             "n’est pas officielle (sa provenance ne prouve pas deux familles "
             "de juges distinctes et une seule exécution), donc elle ne "
-            "remplace pas la précédente et le compteur n’avance pas ; le "
-            "cycle s’est arrêté là"
+            "remplace pas la précédente et le compteur n’avance pas. Un cycle "
+            "ne se dit pas terminé sur un compteur qu’il n’a pas pu lire"
         )
     return (
         "la lecture de la condition 2 — celle qui dit si le verdict progresse "
-        "d’un cycle à l’autre — a refusé ce cycle : la comparaison n’a pas pu "
-        "être faite, et le cycle s’est arrêté là plutôt que de finir sur un "
+        "d’un cycle à l’autre — a refusé ce cycle : la comparaison des deux "
+        "cycles a été refusée. Un cycle ne se dit pas terminé sur un "
         "compteur qu’il n’a pas pu lire"
     )
 
