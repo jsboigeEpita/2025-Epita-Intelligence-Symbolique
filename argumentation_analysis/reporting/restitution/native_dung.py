@@ -551,7 +551,26 @@ def arbitration_note(state: Any, *, decided_only: bool = False) -> str:
         p = prov.get(cid) or {}
         name = str(p.get("fallacy_type") or "").strip()
         if name:
-            candidate_paths[cid] = str(p.get("taxonomy_path") or "")
+            path = str(p.get("taxonomy_path") or "").strip()
+            findings = getattr(state, "identified_fallacies", {}) or {}
+            unit = _unit(cid)
+            if not path and unit and isinstance(findings, dict):
+                matches = [
+                    f
+                    for f in findings.values()
+                    if isinstance(f, dict)
+                    and str(f.get("type") or f.get("fallacy_type") or "")
+                    .strip()
+                    .casefold()
+                    == name.casefold()
+                    and str(
+                        f.get("target_argument_id") or f.get("target_argument") or ""
+                    ).strip()
+                    == unit
+                ]
+                if len(matches) == 1:
+                    path = str(matches[0].get("taxonomy_path") or "").strip()
+            candidate_paths[cid] = path
             return name
         # Old candidate ids are positions, not finding ids. Only a unique
         # family/unit match permits joining them to a recorded finding.
