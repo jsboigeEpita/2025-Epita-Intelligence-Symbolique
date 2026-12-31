@@ -63,6 +63,20 @@ different populations and are not counts of severe defects. The bipolar
 reader-facing gap remains in the table above. The five lens verdicts do not
 by themselves establish v1 exhaustion.
 
+## Governance play: a recorded result, not a reader finding
+
+On 247 countable document-states through c29a, no player coalition changed the
+vote outcome and no declared winner lacked a first-place vote (#3386). These
+are document-states across cycles, not 247 distinct documents. The coalition
+play remains in the recorded annex; printing a constant result would not add a
+finding. Manipulability is separate: its witness reached the first act in five
+of nine draws in the cited earlier measurement. The unused learning block was
+retired from the trunk, with the student project retained (#4297).
+
+**Scoped limit:** on the recorded population the coalition play does not
+change the outcome; this is not proof that it cannot do so on other inputs.
+Recount c30 and reopen #3386 if either recorded count becomes nonzero.
+
 ## Comparison across orchestration engines
 
 The comparison is not yet a panel-wide ranking (#3378). On one document, one
