@@ -56,7 +56,9 @@ REPORT_A = (
     "### Acte II — récit\n\n"
     "Il avance par trois exemples inventés, puis par une généralisation.\n\n"
     "## Motifs transversaux\n\n"
-    "Un motif inventé traverse le texte.\n"
+    "Un motif inventé traverse le texte.\n\n"
+    "## Notes du pipeline\n\n"
+    "```\nancres: " + "x" * 160 + "\n```\n"
 )
 REPORT_B = (
     "### Acte I — cadrage\n\n"
@@ -1030,6 +1032,22 @@ class TestTheTwoTextsSideBySide:
         assert "<h3>Motifs transversaux</h3>" in page
         assert "Un motif inventé traverse le texte." in page
 
+    def test_a_code_block_of_the_report_never_pushes_the_page_sideways(
+        self, tmp_path: Path, capsys: _CAPTURE
+    ) -> None:
+        """Seen on a recorded cycle: the anchors of the analysis are a code
+        block with lines longer than the column, and the page scrolled
+        sideways. There is no layout engine here: the token is shown whole,
+        and the two rules that keep it inside the column are pinned."""
+        cycle = Cycle(tmp_path)
+
+        _run(cycle, capsys)
+
+        page = _page(cycle.out, "d1")
+        assert "<pre><code>ancres: " + "x" * 160 in page
+        assert "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)" in page
+        assert ".text pre { white-space: pre-wrap; overflow-wrap: anywhere; }" in page
+
     def test_a_well_posed_answer_that_is_not_in_the_dossier_is_said(
         self, tmp_path: Path, capsys: _CAPTURE
     ) -> None:
@@ -1524,7 +1542,7 @@ class TestTheNotice:
         assert "2 texts, 1 judged, 1 notice, 0 unjudged" in out
         index = _index(cycle.out)
         assert '<td class="unjudged">avis, non jugé</td>' in index
-        assert "1 document déclaré non argumentatif" in index
+        assert "1 document classé non argumentatif" in index
         page = _page(cycle.out, "d0")
         assert "Le projet a classé ce document non argumentatif" in page
         assert "Le verdict des juges" not in page
@@ -1559,9 +1577,15 @@ class TestTheNotice:
         _run(cycle, capsys)
 
         index = _index(cycle.out)
-        assert "Sur 1 verdict, sans 1 porté par un document déclaré non " in index
+        assert "Sur 1 verdict, sans 1 porté par un document classé non " in index
         assert "il n'entre pas dans les totaux du bas de cette page" in index
         assert "Sur 2 verdicts" not in index
+        # … and the row itself says what it is: a reader who stops at the
+        # table must not take it for the row of a report.
+        assert (
+            '<td class="doc"><a href="document-d0.html">d0</a><br>'
+            '<span class="small">classé non argumentatif</span></td>' in index
+        )
 
     def test_a_document_no_judge_read_is_a_gap_and_the_page_says_so(
         self, tmp_path: Path, capsys: _CAPTURE

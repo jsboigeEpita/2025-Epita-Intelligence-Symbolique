@@ -1156,8 +1156,9 @@ td.unjudged { color: var(--soft); }
 .warnbox li { margin-bottom: .15em; }
 .facts { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15.5px;
          padding-left: 1.2em; }
-.side { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
-@media (max-width: 900px) { .side { grid-template-columns: 1fr; } }
+.side { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 36px; align-items: start; }
+@media (max-width: 900px) { .side { grid-template-columns: minmax(0, 1fr); } }
 .coltitle { font-size: 1.1em; margin: 0 0 .2em; border: 0; padding: 0; }
 .colsub { font-size: .88em; color: var(--soft); margin: 0 0 1em;
          font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -1169,6 +1170,12 @@ td.unjudged { color: var(--soft); }
 .text h4, .text h5, .text h6 { font-size: 1em; margin-top: 1.2em; }
 .text table { font-size: 13.5px; }
 .text pre, .text code { font-size: 13.5px; }
+/* A report holds code blocks and long tokens: they wrap, they never push the
+   page sideways (seen on a recorded cycle: the anchors of the analysis). */
+.text pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.text code { overflow-wrap: anywhere; }
+.text table { max-width: 100%; }
+.text td, .text th { overflow-wrap: anywhere; }
 .absent { color: var(--soft); font-style: italic; }
 details { margin: .8em 0 1.4em; }
 summary { cursor: pointer; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -1792,7 +1799,7 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     judged = dossier.judged()
     parts: List[str] = [
         '<p class="provenance">Traçabilité — {}</p>'.format(_e(provenance)),
-        "<h1>Le dossier : nos rapports face à la question simple</h1>",
+        "<h1>Le dossier : nos rapports, et ce qu'un modèle écrit sans le projet</h1>",
         '<p class="lead">Ce dossier rassemble, pour quelques discours, ce que '
         "le projet en a écrit, ce qu'un modèle écrit quand on lui pose une "
         "seule question, et ce que des juges extérieurs en ont retenu. Il ne "
@@ -1858,7 +1865,7 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     if dossier.notices:
         count = len(dossier.notices)
         facts.append(
-            "{} document{} déclaré{} non argumentatif{}".format(
+            "{} document{} classé{} non argumentatif{}".format(
                 count,
                 _plural(count, "", "s"),
                 _plural(count, "", "s"),
@@ -1953,15 +1960,26 @@ def render_index(dossier: Dossier, provenance: str) -> str:
     set_aside = 0
     for doc in dossier.order:
         label = dossier.labels[doc]
-        cells = ['<td class="doc">{}</td>'.format(_link(label, page_name(label)))]
+        # The classification travels with the document's own cell: a reader
+        # who stops at the table must not take the row for a report's.
+        classified = (
+            '<br><span class="small">classé non argumentatif</span>'
+            if doc in dossier.notices
+            else ""
+        )
+        cells = [
+            '<td class="doc">{}{}</td>'.format(
+                _link(label, page_name(label)), classified
+            )
+        ]
         if doc in dossier.notices and doc not in judged:
             cells.extend('<td class="unjudged">avis, non jugé</td>' for _ in families)
         elif doc not in judged:
             cells.extend('<td class="unjudged">non lu</td>' for _ in families)
         else:
-            # A document the project declared non-argumentative is shown as the
-            # judges read it, but its verdicts are not counted: they are not
-            # a measure of the report.
+            # A document the project classified non-argumentative is shown as
+            # the judges read it, but its verdicts are not counted: they are
+            # not a measure of a report.
             counted = doc not in dossier.notices
             if counted:
                 both_count += shared_faults(dossier, doc)
@@ -2035,7 +2053,7 @@ def render_index(dossier: Dossier, provenance: str) -> str:
         total = sum(state_counts.values())
         head = "Sur {} verdict{}".format(total, _plural(total, "", "s"))
         if set_aside:
-            head += ", sans {} porté{} par un document déclaré non argumentatif".format(
+            head += ", sans {} porté{} par un document classé non argumentatif".format(
                 set_aside, _plural(set_aside, "", "s")
             )
         summary.append("{} : {}.".format(head, named))
