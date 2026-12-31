@@ -243,7 +243,8 @@ def test_the_replay_counts_the_checks_calls(monkeypatch):
     def added(arm, env=""):
         monkeypatch.setenv(oc.OPENING_CHECK_ENV_VAR, env)
         named = {} if arm is None else {"opening_check": arm}
-        return check_call_bound({"blind_spot_check": "off", **named})
+        others = {"blind_spot_check": "off", "speaker_party_check": "off"}
+        return check_call_bound({**others, **named})
 
     assert added("withdraw", env="off") == added(None) == oc.MAX_CALLS
     assert added("off") == added(None, env="off") == 0
