@@ -1,8 +1,13 @@
 """Verify speaker and party labels against the document (#3556).
 
-The check is an optional experimental arm. A located quotation establishes
-only that the model supplied a passage in the document, not that its semantic
-classification is correct.
+A located quotation establishes only that the model supplied a passage in the
+document, not that its semantic classification is correct.
+
+On by default since 2026-12-31: drawn with the check, none of the ten reports
+of c30 calls a speaker, a character or a place unverified while the document
+names it. c29b, drawn without it, had about 25 such sentences on nine documents;
+other repairs separate the two cycles, so the fall is not this check's alone.
+``ARGUMENTATION_SPEAKER_PARTY_CHECK=off`` is the control.
 """
 
 from __future__ import annotations
@@ -18,11 +23,13 @@ CHECK_ENV_VAR = "ARGUMENTATION_SPEAKER_PARTY_CHECK"
 
 
 def parse_check_value(value: str) -> str:
-    """Resolve the experimental arm; reject unknown values before a run."""
+    """The arm a raw value names: blank is the default (``on``), ``off`` is the
+    control and resolves to the empty string the state keeps for it. An
+    unknown value raises before a run."""
     normalized = value.strip().lower()
-    if normalized in ("", "off"):
+    if normalized == "off":
         return ""
-    if normalized == "on":
+    if normalized in ("", "on"):
         return "on"
     raise ValueError(f"{CHECK_ENV_VAR}: expected 'on' or 'off', got {value!r}")
 

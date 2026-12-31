@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from argumentation_analysis.agents.core.context import blind_spot_check as bsc
+from argumentation_analysis.agents.core.context import speaker_party_check
 from argumentation_analysis.reporting.restitution.act3_conclusion_plugin import (
     build_act3_evidence,
     build_act3_prompt,
@@ -378,6 +379,9 @@ async def test_a_run_checks_unless_it_is_told_not_to(
         return act3_conclusion_plugin.Act3Result(narrative="Fin.", status="woven")
 
     monkeypatch.delenv(bsc.BLIND_SPOT_CHECK_ENV_VAR, raising=False)
+    # The check of speaker, parties and place (#3556) runs by default too, on
+    # the same callable: this witness counts the calls of its own check only.
+    monkeypatch.setenv(speaker_party_check.CHECK_ENV_VAR, "off")
     monkeypatch.setattr(ic, "_build_persona_callable", build)
     monkeypatch.setattr(act3_conclusion_plugin, "build_act3_conclusion", conclude)
     registry = CapabilityRegistry()
