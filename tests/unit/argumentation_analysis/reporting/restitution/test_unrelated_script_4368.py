@@ -29,6 +29,14 @@ def test_flags_unrelated_script_inside_a_french_word():
     assert cleaned == "Une première phrase. Une fin."
 
 
+def test_withdrawal_does_not_leave_a_decimal_sentence_fragment():
+    body = "Le score 3.14 est 稀étrange. Une autre phrase."
+    assert withdraw_unrelated_script_sentences(body, "Document français.") == (
+        "Une autre phrase.",
+        1,
+    )
+
+
 def test_preserves_script_present_in_document_even_if_different_characters():
     body = "Le texte évoque 漢字 et garde son sens."
     assert unrelated_script_sentences(body, "Le document cite 稀.") == []
