@@ -51,6 +51,20 @@ STRUCTURED_CAPABILITIES = (
 )
 
 
+def bipolar_template(statement: str) -> str:
+    """Classify the emitted template without deciding whether it is true."""
+    if "(autorité circulaire)" in statement:
+        return "cycle"
+    if (
+        "s'appuient sur ce passage" in statement
+        or "s'appuie sur ce passage" in statement
+    ):
+        return "multi_dependent"
+    if "» appuie «" in statement:
+        return "pairs"
+    return "other"
+
+
 def bipolar_cycle_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Count recorded cycles and incoming support, not emitted statements or anchors."""
     result: Counter[str] = Counter()
@@ -502,6 +516,8 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         capability = finding.capability
         name = capability if capability in STRUCTURED_CAPABILITIES else "other"
         counts[f"structured_{name}_unknown"] += 1
+        if capability == "bipolar_argumentation":
+            counts[f"bipolar_template_{bipolar_template(finding.statement)}"] += 1
         if capability == "setaf_reasoning":
             counts["setaf_members_said"] += 1
             verdict = setaf_member_verdict(state, finding.statement)
@@ -592,6 +608,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['setaf_subsets_true']} false={totals['setaf_subsets_false']} "
         f"unknown={totals['setaf_subsets_unknown']}"
     )
+    for template in ("cycle", "multi_dependent", "pairs", "other"):
+        count = totals[f"bipolar_template_{template}"]
+        print(f"unverified.bipolar.{template} said={count} unknown={count}")
     for capability in (*STRUCTURED_CAPABILITIES, "other"):
         count = totals[f"structured_{capability}_unknown"]
         print(f"unverified.structured.{capability} said={count} unknown={count}")

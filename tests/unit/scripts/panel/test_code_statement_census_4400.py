@@ -118,6 +118,16 @@ def test_extension_decodability_is_not_graph_decodability():
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
 
 
+def test_bipolar_templates_are_classified_without_a_truth_verdict():
+    assert census.bipolar_template("a (autorité circulaire)") == "cycle"
+    assert (
+        census.bipolar_template("2 arguments s'appuient sur ce passage")
+        == "multi_dependent"
+    )
+    assert census.bipolar_template("« a » appuie « b »") == "pairs"
+    assert census.bipolar_template("unrecognised") == "other"
+
+
 def test_bipolar_cycle_screen_counts_incoming_edges_not_anchors():
     entry = {
         "support_cycles": [["a", "b"]],
