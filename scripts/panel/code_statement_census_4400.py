@@ -1921,6 +1921,38 @@ def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
     return counts
 
 
+def direct_delp_undecided_verdict(state: Mapping[str, Any], records: Any) -> str:
+    """Check cited atoms have unique recorded UNDECIDED answers, not derivation joins."""
+    frameworks = state.get("dung_frameworks")
+    if not isinstance(frameworks, Mapping) or not isinstance(records, (list, tuple)):
+        return "unknown"
+    if not records:
+        return "unknown"
+    for link in records:
+        if not isinstance(link, (list, tuple)) or len(link) != 3:
+            return "unknown"
+        ref = link[0]
+        if not isinstance(ref, str) or not ref.startswith("delp:") or not ref[5:]:
+            return "unknown"
+        atom = ref[5:]
+        queries = {atom, "~" + atom, "-" + atom, "!" + atom}
+        answers = []
+        for frame in frameworks.values():
+            ext = frame.get("extensions") if isinstance(frame, Mapping) else None
+            rows = ext.get("delp_query_results") if isinstance(ext, Mapping) else None
+            if not isinstance(rows, list):
+                continue
+            for row in rows:
+                if (
+                    isinstance(row, Mapping)
+                    and str(row.get("query", "")).strip() in queries
+                ):
+                    answers.append(str(row.get("answer", "")).strip().upper())
+        if answers != ["UNDECIDED"]:
+            return "unknown"
+    return "true"
+
+
 def direct_fallacy_author_verdict(
     state: Mapping[str, Any], unit: str, records: Any
 ) -> str:
@@ -2016,6 +2048,9 @@ def direct_convergence_screen(state: Mapping[str, Any]) -> Counter[str]:
                 else:
                     template = "other"
                 counts[f"reading_{template}_unknown"] += 1
+                if signal.lens == "delp" and signal.kind == "undecided":
+                    verdict = direct_delp_undecided_verdict(state, signal.records)
+                    counts[f"delp_undecided_answer_{verdict}"] += 1
                 if signal.lens == LENS_FALLACY:
                     verdict = direct_fallacy_author_verdict(
                         state, convergence.unit_id, signal.records
@@ -2479,6 +2514,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"true={totals['direct_aspic_counter_true']} "
         f"false={totals['direct_aspic_counter_false']} "
         f"unknown={totals['direct_aspic_counter_unknown']}"
+    )
+    print(
+        "direct_convergence.delp_undecided_recorded_answer "
+        f"true={totals['direct_delp_undecided_answer_true']} "
+        f"unknown={totals['direct_delp_undecided_answer_unknown']}"
     )
     print(
         "direct_convergence.fallacy_explicit_author "

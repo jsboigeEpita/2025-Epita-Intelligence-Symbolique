@@ -902,6 +902,21 @@ def test_direct_bipolar_edge_checks_direction_and_incomplete_data():
     assert check({}, "a") == "unknown"
 
 
+def test_direct_delp_undecided_requires_unique_recorded_answer():
+    check = census.direct_delp_undecided_verdict
+    record = [("delp:p", "unit:a", "verdict")]
+    rows = [{"query": "p", "answer": "UNDECIDED"}]
+    state = {"dung_frameworks": {"frame": {"extensions": {"delp_query_results": rows}}}}
+    assert check(state, record) == "true"
+    rows.append({"query": "~p", "answer": "YES"})
+    assert check(state, record) == "unknown"
+    rows.pop()
+    rows[0]["answer"] = "YES"
+    assert check(state, record) == "unknown"
+    assert check(state, []) == "unknown"
+    assert check({}, record) == "unknown"
+
+
 def test_direct_aspic_decision_is_only_a_recorded_component():
     check = census.direct_aspic_decision_verdict
     assert check({}, "a") == "unknown"
