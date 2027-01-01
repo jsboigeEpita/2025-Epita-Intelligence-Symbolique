@@ -65,3 +65,5 @@ def test_writer_prompt_passes_the_speaker_record_to_the_guard():
         speaker=SpeakerRecord(value="Alex Moreau"),
     )
     assert quote in build_act1_prompt(evidence)
+    evidence.source_text = "private-source-witness"
+    assert "private-source-witness" not in repr(evidence)

@@ -306,7 +306,7 @@ class Act1Evidence:
     # Ephemeral, source-located findings; never part of the persisted state.
     speaker_party_check: Dict[str, Any] = field(default_factory=dict)
     # Used only to verify quotation context; never inserted into the prompt.
-    source_text: str = ""
+    source_text: str = field(default="", repr=False)
     audience_reactions: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
