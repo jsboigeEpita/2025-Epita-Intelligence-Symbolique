@@ -115,3 +115,17 @@ async def test_grounded_synthesis_retry_and_withdrawal(monkeypatch, rewrite):
     assert ("synthesis_unrelated_script_withdrawal" in state.workflow_results) == (
         "稀" in rewrite
     )
+
+
+def test_withdrawal_notes_are_archived_by_both_readers():
+    from argumentation_analysis.reporting.restitution import appendix, pipeline_adapter
+
+    for act in ("act1", "act2", "act3"):
+        key = f"{act}_unrelated_script_withdrawal"
+        assert key in appendix._FABRICATION_NOTE_KEYS
+        assert key in pipeline_adapter._FABRICATION_NOTE_KEYS
+
+
+def test_withdrawal_keeps_source_script_and_other_sentences():
+    body = "Une citation 漢字 figure ici. Une autre phrase."
+    assert withdraw_unrelated_script_sentences(body, "Le texte cite 稀.") == (body, 0)
