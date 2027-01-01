@@ -413,7 +413,12 @@ _TOTAL_VIRTUES = 9
 #: reframings too, and a label that said « affirmation factuelle » would tell
 #: the writer something false about most of the lines it marks. The
 #: attribution instruction lives once, in the consigne.
-_UNSOURCED_CLAIM_TAG = "[objection d'un générateur — non vérifiée, non sourcée]"
+#: #4322 — the tag says what the line IS for the writer. It used to name the
+#: generator and the two controls it did not pass, and the nine reports of c30
+#: handed those words to the reader (« un contre-argument non vérifié, produit
+#: par un générateur »). The reader is told once, by code, at the head of the
+#: map (``reference_map.render_map``).
+_UNSOURCED_CLAIM_TAG = "[objection — à discuter, pas un fait établi]"
 
 
 @dataclass
@@ -3394,8 +3399,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     )
     quality_section = f"{quality_note}\n\n"
     first_consigne = (
-        "- Raconte les lectures comme provisoires, attribue les objections non "
-        "vérifiées et nomme les parties non examinées de l'analyse.\n"
+        "- Raconte les lectures comme provisoires, écris chaque objection comme "
+        "une objection et nomme les parties non examinées de l'analyse.\n"
     )
     beat_consigne = (
         "- Pour chaque mouvement, écris un paragraphe qui tisse : "
@@ -3427,8 +3432,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         if not quality_note:
             quality_section = ""
         first_consigne = (
-            "- Raconte les lectures comme provisoires et attribue les objections "
-            f"non vérifiées. {SCOPE_IS_SAID_ELSEWHERE}\n"
+            "- Raconte les lectures comme provisoires et écris chaque objection "
+            f"comme une objection. {SCOPE_IS_SAID_ELSEWHERE}\n"
         )
         if not writer_findings:
             beat_consigne = (
@@ -3553,11 +3558,10 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         # #3158 — le contre-argument est le canal de l'objection ; CHAQUE
         # ligne en porte la provenance (option (b), R1109).
         "- Toute ligne de contre-argument porte "
-        f"« {_UNSOURCED_CLAIM_TAG} » : c'est une objection produite par un "
-        "générateur, que rien n'a vérifiée. Rien de ce qu'elle avance n'est "
-        "un fait du rapport : écris « un contre-argument objecte que… », "
-        "jamais la thèse reprise comme un constat. Tu ne peux pas la "
-        "vérifier — tu ne la signes donc pas.\n"
+        f"« {_UNSOURCED_CLAIM_TAG} » : rien de ce qu'elle avance n'est un fait. "
+        "Écris-la en objection (« on peut objecter que… », « une objection "
+        "demande si… »), jamais en constat. Le lecteur sait déjà d'où viennent "
+        "les objections : ne le redis pas.\n"
         "- JARGON INTERNE INTERDIT dans la prose : ne recopie JAMAIS un "
         "identifiant technique brut — token snake_case (agent_1, social_choice, "
         "modal_kb…), nom d'agent numéroté, ou nom de méthode/modèle interne. "

@@ -760,7 +760,9 @@ def render_map(
     out = ["### Le document, mouvement par mouvement", ""]
     out.append(
         "Cette partie suit l'ordre du texte : ce que dit chaque mouvement, les raisons qu'il donne, puis ce que "
-        "l'analyse y relève."
+        "l'analyse y relève. Les objections sont celles de l'analyse, pas des faits établis ; ce que la suite "
+        "donne comme su « par ailleurs » ne vient pas du texte. Aucune source n'a été consultée pour les unes ni "
+        "pour l'autre."
     )
     out.append("")
     if sp.get("these_d_ensemble"):
