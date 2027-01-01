@@ -38,8 +38,13 @@ def test_preserves_script_present_in_document_even_if_different_characters():
     )
 
 
-def test_no_document_does_not_assert_script_absence():
-    assert unrelated_script_sentences("Un mot 稀.", "") == []
+@pytest.mark.parametrize("document", ["", "  \n\t"])
+def test_no_document_does_not_assert_script_absence(document):
+    assert unrelated_script_sentences("Un mot 稀.", document) == []
+    assert withdraw_unrelated_script_sentences("Un mot 稀.", document) == (
+        "Un mot 稀.",
+        0,
+    )
 
 
 @pytest.mark.asyncio

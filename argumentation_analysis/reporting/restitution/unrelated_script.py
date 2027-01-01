@@ -33,7 +33,7 @@ def unrelated_script_sentences(body: str, document: str) -> List[str]:
     With no source text no absence can be established, so no sentence is
     classified. The report writers explicitly request French (Latin script).
     """
-    if not document:
+    if not document or not document.strip():
         return []
     allowed = {_script(ch) for ch in document}
     allowed.add(_SCRIPT_NAMES["LATIN"])
