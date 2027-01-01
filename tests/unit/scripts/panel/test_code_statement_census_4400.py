@@ -539,5 +539,7 @@ def test_standalone_fallacy_span_replay_checks_document_not_justification():
         "not_in_document": 1,
     }
     state["raw_text"] = ""
+    assert census.standalone_fallacy_span_screen(state) == {"said": 1, "unknown": 1}
+    state["raw_text"] = "The document exists."
     state["identified_fallacies"]["f"]["justification"] = ""
     assert census.standalone_fallacy_span_screen(state) == {"said": 1, "unknown": 1}

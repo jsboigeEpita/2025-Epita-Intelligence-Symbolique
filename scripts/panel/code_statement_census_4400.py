@@ -1154,7 +1154,12 @@ def standalone_fallacy_span_screen(state: Mapping[str, Any]) -> Counter[str]:
             continue
         span = diagnosis.textual_span
         counts["said"] += 1
-        if not isinstance(span, str) or not span or not isinstance(document, str):
+        if (
+            not isinstance(span, str)
+            or not span
+            or not isinstance(document, str)
+            or not document
+        ):
             counts["unknown"] += 1
         elif span in document:
             counts["in_document"] += 1
