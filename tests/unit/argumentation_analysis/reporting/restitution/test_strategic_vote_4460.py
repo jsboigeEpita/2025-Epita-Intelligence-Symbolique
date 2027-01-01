@@ -1,0 +1,46 @@
+"""The strategic vote keeps recorded facts without displaying implementation keys."""
+
+from argumentation_analysis.reporting.restitution.strategic_vote_appendix import (
+    strategic_vote_section,
+)
+
+
+def test_options_are_named_once_and_ballot_references_and_results_survive():
+    vote = {
+        "preferences": {"Alice": ["First option", "Second option", "unmatched entry"]},
+        "ballot_matches": {
+            "Alice": [
+                {"declared": "First option", "matched_option": "First option"},
+                {"declared": "unmatched entry", "matched_option": None},
+            ]
+        },
+        "game": {
+            "players": ["Alice"],
+            "options": ["First option", "Second option"],
+            "winner": "Second option",
+            "dropped_against_interest": 13,
+            "capped": True,
+            "borda": {"ballots_examined": 37, "winner": "First option"},
+        },
+    }
+    text = "\n".join(strategic_vote_section(vote))
+    assert text.count("First option") == text.count("Second option") == 1
+    assert "option 1" in text and "option 2" in text
+    assert "unmatched entry" in text and "non enregistré" in text
+    assert "13" in text and "37" in text and "oui" in text
+    for key in (
+        "ballot_matches",
+        "matched_option",
+        "dropped_against_interest",
+        "capped",
+        "ballots_examined",
+    ):
+        assert key not in text
+    assert "| Participant |" in text
+
+
+def test_untrusted_markup_is_text_even_in_option_and_player():
+    vote = {"preferences": {"<script>": ["<img>"]}, "game": {"options": ["<img>"]}}
+    text = "\n".join(strategic_vote_section(vote))
+    assert "<script>" not in text and "<img>" not in text
+    assert "&lt;script&gt;" in text and "&lt;img&gt;" in text

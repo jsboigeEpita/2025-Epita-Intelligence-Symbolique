@@ -1,0 +1,137 @@
+"""Reader-facing rendering of the recorded strategic vote, without recomputation."""
+
+from __future__ import annotations
+
+import html
+from typing import Any, Mapping
+
+_LABELS = {
+    "preferences": "préférences déclarées",
+    "ballot_matches": "correspondance des bulletins",
+    "game": "résultat du calcul",
+    "players": "participants",
+    "options": "options",
+    "capped": "calcul limité",
+    "excluded_players": "participants écartés",
+    "unmatched": "entrées sans correspondance",
+    "completed": "classements complétés",
+    "winner": "option retenue",
+    "single_player": "déplacements individuels",
+    "coalitions": "déplacements en coalition",
+    "dropped_against_interest": "déplacements écartés contraires aux intérêts",
+    "status": "état",
+    "engine": "méthode de calcul",
+    "borda": "calcul Borda",
+    "declared": "entrée déclarée",
+    "matched_option": "option correspondante",
+    "player": "participant",
+    "entries": "entrées",
+    "reports": "option déclarée",
+    "report": "option déclarée",
+    "ballot": "bulletin",
+    "ballots": "bulletins",
+    "ballots_examined": "bulletins examinés",
+    "bound": "limites du calcul",
+    "cut": "arrêt",
+    "exhaustive": "recherche exhaustive",
+    "moved_not_kept": "déplacements individuels non retenus",
+    "pairs_budget": "budget des paires",
+    "pairs_examined": "paires examinées",
+    "pairs_moved_not_kept": "déplacements de paires non retenus",
+    "permutations_per_player": "permutations par participant",
+    "ballots_required": "bulletins nécessaires",
+}
+_VALUES = {
+    "ok": "calcul effectué",
+    "ok_completed": "calcul effectué avec classements complétés",
+    "insufficient_profile": "profil insuffisant",
+    "no_condorcet_winner": "pas de vainqueur Condorcet",
+    "no_borda_winner": "pas de vainqueur Borda",
+    "capped": "limite atteinte",
+    "entry": "à l'entrée",
+    "pair_search": "pendant la recherche de paires",
+    "governance.social_choice.condorcet_winner": "règle de Condorcet",
+    "governance.social_choice.borda_winner": "règle de Borda",
+}
+
+
+def strategic_vote_section(vote: Mapping[str, Any]) -> list[str]:
+    """Present all recorded fields, referencing each recorded option by number."""
+    game = vote.get("game")
+    game = game if isinstance(game, dict) else {}
+    options = game.get("options")
+    options = options if isinstance(options, list) else []
+    # First occurrence wins; distinct labels that became equal remain numbered.
+    refs: dict[str, int] = {}
+    for i, option in enumerate(options, 1):
+        if isinstance(option, str):
+            refs.setdefault(option, i)
+
+    def cell(value: Any) -> str:
+        return html.escape(str(value)).replace("|", "&#124;").replace("\n", " ")
+
+    def scalar(value: Any) -> str:
+        if value is None:
+            return "non enregistré"
+        if isinstance(value, bool):
+            return "oui" if value else "non"
+        if isinstance(value, str):
+            if value in refs:
+                return f"option {refs[value]}"
+            return cell(_VALUES.get(value, value))
+        return cell(value)
+
+    def describe(value: Any) -> str:
+        if isinstance(value, dict):
+            if not value:
+                return "aucun"
+            return "; ".join(
+                f"{cell(_LABELS.get(str(k), str(k)))} : {describe(v)}"
+                for k, v in value.items()
+            )
+        if isinstance(value, list):
+            return " ; ".join(describe(v) for v in value) if value else "aucun"
+        return scalar(value)
+
+    lines = [
+        "### Calcul de gouvernance (préférences supposées)",
+        "",
+        "Données issues du modèle et du calcul, pas des faits vérifiés du texte. Les déplacements écartés ne sont conservés que sous forme de compte.",
+        "",
+    ]
+    if options:
+        lines.extend(["| Option | Libellé enregistré |", "| --- | --- |"])
+        lines.extend(
+            f"| option {i} | {cell(option)} |" for i, option in enumerate(options, 1)
+        )
+        lines.append("")
+    preferences = vote.get("preferences")
+    matches = vote.get("ballot_matches")
+    if isinstance(preferences, dict) or isinstance(matches, dict):
+        lines.extend(
+            [
+                "| Participant | Préférences déclarées | Correspondances enregistrées |",
+                "| --- | --- | --- |",
+            ]
+        )
+        players = dict.fromkeys(
+            [
+                *(preferences if isinstance(preferences, dict) else {}),
+                *(matches if isinstance(matches, dict) else {}),
+            ]
+        )
+        for player in players:
+            pref = preferences.get(player) if isinstance(preferences, dict) else None
+            match = matches.get(player) if isinstance(matches, dict) else None
+            lines.append(f"| {cell(player)} | {describe(pref)} | {describe(match)} |")
+        lines.append("")
+    # Unknown fields remain visible instead of being silently dropped.
+    for key, value in vote.items():
+        if key in ("preferences", "ballot_matches"):
+            continue
+        if key == "game" and isinstance(value, dict):
+            value = {k: v for k, v in value.items() if k != "options"}
+        lines.extend(
+            [f"**{cell(_LABELS.get(str(key), str(key)))}** : {describe(value)}.", ""]
+        )
+    return lines

@@ -1193,34 +1193,11 @@ def render_appendix(
 
     vote = state.get("strategic_vote")
     if isinstance(vote, dict) and vote:
-        # Explicit experimental opt-in: the preferences and computed moves are
-        # model-derived content, not the counts-only default appendix. Escape
-        # HTML so a model-produced string cannot close the folded section.
-        lines.extend(
-            [
-                "### Calcul de gouvernance (préférences supposées)",
-                "",
-                "Données issues du modèle et du calcul, pas des faits vérifiés du texte. "
-                "Les déplacements écartés ne sont conservés que sous forme de compte. "
-                "Les références numérotées distinguent des libellés différents "
-                "devenus identiques après correction d'un lieu. "
-                "Les préférences déclarées corrigées peuvent se ressembler : "
-                "`ballot_matches` relie chaque entrée à son option, sans affirmer "
-                "qu'un bulletin a été retenu pour le calcul.",
-                "",
-                "<pre>"
-                + html.escape(
-                    json.dumps(
-                        _strip_nested_leak_keys(vote),
-                        ensure_ascii=False,
-                        indent=2,
-                        default=str,
-                    )
-                )
-                + "</pre>",
-                "",
-            ]
-        )
+        # Render only the same privacy-scrubbed fields as before; the vote is
+        # recorded data, not a reconstruction of what the actors believed.
+        from .strategic_vote_appendix import strategic_vote_section
+
+        lines.extend(strategic_vote_section(_strip_nested_leak_keys(vote)))
 
     # #4309: contests live in the fold, not in the act writers' evidence.
     if contests:
