@@ -49,6 +49,9 @@ from argumentation_analysis.reporting.restitution.lens_convergence import (  # n
 from argumentation_analysis.reporting.restitution.global_projection import (  # noqa: E402
     project_global_findings,
 )
+from argumentation_analysis.reporting.restitution.native_dung import (  # noqa: E402
+    arbitration_note,
+)
 from argumentation_analysis.reporting.restitution.reading_record import (  # noqa: E402
     format_coverage_ledger,
 )
@@ -1033,6 +1036,10 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
     counts["setaf_repeated"] = screened["repeated"]
     counts["setaf_states_with_repeated"] = int(screened["repeated"] > 0)
     view = SimpleNamespace(**state)
+    for kind, decided in (("full", False), ("decided", True)):
+        note = arbitration_note(view, decided_only=decided)
+        if note:
+            counts[f"arbitration_{kind}_bundles_unknown"] += 1
     for role in classify_specialist_roles(view):
         if role.role == "decisif":
             counts["dung_opposition_unknown"] += 1
@@ -1365,6 +1372,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
+    print(
+        f"unverified.arbitration full_bundles={totals['arbitration_full_bundles_unknown']} "
+        f"decided_bundles={totals['arbitration_decided_bundles_unknown']}"
+    )
     print(
         f"coverage.recorded_anchor_count said={totals['anchor_said']} "
         f"true={totals['anchor_true']} false={totals['anchor_false']} "

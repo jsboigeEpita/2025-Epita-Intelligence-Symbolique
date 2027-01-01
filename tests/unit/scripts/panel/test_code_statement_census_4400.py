@@ -132,6 +132,16 @@ def test_dung_truncated_quote_is_counted_and_not_certified(monkeypatch):
     assert counts["dung_opposition_edge_unknown"] == 1
 
 
+def test_arbitration_note_is_counted_without_certifying_its_claim():
+    frame = {"name": "dung_arbitration", "extensions": {"enabled": True}, "attacks": []}
+    state = {"dung_frameworks": {"arbitration": frame}}
+    result = measure(state)
+    assert result["arbitration_full_bundles_unknown"] == 1
+    assert result["arbitration_decided_bundles_unknown"] == 0
+    frame["extensions"]["enabled"] = False
+    assert measure(state)["arbitration_full_bundles_unknown"] == 0
+
+
 def test_coverage_count_checks_recorded_ids_not_phase_execution():
     entry = {"k": 2, "N": 5, "unit_ids": ["a", "b"]}
     state = {"analysis_coverage": {"quality": entry}}
