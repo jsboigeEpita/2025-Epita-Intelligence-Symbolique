@@ -561,6 +561,7 @@ class TestPrivacy:
         ev = build_act3_evidence(_rich_state())
         prompt = build_act3_prompt(ev)
         assert "EXCEEDED" in prompt
+        assert "battement" not in prompt.lower()
 
     def test_prompt_carries_real_claim_excerpts(self):
         """#1262 — the prompt feeds the LLM the real claim text so it can cite

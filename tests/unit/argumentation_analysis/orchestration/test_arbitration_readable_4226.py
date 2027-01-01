@@ -28,9 +28,24 @@ def test_contests_define_each_fault_once_and_leave_unknown_bare(monkeypatch):
     note = arbitration_note(state)
     assert note.count("Définition de la peur.") == 1
     assert note.count("Définition du dilemme.") == 1
-    assert "appel à la peur (Définition de la peur.)" in note
-    assert "faux dilemme (Définition du dilemme.)" in note
+    assert "Définition de la peur. (appel à la peur)" in note
+    assert "Définition du dilemme. (faux dilemme)" in note
     assert "appel à la peur et faute inconnue se contestent" in note
+
+
+def test_decided_note_gives_meaning_first_without_final_instruction(monkeypatch):
+    monkeypatch.setattr(
+        taxonomy_loader,
+        "taxonomy_definition",
+        lambda name, path: {"appel à la peur": "Sens A", "faux dilemme": "Sens B"}.get(
+            name, ""
+        ),
+    )
+    note = arbitration_note(_state(), decided_only=True)
+    assert "Sens A (appel à la peur)" in note
+    assert "Sens B (faux dilemme)" in note
+    assert "Dis-le" not in note
+    assert "battement" not in note
 
 
 def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch):
@@ -54,8 +69,8 @@ def test_contest_definitions_use_candidate_and_unique_finding_paths(monkeypatch)
         }
     }
     note = arbitration_note(state)
-    assert "appel à la peur (Définition A.)" in note
-    assert "faux dilemme (Définition B.)" in note
+    assert "Définition A. (appel à la peur)" in note
+    assert "Définition B. (faux dilemme)" in note
     state.identified_fallacies["other"] = deepcopy(state.identified_fallacies["f"])
     assert "Définition B." not in arbitration_note(state)
 
