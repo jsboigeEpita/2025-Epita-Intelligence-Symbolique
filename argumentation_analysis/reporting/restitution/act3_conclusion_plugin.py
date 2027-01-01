@@ -4261,7 +4261,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "Le pipeline n'a localisé\n"
             "AUCUN sophisme sur ce texte — ce n'est pas un manque à combler, c'est\n"
             "le résultat honnête. Ne fabrique JAMAIS de sophisme ni de point faible\n"
-            "pour remplir un passage (anti-pendule #1019/#369). Si un passage\n"
+            "pour remplir un paragraphe (anti-pendule #1019/#369). Si un paragraphe\n"
             "manque de matière faiblesse, titre sur la force qui le justifie.\n"
             f"Dérivation du flag : {vm.reasoning if vm is not None else ''}\n\n"
         )
@@ -4454,9 +4454,9 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand un point faible "
             "porte une référence d'annexe Dung (entre crochets) :\n"
             f"- Tu PEUX la citer TELLE QUELLE, entre parenthèses, sur le "
-            f"passage qui mobilise ce point faible : "
+            f"paragraphe qui mobilise ce point faible : "
             f"« … (voir {_wp_refs[0]}) ».\n"
-            "- Cite une référence SEULEMENT sur le passage concerné ; "
+            "- Cite une référence SEULEMENT sur le paragraphe concerné ; "
             "jamais sans lui, jamais inventée ni modifiée : copie-la "
             "exactement depuis le bloc ci-dessus.\n"
             "- Une référence ne change PAS le rôle hiérarchique du point "
@@ -4895,7 +4895,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )
     frames_consigne = (
         "- Si le bloc CE QUE LES CADRES STRUCTURÉS ÉTABLISSENT porte une relation,\n"
-        "  SERS-T'EN dans le deuxième passage : elle dit comment les propos du\n"
+        "  SERS-T'EN dans le deuxième paragraphe : elle dit comment les propos du\n"
         "  locuteur se tiennent ENTRE EUX (ce qui s'appuie sur quoi, quel\n"
         "  enchaînement résiste), ce qu'aucune autre analyse du rapport ne dit.\n"
         "  Rends-la en français courant, au service du jugement du lecteur, sans\n"
@@ -4906,7 +4906,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     count_clauses = act3_count_clauses(evidence)
     convergence_consigne = (
         "- Si le bloc CONVERGENCES GLOBALES porte des convergences, SERS-T'EN\n"
-        "  comme DEGRÉ DE CONFIANCE du verdict dans le deuxième passage :\n"
+        "  comme DEGRÉ DE CONFIANCE du verdict dans le deuxième paragraphe :\n"
         "  quand plusieurs méthodes indépendantes s'accordent sur un même\n"
         "  argument, dis-le au lecteur en français courant (ce qui frappe, c'est\n"
         "  que tout converge vers le même point faible) — sans énumérer les\n"
@@ -4914,7 +4914,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "  ne se dégage, n'invente aucune unanimité.\n"
     )
     hierarchy_consigne = (
-        "- HIÉRARCHIE : fonde le deuxième passage sur la HIÉRARCHIE DU VERDICT\n"
+        "- HIÉRARCHIE : fonde le deuxième paragraphe sur la HIÉRARCHIE DU VERDICT\n"
         "  ci-dessus, dans cet ordre — les P1 (points décisifs) d'abord,\n"
         "  puis les tensions, puis\n"
         "  l'accompagnement. Un item [preference] est la préférence de la\n"
@@ -4926,7 +4926,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )
     question_consigne = (
         "- QUESTION : si le bloc LA QUESTION DE L'ACTE I porte une question,\n"
-        "  le DEUXIÈME passage y répond EXPLICITEMENT : tranche-la au moyen\n"
+        "  le DEUXIÈME paragraphe y répond EXPLICITEMENT : tranche-la au moyen\n"
         "  de la hiérarchie du verdict (les points décisifs, P1, d'abord),\n"
         "  puis dis franchement ce\n"
         "  qui reste ouvert. Si le document ne donne aucune des réponses\n"
@@ -4944,7 +4944,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     )
     absence_consigne = (
         "- Si le bloc DIMENSIONS NON ÉVALUÉES en liste, DIS-LE au lecteur dans le\n"
-        "  troisième passage, en une phrase et en français courant : quel angle\n"
+        "  troisième paragraphe, en une phrase et en français courant : quel angle\n"
         "  d'analyse n'a pas abouti sur ce texte, et donc ce que ce verdict ne\n"
         "  couvre pas. Le lecteur doit pouvoir situer la portée de ce qu'il lit.\n"
         "  N'en fais ni un titre ni un paragraphe : une absence dite est une\n"
@@ -5016,7 +5016,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         if not evidence.global_findings:
             global_section = convergence_consigne = ""
         hierarchy_consigne = (
-            "- HIÉRARCHIE : fonde le deuxième passage sur la HIÉRARCHIE DU VERDICT\n"
+            "- HIÉRARCHIE : fonde le deuxième paragraphe sur la HIÉRARCHIE DU VERDICT\n"
             "  ci-dessus, dans cet ordre — les P1 (points décisifs) d'abord,\n"
             "  puis les tensions, puis l'accompagnement. Un label hors\n"
             "  hiérarchie est du contexte : il peut illustrer, jamais porter le\n"
@@ -5045,7 +5045,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
         "— la CONCLUSION ORIENTÉE LECTEUR : un lecteur qui a vu ou lu le discours\n"
         "doit pouvoir s'y retrouver, relier le verdict à ce qui a été dit, et se\n"
         "faire son propre avis. Va chercher le lecteur dans sa connaissance du\n"
-        "contexte et des locuteurs. Trois passages en prose :\n"
+        "contexte et des locuteurs. Trois paragraphes en prose :\n"
         "1. Ce que le discours dit vraiment : nomme le locuteur et l'arène (d'après\n"
         "   les blocs de données ci-dessus, chacun avec sa provenance étiquetée),\n"
         "   et CITE ce qui a réellement été dit (les\n"
@@ -5120,7 +5120,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
             else ""
         )
         + f"{consigne_virtue}"
-        "- Rédige 3 paragraphes thématiques (un par passage), en prose lisible,\n"
+        "- Rédige 3 paragraphes thématiques, en prose lisible,\n"
         "  pas une liste de champs. Titres thématiques en ###.\n"
         "- OUVRE en nommant le locuteur d'après le bloc LOCUTEUR et l'arène\n"
         "  d'après le bloc ARÈNE DISCURSIVE ci-dessus — chacun avec sa\n"

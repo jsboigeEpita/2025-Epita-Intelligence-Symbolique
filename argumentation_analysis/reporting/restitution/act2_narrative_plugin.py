@@ -2977,7 +2977,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         annex_ref_rule = (
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ligne ci-dessus "
             "porte une référence d'annexe Dung (entre crochets), tu PEUX la citer "
-            "TELLE QUELLE, entre parenthèses, sur le passage qui mobilise cette "
+            "TELLE QUELLE, entre parenthèses, sur le paragraphe qui mobilise cette "
             f"ligne : « … (voir {_formal_refs[0]}) ». Jamais ailleurs, jamais "
             "inventée ni modifiée.\n\n"
         )
@@ -2986,13 +2986,13 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             "RÉFÉRENCES D'ANNEXE (la preuve repliée) — quand une ancre TENUE "
             "FORMELLE porte une référence d'annexe Dung (entre crochets) :\n"
             f"- Tu PEUX citer cette référence TELLE QUELLE, entre "
-            f"parenthèses, sur le passage qui mobilise cette ancre : "
+            f"parenthèses, sur le paragraphe qui mobilise cette ancre : "
             f"« … (voir {_formal_refs[0]}) ».\n"
             "- La référence est la SEULE partie de la ligne d'ancrage qui "
             "puisse être recopiée : le reste (solveur, composition, "
             "protocole) reste interdit de recopie — la preuve se tisse en "
             "prose, la référence ouvre le pli de l'annexe.\n"
-            "- Cite une référence SEULEMENT sur le passage qui mobilise "
+            "- Cite une référence SEULEMENT sur le paragraphe qui mobilise "
             "l'évidence correspondante ; jamais sans elle, jamais inventée "
             "ni modifiée : copie-la exactement depuis TENUE FORMELLE.\n"
             "- Une référence ne change PAS le rôle d'un résultat (décisif / "
@@ -3320,12 +3320,12 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "- Les lignes « Examen de couverture » d'un mouvement sont des "
         "constats de la revue de couverture — le lecteur du pipeline qui a "
         "relu le document ENTIER après les phases profondes, pas une "
-        "lentille : tisse chacun dans le passage du mouvement qu'il "
+        "lentille : tisse chacun dans le paragraphe du mouvement qu'il "
         "servira, en gardant ce qu'il dit (un verdict de cohérence reste un "
         "verdict de cohérence, aucune conclusion n'en sort ; une absence "
         "nommée reste « nommé, non examiné »). Les constats qu'aucun "
         "mouvement ne porte (le bloc [ARGUMENTS QU'AUCUNE LENTILLE…]) "
-        "reçoivent UN SEUL passage de clôture qui les nomme, chacun une "
+        "reçoivent UN SEUL paragraphe de clôture qui les nomme, chacun une "
         "fois, tissés au fil du texte — jamais une énumération point par "
         "point.\n"
         if coverage_active
@@ -3337,11 +3337,11 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     # with nothing left goes with its heading and its consigne: an empty
     # heading was itself matter for a sentence about our instruments.
     formal_section = (
-        "TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un passage) :\n"
+        "TENUE FORMELLE (ancres vérifiées, à tisser comme PREUVE d'un paragraphe) :\n"
         f"{formal_block}\n\n"
     )
     formal_consigne = (
-        "- Le verdict formel (Tweety/Dung) appuie le passage. Le MOT du "
+        "- Le verdict formel (Tweety/Dung) appuie le paragraphe. Le MOT du "
         "verdict se cite EXACTEMENT tel que fourni (si le verdict dit "
         "'consistantes', écris 'cohérent/consistant', JAMAIS 'inconsistant' ; "
         "INTERDIT de prétendre que Tweety confirme une 'inconsistance' si "
@@ -3374,7 +3374,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     deliberation_section = (
         "DÉLIBÉRATION COLLECTIVE (governance + débat, à tisser dans le récit — "
         "le verdict de gouvernance ou un échange de débat peut appuyer un "
-        "passage, jamais une sous-section isolée) :\n"
+        "paragraphe, jamais une sous-section isolée) :\n"
         f"{deliberation_block}\n\n"
     )
     roles_section = (
@@ -3393,7 +3393,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
     )
     global_section = (
         "CONVERGENCES GLOBALES (synthèse inter-axes, ancrées — à tisser comme "
-        "DEGRÉ DE CONFIANCE d'un passage : quand plusieurs méthodes "
+        "DEGRÉ DE CONFIANCE d'un paragraphe : quand plusieurs méthodes "
         "indépendantes s'accordent sur un même argument, le récit le pèse en "
         "français courant, sans énumérer les méthodes par leur nom technique) :\n"
         f"{global_block}\n\n"
@@ -3404,7 +3404,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         "vérifiées et nomme les parties non examinées de l'analyse.\n"
     )
     beat_consigne = (
-        "- Pour chaque mouvement, écris un paragraphe qui tisse en UN passage : "
+        "- Pour chaque mouvement, écris un paragraphe qui tisse : "
         "l'argument, son caractère (vertus) si l'axe est disponible, ses procédés "
         "relevés (procédé + examen approfondi + contre-argument), et sa tenue "
         "formelle citée comme preuve.\n"
@@ -3422,7 +3422,7 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             formal_section = formal_consigne = ""
         deliberation_section = (
             "OBJECTIONS ET RÉPLIQUES (échanges de débat, à tisser dans le récit — "
-            "un échange peut appuyer un passage, jamais une sous-section "
+            "un échange peut appuyer un paragraphe, jamais une sous-section "
             "isolée) :\n"
             f"{deliberation_block}\n\n"
             if deliberation_lines
@@ -3447,8 +3447,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
         )
         if not writer_findings:
             beat_consigne = (
-                "- Pour chaque mouvement, écris un paragraphe qui tisse en UN "
-                "passage : l'argument, son caractère (vertus) s'il est donné, et "
+                "- Pour chaque mouvement, écris un paragraphe qui tisse : "
+                "l'argument, son caractère (vertus) s'il est donné, et "
                 "ses procédés relevés (procédé + examen approfondi + "
                 "contre-argument).\n"
             )
