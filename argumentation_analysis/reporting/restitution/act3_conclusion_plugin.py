@@ -139,8 +139,10 @@ from .conclusion_salience import (
     assess_conclusion_salience,
 )
 from argumentation_analysis.core.document_voices import (  # #4435
+    EXCHANGE,
     said_by,
     say_who_speaks,
+    unit_mentions,
     voice_of_unit,
 )
 from argumentation_analysis.core.passage_groups import passage_groups
@@ -900,6 +902,8 @@ class Act3Evidence:
     # Empty on a document that marks no voices: the prompt then carries no
     # marker and no attribution rule, byte for byte (#3416).
     claim_speakers: Dict[str, str] = field(default_factory=dict)
+    # #4435 — who speaks in each unit, several voices included: the legend's.
+    unit_mentions: Dict[str, str] = field(default_factory=dict)
     # #2965 (Acte III slice) — the governance winner's own text, capped.
     # The writer does not join an id to its unit across a long prompt
     # (measured on the saved state: wrong unit 4 of 5 samples, R1071), so
@@ -4137,6 +4141,7 @@ def build_act3_evidence(state: Any) -> Act3Evidence:
         joined_excerpts=joined_excerpts,
         joined_excerpts_total=len(joined_units),
         claim_speakers=claim_speakers,
+        unit_mentions=unit_mentions(state),
         claim_source_quotes=claim_source_quotes,
         governance_winner_text=governance_winner_text,
         governance_divergent_texts=governance_divergent_texts,
@@ -4281,11 +4286,15 @@ def _strategy_suffix(strategy: str) -> str:
     return f" ({s})" if s else ""
 
 
-def _speaker_marker(speakers: Mapping[str, str], unit_id: str) -> str:
+def _speaker_marker(evidence: Act3Evidence, unit_id: str) -> str:
     """#3559 — the claim line's voice, ``""`` when none is known. #4435 — in the
-    words the passages carry, which the speaker's rule explains once."""
-    label = (speakers or {}).get(unit_id) or ""
-    return f" {said_by(label)}" if label else ""
+    words the passages carry, which the speaker's rule explains once; a passage
+    several voices share names them all."""
+    label = evidence.claim_speakers.get(unit_id) or ""
+    if label:
+        return f" {said_by(label)}"
+    mention = evidence.unit_mentions.get(unit_id, "")
+    return f" {mention}" if EXCHANGE in mention else ""
 
 
 def _established_surplus_lines(established: Sequence[SurplusItem]) -> str:
@@ -4636,7 +4645,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # reintroduce the 240-char cut that kept 31 % of the winner.
     if evidence.claim_excerpts:
         claims_block = "\n".join(
-            f"  - {unit_id}{_speaker_marker(evidence.claim_speakers, unit_id)} : {text}"
+            f"  - {unit_id}{_speaker_marker(evidence, unit_id)} : {text}"
             + (
                 f" — passage cité : « {evidence.claim_source_quotes[unit_id]} »"
                 if evidence.claim_source_quotes.get(unit_id)
@@ -4668,7 +4677,7 @@ def _assemble_act3_prompt(evidence: Act3Evidence) -> str:
     # section read the same to the writer (#1667).
     if evidence.joined_excerpts:
         joined_block = "\n".join(
-            f"  - {unit_id} ({relation}){_speaker_marker(evidence.claim_speakers, unit_id)} : {text}"
+            f"  - {unit_id} ({relation}){_speaker_marker(evidence, unit_id)} : {text}"
             for unit_id, relation, text in evidence.joined_excerpts
         )
     else:
@@ -5335,7 +5344,11 @@ def build_act3_prompt(evidence: Act3Evidence) -> str:
     passage the prompt quotes is then given to its voice.
     """
     return say_who_speaks(
-        label_writer_prompt(_assemble_act3_prompt(evidence), evidence.unit_texts),
+        label_writer_prompt(
+            _assemble_act3_prompt(evidence),
+            evidence.unit_texts,
+            mentions=evidence.unit_mentions,
+        ),
         evidence.speaker.document,
     )
 
@@ -5829,6 +5842,7 @@ def build_act3_retry_prompt(
                 script_flagged,
             ),
             evidence.unit_texts,
+            mentions=evidence.unit_mentions,
         ),
         evidence.speaker.document,
     )

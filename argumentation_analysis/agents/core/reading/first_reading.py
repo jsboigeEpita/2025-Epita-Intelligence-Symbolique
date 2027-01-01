@@ -131,7 +131,10 @@ from argumentation_analysis.core.fallacy_attribution import (
     MOVE_AUTHOR_SPEAKER,
     move_author_of,
 )
-from argumentation_analysis.core.document_voices import voices_around
+from argumentation_analysis.core.document_voices import (
+    quotes_another_voice,
+    voices_around,
+)
 from argumentation_analysis.core.shared_state import unit_extent
 
 logger = logging.getLogger("FirstReading")
@@ -2211,6 +2214,12 @@ def first_reading_note(state: Any) -> str:
                 f"  - {label} : {move.get('reading')} "
                 "— citation non ancrée : le document ne porte pas ce passage."
             )
+            continue
+        reading = str(move.get("reading") or "")
+        if quotes_another_voice(state, reading, move.get("quote")):
+            # #4435 — a line another character says does not show what this
+            # one does: side by side, a writer gave the line to the wrong one.
+            lines.append(f"  - {label} : {reading}")
             continue
         marker = (
             " (réancrée sur un passage du document)"

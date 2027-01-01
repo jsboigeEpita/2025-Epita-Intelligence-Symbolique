@@ -54,6 +54,7 @@ from .unit_labels import (  # #3296 — per-act label table + legend
     LEGEND_REFERENT_CAP,
     RAW_UNIT_ID_RE,
     label_writer_prompt,
+    told,
 )
 from argumentation_analysis.agents.core.context import (
     ABSENCE_IN_THE_TEXT_RULE,
@@ -116,7 +117,10 @@ from .lens_convergence import (  # #3884 — the credit ledger's routes, and the
     split_coverage_findings,
     unit_passages,
 )
-from argumentation_analysis.core.document_voices import say_who_speaks  # #4435
+from argumentation_analysis.core.document_voices import (  # #4435
+    say_who_speaks,
+    unit_mentions,
+)
 from argumentation_analysis.core.passage_groups import passage_groups
 from .carrying_fallacies import (  # #4079 — the state's flagged claims
     CarryingFallacyReading,
@@ -695,6 +699,8 @@ class Act2Evidence:
     # letter to its referent (the #2896/#2965 precedent, generalised to the
     # whole act); the ids themselves never reach the writer's prompt.
     unit_texts: Dict[str, str] = field(default_factory=dict)
+    # #4435 — who speaks in each unit, where the document marks it.
+    unit_mentions: Dict[str, str] = field(default_factory=dict)
     # #3180 — the SPEAKER's localised fallacies only. A detection whose
     # ``move_author`` is ``reported`` is carried in ``reported_fallacies`` and
     # never added here: the count is read as "what this discourse commits".
@@ -1920,6 +1926,7 @@ def build_act2_evidence(state: Any) -> Act2Evidence:
             str(arg_id): truncate_at_boundary(str(text), LEGEND_REFERENT_CAP)
             for arg_id, text in args.items()
         },
+        unit_mentions=unit_mentions(state),
         fallacies_total=fallacies_total,
         fallacy_sample_recorded=fallacy_sample is not None,
         fallacy_sample_size=(
@@ -2642,7 +2649,8 @@ def _assemble_act2_prompt(evidence: Act2Evidence) -> str:
             if a.indeterminate:
                 lines.append(indeterminate_beat_line(a.arg_id, a.indeterminate))
             else:
-                lines.append(f"  • {a.arg_id} : {a.description}")
+                who = told(evidence.unit_mentions, a.arg_id)
+                lines.append(f"  • {a.arg_id}{who} : {a.description}")
             if is_soutiens and a.per_argument_retained == 0 and not document_only:
                 # #3558 ask 2 — le verdict enregistré CHEVAUCHE la ligne qui
                 # nomme l'argument : un lecteur ne peut plus prendre un
@@ -3620,7 +3628,11 @@ def build_act2_prompt(evidence: Act2Evidence) -> str:
     every passage it quotes is given to its voice, where the document marks who
     speaks (#4435)."""
     return say_who_speaks(
-        label_writer_prompt(_assemble_act2_prompt(evidence), evidence.unit_texts),
+        label_writer_prompt(
+            _assemble_act2_prompt(evidence),
+            evidence.unit_texts,
+            mentions=evidence.unit_mentions,
+        ),
         evidence.speaker.document,
     )
 

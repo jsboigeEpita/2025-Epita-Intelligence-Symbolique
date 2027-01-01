@@ -39,6 +39,7 @@ from dataclasses import dataclass, field
 from typing import Any, FrozenSet, Optional, Tuple
 
 from argumentation_analysis.core.document_voices import (
+    EXCHANGE,
     SAID_BY,
     document_voices,
     spoken_name,
@@ -463,8 +464,10 @@ def _voices_rule(record: SpeakerRecord) -> str:
         "\n- QUI DIT QUOI : ce document marque qui parle. Un passage suivi de\n"
         f"  « ({SAID_BY} …) » est la parole de cette voix : donne-le à elle,\n"
         "  jamais à une autre, ni au document entier. Un passage sans cette\n"
-        "  mention n'a pas de voix connue : ne lui en prête aucune. N'écris\n"
-        "  jamais que le document ne fait parler qu'une personne."
+        "  mention n'a pas de voix connue : ne lui en prête aucune. Un passage\n"
+        f"  marqué « ({EXCHANGE} …) » fait parler plusieurs voix : ne le donne\n"
+        "  à aucune d'elles seule. N'écris jamais que le document ne fait parler\n"
+        "  qu'une personne."
     )
 
 

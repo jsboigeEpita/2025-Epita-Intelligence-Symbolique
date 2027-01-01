@@ -17,6 +17,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from argumentation_analysis.core.document_voices import unit_mentions
 from argumentation_analysis.core.fallacy_attribution import (
     author_pair_on_document,
     move_author_note,
@@ -178,8 +179,13 @@ class TestTheSpeakerLineNamesEveryVoice:
 class TestEveryQuotationCarriesItsVoice:
     def test_act_two_names_the_voice_of_each_unit(self):
         prompt = _prompts(_state(PLAY))["II"]
-        assert f'[quote: "{AUNT}"] (dit par Tante Rose)' in prompt
-        assert f'[quote: "{MILLER}"] (dit par Meunier)' in prompt
+        for voice, quote in (("Tante Rose", AUNT), ("Meunier", MILLER)):
+            lines = [
+                line for line in prompt.splitlines() if f'[quote: "{quote}"]' in line
+            ]
+            assert lines, "no line lists the passage"
+            # Once, before the passage: what follows is this voice's.
+            assert all(line.count(f"(dit par {voice}) : ") == 1 for line in lines)
 
     def test_act_three_names_the_voice_of_each_claim(self):
         prompt = _prompts(_state(PLAY))["III"]
@@ -241,6 +247,111 @@ class TestEveryQuotationCarriesItsVoice:
         evidence = build_act3_evidence(_state(PLAY))
         retry = build_act3_retry_prompt(evidence, ["Une phrase reprise."])
         assert " (dit par Tante Rose) : The aunt says" in retry
+
+
+def _move(reading: str, quote: str, text: str = PLAY) -> dict:
+    return {
+        "status": "ok",
+        "basis": "first_reading",
+        "dropped_quotes": 0,
+        "read_scope": {
+            "offset": 0,
+            "window": len(text),
+            "status": "selected",
+            "text_length": len(text),
+            "whole_document": True,
+        },
+        "moves": [
+            {
+                "kind": "device",
+                "slot": "mechanism",
+                "basis": "first_reading",
+                "reading": reading,
+                "quote": quote,
+                "offset": text.index(quote),
+            }
+        ],
+    }
+
+
+class TestAPassageSaysWhoSpeaksInItWhereverItIsListed:
+    """Second form, read on the first one's three texts: the two that still gave
+    a line to the wrong voice came from a listed passage whose first speaker
+    was not named, and from a move proved by another character's line."""
+
+    BOTH = f"{MILLER}\n\nTANTE ROSE (à voix basse).\n\n{AUNT}"
+
+    def _shared(self):
+        state = _state(PLAY)
+        state.identified_arguments = {
+            "arg_1": MILLER,
+            "arg_2": self.BOTH,
+            "arg_3": "MEUNIER (se lève).",
+        }
+        state.argument_provenance = {
+            "arg_1": {"offset": PLAY.index(MILLER), "move_author": "character"},
+            "arg_2": {"offset": PLAY.index(MILLER), "move_author": "character"},
+        }
+        return state
+
+    def test_a_passage_without_a_quotation_mark_names_its_voice(self):
+        prompt = _prompts(self._shared())["II"]
+        listed = [line for line in prompt.splitlines() if line.endswith(MILLER)]
+        # Two units open on this sentence; the second one holds two voices.
+        alone = [line for line in listed if "échange entre" not in line]
+        assert alone and all("(dit par Meunier) : " in line for line in alone)
+
+    @pytest.mark.parametrize("act", ["II", "III"])
+    def test_a_passage_two_voices_share_names_both(self, act):
+        prompt = _prompts(self._shared())[act]
+        assert f"(échange entre Meunier et Tante Rose) : {MILLER}" in prompt
+        assert "« (échange entre …) » fait parler plusieurs voix" in prompt
+
+    def test_a_passage_with_an_unknown_part_names_nobody(self):
+        state = _state(PLAY)
+        state.argument_provenance["arg_1"] = {"offset": None}
+        assert unit_mentions(state) == {"arg_2": "(dit par Tante Rose)"}
+
+    def test_a_long_exchange_is_cut_and_says_so(self):
+        play = "\n\n".join(f"{name}.\n\nOui." for name in "AA BB CC DD EE".split() * 2)
+        state = SimpleNamespace(
+            raw_text=play,
+            identified_arguments={"arg_1": play[5:]},
+            argument_provenance={"arg_1": {"offset": 5}},
+        )
+        assert unit_mentions(state) == {
+            "arg_1": "(échange entre Aa, Bb, Cc, Dd et d'autres)"
+        }
+
+    def test_a_speech_lists_its_passages_without_a_mention(self):
+        state = _state(SPEECH, author="speaker")
+        assert unit_mentions(state) == {}
+        for prompt in _prompts(state).values():
+            assert "échange entre" not in prompt
+
+    @pytest.mark.parametrize("act", ["II", "III"])
+    def test_a_line_another_character_says_is_not_the_proof_of_a_move(self, act):
+        state = _state(
+            PLAY, defining_moves=_move("Meunier exige une réponse de tous.", AUNT)
+        )
+        line = next(
+            line
+            for line in _prompts(state)[act].splitlines()
+            if "exige une réponse" in line
+        )
+        assert line.endswith("Meunier exige une réponse de tous.")
+
+    @pytest.mark.parametrize(
+        "reading",
+        [
+            "Tante Rose dément le meunier.",
+            "Meunier est démenti par Tante Rose.",
+            "La tante dément tout le monde.",
+        ],
+    )
+    def test_the_proof_stays_when_its_voice_is_named_or_nobody_is(self, reading):
+        prompt = _prompts(_state(PLAY, defining_moves=_move(reading, AUNT)))["II"]
+        assert f"{reading} — « {AUNT} » (dit par Tante Rose)" in prompt
 
 
 class TestACharactersMoveNamesTheCharacter:

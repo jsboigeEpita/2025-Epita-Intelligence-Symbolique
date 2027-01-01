@@ -28,7 +28,7 @@ import re
 from bisect import bisect_right
 from collections import Counter
 from functools import lru_cache
-from typing import Any, NamedTuple, Optional, Tuple
+from typing import Any, Dict, NamedTuple, Optional, Tuple
 
 #: A name in the uppercase convention of #3623: no lowercase letter, no digit,
 #: at most 40 characters, and it opens on a letter.
@@ -199,6 +199,22 @@ def voice_of_span(source: Any, offset: Any, length: int) -> str:
     return voice
 
 
+def voices_of_span(source: Any, offset: Any, length: int) -> Tuple[str, ...]:
+    """The voices heard in a passage, in the order they speak. Empty as soon as
+    a part of it has no known voice: the names told would not cover it."""
+    raw = _text(source)
+    voice = voice_at(raw, offset)
+    if not voice:
+        return ()
+    labels, voices = _turns(raw)
+    starts = [turn.start for turn in labels]
+    inside = labels[
+        bisect_right(starts, offset - 1) : bisect_right(starts, offset + length - 1)
+    ]
+    heard = dict.fromkeys([voice, *(turn.name for turn in inside)])
+    return tuple(heard) if all(name in voices for name in heard) else ()
+
+
 def voice_of_quote(source: Any, quote: Optional[str]) -> str:
     """Who says ``quote``, when the document holds it word for word and every
     place that holds it belongs to one voice; ``""`` otherwise."""
@@ -213,19 +229,25 @@ def voice_of_quote(source: Any, quote: Optional[str]) -> str:
     return voices.pop() if len(voices) == 1 else ""
 
 
-def voice_of_unit(state: Any, unit_id: Any) -> str:
-    """Who says an extracted unit of ``state``: its recorded passage, read at
-    its recorded place. ``""`` when no place is recorded, or no single voice."""
+def _unit_span(state: Any, unit_id: Any) -> Optional[Tuple[Any, int]]:
+    """Where the recorded passage of a unit starts, and its length."""
     provenance = getattr(state, "argument_provenance", None)
     entry = provenance.get(unit_id) if isinstance(provenance, dict) else None
     if not isinstance(entry, dict):
-        return ""
+        return None
     units = getattr(state, "identified_arguments", None)
     text = units.get(unit_id) if isinstance(units, dict) else ""
     quote = entry.get("source_quote")
     # A unit without a recorded passage is the passage itself, cut out.
     length = len(quote if isinstance(quote, str) and quote else str(text or ""))
-    return voice_of_span(state, entry.get("offset"), length)
+    return entry.get("offset"), length
+
+
+def voice_of_unit(state: Any, unit_id: Any) -> str:
+    """Who says an extracted unit of ``state``: its recorded passage, read at
+    its recorded place. ``""`` when no place is recorded, or no single voice."""
+    span = _unit_span(state, unit_id)
+    return voice_of_span(state, *span) if span else ""
 
 
 #: The words that hand a passage to its voice, in a line a writer reads.
@@ -235,6 +257,45 @@ SAID_BY = "dit par"
 def said_by(label: str) -> str:
     """The mention a line carries: ``(dit par First Speaker)``."""
     return f"({SAID_BY} {spoken_name(label)})"
+
+
+#: The words of a passage several voices share, and how many are named.
+EXCHANGE = "échange entre"
+_EXCHANGE_SHOWN = 4
+
+
+def unit_mentions(state: Any) -> Dict[str, str]:
+    """The mention of each extracted unit of ``state``: its voice, or the
+    voices that answer each other in it. A unit without a mention has a part
+    whose voice is not known. Empty when the document marks no voices."""
+    if not document_voices(state):
+        return {}
+    mentions = {}
+    for unit_id in getattr(state, "identified_arguments", None) or {}:
+        span = _unit_span(state, unit_id)
+        heard = (
+            [spoken_name(name) for name in voices_of_span(state, *span)] if span else []
+        )
+        if len(heard) == 1:
+            mentions[unit_id] = f"({SAID_BY} {heard[0]})"
+        elif heard:
+            shown, rest = heard[:_EXCHANGE_SHOWN], heard[_EXCHANGE_SHOWN:]
+            last = "d'autres" if rest else shown.pop()
+            mentions[unit_id] = f"({EXCHANGE} {', '.join(shown)} et {last})"
+    return mentions
+
+
+def quotes_another_voice(source: Any, sentence: str, quote: Any) -> bool:
+    """Does ``sentence`` open on one voice and quote a line of another one,
+    which it does not name? Such a quotation does not show what it says."""
+    said = voice_of_quote(source, quote) if isinstance(quote, str) else ""
+    if not said or not any(
+        re.match(rf"{re.escape(spoken_name(name))}\b", sentence)
+        for name, _count in document_voices(source)
+    ):
+        return False
+    named = set(re.findall(r"\w+", sentence))
+    return not named.intersection(re.findall(r"\w+", spoken_name(said)))
 
 
 #: The passages of the document as our lines quote them: between guillemets,

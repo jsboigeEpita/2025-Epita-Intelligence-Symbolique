@@ -46,7 +46,7 @@ relabeled.
 """
 
 import re
-from typing import Dict, List, Mapping
+from typing import Dict, List, Mapping, Optional
 
 from .cited_units import truncate_at_boundary
 
@@ -100,18 +100,26 @@ def unit_letters(text: str) -> Dict[str, str]:
     return {unit_id: _letter_for(i) for i, unit_id in enumerate(collect_unit_ids(text))}
 
 
+def told(mentions: Optional[Mapping[str, str]], unit_id: str) -> str:
+    """Who speaks in ``unit_id``, as the words that follow its name in a line."""
+    mention = (mentions or {}).get(unit_id)
+    return f" {mention}" if mention else ""
+
+
 def label_writer_prompt(
     prompt: str,
     unit_texts: Mapping[str, str],
     *,
     insert_before: str = "CONSIGNE DE RÉDACTION",
+    mentions: Optional[Mapping[str, str]] = None,
 ) -> str:
     """Relabel every ``arg_N`` in ``prompt`` with its per-act letter and
     insert the legend before ``insert_before``.
 
     A prompt with no unit id comes back unchanged — the acts legitimately
     carry none (Acte I never did, census) — so the caller's non-vacuity
-    lives in its own assertions, not here.
+    lives in its own assertions, not here. ``mentions`` says who speaks in
+    each unit, where the document marks it (#4435).
     """
     table = unit_letters(prompt)
     if not table:
@@ -126,7 +134,7 @@ def label_writer_prompt(
             if text
             else _LEGEND_MISSING
         )
-        lines.append(f"  • {letter} : {referent}")
+        lines.append(f"  • {letter}{told(mentions, unit_id)} : {referent}")
     legend = "\n".join(lines) + "\n\n"
 
     if insert_before and insert_before in labelled:
