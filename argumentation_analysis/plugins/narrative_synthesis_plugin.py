@@ -27,7 +27,7 @@ fell back to the template on every call anyway. Its grounded prompt builder
 constants travel with it.
 """
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from argumentation_analysis.core.modal_axis import modal_results_readable  # #4301
 from argumentation_analysis.services.jtms.belief_names import is_discourse_belief
@@ -464,7 +464,14 @@ def _native_dung_rejections(state: Any) -> Dict[str, str]:
     return rejected
 
 
-def _counter_axis_discriminates(state: Any, counter_by_arg: Dict[str, int]) -> bool:
+# #4439 — why a counter that exists is not counted beside the fallacy.
+_COUNTER_FROM_FALLACY = (
+    "il repond au sophisme releve sur cet argument : c'est la meme lecture, "
+    "pas un temoin independant"
+)
+
+
+def _counter_axis_discriminates(state: Any) -> bool:
     """#3145: does the counter axis separate anything on THIS run?
 
     The counter phase reads the same stratified selection as the
@@ -476,13 +483,38 @@ def _counter_axis_discriminates(state: Any, counter_by_arg: Dict[str, int]) -> b
     of the recorded sample got NO counter. A run without a recorded sample
     is unmeasured: the axis cannot be certified discriminating, so the
     counter is cited but never counted.
+
+    #4439 — every counter the run WROTE is read, those the aim check sets
+    aside included (#4176). Read after that check, a unit whose only counter
+    was set aside looked like a unit that resisted objection: the gate opened
+    on five of the ten recorded documents of c30, where each sampled unit had
+    got its counter.
     """
     coverage = getattr(state, "analysis_coverage", {}) or {}
     entry = coverage.get("counter") if isinstance(coverage, dict) else None
     sample = entry.get("unit_ids") if isinstance(entry, dict) else None
     if not sample:
         return False
-    return any(str(u) not in counter_by_arg for u in sample)
+    written = getattr(state, "counter_arguments", []) or []
+    answered = {
+        str(ca["target_arg_id"])
+        for ca in (written if isinstance(written, list) else [])
+        if isinstance(ca, dict) and ca.get("target_arg_id")
+    }
+    return any(str(u) not in answered for u in sample)
+
+
+def _restates_a_fallacy_of(arg_id: str, counter: Any, fallacies: Any) -> bool:
+    """Whether this counter was written from a fallacy found on the same unit.
+
+    #4439 — the counter phase hands the model the findings of the fallacy
+    reading, and the record keeps which one each counter answers
+    (``source_fallacy_id``). On the unit that finding targets, the two are one
+    reading told twice: 62 of the 63 units of c30 that carry both.
+    """
+    source = counter.get("source_fallacy_id") if isinstance(counter, dict) else None
+    finding = fallacies.get(source) if isinstance(fallacies, dict) and source else None
+    return isinstance(finding, dict) and finding.get("target_argument_id") == arg_id
 
 
 def quality_lowered_by_a_fallacy(entry: Any) -> bool:
@@ -507,7 +539,8 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
     members, #1698 measured), so a rejection that fires was not caused by a
     fallacy edge. ``JTMS retracte`` is DERIVED (``_invoke_jtms`` step 4
     retracts the fallacy's target because the fallacy targets it),
-    ``contre-argument`` is gated on the axis discriminating, and
+    ``contre-argument`` is gated on the axis discriminating and on one counter
+    at least that does not restate a fallacy of the unit (#4439), and
     ``qualite faible`` on a unit whose record carries an APPLIED penalty is
     not readable as independent by the reader (the only quality figure the
     renders print for it is the penalised one) — all three stay in
@@ -555,13 +588,16 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
     # Pre-index counter-arguments by target (ID-based only — text matching is
     # handled by get_argument_profile elsewhere; here we stay strict/cheap)
     counter_by_arg: Dict[str, int] = {}
+    own_counter: Set[str] = set()
     if isinstance(counters, list):
         for ca in counters:
             if isinstance(ca, dict):
                 tid = ca.get("target_arg_id")
                 if tid:
                     counter_by_arg[tid] = counter_by_arg.get(tid, 0) + 1
-    counter_discriminates = _counter_axis_discriminates(state, counter_by_arg)
+                    if not _restates_a_fallacy_of(tid, ca, fallacies):
+                        own_counter.add(tid)
+    counter_discriminates = _counter_axis_discriminates(state)
 
     result: Dict[str, Dict[str, Any]] = {}
     for arg_id in args:
@@ -611,8 +647,13 @@ def compute_argument_convergence(state: Any) -> Dict[str, Dict[str, Any]]:
         # run where every sampled unit got one it is sample membership, and
         # is cited as content instead.
         if arg_id in counter_by_arg:
-            if counter_discriminates:
+            if counter_discriminates and arg_id in own_counter:
                 _witness("contre-argument", str(counter_by_arg[arg_id]))
+            elif counter_discriminates:
+                _cite(
+                    "contre-argument",
+                    f"{counter_by_arg[arg_id]} — {_COUNTER_FROM_FALLACY}",
+                )
             else:
                 _cite(
                     "contre-argument",
@@ -683,6 +724,8 @@ def _cited_reason(method: str, detail: str) -> str:
             "le systeme de maintenance de verite (JTMS) a retracte la croyance "
             "associee — derive du sophisme, pas un temoin independant"
         )
+    if method == "contre-argument" and detail.endswith(_COUNTER_FROM_FALLACY):
+        return f"un contre-argument a ete produit ; {_COUNTER_FROM_FALLACY}"
     if method == "contre-argument":
         return (
             "un contre-argument a ete produit ; l'axe contre-argument ne "
