@@ -8,6 +8,7 @@ Split from unified_pipeline.py (#310).
 """
 
 import logging
+import re
 from typing import Dict, Any, List, Optional, Tuple
 
 from argumentation_analysis.plugins.identification_models import (
@@ -1785,6 +1786,32 @@ def _write_fallacy_winner_reading_to_state(
     )
 
 
+# #4420 — a refusal reaches a reader: it must not carry an address, a key or
+# a fingerprint. The provider's own error message is the one place where those
+# can appear, so the message is reduced before it is written.
+_REDACTED = "« masqué »"
+
+
+def _safe_cause(reason: Any) -> str:
+    """A refusal said to a reader: no address, no key, no fingerprint."""
+    if not isinstance(reason, str):
+        return ""
+    text = reason.strip()
+    if not text:
+        return ""
+    text = re.sub(r"(?i)\b[a-z][a-z0-9+.-]*://\S+", _REDACTED, text)
+    text = re.sub(
+        r"(?i)\b(bearer|api[_-]?key|token|secret)\b\s*[:=]?\s*\S+",
+        r"\1 " + _REDACTED,
+        text,
+    )
+    text = re.sub(r"(?i)\bx{4,}\.{2,}x{4,}\b", _REDACTED, text)
+    text = re.sub(r"(?i)\bx[0-9a-f]{2,}\.{3}x?[0-9a-f]{2,}\b", _REDACTED, text)
+    text = re.sub(r"(?i)\b[A-Fa-f0-9]{32,}\b", _REDACTED, text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:200]
+
+
 def _write_semantic_index_to_state(
     output: Any, state: Any, ctx: dict[str, Any]
 ) -> None:
@@ -1809,6 +1836,16 @@ def _write_semantic_index_to_state(
     """
     if not output or not isinstance(output, dict):
         return
+    # #4420 — the lens's own outcome, before anything else: a lens that
+    # refused every embedding leaves no span and no match, and the state must
+    # still say that the lens did not run.
+    declared = output.get("status")
+    if isinstance(declared, str) and hasattr(state, "record_semantic_index_status"):
+        if declared.startswith("skipped"):
+            cause = _safe_cause(output.get("reason")) or declared.partition(":")[2].strip()
+            state.record_semantic_index_status("skipped", cause)
+        elif declared == "ran":
+            state.record_semantic_index_status("ran")
     spans = output.get("priority_spans")
     if (
         isinstance(spans, list)

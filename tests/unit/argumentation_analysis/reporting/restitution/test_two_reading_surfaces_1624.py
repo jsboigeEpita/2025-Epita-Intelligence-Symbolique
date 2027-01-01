@@ -285,6 +285,11 @@ ANNEXE_ONLY = frozenset(
     {
         "final_conclusion",
         "narrative_synthesis",
+        # #4420 — the semantic lens's own outcome (ran, or skipped with the
+        # provider's refusal) joined here: the conclusion reads the lens's
+        # corpus matches (Acte I), not its outcome, so the annexe attests it
+        # alone. That row is what names a lens that was refused.
+        "semantic_index_status",
         # ``formal_synthesis_reports`` left this set in #3545 (item 109): Acte
         # III now joins the DeLP derivation recorded in the report's phase
         # results, so the key moves to the intersection (PROSE_BASELINE ∩

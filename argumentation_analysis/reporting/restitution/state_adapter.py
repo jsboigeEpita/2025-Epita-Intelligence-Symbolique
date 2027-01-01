@@ -148,6 +148,12 @@ _STATE_KEYS = (
     "modal_analysis_results",
     "dung_frameworks",
     "aspic_results",
+    # #4420 — what the semantic lens did: ``ran`` or ``skipped`` with its
+    # cause. Carried so the provenance annex can name the lens that was not
+    # pointed at the text (the visit of row 409 refused every embedding and
+    # both pages said nothing). The key holds a status and a cause, never a
+    # passage of the document.
+    "semantic_index_status",
     # #1646 — belief revision reaches the Acte III conclusion: the minimal-
     # retraction insight is NAMED by ``_belief_revision_finding`` (act3). The
     # appendix attests the axis so a report whose conclusion rests on "the one

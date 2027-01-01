@@ -455,6 +455,36 @@ def _read_quality(state: Any) -> Dict[str, Any]:
     return {"scores": items}
 
 
+def _read_semantic_lens(state: Any) -> Dict[str, Any]:
+    """What the semantic lens did (#4420).
+
+    The visit of row 409 asked the provider for eighteen embeddings and got
+    eighteen refusals: the phase was logged a success and this tab said
+    nothing at all. The lens's own writer keeps its outcome in the state —
+    ``ran``, or ``skipped`` with the provider's cause — and the tab says it.
+    """
+    status = _get(state, "semantic_index_status", None)
+    if not isinstance(status, dict) or not status:
+        return {}
+    outcome = status.get("status")
+    cause = status.get("cause")
+    if outcome == "ran":
+        spans = _get(state, "semantic_priority_spans", []) or []
+        count = len(spans) if isinstance(spans, (list, tuple)) else 0
+        return {
+            "etat": (
+                "La lentille sémantique a été appliquée au document "
+                f"({count} passage(s) prioritaire(s))."
+            )
+        }
+    if outcome == "skipped":
+        text = "La lentille sémantique n'a pas été utilisée"
+        if isinstance(cause, str) and cause.strip():
+            text += f" : {cause.strip()}"
+        return {"etat": text + "."}
+    return {}
+
+
 def _dung_unit(state: Any, framework: Dict[str, Any], identifier: Any) -> Optional[str]:
     """The words of a node of the attack graph.
 
@@ -1108,6 +1138,17 @@ SECTION_SPECS: Tuple[SectionSpec, ...] = (
             FieldSpec("acte_iii", "Acte III — conclusion", "text"),
         ),
         read=_read_acts,
+    ),
+    # #4420 — the semantic lens is named on the tab, like the other lenses:
+    # the visit of row 409 had it refuse every embedding and the tab said
+    # nothing, so a reader of the tab believed every lens had been pointed at
+    # the text. Its own writer keeps the outcome; this section says it.
+    SectionSpec(
+        key="lentille_semantique",
+        title="La lentille sémantique",
+        capabilities=("semantic_indexing",),
+        fields=(FieldSpec("etat", "État de la lentille", "text"),),
+        read=_read_semantic_lens,
     ),
     # #4347 — the course of the run is NOT a section: it is the names of the
     # engine's phases, which are identifiers of the machinery. What the reader
