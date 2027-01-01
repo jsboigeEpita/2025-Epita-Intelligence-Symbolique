@@ -45,6 +45,20 @@ def unrelated_script_sentences(body: str, document: str) -> List[str]:
     ]
 
 
+def script_retry_instruction(sentences: List[str]) -> str:
+    """Ask the same writer to repair the exact flagged sentences."""
+    if not sentences:
+        return ""
+    quoted = "\n".join(f"- {sentence}" for sentence in sentences)
+    return (
+        "\n\nCORRECTION DEMANDÉE — ces phrases contiennent une écriture "
+        "absente du document et de la langue du rapport :\n"
+        f"{quoted}\nRéécris le texte entier dans la langue du rapport, sans "
+        "changer les citations présentes dans le document. Ne commente pas "
+        "cette consigne."
+    )
+
+
 def withdraw_unrelated_script_sentences(body: str, document: str) -> Tuple[str, int]:
     """Withdraw whole flagged sentences and return the number withdrawn."""
     flagged = set(unrelated_script_sentences(body, document))

@@ -1,5 +1,12 @@
 """Source-aware script checks, with invented text only (#4368)."""
 
+from types import SimpleNamespace
+
+import pytest
+
+from argumentation_analysis.reporting.restitution.act2_narrative_plugin import (
+    build_act2_narrative,
+)
 from argumentation_analysis.reporting.restitution.unrelated_script import (
     unrelated_script_sentences,
     withdraw_unrelated_script_sentences,
@@ -27,3 +34,35 @@ def test_preserves_script_present_in_document_even_if_different_characters():
 
 def test_no_document_does_not_assert_script_absence():
     assert unrelated_script_sentences("Un mot 稀.", "") == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "rewrite", ["Une lecture prudente.", "Une lecture 稀prudente."]
+)
+async def test_act2_retries_then_withdraws_only_if_still_bad(rewrite):
+    state = SimpleNamespace(
+        raw_text="Un document français sur une lecture prudente.",
+        identified_arguments={"arg_1": "Une lecture prudente."},
+        identified_fallacies={},
+        argument_quality_scores={},
+        counter_arguments=[],
+        dung_frameworks={},
+        fol_analysis_results=[],
+        propositional_analysis_results=[],
+        modal_analysis_results=[],
+        narrative_synthesis="",
+        governance_decisions=[],
+        debate_transcripts=[],
+    )
+    prompts = []
+
+    async def writer(prompt):
+        prompts.append(prompt)
+        return "Une lecture 稀prudente." if len(prompts) == 1 else rewrite
+
+    result = await build_act2_narrative(state, writer)
+    assert len(prompts) == 2
+    assert "Une lecture 稀prudente." in prompts[1]
+    assert "稀" not in result.narrative
+    assert ("act2_unrelated_script_withdrawal" in result.degraded) == ("稀" in rewrite)
