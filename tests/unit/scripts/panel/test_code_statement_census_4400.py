@@ -69,3 +69,15 @@ def test_formal_count_does_not_promote_missing_records_to_zero():
     assert formal_count_verdict({}, "FOL", "a vérifié 1 théorie") == "unknown"
     state = {"fol_analysis_results": [{"consistent": True}]}
     assert formal_count_verdict(state, "FOL", "a vérifié 1 théorie") == "true"
+
+
+def test_modal_count_excludes_unasked_propositional_bases():
+    state = {
+        "modal_analysis_results": [
+            {"formulas": ["p"], "valid": True},
+            {"formulas": ["[]p"], "valid": True},
+            {"formulas": ["<>q"], "valid": None},
+        ]
+    }
+    assert formal_count_verdict(state, "modal", "a vérifié 1 théorie") == "true"
+    assert formal_count_verdict(state, "modal", "a vérifié 2 théories") == "false"

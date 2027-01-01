@@ -2,7 +2,7 @@
 """Partial #4400 census: specialist corroboration and applied penalties.
 
 This partial slice checks specialist-role corroboration and the recorded
-PL/FOL count components; other templates and the formal interpretation are
+PL/FOL/modal count components; other templates and the formal interpretation are
 not checked. It replays the producer, then reads raw records independently.
 An applied penalty contradicts the project's reader-visible independence
 contract (#3394); absence of one is not proof of method independence. For
@@ -50,9 +50,11 @@ def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) ->
     match = re.search(r"a vérifié (\d+) ", statement)
     if match is None:
         return "unknown"
-    field = {"PL": "propositional_analysis_results", "FOL": "fol_analysis_results"}[
-        axis
-    ]
+    field = {
+        "PL": "propositional_analysis_results",
+        "FOL": "fol_analysis_results",
+        "modal": "modal_analysis_results",
+    }[axis]
     records = state.get(field)
     if not isinstance(records, list):
         return "unknown"
@@ -60,9 +62,19 @@ def formal_count_verdict(state: Mapping[str, Any], axis: str, statement: str) ->
     for record in records:
         if not isinstance(record, dict):
             continue
-        verdict = (
-            record.get("satisfiable") if axis == "PL" else record.get("consistent")
-        )
+        if axis == "modal":
+            formulas = record.get("formulas")
+            if isinstance(formulas, str):
+                formulas = [formulas]
+            if not isinstance(formulas, (list, tuple)) or not any(
+                "[]" in str(formula) or "<>" in str(formula) for formula in formulas
+            ):
+                continue
+            verdict = record.get("valid")
+        else:
+            verdict = (
+                record.get("satisfiable") if axis == "PL" else record.get("consistent")
+            )
         if axis == "PL" and verdict is None:
             verdict = record.get("consistent")
         if isinstance(verdict, bool):
@@ -79,7 +91,11 @@ def measure(state: Mapping[str, Any]) -> Counter[str]:
         if role.role == ROLE_CORROBORANT:
             counts["said"] += 1
             counts[penalty_verdict(state, role.cites[0])] += 1
-        elif role.role == "non_discriminant" and role.cites[0] in ("PL", "FOL"):
+        elif role.role == "non_discriminant" and role.cites[0] in (
+            "PL",
+            "FOL",
+            "modal",
+        ):
             axis = role.cites[0]
             counts[f"{axis}_said"] += 1
             verdict = formal_count_verdict(state, axis, role.statement)
@@ -112,7 +128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"said={totals['said']} false={totals['false']} "
         f"unknown={totals['unknown']} affected_states={affected}"
     )
-    for axis in ("PL", "FOL"):
+    for axis in ("PL", "FOL", "modal"):
         print(
             f"specialist_roles.{axis}.recorded_count "
             f"said={totals[f'{axis}_said']} true={totals[f'{axis}_true']} "
