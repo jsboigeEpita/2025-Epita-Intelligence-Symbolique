@@ -128,6 +128,19 @@ def test_contest_without_two_matching_units_is_not_claimed_as_same_passage():
     assert "1 concours" in rendered
 
 
+def test_table_describes_structured_values_without_python_literals():
+    from argumentation_analysis.reporting.restitution.appendix import (
+        _reader_table_value,
+    )
+
+    assert _reader_table_value({"verdict": "décidé", "verifiees": 2}) == (
+        "verdict : décidé; verifiees : 2"
+    )
+    assert _reader_table_value("aspic=disponible; axe_b=absent") == (
+        "aspic : disponible; axe b : absent"
+    )
+
+
 def test_vote_annex_uses_recorded_population_and_divergent_methods():
     state = {
         "identified_arguments": {

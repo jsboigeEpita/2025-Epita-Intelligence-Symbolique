@@ -13,6 +13,15 @@ test('renders folded report structures as text-safe React elements', () => {
   expect(container.textContent).not.toContain('&quot;');
 });
 
+test('keeps every line of a long list reachable in a second fold', () => {
+  const lines = Array.from({ length: 125 }, (_, i) => `contest ${i + 1}`);
+  const { container } = render(<ReportText text={`<pre>${lines.join('\n')}</pre>`} />);
+  expect(screen.getByText('125 lignes enregistrées :')).toBeInTheDocument();
+  expect(screen.getByText('Voir les 120 lignes restantes')).toBeInTheDocument();
+  expect(container.querySelector('details')).not.toHaveAttribute('open');
+  expect(container.textContent).toContain('contest 125');
+});
+
 test('does not execute literal markup from a report', () => {
   const { container } = render(<ReportText text={'<img src=x onerror=alert(1)>\n&lt;script&gt;bad&lt;/script&gt;'} />);
   expect(container.querySelector('img, script')).toBeNull();

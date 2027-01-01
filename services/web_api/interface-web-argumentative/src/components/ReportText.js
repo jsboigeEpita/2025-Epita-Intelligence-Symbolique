@@ -38,7 +38,12 @@ const renderLines = (lines, start = 0, inDetails = false) => {
       const parts = [line.slice(5)];
       while (!parts[parts.length - 1].endsWith('</pre>') && i + 1 < lines.length) parts.push(lines[++i]);
       parts[parts.length - 1] = parts[parts.length - 1].replace(/<\/pre>$/, '');
-      nodes.push(<pre key={key}>{decode(parts.join('\n'))}</pre>);
+      const contents = decode(parts.join('\n')).split('\n');
+      if (contents.length > 10) {
+        nodes.push(<div key={key}><p>{contents.length} lignes enregistrées :</p><pre>{contents.slice(0, 5).join('\n')}</pre><details><summary>Voir les {contents.length - 5} lignes restantes</summary><pre>{contents.slice(5).join('\n')}</pre></details></div>);
+      } else {
+        nodes.push(<pre key={key}>{contents.join('\n')}</pre>);
+      }
     } else if (line.trim().startsWith('|') && separator(lines[i + 1] || '')) {
       const headings = cells(line);
       i += 2;

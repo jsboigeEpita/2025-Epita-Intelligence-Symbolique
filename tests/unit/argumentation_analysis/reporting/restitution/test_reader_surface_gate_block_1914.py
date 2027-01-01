@@ -94,10 +94,24 @@ class TestGateDiagnosticsOffReaderSurface:
         # auditability intact: the block is folded, first thing on unfold,
         # still carrying the band, the reasons and the honesty marker.
         assert "Gate lisibilité" in annex
-        assert "#1019" in annex
-        assert "non truqué" in annex
+        assert "#1019" not in annex
+        assert "Verdict du contrôle de lisibilité" in annex
         assert _MOTIF in annex
         assert annex.find("Gate lisibilité") < annex.find("| Dimension |")
+
+    def test_issue_numbers_in_fold_are_counted(self):
+        acts = _woven_acts()
+        report = RestitutionReportRenderer().render(acts, state={})
+        import re
+
+        count = len(re.findall(r"(?<![0-9A-Za-z_])#\d{3,4}\b", report.markdown))
+        assert count > 0  # provenance in the dimensional appendix
+        noun = (
+            "référence interne numérotée"
+            if count == 1
+            else "références internes numérotées"
+        )
+        assert f"contient {count} {noun}" in report.markdown
 
     def test_pass_verdict_also_folded(self):
         # the fold is not conditional on degradation — a PASS run must not
