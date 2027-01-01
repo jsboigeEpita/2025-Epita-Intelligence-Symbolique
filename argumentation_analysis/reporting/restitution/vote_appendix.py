@@ -31,7 +31,9 @@ def vote_appendix_section(state: Mapping[str, Any]) -> list[str]:
         text = value.get("text") if isinstance(value, dict) else value
         if isinstance(text, str) and text.strip():
             words = " ".join(text.split())
-            return f"« {words[:160]}{'…' if len(words) > 160 else ''} »"
+            from .cited_units import truncate_at_boundary
+
+            return f"« {truncate_at_boundary(words, 160)} »"
         return "passage non retrouvé"
 
     winner = str(decision["winner"])
