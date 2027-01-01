@@ -118,6 +118,19 @@ def test_extension_decodability_is_not_graph_decodability():
     assert dung_extension_verdict(state, "Dung grounded") == "unknown"
 
 
+def test_bipolar_cycle_screen_counts_incoming_edges_not_anchors():
+    entry = {
+        "support_cycles": [["a", "b"]],
+        "supports": [["a", "b"], ["b", "a"], ["c", "a"]],
+    }
+    state = {"bipolar_results": [entry]}
+    assert census.bipolar_cycle_screen(state) == {"groups": 1, "external_in": 1}
+    entry["supports"] = [["a", "b"], ["b", "a"]]
+    assert census.bipolar_cycle_screen(state) == {"groups": 1}
+    entry.pop("supports")
+    assert census.bipolar_cycle_screen(state) == {"groups": 1, "unreadable": 1}
+
+
 def test_setaf_screen_counts_repeated_members_without_claiming_emission():
     attacks = [
         {"attackers": ["a", "a"], "target": "b"},

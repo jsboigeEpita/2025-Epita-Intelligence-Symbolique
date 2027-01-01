@@ -51,6 +51,38 @@ STRUCTURED_CAPABILITIES = (
 )
 
 
+def bipolar_cycle_screen(state: Mapping[str, Any]) -> Counter[str]:
+    """Count recorded cycles and incoming support, not emitted statements or anchors."""
+    result: Counter[str] = Counter()
+    entries = state.get("bipolar_results")
+    if not isinstance(entries, list):
+        return result
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        groups = entry.get("support_cycles")
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if not isinstance(group, list) or not group:
+                continue
+            result["groups"] += 1
+            edges = entry.get("supports")
+            if not isinstance(edges, (list, tuple)):
+                result["unreadable"] += 1
+                continue
+            members = {str(node).strip() for node in group}
+            if any(
+                isinstance(edge, (list, tuple))
+                and len(edge) == 2
+                and str(edge[0]).strip() not in members
+                and str(edge[1]).strip() in members
+                for edge in edges
+            ):
+                result["external_in"] += 1
+    return result
+
+
 def setaf_attacker_screen(state: Mapping[str, Any]) -> Counter[str]:
     """Count raw attacks with repeated non-empty members, not emitted claims."""
     result: Counter[str] = Counter()
@@ -394,6 +426,10 @@ def quality_percentage_verdict(
 def measure(state: Mapping[str, Any]) -> Counter[str]:
     """Count emitted corroboration statements by independent penalty check."""
     counts: Counter[str] = Counter()
+    cycles = bipolar_cycle_screen(state)
+    counts["bipolar_cycle_groups"] = cycles["groups"]
+    counts["bipolar_external_in"] = cycles["external_in"]
+    counts["bipolar_cycle_unreadable"] = cycles["unreadable"]
     screened = setaf_attacker_screen(state)
     counts["setaf_attacks"] = screened["attacks"]
     counts["setaf_repeated"] = screened["repeated"]
@@ -530,6 +566,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"global_convergence.quality_fraction said={totals['global_quality_said']} "
         f"true={totals['global_quality_fraction_true']} false={totals['global_quality_fraction_false']} "
         f"unknown={totals['global_quality_fraction_unknown']}"
+    )
+    print(
+        f"screen.bipolar_cycles groups={totals['bipolar_cycle_groups']} "
+        f"external_in={totals['bipolar_external_in']} "
+        f"unreadable={totals['bipolar_cycle_unreadable']}"
     )
     print(
         f"screen.setaf_attacks total={totals['setaf_attacks']} "
