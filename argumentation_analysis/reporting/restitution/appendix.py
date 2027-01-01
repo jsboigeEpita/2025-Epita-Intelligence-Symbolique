@@ -639,9 +639,7 @@ def _dung_machinery_section(
         fw_attacks = fw.get("attacks") or []
         fw_attacks = fw_attacks if isinstance(fw_attacks, list) else []
         accepted = (
-            set()
-            if unavailable
-            else decode_accepted_members(fw.get("extensions")) or set()
+            None if unavailable else decode_accepted_members(fw.get("extensions"))
         )
         ref = appendix_ref(sem)
         lines.append(
@@ -686,16 +684,15 @@ def _dung_machinery_section(
                 "Dung indisponible) — aucun argument n'a de verdict "
                 "d'admission (#3050)"
             )
-        else:
+        elif accepted is None:
             lines.append(
                 "- extension acceptée : forme non décodable — aucun rejet "
                 "déductible (#1912)"
             )
-        # Nothing was computed under ``unavailable``: every argument would be
-        # listed « absent » from an extension that does not exist — the
-        # admission-derived lines are skipped entirely (the graph lines above
-        # stay: the frame WAS built, #3014's cap/dropped contract included).
-        if not unavailable:
+        else:
+            lines.append("- extension acceptée : vide (aucun argument accepté)")
+        # Absence from the extension is meaningful only if it was decoded.
+        if accepted is not None:
             rejected = [str(a) for a in fw_args if str(a) not in accepted]
             # #2882: the canonical line reads the ONE shared admission rule —
             # the previous inline predicate (R1 bare) admits underscore-joined
