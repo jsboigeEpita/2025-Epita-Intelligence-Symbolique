@@ -2425,6 +2425,10 @@ def _unit_is_the_document(unit_text: str, document: str) -> bool:
     that quotes a long passage of the document without being the document
     stays.
     """
+    # The rule reads text only. A document that is not a string cannot be
+    # compared, so nothing is refused on a reading that could not be made.
+    if not isinstance(unit_text, str) or not isinstance(document, str):
+        return False
     unit = _normalized_shape(unit_text)
     doc = _normalized_shape(document)
     if not unit or not doc:

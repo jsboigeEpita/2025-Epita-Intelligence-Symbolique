@@ -96,6 +96,38 @@ class TestTheControl:
             len(state.identified_arguments) == 1
         ), "the rule refused a unit that is not the document it was given"
 
+    def test_a_document_that_is_not_text_refuses_nothing(self):
+        # Found by the neighbour sweep (01/01): a state whose document is not
+        # a string — a state under test, or one written before its text is
+        # set — crashed the writer. The rule reads text only; what it cannot
+        # read, it does not refuse.
+        from unittest.mock import MagicMock
+
+        from argumentation_analysis.orchestration.state_writers import (
+            _unit_is_the_document,
+            _write_fact_extraction_to_state,
+        )
+
+        assert _unit_is_the_document("real arg", MagicMock()) is False
+        assert _unit_is_the_document("real arg", None) is False
+        assert _unit_is_the_document(None, DOCUMENT) is False
+
+        state = MagicMock()
+        state.extracts = []
+        _write_fact_extraction_to_state(
+            {
+                "arguments": [{"text": "real arg"}],
+                "claims": [],
+                "extraction_method": "llm",
+                "extraction_status": "ok",
+                "summary": "done",
+            },
+            state,
+            {},
+        )
+        said = " ".join(str(call.args[0]) for call in state.add_task.call_args_list)
+        assert "the document itself" not in said, said
+
 
 class TestTheTabAndTheAnnexAgree:
     """The two surfaces that counted differently now count the same units."""
