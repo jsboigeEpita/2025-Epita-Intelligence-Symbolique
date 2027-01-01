@@ -158,7 +158,7 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
     render(<JtmsBeliefTree fields={FULL} />);
     const support = screen.getByTestId('set-aside-support');
     expect(support.textContent).toBe(
-      `Si l'on retirait « ${ROAD} », perdraient aussi leur appui : « ${PARKING} », « ${BAKERY} » ; le reste tient`
+      `Si l'on retirait « ${ROAD} », « ${PARKING} », « ${BAKERY} » perdraient aussi leur appui ; le reste tient`
     );
   });
 
@@ -179,12 +179,16 @@ describe('JtmsBeliefTree — ce que l’analyse a mis de côté, dit par ses mot
         ]}
       />
     );
-    expect(screen.getByTestId('set-aside-support')).toHaveTextContent(
-      'perdrait aussi son appui :'
+    expect(screen.getByTestId('set-aside-support').textContent).toBe(
+      `Si l'on retirait « ${ROAD} », « ${BAKERY} » perdrait aussi son appui ; le reste ne tient pas`
     );
-    expect(screen.getByTestId('set-aside-support')).toHaveTextContent(
-      'le reste ne tient pas'
-    );
+  });
+
+  test('MUTATION — l’argument qui tombe est nommé avant le verbe', () => {
+    render(<JtmsBeliefTree fields={FULL} />);
+    const text = screen.getByTestId('set-aside-support').textContent;
+    expect(text.indexOf(`« ${PARKING} »`)).toBeLessThan(text.indexOf('perdraient aussi'));
+    expect(text).not.toMatch(/appui :/);
   });
 
   test('un appui sans chute ne dit pas de chute', () => {
