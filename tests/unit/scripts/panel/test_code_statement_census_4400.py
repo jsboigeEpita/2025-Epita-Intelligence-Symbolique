@@ -736,6 +736,17 @@ def test_writer_source_presence_does_not_infer_truncation_from_absence():
     }
 
 
+def test_selected_act2_objections_follow_movement_arguments():
+    row = {"target_arg_id": "a", "counter_content": "A complete objection."}
+    item = SimpleNamespace(target_arg_id="a", snippet="A complete objection.")
+    evidence = SimpleNamespace(
+        movements=[SimpleNamespace(arguments=[SimpleNamespace(counter_args=[item])])]
+    )
+    assert census.selected_act2_objections_screen(
+        {"counter_arguments": [row]}, evidence, "A complete objection."
+    ) == {"selected": 1, "whole_in_prompt": 1}
+
+
 def test_selected_act3_objections_compare_unique_source_and_prompt():
     row = {"target_arg_id": "a", "counter_content": "A complete objection."}
     evidence = SimpleNamespace(

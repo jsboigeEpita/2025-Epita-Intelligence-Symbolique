@@ -1411,15 +1411,35 @@ def writer_source_presence_screen(
     return counts
 
 
+def selected_act2_objections_screen(
+    state: Mapping[str, Any], evidence: Any, prompt: str
+) -> Counter[str]:
+    """Check objections attached to the movements shown to the Act II writer."""
+    shown = [
+        item
+        for movement in evidence.movements
+        for argument in movement.arguments
+        for item in argument.counter_args
+    ]
+    return selected_objections_screen(state, shown, prompt)
+
+
 def selected_act3_objections_screen(
     state: Mapping[str, Any], evidence: Any, prompt: str
 ) -> Counter[str]:
     """Check selected snippets against uniquely matched raw records and the prompt."""
-    counts: Counter[str] = Counter()
-    rows = state.get("counter_arguments")
     shown = sorted(evidence.counter_strategies, key=lambda item: not item.reply_note)[
         :_COUNTER_LIST_CAP
     ]
+    return selected_objections_screen(state, shown, prompt)
+
+
+def selected_objections_screen(
+    state: Mapping[str, Any], shown: Sequence[Any], prompt: str
+) -> Counter[str]:
+    """Check selected snippets against uniquely matched raw records and the prompt."""
+    counts: Counter[str] = Counter()
+    rows = state.get("counter_arguments")
     prompt = " ".join(prompt.split())
     for item in shown:
         counts["selected"] += 1
@@ -1745,12 +1765,21 @@ def main(argv: Sequence[str] | None = None) -> int:
             else:
                 totals["map_reports_missing"] += 1
         view = SimpleNamespace(**state)
+        act2_evidence = build_act2_evidence(view)
         act3_evidence = build_act3_evidence(view)
         prompts = {
-            "act2": build_act2_prompt(build_act2_evidence(view)),
+            "act2": build_act2_prompt(act2_evidence),
             "act3": build_act3_prompt(act3_evidence),
         }
         totals.update(writer_source_presence_screen(state, prompts))
+        totals.update(
+            {
+                f"selected_act2_{key}": value
+                for key, value in selected_act2_objections_screen(
+                    state, act2_evidence, prompts["act2"]
+                ).items()
+            }
+        )
         selected = selected_act3_objections_screen(
             state, act3_evidence, prompts["act3"]
         )
@@ -1780,13 +1809,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         affected += bool(counts["false"])
     print(f"states={len(files)}")
-    print(
-        "writer.selected_act3_objections "
-        f"selected={totals['selected_act3_selected']} "
-        f"whole_in_prompt={totals['selected_act3_whole_in_prompt']} "
-        f"not_whole_or_absent={totals['selected_act3_not_whole_or_absent']} "
-        f"unknown={totals['selected_act3_unknown']}"
-    )
+    for act in ("act2", "act3"):
+        prefix = f"selected_{act}"
+        print(
+            f"writer.{prefix}_objections "
+            f"selected={totals[f'{prefix}_selected']} "
+            f"whole_in_prompt={totals[f'{prefix}_whole_in_prompt']} "
+            f"not_whole_or_absent={totals[f'{prefix}_not_whole_or_absent']} "
+            f"unknown={totals[f'{prefix}_unknown']}"
+        )
     for act in ("act2", "act3"):
         for kind in ("reason", "objection"):
             prefix = f"{act}_{kind}"
