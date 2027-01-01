@@ -179,6 +179,27 @@ def test_divergent_winner_survives_invalid_method_names():
     assert rendered.count("Autre préférence enregistrée : « Second »") == 1
 
 
+def test_vote_passage_cuts_at_a_word_boundary():
+    from argumentation_analysis.reporting.restitution.vote_appendix import (
+        vote_appendix_section,
+    )
+
+    text = "word " * 31 + "longword " * 8
+    state = {
+        "identified_arguments": {"a": {"text": text}},
+        "governance_decisions": [
+            {
+                "method": "aggregate",
+                "winner": "a",
+                "winner_provenance": "vote_aggregate",
+            }
+        ],
+    }
+    rendered = " ".join(vote_appendix_section(state))
+    assert "longw […]" not in rendered
+    assert "word […] »" in rendered
+
+
 def test_superseded_vote_is_not_presented_as_current():
     state = {
         "governance_decisions": [
