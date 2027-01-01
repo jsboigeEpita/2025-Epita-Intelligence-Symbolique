@@ -305,6 +305,8 @@ class Act1Evidence:
     speaker: SpeakerRecord = field(default_factory=SpeakerRecord)
     # Ephemeral, source-located findings; never part of the persisted state.
     speaker_party_check: Dict[str, Any] = field(default_factory=dict)
+    # Used only to verify quotation context; never inserted into the prompt.
+    source_text: str = ""
     audience_reactions: Dict[str, Any] = field(default_factory=dict)
     # Spectre attendu (derived from taxonomy common_contexts)
     expected_spectrum: List[ExpectedFamily] = field(default_factory=list)
@@ -680,6 +682,8 @@ def _format_strategic_block(
     place_check: Optional[ArenaPlaceCheck] = None,
     checked_parties: Optional[Dict[str, Dict[str, Any]]] = None,
     omit_vote: bool = False,
+    speaker: Optional[SpeakerRecord] = None,
+    source_text: str = "",
 ) -> str:
     """Render the strategist's read AND what the engine computed from it (#3377).
 
@@ -743,7 +747,43 @@ def _format_strategic_block(
                 "la position est notre lecture du texte"
             )
         elif player.get("basis") == TEXT_BASIS and quote:
-            label += f" — le texte dit : « {quote} »"
+            # A verbatim passage alone does not establish whose words they are.
+            # Check its source sentence only when the recorded offset verifies.
+            offered = str(player.get("quote") or "").strip()
+            offset = player.get("offset")
+            sentence = quote
+            if (
+                isinstance(offset, int)
+                and not isinstance(offset, bool)
+                and offset >= 0
+                and source_text[offset : offset + len(offered)] == offered
+            ):
+                left = max(source_text.rfind(mark, 0, offset) for mark in ".!?\n") + 1
+                ends = [
+                    pos
+                    for mark in ".!?\n"
+                    if (pos := source_text.find(mark, offset)) >= 0
+                ]
+                right = min(ends) if ends else len(source_text)
+                sentence = source_text[left:right]
+            name_words = raw_name.strip().split()
+            name_pattern = (
+                r"(?<!\w)" + r"\s+".join(map(re.escape, name_words)) + r"(?!\w)"
+                if name_words
+                else ""
+            )
+            quote_names_player = bool(
+                name_pattern and re.search(name_pattern, sentence, re.IGNORECASE)
+            )
+            is_speaker = bool(
+                raw_name.strip()
+                and speaker
+                and raw_name.strip().casefold() == speaker.value.strip().casefold()
+            )
+            if quote_names_player or is_speaker:
+                label += f" — le texte dit : « {quote} »"
+            else:
+                label += " — position non vérifiée pour ce joueur"
         elif player.get("anchor") == ANCHOR_UNANCHORED:
             # #3556 (c12) — quote_occurs_in failed on the offered string:
             # the measured fact is "this citation was not found verbatim",
@@ -1114,6 +1154,7 @@ def build_act1_evidence(state: Any) -> Act1Evidence:
         has_stakes=has_stakes,
         arena=arena_record,
         speaker=speaker_record,
+        source_text=str(getattr(state, "raw_text", "") or ""),
         audience_reactions=(
             getattr(state, "scene_cues", {}).get("audience", {})
             if isinstance(getattr(state, "scene_cues", None), dict)
@@ -1484,6 +1525,8 @@ def build_act1_prompt(evidence: Act1Evidence) -> str:
         evidence.arena_place_check,
         checked_parties["players"],
         omit_vote=omit_vote,
+        speaker=evidence.speaker,
+        source_text=evidence.source_text,
     )
     strategic_intro = (
         "stratège. Tu la REPRENDS et la rends lisible ; tu n'en produis pas une autre.\n\n"
