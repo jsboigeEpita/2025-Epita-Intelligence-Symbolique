@@ -37,6 +37,8 @@ _LOGGER = "Orchestration.LLM"
 _LINE = "LLM config resolved"
 #: The measured route: a relay on the loopback.
 _RELAY = "http://127.0.0.1:3912/v1"
+#: The other provider of the module, whose branch is also measured.
+_ROUTER = "https://openrouter.example/v1"
 _DEFAULT = "https://api.openai.com/v1"
 _KEY = "sk-probe-4393-never-in-a-log-line"
 #: Every other route the service reads: absent, so the plain one is measured.
@@ -94,6 +96,14 @@ async def _build(
 ) -> Tuple[str, List[str]]:
     """Build the service on a plain route; close what it opened."""
     _plain_route(monkeypatch, base_url)
+    return await _build_line_and_client(monkeypatch, caplog)
+
+
+async def _build_line_and_client(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> Tuple[str, List[str]]:
+    """Build the service on the route the environment already holds."""
     with caplog.at_level(logging.INFO, logger=_LOGGER):
         service = create_llm_service(force_authentic=True)
     try:
@@ -166,3 +176,22 @@ def test_the_default_address_is_spelled_once():
 
     assert source.count(_DEFAULT) == 1
     assert llm_service._OPENAI_BASE_URL_DEFAULT == _DEFAULT
+
+
+async def test_the_openrouter_line_and_client_hold_one_address(monkeypatch, caplog):
+    """A guard, green on ``main`` too: the branch this change also touched.
+
+    Its fallback literal named the OpenAI address, never fired, and is gone
+    (#4393): the line and the client must keep holding the same address.
+    """
+    _plain_route(monkeypatch, _RELAY)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or-4393-never-in-a-log-line")
+    monkeypatch.setenv("OPENROUTER_BASE_URL", _ROUTER)
+
+    address, lines = await _build_line_and_client(monkeypatch, caplog)
+
+    assert len(lines) == 1, "one build, one line"
+    assert _address(lines[0]) == _ROUTER
+    assert address == _ROUTER
+    assert "source=OPENROUTER_API_KEY+OPENROUTER_BASE_URL" in lines[0]
+    assert "sk-or-4393" not in caplog.text
