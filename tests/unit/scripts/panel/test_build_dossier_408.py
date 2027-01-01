@@ -2324,6 +2324,7 @@ class TestTheNamesOfTheDocuments:
         [
             (dossier.NAMES_NO_KEY, dossier.NO_KEY),
             (dossier.NAMES_REFUSED, dossier.KEY_REFUSED),
+            (dossier.NAMES_NO_SALT, dossier.NO_OPAQUE_SALT),
             (1, "les noms n’ont pas pu être lus (exit 1)"),
         ],
     )
@@ -2364,6 +2365,65 @@ class TestTheNamesOfTheDocuments:
         )
 
         assert REAL_READ_NAMES(["doc_a"]) == ({}, reason)
+
+    def test_child_environment_forwards_only_the_required_salt(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("OPAQUE_ID_SALT", "invented-test-salt")
+        monkeypatch.setenv("OPENAI_API_KEY", "invented-unrelated-key")
+        child = dossier._child_env()
+        assert child["OPAQUE_ID_SALT"] == "invented-test-salt"
+        assert "OPENAI_API_KEY" not in child
+
+    def test_real_child_reports_missing_salt_without_loading_corpus(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+        monkeypatch.setenv("TEXT_CONFIG_PASSPHRASE", "invented-test-passphrase")
+        child = subprocess.run(
+            [sys.executable, "-c", dossier._NAMES_CHILD, str(tmp_path), "[]"],
+            env=dossier._child_env(),
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+        assert child.returncode == dossier.NAMES_NO_SALT
+        assert not child.stdout
+
+    def test_child_reads_checkout_salt_and_prefers_process_value(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        (tmp_path / ".env").write_text(
+            "TEXT_CONFIG_PASSPHRASE=invented-passphrase\n"
+            "OPAQUE_ID_SALT=invented-file-salt\n",
+            encoding="utf-8",
+        )
+        marker = "    from argumentation_analysis.core.io_manager import load_extract_definitions"
+        assert marker in dossier._NAMES_CHILD
+        probe = dossier._NAMES_CHILD.replace(
+            marker,
+            '    print("configured=" + os.environ["OPAQUE_ID_SALT"])\n    return 0',
+            1,
+        )
+        monkeypatch.delenv("TEXT_CONFIG_PASSPHRASE", raising=False)
+        monkeypatch.delenv("OPAQUE_ID_SALT", raising=False)
+        for process_salt, expected in (
+            (None, "invented-file-salt"),
+            ("invented-process-salt", "invented-process-salt"),
+        ):
+            if process_salt:
+                monkeypatch.setenv("OPAQUE_ID_SALT", process_salt)
+            result = subprocess.run(
+                [sys.executable, "-c", probe, str(tmp_path), "[]"],
+                env=dossier._child_env(),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            assert result.returncode == 0
+            assert result.stdout.strip() == "configured=" + expected
 
     def test_nothing_is_asked_nothing_is_read(
         self, monkeypatch: pytest.MonkeyPatch
