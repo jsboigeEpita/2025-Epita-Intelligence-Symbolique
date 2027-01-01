@@ -116,6 +116,44 @@ async def test_acts_retry_then_withdraw_only_if_still_bad(builder, code, rewrite
 
 
 @pytest.mark.asyncio
+async def test_act3_kept_retry_resolves_letters_against_its_full_prompt(monkeypatch):
+    from argumentation_analysis.reporting.restitution import act3_conclusion_plugin
+
+    state = SimpleNamespace(
+        raw_text="Un document français sur une lecture prudente.",
+        identified_arguments={"arg_1": "Une lecture prudente."},
+        identified_fallacies={},
+        argument_quality_scores={},
+        counter_arguments=[],
+        dung_frameworks={},
+        fol_analysis_results=[],
+        propositional_analysis_results=[],
+        modal_analysis_results=[],
+        narrative_synthesis="",
+        governance_decisions=[],
+        debate_transcripts=[],
+    )
+    prompts = []
+    named_prompts = []
+    original = act3_conclusion_plugin.name_printed_letters
+
+    async def writer(prompt):
+        prompts.append(prompt)
+        return (
+            "Une lecture 稀prudente." if len(prompts) == 1 else "Une lecture prudente."
+        )
+
+    def record_prompt(narrative, prompt, state, label):
+        named_prompts.append(prompt)
+        return original(narrative, prompt, state, label)
+
+    monkeypatch.setattr(act3_conclusion_plugin, "name_printed_letters", record_prompt)
+    await build_act3_conclusion(state, writer)
+    assert len(prompts) == 2
+    assert "Une lecture 稀prudente." in named_prompts[0]
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     "builder",
     [build_act1_framing, build_act2_narrative, build_act3_conclusion],

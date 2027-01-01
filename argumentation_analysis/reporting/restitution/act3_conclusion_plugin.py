@@ -6181,6 +6181,7 @@ async def build_act3_conclusion(
                     _first_virtue,
                     _virtue_table,
                     _first_letters,
+                    _first_scripts,
                 )
             if _first_superlative:
                 _retry_motif = superlative_retry_motif(
