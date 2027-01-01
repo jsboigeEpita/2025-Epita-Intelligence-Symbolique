@@ -694,8 +694,10 @@ class TestSpectacularWorkflowGolden:
         """#4301 — the modal phase leaves the spectacular workflow.
 
         The state therefore holds no modal result produced by this workflow:
-        the lens that re-checked propositional sentences is gone, and the only
-        modal route that writes here is the coverage review's.
+        the lens that re-checked propositional sentences is gone. The modal
+        route that does work — the coverage review's own translation of the
+        passages it selected — keeps its verdicts in the coverage review's
+        own record, not in ``modal_analysis_results``.
         """
         wf = build_spectacular_workflow()
         _, state = await _execute_workflow(wf)
