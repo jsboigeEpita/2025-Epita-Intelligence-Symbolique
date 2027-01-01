@@ -1,4 +1,4 @@
-"""Contests remain readable in the folded appendix, one line per pair."""
+"""Contests remain readable in the folded appendix, grouped by passage."""
 
 from argumentation_analysis.reporting.restitution.appendix import render_appendix
 from argumentation_analysis.utils import taxonomy_loader
@@ -46,14 +46,17 @@ def test_each_contest_carries_both_meanings_and_escapes_its_passage(monkeypatch)
         if "se contestent sur la même unité" in line
     ]
     assert len(lines) == 2
-    assert "First meaning (one)" in lines[0] and "Second meaning (two)" in lines[0]
-    assert "First meaning (one)" in lines[1] and "Third meaning (three)" in lines[1]
+    assert rendered.count("A &lt;script&gt; invented passage") == 1
+    for name in ("one", "two", "three"):
+        assert rendered.count(f"{meanings[name]} ({name})") == 1
+    assert "one et two se contestent" in lines[0]
+    assert "one et three se contestent" in lines[1]
     assert "les deux lectures sont maintenues" in lines[1]
     assert "&lt;script&gt;" in rendered and "<script>" not in rendered
     assert "pas de contenu de corpus" not in rendered
     monkeypatch.setattr(taxonomy_loader, "taxonomy_definition", lambda name, path: "")
     unresolved = render_appendix(state)
-    assert unresolved.count("définition indisponible") == 4
+    assert unresolved.count("définition indisponible") == 3
 
 
 def test_ambiguous_taxonomy_meanings_are_shown_without_choosing(tmp_path, monkeypatch):

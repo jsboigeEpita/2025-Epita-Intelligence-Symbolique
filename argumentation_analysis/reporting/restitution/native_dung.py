@@ -751,14 +751,28 @@ def arbitration_note(
                 details.append(f"« {kept} » résiste à « {aside} »")
             lines.append(f"  • {where} : {' ; '.join(details)}.")
             continue
+        if appendix:
+            # Keep each recorded pair and outcome, but state the passage and
+            # each distinct reading/definition only once for this unit.
+            readings: Dict[Tuple[str, str], None] = {}
+            for key in ordered_pairs:
+                if key[0] == unit:
+                    slot = contests[key]
+                    for name, path in zip(slot["families"], slot["paths"]):
+                        readings[(name, path)] = None
+            definitions = []
+            for name, path in readings:
+                defined_names.clear()
+                definitions.append(_defined_name(name, path))
+            lines.append(f"  • {where} : lectures : {_fr_list(definitions)}.")
         for key in ordered_pairs:
             if key[0] != unit:
                 continue
             slot = contests[key]
-            if appendix:
-                defined_names.clear()
             fams = _fr_list(
-                [
+                slot["families"]
+                if appendix
+                else [
                     _defined_name(name, path)
                     for name, path in zip(slot["families"], slot["paths"])
                 ]
@@ -777,7 +791,7 @@ def arbitration_note(
                 outcome = "concours INDÉCIDÉ"
             detail = f"{fams} se contestent sur la même unité : {outcome}"
             if appendix:
-                lines.append(f"  • {where} : {detail}.")
+                lines.append(f"    - {detail}.")
             else:
                 details.append(detail)
         if not appendix:
